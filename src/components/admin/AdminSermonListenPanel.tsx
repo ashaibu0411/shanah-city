@@ -1,5 +1,7 @@
 "use client";
 
+import { upload } from "@vercel/blob/client";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button, Card } from "@/components/ui";
@@ -62,6 +64,7 @@ export function AdminSermonListenPanel() {
       return;
     }
 
+    if (file.size > 120 * 1024 * 1024) { setStatus("Choose an audio file under 120 MB."); return; }
     setBusy(true);
     setStatus("Uploading…");
 
@@ -71,6 +74,13 @@ export function AdminSermonListenPanel() {
     formData.set("file", file);
 
     try {
+      if (blobConfigured) {
+        await upload(`sermons/listen/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`, file, { access: "public", handleUploadUrl: "/api/admin/sermons/listen", clientPayload: JSON.stringify({ youtubeUrl, title }), multipart: true, onUploadProgress: ({ percentage }) => setStatus(`Uploading… ${Math.round(percentage)}%`) });
+        setStatus("Upload complete. Publishing confirmation may take a moment. Refresh the list to verify Listen is ready.");
+        setFile(null);
+        await load();
+        return;
+      }
       const response = await fetch("/api/admin/sermons/listen", {
         method: "POST",
         body: formData,
@@ -101,10 +111,9 @@ export function AdminSermonListenPanel() {
   return (
     <div className="space-y-6">
       <Card className="p-5 md:p-6">
-        <h2 className="font-display text-lg font-semibold text-night-900">Publish Listen audio</h2>
+        <h2 className="font-display text-lg font-semibold text-night-900">Sermon Publishing Studio</h2>
         <p className="mt-1 text-sm text-night-600">
-          Subsplash-style: paste the YouTube message, upload one audio file, and Listen works in the app
-          immediately. Watch still uses YouTube.
+          Select a YouTube sermon and upload audio exported from your original Switcher recording. Watch still uses YouTube. Video conversion is not yet supported.
         </p>
 
         {!blobConfigured ? (
