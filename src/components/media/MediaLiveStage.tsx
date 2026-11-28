@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useEffect, useState } from "react";
 import { LiveStreamCountdown } from "@/components/live/LiveStreamCountdown";
@@ -44,10 +45,7 @@ export function MediaLiveStage({ layout = "default" }: MediaLiveStageProps) {
   const showAsLive = anyLive || scheduledLive;
   const showStageCountdown =
     !showAsLive && !scheduleLoading && Boolean(schedule) && livePhase === "upcoming";
-  const stagePreview =
-    scheduledLive && schedule
-      ? getStreamPreviewForPlatform(schedule.platform)
-      : active;
+  const stagePreview = active;
   const stageTitle = showStageCountdown
     ? schedule!.title
     : showAsLive
@@ -211,6 +209,7 @@ export function MediaLiveStage({ layout = "default" }: MediaLiveStageProps) {
         </div>
       </div>
 
+      {permissions.canManageAdmin ? <Link href="/admin/sermons" className="block rounded-xl border border-[#484848] bg-[#292929] p-4 font-semibold !text-[#e0c66b]">Sermon Publishing Studio →</Link> : null}
       {canManage ? <details className="media-v6-manage"><summary>Manage Media</summary><div className="media-v6-admin space-y-3"><LiveStreamNotifyPanel
         compact={isMobile}
         isLive={showAsLive}
