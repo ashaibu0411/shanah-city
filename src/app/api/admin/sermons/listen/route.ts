@@ -1,3 +1,4 @@
+import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { canManageAsAdmin } from "@/lib/admin-access-server";
@@ -47,14 +48,32 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (request.headers.get("content-type")?.includes("application/json")) {
+    try {
+      const body = await request.json() as HandleUploadBody;
+      const result = await handleUpload({ body, request,
+        onBeforeGenerateToken: async (pathname, clientPayload) => {
+          const user = await getUserFromSession((await cookies()).get(SESSION_COOKIE)?.value);
+          if (!user || !(await canManageAsAdmin(user))) throw new Error("Admin access required.");
+          const input = JSON.parse(clientPayload || "{}");
+          const videoId = parseYouTubeVideoId(String(input.youtubeUrl || ""));
+          if (!videoId || !/^sermons\/listen\/[a-zA-Z0-9._-]+\.(mp3|m4a|wav|ogg|webm)$/i.test(pathname)) throw new Error("Invalid sermon or audio filename.");
+          return { allowedContentTypes: ["audio/mpeg","audio/mp4","audio/x-m4a","audio/wav","audio/webm","audio/ogg"], maximumSizeInBytes: 120 * 1024 * 1024, addRandomSuffix: true, tokenPayload: JSON.stringify({ videoId, title: String(input.title || "").slice(0,300), userId: user.id, userName: user.name }) };
+        },
+        onUploadCompleted: async ({ blob, tokenPayload }) => {
+          const data = JSON.parse(tokenPayload || "{}");
+          if (!data.videoId || !data.userId || !blob.pathname.startsWith("sermons/listen/")) throw new Error("Invalid upload metadata.");
+          await upsertSermonListenRecord({ youtubeVideoId: data.videoId, title: data.title || undefined, audioUrl: blob.url, audioFileName: blob.pathname.split("/").pop(), uploadedById: data.userId, uploadedByName: data.userName });
+          invalidateSermonAudioOverrideCache();
+        },
+      });
+      return NextResponse.json(result);
+    } catch (error) { return NextResponse.json({error: error instanceof Error ? error.message : "Upload failed."}, {status:400}); }
+  }
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   const user = await getUserFromSession(token);
-
-  if (!(await canManageAsAdmin(user))) {
-    return NextResponse.json({ error: "Admin access required." }, { status: 403 });
-  }
-
+  if (!(await canManageAsAdmin(user))) return NextResponse.json({error:"Admin access required."},{status:403});
   try {
     const formData = await request.formData();
     const youtubeInput = String(formData.get("youtubeUrl") ?? formData.get("youtubeVideoId") ?? "").trim();
