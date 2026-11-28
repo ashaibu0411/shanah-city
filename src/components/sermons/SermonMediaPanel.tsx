@@ -106,12 +106,12 @@ export function SermonMediaPanel({
       {!showVideo ? <SermonPlaybackHint compact={compact} watching={false} /> : null}
       {error ? (
         <div
-          className="mx-3 mb-3 mt-1 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium leading-relaxed text-amber-950 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-100 dark:ring-amber-800/50"
+          className="mx-3 mb-3 mt-1 rounded-lg bg-[#303030] px-3 py-3 text-sm font-medium leading-relaxed text-white ring-1 ring-[#57534b]"
           role="alert"
         >
-          <p>{error}</p>
+          <p className="!text-white">{error}</p>
           {permissions.canManageAdmin ? (
-            <Link href="/admin/sermons" className="mt-2 inline-block font-bold text-teal-900 underline">
+            <Link href="/admin/sermons" className="mt-2 inline-block font-bold !text-[#e0c66b] underline">
               Publish Listen audio for this message →
             </Link>
           ) : null}
