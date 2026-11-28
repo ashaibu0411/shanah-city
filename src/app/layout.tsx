@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { DM_Sans, Fraunces, Inter, Playfair_Display } from "next/font/google";
+import { Inter } from "next/font/google";
 import { AppShell } from "@/components/app/AppShell";
 import { PublicComplianceChrome } from "@/components/compliance/PublicComplianceChrome";
 import { APP_THEME_STORAGE_KEY } from "@/lib/theme";
@@ -10,17 +10,17 @@ import "./marriage-counselor.css";
 
 const bootLogoSrc = `${brandLogos.light}?boot=2`;
 
-const sans = DM_Sans({
+const sans = Inter({
   subsets: ["latin"],
   variable: "--font-sans",
 });
 
-const display = Fraunces({
+const display = Inter({
   subsets: ["latin"],
   variable: "--font-display",
 });
 
-const homeHero = Fraunces({
+const homeHero = Inter({
   subsets: ["latin"],
   variable: "--font-home-hero",
 });
@@ -32,7 +32,7 @@ const couplesUi = Inter({
   display: "swap",
 });
 
-const couplesDisplay = Playfair_Display({
+const couplesDisplay = Inter({
   subsets: ["latin"],
   variable: "--font-couples-display",
   display: "swap",
