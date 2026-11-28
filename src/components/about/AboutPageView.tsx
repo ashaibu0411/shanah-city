@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Image from "next/image";
+import { homeLiveSpotlightImage } from "@/lib/home-explore-tile-images";
 import { leadership, site } from "@/lib/site";
 
 const values = [
@@ -32,46 +34,49 @@ const initiatives = [
   { title: "Vocational development", detail: "Envisioning skills training, mentoring, and opportunities that help people grow in confidence, stability, and purpose." },
 ];
 
-const anchorClass = "inline-flex min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-[var(--sc-warm-border)] bg-[var(--sc-warm-surface)] px-3 py-2 text-[13px] font-semibold text-[var(--sc-warm-ink)] transition hover:opacity-80 sm:min-h-11 sm:px-4 sm:py-2.5 sm:text-sm";
+const anchorClass = "inline-flex min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-[var(--sc-warm-border)] bg-[var(--sc-warm-surface)] px-3 py-2 text-[13px] font-semibold text-[var(--sc-warm-ink)] transition hover:opacity-80 sm:min-h-11 sm:px-4 sm:py-2.5 sm:text-sm";
 const sectionClass = "min-w-0 scroll-mt-24 border-b border-[#ded5c8] py-7 sm:py-10";
 
 export function AboutPageView() {
   return (
-    <main className="mx-auto w-full min-w-0 max-w-4xl px-1 pb-32 pt-3 sm:px-6 sm:pt-8" style={{ fontFamily: "var(--sc-brand-font, inherit)", color: "var(--sc-warm-ink, #2d2418)", background: "radial-gradient(ellipse at top, var(--sc-warm-soft, #eed8cc) 0%, transparent 28rem), var(--sc-warm-bg, #f7f4ee)" }}>
-      <header className="relative overflow-hidden px-1 py-8 sm:px-4 sm:py-12">
+    <main className="mx-auto w-full min-w-0 max-w-4xl px-2 pb-32 pt-3 sm:px-6 sm:pt-8" style={{ fontFamily: "var(--sc-brand-font, inherit)", color: "var(--sc-warm-ink, #2d2418)", background: "var(--sc-warm-bg, #f7f4ee)" }}>
+      <header className="relative overflow-hidden pb-5 sm:pb-8">
+        <div className="relative mb-5 aspect-[16/10] overflow-hidden rounded-2xl sm:aspect-[16/7]"><Image src={homeLiveSpotlightImage} alt="Shanah City church service" fill priority sizes="(max-width: 768px) 100vw, 896px" className="object-cover object-[center_28%]" /></div>
         <div className="relative max-w-3xl">
-          <p className="text-xs font-extrabold uppercase tracking-[0.23em] text-[var(--sc-warm-action)]">Welcome to Shanah City</p>
-          <h1 className="mt-3 break-words font-display text-[clamp(2rem,8vw,3rem)] font-medium leading-[1.14] tracking-tight sm:mt-4 sm:text-5xl lg:text-6xl">Our Story. Our Faith. Our Purpose.</h1>
-          <p className="mt-4 text-base font-semibold leading-7 text-[var(--sc-warm-action)] sm:mt-5 sm:text-xl">{site.tagline}</p>
+          <p className="text-xs font-extrabold uppercase tracking-[0.23em] text-[var(--sc-warm-action)]">Discover Shanah City</p>
+          <h1 className="mt-3 break-words text-[clamp(2rem,8vw,3rem)] font-normal leading-[1.14] tracking-tight sm:mt-4 sm:text-5xl lg:text-6xl">Our Story. Our Faith. Our Purpose.</h1>
+          <p className="mt-3 text-base font-semibold leading-6 text-[var(--sc-warm-ink)] sm:mt-5 sm:text-xl">{site.tagline}</p>
           <p className="mt-3 max-w-2xl text-[16px] leading-7 text-[var(--sc-warm-muted)] sm:text-base sm:leading-8">A Christ-centered, Spirit-empowered church family being transformed by His glory and called to make His love visible in our communities and beyond.</p>
-          <nav aria-label="Explore About Shanah City" className="-mx-1 mt-6 flex flex-wrap gap-2 px-1 pb-2 sm:mt-8 sm:flex-wrap sm:overflow-visible sm:pb-0">
+          <nav aria-label="Explore About Shanah City" className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-2 sm:flex-wrap">
             <a className={anchorClass} href="#our-story">Our story</a>
             <a className={anchorClass} href="#meaning-of-shanah">The word Shanah</a>
             <a className={anchorClass} href="#mission-vision">Mission & vision</a>
             <a className={anchorClass} href="#core-values">Core values</a>
             <a className={anchorClass} href="#beliefs">What we believe</a>
+            <a className={anchorClass} href="#community">Community</a>
+            <a className={anchorClass} href="#leadership">Leadership</a>
           </nav>
         </div>
       </header>
 
       <section id="our-story" className={sectionClass}>
         <p className="text-sm font-extrabold uppercase tracking-[0.15em] text-[var(--sc-warm-action)]">Established October 1, 2017 · Denver, Colorado</p>
-        <h2 className="mt-2 font-display text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 leading-tight sm:text-4xl">A calling that became a city</h2>
+        <h2 className="mt-2 text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 leading-tight sm:text-4xl">A calling that became a city</h2>
         <div className="mt-4 grid min-w-0 gap-5 text-[15px] leading-7 text-[var(--sc-warm-muted)] sm:mt-6 sm:gap-7 sm:text-base sm:leading-8 ">
           <div className="space-y-4 sm:space-y-5">
             <p>Shanah City began on October 1, 2017, in Denver, Colorado, through what its founders, <strong>Apostle Zaq Nombre and Lady Nayram Nombre</strong>, believe was a divine call to establish a Christ-centered ministry. The church was originally known as <strong>Shanah International Center</strong>.</p>
             <p>During a worship service, the ministry received a defining prophetic word: <strong>“Out of you shall come a city.”</strong> That word enlarged the vision beyond a gathering or a building. It spoke of people being raised, families being strengthened, disciples being equipped, and a spiritual community whose influence would extend beyond its walls. In response, the ministry became known as <strong>Shanah City</strong>.</p>
             <p>What began as an act of faith continues as a commitment to introduce people to Jesus Christ, help believers mature in Him, cultivate authentic fellowship, and serve our neighbors with compassion. Shanah City is a diverse, family-oriented, non-denominational charismatic church rooted in the Word of God and dependent on the Holy Spirit.</p>
           </div>
-
+          <div className="relative aspect-[16/10] overflow-hidden rounded-2xl"><Image src="/home/pastor-portrait-ministry.jpg" alt="Ministry at Shanah City" fill sizes="(max-width: 768px) 100vw, 896px" className="object-cover object-[center_20%]" /></div>
         </div>
       </section>
 
       <section id="meaning-of-shanah" className={sectionClass}>
-        <div className="py-2">
+        <div className="rounded-2xl border border-[var(--sc-warm-border)] bg-[var(--sc-warm-surface)] p-4 sm:p-7">
           <p className="text-xs font-extrabold uppercase tracking-[0.15em] text-[var(--sc-warm-action)]">The word Shanah</p>
           <p className="mt-3 font-display text-4xl font-bold text-[var(--sc-warm-ink)] sm:text-5xl" lang="he" dir="rtl">שָׁנָה</p>
-          <h2 className="mt-3 font-display text-[1.55rem] font-extrabold leading-tight text-[var(--sc-warm-ink)] sm:text-3xl">Every Season Must Produce Transformation</h2>
+          <h2 className="mt-3 text-[1.55rem] font-extrabold leading-tight text-[var(--sc-warm-ink)] sm:text-3xl">Every Season Must Produce Transformation</h2>
           <div className="mt-5 max-w-4xl space-y-4 text-[15px] leading-7 text-[var(--sc-warm-muted)] sm:space-y-5 sm:text-base sm:leading-8">
             <p>The name <strong>Shanah</strong> comes from the Hebrew word <span lang="he">שָׁנָה</span> (<em>shanah</em>), meaning <strong>“year.”</strong> Beyond its reference to a period of time, the word carries profound spiritual significance for our ministry—one rooted in the principles of cycles, renewal, repetition, and change.</p>
             <p>A year represents a complete cycle, a journey from its beginning to its end. Yet at Shanah City, we believe that a year is more than the passing of twelve months. It is an opportunity for divine transformation.</p>
@@ -88,14 +93,14 @@ export function AboutPageView() {
 
       <section id="mission-vision" className={sectionClass}>
         <p className="text-sm font-extrabold uppercase tracking-[0.15em] text-[var(--sc-warm-action)]">What guides us</p>
-        <h2 className="mt-2 font-display text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 sm:text-4xl">Our mission & vision</h2>
+        <h2 className="mt-2 text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 sm:text-4xl">Our mission & vision</h2>
         <div className="mt-5 grid gap-3 sm:mt-6 sm:gap-4 md:grid-cols-2">
-          <div className="rounded-xl bg-[var(--sc-warm-soft)] p-5 sm:rounded-2xl text-[var(--sc-warm-ink)] sm:p-8">
+          <div className="rounded-xl border border-[var(--sc-warm-border)] bg-[var(--sc-warm-surface)] p-5 sm:rounded-2xl text-[var(--sc-warm-ink)] sm:p-8">
             <h3 className="text-sm font-bold uppercase tracking-[0.15em] text-[var(--sc-warm-action)]">Our mission</h3>
             <p className="mt-3 text-xl font-extrabold leading-snug sm:mt-4 sm:text-2xl">Changing lives to higher levels in God.</p>
-            <p className="mt-4 text-base leading-7 text-[var(--sc-warm-action)]">We lead people into a growing relationship with Jesus Christ through biblical teaching, Spirit-led worship, prayer, discipleship, and authentic Christian community.</p>
+            <p className="mt-4 text-base leading-7 text-[var(--sc-warm-muted)]">We lead people into a growing relationship with Jesus Christ through biblical teaching, Spirit-led worship, prayer, discipleship, and authentic Christian community.</p>
           </div>
-          <div className="rounded-xl bg-[var(--sc-warm-soft)] p-5 sm:rounded-2xl sm:p-8">
+          <div className="rounded-xl border border-[var(--sc-warm-border)] bg-[var(--sc-warm-surface)] p-5 sm:rounded-2xl sm:p-8">
             <h3 className="text-sm font-bold uppercase tracking-[0.15em] text-[var(--sc-warm-action)]">Our vision</h3>
             <p className="mt-3 text-xl font-extrabold leading-snug sm:mt-4 sm:text-2xl text-[var(--sc-warm-ink)]">A transformed people who transform their world.</p>
             <p className="mt-4 text-base leading-7 text-[var(--sc-warm-muted)]">We envision a thriving spiritual family that reveals the glory of Christ, equips disciples to live out their God-given purpose, strengthens families, and raises people who bring hope and positive influence to their communities and the nations.</p>
@@ -106,7 +111,7 @@ export function AboutPageView() {
 
       <section id="community" className={sectionClass}>
         <p className="text-sm font-extrabold uppercase tracking-[0.15em] text-[var(--sc-warm-action)]">Faith beyond Sunday</p>
-        <h2 className="mt-2 font-display text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 sm:text-4xl">A church for the community</h2>
+        <h2 className="mt-2 text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 sm:text-4xl">A church for the community</h2>
         <p className="mt-4 max-w-4xl text-[15px] leading-7 text-[var(--sc-warm-muted)] sm:mt-5 sm:text-base sm:leading-8">We believe the church is called not only to gather in worship but also to be present where people live, learn, work, and raise their families. We want children to flourish, parents to find support, young adults to discover purpose, and neighbors to experience the love of Christ in ways they can recognize and receive.</p>
         <p className="mt-3 max-w-4xl text-[15px] leading-7 text-[var(--sc-warm-muted)] sm:mt-4 sm:text-base sm:leading-8">As we grow, Shanah City is <strong>exploring and developing</strong> community-focused initiatives, including the opportunities below. These describe our direction and aspirations; they are <strong>not claims that every program is currently operating</strong>. We intend to build responsibly through capable leaders, appropriate safeguards, community listening, and trusted partnerships.</p>
         <div className="mt-5 grid gap-3 sm:mt-7 sm:grid-cols-2 sm:gap-4">
@@ -122,7 +127,7 @@ export function AboutPageView() {
 
       <section id="core-values" className={sectionClass}>
         <p className="text-sm font-extrabold uppercase tracking-[0.15em] text-[var(--sc-warm-action)]">The culture we cultivate</p>
-        <h2 className="mt-2 font-display text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 sm:text-4xl">Our creed & core values</h2>
+        <h2 className="mt-2 text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 sm:text-4xl">Our creed & core values</h2>
         <p className="mt-3 text-[15px] leading-7 text-[var(--sc-warm-muted)] sm:mt-4 sm:text-base sm:leading-8">These ten convictions shape how we worship, lead, serve, relate to one another, and represent Christ wherever we go. Tap any value to explore its meaning.</p>
         <div className="mt-5 grid gap-3 sm:mt-7 md:grid-cols-2">
           {values.map((value, index) => (
@@ -143,7 +148,7 @@ export function AboutPageView() {
 
       <section id="beliefs" className={sectionClass}>
         <p className="text-sm font-extrabold uppercase tracking-[0.15em] text-[var(--sc-warm-action)]">Rooted in the Word</p>
-        <h2 className="mt-2 font-display text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 sm:text-4xl">Our foundational beliefs</h2>
+        <h2 className="mt-2 text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 sm:text-4xl">Our foundational beliefs</h2>
         <p className="mt-3 text-[15px] leading-7 text-[var(--sc-warm-muted)] sm:mt-4 sm:text-base sm:leading-8">We are a Bible-believing, Christ-centered, Spirit-empowered church. These eight foundations summarize central truths we teach and practice. Open any topic to explore the explanation and Scripture references.</p>
         <div className="mt-5 space-y-2.5 sm:mt-7 sm:space-y-3">
           {beliefs.map((belief, index) => (
@@ -161,7 +166,7 @@ export function AboutPageView() {
 
       <section id="leadership" className={sectionClass}>
         <p className="text-sm font-extrabold uppercase tracking-[0.15em] text-[var(--sc-warm-action)]">Servant leadership</p>
-        <h2 className="mt-2 font-display text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 sm:text-4xl">People called to serve</h2>
+        <h2 className="mt-2 text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 sm:text-4xl">People called to serve</h2>
         <p className="mt-3 text-[15px] leading-7 text-[var(--sc-warm-muted)] sm:mt-4 sm:text-base sm:leading-8">Apostle Zaq Nombre and Lady Nayram Nombre founded Shanah City in faith and continue to encourage a culture of Christ-centered leadership, discipleship, and compassionate service. Ministry leaders and volunteers help carry this calling into every area of church life.</p>
         <div className="mt-4 grid gap-2.5 sm:mt-6 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
           {leadership.map((leader) => (
@@ -174,7 +179,7 @@ export function AboutPageView() {
       </section>
 
       <section className="rounded-2xl bg-[var(--sc-warm-soft)] px-5 py-7 sm:rounded-[1.65rem] text-[var(--sc-warm-ink)] sm:p-10">
-        <h2 className="font-display text-[1.55rem] font-extrabold leading-tight sm:text-3xl">There is a place for you here.</h2>
+        <h2 className="text-[1.55rem] font-extrabold leading-tight sm:text-3xl">There is a place for you here.</h2>
         <p className="mt-3 max-w-3xl text-[15px] leading-7 text-[var(--sc-warm-action)] sm:text-base sm:leading-8">Whether you are exploring faith, looking for a church family, or seeking opportunities to serve your community, we would love to connect with you.</p>
         <div className="mt-5 flex flex-col gap-2.5 min-[440px]:flex-row min-[440px]:flex-wrap sm:mt-6 sm:gap-3">
           <Link href="/connect" className="inline-flex min-h-11 w-full items-center justify-center rounded-full min-[440px]:w-auto sm:min-h-12 bg-[var(--sc-warm-action)] !text-white px-6 py-3 text-sm font-bold text-[var(--sc-warm-ink)] hover:opacity-90">Plan a visit</Link>
