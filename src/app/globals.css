@@ -7905,7 +7905,27 @@ html body.premium-home-v3-active .shanah-porcelain-home .ph4-event-row__date {ba
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-give,html body .premium-home a[href="/fasting-prayer-2027"],html body .shanah-porcelain-home a[href="/fasting-prayer-2027"] {background:var(--sc-warm-action)!important;border-color:transparent!important;box-shadow:none!important;color:white!important;border-radius:24px!important;}
 html body .shanah-porcelain-home a[href="/fasting-prayer-2027"] p,html body .premium-home a[href="/fasting-prayer-2027"] :is(p,span) {color:white!important;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile {background:var(--sc-warm-surface)!important;border:1px solid var(--sc-warm-border)!important;box-shadow:none!important;border-radius:20px!important;}
-html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile :is(.ph4-tile__image,.ph4-tile__scrim) {display:none!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile :is(.ph4-tile__image,.ph4-tile__scrim) {display:block!important;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile__label {color:var(--sc-warm-ink)!important;text-shadow:none!important;font-size:17px!important;font-weight:800!important;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile :is(.ph4-tile__icon,.ph4-tile__chevron) {color:var(--sc-warm-accent)!important;filter:none!important;}
 html body.premium-home-v3-active .mobile-app-header .ph4-header-wordmark {color:var(--sc-warm-accent)!important;}
+
+/* Warm Editorial V1.1 — restore photography and reserve space for fixed dock. */
+html body[data-shell="mobile"] .app-main {padding-bottom:calc(128px + env(safe-area-inset-bottom, 0px))!important;scroll-padding-bottom:calc(128px + env(safe-area-inset-bottom, 0px));}
+html body[data-shell="mobile"] .shanah-porcelain-home {padding-bottom:24px!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile {min-height:132px!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile__scrim {background:linear-gradient(180deg,transparent 5%,rgba(45,36,24,.25) 40%,rgba(45,36,24,.92) 100%)!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile__label {color:#fffdfb!important;font-size:1.0625rem!important;line-height:1.25;font-weight:750!important;text-shadow:0 1px 3px #2d2418!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile :is(.ph4-tile__icon,.ph4-tile__chevron) {color:#fffdfb!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__title {font-size:clamp(2rem,9vw,2.375rem)!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__tagline {font-size:1rem!important;}
+html body.premium-home-v3-active .shanah-porcelain-home a[href="/about"] {background:var(--sc-warm-surface)!important;border-color:var(--sc-warm-border)!important;box-shadow:none!important;}
+html body.premium-home-v3-active .shanah-porcelain-home a[href="/about"] h2 {color:var(--sc-warm-ink)!important;font-size:1.375rem!important;line-height:1.3;}
+html body.premium-home-v3-active .shanah-porcelain-home a[href="/about"] p {color:var(--sc-warm-muted)!important;font-size:1rem!important;line-height:1.5;}
+html body.premium-home-v3-active .shanah-porcelain-home a[href="/about"] span[class*="bg-"],html body.premium-home-v3-active .shanah-porcelain-home .premium-guest-cta__pill,html body.premium-home-v3-active .shanah-porcelain-home .premium-home-v3__balance-lower > a.mobile-card[href="/check-in"] > span:last-child {background:var(--sc-warm-action)!important;color:white!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .premium-home-v3__balance-lower > a.mobile-card[href="/check-in"] {background:var(--sc-warm-surface)!important;border-color:var(--sc-warm-border)!important;box-shadow:none!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .premium-home-v3__balance-lower > a.mobile-card[href="/check-in"] p {color:var(--sc-warm-ink)!important;}
+html body.premium-home-v3-active.premium-home-v4-active .mobile-app-header .ph4-header-wordmark {color:var(--sc-warm-accent)!important;}
+html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock .mobile-nav-link .mobile-nav-label {font-size:.8125rem!important;}
+html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock .mobile-nav-link:not(.is-active) :is(svg,.mobile-nav-icon,.mobile-nav-icon-shell) {color:var(--sc-warm-muted)!important;}
+html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active :is(svg,.mobile-nav-icon,.mobile-nav-icon-shell) {color:var(--sc-warm-accent)!important;}
