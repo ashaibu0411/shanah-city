@@ -18,6 +18,7 @@ export function ShanahMediaMiniPlayer() {
     position,
     duration,
     pause,
+    stop,
     resume,
     fullPlayerOpen,
     setFullPlayerOpen,
@@ -72,6 +73,7 @@ export function ShanahMediaMiniPlayer() {
           >
             ↑
           </button>
+          <button type="button" onClick={stop} aria-label="Close player and stop playback" className="shrink-0 min-h-[44px] min-w-[44px] rounded-full bg-white/10 text-xl text-white">×</button>
         </div>
       </div>
     </div>
