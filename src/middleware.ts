@@ -11,6 +11,11 @@ export function middleware(request: NextRequest) {
   const host = (request.headers.get("host") || "").toLowerCase().split(":")[0];
   const path = request.nextUrl.pathname.replace(/\/$/, "") || "/";
 
+  if (path === "/privacy" && (host === "shanahcity.org" || host === "www.shanahcity.org")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/api/public-privacy";
+    return NextResponse.rewrite(url);
+  }
   if (standalonePublicPages.has(path)) {
     const headers = new Headers(request.headers);
     headers.set("x-shanah-standalone-public", "1");
