@@ -7863,3 +7863,49 @@ body:has(.sc-v4-media) .mobile-nav-link.is-active,body:has(.sc-v4-sermons) .mobi
 .sc-v4-media .media-v6-admin .flex.flex-wrap:has(> div > p.tabular-nums),.sc-v4-media .media-v6-admin .flex.flex-wrap:has(> div > p.font-display) {flex-wrap:nowrap!important;gap:6px!important;}
 .sc-v4-media .media-v6-admin .flex.flex-wrap > div:has(> p.font-display) {flex:1;min-width:0!important;padding:8px 2px!important;}
 .sc-v4-media .media-v6-admin p.font-display.tabular-nums {font-size:26px!important;}
+
+
+/* Shanah City Warm Editorial V1 — approved default palette. Keep route-specific content and behavior. */
+:root {--sc-warm-bg:#faf7f2;--sc-warm-surface:#fffdfb;--sc-warm-ink:#2d2418;--sc-warm-muted:#4a3d2e;--sc-warm-border:#efeae2;--sc-warm-accent:#c45d3e;--sc-warm-action:#a94b30;--sc-warm-soft:#efd8ce;}
+html.dark {--sc-warm-bg:#211c18;--sc-warm-surface:#2d2621;--sc-warm-ink:#faf7f2;--sc-warm-muted:#cfbfb0;--sc-warm-border:#493c33;--sc-warm-accent:#ed9b7c;--sc-warm-action:#a94b30;--sc-warm-soft:#51372d;}
+body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock,
+html body[data-shell="mobile"].premium-home-v3-active.premium-home-v4-active nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock,
+html.dark body[data-shell="mobile"].premium-home-v3-active.premium-home-v4-active nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock {
+ background:var(--sc-warm-surface)!important;border:1px solid var(--sc-warm-border)!important;box-shadow:0 3px 14px #2d241814!important;backdrop-filter:none!important;
+}
+html body[data-shell="mobile"] nav.app-mobile-bottom-nav--dock .mobile-nav-link:not(.is-active),
+html body[data-shell="mobile"] nav.app-mobile-bottom-nav--dock .mobile-nav-link:not(.is-active) :is(.mobile-nav-label,.mobile-nav-icon-shell,.mobile-nav-icon) {color:var(--sc-warm-muted)!important;}
+html body[data-shell="mobile"] nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active {background:var(--sc-warm-soft)!important;color:var(--sc-warm-action)!important;}
+html body[data-shell="mobile"] nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active :is(.mobile-nav-label,.mobile-nav-icon-shell,.mobile-nav-icon) {color:var(--sc-warm-action)!important;background:transparent!important;box-shadow:none!important;border-color:transparent!important;}
+html.dark body[data-shell="mobile"] nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active :is(.mobile-nav-label,.mobile-nav-icon-shell,.mobile-nav-icon) {color:var(--sc-warm-accent)!important;}
+html body.premium-home-v3-active.premium-home-v4-active:has(.shanah-porcelain-home),
+html body.premium-home-v3-active.premium-home-v4-active:has(.shanah-porcelain-home) .app-main,
+html body.premium-home-v3-active.premium-home-v4-active:has(.shanah-porcelain-home) .mobile-app-header {background:var(--sc-warm-bg)!important;color:var(--sc-warm-ink)!important;border-color:var(--sc-warm-border)!important;box-shadow:none!important;}
+html body.premium-home-v3-active.premium-home-v4-active .app-main::before {background:none!important;}
+html body.premium-home-v3-active.premium-home-v4-active:has(.shanah-porcelain-home) {
+ --home-v3-background:var(--sc-warm-bg);--home-v3-midnight:var(--sc-warm-bg);--home-v3-indigo:var(--sc-warm-bg);--home-v3-deep-violet:var(--sc-warm-soft);--home-v3-purple-surface:var(--sc-warm-surface);--home-v3-electric-violet:var(--sc-warm-action);--home-v3-gold:var(--sc-warm-accent);--home-v3-gold-bright:var(--sc-warm-accent);--home-v3-text-primary:var(--sc-warm-ink);--home-v3-text-secondary:var(--sc-warm-muted);--home-v3-border:var(--sc-warm-border);--ph2-cream:var(--sc-warm-ink);--ph2-cream-muted:var(--sc-warm-muted);--ph2-gold:var(--sc-warm-accent);--ph2-surface:var(--sc-warm-surface);--ph2-border:var(--sc-warm-border);
+}
+html body .shanah-porcelain-home,html body .premium-home--desktop {font-family:var(--font-couples-ui),-apple-system,BlinkMacSystemFont,sans-serif;color:var(--sc-warm-ink);}
+html body .shanah-porcelain-home :is(h1,h2,h3,.font-display,.font-home-hero),html body .premium-home--desktop :is(h1,h2,h3) {font-family:var(--font-couples-ui),-apple-system,BlinkMacSystemFont,sans-serif!important;}
+html body.premium-home-v3-active .shanah-porcelain-home > .ph4-hero--v3.ph4-hero--editorial {display:flex;flex-direction:column-reverse;min-height:0!important;background:var(--sc-warm-surface)!important;border:1px solid var(--sc-warm-border)!important;box-shadow:none!important;border-radius:24px!important;overflow:hidden;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__media {position:relative!important;inset:auto!important;height:180px;min-height:180px;overflow:hidden;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__content {position:relative!important;min-height:0!important;padding:24px 20px!important;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 :is(.ph4-hero__scrim,.ph4-hero__glow,.ph4-hero__sunrise) {display:none!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 :is(.ph4-hero__greeting,.ph4-hero__welcome,.ph4-hero__tagline,.ph4-hero__title,.ph4-hero__service) {text-shadow:none!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__greeting {color:var(--sc-warm-accent)!important;font-size:12px!important;font-weight:800!important;letter-spacing:.15em;}
+html body .shanah-porcelain-home .ph4-hero__greeting::after {display:none!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__title {color:var(--sc-warm-ink)!important;font-size:clamp(34px,9vw,44px)!important;font-weight:400!important;letter-spacing:-.045em;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 :is(.ph4-hero__welcome,.ph4-hero__tagline) {color:var(--sc-warm-muted)!important;font-style:normal!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__service {background:var(--sc-warm-soft)!important;color:var(--sc-warm-ink)!important;border:0!important;box-shadow:none!important;}
+html body.premium-home-v3-active .shanah-porcelain-home :is(.ph4-section__title,.premium-section__title,.ph4-event-row__title,.ph4-sermon__title,.ph4-event-row__day) {color:var(--sc-warm-ink)!important;font-weight:800!important;}
+html body.premium-home-v3-active .shanah-porcelain-home :is(.ph4-section__link,.premium-section__link,.ph4-event-row__month,.ph4-event-row__chevron,.ph4-sermon__all,.ph4-sermon__date) {color:var(--sc-warm-accent)!important;}
+html body.premium-home-v3-active .shanah-porcelain-home :is(.ph4-event-row__meta,.ph4-event-row__location,.ph4-sermon__speaker) {color:var(--sc-warm-muted)!important;}
+html body.premium-home-v3-active .shanah-porcelain-home :is(.ph4-event-row,.ph4-sermon,.premium-home-v3__balance-lower,.premium-guest-cta,.premium-stories__guest,.ph4-section:has(.ph4-events),.ph4-section:has(.ph4-sermon)) {background:var(--sc-warm-surface)!important;border-color:var(--sc-warm-border)!important;box-shadow:none!important;color:var(--sc-warm-ink)!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-event-row__date {background:var(--sc-warm-soft)!important;border-color:var(--sc-warm-border)!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-give,html body .premium-home a[href="/fasting-prayer-2027"],html body .shanah-porcelain-home a[href="/fasting-prayer-2027"] {background:var(--sc-warm-action)!important;border-color:transparent!important;box-shadow:none!important;color:white!important;border-radius:24px!important;}
+html body .shanah-porcelain-home a[href="/fasting-prayer-2027"] p,html body .premium-home a[href="/fasting-prayer-2027"] :is(p,span) {color:white!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile {background:var(--sc-warm-surface)!important;border:1px solid var(--sc-warm-border)!important;box-shadow:none!important;border-radius:20px!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile :is(.ph4-tile__image,.ph4-tile__scrim) {display:none!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile__label {color:var(--sc-warm-ink)!important;text-shadow:none!important;font-size:17px!important;font-weight:800!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile :is(.ph4-tile__icon,.ph4-tile__chevron) {color:var(--sc-warm-accent)!important;filter:none!important;}
+html body.premium-home-v3-active .mobile-app-header .ph4-header-wordmark {color:var(--sc-warm-accent)!important;}
