@@ -7848,3 +7848,18 @@ body:has(.sc-v4-media) .mobile-nav-link.is-active,body:has(.sc-v4-sermons) .mobi
 .sc-v4-media .media-v6-admin > div {background:#292929!important;border-color:#484848!important;}
 .sc-v4-media .media-v6-admin > div > p {color:#faf9f6!important;}
 .sc-v4-media .media-v6-admin .rounded-xl:has(> .flex) {max-width:100%;}
+
+/* Media management: readable controls independent of the global light/dark mode. */
+.sc-v4-media .media-v6-admin {color-scheme:dark;}
+.sc-v4-media .media-v6-admin :is(p,label,span,h3,strong) {color:#eeeae2!important;}
+.sc-v4-media .media-v6-admin :is(input:not([type=checkbox]),select,textarea) {background:#202020!important;color:#faf9f6!important;border:1px solid #57534b!important;border-radius:8px!important;width:100%;padding:10px 12px!important;min-height:44px;}
+.sc-v4-media .media-v6-admin :is(input,select,textarea):focus {outline:2px solid #c4aa48!important;outline-offset:2px;}
+.sc-v4-media .media-v6-admin :is(button,a) {font-size:14px!important;line-height:1.4!important;min-height:44px;white-space:normal;}
+.sc-v4-media .media-v6-admin button {background:#383838!important;color:#faf9f6!important;border:1px solid #555!important;border-radius:8px!important;}
+.sc-v4-media .media-v6-admin button:disabled {opacity:.5;}
+.sc-v4-media .media-v6-admin button:not(:disabled):focus-visible {outline:2px solid #c4aa48;}
+.sc-v4-media .media-v6-admin [class*="bg-white"],.sc-v4-media .media-v6-admin [class*="bg-violet"],.sc-v4-media .media-v6-admin [class*="bg-sand"] {background:#303030!important;border-color:#484848!important;box-shadow:none!important;}
+.sc-v4-media .media-v6-admin [class*="tracking-"] {color:#d5bc66!important;}
+.sc-v4-media .media-v6-admin .flex.flex-wrap:has(> div > p.tabular-nums),.sc-v4-media .media-v6-admin .flex.flex-wrap:has(> div > p.font-display) {flex-wrap:nowrap!important;gap:6px!important;}
+.sc-v4-media .media-v6-admin .flex.flex-wrap > div:has(> p.font-display) {flex:1;min-width:0!important;padding:8px 2px!important;}
+.sc-v4-media .media-v6-admin p.font-display.tabular-nums {font-size:26px!important;}
