@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
-import { homeLiveSpotlightImage } from "@/lib/home-explore-tile-images";
+import { getGalleryPhotos } from "@/lib/gallery-server";
+import { getGalleryVisibility } from "@/lib/gallery-types";
+import { getPhotoDisplayUrl, isExternalPhotoUrl, isPrivatePhotoUrl } from "@/lib/gallery-utils";
 import { leadership, site } from "@/lib/site";
 
 const values = [
@@ -37,11 +39,16 @@ const initiatives = [
 const anchorClass = "inline-flex min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-[var(--sc-warm-border)] bg-[var(--sc-warm-surface)] px-3 py-2 text-[13px] font-semibold text-[var(--sc-warm-ink)] transition hover:opacity-80 sm:min-h-11 sm:px-4 sm:py-2.5 sm:text-sm";
 const sectionClass = "min-w-0 scroll-mt-24 border-b border-[#ded5c8] py-7 sm:py-10";
 
-export function AboutPageView() {
+export async function AboutPageView() {
+  const photos = await getGalleryPhotos().catch(() => []);
+  const community = photos.filter((photo) => getGalleryVisibility(photo) === "public" && photo.album === "Community" && !isExternalPhotoUrl(photo.url) && !isPrivatePhotoUrl(photo.url) && Boolean(getPhotoDisplayUrl(photo))).slice(0, 3);
+  const hero = community[0];
+  const story = community[1];
+  const fellowship = community[2];
   return (
     <main className="mx-auto w-full min-w-0 max-w-4xl px-2 pb-32 pt-3 sm:px-6 sm:pt-8" style={{ fontFamily: "var(--sc-brand-font, inherit)", color: "var(--sc-warm-ink, #2d2418)", background: "var(--sc-warm-bg, #f7f4ee)" }}>
       <header className="relative overflow-hidden pb-5 sm:pb-8">
-        <div className="relative mb-5 aspect-[16/10] overflow-hidden rounded-2xl sm:aspect-[16/7]"><Image src={homeLiveSpotlightImage} alt="Shanah City church service" fill priority sizes="(max-width: 768px) 100vw, 896px" className="object-cover object-[center_28%]" /></div>
+        <div className="relative mb-5 aspect-[16/10] overflow-hidden rounded-2xl sm:aspect-[16/7]">{hero ? <img src={getPhotoDisplayUrl(hero)} alt={hero.title} className="h-full w-full object-cover object-center" /> : <Image src="/home/home-gallery-06.jpg" alt="Shanah City gallery" fill priority sizes="(max-width: 768px) 100vw, 896px" className="object-cover object-center" />}</div>
         <div className="relative max-w-3xl">
           <p className="text-xs font-extrabold uppercase tracking-[0.23em] text-[var(--sc-warm-action)]">Discover Shanah City</p>
           <h1 className="mt-3 break-words text-[clamp(2rem,8vw,3rem)] font-normal leading-[1.14] tracking-tight sm:mt-4 sm:text-5xl lg:text-6xl">Our Story. Our Faith. Our Purpose.</h1>
@@ -68,7 +75,7 @@ export function AboutPageView() {
             <p>During a worship service, the ministry received a defining prophetic word: <strong>“Out of you shall come a city.”</strong> That word enlarged the vision beyond a gathering or a building. It spoke of people being raised, families being strengthened, disciples being equipped, and a spiritual community whose influence would extend beyond its walls. In response, the ministry became known as <strong>Shanah City</strong>.</p>
             <p>What began as an act of faith continues as a commitment to introduce people to Jesus Christ, help believers mature in Him, cultivate authentic fellowship, and serve our neighbors with compassion. Shanah City is a diverse, family-oriented, non-denominational charismatic church rooted in the Word of God and dependent on the Holy Spirit.</p>
           </div>
-          <div className="relative aspect-[16/10] overflow-hidden rounded-2xl"><Image src="/home/pastor-portrait-ministry.jpg" alt="Ministry at Shanah City" fill sizes="(max-width: 768px) 100vw, 896px" className="object-cover object-[center_20%]" /></div>
+          <div className="relative aspect-[16/10] overflow-hidden rounded-2xl">{story ? <img src={getPhotoDisplayUrl(story)} alt={story.title} loading="lazy" className="h-full w-full object-cover object-center" /> : <Image src="/home/home-gallery-09.jpg" alt="Shanah City gallery" fill sizes="(max-width: 768px) 100vw, 896px" className="object-cover object-center" />}</div>
         </div>
       </section>
 
@@ -110,6 +117,7 @@ export function AboutPageView() {
       </section>
 
       <section id="community" className={sectionClass}>
+        {fellowship && <div className="mb-5 aspect-[16/10] overflow-hidden rounded-2xl"><img src={getPhotoDisplayUrl(fellowship)} alt={fellowship.title} loading="lazy" className="h-full w-full object-cover object-center" /></div>}
         <p className="text-sm font-extrabold uppercase tracking-[0.15em] text-[var(--sc-warm-action)]">Faith beyond Sunday</p>
         <h2 className="mt-2 text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 sm:text-4xl">A church for the community</h2>
         <p className="mt-4 max-w-4xl text-[15px] leading-7 text-[var(--sc-warm-muted)] sm:mt-5 sm:text-base sm:leading-8">We believe the church is called not only to gather in worship but also to be present where people live, learn, work, and raise their families. We want children to flourish, parents to find support, young adults to discover purpose, and neighbors to experience the love of Christ in ways they can recognize and receive.</p>
@@ -165,6 +173,7 @@ export function AboutPageView() {
       </section>
 
       <section id="leadership" className={sectionClass}>
+        <div className="relative mb-5 aspect-[16/10] overflow-hidden rounded-2xl"><Image src="/home/pastor-portrait-ministry.jpg" alt="Ministry at Shanah City" fill sizes="(max-width: 768px) 100vw, 896px" className="object-cover object-[center_20%]" /></div>
         <p className="text-sm font-extrabold uppercase tracking-[0.15em] text-[var(--sc-warm-action)]">Servant leadership</p>
         <h2 className="mt-2 text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 sm:text-4xl">People called to serve</h2>
         <p className="mt-3 text-[15px] leading-7 text-[var(--sc-warm-muted)] sm:mt-4 sm:text-base sm:leading-8">Apostle Zaq Nombre and Lady Nayram Nombre founded Shanah City in faith and continue to encourage a culture of Christ-centered leadership, discipleship, and compassionate service. Ministry leaders and volunteers help carry this calling into every area of church life.</p>
