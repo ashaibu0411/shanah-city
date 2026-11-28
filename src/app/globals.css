@@ -7947,3 +7947,13 @@ html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile__chevron{posit
 html body.premium-home-v3-active .shanah-porcelain-home a[href="/about"] h2{font-size:1.5rem!important;font-weight:800!important;}
 html body.premium-home-v3-active .shanah-porcelain-home a[href="/about"] p{font-size:var(--sc-body-size)!important;line-height:1.5!important;}
 html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock .mobile-nav-link .mobile-nav-label{font-weight:600!important;}
+
+/* Warm Editorial V2 — restore full-bleed welcome photo, retain V2 type scale. */
+html body.premium-home-v3-active .shanah-porcelain-home > .ph4-hero--v3.ph4-hero--editorial {position:relative!important;isolation:isolate;display:flex!important;flex-direction:column!important;justify-content:center;min-height:320px!important;background:#302820!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__media {position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;z-index:0!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__image {position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;filter:none!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__scrim {display:block!important;position:absolute!important;inset:0!important;background:linear-gradient(110deg,rgba(32,25,21,.82),rgba(32,25,21,.56) 65%,rgba(32,25,21,.32))!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__content {z-index:1!important;position:relative!important;padding:28px 20px!important;background:none!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 :is(.ph4-hero__title,.ph4-hero__welcome,.ph4-hero__tagline) {color:#fffdfb!important;text-shadow:0 1px 4px #211c1866!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__greeting {color:#ffd0bb!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__service {background:#efd8ce!important;color:#2d2418!important;}
