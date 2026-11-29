@@ -386,7 +386,7 @@ export function MessagesHub() {
     if (!response.ok) {
       setStatus(data.error ?? "Could not open group chat.");
       setActiveGroupId(null);
-      router.push("/messages");
+      router.replace("/messages", { scroll: false });
       return;
     }
 
@@ -587,7 +587,9 @@ export function MessagesHub() {
   }, [activeThreadId, showNew]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const end = messagesEndRef.current;
+    const scroller = end?.closest(".messaging-v2-message-scroll");
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
   }, [messages, typingUsers]);
 
   async function uploadAttachment(
@@ -973,7 +975,7 @@ export function MessagesHub() {
       data-no-pull-refresh
       className={`${messagingUi.shell} messages-hub-root relative flex w-full max-w-full overflow-hidden ${
         immersive
-          ? "h-[100dvh]"
+          ? "h-[100dvh] max-lg:!fixed max-lg:!inset-0 max-lg:!z-[100] max-lg:!box-border max-lg:!pt-[env(safe-area-inset-top)] max-lg:!pb-[env(safe-area-inset-bottom)]"
           : isMobileApp
             ? "h-[calc(100dvh-3.5rem)]"
             : "h-[calc(100dvh-5rem)] rounded-2xl border border-night-900/8 shadow-sm md:h-[calc(100dvh-11rem)] dark:border-white/10"
@@ -1223,7 +1225,7 @@ export function MessagesHub() {
       <section
         className={`${messagingUi.threadPane} messages-hub-chat-pane min-h-0 min-w-0 flex-1 flex-col overflow-hidden max-lg:max-w-full ${
           showChatPane
-            ? "flex max-lg:absolute max-lg:inset-0 max-lg:z-20 max-lg:w-full max-lg:bg-[var(--chat-wallpaper,#f7f4ef)] dark:max-lg:bg-[var(--chat-wallpaper,#151210)]"
+            ? "flex max-lg:relative max-lg:z-20 max-lg:w-full max-lg:bg-[var(--chat-wallpaper,#f7f4ef)] dark:max-lg:bg-[var(--chat-wallpaper,#151210)]"
             : "hidden lg:flex"
         }`}
       >
@@ -1232,7 +1234,7 @@ export function MessagesHub() {
             <DirectChatHeader
               title="New chat"
               subtitle="Add one or more members for a group message"
-              showBack={isMobileApp}
+              showBack={true}
               onBack={closeChatView}
             />
 
@@ -1367,7 +1369,7 @@ export function MessagesHub() {
                 typingLabel(typingUsers) ||
                 (isActiveBlocked ? "Blocked" : "Private message")
               }
-              onBack={isMobileApp ? closeChatView : undefined}
+              onBack={closeChatView}
               avatar={<MemberAvatar name={activeThread.otherName} size="sm" />}
               menu={
                 <div className="relative">
@@ -1443,7 +1445,7 @@ export function MessagesHub() {
               }
             />
 
-            <div className={messagingUi.threadBody}>
+            <div className={`${messagingUi.threadBody} !flex !min-h-0 !flex-1 !flex-col !overflow-hidden`}>
             {showReport && (
               <div className="shrink-0 border-b border-red-100 bg-red-50/70 px-4 py-3">
                 <p className="text-sm font-semibold text-red-900">Report harassment</p>
@@ -1492,7 +1494,7 @@ export function MessagesHub() {
               </p>
             ) : null}
 
-            <div className={messagingUi.messageScroll}>
+            <div className={`${messagingUi.messageScroll} !min-h-0 !flex-1 !overflow-y-auto overscroll-contain`}>
               {messages.length === 0 ? (
                 <div className="flex h-full min-h-[240px] flex-col items-center justify-center px-6 text-center">
                   <div className={chatPremium.emptyCard}>
@@ -1572,7 +1574,7 @@ export function MessagesHub() {
               <div ref={messagesEndRef} />
             </div>
 
-            <div className={messagingUi.composerBar}>
+            <div className={`${messagingUi.composerBar} !shrink-0`}>
               <ChatComposer
                 value={draft}
                 onChange={setDraft}
