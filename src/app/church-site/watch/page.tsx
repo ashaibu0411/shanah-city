@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function WatchChurchPage() {
   return <main>
     <ChurchPageIntro eyebrow="Shanah City online" title="Watch live"
-      description="Worship with Shanah City from wherever you are." image="/home/home-gallery-32.jpg" />
+      description="Worship with Shanah City from wherever you are." image="/home/home-gallery-39.jpg" />
     <section className="church-section church-soft">
       <div className="church-width">
         <h2>Join us online</h2>

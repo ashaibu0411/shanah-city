@@ -8,11 +8,14 @@ import { listUrgentAlertsForHomeCarousel } from "@/lib/urgent-alert-server";
 export const metadata: Metadata = {
   title: "Shanah City Church | Welcome Home",
   description: "Visit Shanah City Church in Aurora, Colorado. Join us for Sunday worship at 10 AM.",
+  metadataBase: new URL(site.website),
   alternates: { canonical: "https://shanahcity.org" },
   openGraph: { images: [{ url: "/home/home-gallery-36.jpg" }] },
 };
 
 export const dynamic = "force-dynamic";
+
+const eventPhotos = ["/home/home-gallery-16.jpg", "/home/home-gallery-24.jpg", "/home/home-gallery-33.jpg"];
 
 const resources = [
   { title: "Ministries", href: "/ministries", description: "Meet the people who make Shanah City home." },
@@ -53,14 +56,16 @@ export default async function ChurchSitePage() {
       <div className="church-width">
         <div className="church-section-lead"><h2>Upcoming events</h2><a className="church-button" href="/events">All Events</a></div>
         {upcoming.length ? <div className="church-event-grid">
-          {upcoming.map(({ event, occurrenceDate }) => {
+          {upcoming.map(({ event, occurrenceDate }, index) => {
             const artwork = event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl;
             return <article className="church-event-card" key={event.id}>
-              {artwork && <div className="church-card-photo">
+              <div className="church-card-photo">
+                {artwork ? <>
                 {/* Calendar artwork can use dynamically configured storage hosts. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={artwork} alt="" loading="lazy" decoding="async" />
-              </div>}
+                </> : <Image src={eventPhotos[index]} alt="" fill sizes="(max-width: 767px) 100vw, (max-width: 1024px) 50vw, 34vw" />}
+              </div>
               <div className="church-event-card-copy">
                 <p>{formatHomeEventMeta(event, occurrenceDate).meta}</p>
                 <h3><a href="/events">{event.title}</a></h3>
