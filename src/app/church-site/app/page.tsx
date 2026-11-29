@@ -39,12 +39,12 @@ export default async function ChurchDownloadAppPage() {
           <p className="text-xs font-extrabold uppercase tracking-[.23em] text-[#f6cc86]">Our church. Your everyday.</p>
           <h1 className="mt-5 max-w-[700px] font-display text-[clamp(3.5rem,6vw,6rem)] font-semibold leading-[1.02] tracking-[-0.05em]">Take Shanah City <em className="text-[#f4d09a]">with you.</em></h1>
           <p className="mt-7 max-w-xl text-base leading-8 text-white/90 sm:text-lg">Worship, devotionals, sermons, events, weekly announcements and your church family—all in one place. Get the official Shanah City app for free.</p>
-          <div className="mt-9 flex flex-wrap gap-3">
-            <a href={APPLE_URL} target="_blank" rel="noopener noreferrer" className="flex min-h-[64px] items-center gap-3 rounded-2xl bg-white px-6 py-3 text-[#092f50] transition hover:bg-[#e8f5fa]" aria-label="Download the official Shanah City app from the Apple App Store">
-              <span className="rounded-lg bg-[#d8ebf6] px-2 py-1 text-xs font-extrabold" aria-hidden="true">iOS</span><span><span className="block text-[11px] font-bold">Download on the</span><span className="block text-lg font-extrabold leading-5">App Store</span></span>
+          <div className="church-actions mt-9">
+            <a href={APPLE_URL} target="_blank" rel="noopener noreferrer" className="church-button">
+              Download on the App Store
             </a>
-            <a href={ANDROID_URL} target="_blank" rel="noopener noreferrer" className="flex min-h-[64px] items-center gap-3 rounded-2xl border border-white/40 bg-[#12446a] px-6 py-3 text-white transition hover:bg-[#1b577e]" aria-label="Get the official Shanah City app on Google Play">
-              <span className="rounded-lg bg-white/15 px-2 py-1 text-xs font-extrabold" aria-hidden="true">ANDROID</span><span><span className="block text-[11px] font-bold">GET IT ON</span><span className="block text-lg font-extrabold leading-5">Google Play</span></span>
+            <a href={ANDROID_URL} target="_blank" rel="noopener noreferrer" className="church-button church-button-outline">
+              Get it on Google Play
             </a>
           </div>
           <p className="mt-5 text-sm text-white/90">Available for iPhone and Android. No cost to download.</p>
