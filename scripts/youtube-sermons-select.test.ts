@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   filterEligibleSermonVideos,
+  isActiveBroadcastMessage,
   pickLatestEligibleSermon,
   sortSermonsNewestFirst,
 } from "../src/lib/youtube-sermons-select";
@@ -53,6 +54,14 @@ const sundayNew = v("hhh88888888", "Sunday Service", "2026-11-15T19:00:00.000Z")
 assert.equal(pickLatestEligibleSermon([fridayLiveArchive, sundayNew])?.id, sundayNew.id);
 assert.equal(pickLatestEligibleSermon([sundayNew, recordedOlder])?.id, sundayNew.id);
 assert.equal(pickLatestEligibleSermon([v("iii99999999", "Service trailer", "2026-11-16T00:00:00.000Z"), fridayLiveArchive])?.id, fridayLiveArchive.id);
+
+const activeSunday = {
+  schedule: { title: "Sunday Celebration Service", startsAt: "2026-11-15T17:00:00.000Z" },
+};
+assert.equal(isActiveBroadcastMessage(sundayNew, activeSunday), true);
+assert.equal(isActiveBroadcastMessage(recordedOlder, activeSunday), false);
+assert.equal(isActiveBroadcastMessage(v("live", "Sunday Service", "2026-11-08T17:10:00Z"), activeSunday), false);
+assert.equal(isActiveBroadcastMessage(older, { schedule: null, videoId: older.id }), true);
 
 // Static guard: the home card must not skip refresh merely because it has an ID.
 const homeCard = readFileSync(

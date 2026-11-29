@@ -117,9 +117,7 @@ export function MediaClipsGrid({
 
   useEffect(() => {
     setActiveId(defaultActiveId);
-    if (initialAutoPlay && defaultActiveId) {
-      setStarted(true);
-    }
+    setStarted(initialAutoPlay && Boolean(defaultActiveId));
   }, [defaultActiveId, initialAutoPlay]);
 
   const activeClip = useMemo(
@@ -166,23 +164,21 @@ export function MediaClipsGrid({
   return (
     <div className={isMobile ? "space-y-3" : "space-y-5"}>
       {activeClip ? (
-        <div className="overflow-hidden rounded-2xl bg-night-950 shadow-app-lg ring-1 ring-night-900/10">
-          <div
-            className={`mx-auto aspect-[9/16] w-full bg-black ${
-              isMobile ? "max-h-[min(68vh,620px)]" : "max-h-[min(72vh,680px)] max-w-[24rem]"
-            }`}
-          >
-            <ClipPlayer clip={activeClip} autoPlay={started} />
+        <section className="media-short-feature">
+          <div className="media-short-player">
+            {started ? <ClipPlayer clip={activeClip} autoPlay /> : (
+              <button type="button" onClick={() => setStarted(true)} aria-label={`Play ${activeClip.title}`} className="media-short-poster">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={clipThumbnail(activeClip)} alt="" className="h-full w-full object-cover" />
+                <span className="media-play-mark" aria-hidden="true">▶</span>
+              </button>
+            )}
           </div>
-          <div className="border-t border-white/8 bg-night-900 px-3.5 py-3 text-white">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-sand-300/80">
-              {mediaClipPlatformLabel(activeClip.platform)}
-            </p>
-            <p className={`mt-0.5 font-display font-semibold leading-tight ${isMobile ? "text-lg" : "text-xl"}`}>
-              {activeClip.title}
-            </p>
+          <div>
+            <h2 className="media-section-title font-display">{activeClip.title}</h2>
+            <p className="media-muted">{mediaClipPlatformLabel(activeClip.platform)}</p>
           </div>
-        </div>
+        </section>
       ) : null}
 
       {otherClips.length > 0 ? <div>
@@ -198,9 +194,9 @@ export function MediaClipsGrid({
                   setActiveId(clip.id);
                   setStarted(true);
                 }}
-                className="group overflow-hidden rounded-xl text-left ring-1 ring-[var(--color-border)] transition active:scale-[0.98]"
+                className="group min-w-0 text-left"
               >
-                <div className="relative aspect-[9/16] bg-night-900">
+                <div className="relative aspect-[9/14] overflow-hidden rounded-lg bg-[var(--color-bg-soft)]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={clipThumbnail(clip)}
@@ -215,7 +211,7 @@ export function MediaClipsGrid({
                     ▶
                   </span>
                 </div>
-                <p className="line-clamp-2 bg-[var(--color-surface)] px-2 py-1.5 text-sm font-semibold leading-snug text-[var(--color-ink)]">
+                <p className="line-clamp-2 py-2 text-sm font-semibold leading-snug text-[var(--color-ink)]">
                   {clip.title}
                 </p>
               </button>

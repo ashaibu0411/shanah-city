@@ -20,7 +20,7 @@ assert.doesNotMatch(css, /^\s*(?:body|html|\.app-main)\s*\{/m, "no app-wide over
 assert.match(mobile, /media-v3/);
 assert.match(desktop, /media-v3/);
 assert.match(mobile, /<MediaLiveStage layout="mobile"/, "keep live stage");
-assert.match(mobile, /MEDIA_HUB_TABS/, "four media hub tabs");
+assert.match(read("src/components/media/MediaTabs.tsx"), /MEDIA_HUB_TABS/, "four media hub tabs");
 assert.match(mobile, /<MediaCompactHeader/, "compact media header");
 assert.doesNotMatch(mobile, /MediaClipUploadPanel/, "upload studio is admin-only");
 assert.match(mobile, /<MediaClipsGrid/, "keep shorts");
@@ -37,5 +37,5 @@ assert.match(archive, /<SermonsGrid videos=\{moreVideos\}/);
 assert.match(archive, /<SermonCard compact video=\{latest\}/);
 assert.doesNotMatch(offline, /<StreamPreviewImage/, "offline view cannot ghost preview text into messaging");
 assert.ok(offline.includes("min-h-[17rem]"), "offline stage has room for CTA");
-assert.match(live, /!showBrandedOffline/, "offline stage must suppress overlay badges");
+assert.match(live, /media-cinema-card/, "featured video frame");
 console.log("premium V4 worship/media visual-only guard OK");

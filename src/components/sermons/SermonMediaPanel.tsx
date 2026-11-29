@@ -53,7 +53,7 @@ export function SermonMediaPanel({
   const listening = isCurrent(video.id);
 
   return (
-    <div className={className}>
+    <div className={`sermon-media-panel ${className}`}>
       {showVideo ? (
         <div className={compact ? "p-2" : "p-3 md:p-4"}>
           <SermonYouTubeEmbed videoId={video.id} title={title} className="w-full" />
@@ -67,10 +67,10 @@ export function SermonMediaPanel({
           <SermonPlaybackHint compact={compact} watching />
         </div>
       ) : (
-        <div className={`relative ${compact ? "aspect-video" : "aspect-video md:min-h-[280px] md:aspect-auto md:h-full"}`}>
-          <Image src={thumbnail} alt="" fill className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" />
+        <div className={`sermon-preview relative ${compact ? "aspect-video" : "aspect-video md:min-h-[280px] md:aspect-auto md:h-full"}`}>
+          <Image src={thumbnail} alt="" fill className="sermon-preview-image object-cover" sizes="(max-width: 768px) 100vw, 50vw" />
           <div className="absolute inset-0 sermon-player-scrim bg-gradient-to-t from-night-950/70 via-night-950/10 to-night-950/20" />
-          <div className="absolute inset-x-0 bottom-0 z-10 flex flex-wrap gap-2 p-4">
+          <div className="sermon-controls absolute inset-x-0 bottom-0 z-10 flex flex-wrap gap-2 p-4">
             <button
               type="button"
               onClick={() => void playWatch(video)}

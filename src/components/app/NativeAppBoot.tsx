@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { isNativeAppPlatform } from "@/lib/native-app";
-import { APP_THEME_META, readStoredAppTheme } from "@/lib/theme";
 
 function waitForPaint() {
   return new Promise<void>((resolve) => {
@@ -45,9 +44,8 @@ export function NativeAppBoot() {
     showBootSplash();
 
     async function bootNativeShell() {
-      const [{ SplashScreen }, { StatusBar, Style }, nativePush] = await Promise.all([
+      const [{ SplashScreen }, nativePush] = await Promise.all([
         import("@capacitor/splash-screen"),
-        import("@capacitor/status-bar"),
         import("@/lib/native-push-client"),
       ]);
 
@@ -68,16 +66,6 @@ export function NativeAppBoot() {
         // Native push needs Firebase (Android) and APNs (iOS) setup.
       }
 
-      try {
-        const theme = readStoredAppTheme();
-        const statusStyle = theme === "dark" ? Style.Dark : Style.Light;
-        await StatusBar.setStyle({ style: statusStyle });
-        await StatusBar.setBackgroundColor({
-          color: APP_THEME_META[theme].themeColor,
-        });
-      } catch {
-        // Status bar plugin is iOS/Android only.
-      }
     }
 
     void bootNativeShell();
