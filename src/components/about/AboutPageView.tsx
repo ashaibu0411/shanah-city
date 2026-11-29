@@ -39,7 +39,7 @@ const initiatives = [
 const anchorClass = "inline-flex min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-[var(--sc-warm-border)] bg-[var(--sc-warm-surface)] px-3 py-2 text-[13px] font-semibold text-[var(--sc-warm-ink)] transition hover:opacity-80 sm:min-h-11 sm:px-4 sm:py-2.5 sm:text-sm";
 const sectionClass = "min-w-0 scroll-mt-24 border-b border-[#ded5c8] py-7 sm:py-10";
 
-export async function AboutPageView() {
+export async function AboutPageView({ website = false }: { website?: boolean } = {}) {
   const photos = await getGalleryPhotos().catch(() => []);
   const community = photos.filter((photo) => getGalleryVisibility(photo) === "public" && photo.album === "Community" && !isExternalPhotoUrl(photo.url) && !isPrivatePhotoUrl(photo.url) && Boolean(getPhotoDisplayUrl(photo))).slice(0, 3);
   const hero = community[0];
@@ -191,8 +191,8 @@ export async function AboutPageView() {
         <h2 className="text-[1.55rem] font-extrabold leading-tight sm:text-3xl">There is a place for you here.</h2>
         <p className="mt-3 max-w-3xl text-[15px] leading-7 text-[var(--sc-warm-action)] sm:text-base sm:leading-8">Whether you are exploring faith, looking for a church family, or seeking opportunities to serve your community, we would love to connect with you.</p>
         <div className="mt-5 flex flex-col gap-2.5 min-[440px]:flex-row min-[440px]:flex-wrap sm:mt-6 sm:gap-3">
-          <Link href="/connect" className="inline-flex min-h-11 w-full items-center justify-center rounded-full min-[440px]:w-auto sm:min-h-12 bg-[var(--sc-warm-action)] !text-white px-6 py-3 text-sm font-bold text-[var(--sc-warm-ink)] hover:opacity-90">Plan a visit</Link>
-          <Link href="/groups" className="inline-flex min-h-11 w-full items-center justify-center rounded-full min-[440px]:w-auto sm:min-h-12 border border-[var(--sc-warm-border)] px-6 py-3 text-sm font-bold text-[var(--sc-warm-ink)] hover:opacity-80">Explore ministries</Link>
+          <Link href={website ? "/visit" : "/connect"} className="inline-flex min-h-11 w-full items-center justify-center rounded-full min-[440px]:w-auto sm:min-h-12 bg-[var(--sc-warm-action)] !text-white px-6 py-3 text-sm font-bold text-[var(--sc-warm-ink)] hover:opacity-90">Plan a visit</Link>
+          <Link href={website ? "/ministries" : "/groups"} className="inline-flex min-h-11 w-full items-center justify-center rounded-full min-[440px]:w-auto sm:min-h-12 border border-[var(--sc-warm-border)] px-6 py-3 text-sm font-bold text-[var(--sc-warm-ink)] hover:opacity-80">Explore ministries</Link>
           <Link href="/community" className="inline-flex min-h-11 w-full items-center justify-center rounded-full min-[440px]:w-auto sm:min-h-12 border border-[var(--sc-warm-border)] px-6 py-3 text-sm font-bold text-[var(--sc-warm-ink)] hover:bg-white/10">Connect with our community</Link>
         </div>
       </section>

@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
  * Public church pages use their own visitor-facing layout on the custom
  * church domain. All routes on the original app domain remain unchanged.
  */
-const publicPages = new Set(["/", "/visit", "/about", "/ministries", "/messages", "/events", "/contact", "/giving", "/app"]);
+const publicPages = new Set(["/", "/visit", "/about", "/ministries", "/messages", "/watch", "/events", "/contact", "/giving", "/app"]);
 const standalonePublicPages = new Set(["/sms-consent", "/privacy", "/terms"]);
 
 export function middleware(request: NextRequest) {
@@ -21,12 +21,11 @@ export function middleware(request: NextRequest) {
     headers.set("x-shanah-standalone-public", "1");
     return NextResponse.next({ request: { headers } });
   }
-  if ((host === "shanahcity.org" || host === "www.shanahcity.org") && path === "/giving") {
-    const url = request.nextUrl.clone();
-    url.pathname = "/give";
-    return NextResponse.redirect(url, 308);
-  }
-  if ((host === "shanahcity.org" || host === "www.shanahcity.org") && publicPages.has(path)) {
+  const publicHost = host === "shanahcity.org" || host === "www.shanahcity.org";
+  const websitePreview = process.env.VERCEL_ENV === "preview"
+    && process.env.VERCEL_GIT_COMMIT_REF === "feature/public-website-v3"
+    && [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].includes(host);
+  if ((publicHost || websitePreview) && publicPages.has(path)) {
     const headers = new Headers(request.headers);
     headers.set("x-shanah-public-home", "1");
     const url = request.nextUrl.clone();
@@ -43,6 +42,7 @@ export const config = {
     "/about",
     "/ministries",
     "/messages",
+    "/watch",
     "/events",
     "/contact",
     "/giving",
