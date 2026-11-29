@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-const eventPhotos = ["/home/home-gallery-16.jpg", "/home/home-gallery-24.jpg", "/home/home-gallery-33.jpg"];
+const eventPhotos = ["/home/home-gallery-20.jpg", "/home/home-gallery-30.jpg", "/home/home-gallery-13.jpg"];
 
 const resources = [
   { title: "Ministries", href: "/ministries", description: "Meet the people who make Shanah City home." },
