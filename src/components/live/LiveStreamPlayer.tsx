@@ -54,8 +54,8 @@ export function LiveStreamPlayer({
         </p>
         <p className="mt-2 max-w-sm text-sm text-white/80">
           {preview.platform === "Facebook"
-            ? "On phones, Facebook live often works best in the Facebook app. You can also paste the live video link in .env.local."
-            : "Add NEXT_PUBLIC_YOUTUBE_CHANNEL_ID to .env.local to play YouTube here."}
+            ? "Open Facebook to watch this stream."
+            : "Open YouTube to watch this stream."}
         </p>
         <ExternalLink
           href={preview.url}

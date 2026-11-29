@@ -172,7 +172,7 @@ export function MediaClipsGrid({
           >
             <ClipPlayer clip={activeClip} autoPlay={started} />
           </div>
-          <div className="border-t border-white/8 bg-gradient-to-r from-night-950 via-night-900 to-night-800 px-3.5 py-3 text-white">
+          <div className="border-t border-white/8 bg-night-900 px-3.5 py-3 text-white">
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-sand-300/80">
               {mediaClipPlatformLabel(activeClip.platform)}
             </p>
@@ -212,7 +212,6 @@ export function MediaClipsGrid({
                     decoding="async"
                     className="mobile-media h-full w-full object-cover transition duration-500 group-hover:scale-105"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-night-950/80 via-transparent to-transparent" />
                   <span className="absolute left-2 top-2 rounded-full bg-black/40 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white backdrop-blur-sm">
                     {mediaClipPlatformLabel(clip.platform)}
                   </span>

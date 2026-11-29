@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { MobileTabPills } from "@/components/app/MobileTabPills";
 import { MediaClipsGrid } from "@/components/media/MediaClipsGrid";
 import { MediaCompactHeader } from "@/components/media/MediaCompactHeader";
@@ -8,8 +7,6 @@ import { MediaForYouPanel } from "@/components/media/MediaForYouPanel";
 import { MediaLiveStage } from "@/components/media/MediaLiveStage";
 import { MediaSermonsPanel } from "@/components/media/MediaSermonsPanel";
 import { MEDIA_HUB_TABS } from "@/lib/media-hub-tabs";
-import { pickLatestEligibleSermon } from "@/lib/youtube-sermons-select";
-import type { ChurchSocialImages } from "@/lib/facebook-church-media";
 import type { MediaClip, MediaTab } from "@/lib/types";
 import type { SermonVideo } from "@/lib/youtube-sermons-shared";
 
@@ -21,9 +18,9 @@ type MobileMediaHubProps = {
     url: string;
     platform: string;
   }>;
-  churchImages: ChurchSocialImages;
   sermons: SermonVideo[];
-  initialTab?: MediaTab;
+  tab: MediaTab;
+  onTabChange: (tab: MediaTab) => void;
   initialClipId?: string | null;
   initialAutoPlay?: boolean;
 };
@@ -31,18 +28,12 @@ type MobileMediaHubProps = {
 export function MobileMediaHub({
   clips,
   browseLinks,
-  churchImages: _churchImages,
   sermons,
-  initialTab = "forYou",
+  tab,
+  onTabChange,
   initialClipId = null,
   initialAutoPlay = false,
 }: MobileMediaHubProps) {
-  const [tab, setTab] = useState<MediaTab>(initialTab);
-  const latestSermon = pickLatestEligibleSermon(sermons);
-
-  useEffect(() => {
-    setTab(initialTab);
-  }, [initialTab]);
 
   const tabs = MEDIA_HUB_TABS.map((item) =>
     item.id === "clips" && clips.length > 0
@@ -51,20 +42,20 @@ export function MobileMediaHub({
   );
 
   return (
-    <div className="mobile-media-hub sc-v4 sc-v4-media media-v3 space-y-3" data-sc-theme="cinematic">
+    <div className="mobile-media-hub sc-v4-media media-v3 space-y-3">
       <MediaCompactHeader />
       <MobileTabPills
         className="mb-0.5"
         variant="default"
         tabs={tabs}
         activeId={tab}
-        onChange={(id) => setTab(id as MediaTab)}
+        onChange={(id) => onTabChange(id as MediaTab)}
       />
 
       {tab === "forYou" ? (
-        <MediaForYouPanel clips={clips} sermons={sermons} onTabChange={setTab} />
+        <MediaForYouPanel clips={clips} sermons={sermons} onTabChange={onTabChange} />
       ) : null}
-      {tab === "live" ? <MediaLiveStage layout="mobile" replayVideo={latestSermon} /> : null}
+      {tab === "live" ? <MediaLiveStage layout="mobile" /> : null}
       {tab === "sermons" ? <MediaSermonsPanel initialVideos={sermons} /> : null}
       {tab === "clips" ? (
         <MediaClipsGrid

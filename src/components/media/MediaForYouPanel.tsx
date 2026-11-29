@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { MediaLiveStage } from "@/components/media/MediaLiveStage";
 import { MediaSocialStrip } from "@/components/media/MediaSocialStrip";
 import { SermonGridCard } from "@/components/sermons/SermonGridCard";
 import { pickLatestEligibleSermon } from "@/lib/youtube-sermons-select";
 import type { MediaClip } from "@/lib/types";
 import type { SermonVideo } from "@/lib/youtube-sermons-shared";
-import { getYouTubeClipThumbnail, parseYouTubeVideoId } from "@/lib/media-clips-utils";
+import { getYouTubeClipThumbnail, mediaClipPageHref, parseYouTubeVideoId } from "@/lib/media-clips-utils";
 import type { MediaTab } from "@/lib/types";
 
 type MediaForYouPanelProps = {
@@ -28,7 +29,7 @@ export function MediaForYouPanel({ clips, sermons, onTabChange }: MediaForYouPan
 
   return (
     <div className="media-v3-for-you space-y-4">
-      <MediaLiveStage layout="mobile" featured replayVideo={latestSermon} />
+      <MediaLiveStage layout="mobile" featured />
 
       {latestSermon ? (
         <section className="space-y-2">
@@ -58,26 +59,23 @@ export function MediaForYouPanel({ clips, sermons, onTabChange }: MediaForYouPan
               View all →
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {previewClips.map((clip) => (
-              <button
+              <Link
                 key={clip.id}
-                type="button"
-                onClick={() => onTabChange("clips")}
+                href={mediaClipPageHref(clip.id)}
                 className="group overflow-hidden rounded-xl text-left ring-1 ring-night-900/10 dark:ring-white/10"
               >
-                <div className="relative aspect-[9/16] bg-night-900">
+                <div className="aspect-[4/5] bg-night-900">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={clipThumb(clip)}
                     alt=""
-                    className="h-full w-full object-cover transition duration-500 group-active:scale-[1.02]"
+                    className="h-full w-full object-cover transition duration-500 group-active:opacity-80"
                   />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-night-950/90 to-transparent p-2">
-                    <p className="line-clamp-2 text-[11px] font-semibold text-white">{clip.title}</p>
-                  </div>
                 </div>
-              </button>
+                <p className="line-clamp-2 px-2 py-1.5 text-sm font-semibold">{clip.title}</p>
+              </Link>
             ))}
           </div>
         </section>

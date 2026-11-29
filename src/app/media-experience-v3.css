@@ -1,81 +1,71 @@
-/*
- * Media Experience V3 — Shanah tokens on top of scoped cinematic media chrome.
- * Light: warm sand surfaces. Dark: navy ink with gold accents (no purple heroes).
- */
-.sc-v4-media.media-v3,
-.sc-v4-sermons.media-v3 {
-  --media-v3-bg: #f8f7f4;
-  --media-v3-surface: #ffffff;
-  --media-v3-ink: #10264a;
-  padding: 0.75rem 1rem 1rem;
-  padding-bottom: max(1rem, env(safe-area-inset-bottom));
-  border-radius: 0;
-  background: var(--media-v3-bg);
+.media-v3 {
+  min-width: 0;
+  padding: 0.875rem 1rem 1rem;
+  background: var(--color-bg);
+  color: var(--color-ink);
 }
-html.dark .sc-v4-media.media-v3,
-html.dark .sc-v4-sermons.media-v3 {
-  --media-v3-bg: #0f1728;
-  --media-v3-surface: #15223a;
-  --media-v3-ink: #f8f7f4;
-  background: var(--media-v3-bg);
+
+.media-v3 :is(
+  .media-live-v4-metadata,
+  .media-clips-v4-empty,
+  .media-clips-v4-browse-link,
+  .sc-v4-sermon-empty,
+  .sermon-v5-row,
+  .media-v6-manage
+) {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-ink);
+  box-shadow: none;
 }
-.sc-v4-media.media-v3 .media-v3-header h1,
-.sc-v4-sermons.media-v3 .media-v3-header h1 {
-  color: var(--media-v3-ink);
+
+.media-v3 :is(
+  .media-live-v4-channels-label,
+  .media-live-v4-channel-name,
+  .media-clips-v4-more-label
+) {
+  color: var(--color-ink-muted);
 }
-.sc-v4-media.media-v3 .mobile-tab-pills button[aria-selected="true"] {
-  background: #10264a !important;
-  color: #f8f7f4 !important;
-  background-image: none !important;
+
+.media-v3 .media-v6-channel {
+  width: 5rem;
 }
-.sc-v4-media.media-v3 .mobile-tab-pills button[aria-selected="false"] {
-  background: #ffffff !important;
-  color: #10264a !important;
-  border: 1px solid rgba(16, 38, 74, 0.12) !important;
+
+.media-v3 .media-v6-channel img {
+  object-fit: contain;
 }
-html.dark .sc-v4-media.media-v3 .mobile-tab-pills button[aria-selected="true"] {
-  background: #c9a66b !important;
-  color: #10264a !important;
+
+.media-v3 .media-v6-channel .media-live-v4-channel-name {
+  white-space: normal;
+  text-align: center;
 }
-html.dark .sc-v4-media.media-v3 .mobile-tab-pills button[aria-selected="false"] {
-  background: #15223a !important;
-  color: #f8f7f4 !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
+
+.media-v3 .media-v6-manage {
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.75rem;
 }
-.sc-v4-media.media-v3 .media-live-v4-metadata {
-  background: var(--media-v3-surface) !important;
-  color: var(--media-v3-ink) !important;
-  border-top: 1px solid rgba(16, 38, 74, 0.08) !important;
+
+.media-v3 .media-v6-manage summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 600;
 }
-.sc-v4-media.media-v3 .media-live-v4-metadata :is(h2, p) {
-  color: inherit !important;
+
+.media-v3 .media-v6-admin {
+  padding-bottom: 0.75rem;
 }
-.sc-v4-media.media-v3 .media-live-v4-channels-label,
-.sc-v4-media.media-v3 .media-live-v4-channel-name {
-  color: #4a5568 !important;
+
+.media-v3 .media-v6-admin :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
 }
-html.dark .sc-v4-media.media-v3 .media-live-v4-channels-label,
-html.dark .sc-v4-media.media-v3 .media-live-v4-channel-name {
-  color: #e8e4dc !important;
+
+.sc-v4-sermons.media-v3 :is(.sc-v4-sermon-archive-title, .sc-v4-sermon-channel-link),
+.media-v3-sermons :is(.sc-v4-sermon-archive-title, .sc-v4-sermon-channel-link) {
+  color: var(--color-ink);
 }
-.sc-v4-media.media-v3 .media-v6-channel .rounded-full.p-\[2px\] {
-  background: #c9a66b !important;
-}
-.sc-v4-media.media-v3 .media-cinema-card {
-  border-radius: 1.1rem;
-  overflow: hidden;
-  box-shadow: var(--shadow-app-lg, 0 12px 32px rgba(16, 38, 74, 0.12));
-  outline: 1px solid rgba(16, 38, 74, 0.1);
-}
-body[data-media-hub="v3"][data-shell="mobile"] .app-mobile-bottom-nav.mobile-bottom-nav-premium {
-  background: rgba(248, 247, 244, 0.96);
-  border-top: 1px solid rgba(16, 38, 74, 0.14);
-}
-html.dark body[data-media-hub="v3"][data-shell="mobile"] .app-mobile-bottom-nav.mobile-bottom-nav-premium {
-  background: rgba(15, 23, 40, 0.96);
-  border-top-color: rgba(255, 255, 255, 0.12);
-}
-body[data-media-hub="v3"][data-shell="mobile"] main.app-main,
-body[data-media-hub="v3"][data-shell="mobile"] .app-main {
-  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+
+body[data-shell="mobile"]:has(.media-v3) .app-main {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }

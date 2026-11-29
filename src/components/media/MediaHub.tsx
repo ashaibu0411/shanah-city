@@ -12,8 +12,6 @@ import { MediaSermonsPanel } from "@/components/media/MediaSermonsPanel";
 import { MobileMediaHub } from "@/components/media/MobileMediaHub";
 import { MEDIA_HUB_TABS } from "@/lib/media-hub-tabs";
 import { mediaDeepLinkFromSearch } from "@/lib/media-clips-utils";
-import { pickLatestEligibleSermon } from "@/lib/youtube-sermons-select";
-import type { ChurchSocialImages } from "@/lib/facebook-church-media";
 import type { MediaClip, MediaTab } from "@/lib/types";
 import type { SermonVideo } from "@/lib/youtube-sermons-shared";
 
@@ -25,7 +23,6 @@ type MediaHubProps = {
     url: string;
     platform: string;
   }>;
-  churchImages: ChurchSocialImages;
   sermons: SermonVideo[];
 };
 
@@ -60,20 +57,19 @@ function MediaHubTabs({
   );
 }
 
-export function MediaHub({ clips, browseLinks, churchImages, sermons }: MediaHubProps) {
+export function MediaHub({ clips, browseLinks, sermons }: MediaHubProps) {
   const { isMobileApp } = useAppShell();
   const searchParams = useSearchParams();
   const deepLink = useMemo(
     () => mediaDeepLinkFromSearch(clips, searchParams),
     [clips, searchParams],
   );
-  const [tab, setTab] = useState<MediaTab>(deepLink.tab);
+  const tab = deepLink.tab;
   const [layoutReady, setLayoutReady] = useState(false);
-  const latestSermon = pickLatestEligibleSermon(sermons);
 
-  useEffect(() => {
-    setTab(deepLink.tab);
-  }, [deepLink.tab]);
+  function setTab(nextTab: MediaTab) {
+    window.history.pushState(null, "", nextTab === "forYou" ? "/live" : `/live?tab=${nextTab}`);
+  }
 
   useLayoutEffect(() => {
     setLayoutReady(true);
@@ -97,9 +93,9 @@ export function MediaHub({ clips, browseLinks, churchImages, sermons }: MediaHub
       <MobileMediaHub
         clips={clips}
         browseLinks={browseLinks}
-        churchImages={churchImages}
         sermons={sermons}
-        initialTab={deepLink.tab}
+        tab={tab}
+        onTabChange={setTab}
         initialClipId={deepLink.clipId}
         initialAutoPlay={deepLink.autoPlay}
       />
@@ -107,7 +103,7 @@ export function MediaHub({ clips, browseLinks, churchImages, sermons }: MediaHub
   }
 
   return (
-    <div className="sc-v4 sc-v4-media media-v3 mx-auto max-w-5xl space-y-3" data-sc-theme="cinematic">
+    <div className="sc-v4-media media-v3 mx-auto max-w-5xl space-y-3">
       <MediaCompactHeader title="Shanah City Media" />
       <p className="max-w-2xl text-sm leading-relaxed text-night-600 dark:text-sand-300">
         Live worship, messages, and short highlights from Aurora and Accra.
@@ -118,7 +114,7 @@ export function MediaHub({ clips, browseLinks, churchImages, sermons }: MediaHub
       {tab === "forYou" ? (
         <MediaForYouPanel clips={clips} sermons={sermons} onTabChange={setTab} />
       ) : null}
-      {tab === "live" ? <MediaLiveStage replayVideo={latestSermon} /> : null}
+      {tab === "live" ? <MediaLiveStage /> : null}
       {tab === "sermons" ? <MediaSermonsPanel initialVideos={sermons} /> : null}
       {tab === "clips" ? (
         <MediaClipsGrid

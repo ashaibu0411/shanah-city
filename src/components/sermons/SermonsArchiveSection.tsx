@@ -36,14 +36,11 @@ export function SermonsArchiveSection({ initialVideos }: SermonsArchiveSectionPr
 
   return (
     <>
-      <div className="sc-v4-sermon-feature"><SermonCard video={latest} showAllMessagesLink={false} /></div>
+      <div className="sc-v4-sermon-feature"><SermonCard compact video={latest} showAllMessagesLink={false} /></div>
 
-      <section className="mt-10">
+      <section className="mt-5">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="sc-v4-sermon-archive-label text-xs font-bold uppercase tracking-[0.22em] text-sand-600">
-              Shanah City on YouTube
-            </p>
             <h2 className="sc-v4-sermon-archive-title mt-1 font-display text-2xl font-semibold text-night-900">
               {videos.length > 0 ? "All messages" : "More on YouTube"}
             </h2>
@@ -59,7 +56,7 @@ export function SermonsArchiveSection({ initialVideos }: SermonsArchiveSectionPr
           <SermonsGrid videos={moreVideos} />
         ) : videos.length === 0 ? (
           <p className="sc-v4-sermon-empty rounded-2xl bg-sand-100 px-4 py-6 text-sm text-night-600 ring-1 ring-night-900/5">
-            Loading messages from YouTube…
+            The message archive is temporarily unavailable.
           </p>
         ) : (
           <p className="sc-v4-sermon-empty rounded-2xl bg-sand-100 px-4 py-6 text-sm text-night-600 ring-1 ring-night-900/5">

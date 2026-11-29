@@ -3,110 +3,77 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import type { NotificationPrefs } from "@/lib/auth-types";
 import type { LiveStreamSchedule } from "@/lib/live-schedule-types";
 
-type LiveStreamRemindMeProps = {
-  schedule?: LiveStreamSchedule | null;
-  compact?: boolean;
-};
-
-const defaultPrefs: NotificationPrefs = {
-  pushEnabled: true,
-  devotions: true,
-  messages: true,
-  groupChat: true,
-  announcements: true,
-  worship: true,
-  kids: true,
-};
-
-export function LiveStreamRemindMe({ schedule, compact }: LiveStreamRemindMeProps) {
+export function LiveStreamRemindMe({ schedule }: { schedule: LiveStreamSchedule }) {
   const { user, loading } = useAuth();
+  const [status, setStatus] = useState<{ saved: boolean; pushReady: boolean }>();
   const [busy, setBusy] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [subscribed, setSubscribed] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const url = `/api/live/reminder?scheduleId=${encodeURIComponent(schedule.id)}`;
 
   useEffect(() => {
-    if (!user) return;
-    void fetch("/api/push", { credentials: "include" })
-      .then((response) => response.json())
-      .then((data) => {
-        const prefs = (data.preferences ?? defaultPrefs) as NotificationPrefs;
-        const hasLivePrefs = Boolean(prefs.worship && prefs.announcements);
-        setReady(hasLivePrefs && Boolean(data.subscribed));
-        setSubscribed(Boolean(data.subscribed));
+    if (!user?.id) return;
+    const controller = new AbortController();
+    setMessage("");
+    void fetch(url, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error();
+        setStatus(await response.json());
       })
-      .catch(() => undefined);
-  }, [user]);
-
-  if (!schedule) return null;
-
-  async function enableReminders() {
-    if (!user) return;
-    setBusy(true);
-    setMessage(null);
-    try {
-      const statusResponse = await fetch("/api/push", { credentials: "include" });
-      const status = await statusResponse.json();
-      const prefs = { ...(status.preferences ?? defaultPrefs), worship: true, announcements: true, pushEnabled: true };
-      await fetch("/api/push", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ action: "preferences", ...prefs }),
+      .catch(() => {
+        if (!controller.signal.aborted) setMessage("Could not load your reminder.");
       });
-      if (!status.subscribed) {
-        setMessage("Live alerts are on — enable push in Profile to get reminded on this device.");
-        setReady(true);
-        setBusy(false);
+    return () => controller.abort();
+  }, [url, user?.id, attempt]);
+
+  async function toggleReminder() {
+    if (!status || busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch(url, { method: status.saved ? "DELETE" : "PUT" });
+      const result = await response.json();
+      if (!response.ok) {
+        setMessage(result.error || "Could not update your reminder.");
         return;
       }
-      setReady(true);
-      setSubscribed(true);
-      setMessage("We’ll notify you when we go live.");
+      setStatus({ ...status, saved: result.saved });
+      setMessage(result.saved ? "Reminder saved." : "Reminder canceled.");
     } catch {
-      setMessage("Could not save reminder preferences. Try again from Profile.");
+      setMessage("Could not update your reminder. Try again.");
     } finally {
       setBusy(false);
     }
   }
 
   if (loading) return null;
-
   if (!user) {
     return (
-      <p className={`text-xs text-white/80 ${compact ? "mt-2" : "mt-3"}`}>
-        <Link href="/sign-in" className="font-semibold text-gold-300 underline decoration-gold-300/50">
-          Sign in
-        </Link>{" "}
-        to get a reminder before we go live.
+      <p className="mt-2 text-sm text-white">
+        <Link href="/sign-in" className="font-semibold text-gold-300 underline">Sign in</Link> to set a reminder.
       </p>
     );
   }
 
   return (
-    <div className={compact ? "mt-2" : "mt-3"}>
-      {ready ? (
-        <p className="text-xs font-semibold text-sand-100">
-          {subscribed ? "Reminders on for live worship." : "Preferences saved — enable push in Profile for this device."}
-        </p>
-      ) : (
+    <div className="mt-2">
+      {status || message ? (
         <button
           type="button"
           disabled={busy}
-          onClick={() => void enableReminders()}
-          className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-white/95 px-4 py-2 text-sm font-semibold text-night-900 shadow-lg transition active:scale-[0.98] disabled:opacity-70"
+          onClick={() => status ? void toggleReminder() : setAttempt(attempt + 1)}
+          className="min-h-11 rounded-lg bg-sand-50 px-4 text-sm font-semibold text-night-900 disabled:opacity-70"
         >
-          {busy ? "Saving…" : "Remind me"}
+          {busy ? "Saving…" : !status ? "Retry" : status.saved ? "Cancel reminder" : "Remind me"}
         </button>
-      )}
-      {message ? <p className="mt-1.5 text-[11px] text-white/75">{message}</p> : null}
-      {!subscribed && ready ? (
-        <Link href="/profile" className="mt-1 inline-block text-[11px] font-semibold text-gold-300 underline">
-          Open notification settings →
-        </Link>
+      ) : null}
+      {message ? <p role="status" className="mt-1 text-xs text-white">{message}</p> : null}
+      {status?.saved && !status.pushReady ? (
+        <p className="mt-1 text-xs text-white">
+          Enable device push in <Link href="/profile" className="font-semibold text-gold-300 underline">Profile</Link> to receive your reminder.
+        </p>
       ) : null}
     </div>
   );

@@ -13,14 +13,10 @@ type LiveStreamBrandedOfflineProps = {
 export function LiveStreamBrandedOffline({ preview, compact }: LiveStreamBrandedOfflineProps) {
   return (
     <div
-      className={`relative flex w-full flex-col items-center justify-center overflow-hidden bg-[#061329] text-center ${
+      className={`relative flex w-full flex-col items-center justify-center overflow-hidden bg-night-900 text-center ${
         compact ? "min-h-[17rem] px-4 py-5" : "min-h-[18rem] px-6 py-8"
       }`}
     >
-      <div
-        className="absolute inset-0 bg-[radial-gradient(ellipse_at_75%_20%,rgba(139,77,216,0.30),transparent_60%),linear-gradient(145deg,#061329,#152744_58%,#171333)]"
-        aria-hidden
-      />
       <div className="relative z-[1] flex max-w-sm flex-col items-center">
         <Image
           src={brandLogos.default}
@@ -29,20 +25,19 @@ export function LiveStreamBrandedOffline({ preview, compact }: LiveStreamBranded
           height={40}
           className="h-7 w-auto drop-shadow-md"
         />
-        <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.24em] text-[#e9bc72]">
+        <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.24em] text-gold-300">
           Live worship
         </p>
-        <p className={`mt-1 font-display font-semibold text-[#f6ebd5] ${compact ? "text-lg" : "text-xl"}`}>
+        <p className={`mt-1 font-display font-semibold text-sand-50 ${compact ? "text-lg" : "text-xl"}`}>
           We&apos;re between broadcasts
         </p>
-        <p className="mt-1.5 text-xs leading-relaxed text-[#f6ebd5]/80">
-          Join us on {preview.platform} for the next service, or turn on notifications below when we
-          go live.
+        <p className="mt-1.5 text-xs leading-relaxed text-sand-50/80">
+          Join us on {preview.platform} for the next service.
         </p>
-        <p className="mt-2 text-xs font-medium text-[#e9bc72]/90">{liveStream.scheduledAt}</p>
+        <p className="mt-2 text-xs font-medium text-gold-300/90">{liveStream.scheduledAt}</p>
         <ExternalLink
           href={preview.url}
-          className="mt-3 inline-flex rounded-xl border border-[#e9bc72]/45 bg-gradient-to-r from-[#512d83] to-[#1b2d4b] px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:border-[#e9bc72]/70"
+          className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-sand-50 px-4 text-sm font-semibold text-night-900 transition hover:bg-sand-200"
         >
           Watch on {preview.platform}
         </ExternalLink>
