@@ -35,19 +35,13 @@ export function MobileMediaHub({
   initialAutoPlay = false,
 }: MobileMediaHubProps) {
 
-  const tabs = MEDIA_HUB_TABS.map((item) =>
-    item.id === "clips" && clips.length > 0
-      ? { ...item, label: `Shorts · ${clips.length}` }
-      : item,
-  );
-
   return (
     <div className="mobile-media-hub sc-v4-media media-v3 space-y-3">
       <MediaCompactHeader />
       <MobileTabPills
         className="mb-0.5"
         variant="default"
-        tabs={tabs}
+        tabs={MEDIA_HUB_TABS}
         activeId={tab}
         onChange={(id) => onTabChange(id as MediaTab)}
       />

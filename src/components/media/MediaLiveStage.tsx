@@ -94,8 +94,8 @@ export function MediaLiveStage({
                 <p className="text-xs font-semibold text-gold-300">Upcoming service</p>
                 <h2 className="mt-1 font-display text-xl font-semibold leading-tight">{stageTitle}</h2>
                 <p className="mt-1 text-xs text-white/75">{stageSubtitle}</p>
-                <div className="media-v3-countdown mt-3">
-                  <LiveStreamCountdown schedule={schedule!} variant="home-flyer" onComplete={refresh} />
+                <div className="media-v3-countdown mt-2">
+                  <LiveStreamCountdown schedule={schedule!} variant="media" onComplete={refresh} />
                 </div>
                 <div className="pointer-events-auto">
                   <LiveStreamRemindMe key={schedule!.id} schedule={schedule!} />

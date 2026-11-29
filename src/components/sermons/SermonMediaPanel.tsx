@@ -69,7 +69,7 @@ export function SermonMediaPanel({
       ) : (
         <div className={`relative ${compact ? "aspect-video" : "aspect-video md:min-h-[280px] md:aspect-auto md:h-full"}`}>
           <Image src={thumbnail} alt="" fill className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" />
-          <div className="absolute inset-0 bg-gradient-to-t from-night-950/70 via-night-950/10 to-night-950/20" />
+          <div className="absolute inset-0 sermon-player-scrim bg-gradient-to-t from-night-950/70 via-night-950/10 to-night-950/20" />
           <div className="absolute inset-x-0 bottom-0 z-10 flex flex-wrap gap-2 p-4">
             <button
               type="button"
@@ -106,12 +106,12 @@ export function SermonMediaPanel({
       {!showVideo ? <SermonPlaybackHint compact={compact} watching={false} /> : null}
       {error ? (
         <div
-          className="mx-3 mb-3 mt-1 rounded-lg bg-[#303030] px-3 py-3 text-sm font-medium leading-relaxed text-white ring-1 ring-[#57534b]"
+          className="mx-3 mb-3 mt-1 rounded-lg bg-night-900 px-3 py-3 text-sm font-medium leading-relaxed text-white ring-1 ring-sand-400/40"
           role="alert"
         >
           <p className="!text-white">{error}</p>
           {permissions.canManageAdmin ? (
-            <Link href="/admin/sermons" className="mt-2 inline-block font-bold !text-[#e0c66b] underline">
+            <Link href="/admin/sermons" className="mt-2 inline-block font-bold !text-gold-300 underline">
               Publish Listen audio for this message →
             </Link>
           ) : null}

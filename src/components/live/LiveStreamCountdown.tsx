@@ -11,7 +11,7 @@ import type { LiveStreamSchedule } from "@/lib/live-schedule-types";
 
 type LiveStreamCountdownProps = {
   schedule: LiveStreamSchedule;
-  variant?: "card" | "inline" | "on-dark" | "stage" | "home-flyer" | "desktop-flyer";
+  variant?: "card" | "inline" | "on-dark" | "stage" | "home-flyer" | "desktop-flyer" | "media";
   onComplete?: () => void;
 };
 
@@ -143,6 +143,10 @@ export function LiveStreamCountdown({
   const compact = formatLiveStreamCountdown(parts);
   const startLabel = formatLiveStreamStartLabel(schedule.startsAt);
   const platformLabel = liveStreamPlatformLabel(schedule.platform);
+
+  if (variant === "media") {
+    return <p className="text-sm font-semibold tabular-nums text-gold-200">Starts in {compact}</p>;
+  }
 
   if (variant === "inline") {
     return (

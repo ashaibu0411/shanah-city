@@ -28,18 +28,15 @@ type MediaHubProps = {
 
 function MediaHubTabs({
   tab,
-  clipsCount,
   onChange,
 }: {
   tab: MediaTab;
-  clipsCount: number;
   onChange: (tab: MediaTab) => void;
 }) {
   return (
     <div className="media-v3-desktop-tabs mb-4 flex flex-wrap gap-2" role="tablist">
       {MEDIA_HUB_TABS.map(({ id, label }) => {
         const active = tab === id;
-        const text = id === "clips" && clipsCount > 0 ? `${label} · ${clipsCount}` : label;
         return (
           <button
             key={id}
@@ -49,7 +46,7 @@ function MediaHubTabs({
             onClick={() => onChange(id)}
             className={active ? editorialPremium.tabActive : editorialPremium.tabIdle}
           >
-            {text}
+            {label}
           </button>
         );
       })}
@@ -109,7 +106,7 @@ export function MediaHub({ clips, browseLinks, sermons }: MediaHubProps) {
         Live worship, messages, and short highlights from Aurora and Accra.
       </p>
 
-      <MediaHubTabs tab={tab} clipsCount={clips.length} onChange={setTab} />
+      <MediaHubTabs tab={tab} onChange={setTab} />
 
       {tab === "forYou" ? (
         <MediaForYouPanel clips={clips} sermons={sermons} onTabChange={setTab} />

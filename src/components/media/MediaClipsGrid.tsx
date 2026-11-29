@@ -130,12 +130,12 @@ export function MediaClipsGrid({
   if (clips.length === 0) {
     return (
       <div className="space-y-3">
-        <div className="media-clips-v4-empty overflow-hidden rounded-2xl p-5 shadow-app-lg ring-1 ring-[#e9bc72]/28">
-          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#e9bc72]/90">
+        <div className="media-clips-v4-empty overflow-hidden rounded-2xl p-4">
+          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--color-ink-muted)]">
             Shorts
           </p>
-          <h3 className="mt-1.5 font-display text-xl font-semibold text-[#f6ebd5]">Clips are on the way</h3>
-          <p className="mt-2 text-sm leading-snug text-[#f6ebd5]/75">
+          <h3 className="mt-1.5 font-display text-xl font-semibold text-[var(--color-ink)]">Clips are on the way</h3>
+          <p className="mt-2 text-sm leading-snug text-[var(--color-ink-muted)]">
             Worship moments and highlights will land here. Until then, catch new shorts on YouTube
             and Instagram.
           </p>
@@ -147,19 +147,21 @@ export function MediaClipsGrid({
               href={link.url}
               className="media-clips-v4-browse-link rounded-2xl p-4 shadow-app-md transition active:scale-[0.98]"
             >
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#e9bc72]/80">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-ink-muted)]">
                 {link.platform}
               </p>
-              <p className="mt-1.5 font-display text-base font-semibold leading-tight text-[#f6ebd5]">
+              <p className="mt-1.5 font-display text-base font-semibold leading-tight text-[var(--color-ink)]">
                 {link.label}
               </p>
-              <p className="mt-2 text-xs font-semibold text-[#e9bc72]">Open ↗</p>
+              <p className="mt-2 text-xs font-semibold text-[var(--color-accent-strong)]">Open ↗</p>
             </ExternalLink>
           ))}
         </div>
       </div>
     );
   }
+
+  const otherClips = clips.filter((clip) => clip.id !== activeId);
 
   return (
     <div className={isMobile ? "space-y-3" : "space-y-5"}>
@@ -183,14 +185,12 @@ export function MediaClipsGrid({
         </div>
       ) : null}
 
-      <div>
+      {otherClips.length > 0 ? <div>
         <p className="media-clips-v4-more-label mb-2 px-0.5 text-[11px] font-bold uppercase tracking-[0.22em] text-night-500">
           More shorts
         </p>
         <div className={`grid gap-2.5 ${isMobile ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"}`}>
-          {clips.map((clip) => {
-            const selected = clip.id === activeId;
-            return (
+          {otherClips.map((clip) => (
               <button
                 key={clip.id}
                 type="button"
@@ -198,17 +198,13 @@ export function MediaClipsGrid({
                   setActiveId(clip.id);
                   setStarted(true);
                 }}
-                className={`group overflow-hidden rounded-xl text-left shadow-app-sm transition active:scale-[0.98] ${
-                  selected
-                    ? "ring-2 ring-night-900 ring-offset-2 ring-offset-sand-50"
-                    : "ring-1 ring-night-900/10"
-                }`}
+                className="group overflow-hidden rounded-xl text-left ring-1 ring-[var(--color-border)] transition active:scale-[0.98]"
               >
                 <div className="relative aspect-[9/16] bg-night-900">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={clipThumbnail(clip)}
-                    alt={clip.title}
+                    alt=""
                     decoding="async"
                     className="mobile-media h-full w-full object-cover transition duration-500 group-hover:scale-105"
                   />
@@ -219,14 +215,13 @@ export function MediaClipsGrid({
                     ▶
                   </span>
                 </div>
-                <p className="line-clamp-2 bg-white px-2 py-1.5 text-[11px] font-semibold leading-snug text-night-900">
+                <p className="line-clamp-2 bg-[var(--color-surface)] px-2 py-1.5 text-sm font-semibold leading-snug text-[var(--color-ink)]">
                   {clip.title}
                 </p>
               </button>
-            );
-          })}
+          ))}
         </div>
-      </div>
+      </div> : null}
 
       {!compact ? (
         <div className="flex flex-wrap gap-2">
