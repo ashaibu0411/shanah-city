@@ -24,7 +24,6 @@ type MediaLiveStageProps = {
   layout?: "default" | "mobile";
   /** For You tab: tighter stack, social links optional. */
   featured?: boolean;
-  mode?: "forYou" | "live";
   replayVideo?: SermonVideo | null;
 };
 
