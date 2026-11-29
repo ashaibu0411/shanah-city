@@ -12,6 +12,7 @@ import type { HomeUpcomingEventRow } from "@/lib/home-upcoming-events";
 import type { SermonVideo } from "@/lib/youtube-sermons-server";
 
 type HomeViewProps = {
+  publicPhotos?: string[];
   urgentAlerts: UrgentAlert[];
   churchImages: ChurchSocialImages;
   latestSermon?: SermonVideo | null;
@@ -19,6 +20,7 @@ type HomeViewProps = {
 };
 
 export function HomeView({
+  publicPhotos = [],
   urgentAlerts,
   churchImages,
   latestSermon = null,
@@ -54,5 +56,5 @@ export function HomeView({
     return <PremiumHomeMobile {...shared} latestSermon={latestSermon} />;
   }
 
-  return <PremiumHomeDesktop {...shared} latestSermon={latestSermon} />;
+  return <PremiumHomeDesktop publicPhotos={publicPhotos} {...shared} latestSermon={latestSermon} />;
 }
