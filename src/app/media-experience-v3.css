@@ -361,7 +361,8 @@ html body[data-shell="mobile"]:has(.media-v3:is(.sc-v4-media, .sc-v4-sermons)) n
 }
 
 html body[data-shell="mobile"]:has(.media-v3:is(.sc-v4-media, .sc-v4-sermons))
-  nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock .mobile-nav-link
+  nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock
+  :is(.mobile-nav-link.is-active, .mobile-nav-link:not(.is-active))
   :is(svg, .mobile-nav-label, .mobile-nav-icon-shell) {
   color: var(--color-ink) !important;
 }
