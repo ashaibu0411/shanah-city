@@ -114,7 +114,8 @@ html body[data-shell="mobile"]:has(.media-v3) nav.app-mobile-bottom-nav--dock::a
   background: var(--sc-warm-surface) !important;
 }
 
-html.dark body[data-shell="mobile"]:has(.media-v3) nav.app-mobile-bottom-nav--dock
-  .mobile-nav-link.is-active :is(svg, .mobile-nav-label, .mobile-nav-icon-shell) {
-  color: var(--sc-warm-accent) !important;
+html body[data-shell="mobile"]:has(.media-v3:is(.sc-v4-media, .sc-v4-sermons))
+  nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active
+  :is(svg, .mobile-nav-label, .mobile-nav-icon-shell) {
+  color: var(--sc-warm-ink) !important;
 }
