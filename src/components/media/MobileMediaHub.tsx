@@ -1,15 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MobileTabPills } from "@/components/app/MobileTabPills";
-import { MediaClipUploadPanel } from "@/components/media/MediaClipUploadPanel";
 import { MediaClipsGrid } from "@/components/media/MediaClipsGrid";
+import { MediaCompactHeader } from "@/components/media/MediaCompactHeader";
+import { MediaForYouPanel } from "@/components/media/MediaForYouPanel";
 import { MediaLiveStage } from "@/components/media/MediaLiveStage";
-import { MobileMediaHero } from "@/components/media/MobileMediaHero";
-import { liveStream } from "@/lib/site";
+import { MediaSermonsPanel } from "@/components/media/MediaSermonsPanel";
+import { MEDIA_HUB_TABS } from "@/lib/media-hub-tabs";
+import { pickLatestEligibleSermon } from "@/lib/youtube-sermons-select";
 import type { ChurchSocialImages } from "@/lib/facebook-church-media";
 import type { MediaClip, MediaTab } from "@/lib/types";
+import type { SermonVideo } from "@/lib/youtube-sermons-shared";
 
 type MobileMediaHubProps = {
   clips: MediaClip[];
@@ -20,6 +22,7 @@ type MobileMediaHubProps = {
     platform: string;
   }>;
   churchImages: ChurchSocialImages;
+  sermons: SermonVideo[];
   initialTab?: MediaTab;
   initialClipId?: string | null;
   initialAutoPlay?: boolean;
@@ -28,59 +31,51 @@ type MobileMediaHubProps = {
 export function MobileMediaHub({
   clips,
   browseLinks,
-  churchImages,
-  initialTab = "live",
+  churchImages: _churchImages,
+  sermons,
+  initialTab = "forYou",
   initialClipId = null,
   initialAutoPlay = false,
 }: MobileMediaHubProps) {
   const [tab, setTab] = useState<MediaTab>(initialTab);
+  const latestSermon = pickLatestEligibleSermon(sermons);
 
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab]);
-  const anyLive =
-    liveStream.isLive ||
-    liveStream.youtube.isLive ||
-    liveStream.facebook.isLive;
+
+  const tabs = MEDIA_HUB_TABS.map((item) =>
+    item.id === "clips" && clips.length > 0
+      ? { ...item, label: `Shorts · ${clips.length}` }
+      : item,
+  );
 
   return (
-    <div className="mobile-media-hub sc-v4 sc-v4-media space-y-3" data-sc-theme="cinematic">
-      <Link href="/" className="media-v5-back">← Back to Home</Link>
-      <header className="py-3"><p className="media-v5-label">Shanah City Media</p><h1 className="media-v5-heading">Watch &amp; Listen</h1><p className="text-sm leading-relaxed text-white/70">Experience worship, messages and moments from Shanah City.</p><Link href="/sermons" className="media-v5-back mt-4">Latest sermons →</Link></header>
-      <MobileMediaHero
-        hideTitle
-        tab={tab}
-        anyLive={anyLive}
-        clipsCount={clips.length}
-        churchImages={churchImages}
-      />
-
+    <div className="mobile-media-hub sc-v4 sc-v4-media media-v3 space-y-3" data-sc-theme="cinematic">
+      <MediaCompactHeader />
       <MobileTabPills
         className="mb-0.5"
-        variant="cinematic"
-        tabs={[
-          { id: "live", label: "Live" },
-          { id: "clips", label: clips.length > 0 ? `Shorts · ${clips.length}` : "Shorts" },
-        ]}
+        variant="default"
+        tabs={tabs}
         activeId={tab}
         onChange={(id) => setTab(id as MediaTab)}
       />
 
-      {tab === "live" ? (
-        <MediaLiveStage layout="mobile" />
-      ) : (
-        <>
-          <MediaClipUploadPanel compact />
-          <MediaClipsGrid
-            clips={clips}
-            browseLinks={browseLinks}
-            compact
-            layout="mobile"
-            initialClipId={initialClipId}
-            initialAutoPlay={initialAutoPlay}
-          />
-        </>
-      )}
+      {tab === "forYou" ? (
+        <MediaForYouPanel clips={clips} sermons={sermons} onTabChange={setTab} />
+      ) : null}
+      {tab === "live" ? <MediaLiveStage layout="mobile" replayVideo={latestSermon} /> : null}
+      {tab === "sermons" ? <MediaSermonsPanel initialVideos={sermons} /> : null}
+      {tab === "clips" ? (
+        <MediaClipsGrid
+          clips={clips}
+          browseLinks={browseLinks}
+          compact
+          layout="mobile"
+          initialClipId={initialClipId}
+          initialAutoPlay={initialAutoPlay}
+        />
+      ) : null}
     </div>
   );
 }

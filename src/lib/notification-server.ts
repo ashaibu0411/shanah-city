@@ -40,9 +40,13 @@ export async function getRawAppNotificationItems(userId: string): Promise<AppNot
 export async function getAppNotifications(userId: string): Promise<AppNotificationsSummary> {
   const allItems = await getRawAppNotificationItems(userId);
   const dismissed = await getDismissedNotificationWatermarks(userId);
-  const items = allItems.filter(
-    (item) => !isNotificationItemDismissed(item.at, dismissed.get(item.id)),
-  );
+  const items = allItems.filter((item) => {
+    const watermark = dismissed.get(item.id);
+    return !isNotificationItemDismissed(
+      item.at,
+      watermark instanceof Date ? watermark : undefined,
+    );
+  });
 
   const directMessagesUnread = allItems
     .filter((item) => item.type === "direct_message")

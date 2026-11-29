@@ -1,0 +1,81 @@
+/*
+ * Media Experience V3 — Shanah tokens on top of scoped cinematic media chrome.
+ * Light: warm sand surfaces. Dark: navy ink with gold accents (no purple heroes).
+ */
+.sc-v4-media.media-v3,
+.sc-v4-sermons.media-v3 {
+  --media-v3-bg: #f8f7f4;
+  --media-v3-surface: #ffffff;
+  --media-v3-ink: #10264a;
+  padding: 0.75rem 1rem 1rem;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  border-radius: 0;
+  background: var(--media-v3-bg);
+}
+html.dark .sc-v4-media.media-v3,
+html.dark .sc-v4-sermons.media-v3 {
+  --media-v3-bg: #0f1728;
+  --media-v3-surface: #15223a;
+  --media-v3-ink: #f8f7f4;
+  background: var(--media-v3-bg);
+}
+.sc-v4-media.media-v3 .media-v3-header h1,
+.sc-v4-sermons.media-v3 .media-v3-header h1 {
+  color: var(--media-v3-ink);
+}
+.sc-v4-media.media-v3 .mobile-tab-pills button[aria-selected="true"] {
+  background: #10264a !important;
+  color: #f8f7f4 !important;
+  background-image: none !important;
+}
+.sc-v4-media.media-v3 .mobile-tab-pills button[aria-selected="false"] {
+  background: #ffffff !important;
+  color: #10264a !important;
+  border: 1px solid rgba(16, 38, 74, 0.12) !important;
+}
+html.dark .sc-v4-media.media-v3 .mobile-tab-pills button[aria-selected="true"] {
+  background: #c9a66b !important;
+  color: #10264a !important;
+}
+html.dark .sc-v4-media.media-v3 .mobile-tab-pills button[aria-selected="false"] {
+  background: #15223a !important;
+  color: #f8f7f4 !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+.sc-v4-media.media-v3 .media-live-v4-metadata {
+  background: var(--media-v3-surface) !important;
+  color: var(--media-v3-ink) !important;
+  border-top: 1px solid rgba(16, 38, 74, 0.08) !important;
+}
+.sc-v4-media.media-v3 .media-live-v4-metadata :is(h2, p) {
+  color: inherit !important;
+}
+.sc-v4-media.media-v3 .media-live-v4-channels-label,
+.sc-v4-media.media-v3 .media-live-v4-channel-name {
+  color: #4a5568 !important;
+}
+html.dark .sc-v4-media.media-v3 .media-live-v4-channels-label,
+html.dark .sc-v4-media.media-v3 .media-live-v4-channel-name {
+  color: #e8e4dc !important;
+}
+.sc-v4-media.media-v3 .media-v6-channel .rounded-full.p-\[2px\] {
+  background: #c9a66b !important;
+}
+.sc-v4-media.media-v3 .media-cinema-card {
+  border-radius: 1.1rem;
+  overflow: hidden;
+  box-shadow: var(--shadow-app-lg, 0 12px 32px rgba(16, 38, 74, 0.12));
+  outline: 1px solid rgba(16, 38, 74, 0.1);
+}
+body[data-media-hub="v3"][data-shell="mobile"] .app-mobile-bottom-nav.mobile-bottom-nav-premium {
+  background: rgba(248, 247, 244, 0.96);
+  border-top: 1px solid rgba(16, 38, 74, 0.14);
+}
+html.dark body[data-media-hub="v3"][data-shell="mobile"] .app-mobile-bottom-nav.mobile-bottom-nav-premium {
+  background: rgba(15, 23, 40, 0.96);
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
+body[data-media-hub="v3"][data-shell="mobile"] main.app-main,
+body[data-media-hub="v3"][data-shell="mobile"] .app-main {
+  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+}
