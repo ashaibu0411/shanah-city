@@ -1,5 +1,6 @@
 "use client";
 
+import { site } from "@/lib/site";
 import { PrayerHomeBanner } from "@/components/meetings/PrayerHomeBanner";
 import Link from "next/link";
 import { AboutShanahHomeLink } from "@/components/home/premium/AboutShanahHomeLink";
@@ -43,6 +44,21 @@ export function PremiumHomeDesktop({
 
   return (
     <div className="premium-home premium-home--desktop">
+      {!user && (
+        <section aria-label="Welcome to Shanah City" className="relative isolate flex min-h-[480px] items-end overflow-hidden rounded-2xl bg-[#2D2418] px-6 py-12 sm:px-12 lg:min-h-[620px] lg:px-16 lg:py-20">
+          <img src={churchImages.community} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover" />
+          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-black/85 via-black/60 to-black/25" />
+          <div className="max-w-3xl text-white">
+            <p className="mb-5 text-xs font-bold uppercase tracking-[0.2em] !text-[#F2C4B0]">Welcome to Shanah City</p>
+            <h1 className="!text-white font-normal tracking-tight leading-[1.06] text-[clamp(2.5rem,6vw,5.5rem)]">Changing lives.<br />To higher levels in God.</h1>
+            <p className="mt-6 max-w-xl text-lg !text-white">A place to encounter God, discover purpose and find your family.</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href={site.visitCTA.href} className="rounded-lg bg-[#A3462E] px-6 py-4 font-semibold !text-white">Plan your visit →</Link>
+              <Link href="/live" className="rounded-lg border border-white px-6 py-4 font-semibold !text-white">Watch live</Link>
+            </div>
+          </div>
+        </section>
+      )}
       <PrayerHomeBanner variant="desktop" />
       {urgentAlerts.length > 0 ? (
         <UrgentNewsHomeStrip
@@ -55,7 +71,7 @@ export function PremiumHomeDesktop({
       <Link href="/fasting-prayer-2027" className="mb-6 block rounded-2xl bg-[#122c54] px-6 py-5 text-white"><span className="text-xs font-semibold uppercase tracking-widest text-amber-200">November 30 – December 13</span><h2 className="mt-2 text-2xl font-semibold">14 Days of Fasting & Praying into 2027</h2><p className="mt-1 text-sm text-slate-200">Read the complete daily guide →</p></Link>
       <PremiumEngagementRail variant="desktop" />
 
-      <PremiumHomeHero variant="desktop" firstName={firstName} />
+      {user && <PremiumHomeHero variant="desktop" firstName={firstName} />}
 
       <PremiumQuickActions />
 
