@@ -117,17 +117,28 @@ export function resolveMediaClipIdFromSearch(
   return null;
 }
 
+const MEDIA_TAB_IDS = new Set(["forYou", "live", "sermons", "clips"]);
+
+export function normalizeMediaTab(tab: string | null | undefined): import("./types").MediaTab {
+  const value = tab?.trim();
+  if (value && MEDIA_TAB_IDS.has(value)) {
+    return value as import("./types").MediaTab;
+  }
+  return "forYou";
+}
+
 export function mediaDeepLinkFromSearch(
   clips: Array<{ id: string; videoId?: string }>,
   searchParams: Pick<URLSearchParams, "get">,
 ) {
-  const tab = searchParams.get("tab");
+  const tabParam = searchParams.get("tab");
   const clipId = resolveMediaClipIdFromSearch(clips, {
     clip: searchParams.get("clip"),
     video: searchParams.get("video"),
   });
+  const tab = clipId ? ("clips" as const) : normalizeMediaTab(tabParam);
   return {
-    tab: tab === "clips" || clipId ? ("clips" as const) : ("live" as const),
+    tab,
     clipId,
     autoPlay: Boolean(clipId),
   };

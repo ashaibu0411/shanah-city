@@ -12,13 +12,20 @@ export function useUpcomingLiveStreamSchedule() {
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    const response = await fetch("/api/live/schedule", { cache: "no-store" });
-    const data = await response.json();
-    if (response.ok) {
+    try {
+      const response = await fetch("/api/live/schedule", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) return;
+      const data = await response.json();
       setSchedule(data.schedule ?? null);
       setLivePhase(data.livePhase ?? null);
+    } catch {
+      // Keep the last known schedule until the next refresh succeeds.
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, []);
 
   useEffect(() => {

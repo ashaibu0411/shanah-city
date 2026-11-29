@@ -6,7 +6,7 @@ import { recurringLiveSchedules } from "@/lib/recurring-live-service-utils";
 import { resolvePublicLiveStreamDisplay, filterUpcomingLiveStreamSchedules, sortLiveStreamSchedules } from "@/lib/live-schedule-utils";
 import type { LiveStreamSchedule } from "@/lib/live-schedule-types";
 
-async function combinedSchedules():Promise<LiveStreamSchedule[]> {
+export async function getEffectiveLiveStreamSchedules():Promise<LiveStreamSchedule[]> {
  const manual=await store().getLiveStreamSchedules();
  const recurring=recurringLiveSchedules();
  // A manually scheduled service takes priority over an automatic service on the same Denver calendar date.
@@ -16,9 +16,9 @@ async function combinedSchedules():Promise<LiveStreamSchedule[]> {
 }
 const store = () => (useDatabase() ? liveScheduleDb : liveScheduleJson);
 
-export const getPublicLiveStreamSchedule = async () => resolvePublicLiveStreamDisplay(await combinedSchedules());
+export const getPublicLiveStreamSchedule = async () => resolvePublicLiveStreamDisplay(await getEffectiveLiveStreamSchedules());
 export const getUpcomingLiveStreamSchedule = async () => (await getUpcomingLiveStreamSchedules())[0] ?? null;
-export const getUpcomingLiveStreamSchedules = async () => filterUpcomingLiveStreamSchedules(await combinedSchedules());
+export const getUpcomingLiveStreamSchedules = async () => filterUpcomingLiveStreamSchedules(await getEffectiveLiveStreamSchedules());
 export const getLiveStreamSchedules = () => store().getLiveStreamSchedules();
 export const getLiveStreamSchedule = () => store().getLiveStreamSchedule();
 export const saveLiveStreamSchedule = (

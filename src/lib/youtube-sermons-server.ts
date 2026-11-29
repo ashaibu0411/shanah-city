@@ -15,6 +15,10 @@ const MIN_SERMON_SECONDS = 120;
 /** Owner-supplied November 13, 2026 completed-service URL: checked against YouTube API before use, never forced to be latest. */
 const KNOWN_LIVE_ARCHIVE_IDS = ["-RGc46zoSoo"] as const;
 
+function fetchYouTube(url: string, init?: RequestInit) {
+  return fetch(url, { ...init, signal: AbortSignal.timeout(2500) });
+}
+
 export function getShanahCityYouTubeChannelId() {
   return liveVideoConfig.youtubeChannelId.trim() || DEFAULT_CHANNEL_ID;
 }
@@ -75,7 +79,7 @@ async function resolveChannelIdFromHandle(handle: string): Promise<string | null
   if (!normalized) return null;
 
   try {
-    const response = await fetch(`https://www.youtube.com/@${encodeURIComponent(normalized)}`, {
+    const response = await fetchYouTube(`https://www.youtube.com/@${encodeURIComponent(normalized)}`, {
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -131,7 +135,7 @@ async function filterLongFormVideos(videos: SermonVideo[], apiKey: string): Prom
   url.searchParams.set("id", ids);
   url.searchParams.set("key", apiKey);
 
-  const response = await fetch(url.toString(), { cache: "no-store" });
+  const response = await fetchYouTube(url.toString(), { cache: "no-store" });
   if (!response.ok) return videos;
 
   const data = (await response.json()) as {
@@ -163,7 +167,7 @@ async function fetchSermonsViaUploadsPlaylist(
   channelUrl.searchParams.set("id", channelId);
   channelUrl.searchParams.set("key", apiKey);
 
-  const channelResponse = await fetch(channelUrl.toString(), { cache: "no-store" });
+  const channelResponse = await fetchYouTube(channelUrl.toString(), { cache: "no-store" });
   if (!channelResponse.ok) return [];
 
   const channelData = (await channelResponse.json()) as {
@@ -178,7 +182,7 @@ async function fetchSermonsViaUploadsPlaylist(
   playlistUrl.searchParams.set("maxResults", String(Math.min(limit, 50)));
   playlistUrl.searchParams.set("key", apiKey);
 
-  const playlistResponse = await fetch(playlistUrl.toString(), { cache: "no-store" });
+  const playlistResponse = await fetchYouTube(playlistUrl.toString(), { cache: "no-store" });
   if (!playlistResponse.ok) return [];
 
   const playlistData = (await playlistResponse.json()) as {
@@ -214,7 +218,7 @@ async function fetchSermonsViaSearchApi(
   searchUrl.searchParams.set("maxResults", String(Math.min(limit, 50)));
   searchUrl.searchParams.set("key", apiKey);
 
-  const searchResponse = await fetch(searchUrl.toString(), { cache: "no-store" });
+  const searchResponse = await fetchYouTube(searchUrl.toString(), { cache: "no-store" });
   if (!searchResponse.ok) return [];
 
   const searchData = (await searchResponse.json()) as {
@@ -261,7 +265,7 @@ async function fetchCompletedLivestreamSermons(
     // must confirm channel ownership, public status, actual end, and duration.
     let searchedIds: string[] = [];
     try {
-      const searchResponse = await fetch(url.toString(), { cache: "no-store" });
+      const searchResponse = await fetchYouTube(url.toString(), { cache: "no-store" });
       if (searchResponse.ok) {
         const searchData = (await searchResponse.json()) as {
           items?: Array<{ id?: { videoId?: string } }>;
@@ -280,7 +284,7 @@ async function fetchCompletedLivestreamSermons(
     detailsUrl.searchParams.set("part", "snippet,contentDetails,liveStreamingDetails,status");
     detailsUrl.searchParams.set("id", ids.join(","));
     detailsUrl.searchParams.set("key", apiKey);
-    const detailsResponse = await fetch(detailsUrl.toString(), { cache: "no-store" });
+    const detailsResponse = await fetchYouTube(detailsUrl.toString(), { cache: "no-store" });
     if (!detailsResponse.ok) return [];
     const details = (await detailsResponse.json()) as {
       items?: Array<{
@@ -352,7 +356,7 @@ async function fetchSermonsViaChannelScrape(
 
   for (const pageUrl of pageUrls) {
     try {
-      const response = await fetch(pageUrl, {
+      const response = await fetchYouTube(pageUrl, {
         headers: {
           ...YOUTUBE_BROWSER_HEADERS,
           Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
@@ -387,7 +391,7 @@ async function fetchSermonsViaChannelScrape(
 async function fetchSermonsViaRss(channelId: string, limit: number): Promise<SermonVideo[]> {
   const feedUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;
 
-  const response = await fetch(feedUrl, {
+  const response = await fetchYouTube(feedUrl, {
     headers: {
       ...YOUTUBE_BROWSER_HEADERS,
       Accept: "application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
@@ -405,14 +409,23 @@ function finalizeSermonList(videos: SermonVideo[], limit: number): SermonVideo[]
   return normalizeChannelSermonList(videos).slice(0, limit);
 }
 
+async function trySermonSource(load: () => Promise<SermonVideo[]>, source: string) {
+  try {
+    return await load();
+  } catch (error) {
+    console.warn(`[sermons] ${source} unavailable`, error instanceof Error ? error.name : "unknown error");
+    return [];
+  }
+}
+
 export async function loadChannelSermons(limit = 50): Promise<SermonVideo[]> {
-  const channelId = await resolveSermonChannelId();
+  const channelId = await resolveSermonChannelId().catch(() => DEFAULT_CHANNEL_ID);
   const apiKey = process.env.YOUTUBE_API_KEY?.trim();
 
   if (apiKey) {
     const [fromUploads, fromCompletedLives] = await Promise.all([
-      fetchSermonsViaUploadsPlaylist(channelId, apiKey, limit),
-      cachedCompletedLivestreamSermons(channelId, apiKey),
+      trySermonSource(() => fetchSermonsViaUploadsPlaylist(channelId, apiKey, limit), "uploads"),
+      trySermonSource(() => cachedCompletedLivestreamSermons(channelId, apiKey), "completed live streams"),
     ]);
     // Prefer metadata from the completed-live lookup on duplicate IDs: actual
     // end time reflects when that service finished, not when it was scheduled.
@@ -421,19 +434,19 @@ export async function loadChannelSermons(limit = 50): Promise<SermonVideo[]> {
     for (const video of fromCompletedLives) byId.set(video.id, video);
     if (byId.size > 0) return finalizeSermonList([...byId.values()], limit);
 
-    const fromSearch = await fetchSermonsViaSearchApi(channelId, apiKey, limit);
+    const fromSearch = await trySermonSource(() => fetchSermonsViaSearchApi(channelId, apiKey, limit), "search");
     if (fromSearch.length > 0) return finalizeSermonList(fromSearch, limit);
   }
 
-  const fromRss = await fetchSermonsViaRss(channelId, limit);
+  const fromRss = await trySermonSource(() => fetchSermonsViaRss(channelId, limit), "RSS");
   if (fromRss.length > 0) return finalizeSermonList(fromRss, limit);
 
   if (channelId !== DEFAULT_CHANNEL_ID) {
-    const fallbackRss = await fetchSermonsViaRss(DEFAULT_CHANNEL_ID, limit);
+    const fallbackRss = await trySermonSource(() => fetchSermonsViaRss(DEFAULT_CHANNEL_ID, limit), "fallback RSS");
     if (fallbackRss.length > 0) return finalizeSermonList(fallbackRss, limit);
   }
 
-  const fromScrape = await fetchSermonsViaChannelScrape(SHANAH_YOUTUBE_HANDLE, channelId, limit);
+  const fromScrape = await trySermonSource(() => fetchSermonsViaChannelScrape(SHANAH_YOUTUBE_HANDLE, channelId, limit), "channel page");
   if (fromScrape.length > 0) return finalizeSermonList(fromScrape, limit);
 
   return [];

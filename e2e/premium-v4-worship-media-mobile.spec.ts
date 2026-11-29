@@ -31,6 +31,7 @@ test.describe("Premium V4 worship & media mobile screenshots", () => {
       await page.goto("/live", { waitUntil: "networkidle" });
       await page.waitForSelector(".mobile-media-hub", { timeout: 90_000 });
       await page.waitForSelector(".sc-v4-media", { timeout: 30_000 });
+      await page.getByRole("tab", { name: /^Live$/i }).click();
       await waitForImages(page, ".sc-v4-media", 0);
       await assertNoHorizontalOverflow(page);
       await expect(page.getByText("We're between broadcasts")).toBeVisible();

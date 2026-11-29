@@ -1,5 +1,6 @@
 {
   "crons": [
+    { "path": "/api/cron/live-stream-reminders", "schedule": "*/5 * * * *" },
     { "path": "/api/cron/follow-up-reminders", "schedule": "0 15 * * *" },
     {
       "path": "/api/cron/fasting-guide",

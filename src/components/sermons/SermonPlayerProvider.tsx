@@ -80,7 +80,9 @@ export function SermonPlayerProvider({ children }: { children: ReactNode }) {
       setSermon(next);
       setLoading(true);
       try {
-        const response = await fetch(`/api/sermons/playback?v=${encodeURIComponent(next.id)}`);
+        const response = await fetch(`/api/sermons/playback?v=${encodeURIComponent(next.id)}`, {
+          signal: AbortSignal.timeout(5000),
+        });
         const data = await response.json();
         if (!response.ok) {
           throw new Error(data.error ?? "Could not start audio.");
@@ -114,7 +116,9 @@ export function SermonPlayerProvider({ children }: { children: ReactNode }) {
       setLoading(true);
       let companion: string | null = null;
       try {
-        const response = await fetch(`/api/sermons/playback?v=${encodeURIComponent(next.id)}`);
+        const response = await fetch(`/api/sermons/playback?v=${encodeURIComponent(next.id)}`, {
+          signal: AbortSignal.timeout(5000),
+        });
         const data = await response.json();
         if (response.ok && data.mode === "audio" && data.audioUrl) {
           companion = resolveAbsoluteMediaUrl(String(data.audioUrl));

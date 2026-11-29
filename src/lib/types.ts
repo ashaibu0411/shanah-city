@@ -79,7 +79,7 @@ export type MediaClip = {
   publishedAt?: string;
 };
 
-export type MediaTab = "live" | "clips";
+export type MediaTab = "forYou" | "live" | "sermons" | "clips";
 
 export type Devotion = {
   id: string;

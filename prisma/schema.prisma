@@ -2875,3 +2875,13 @@ model WhatsAppContactState {
   consentAt DateTime?
   updatedAt DateTime @updatedAt
 }
+
+model LiveStreamReminder {
+  userId     String
+  scheduleId String
+  startsAt   DateTime
+  claimedAt  DateTime?
+
+  @@id([userId, scheduleId])
+  @@index([startsAt])
+}
