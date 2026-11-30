@@ -88,8 +88,8 @@ export async function streamDevotionRecording(key: string, contentType: string, 
       const value = object.headers.get(header);
       if (value) headers.set(header, value);
     }
-    const responseStatus =
-      object.statusCode === 206 || headers.has("Content-Range") ? 206 : 200;
+    const code = Number(object.statusCode);
+    const responseStatus = devotionBlobHttpOk(code) && headers.has("Content-Range") ? 206 : code || 200;
     return new Response(object.stream, { status: responseStatus, headers });
   }
 

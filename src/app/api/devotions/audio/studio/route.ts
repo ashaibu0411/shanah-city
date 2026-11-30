@@ -41,7 +41,7 @@ export async function GET(request: Request) {
   if (!devotion) return issue("Devotion was not found.", 404);
   try {
     const provider = devotionNarrationProvider();
-    const recordings = await getDevotionRecordings(id);
+    const recordings: Awaited<ReturnType<typeof getDevotionRecordings>> = await getDevotionRecordings(id);
     const contentHash = narrationContentHash(devotion);
     const ssml = devotionSsml(devotionNarrationSections(devotion));
     return NextResponse.json({
