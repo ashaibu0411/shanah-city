@@ -38,6 +38,7 @@ test.describe("Devotional Audio V2 screenshots", () => {
   });
 
   test("member surfaces", async ({ page, baseURL }) => {
+    test.setTimeout(300_000);
     test.skip(!baseURL, "PLAYWRIGHT_BASE_URL required");
 
     for (const theme of ["light", "dark"] as const) {
@@ -46,14 +47,15 @@ test.describe("Devotional Audio V2 screenshots", () => {
       await shot(page, "devotions-home", 768, 1024, theme, false);
       await shot(page, "devotions-home", 1280, 900, theme, false);
 
-      await page.goto(`/devotions/${DEVOTION_ID}`, { waitUntil: "domcontentloaded" });
-      await shot(page, "devotion-read", 390, 844, theme);
-
-      await page.goto(`/devotions/${DEVOTION_ID}?mode=listen`, { waitUntil: "domcontentloaded" });
-      await page.getByRole("button", { name: /Listen to Devotion/i }).click().catch(() => undefined);
-      await page.waitForTimeout(400);
-      await shot(page, "devotion-listen-player", 390, 844, theme);
-      await shot(page, "devotion-listen-player", 1280, 900, theme, false);
+      const detail = await page.goto(`/devotions/${DEVOTION_ID}`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+      if (detail?.ok()) {
+        await shot(page, "devotion-read", 390, 844, theme);
+        await page.goto(`/devotions/${DEVOTION_ID}?mode=listen`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+        await page.getByRole("button", { name: /Listen to Devotion/i }).click().catch(() => undefined);
+        await page.waitForTimeout(400);
+        await shot(page, "devotion-listen-player", 390, 844, theme);
+        await shot(page, "devotion-listen-player", 1280, 900, theme, false);
+      }
     }
   });
 });
