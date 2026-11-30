@@ -20,12 +20,15 @@ export function ChatMessageActionSheet({
   showQuickReactions = false,
   onQuickReaction,
 }: ChatMessageActionSheetProps) {
+  const pressStartedInDialog = useRef(false);
   const backdropPress = useRef(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!open || !dialog) return;
+    pressStartedInDialog.current = false;
+    backdropPress.current = false;
     dialog.showModal();
     return () => dialog.close();
   }, [open]);
@@ -46,8 +49,18 @@ export function ChatMessageActionSheet({
         onClose();
       }}
       onPointerDown={(event) => {
+        pressStartedInDialog.current = true;
         backdropPress.current = event.target === event.currentTarget &&
           outsidePanel(event.currentTarget, event.clientX, event.clientY);
+      }}
+      onPointerCancel={() => { pressStartedInDialog.current = false; }}
+      onClickCapture={(event) => {
+        // A hold begins on a bubble, but its compatibility click can land in the new top layer.
+        if (event.detail > 0 && !pressStartedInDialog.current) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        pressStartedInDialog.current = false;
       }}
       onClick={(event) => {
         if (backdropPress.current && event.target === event.currentTarget &&
