@@ -25,7 +25,10 @@ const googleNeural: DevotionNarrationProvider = {
       headers: { Authorization: `Bearer ${token.access_token}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         input: { ssml },
-        voice: { languageCode: "en-US", name: voice },
+        voice: {
+          languageCode: DEVOTION_VOICES.find((option) => option.id === voice)?.languageCode ?? "en-US",
+          name: voice,
+        },
         audioConfig: { audioEncoding: "MP3", speakingRate: speed },
         enableTimePointing: ["SSML_MARK"],
       }),

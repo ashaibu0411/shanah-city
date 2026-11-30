@@ -13,6 +13,11 @@ export function devotionBlobOptions() {
 
 export const devotionAudioTypes = ["audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/webm", "audio/ogg", "audio/wav", "audio/x-wav", "audio/aac", "video/webm"] as const;
 
+/** Vercel Blob may return 206 for ranged reads and 200 for full-object reads. */
+export function devotionBlobHttpOk(statusCode?: number) {
+  return statusCode === 200 || statusCode === 206;
+}
+
 export function devotionAudioType(value: string) {
   const type = value.split(";")[0]?.toLowerCase().trim();
   return devotionAudioTypes.find((entry) => entry === type);
@@ -57,7 +62,7 @@ export async function verifyDirectDevotionUpload(key: string, sizeLimit: number)
   const metadata = await head(key, credentials);
   if (metadata.pathname !== key || metadata.size <= 0 || metadata.size > sizeLimit) return null;
   const result = await get(key, { ...credentials, access: "private", headers: { Range: "bytes=0-19" } });
-  if (result?.statusCode !== 200 || !result.stream) return null;
+  if (!result?.stream || !devotionBlobHttpOk(result.statusCode)) return null;
   const reader = result.stream.getReader();
   try {
     const first = await reader.read();
@@ -76,12 +81,16 @@ export async function streamDevotionRecording(key: string, contentType: string, 
   const credentials = devotionBlobOptions();
   if (credentials) {
     const object = await get(key, { ...credentials, access: "private", headers: range ? { Range: range } : undefined });
-    if (object?.statusCode !== 200 || !object.stream) return new Response(null, { status: 404 });
+    if (!object?.stream || !devotionBlobHttpOk(object.statusCode)) {
+      return new Response(null, { status: 404 });
+    }
     for (const header of ["Content-Range", "Content-Length"]) {
       const value = object.headers.get(header);
       if (value) headers.set(header, value);
     }
-    return new Response(object.stream, { status: headers.has("Content-Range") ? 206 : 200, headers });
+    const responseStatus =
+      object.statusCode === 206 || headers.has("Content-Range") ? 206 : 200;
+    return new Response(object.stream, { status: responseStatus, headers });
   }
 
   if (process.env.VERCEL === "1" || process.env.NODE_ENV === "production") return new Response(null, { status: 503, headers });

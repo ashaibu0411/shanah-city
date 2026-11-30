@@ -8,6 +8,10 @@ import { NextResponse } from "next/server";
 import { canManageGuestSubmissions } from "@/lib/frontliners-access-server";
 import type { GuestSubmissionStatus } from "@/lib/frontliners-types";
 import {
+  deliverGuestSubmissionNotifications,
+  retryGuestSubmissionNotifications,
+} from "@/lib/guest-submission-notify-server";
+import {
   addGuestSubmission,
   listGuestSubmissions,
   updateGuestSubmission,
@@ -127,7 +131,24 @@ export async function POST(request: Request) {
   if (guest?.id && Number.isInteger(rating) && rating >= 1 && rating <= 5) {
     await prisma.guestFeedback.create({data:{guestId:guest.id,rating,comment:feedbackComment||null}});
   }
-  return NextResponse.json({ guest, message: "Thanks for connecting with us!" });
+
+  let responseGuest = guest;
+  if (guest?.id) {
+    try {
+      const delivery = await deliverGuestSubmissionNotifications(guest.id);
+      if (delivery) {
+        responseGuest = {
+          ...guest,
+          adminEmailStatus: delivery.adminEmailStatus,
+          ackEmailStatus: delivery.ackEmailStatus,
+        };
+      }
+    } catch (error) {
+      console.error("Guest connect notification delivery failed:", error);
+    }
+  }
+
+  return NextResponse.json({ guest: responseGuest, message: "Thanks for connecting with us!" });
 }
 
 export async function PATCH(request: Request) {
@@ -141,10 +162,29 @@ export async function PATCH(request: Request) {
 
   const body = await request.json();
   const id = String(body.id ?? "").trim();
-  const status = parseStatus(body.status);
+  if (!id) {
+    return NextResponse.json({ error: "Guest id is required." }, { status: 400 });
+  }
 
-  if (!id || !status) {
-    return NextResponse.json({ error: "Guest id and status are required." }, { status: 400 });
+  if (body.action === "retry-notifications") {
+    if (!(await canManageAsAdmin(user)) && !(await canManageFollowUp(user))) {
+      return NextResponse.json({ error: "Only administrators or follow-up leaders can retry notifications." }, { status: 403 });
+    }
+    const result = await retryGuestSubmissionNotifications(id, {
+      forceAdmin: body.forceAdmin === true,
+      forceAck: body.forceAck === true,
+    });
+    if (!result) {
+      return NextResponse.json({ error: "Guest submission not found or missing email." }, { status: 404 });
+    }
+    const guests = await listGuestSubmissions();
+    const guest = guests.find((entry) => entry.id === id);
+    return NextResponse.json({ guest, delivery: result });
+  }
+
+  const status = parseStatus(body.status);
+  if (!status) {
+    return NextResponse.json({ error: "Guest status is required." }, { status: 400 });
   }
 
   if (!(await canManageAsAdmin(user)) && !(await canManageFollowUp(user))) {

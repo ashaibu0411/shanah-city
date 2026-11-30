@@ -1,5 +1,20 @@
 # Devotional Audio Experience V2
 
+## PR #179 review responses (2026-11-30)
+
+| Review item | Status |
+|-------------|--------|
+| Merge `main` without regressing notifications / form models | Resolved — `DevotionRecording` kept alongside `WebsiteInquiry` + `FormNotificationDelivery` |
+| Blob Range `200` / `206` for verify + stream | Fixed — `devotionBlobHttpOk()`; unit tests in `npm run test:devotions:audio:v2` |
+| `devotionNarrationSections` completeness | Covered by existing narration test (5 prayers, declaration, studies) |
+| AI billing / activation | Still **disabled** (`DEVOTION_NARRATION_ENABLED` unset); extra audition voices in UI only |
+| Physical device QA | Documented as outstanding in contact sheet |
+| Screenshot contact sheet | `docs/devotions/audio-v2-screenshots/CONTACT_SHEET.html` |
+
+**Staging preview:** https://shanah-city-staging-git-feature-465a22-zaqnombre-9816s-projects.vercel.app
+
+**Migration:** run `npm run db:deploy` on staging before Studio QA (`20261130150000_devotion_recording`).
+
 ## Review and operations
 
 The existing devotional writer group controls Studio access. Save a draft or select an existing devotion. Make or upload a recording, preview it, and approve it alongside the saved written schedule. For a live devotion, approval changes the recording immediately. Drafts and future releases remain private. The public reader and audio route use the same publication gate. Audio operations do not call the written publishing or notification routines.

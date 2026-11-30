@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { devotionNarrationSections, devotionSsml, spokenScripture } from "../src/lib/devotion-narration";
-import { isDevotionAssetKey, recognizeDevotionAudio } from "../src/lib/devotion-recording-assets";
+import { devotionBlobHttpOk, isDevotionAssetKey, recognizeDevotionAudio } from "../src/lib/devotion-recording-assets";
 
 test("narration preserves authored sections and pauses between prayer points", () => {
   const sections = devotionNarrationSections({
@@ -23,6 +23,13 @@ test("narration preserves authored sections and pauses between prayer points", (
 test("legacy devotion prayers keep their original words", () => {
   const sections = devotionNarrationSections({ title: "Peace", date: "November 30", verse: "", reference: "", content: "Choose peace.", prayer: "Grant us peace. Amen." });
   assert.equal(sections.find((section) => section.label === "Prayer")?.text, "Grant us peace. Amen.");
+});
+
+test("blob range responses accept 200 or 206", () => {
+  assert.ok(devotionBlobHttpOk(200));
+  assert.ok(devotionBlobHttpOk(206));
+  assert.ok(!devotionBlobHttpOk(404));
+  assert.ok(!devotionBlobHttpOk(undefined));
 });
 
 test("audio draft handling rejects mislabeled content and unsafe paths", () => {

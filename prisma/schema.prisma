@@ -1214,6 +1214,10 @@ model GuestSubmission {
   reviewedAt     DateTime?
   reviewedBy     String?
   reviewedByName String?
+  adminEmailId      String?
+  adminEmailStatus  String?
+  ackEmailId        String?
+  ackEmailStatus    String?
 
   @@index([status])
   @@index([submittedAt])
@@ -2914,4 +2918,69 @@ model DevotionRecording {
 
   @@index([devotionId, createdAt])
   @@index([attemptedAt])
+}
+
+model WebsiteInquiry {
+  id              String    @id
+  fullName        String
+  organization    String?
+  email           String
+  phone           String?
+  subject         String
+  category        String
+  message         String    @db.Text
+  status          String    @default("new")
+  submittedAt     DateTime  @default(now())
+  readAt          DateTime?
+  resolvedAt      DateTime?
+  adminNotes      String?   @db.Text
+  repliedAt       DateTime?
+  repliedById     String?
+  repliedByName   String?
+  adminEmailId    String?
+  adminEmailStatus String?
+  ackEmailId      String?
+  ackEmailStatus  String?
+  replyEmailId    String?
+  replyEmailStatus String?
+  sourceIp        String?
+  userAgent       String?   @db.Text
+
+  @@index([status, submittedAt])
+  @@index([submittedAt])
+  @@index([email])
+}
+
+/// Configurable routing for public form submission staff notifications.
+model FormNotificationRule {
+  formType                 String   @id
+  label                    String
+  recipientGroupIds        Json     @default("[]")
+  extraAdminEmails         Json     @default("[]")
+  includeAllGroupMembers   Boolean  @default(true)
+  emailEnabled             Boolean  @default(true)
+  pushEnabled              Boolean  @default(true)
+  inboxEnabled             Boolean  @default(true)
+  submitterAckEnabled      Boolean  @default(false)
+  unattendedReminderHours  Int?
+  updatedAt                DateTime @updatedAt
+  updatedById              String?
+  updatedByName            String?
+}
+
+/// Idempotent delivery audit for form submission notifications.
+model FormNotificationDelivery {
+  id              String   @id
+  formType        String
+  submissionId    String
+  channel         String
+  recipientKey    String
+  idempotencyKey  String   @unique
+  status          String
+  providerId      String?
+  errorMessage    String?
+  createdAt       DateTime @default(now())
+
+  @@index([formType, submissionId])
+  @@index([status, createdAt])
 }

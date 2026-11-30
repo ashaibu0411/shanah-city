@@ -61,6 +61,18 @@ export const ADMIN_PORTAL_LINKS = [
     adminOnly: true,
   },
   {
+    href: "/admin/website-inquiries",
+    label: "Website inquiries",
+    description: "Contact form messages from shanahcity.org",
+    adminOnly: true,
+  },
+  {
+    href: "/admin/form-notifications",
+    label: "Form notifications",
+    description: "Email, push, and inbox routing for public forms",
+    adminOnly: true,
+  },
+  {
     href: "/admin/people",
     label: "People",
     description: "Member directory",
