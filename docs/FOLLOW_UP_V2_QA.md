@@ -1,6 +1,8 @@
 # Follow Up Ministry V2 — visual QA
 
-**Preview:** open the Vercel preview URL from PR #183 (branch `feature/follow-up-ministry-v2`).
+**Preview:** https://shanah-city-staging-git-feature-96d0aa-zaqnombre-9816s-projects.vercel.app (PR #183, branch `feature/follow-up-ministry-v2`). Deployment protection may require Vercel bypass for automation.
+
+**Captured renders:** [`docs/follow-up-v2-screenshots/`](./follow-up-v2-screenshots/README.md) (light/dark, leader/worker, local capture against V2 code + production data).
 
 ## Screenshots required (synthetic / test guests only)
 
