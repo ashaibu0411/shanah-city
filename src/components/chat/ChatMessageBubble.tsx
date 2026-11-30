@@ -315,7 +315,7 @@ export function ChatMessageBubble({
         beginReply();
       }
     }
-    longPress.bubblePointerHandlers.onPointerUp(event);
+    longPress.bubblePointerHandlers.onPointerUp();
     captureSelectionExcerpt();
   }
 
