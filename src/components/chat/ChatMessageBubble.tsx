@@ -38,6 +38,7 @@ import { messagingUi } from "@/lib/messaging-ui";
 import { ChatYouTubeEmbed } from "@/components/chat/ChatYouTubeEmbed";
 import { extractYouTubeVideoIdsFromText } from "@/lib/media-clips-utils";
 import { useChatBubbleLongPress } from "@/hooks/useChatBubbleLongPress";
+import { ChatMessageActionSheet } from "@/components/chat/ChatMessageActionSheet";
 
 type ChatMessageBubbleProps = {
   messageId: string;
@@ -129,6 +130,7 @@ export function ChatMessageBubble({
   const [editing, setEditing] = useState(false);
   const [editDraft, setEditDraft] = useState(content);
   const [actionBusy, setActionBusy] = useState(false);
+  const [deleteConfirmEveryone, setDeleteConfirmEveryone] = useState(false);
   const lastTapRef = useRef(0);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -238,7 +240,7 @@ export function ChatMessageBubble({
 
   function beginReply(excerptOverride?: string) {
     if (!onStartReply || unsent) return;
-    setShowActions(false);
+    closeActionsMenu();
     setSelectionExcerpt(null);
     window.getSelection()?.removeAllRanges();
     onStartReply(
@@ -272,7 +274,19 @@ export function ChatMessageBubble({
 
   function openActionsMenu() {
     if (!hasActions) return;
+    setDeleteConfirmEveryone(false);
     setShowActions(true);
+  }
+
+  function closeActionsMenu() {
+    setShowActions(false);
+    setDeleteConfirmEveryone(false);
+  }
+
+  function onActionsTriggerPointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    openActionsMenu();
   }
 
   const longPress = useChatBubbleLongPress({
@@ -315,8 +329,14 @@ export function ChatMessageBubble({
   }
 
   async function runDelete(forMe: boolean) {
-    if (!onDelete || (!forMe && !window.confirm("Delete this message for everyone?"))) return;
-    setShowActions(false);
+    if (!onDelete) return;
+    if (!forMe) {
+      if (!deleteConfirmEveryone) {
+        setDeleteConfirmEveryone(true);
+        return;
+      }
+    }
+    closeActionsMenu();
     setActionError("");
     setActionBusy(true);
     try {
@@ -330,7 +350,7 @@ export function ChatMessageBubble({
 
   async function savePicture() {
     if (!inlineImageSrc) return;
-    setShowActions(false);
+    closeActionsMenu();
     setActionError("");
     try {
       const response = await fetch(inlineImageSrc, { credentials: "same-origin" });
@@ -362,151 +382,144 @@ export function ChatMessageBubble({
     }
   }
 
-  const actionsMenu = showActions && (hasActions || !unsent) && (
-    <div className={`${chatPremium.contextMenu} !static !mt-0 !border-0 !shadow-none [&>button]:min-h-11`}>
-      {canEdit && onEdit && (
-        <button
-          type="button"
-          className={chatPremium.contextMenuItem}
-          onClick={() => {
-            setShowActions(false);
-            setEditing(true);
-            setEditDraft(content);
-          }}
-        >
-          Edit
-        </button>
-      )}
-      {inlineImageSrc && (
-        <button type="button" className={chatPremium.contextMenuItem} onClick={savePicture}>Save picture</button>
-      )}
-      {onDelete && (
-        <button type="button" disabled={actionBusy} className={chatPremium.contextMenuItemDanger}
-          onClick={() => void runDelete(true)}>
-          Delete for me
-        </button>
-      )}
-      {mine && canDelete && onDelete && (
-        <button type="button" disabled={actionBusy} className={chatPremium.contextMenuItemDanger}
-          onClick={() => void runDelete(false)}>
-          Delete for everyone
-        </button>
-      )}
-      {canReport && onReport && (
-        <button
-          type="button"
-          className={chatPremium.contextMenuItemDanger}
-          onClick={() => {
-            setShowActions(false);
-            onReport();
-          }}
-        >
-          Report
-        </button>
-      )}
-      {canBlock && onBlock && !isBlocked && (
-        <button
-          type="button"
-          className={chatPremium.contextMenuItem}
-          onClick={async () => {
-            setShowActions(false);
-            setActionBusy(true);
-            await onBlock();
-            setActionBusy(false);
-          }}
-        >
-          Block
-        </button>
-      )}
-      {!unsent && onStartReply ? (
-        <button type="button" className={chatPremium.contextMenuItem} onClick={() => beginReply()}>
-          Reply
-        </button>
-      ) : null}
-      {canMessagePrivately && onMessagePrivately ? (
-        <button
-          type="button"
-          className={chatPremium.contextMenuItem}
-          onClick={() => {
-            setShowActions(false);
-            onMessagePrivately();
-          }}
-        >
-          Message privately
-        </button>
-      ) : null}
-      {!unsent ? (
-        <button
-          type="button"
-          className={chatPremium.contextMenuItem}
-          onClick={() => {
-            setShowActions(false);
-            openReactionPicker();
-          }}
-        >
-          React
-        </button>
-      ) : null}
-      {!unsent && content.trim() ? (
-        <button
-          type="button"
-          className={chatPremium.contextMenuItem}
-          onClick={async () => {
-            setShowActions(false);
-            try {
-              await navigator.clipboard.writeText(content);
-            } catch {
-              setActionError("Couldn’t copy this message.");
-            }
-          }}
-        >
-          Copy text
-        </button>
-      ) : null}
-    </div>
-  );
-
-  const messagingActionsOverlay =
-    showActions &&
-    (hasActions || !unsent) && createPortal(
-      <>
-        <button
-          type="button"
-          className={messagingUi.actionBackdrop}
-          aria-label="Close message actions"
-          onClick={() => setShowActions(false)}
-        />
-        <div
-          className="fixed inset-x-0 z-[62] flex flex-col items-center gap-2 px-4"
-          style={{ bottom: "max(5.5rem, calc(5rem + env(safe-area-inset-bottom)))" }}
-        >
-          {!unsent ? (
-            <div className={messagingUi.reactionBar} role="toolbar" aria-label="Quick reactions">
-              {QUICK_CHAT_EMOJIS.slice(0, 6).map((emoji) => (
-                <button
-                  key={emoji}
-                  type="button"
-                  className={messagingUi.reactionEmoji}
-                  onClick={() => {
-                    setShowActions(false);
-                    onToggleReaction(emoji);
-                  }}
-                  aria-label={`React ${emoji}`}
-                >
-                  {emoji}
-                </button>
-              ))}
-            </div>
+  const actionSheetBody = hasActions ? (
+    <div ref={menuRef} className="flex flex-col">
+      {deleteConfirmEveryone ? (
+        <>
+          <p className="px-3 py-2 text-sm font-medium text-night-800 dark:text-sand-100">
+            Delete this message for everyone?
+          </p>
+          <button
+            type="button"
+            disabled={actionBusy}
+            className={messagingUi.actionSheetDanger}
+            onClick={() => void runDelete(false)}
+          >
+            Delete for everyone
+          </button>
+          <button
+            type="button"
+            className={messagingUi.actionSheetItem}
+            onClick={() => setDeleteConfirmEveryone(false)}
+          >
+            Cancel
+          </button>
+        </>
+      ) : (
+        <>
+          {canEdit && onEdit && (
+            <button
+              type="button"
+              className={messagingUi.actionSheetItem}
+              onClick={() => {
+                closeActionsMenu();
+                setEditing(true);
+                setEditDraft(content);
+              }}
+            >
+              Edit
+            </button>
+          )}
+          {inlineImageSrc && (
+            <button type="button" className={messagingUi.actionSheetItem} onClick={() => void savePicture()}>
+              Save picture
+            </button>
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              disabled={actionBusy}
+              className={messagingUi.actionSheetDanger}
+              onClick={() => void runDelete(true)}
+            >
+              Delete for me
+            </button>
+          )}
+          {mine && canDelete && onDelete && (
+            <button
+              type="button"
+              disabled={actionBusy}
+              className={messagingUi.actionSheetDanger}
+              onClick={() => void runDelete(false)}
+            >
+              Delete for everyone
+            </button>
+          )}
+          {canReport && onReport && (
+            <button
+              type="button"
+              className={messagingUi.actionSheetDanger}
+              onClick={() => {
+                closeActionsMenu();
+                onReport();
+              }}
+            >
+              Report
+            </button>
+          )}
+          {canBlock && onBlock && !isBlocked && (
+            <button
+              type="button"
+              className={messagingUi.actionSheetItem}
+              onClick={async () => {
+                closeActionsMenu();
+                setActionBusy(true);
+                await onBlock();
+                setActionBusy(false);
+              }}
+            >
+              Block
+            </button>
+          )}
+          {!unsent && onStartReply ? (
+            <button type="button" className={messagingUi.actionSheetItem} onClick={() => beginReply()}>
+              Reply
+            </button>
           ) : null}
-          <div ref={menuRef} tabIndex={-1} role="group" aria-label="Message actions"
-            onKeyDown={(event) => { if (event.key === "Escape") setShowActions(false); }}
-            className={`${messagingUi.actionSheet} !static !w-full max-w-sm !translate-x-0 max-h-[55dvh] overflow-y-auto dark:!bg-[var(--color-surface)]`}>
-            {actionsMenu}
-          </div>
-        </div>
-      </>,
-      document.body,
-    );
+          {canMessagePrivately && onMessagePrivately ? (
+            <button
+              type="button"
+              className={messagingUi.actionSheetItem}
+              onClick={() => {
+                closeActionsMenu();
+                onMessagePrivately();
+              }}
+            >
+              Message privately
+            </button>
+          ) : null}
+          {!unsent ? (
+            <button
+              type="button"
+              className={messagingUi.actionSheetItem}
+              onClick={() => {
+                closeActionsMenu();
+                openReactionPicker();
+              }}
+            >
+              React
+            </button>
+          ) : null}
+          {!unsent && content.trim() ? (
+            <button
+              type="button"
+              className={messagingUi.actionSheetItem}
+              onClick={async () => {
+                closeActionsMenu();
+                try {
+                  await navigator.clipboard.writeText(content);
+                } catch {
+                  setActionError("Couldn’t copy this message.");
+                }
+              }}
+            >
+              Copy text
+            </button>
+          ) : null}
+        </>
+      )}
+    </div>
+  ) : null;
 
   if (unsent) {
     return (
@@ -570,13 +583,34 @@ export function ChatMessageBubble({
           </p>
         )}
 
-        <div className="relative min-w-0 max-w-full">
-          <ChatReactionEmojiPicker
-            open={reactionPickerOpen}
-            onClose={() => setReactionPickerOpen(false)}
-            onSelect={onToggleReaction}
-            align={mine ? "end" : "start"}
-          />
+        <div
+          className={`relative flex min-w-0 max-w-full items-end gap-0.5 ${mine ? "flex-row-reverse" : "flex-row"}`}
+        >
+          {hasActions && !editing && !unsent ? (
+            <button
+              type="button"
+              data-chat-message-actions-trigger
+              aria-label="Message actions"
+              aria-haspopup="dialog"
+              aria-expanded={showActions}
+              onPointerUp={onActionsTriggerPointerUp}
+              onClick={(event) => {
+                event.stopPropagation();
+                openActionsMenu();
+              }}
+              className="flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full text-[22px] leading-none text-night-600 transition hover:bg-night-900/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-night-900/30 dark:text-sand-200 dark:hover:bg-white/10"
+              style={{ WebkitTouchCallout: "none" }}
+            >
+              <span aria-hidden>⋯</span>
+            </button>
+          ) : null}
+          <div className="relative min-w-0 max-w-full flex-1">
+            <ChatReactionEmojiPicker
+              open={reactionPickerOpen}
+              onClose={() => setReactionPickerOpen(false)}
+              onSelect={onToggleReaction}
+              align={mine ? "end" : "start"}
+            />
 
         <div
           data-chat-bubble-surface
@@ -602,7 +636,7 @@ export function ChatMessageBubble({
           onClick={(event) => {
             if (longPress.consumeSuppressedClick()) return;
             if (unsent || editing) return;
-            if ((event.target as HTMLElement).closest("a, button, textarea, input, [data-chat-message-menu]")) return;
+            if ((event.target as HTMLElement).closest("a, button, textarea, input, [data-chat-message-actions-trigger]")) return;
             const selection = window.getSelection();
             if (selection && !selection.isCollapsed) return;
             if (hub || compact) {
@@ -619,23 +653,6 @@ export function ChatMessageBubble({
           }}
           onMouseUp={captureSelectionExcerpt}
         >
-          {hasActions && !editing && !unsent ? (
-            <button
-              type="button"
-              data-chat-message-menu
-              aria-label="Message actions"
-              aria-haspopup="dialog"
-              onClick={(event) => {
-                event.stopPropagation();
-                openActionsMenu();
-              }}
-              className={`absolute top-1 z-[2] flex h-7 w-7 items-center justify-center rounded-full text-base leading-none opacity-70 transition hover:opacity-100 focus-visible:outline focus-visible:outline-2 ${
-                mine ? "left-1 text-white/90" : "right-1 text-night-600 dark:text-sand-200"
-              } ${inlineImageSrc ? "bg-black/35 backdrop-blur-sm" : ""}`}
-            >
-              <span aria-hidden>⋯</span>
-            </button>
-          ) : null}
           {!mine && senderName && !compact && !hub && (
             <p className="mb-1 text-xs font-semibold opacity-70">{senderName}</p>
           )}
@@ -784,6 +801,7 @@ export function ChatMessageBubble({
             </div>
           ) : null}
         </div>
+          </div>
         </div>
 
         {!unsent && (
@@ -795,7 +813,14 @@ export function ChatMessageBubble({
           />
         )}
       </div>
-      {messagingActionsOverlay}
+      <ChatMessageActionSheet
+        open={showActions && Boolean(hasActions)}
+        onClose={closeActionsMenu}
+        showQuickReactions={!unsent}
+        onQuickReaction={onToggleReaction}
+      >
+        {actionSheetBody}
+      </ChatMessageActionSheet>
     </div>
   );
 }

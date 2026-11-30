@@ -22,7 +22,7 @@ test.describe("Chat message long-press (mobile touch)", () => {
     const cy = box.y + Math.min(box.height * 0.4, box.height - 8);
 
     await page.touchscreen.tap(cx, cy);
-    await expect(page.getByRole("group", { name: "Message actions" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Message actions" })).toHaveCount(0);
 
     await page.evaluate(
       async ({ x, y }) => {
@@ -51,17 +51,17 @@ test.describe("Chat message long-press (mobile touch)", () => {
       { x: cx, y: cy },
     );
 
-    await expect(page.getByRole("group", { name: "Message actions" })).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByRole("dialog", { name: "Message actions" })).toBeVisible({ timeout: 5_000 });
   });
 
   test("three-dot menu opens message actions", async ({ page }) => {
     await page.goto("/messages");
-    const menu = page.locator("[data-chat-message-menu]").first();
+    const menu = page.locator("[data-chat-message-actions-trigger]").first();
     await menu.waitFor({ state: "visible", timeout: 60_000 }).catch(() => undefined);
     if ((await menu.count()) === 0) {
       test.skip(true, "No message action menu in this environment.");
     }
     await menu.click();
-    await expect(page.getByRole("group", { name: "Message actions" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Message actions" })).toBeVisible();
   });
 });
