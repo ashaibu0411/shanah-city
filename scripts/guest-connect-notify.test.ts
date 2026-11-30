@@ -10,8 +10,8 @@ assert.match(schema, /adminEmailStatus/);
 assert.match(api, /deliverGuestSubmissionNotifications/);
 assert.match(api, /retry-notifications/);
 assert.match(notify, /sendGuestConnectAdminEmail/);
-assert.match(notify, /recordPushInboxItem/);
-assert.match(notify, /site\.email/);
+assert.match(notify, /dispatchFormSubmissionNotifications/);
+assert.match(email, /sendGuestConnectAdminEmail/);
 assert.match(email, /replyTo: input\.email/);
 assert.doesNotMatch(notify, /wantsPrayer/);
 

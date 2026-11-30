@@ -2930,3 +2930,37 @@ model WebsiteInquiry {
   @@index([submittedAt])
   @@index([email])
 }
+
+/// Configurable routing for public form submission staff notifications.
+model FormNotificationRule {
+  formType                 String   @id
+  label                    String
+  recipientGroupIds        Json     @default("[]")
+  extraAdminEmails         Json     @default("[]")
+  includeAllGroupMembers   Boolean  @default(true)
+  emailEnabled             Boolean  @default(true)
+  pushEnabled              Boolean  @default(true)
+  inboxEnabled             Boolean  @default(true)
+  submitterAckEnabled      Boolean  @default(false)
+  unattendedReminderHours  Int?
+  updatedAt                DateTime @updatedAt
+  updatedById              String?
+  updatedByName            String?
+}
+
+/// Idempotent delivery audit for form submission notifications.
+model FormNotificationDelivery {
+  id              String   @id
+  formType        String
+  submissionId    String
+  channel         String
+  recipientKey    String
+  idempotencyKey  String   @unique
+  status          String
+  providerId      String?
+  errorMessage    String?
+  createdAt       DateTime @default(now())
+
+  @@index([formType, submissionId])
+  @@index([status, createdAt])
+}

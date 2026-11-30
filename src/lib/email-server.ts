@@ -550,3 +550,23 @@ export async function sendGuestConnectAcknowledgmentEmail(input: {
     `,
   });
 }
+
+export async function sendKidsArrivalAdminEmail(input: {
+  adminTo: string;
+  arrivalId: string;
+  reference: string;
+  guardianName: string;
+  staffUrl: string;
+}): Promise<ResendTrackedResult> {
+  return sendResendTrackedEmail({
+    to: [input.adminTo],
+    subject: `[Kids] Express arrival ${input.reference}`,
+    html: `
+      <p>A family submitted an express Kids Ministry arrival request.</p>
+      <p><strong>Reference:</strong> ${escapeHtml(input.reference)}</p>
+      <p><strong>Guardian:</strong> ${escapeHtml(input.guardianName)}</p>
+      <p><a href="${escapeHtml(input.staffUrl)}">Open check-in tools</a> (sign-in required for full details).</p>
+      <p style="color:#666;font-size:12px">Arrival ID: ${escapeHtml(input.arrivalId)}</p>
+    `,
+  });
+}

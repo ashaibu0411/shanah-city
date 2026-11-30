@@ -1,12 +1,11 @@
 import { prisma } from "@/lib/db";
-import { ADMIN_GROUP_ID } from "@/lib/church-groups";
 import {
   sendWebsiteInquiryAcknowledgmentEmail,
   sendWebsiteInquiryAdminEmail,
   sendWebsiteInquiryReplyEmail,
 } from "@/lib/email-server";
-import { getGroups } from "@/lib/group-server";
-import { recordPushInboxItem } from "@/lib/push-inbox-server";
+import { dispatchFormSubmissionNotifications } from "@/lib/form-notification-dispatch-server";
+import { websiteInquiryFormType } from "@/lib/form-notification-defaults";
 import { site } from "@/lib/site";
 import {
   parseWebsiteInquiryCategory,
@@ -71,27 +70,6 @@ function toRecord(row: {
   };
 }
 
-async function adminMemberIds() {
-  const groups = await getGroups();
-  const adminGroup = groups.find((group) => group.id === ADMIN_GROUP_ID);
-  return adminGroup?.memberIds ?? [];
-}
-
-async function notifyAdminsInApp(inquiry: { id: string; fullName: string; subject: string; category: WebsiteInquiryCategory }) {
-  const memberIds = await adminMemberIds();
-  const href = `/admin/website-inquiries?inquiry=${encodeURIComponent(inquiry.id)}`;
-  const categoryLabel = WEBSITE_INQUIRY_CATEGORY_LABELS[inquiry.category];
-  await Promise.all(
-    memberIds.map((userId) =>
-      recordPushInboxItem(userId, {
-        title: "New website inquiry",
-        body: `${inquiry.fullName} (${categoryLabel}): ${inquiry.subject}`,
-        url: href,
-      }),
-    ),
-  );
-}
-
 function emailStatusFromResult(result: { sent: boolean; reason?: string }) {
   if (result.sent) return "sent";
   return result.reason === "not_configured" ? "not_configured" : "send_failed";
@@ -128,44 +106,52 @@ export async function submitWebsiteInquiry(input: {
     },
   });
 
-  const [adminEmail, ackEmail] = await Promise.all([
-    sendWebsiteInquiryAdminEmail({
-      adminTo: site.email,
-      inquiryId: id,
-      fullName: input.fullName,
-      organization: input.organization,
-      email: input.email,
-      phone: input.phone,
-      subject: input.subject,
-      categoryLabel,
-      message: input.message,
-      adminUrl,
-    }),
-    sendWebsiteInquiryAcknowledgmentEmail({
-      to: input.email,
-      name: input.fullName.split(/\s+/)[0] || input.fullName,
-      subject: input.subject,
-    }),
-  ]);
+  const formType = websiteInquiryFormType(input.category);
+  const deepLinkPath = `/admin/website-inquiries?inquiry=${encodeURIComponent(id)}`;
+
+  const delivery = await dispatchFormSubmissionNotifications({
+    formType,
+    submissionId: id,
+    deepLinkPath,
+    pushTitle: "New website inquiry",
+    pushBody: `${categoryLabel}: sign in to read the full message.`,
+    sendAdminEmail: (adminTo) =>
+      sendWebsiteInquiryAdminEmail({
+        adminTo,
+        inquiryId: id,
+        fullName: input.fullName,
+        organization: input.organization,
+        email: input.email,
+        phone: input.phone,
+        subject: input.subject,
+        categoryLabel,
+        message: input.message,
+        adminUrl,
+      }),
+    sendSubmitterAck: () =>
+      sendWebsiteInquiryAcknowledgmentEmail({
+        to: input.email,
+        name: input.fullName.split(/\s+/)[0] || input.fullName,
+        subject: input.subject,
+      }),
+  });
 
   await prisma.websiteInquiry.update({
     where: { id },
     data: {
-      adminEmailId: adminEmail.sent ? adminEmail.id : null,
-      adminEmailStatus: emailStatusFromResult(adminEmail),
-      ackEmailId: ackEmail.sent ? ackEmail.id : null,
-      ackEmailStatus: emailStatusFromResult(ackEmail),
+      adminEmailId: delivery.adminEmailId,
+      adminEmailStatus: delivery.adminEmailStatus,
+      ackEmailId: delivery.ackEmailId,
+      ackEmailStatus: delivery.ackEmailStatus,
     },
   });
 
-  await notifyAdminsInApp({
-    id,
-    fullName: input.fullName,
-    subject: input.subject,
-    category: input.category,
+  return toRecord({
+    ...record,
+    adminEmailStatus: delivery.adminEmailStatus,
+    ackEmailStatus: delivery.ackEmailStatus,
+    replyEmailStatus: null,
   });
-
-  return toRecord({ ...record, adminEmailStatus: emailStatusFromResult(adminEmail), ackEmailStatus: emailStatusFromResult(ackEmail), replyEmailStatus: null });
 }
 
 export async function listWebsiteInquiries(options?: {
