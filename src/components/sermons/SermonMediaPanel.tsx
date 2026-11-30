@@ -78,7 +78,7 @@ export function SermonMediaPanel({
               onClick={() => setShowVideo(true)}
               className="sermon-inline-trigger"
             >
-              <span className="media-play-mark" aria-hidden="true">▶</span>
+              <span className="media-play-mark" aria-hidden="true">▶︎</span>
             </button>
           ) : null}
           <div className="absolute inset-0 sermon-player-scrim bg-gradient-to-t from-night-950/70 via-night-950/10 to-night-950/20" />
@@ -88,7 +88,7 @@ export function SermonMediaPanel({
               onClick={() => void playWatch({ ...video, title })}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-sm font-semibold text-night-900 shadow-lg"
             >
-              <span aria-hidden>▶</span> Watch
+              <span aria-hidden>▶︎</span> Watch
             </button>
             {!mediaLayout ? <button
               type="button"

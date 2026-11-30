@@ -7959,6 +7959,12 @@ html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--
   background: var(--color-bg-soft) !important;
 }
 
+html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock .mobile-nav-link .mobile-nav-icon-shell {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
 html body[data-shell="mobile"]
   nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock
   :is(.mobile-nav-link.is-active, .mobile-nav-link:not(.is-active))
