@@ -49,10 +49,10 @@
 }
 .church-website nav a:hover, .church-website nav summary:hover { color: var(--church-blue); }
 .church-website nav details { position: relative; }
-.church-website summary { cursor: pointer; list-style: none; }
-.church-website summary::-webkit-details-marker { display: none; }
+.church-header summary { cursor: pointer; list-style: none; }
+.church-header summary::-webkit-details-marker { display: none; }
 .church-desktop-nav summary { gap: 8px; }
-.church-website summary span {
+.church-nav-chevron {
   display: inline-block;
   width: 7px;
   height: 7px;
@@ -60,7 +60,7 @@
   border-width: 0 1.5px 1.5px 0;
   transform: translateY(-2px) rotate(45deg);
 }
-.church-website details[open] summary span { transform: translateY(2px) rotate(225deg); }
+.church-header details[open] summary > .church-nav-chevron { transform: translateY(2px) rotate(225deg); }
 .church-submenu { display: grid; gap: 8px; }
 .church-desktop-nav .church-submenu {
   position: absolute;
@@ -106,7 +106,7 @@
 .church-menu-content nav { clear: both; padding-block: 22px; display: grid; font-size: 1.15rem; font-weight: 700; }
 .church-menu-content nav > * { border-bottom: 1px solid #ddd; }
 .church-menu-content nav :is(a, summary) { display: block; padding: 11px 0; }
-.church-menu-content summary span { margin-left: 12px; }
+.church-menu-content .church-nav-chevron { margin-left: 12px; }
 .church-menu-content .church-submenu { margin-left: 18px; gap: 0; }
 body:has(.church-mobile-menu[open]) { overflow: hidden; }
 

@@ -45,7 +45,7 @@ function NavigationLinks({ hover = false }: { hover?: boolean }) {
         event.currentTarget.querySelector("summary")?.focus();
       }
     }}>
-      <summary>{item.label}<span aria-hidden="true" /></summary>
+      <summary>{item.label}<span className="church-nav-chevron" aria-hidden="true" /></summary>
       <div className="church-submenu">
         {item.children.map(link => <a key={link.href} href={link.href}>{link.label}</a>)}
       </div>
