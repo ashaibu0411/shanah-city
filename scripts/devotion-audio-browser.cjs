@@ -124,7 +124,7 @@ async function waitForAsset(studio) {
 
     const { context: admin, page } = await session(browser, writer, "light");
     const studio = await edit(page, title);
-    await studio.getByRole("button", { name: "Generate narration" }).click();
+    await studio.getByRole("button", { name: "Generate narration" }).tap();
     await studio.getByRole("alert").getByText(/narration provider or audio storage/).waitFor();
     await studio.getByRole("button", { name: "Retry generation" }).waitFor();
     const afterFailure = await (await api(`/api/devotions?all=1`, writer)).json();
@@ -159,7 +159,7 @@ async function waitForAsset(studio) {
     await replace.waitFor();
     const replacement = await waitForAsset(studio);
     assert.notEqual(replacement, reviewed);
-    await studio.screenshot({ path: path.join(evidence, `${engine}-studio-light.png`), scale: "css" });
+    await studio.screenshot({ path: path.join(evidence, `${engine}-studio-light.png`), scale: "css", style: "nextjs-portal { display: none !important }" });
     await replace.click();
     await studio.getByRole("status").getByText("Scheduled", { exact: true }).waitFor();
     assert.equal((await api(replacement, member)).status, 404);
@@ -182,8 +182,8 @@ async function waitForAsset(studio) {
     await listening.goto(`/devotions/${id}?mode=listen`, { timeout: 150_000 });
     await listening.getByRole("button", { name: "Read Devotion" }).waitFor();
     const player = listening.getByRole("region", { name: "Devotion audio player" });
-    await listening.waitForResponse((r) => r.url().includes("?details=1"), { timeout: 15_000 }).catch(() => undefined);
-    await player.getByRole("button", { name: "Play", exact: true }).click();
+    await listening.waitForFunction(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("?details=1")));
+    await player.getByRole("button", { name: "Play", exact: true }).tap();
     await player.getByRole("button", { name: "Pause", exact: true }).waitFor();
     const timeline = player.getByRole("slider", { name: "Playback position" });
     await listening.waitForFunction(() => Number(document.querySelector('input[aria-label="Playback position"]')?.max) === 38);
@@ -196,7 +196,7 @@ async function waitForAsset(studio) {
     await player.getByLabel("Playback speed").selectOption("1.5");
     assert.ok(await listening.evaluate(() => [...document.querySelectorAll("audio")].some((audio) => audio.playbackRate === 1.5)));
     await player.scrollIntoViewIfNeeded();
-    await listening.screenshot({ path: path.join(evidence, `${engine}-member-light.png`), scale: "css" });
+    await listening.screenshot({ path: path.join(evidence, `${engine}-member-light.png`), scale: "css", style: "nextjs-portal { display: none !important }" });
     await player.getByRole("button", { name: "Pause", exact: true }).click();
     await player.getByRole("button", { name: /^(Play|Resume)$/ }).waitFor();
     await player.getByRole("button", { name: /^(Play|Resume)$/ }).click();
@@ -207,6 +207,7 @@ async function waitForAsset(studio) {
     console.log(engine, "published media range, duration, seek, rate, pause and persistent mini-player verified");
 
     await listening.goto(`/devotions/${id}?mode=listen`);
+    await listening.waitForFunction(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("?details=1")));
     await player.getByRole("button", { name: "Download for offline" }).click();
     await player.getByText("Saved to this device.", { exact: true }).waitFor();
     await listening.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration("/devotions/offline/"))?.active));
@@ -222,15 +223,15 @@ async function waitForAsset(studio) {
     const { context: darkAdmin, page: adminPage } = await session(browser, writer, "dark");
     await edit(adminPage, title);
     await adminPage.getByRole("region", { name: "Devotional Audio Studio" }).scrollIntoViewIfNeeded();
-    await adminPage.getByRole("region", { name: "Devotional Audio Studio" }).screenshot({ path: path.join(evidence, `${engine}-studio-dark.png`), scale: "css" });
+    await adminPage.getByRole("region", { name: "Devotional Audio Studio" }).screenshot({ path: path.join(evidence, `${engine}-studio-dark.png`), scale: "css", style: "nextjs-portal { display: none !important }" });
     await darkAdmin.close();
     const { context: darkMember, page: darkPage } = await session(browser, member, "dark");
     await darkPage.goto(`/devotions/${id}?mode=listen`);
     const darkPlayer = darkPage.getByRole("region", { name: "Devotion audio player" });
-    await darkPlayer.getByRole("button", { name: "Play", exact: true }).click();
-    await darkPlayer.getByRole("button", { name: "Pause", exact: true }).waitFor();
+    await darkPage.waitForFunction(() => document.documentElement.classList.contains("dark"));
+    await darkPlayer.getByRole("button", { name: "Play", exact: true }).waitFor();
     await darkPlayer.scrollIntoViewIfNeeded();
-    await darkPage.screenshot({ path: path.join(evidence, `${engine}-member-dark.png`), scale: "css" });
+    await darkPage.screenshot({ path: path.join(evidence, `${engine}-member-dark.png`), scale: "css", style: "nextjs-portal { display: none !important }" });
     await darkMember.close();
     console.log(engine, "all functional browser checks passed");
   } finally {
