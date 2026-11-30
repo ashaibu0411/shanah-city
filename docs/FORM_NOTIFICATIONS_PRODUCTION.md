@@ -25,7 +25,19 @@ If deliveries show `Firebase is not configured`, the server cannot parse `FIREBA
 
 Default rule `guest_connect` routes to **Admin Group** and **Follow-Up Ministry** with `includeAllGroupMembers: true`. Recipients are members with approved ministry access (training complete), not leaders only.
 
-Staff inbox items and device push deep-link to `/follow-up/guests/{submissionId}`.
+Staff inbox items and device push deep-link to `/follow-up/guests?guest={submissionId}` on **production (`main`)** until Follow Up V2 ships; V2 uses `/follow-up/guests/{id}` after merge.
+
+### Verified 2026-11-30 (production)
+
+| Check | Result |
+|-------|--------|
+| Guest count preserved | 5 historical + 1 synthetic QA submission (`guest-1796070018719-pvhrz`) |
+| Resend admin + ack | `adminEmailStatus` / `ackEmailStatus` = `sent`; provider ids `01a22e1d-9107-…` / `01a22e1d-9141-…` |
+| Inbox | 6× `inbox` = `sent` for synthetic submission |
+| Device push | `device_push` = `sent` (`/api/health` push web/android/ios `true`) |
+| Idempotent retry | Local DB retry returned `retried: false` with emails already `sent` |
+| Synthetic Connect | `POST /api/guests` on `https://shanah-city.vercel.app` (authorized `@example.invalid` contact) |
+| Cron retry auth | Production cron requires matching `CRON_SECRET` (local secret mismatch → 401; use Vercel env) |
 
 ## Verification checklist
 
