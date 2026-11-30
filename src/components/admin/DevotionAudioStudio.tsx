@@ -144,30 +144,32 @@ export function DevotionAudioStudio({ devotion, onApproved }: { devotion: Devoti
         </div>
         <p role="status" className="rounded-full border border-[var(--color-border)] px-3 py-1 text-sm">{status}</p>
       </div>
-      <div className="border-t border-[var(--color-border)] pt-4">
-        <h3 className="font-semibold">AI narration</h3>
-        <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
-          {data?.enabled ? `Google Neural2 · Estimated $${data.estimate.toFixed(3)} per full recording. Voice previews also count toward the generation limit.` : "AI narration requires an approved provider configuration. Recording and upload work independently."}
-        </p>
-        {data && !data.canGenerate && <p className="mt-2 text-sm">This reading exceeds the provider’s input limit. Use a recording or an audio upload.</p>}
-        <div className="mt-3 flex flex-wrap items-end gap-2">
-          <label className="grid gap-1 text-sm">Voice
-            <select className={field} value={voice} onChange={(event) => { setVoice(event.target.value); setSample(""); }}>
-              {DEVOTION_VOICES.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-            </select>
-          </label>
-          <label className="grid gap-1 text-sm">Pacing
-            <select className={field} value={speed} onChange={(event) => { setSpeed(Number(event.target.value)); setSample(""); }}>
-              <option value="0.85">Unhurried</option><option value="0.95">Gentle</option><option value="1">Natural</option><option value="1.1">Brisk</option>
-            </select>
-          </label>
-          <button type="button" className={button} disabled={!data?.enabled || Boolean(busy)} onClick={() => void generate(true)}>Preview voice</button>
-          <button type="button" className={primary} disabled={!data?.enabled || !data.canGenerate || Boolean(busy)} onClick={() => void generate(false)}>
-            {data?.recordings[0]?.status === "failed" ? "Retry generation" : "Generate narration"}
-          </button>
+      {data?.enabled ? (
+        <div className="border-t border-[var(--color-border)] pt-4">
+          <h3 className="font-semibold">AI narration</h3>
+          <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
+            {`Google Neural2 · Estimated $${data.estimate.toFixed(3)} per full recording. Voice previews also count toward the generation limit.`}
+          </p>
+          {!data.canGenerate && <p className="mt-2 text-sm">This reading exceeds the provider’s input limit. Use a recording or an audio upload.</p>}
+          <div className="mt-3 flex flex-wrap items-end gap-2">
+            <label className="grid gap-1 text-sm">Voice
+              <select className={field} value={voice} onChange={(event) => { setVoice(event.target.value); setSample(""); }}>
+                {DEVOTION_VOICES.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm">Pacing
+              <select className={field} value={speed} onChange={(event) => { setSpeed(Number(event.target.value)); setSample(""); }}>
+                <option value="0.85">Unhurried</option><option value="0.95">Gentle</option><option value="1">Natural</option><option value="1.1">Brisk</option>
+              </select>
+            </label>
+            <button type="button" className={button} disabled={Boolean(busy)} onClick={() => void generate(true)}>Preview voice</button>
+            <button type="button" className={primary} disabled={!data.canGenerate || Boolean(busy)} onClick={() => void generate(false)}>
+              {data?.recordings[0]?.status === "failed" ? "Retry generation" : "Generate narration"}
+            </button>
+          </div>
+          {sample && <audio className="mt-3 w-full" controls src={sample} aria-label="AI voice preview" />}
         </div>
-        {sample && <audio className="mt-3 w-full" controls src={sample} aria-label="AI voice preview" />}
-      </div>
+      ) : null}
 
       <div className="border-t border-[var(--color-border)] pt-4">
         <h3 className="font-semibold">Record or upload</h3>
