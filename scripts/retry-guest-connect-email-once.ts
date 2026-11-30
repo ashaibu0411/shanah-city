@@ -6,7 +6,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 
-function loadEnvFile(path: string) {
+function loadEnvFile(path: string, override = false) {
   if (!existsSync(path)) return;
   for (const line of readFileSync(path, "utf8").split("\n")) {
     const trimmed = line.trim();
@@ -15,13 +15,41 @@ function loadEnvFile(path: string) {
     if (eq === -1) continue;
     const key = trimmed.slice(0, eq).trim();
     const value = trimmed.slice(eq + 1).trim();
-    if (!process.env[key]) process.env[key] = value;
+    if (override || !process.env[key]) process.env[key] = value;
+  }
+}
+
+const PRODUCTION_SEND_KEYS = new Set([
+  "RESEND_API_KEY",
+  "RESEND_FROM_EMAIL",
+  "PASSWORD_RESET_FROM_EMAIL",
+  "FIREBASE_SERVICE_ACCOUNT_JSON",
+  "APNS_KEY_P8",
+  "APNS_KEY_ID",
+  "APNS_TEAM_ID",
+  "APNS_BUNDLE_ID",
+  "APNS_PRODUCTION",
+  "VAPID_PRIVATE_KEY",
+  "NEXT_PUBLIC_VAPID_PUBLIC_KEY",
+  "VAPID_SUBJECT",
+]);
+
+function loadProductionSendEnv(path: string) {
+  if (!existsSync(path)) return;
+  for (const line of readFileSync(path, "utf8").split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq === -1) continue;
+    const key = trimmed.slice(0, eq).trim();
+    if (!PRODUCTION_SEND_KEYS.has(key)) continue;
+    process.env[key] = trimmed.slice(eq + 1).trim();
   }
 }
 
 loadEnvFile(".env");
 loadEnvFile(".env.local");
-loadEnvFile(".env.production.local");
+loadProductionSendEnv(".env.production.local");
 
 import { retryGuestSubmissionNotifications } from "../src/lib/guest-submission-notify-server";
 
