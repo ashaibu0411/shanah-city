@@ -1,5 +1,6 @@
 "use client";
 
+import { uploadChatAttachment } from "@/lib/chat-attachment-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PendingAttachment } from "@/components/chat/ChatComposer";
 import type { GroupChatMessage } from "@/lib/group-types";
@@ -148,28 +149,15 @@ export function useGroupChatChannel({
 
   async function uploadAttachment(file: File): Promise<PendingAttachment | null> {
     setAttachmentBusy(true);
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("groupId", groupId);
-    const response = await fetch("/api/chat/attachment", {
-      method: "POST",
-      body: formData,
-      credentials: "include",
-    });
-    const data = await response.json();
-    setAttachmentBusy(false);
-
-    if (!response.ok) {
-      setStatus(data.error ?? "Could not upload attachment.");
+    setStatus("");
+    try {
+      return await uploadChatAttachment(file, { groupId });
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not upload the attachment. Please try again.");
       return null;
+    } finally {
+      setAttachmentBusy(false);
     }
-
-    return {
-      attachmentUrl: data.attachmentUrl,
-      attachmentType: data.attachmentType,
-      attachmentName: data.attachmentName,
-      previewUrl: `/api/chat/attachment?id=${encodeURIComponent(data.attachmentUrl.slice("chat:".length))}`,
-    };
   }
 
   async function sendMessage(attachment?: PendingAttachment) {

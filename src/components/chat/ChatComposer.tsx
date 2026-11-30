@@ -225,12 +225,12 @@ export function ChatComposer({
   async function uploadAndSendVoice() {
     if (!onPickAttachment) return;
     const file = voice.buildFile("voice-message");
-    voice.clearCapture();
     if (!file) return;
     setVoiceBusy(true);
     try {
       const attachment = await onPickAttachment(file);
       if (attachment) {
+        voice.clearCapture();
         onSend(attachment);
         onTyping?.(false);
       }
@@ -341,7 +341,7 @@ export function ChatComposer({
         <input
           ref={fileRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif,audio/*"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif,.heic,.heif,audio/*"
           className="hidden"
           onChange={(event) => handleAttachmentPick(event.target.files?.[0] ?? null)}
         />
@@ -504,7 +504,7 @@ export function ChatComposer({
                   <input
                     ref={fileRef}
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif,.heic,.heif"
                     className="hidden"
                     onChange={(event) => handleAttachmentPick(event.target.files?.[0] ?? null)}
                   />
@@ -575,7 +575,7 @@ export function ChatComposer({
               <input
                 ref={fileRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif,.heic,.heif"
                 className="hidden"
                 onChange={(event) => handleAttachmentPick(event.target.files?.[0] ?? null)}
               />
@@ -683,7 +683,7 @@ export function ChatComposer({
             <input
               ref={fileRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
+              accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif,.heic,.heif"
               className="hidden"
               onChange={(event) => handleAttachmentPick(event.target.files?.[0] ?? null)}
             />

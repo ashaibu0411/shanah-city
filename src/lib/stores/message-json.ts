@@ -6,7 +6,8 @@ import {
   hasMessagingBlock,
   getMessagingBlockReason,
 } from "@/lib/block-server";
-import { normalizeChatReactions, toggleChatReaction, validateChatContent } from "@/lib/chat-utils";
+import { isChatAttachmentRef, normalizeChatReactions, toggleChatReaction, validateChatContent } from "@/lib/chat-utils";
+import { bindDirectChatAttachment } from "@/lib/stores/chat-attachment-json";
 import { buildChatMessageReply } from "@/lib/chat-reply-utils";
 import { getPublicDisplayName } from "@/lib/member-display-name";
 import type {
@@ -148,9 +149,7 @@ export async function getThreadsForUser(userId: string) {
   );
 }
 
-export async function getMessagesForThread(threadId: string, userId: string) {
-  await purgeExpiredDirectMessages();
-
+export async function getAccessibleMessageThread(threadId: string, userId: string) {
   const threads = await readJson<MessageThread[]>(THREADS_FILE, []);
   const thread = threads.find((item) => item.id === threadId);
   if (!thread || !thread.participantIds.includes(userId)) {
@@ -163,6 +162,15 @@ export async function getMessagesForThread(threadId: string, userId: string) {
       return null;
     }
   }
+
+  return thread;
+}
+
+export async function getMessagesForThread(threadId: string, userId: string) {
+  await purgeExpiredDirectMessages();
+
+  const thread = await getAccessibleMessageThread(threadId, userId);
+  if (!thread) return null;
 
   const messages = await readJson<DirectMessage[]>(MESSAGES_FILE, []);
   const threadMessages = messages
@@ -293,6 +301,10 @@ export async function sendDirectMessage(input: {
       attachmentUrl: target.attachmentUrl ?? null,
       excerptOverride: input.replyExcerpt,
     });
+  }
+
+  if (isChatAttachmentRef(input.attachmentUrl)) {
+    await bindDirectChatAttachment(input.attachmentUrl!.slice("chat:".length), input.senderId, threadId);
   }
 
   const message: DirectMessage = {
