@@ -1,5 +1,6 @@
 "use client";
 
+import { deleteChatMessage } from "@/lib/chat-message-mutation-client";
 import { uploadChatAttachment } from "@/lib/chat-attachment-client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -127,7 +128,6 @@ export function GroupChatPanel({
   const [activeTab, setActiveTab] = useState<ChatGroupSubnavTab>("chat");
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
-  const messagesRef = useRef<GroupChatMessage[]>([]);
   const sendingRef = useRef(false);
   /** When false, the member is reading older messages — do not jump to the latest on poll/updates. */
   const stickToBottomRef = useRef(true);
@@ -212,19 +212,13 @@ export function GroupChatPanel({
   }, [groupId]);
 
   useEffect(() => {
-    messagesRef.current = messages;
-  }, [messages]);
-
-  useEffect(() => {
-    if (!stickToBottomRef.current) return;
+    if (!stickToBottomRef.current || document.querySelector('dialog[aria-label="Shared picture"][open]')) return;
     scrollMessagesToBottom(loading ? "auto" : "smooth");
   }, [messages, typingUsers, loading]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      const list = messagesRef.current;
-      const last = list[list.length - 1];
-      void loadMessages({ after: last?.createdAt, quiet: true });
+      void loadMessages({ quiet: true });
     }, 5000);
     return () => window.clearInterval(timer);
   }, [groupId]);
@@ -318,20 +312,11 @@ export function GroupChatPanel({
     );
   }
 
-  async function deleteMessage(messageId: string) {
-    const response = await fetch("/api/groups/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "delete", groupId, messageId }),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      setStatus(data.error ?? "Could not delete message.");
-      return;
-    }
-    setMessages((current) =>
-      current.map((message) => (message.id === messageId ? data.message : message)),
-    );
+  async function deleteMessage(messageId: string, forMe: boolean) {
+    const data = await deleteChatMessage({ groupId }, messageId, forMe);
+    setMessages((current) => forMe
+      ? current.filter((message) => message.id !== messageId)
+      : current.map((message) => message.id === messageId ? data.message : message));
   }
 
   async function applyDisappearing(seconds: ChatDisappearingSeconds) {
@@ -632,7 +617,7 @@ export function GroupChatPanel({
                     canBlock={message.senderId !== userId}
                     isBlocked={blockedIds.has(message.senderId)}
                     onEdit={(content) => editMessage(message.id, content)}
-                    onDelete={() => deleteMessage(message.id)}
+                    onDelete={(forMe) => deleteMessage(message.id, forMe)}
                     onReport={() => setReportTarget(message)}
                     onBlock={() => blockMember(message)}
                     canMessagePrivately={!mine && message.senderId !== userId}

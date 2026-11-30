@@ -1,6 +1,8 @@
 "use client";
 
-import { useRef, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
+import { createPortal } from "react-dom";
+import { ChatImageViewer } from "@/components/chat/ChatImageViewer";
 import type { ChatMessageReaction } from "@/lib/chat-utils";
 import {
   formatDeletedMessageContent,
@@ -69,7 +71,7 @@ type ChatMessageBubbleProps = {
   density?: "default" | "compact" | "whatsapp" | "instagram" | "messaging";
   senderAccent?: string;
   onEdit?: (content: string) => Promise<void> | void;
-  onDelete?: () => Promise<void> | void;
+  onDelete?: (forMe: boolean) => Promise<void> | void;
   onReport?: () => void;
   onBlock?: () => Promise<void> | void;
   canMessagePrivately?: boolean;
@@ -117,13 +119,18 @@ export function ChatMessageBubble({
   onMessagePrivately,
   groupId,
 }: ChatMessageBubbleProps) {
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [actionError, setActionError] = useState("");
   const [showActions, setShowActions] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (showActions) menuRef.current?.focus({ preventScroll: true }); }, [showActions]);
   const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editDraft, setEditDraft] = useState(content);
   const [actionBusy, setActionBusy] = useState(false);
   const longPressTimerRef = useRef<number | null>(null);
   const suppressClickRef = useRef(false);
+  useEffect(() => () => { if (longPressTimerRef.current !== null) window.clearTimeout(longPressTimerRef.current); }, []);
   const lastTapRef = useRef(0);
   const swipeStartRef = useRef<{x:number;y:number} | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -176,7 +183,9 @@ export function ChatMessageBubble({
     if (unsent || imageSrc || !visibleText) return null;
     return parseDirectChatImageUrl(visibleText);
   }, [unsent, imageSrc, visibleText]);
-  const inlineImageSrc = imageSrc ?? directImageUrl;
+  const legacyImage = attachmentUrl && /^https?:\/\//i.test(attachmentUrl) &&
+    isChatImageAttachment(attachmentType, attachmentName) ? attachmentUrl : null;
+  const inlineImageSrc = imageSrc ?? legacyImage ?? directImageUrl;
   const storyReplyPresentation = useMemo(
     () => (embeddedStoryId && visibleText ? parseStoryDmReplyPresentation(visibleText) : null),
     [embeddedStoryId, visibleText],
@@ -204,7 +213,7 @@ export function ChatMessageBubble({
   const hasActions =
     !unsent &&
     ((canEdit && onEdit) ||
-      (canDelete && onDelete) ||
+      onDelete || onStartReply || inlineImageSrc || content.trim() ||
       (canReport && onReport) ||
       (canBlock && onBlock && !isBlocked));
 
@@ -276,7 +285,7 @@ export function ChatMessageBubble({
   }
 
   function startLongPress() {
-    if ((!compact && !hub) || unsent) return;
+    if (unsent || editing) return;
     clearLongPressTimer();
     longPressTimerRef.current = window.setTimeout(() => {
       suppressClickRef.current = true;
@@ -290,8 +299,56 @@ export function ChatMessageBubble({
     }, 480);
   }
 
+  async function runDelete(forMe: boolean) {
+    if (!onDelete || (!forMe && !window.confirm("Delete this message for everyone?"))) return;
+    setShowActions(false);
+    setActionError("");
+    setActionBusy(true);
+    try {
+      await onDelete(forMe);
+    } catch {
+      setActionError("Couldn’t delete this message. Please try again.");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function savePicture() {
+    if (!inlineImageSrc) return;
+    setShowActions(false);
+    setActionError("");
+    try {
+      const response = await fetch(inlineImageSrc, { credentials: "same-origin" });
+      if (!response.ok) throw new Error();
+      const blob = await response.blob();
+      if (!blob.type.startsWith("image/")) throw new Error();
+      const name = attachmentName || `picture.${blob.type === "image/jpeg" ? "jpg" : blob.type.split("/")[1]}`;
+      const file = new File([blob], name, { type: blob.type });
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+          return;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+        }
+      }
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        setActionError("Couldn’t save this picture. Please try again.");
+      }
+    }
+  }
+
   const actionsMenu = showActions && (hasActions || !unsent) && (
-    <div className={`${chatPremium.contextMenu} ${mine ? "right-0" : "left-0"}`}>
+    <div className={`${chatPremium.contextMenu} !static !mt-0 !border-0 !shadow-none [&>button]:min-h-11`}>
       {canEdit && onEdit && (
         <button
           type="button"
@@ -305,19 +362,19 @@ export function ChatMessageBubble({
           Edit
         </button>
       )}
-      {canDelete && onDelete && (
-        <button
-          type="button"
-          className={chatPremium.contextMenuItemDanger}
-          onClick={async () => {
-            setShowActions(false);
-            if (!window.confirm("Delete this message?")) return;
-            setActionBusy(true);
-            await onDelete();
-            setActionBusy(false);
-          }}
-        >
-          Delete
+      {inlineImageSrc && (
+        <button type="button" className={chatPremium.contextMenuItem} onClick={savePicture}>Save picture</button>
+      )}
+      {onDelete && (
+        <button type="button" disabled={actionBusy} className={chatPremium.contextMenuItemDanger}
+          onClick={() => void runDelete(true)}>
+          Delete for me
+        </button>
+      )}
+      {mine && canDelete && onDelete && (
+        <button type="button" disabled={actionBusy} className={chatPremium.contextMenuItemDanger}
+          onClick={() => void runDelete(false)}>
+          Delete for everyone
         </button>
       )}
       {canReport && onReport && (
@@ -384,11 +441,11 @@ export function ChatMessageBubble({
             try {
               await navigator.clipboard.writeText(content);
             } catch {
-              // ignore clipboard failures
+              setActionError("Couldn’t copy this message.");
             }
           }}
         >
-          Copy message
+          Copy text
         </button>
       ) : null}
     </div>
@@ -396,8 +453,7 @@ export function ChatMessageBubble({
 
   const messagingActionsOverlay =
     showActions &&
-    hub &&
-    (hasActions || !unsent) && (
+    (hasActions || !unsent) && createPortal(
       <>
         <button
           type="button"
@@ -427,9 +483,14 @@ export function ChatMessageBubble({
               ))}
             </div>
           ) : null}
-          <div className={`${messagingUi.actionSheet} static w-full max-w-sm translate-x-0`}>{actionsMenu}</div>
+          <div ref={menuRef} tabIndex={-1} role="group" aria-label="Message actions"
+            onKeyDown={(event) => { if (event.key === "Escape") setShowActions(false); }}
+            className={`${messagingUi.actionSheet} !static !w-full max-w-sm !translate-x-0 max-h-[55dvh] overflow-y-auto dark:!bg-[var(--color-surface)]`}>
+            {actionsMenu}
+          </div>
         </div>
-      </>
+      </>,
+      document.body,
     );
 
   if (unsent) {
@@ -468,6 +529,11 @@ export function ChatMessageBubble({
       id={`chat-msg-${messageId}`}
       className={`flex w-full min-w-0 scroll-mt-24 ${mine ? "justify-end" : "justify-start"} ${compact || hub ? "px-3" : ""}`}
     >
+      {viewerOpen && inlineImageSrc && !unsent && createPortal(
+        <ChatImageViewer src={inlineImageSrc} name={attachmentName || "Shared image"} onClose={() => setViewerOpen(false)} />,
+        document.body,
+      )}
+      {actionError && <p role="status" className="text-xs text-clay-700 dark:text-clay-300">{actionError}</p>}
       <div
         className={`min-w-0 ${compact || hub ? "max-w-[82%]" : "max-w-[85%]"} ${mine ? "items-end" : "items-start"} flex flex-col`}
       >
@@ -512,7 +578,7 @@ export function ChatMessageBubble({
                 : "rounded-2xl bg-sand-100 px-4 py-3 text-night-800"
           } ${unsent ? "italic opacity-70" : "cursor-pointer"}`}
           onContextMenu={(event) => {
-            if ((!compact && !hub) || unsent) return;
+            if (unsent || editing) return;
             event.preventDefault();
             if (hasActions) {
               openActionsMenu();
@@ -544,7 +610,7 @@ export function ChatMessageBubble({
           onMouseUp={captureSelectionExcerpt}
           onTouchStart={(event) => {
             suppressClickRef.current = false;
-            if (event.touches.length !== 1 || (event.target as HTMLElement).closest("a,button,input,textarea,video,audio")) {
+            if (event.touches.length !== 1 || ((event.target as HTMLElement).closest("a,button,input,textarea,video,audio") && !(event.target as HTMLElement).closest("[data-chat-picture]"))) {
               swipeStartRef.current = null;
               return;
             }
@@ -628,15 +694,21 @@ export function ChatMessageBubble({
                 </div>
               )}
               {inlineImageSrc && !unsent && (
-                <a
-                  href={inlineImageSrc}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="messages-hub-attachment mb-0 block"
+                <button type="button" data-chat-picture aria-label="Open picture"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    if (!suppressClickRef.current) setViewerOpen(true);
+                    suppressClickRef.current = false;
+                  }}
+                  onPointerDown={(event) => {
+                    if (event.pointerType === "mouse") suppressClickRef.current = false;
+                  }}
+                  className="messages-hub-attachment mb-0 block focus-visible:outline focus-visible:outline-2"
+                  style={{ WebkitTouchCallout: "none" }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={inlineImageSrc} alt="Shared image" />
-                </a>
+                  <img src={inlineImageSrc} alt={attachmentName || "Shared image"} draggable={false} />
+                </button>
               )}
               {bubbleText ? (
                 <ChatMessageText
@@ -698,8 +770,6 @@ export function ChatMessageBubble({
             )}
           </div>
 
-          {compact && actionsMenu}
-
           {selectionExcerpt && onStartReply && !unsent ? (
             <div className={`absolute z-10 ${mine ? "right-0 top-0 -translate-y-full pb-1" : "left-0 top-0 -translate-y-full pb-1"}`}>
               <button
@@ -717,18 +787,18 @@ export function ChatMessageBubble({
         </div>
         </div>
 
-        {hasActions && !compact && !hub && (
+        {hasActions && !hub && (
           <div className={`relative ${compact ? "mt-0.5" : "mt-1"}`}>
             <button
               type="button"
               onClick={() => setShowActions((current) => !current)}
+              aria-label="Message actions"
               className={`rounded-full font-semibold text-night-500 hover:bg-sand-50 ${
                 compact ? "px-1.5 py-0 text-[9px]" : "px-2 py-0.5 text-[10px]"
               }`}
             >
-              •••
+              <span aria-hidden="true">•••</span>
             </button>
-            {!hub ? actionsMenu : null}
           </div>
         )}
 

@@ -1,3 +1,4 @@
+import { hiddenChatMessageIds, hideChatMessage } from "@/lib/chat-message-visibility";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getUserFromSession, recordActivity, SESSION_COOKIE } from "@/lib/auth-server";
@@ -64,7 +65,6 @@ export async function GET(request: Request) {
   const memberIds = access.detail!.memberIds;
   const messages = await listGroupChatMessages(groupId, {
     after,
-    limit: after ? undefined : limit,
     viewerId: user.id,
     memberIds,
   });
@@ -76,8 +76,10 @@ export async function GET(request: Request) {
   });
   const disappearingSeconds = await getGroupChatDisappearingSeconds(groupId);
 
+  const hidden = await hiddenChatMessageIds({ channelType: "group", channelId: groupId, userId: user.id });
+  const visible = messages.filter((message) => !blockedIds.has(message.senderId) && !hidden.has(message.id));
   return NextResponse.json({
-    messages: messages.filter((message) => !blockedIds.has(message.senderId)),
+    messages: !after && limit ? visible.slice(-limit) : visible,
     typingUsers,
     disappearingSeconds,
     group: { id: groupId, name: access.detail!.name },
@@ -177,6 +179,16 @@ export async function POST(request: Request) {
     }
   }
 
+  if (action === "deleteForMe") {
+    const messageId = String(body.messageId ?? "").trim();
+    const messages = await listGroupChatMessages(groupId, { viewerId: user.id });
+    if (!messages.some((message) => message.id === messageId)) {
+      return NextResponse.json({ error: "Message not found." }, { status: 404 });
+    }
+    await hideChatMessage({ channelType: "group", channelId: groupId, userId: user.id }, messageId);
+    return NextResponse.json({ ok: true });
+  }
+
   if (action === "delete") {
     const messageId = String(body.messageId ?? "").trim();
     if (!messageId) {
@@ -188,17 +200,17 @@ export async function POST(request: Request) {
         groupId,
         messageId,
         userId: user.id,
-        isGroupAdmin: access.detail!.isAdmin,
       });
       if (!message) {
         return NextResponse.json({ error: "Message not found." }, { status: 404 });
       }
       return NextResponse.json({ message });
     } catch (error) {
-      return NextResponse.json(
-        { error: error instanceof Error ? error.message : "Could not delete message." },
-        { status: 400 },
-      );
+      if (error instanceof Error && error.message === "You can only delete your own messages.") {
+        return NextResponse.json({ error: error.message }, { status: 403 });
+      }
+      console.error("Could not delete a chat message.");
+      return NextResponse.json({ error: "Could not delete this message. Please try again." }, { status: 503 });
     }
   }
 

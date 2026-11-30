@@ -1104,6 +1104,7 @@ model ChatAttachmentMeta {
   contentType String
   filename    String
   createdAt   DateTime
+  deletedAt   DateTime?
 }
 
 model GuestFollowUpAssignment {
@@ -2884,4 +2885,13 @@ model LiveStreamReminder {
 
   @@id([userId, scheduleId])
   @@index([startsAt])
+}
+
+model ChatMessageHidden {
+  userId      String
+  channelType String
+  channelId   String
+  messageId   String
+
+  @@id([userId, channelType, channelId, messageId])
 }

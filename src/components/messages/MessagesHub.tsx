@@ -1,5 +1,6 @@
 "use client";
 
+import { deleteChatMessage } from "@/lib/chat-message-mutation-client";
 import { uploadChatAttachment } from "@/lib/chat-attachment-client";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useOnAppRefresh } from "@/hooks/useOnAppRefresh";
@@ -590,8 +591,10 @@ export function MessagesHub() {
   useEffect(() => {
     const end = messagesEndRef.current;
     const scroller = end?.closest(".messaging-v2-message-scroll");
-    if (scroller) scroller.scrollTop = scroller.scrollHeight;
-  }, [messages, typingUsers]);
+    if (scroller && !document.querySelector('dialog[aria-label="Shared picture"][open]')) {
+      scroller.scrollTop = scroller.scrollHeight;
+    }
+  }, [activeThreadId, messages.at(-1)?.id]);
 
   async function uploadAttachment(
     file: File,
@@ -826,25 +829,12 @@ export function MessagesHub() {
     );
   }
 
-  async function deleteMessage(messageId: string) {
+  async function deleteMessage(messageId: string, forMe: boolean) {
     if (!activeThreadId) return;
-    const response = await fetch("/api/messages", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "delete",
-        threadId: activeThreadId,
-        messageId,
-      }),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      setStatus(data.error ?? "Could not delete message.");
-      return;
-    }
-    setMessages((current) =>
-      current.map((message) => (message.id === messageId ? data.message : message)),
-    );
+    const data = await deleteChatMessage({ threadId: activeThreadId }, messageId, forMe);
+    setMessages((current) => forMe
+      ? current.filter((message) => message.id !== messageId)
+      : current.map((message) => message.id === messageId ? data.message : message));
   }
 
   function typingLabel(users: ChatTypingUser[]) {
@@ -1542,7 +1532,7 @@ export function MessagesHub() {
                           canBlock={!mine && Boolean(activeOtherUserId) && !isActiveBlocked}
                           isBlocked={isActiveBlocked}
                           onEdit={(content) => editMessage(message.id, content)}
-                          onDelete={() => deleteMessage(message.id)}
+                          onDelete={(forMe) => deleteMessage(message.id, forMe)}
                           onReport={() => setShowReport(true)}
                           onBlock={() =>
                             activeOtherUserId

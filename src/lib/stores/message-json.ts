@@ -1,3 +1,4 @@
+import { hiddenChatMessageIds } from "@/lib/chat-message-visibility";
 import { promises as fs } from "fs";
 import path from "path";
 import { getUsers, toPublicMember } from "@/lib/auth-server";
@@ -140,7 +141,20 @@ export async function getThreadsForUser(userId: string) {
       }
     }
     if (skip) continue;
-    filtered.push(thread);
+    const hidden = await hiddenChatMessageIds({ channelType: "thread", channelId: thread.id, userId });
+    if (!hidden.size) {
+      filtered.push(thread);
+      continue;
+    }
+    const messages = await readJson<DirectMessage[]>(MESSAGES_FILE, []);
+    const latest = messages.filter((message) => message.threadId === thread.id && !hidden.has(message.id) &&
+      !message.deletedAt && !isMessageExpired(message.expiresAt))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    filtered.push({
+      ...thread,
+      lastMessage: latest ? previewForMessage(latest) : "",
+      lastMessageAt: latest?.createdAt ?? thread.createdAt,
+    });
   }
 
   return filtered.sort(
@@ -425,6 +439,10 @@ export async function deleteDirectMessage(input: {
   const updated = {
     ...message,
     content: "",
+    attachmentUrl: undefined,
+    attachmentType: undefined,
+    attachmentName: undefined,
+    reactions: [],
     deletedAt: new Date().toISOString(),
   };
   messages[index] = updated;

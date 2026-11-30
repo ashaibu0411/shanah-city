@@ -1,3 +1,6 @@
+import { hiddenChatMessageIds } from "@/lib/chat-message-visibility";
+import { deleteReleasedChatAttachment, releaseUnusedChatAttachment } from "@/lib/chat-attachment-cleanup";
+import { isChatAttachmentRef } from "@/lib/chat-utils";
 import { prisma } from "@/lib/db";
 import type { GroupChatMessage } from "@/lib/group-types";
 import { normalizeChatReactions, toggleChatReaction, validateChatContent } from "@/lib/chat-utils";
@@ -179,23 +182,32 @@ export async function addGroupChatMessage(input: {
   const disappearingSeconds = await getGroupChatDisappearingSeconds(input.groupId);
   const expiresAtIso = messageExpiresAt(createdAt.toISOString(), disappearingSeconds);
 
-  const message = await prisma.groupChatMessage.create({
-    data: {
-      id: `group-msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      groupId: input.groupId,
-      groupName: input.groupName,
-      senderId: input.senderId,
-      senderName: input.senderName,
-      content,
-      reactions: [],
-      attachmentUrl: input.attachmentUrl,
-      attachmentType: input.attachmentType,
-      attachmentName: input.attachmentName,
-      ...replyFields,
-      createdAt,
-      expiresAt: expiresAtIso ? new Date(expiresAtIso) : null,
-    },
-  });
+  const messageData = {
+    id: `group-msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    groupId: input.groupId,
+    groupName: input.groupName,
+    senderId: input.senderId,
+    senderName: input.senderName,
+    content,
+    reactions: [],
+    attachmentUrl: input.attachmentUrl,
+    attachmentType: input.attachmentType,
+    attachmentName: input.attachmentName,
+    ...replyFields,
+    createdAt,
+    expiresAt: expiresAtIso ? new Date(expiresAtIso) : null,
+  };
+  const attachmentRef = input.attachmentUrl;
+  const message = attachmentRef && isChatAttachmentRef(attachmentRef)
+    ? await prisma.$transaction(async (tx) => {
+        const { count } = await tx.chatAttachmentMeta.updateMany({
+          where: { id: attachmentRef.slice("chat:".length), groupId: input.groupId, ownerId: input.senderId, deletedAt: null },
+          data: { groupId: input.groupId },
+        });
+        if (!count) throw new Error("Choose an attachment from this conversation.");
+        return tx.groupChatMessage.create({ data: messageData });
+      })
+    : await prisma.groupChatMessage.create({ data: messageData });
 
   const overflow = await prisma.groupChatMessage.findMany({
     where: { groupId: input.groupId },
@@ -243,20 +255,23 @@ export async function deleteGroupChatMessage(input: {
   groupId: string;
   messageId: string;
   userId: string;
-  isGroupAdmin?: boolean;
 }) {
   const existing = await prisma.groupChatMessage.findFirst({
     where: { id: input.messageId, groupId: input.groupId },
   });
   if (!existing) return null;
-  if (existing.senderId !== input.userId && !input.isGroupAdmin) {
+  if (existing.senderId !== input.userId) {
     throw new Error("You can only delete your own messages.");
   }
 
-  const updated = await prisma.groupChatMessage.update({
-    where: { id: existing.id },
-    data: { content: "", deletedAt: new Date() },
+  const { updated, released } = await prisma.$transaction(async (tx) => {
+    const updated = await tx.groupChatMessage.update({
+      where: { id: existing.id },
+      data: { content: "", attachmentUrl: null, attachmentType: null, attachmentName: null, reactions: [], deletedAt: existing.deletedAt ?? new Date() },
+    });
+    return { updated, released: await releaseUnusedChatAttachment(tx, existing.attachmentUrl) };
   });
+  await deleteReleasedChatAttachment(released);
   return mapMessage(updated);
 }
 
@@ -386,9 +401,11 @@ export async function getGroupChatInboxForUser(
   const now = new Date();
 
   for (const group of memberGroups) {
+    const hidden = await hiddenChatMessageIds({ channelType: "group", channelId: group.id, userId });
     const latestRecord = await prisma.groupChatMessage.findFirst({
       where: {
         groupId: group.id,
+        ...(hidden.size ? { id: { notIn: [...hidden] } } : {}),
         OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
       },
       orderBy: { createdAt: "desc" },
@@ -400,6 +417,7 @@ export async function getGroupChatInboxForUser(
     const unreadCount = await prisma.groupChatMessage.count({
       where: {
         groupId: group.id,
+        ...(hidden.size ? { id: { notIn: [...hidden] } } : {}),
         senderId: { not: userId },
         createdAt: { gt: lastRead },
         OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],

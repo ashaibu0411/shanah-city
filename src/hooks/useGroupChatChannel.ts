@@ -1,5 +1,6 @@
 "use client";
 
+import { deleteChatMessage } from "@/lib/chat-message-mutation-client";
 import { uploadChatAttachment } from "@/lib/chat-attachment-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PendingAttachment } from "@/components/chat/ChatComposer";
@@ -37,7 +38,6 @@ export function useGroupChatChannel({
   const [replyDraft, setReplyDraft] = useState<ChatReplyDraft | null>(null);
   const [connected, setConnected] = useState(true);
 
-  const messagesRef = useRef<GroupChatMessage[]>([]);
   const sendingRef = useRef(false);
 
   const fetchParams = useCallback(
@@ -109,18 +109,12 @@ export function useGroupChatChannel({
   }, [enabled, groupId, initialLimit, loadMessages]);
 
   useEffect(() => {
-    messagesRef.current = messages;
-  }, [messages]);
-
-  useEffect(() => {
     if (!enabled || pollIntervalMs <= 0) return;
     const timer = window.setInterval(() => {
-      const list = messagesRef.current;
-      const last = list[list.length - 1];
-      void loadMessages({ after: last?.createdAt, quiet: true });
+      void loadMessages({ quiet: true, limit: initialLimit });
     }, pollIntervalMs);
     return () => window.clearInterval(timer);
-  }, [enabled, groupId, loadMessages, pollIntervalMs]);
+  }, [enabled, initialLimit, loadMessages, pollIntervalMs]);
 
   useEffect(() => {
     function onOnline() {
@@ -227,6 +221,13 @@ export function useGroupChatChannel({
 
   const displayMessages = useMemo(() => messages, [messages]);
 
+  async function deleteMessage(messageId: string, forMe: boolean) {
+    const data = await deleteChatMessage({ groupId }, messageId, forMe);
+    setMessages((current) => forMe
+      ? current.filter((message) => message.id !== messageId)
+      : current.map((message) => message.id === messageId ? data.message : message));
+  }
+
   return {
     messages: displayMessages,
     typingUsers,
@@ -247,6 +248,7 @@ export function useGroupChatChannel({
     sendMessage,
     sendTyping,
     toggleReaction,
+    deleteMessage,
     markRead,
   };
 }

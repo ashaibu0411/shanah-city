@@ -1,3 +1,4 @@
+import { hiddenChatMessageIds, hideChatMessage } from "@/lib/chat-message-visibility";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import {
@@ -52,7 +53,8 @@ export async function GET(request: Request) {
       channelId: threadId,
       excludeUserId: user.id,
     });
-    return NextResponse.json({ ...result, typingUsers });
+    const hidden = await hiddenChatMessageIds({ channelType: "thread", channelId: threadId, userId: user.id });
+    return NextResponse.json({ ...result, messages: result.messages.filter((message) => !hidden.has(message.id)), typingUsers });
   }
 
   const threads = await getThreadsForUser(user.id);
@@ -165,6 +167,17 @@ export async function POST(request: Request) {
     }
   }
 
+  if (action === "deleteForMe") {
+    const threadId = String(body.threadId ?? "").trim();
+    const messageId = String(body.messageId ?? "").trim();
+    const thread = await getMessagesForThread(threadId, user.id);
+    if (!thread?.messages.some((message) => message.id === messageId)) {
+      return NextResponse.json({ error: "Message not found." }, { status: 404 });
+    }
+    await hideChatMessage({ channelType: "thread", channelId: threadId, userId: user.id }, messageId);
+    return NextResponse.json({ ok: true });
+  }
+
   if (action === "delete") {
     const threadId = String(body.threadId ?? "").trim();
     const messageId = String(body.messageId ?? "").trim();
@@ -183,10 +196,11 @@ export async function POST(request: Request) {
       }
       return NextResponse.json({ message });
     } catch (error) {
-      return NextResponse.json(
-        { error: error instanceof Error ? error.message : "Could not delete message." },
-        { status: 400 },
-      );
+      if (error instanceof Error && error.message === "You can only delete your own messages.") {
+        return NextResponse.json({ error: error.message }, { status: 403 });
+      }
+      console.error("Could not delete a chat message.");
+      return NextResponse.json({ error: "Could not delete this message. Please try again." }, { status: 503 });
     }
   }
 
