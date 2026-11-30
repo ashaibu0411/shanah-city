@@ -25,7 +25,7 @@ const config: CapacitorConfig = {
     },
     StatusBar: {
       style: "LIGHT",
-      backgroundColor: "#1a2332",
+      backgroundColor: "#f8f7f4",
     },
     PushNotifications: {
       presentationOptions: ["badge", "sound", "alert", "banner", "list"],

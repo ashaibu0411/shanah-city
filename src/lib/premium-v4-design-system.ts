@@ -19,8 +19,6 @@ export const premiumV4Tokens = {
 } as const;
 
 export const premiumV4PageThemes = {
-  "/live": "cinematic",
-  "/sermons": "cinematic",
   /* /community — V6 light social feed (no cinematic navy shell) */
   "/calendar": "reading",
   "/devotions": "reading",

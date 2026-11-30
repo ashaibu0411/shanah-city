@@ -1,3 +1,4 @@
+import { formatSermonTitle } from "@/lib/youtube-sermons-shared";
 import Image from "next/image";
 import { SermonCardMedia } from "@/components/sermons/SermonCardMedia";
 import { latestSermon } from "@/lib/site";
@@ -15,16 +16,16 @@ export function SermonCard({
   video = null,
   showAllMessagesLink = true,
 }: SermonCardProps) {
-  const title = video?.title ?? latestSermon.title;
+  const title = formatSermonTitle(video?.title ?? latestSermon.title);
   const youtubeUrl = video?.watchUrl ?? latestSermon.youtubeUrl;
   const dateLabel = video ? formatSermonDate(video.publishedAt) : latestSermon.date;
   const thumbnail = video?.thumbnailUrl ?? "/sermons/latest-message.svg";
   const useRemoteThumbnail = Boolean(video?.thumbnailUrl);
 
   return (
-    <div className="overflow-hidden rounded-2xl bg-night-900 text-sand-50 ring-1 ring-night-900/10 md:grid md:grid-cols-2">
+    <div className="media-sermon-feature overflow-hidden rounded-2xl bg-night-900 text-sand-50 ring-1 ring-night-900/10 md:grid md:grid-cols-2">
       {video ? (
-        <SermonCardMedia video={video} title={title} thumbnail={thumbnail} compact={compact} />
+        <SermonCardMedia video={video} title={title} thumbnail={thumbnail} compact={compact} mediaLayout />
       ) : (
         <div className={`relative ${compact ? "aspect-video" : "aspect-video md:aspect-auto md:min-h-[280px]"}`}>
           <Image
@@ -49,7 +50,7 @@ export function SermonCard({
         </div>
       )}
 
-      <div className={compact ? "p-6" : "p-8 md:p-10"}>
+      <div className={compact ? "media-sermon-info p-6" : "p-8 md:p-10"}>
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-sand-400">
           {video ? "Latest message" : latestSermon.series}
         </p>

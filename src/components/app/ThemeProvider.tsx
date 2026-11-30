@@ -41,18 +41,22 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
     if (!isNativeAppPlatform()) return;
 
+    let current = true;
     void (async () => {
       try {
         const { StatusBar, Style } = await import("@capacitor/status-bar");
+        if (!current) return;
+        // Capacitor names the style for the background, not the icon color.
         const statusStyle = theme === "dark" ? Style.Dark : Style.Light;
         await StatusBar.setStyle({ style: statusStyle });
         await StatusBar.setBackgroundColor({
-          color: APP_THEME_META[theme].themeColor,
+          color: getComputedStyle(document.documentElement).getPropertyValue("--color-bg").trim() || APP_THEME_META[theme].themeColor,
         });
       } catch {
         // Status bar plugin is iOS/Android only.
       }
     })();
+    return () => { current = false; };
   }, [ready, theme]);
 
   const setTheme = (nextTheme: AppTheme) => {

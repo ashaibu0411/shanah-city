@@ -3,14 +3,13 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAppShell } from "@/components/app/AppShellContext";
-import { editorialPremium } from "@/components/app/editorial-premium";
+import { MediaTabs } from "@/components/media/MediaTabs";
 import { MediaClipsGrid } from "@/components/media/MediaClipsGrid";
 import { MediaCompactHeader } from "@/components/media/MediaCompactHeader";
 import { MediaForYouPanel } from "@/components/media/MediaForYouPanel";
 import { MediaLiveStage } from "@/components/media/MediaLiveStage";
 import { MediaSermonsPanel } from "@/components/media/MediaSermonsPanel";
 import { MobileMediaHub } from "@/components/media/MobileMediaHub";
-import { MEDIA_HUB_TABS } from "@/lib/media-hub-tabs";
 import { mediaDeepLinkFromSearch } from "@/lib/media-clips-utils";
 import type { MediaClip, MediaTab } from "@/lib/types";
 import type { SermonVideo } from "@/lib/youtube-sermons-shared";
@@ -25,34 +24,6 @@ type MediaHubProps = {
   }>;
   sermons: SermonVideo[];
 };
-
-function MediaHubTabs({
-  tab,
-  onChange,
-}: {
-  tab: MediaTab;
-  onChange: (tab: MediaTab) => void;
-}) {
-  return (
-    <div className="media-v3-desktop-tabs mb-4 flex flex-wrap gap-2" role="tablist">
-      {MEDIA_HUB_TABS.map(({ id, label }) => {
-        const active = tab === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(id)}
-            className={active ? editorialPremium.tabActive : editorialPremium.tabIdle}
-          >
-            {label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 export function MediaHub({ clips, browseLinks, sermons }: MediaHubProps) {
   const { isMobileApp } = useAppShell();
@@ -81,7 +52,7 @@ export function MediaHub({ clips, browseLinks, sermons }: MediaHubProps) {
 
   if (!layoutReady) {
     return (
-      <div className="min-h-[40vh] bg-sand-50 dark:bg-night-950" aria-busy="true" aria-label="Loading media" />
+      <div className="media-v3 min-h-[40vh]" aria-busy="true" aria-label="Loading media" />
     );
   }
 
@@ -102,25 +73,23 @@ export function MediaHub({ clips, browseLinks, sermons }: MediaHubProps) {
   return (
     <div className="sc-v4-media media-v3 mx-auto max-w-5xl space-y-3">
       <MediaCompactHeader title="Shanah City Media" />
-      <p className="max-w-2xl text-sm leading-relaxed text-night-600 dark:text-sand-300">
-        Live worship, messages, and short highlights from Aurora and Accra.
-      </p>
+      <MediaTabs tab={tab} onChange={setTab} />
 
-      <MediaHubTabs tab={tab} onChange={setTab} />
-
-      {tab === "forYou" ? (
-        <MediaForYouPanel clips={clips} sermons={sermons} onTabChange={setTab} />
-      ) : null}
-      {tab === "live" ? <MediaLiveStage /> : null}
-      {tab === "sermons" ? <MediaSermonsPanel initialVideos={sermons} /> : null}
-      {tab === "clips" ? (
-        <MediaClipsGrid
-          clips={clips}
-          browseLinks={browseLinks}
-          initialClipId={deepLink.clipId}
-          initialAutoPlay={deepLink.autoPlay}
-        />
-      ) : null}
+      <div id="media-panel" role="tabpanel" aria-labelledby={`media-tab-${tab}`}>
+        {tab === "forYou" ? (
+          <MediaForYouPanel clips={clips} sermons={sermons} onTabChange={setTab} />
+        ) : null}
+        {tab === "live" ? <MediaLiveStage /> : null}
+        {tab === "sermons" ? <MediaSermonsPanel initialVideos={sermons} /> : null}
+        {tab === "clips" ? (
+          <MediaClipsGrid
+            clips={clips}
+            browseLinks={browseLinks}
+            initialClipId={deepLink.clipId}
+            initialAutoPlay={deepLink.autoPlay}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }

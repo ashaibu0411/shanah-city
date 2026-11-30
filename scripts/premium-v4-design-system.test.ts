@@ -9,7 +9,7 @@ const components = readFileSync("src/components/design/PremiumV4Page.tsx", "utf8
 assert.equal(premiumV4Tokens.navy, "#061329");
 assert.equal(premiumV4Tokens.royalPurple, "#512D83");
 assert.equal(premiumV4Tokens.metallicGold, "#E9BC72");
-assert.equal(premiumV4ThemeForPath("/live"), "cinematic");
+assert.equal(premiumV4ThemeForPath("/live"), null);
 assert.equal(premiumV4ThemeForPath("/devotions"), "reading");
 assert.equal(premiumV4ThemeForPath("/admin"), "workspace");
 assert.equal(premiumV4ThemeForPath("/admin/giving"), null, "no implicit nested-route theme");

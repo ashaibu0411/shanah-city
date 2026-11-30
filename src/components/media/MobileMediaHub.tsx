@@ -1,12 +1,11 @@
 "use client";
 
-import { MobileTabPills } from "@/components/app/MobileTabPills";
+import { MediaTabs } from "@/components/media/MediaTabs";
 import { MediaClipsGrid } from "@/components/media/MediaClipsGrid";
 import { MediaCompactHeader } from "@/components/media/MediaCompactHeader";
 import { MediaForYouPanel } from "@/components/media/MediaForYouPanel";
 import { MediaLiveStage } from "@/components/media/MediaLiveStage";
 import { MediaSermonsPanel } from "@/components/media/MediaSermonsPanel";
-import { MEDIA_HUB_TABS } from "@/lib/media-hub-tabs";
 import type { MediaClip, MediaTab } from "@/lib/types";
 import type { SermonVideo } from "@/lib/youtube-sermons-shared";
 
@@ -38,29 +37,25 @@ export function MobileMediaHub({
   return (
     <div className="mobile-media-hub sc-v4-media media-v3 space-y-3">
       <MediaCompactHeader />
-      <MobileTabPills
-        className="mb-0.5"
-        variant="default"
-        tabs={MEDIA_HUB_TABS}
-        activeId={tab}
-        onChange={(id) => onTabChange(id as MediaTab)}
-      />
+      <MediaTabs tab={tab} onChange={onTabChange} />
 
-      {tab === "forYou" ? (
-        <MediaForYouPanel clips={clips} sermons={sermons} onTabChange={onTabChange} />
-      ) : null}
-      {tab === "live" ? <MediaLiveStage layout="mobile" /> : null}
-      {tab === "sermons" ? <MediaSermonsPanel initialVideos={sermons} /> : null}
-      {tab === "clips" ? (
-        <MediaClipsGrid
-          clips={clips}
-          browseLinks={browseLinks}
-          compact
-          layout="mobile"
-          initialClipId={initialClipId}
-          initialAutoPlay={initialAutoPlay}
-        />
-      ) : null}
+      <div id="media-panel" role="tabpanel" aria-labelledby={`media-tab-${tab}`}>
+        {tab === "forYou" ? (
+          <MediaForYouPanel clips={clips} sermons={sermons} onTabChange={onTabChange} />
+        ) : null}
+        {tab === "live" ? <MediaLiveStage layout="mobile" /> : null}
+        {tab === "sermons" ? <MediaSermonsPanel initialVideos={sermons} /> : null}
+        {tab === "clips" ? (
+          <MediaClipsGrid
+            clips={clips}
+            browseLinks={browseLinks}
+            compact
+            layout="mobile"
+            initialClipId={initialClipId}
+            initialAutoPlay={initialAutoPlay}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }

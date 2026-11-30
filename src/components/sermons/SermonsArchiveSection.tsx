@@ -31,8 +31,9 @@ export function SermonsArchiveSection({ initialVideos }: SermonsArchiveSectionPr
       .catch(() => undefined);
   }, [initialVideos.length]);
 
-  const latest = pickLatestEligibleSermon(videos);
-  const moreVideos = latest ? videos.filter((v) => v.id !== latest.id) : videos;
+  const uniqueVideos = [...new Map(videos.map((video) => [video.id, video])).values()];
+  const latest = pickLatestEligibleSermon(uniqueVideos);
+  const moreVideos = uniqueVideos.filter((video) => video.id !== latest?.id);
 
   return (
     <>
@@ -41,7 +42,7 @@ export function SermonsArchiveSection({ initialVideos }: SermonsArchiveSectionPr
       <section className="mt-5">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="sc-v4-sermon-archive-title mt-1 font-display text-2xl font-semibold text-night-900">
+            <h2 className="sc-v4-sermon-archive-title media-section-title mt-1 font-display">
               {videos.length > 0 ? "All messages" : "More on YouTube"}
             </h2>
           </div>

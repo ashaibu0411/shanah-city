@@ -50,3 +50,18 @@ export function pickLatestEligibleSermon(videos: SermonVideo[]): SermonVideo | n
 export function normalizeChannelSermonList(videos: SermonVideo[]): SermonVideo[] {
   return sortSermonsNewestFirst(filterEligibleSermonVideos(videos));
 }
+/** Exclude the featured broadcast from discovery while its service is active. */
+export function isActiveBroadcastMessage(
+  video: SermonVideo,
+  live: { videoId?: string; schedule: { title: string; startsAt: string } | null },
+) {
+  if (video.id === live.videoId) return true;
+  if (!live.schedule) return false;
+
+  const minutesFromStart = (Date.parse(video.publishedAt) - Date.parse(live.schedule.startsAt)) / 60_000;
+  if (!(minutesFromStart >= -30 && minutesFromStart <= 180)) return false;
+  const title = video.title.toLowerCase();
+  const scheduleTitle = live.schedule.title.toLowerCase();
+  return title.includes(scheduleTitle) ||
+    (/\bsunday\b/.test(scheduleTitle) && /\bsunday\s+(?:celebration\s+)?service\b/.test(title));
+}

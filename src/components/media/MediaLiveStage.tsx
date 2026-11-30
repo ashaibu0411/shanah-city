@@ -15,18 +15,22 @@ import { homeLiveSpotlightImage, homeLiveSpotlightMediaClass } from "@/lib/home-
 import { StreamPreviewImage } from "@/components/live/StreamPreviewImage";
 import { liveStream } from "@/lib/site";
 import { getStreamPreviewForPlatform, streamPreviews } from "@/lib/streams";
+import type { LiveStreamSchedule } from "@/lib/live-schedule-types";
+import type { ReactNode } from "react";
 import type { StreamPreview } from "@/lib/types";
-import { Badge, ExternalLink } from "@/components/ui";
+import { ExternalLink } from "@/components/ui";
 
 type MediaLiveStageProps = {
   layout?: "default" | "mobile";
   /** For You tab: tighter stack, social links optional. */
   featured?: boolean;
+  children?: (live: { schedule: LiveStreamSchedule | null; videoId?: string } | null) => ReactNode;
 };
 
 export function MediaLiveStage({
   layout = "default",
   featured = false,
+  children,
 }: MediaLiveStageProps) {
   const { user, loading, permissions } = useAuth();
   const canManage = !loading && user && permissions.canManageLiveStream;
@@ -50,16 +54,12 @@ export function MediaLiveStage({
         : liveStream.title
       : active.label;
   const stageSubtitle = showStageCountdown
-    ? formatLiveStreamStartLabel(schedule!.startsAt)
+    ? formatLiveStreamStartLabel(schedule!.startsAt, "America/Denver")
     : showAsLive
       ? scheduledLive
         ? liveStreamPlatformLabel(schedule?.platform)
         : liveStream.scheduledAt
       : `${active.platform} · Shanah City`;
-  const stagePlatformLabel = showStageCountdown
-    ? liveStreamPlatformLabel(schedule!.platform)
-    : stagePreview.platform;
-
   useEffect(() => {
     if (scheduledLive && schedule) {
       setActive(getStreamPreviewForPlatform(schedule.platform));
@@ -67,120 +67,88 @@ export function MediaLiveStage({
   }, [scheduledLive, schedule]);
 
   const showBrandedOffline = !showAsLive && !showStageCountdown && stagePreview.platform !== "Instagram";
-  const stageFrameClass = showStageCountdown
-    ? "relative w-full min-h-[10.5rem] overflow-hidden sm:min-h-[12rem]"
-    : showBrandedOffline
-      ? "relative w-full min-h-[17rem] overflow-hidden bg-night-900"
-      : isMobile
-        ? "relative w-full aspect-[16/10] bg-black"
-        : "relative w-full aspect-video bg-black";
-
   return (
-    <div className={isMobile ? "space-y-2.5" : "space-y-3"}>
-      <div className="media-cinema-card overflow-hidden rounded-2xl bg-night-950 shadow-app-lg ring-1 ring-night-900/10">
-        <div className={stageFrameClass}>
-          {showStageCountdown ? (
-            <div className="relative min-h-[12rem]">
-              <div className="absolute inset-0">
-                <ChurchFlyerImage
-                  src={homeLiveSpotlightImage}
-                  alt=""
-                  sizes="100vw"
-                  className={`h-full w-full object-cover ${homeLiveSpotlightMediaClass}`}
-                />
-              </div>
-              <div className="pointer-events-none absolute inset-0 bg-night-950/70" />
-              <div className="relative z-10 flex h-full min-h-[12rem] flex-col justify-end p-4 text-white">
-                <p className="text-xs font-semibold text-gold-300">Upcoming service</p>
-                <h2 className="mt-1 font-display text-xl font-semibold leading-tight">{stageTitle}</h2>
-                <p className="mt-1 text-xs text-white/75">{stageSubtitle}</p>
-                <div className="media-v3-countdown mt-2">
-                  <LiveStreamCountdown schedule={schedule!} variant="media" onComplete={refresh} />
-                </div>
-                <div className="pointer-events-auto">
-                  <LiveStreamRemindMe key={schedule!.id} schedule={schedule!} />
-                </div>
-              </div>
-            </div>
+    <div className="media-live-stage">
+      <section aria-label="Featured livestream">
+        <div className="media-cinema-card">
+          {showStageCountdown || showBrandedOffline ? (
+            <ChurchFlyerImage
+              src={homeLiveSpotlightImage}
+              alt=""
+              sizes="(max-width: 768px) 100vw, 920px"
+              className={`h-full w-full object-cover ${homeLiveSpotlightMediaClass}`}
+            />
           ) : (
             <LiveStreamPlayer preview={stagePreview} compact streamLive={showAsLive} />
           )}
-          {!showBrandedOffline && !showStageCountdown ? (
-            <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-3">
-              {showAsLive ? (
-                <Badge variant="live">
-                  <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                  Live now
-                </Badge>
-              ) : (
-                <span className="rounded-full bg-black/50 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white/90 backdrop-blur-md">
-                  Watch anytime
-                </span>
-              )}
-              <span className="rounded-full bg-black/50 px-3 py-1 text-[10px] font-semibold text-white/85 backdrop-blur-md">
-                {stagePlatformLabel}
-              </span>
-            </div>
-          ) : null}
-
         </div>
-        {showAsLive ? (
-          <div className="media-live-v4-metadata border-t px-4 py-3">
-            <h2 className="font-display text-xl font-semibold">{stageTitle}</h2>
-            <p className="text-sm">{stageSubtitle}</p>
+
+        <div className="media-live-v4-metadata">
+          <div>
+            <p className="media-service-state">
+              {showAsLive ? <><span aria-hidden="true" /> Live now</> :
+                showStageCountdown ? "Upcoming service" :
+                showBrandedOffline ? "Live worship" : stagePreview.platform}
+            </p>
+            <h2 className="font-display">{showBrandedOffline ? "We’re between broadcasts" : stageTitle}</h2>
+            <p className="media-muted">{showBrandedOffline ? liveStream.scheduledAt : stageSubtitle}</p>
           </div>
-        ) : null}
-      </div>
+          {showStageCountdown ? (
+            <div className="media-reminder">
+              <LiveStreamCountdown schedule={schedule!} variant="media" onComplete={refresh} />
+              <LiveStreamRemindMe key={schedule!.id} schedule={schedule!} />
+            </div>
+          ) : showAsLive || showBrandedOffline ? (
+            <ExternalLink href={active.url} className="media-action">
+              {showAsLive ? "Open on" : "Watch on"} {active.platform} <span aria-hidden="true">↗</span>
+            </ExternalLink>
+          ) : null}
+        </div>
+      </section>
 
       {!featured ? (
-        <>
-      <div>
-        <p className="media-live-v4-channels-label mb-2 px-0.5 text-sm font-semibold">
-          Channels
-        </p>
-        <div className="flex gap-2.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {streamPreviews.map((preview) => {
-            const selected = active.id === preview.id;
-            return (
-              <button
-                key={preview.id}
-                type="button"
-                onClick={() => setActive(preview)}
-                aria-pressed={selected}
-                className="media-v6-channel flex shrink-0 flex-col items-center gap-1.5"
-              >
-                <span
-                  className={`relative overflow-hidden rounded-full p-[2px] ${
-                    selected ? "bg-gold-500" : "bg-night-300"
-                  }`}
+        <div>
+          <p className="media-live-v4-channels-label mb-2 px-0.5 text-sm font-semibold">
+            Channels
+          </p>
+          <div className="flex gap-2.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {streamPreviews.map((preview) => {
+              const selected = active.id === preview.id;
+              return (
+                <button
+                  key={preview.id}
+                  type="button"
+                  onClick={() => setActive(preview)}
+                  aria-pressed={selected}
+                  className="media-v6-channel flex shrink-0 flex-col items-center gap-1.5"
                 >
-                  <span className="relative block h-14 w-14 overflow-hidden rounded-full bg-night-900 ring-2 ring-white">
-                    <StreamPreviewImage
-                      preview={preview}
-                      alt=""
-                      className="mobile-media h-full w-full object-cover"
-                    />
+                  <span
+                    className={`relative overflow-hidden rounded-full p-[2px] ${
+                      selected ? "bg-[var(--color-accent-strong)]" : "bg-[var(--color-border)]"
+                    }`}
+                  >
+                    <span className="relative block h-14 w-14 overflow-hidden rounded-full bg-[var(--color-bg-soft)]">
+                      <StreamPreviewImage
+                        preview={preview}
+                        alt=""
+                        className="mobile-media h-full w-full object-cover"
+                      />
+                    </span>
                   </span>
-                </span>
-                <span className="media-live-v4-channel-name max-w-[4.5rem] truncate text-[10px] font-semibold text-night-700">
-                  {preview.label}
-                </span>
-              </button>
-            );
-          })}
+                  <span className="media-live-v4-channel-name max-w-[4.5rem] truncate text-[10px] font-semibold text-night-700">
+                    {preview.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
 
-      {showAsLive ? <ExternalLink
-        href={active.url}
-        className="media-live-v4-channel-link flex w-full items-center justify-center rounded-xl bg-night-900 px-4 py-3 text-sm font-bold tracking-tight text-white shadow-app-md transition active:scale-[0.99]"
-      >
-        Open on {active.platform} ↗
-      </ExternalLink> : null}
-        </>
       ) : null}
-
       {!featured ? <MediaSocialStrip compact /> : null}
+      {(!scheduleLoading || anyLive) && children?.(showAsLive
+        ? { schedule, videoId: active.videoId || liveStream.youtube.videoId }
+        : null)}
 
       {canManage && !featured ? <details className="media-v6-manage"><summary>Manage Media</summary><div className="media-v6-admin space-y-3"><LiveStreamNotifyPanel
         compact={isMobile}

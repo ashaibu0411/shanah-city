@@ -145,7 +145,7 @@ export function LiveStreamCountdown({
   const platformLabel = liveStreamPlatformLabel(schedule.platform);
 
   if (variant === "media") {
-    return <p className="text-sm font-semibold tabular-nums text-gold-200">Starts in {compact}</p>;
+    return <p className="media-countdown"><span>Starts in</span> <strong>{compact}</strong></p>;
   }
 
   if (variant === "inline") {
