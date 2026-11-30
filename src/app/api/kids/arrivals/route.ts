@@ -34,6 +34,7 @@ export async function POST(request:Request){
  }
  const accessToken=randomBytes(32).toString("hex");
  const arrival=await prisma.kidsArrivalRequest.create({data:{guardianName,phone,email:email||null,parentUserId:user?.id||null,children,accessTokenHash:digest(accessToken)}});
+ try{const {deliverKidsArrivalNotifications}=await import("@/lib/kids-arrival-notify-server");await deliverKidsArrivalNotifications({id:arrival.id,guardianName:arrival.guardianName,reference:arrival.id.slice(-8).toUpperCase()})}catch(e){console.error("Kids arrival notifications failed",e)}
  return NextResponse.json({reference:arrival.id.slice(-8).toUpperCase(),accessToken,message:"Request received. Please visit the Kids Ministry desk for teacher verification and secure check-in."},{status:201});
 }
 export async function PATCH(request:Request){
