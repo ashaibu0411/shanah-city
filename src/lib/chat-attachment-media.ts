@@ -1,18 +1,31 @@
-import { isAllowedImage } from "@/lib/gallery-server";
+export const MAX_CHAT_UPLOAD_BYTES = 4 * 1024 * 1024;
+export const CHAT_UPLOAD_ERROR = "Could not upload the attachment. Please try again.";
 
-const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
+export class ChatAttachmentValidationError extends Error {}
 
-export function isAllowedChatAudio(file: Pick<File, "type" | "size" | "name">) {
-  if (file.size <= 0 || file.size > MAX_AUDIO_BYTES) return false;
-  const baseType = file.type.split(";")[0]?.trim().toLowerCase() ?? "";
-  if (baseType.startsWith("audio/")) return true;
-  if (baseType === "video/webm") return true;
-  const name = file.name.toLowerCase();
-  return /\.(webm|m4a|mp4|mp3|ogg|aac|wav)$/.test(name);
-}
-
-export function isAllowedChatAttachment(file: File) {
-  return isAllowedImage(file) || isAllowedChatAudio(file);
+export function validateChatAttachmentBytes(bytes: Buffer, declaredType: string, name: string) {
+  const type = declaredType.split(";")[0]?.trim().toLowerCase();
+  const at = (offset: number, value: string) => bytes.subarray(offset, offset + value.length).equals(Buffer.from(value, "latin1"));
+  const imageType = at(0, "\xff\xd8\xff") ? "image/jpeg"
+    : at(0, "\x89PNG\r\n\x1a\n") ? "image/png"
+    : at(0, "GIF87a") || at(0, "GIF89a") ? "image/gif"
+    : at(0, "RIFF") && at(8, "WEBP") ? "image/webp"
+    : null;
+  const audioType = at(0, "\x1a\x45\xdf\xa3") && (type === "audio/webm" || type === "video/webm" || /\.webm$/i.test(name)) ? "audio/webm"
+    : at(4, "ftyp") && /^(audio\/(mp4|m4a|x-m4a)|application\/octet-stream)?$/.test(type ?? "") && /\.(m4a|mp4)$/i.test(name) ? "audio/mp4"
+    : at(0, "OggS") ? "audio/ogg"
+    : at(0, "RIFF") && at(8, "WAVE") ? "audio/wav"
+    : bytes[0] === 255 && (bytes[1] & 0xf6) === 0xf0 && (type === "audio/aac" || /\.aac$/i.test(name)) ? "audio/aac"
+    : at(0, "ID3") || (bytes[0] === 255 && (bytes[1] & 0xe0) === 0xe0 && type === "audio/mpeg") ? "audio/mpeg"
+    : null;
+  const contentType = imageType ?? audioType;
+  if (!contentType || (type?.startsWith("image/") && imageType !== type)) {
+    throw new ChatAttachmentValidationError("Choose a valid JPG, PNG, WebP, GIF or voice recording.");
+  }
+  if (bytes.length > 15 * 1024 * 1024) {
+    throw new ChatAttachmentValidationError("Choose an attachment smaller than 15 MB.");
+  }
+  return contentType;
 }
 
 export function chatAttachmentExtension(file: Pick<File, "type" | "name">) {
@@ -29,8 +42,9 @@ export function chatAttachmentExtension(file: Pick<File, "type" | "name">) {
     case "video/webm":
       return ".webm";
     case "audio/mp4":
-    case "audio/aac":
       return ".m4a";
+    case "audio/aac":
+      return ".aac";
     case "audio/mpeg":
       return ".mp3";
     case "audio/ogg":

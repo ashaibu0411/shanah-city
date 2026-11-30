@@ -4,7 +4,7 @@ import {
   hasMessagingBlock,
   getMessagingBlockReason,
 } from "@/lib/block-server";
-import { normalizeChatReactions, toggleChatReaction, validateChatContent } from "@/lib/chat-utils";
+import { isChatAttachmentRef, normalizeChatReactions, toggleChatReaction, validateChatContent } from "@/lib/chat-utils";
 import { buildChatMessageReply } from "@/lib/chat-reply-utils";
 import { replyFromStoredRecord, replyToDbFields } from "@/lib/chat-reply-server";
 import { prisma } from "@/lib/db";
@@ -151,11 +151,7 @@ export async function getThreadsForUser(userId: string) {
   );
 }
 
-export async function getMessagesForThread(threadId: string, userId: string) {
-  await prisma.message.deleteMany({
-    where: { threadId, expiresAt: { lte: new Date() } },
-  });
-
+export async function getAccessibleMessageThread(threadId: string, userId: string) {
   const record = await prisma.messageThread.findUnique({
     where: { id: threadId },
   });
@@ -168,6 +164,17 @@ export async function getMessagesForThread(threadId: string, userId: string) {
   for (const otherId of otherIds) {
     if (await hasMessagingBlock(userId, otherId)) return null;
   }
+
+  return thread;
+}
+
+export async function getMessagesForThread(threadId: string, userId: string) {
+  await prisma.message.deleteMany({
+    where: { threadId, expiresAt: { lte: new Date() } },
+  });
+
+  const thread = await getAccessibleMessageThread(threadId, userId);
+  if (!thread) return null;
 
   await markThreadRead(threadId, userId);
 
@@ -321,21 +328,36 @@ export async function sendDirectMessage(input: {
   const disappearingSeconds = normalizeDisappearingSeconds(threadRow?.disappearingSeconds ?? 0);
   const expiresAtIso = messageExpiresAt(now.toISOString(), disappearingSeconds);
 
-  const messageRecord = await prisma.message.create({
-    data: {
-      id: `msg-${Date.now()}`,
-      threadId,
-      senderId: input.senderId,
-      senderName: input.senderName,
-      content,
-      attachmentUrl: input.attachmentUrl,
-      attachmentType: input.attachmentType,
-      attachmentName: input.attachmentName,
-      ...replyFields,
-      createdAt: now,
-      expiresAt: expiresAtIso ? new Date(expiresAtIso) : null,
-    },
-  });
+  const messageData = {
+    id: `msg-${Date.now()}`,
+    threadId,
+    senderId: input.senderId,
+    senderName: input.senderName,
+    content,
+    attachmentUrl: input.attachmentUrl,
+    attachmentType: input.attachmentType,
+    attachmentName: input.attachmentName,
+    ...replyFields,
+    createdAt: now,
+    expiresAt: expiresAtIso ? new Date(expiresAtIso) : null,
+  };
+
+  const attachmentRef = input.attachmentUrl;
+  const messageRecord = attachmentRef && isChatAttachmentRef(attachmentRef)
+    ? await prisma.$transaction(async (tx) => {
+        const { count } = await tx.chatAttachmentMeta.updateMany({
+          where: {
+            id: attachmentRef.slice("chat:".length),
+            ownerId: input.senderId,
+            groupId: null,
+            OR: [{ threadId: null }, { threadId: messageData.threadId }],
+          },
+          data: { threadId: messageData.threadId },
+        });
+        if (!count) throw new Error("Choose an attachment from this conversation.");
+        return tx.message.create({ data: messageData });
+      })
+    : await prisma.message.create({ data: messageData });
 
   const message = mapMessage(messageRecord);
   const updatedNames = existingThread

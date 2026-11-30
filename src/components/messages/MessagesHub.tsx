@@ -1,5 +1,6 @@
 "use client";
 
+import { uploadChatAttachment } from "@/lib/chat-attachment-client";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useOnAppRefresh } from "@/hooks/useOnAppRefresh";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -597,29 +598,15 @@ export function MessagesHub() {
     options?: { threadId?: string },
   ): Promise<PendingAttachment | null> {
     setAttachmentBusy(true);
-    const formData = new FormData();
-    formData.append("file", file);
-    if (options?.threadId) {
-      formData.append("threadId", options.threadId);
-    }
-    const response = await fetch("/api/chat/attachment", {
-      method: "POST",
-      body: formData,
-    });
-    const data = await response.json();
-    setAttachmentBusy(false);
-
-    if (!response.ok) {
-      setStatus(data.error ?? "Could not upload image.");
+    setStatus("");
+    try {
+      return await uploadChatAttachment(file, options ?? {});
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not upload the attachment. Please try again.");
       return null;
+    } finally {
+      setAttachmentBusy(false);
     }
-
-    return {
-      attachmentUrl: data.attachmentUrl,
-      attachmentType: data.attachmentType,
-      attachmentName: data.attachmentName,
-      previewUrl: `/api/chat/attachment?id=${encodeURIComponent(data.attachmentUrl.slice("chat:".length))}`,
-    };
   }
 
   async function blockMember(userId: string, userName: string) {

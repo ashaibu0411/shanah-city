@@ -1,6 +1,6 @@
 import { promises as fs } from "fs";
 import path from "path";
-import { isAllowedChatAttachment, chatAttachmentExtension, guessChatAttachmentContentType } from "@/lib/chat-attachment-media";
+import { chatAttachmentExtension, guessChatAttachmentContentType, validateChatAttachmentBytes } from "@/lib/chat-attachment-media";
 
 const ATTACHMENT_DIR = path.join(process.cwd(), "data", "chat-attachments");
 const INDEX_FILE = path.join(process.cwd(), "data", "chat-attachments-index.json");
@@ -41,9 +41,10 @@ async function persistChatAttachmentRecord(input: {
   groupId?: string;
   threadId?: string;
 }) {
+  const contentType = validateChatAttachmentBytes(input.buffer, input.contentType, input.attachmentName);
   const id = `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const ext = chatAttachmentExtension({
-    type: input.contentType,
+    type: contentType,
     name: input.attachmentName,
   });
   const filename = `${id}${ext}`;
@@ -56,7 +57,7 @@ async function persistChatAttachmentRecord(input: {
     ownerId: input.ownerId,
     groupId: input.groupId,
     threadId: input.threadId,
-    contentType: input.contentType,
+    contentType,
     filename,
     createdAt: new Date().toISOString(),
   };
@@ -67,7 +68,7 @@ async function persistChatAttachmentRecord(input: {
 
   return {
     attachmentUrl: `chat:${id}`,
-    attachmentType: input.contentType,
+    attachmentType: contentType,
     attachmentName: input.attachmentName,
   };
 }
@@ -75,13 +76,10 @@ async function persistChatAttachmentRecord(input: {
 export async function saveChatAttachment(input: {
   ownerId: string;
   file: File;
+  uploadId?: string;
   groupId?: string;
   threadId?: string;
 }) {
-  if (!isAllowedChatAttachment(input.file)) {
-    throw new Error("Use JPG, PNG, WEBP, GIF, or a voice note (MP3, M4A, WEBM) under 15 MB.");
-  }
-
   const buffer = Buffer.from(await input.file.arrayBuffer());
   return persistChatAttachmentRecord({
     ownerId: input.ownerId,
@@ -101,14 +99,6 @@ export async function saveChatAttachmentBytes(input: {
   groupId?: string;
   threadId?: string;
 }) {
-  const type = input.contentType.split(";")[0]?.trim().toLowerCase() ?? "";
-  if (!type.startsWith("image/")) {
-    throw new Error("Use JPG, PNG, WEBP, or GIF under 15 MB.");
-  }
-  if (input.buffer.length <= 0 || input.buffer.length > 15 * 1024 * 1024) {
-    throw new Error("Use JPG, PNG, WEBP, or GIF under 15 MB.");
-  }
-
   return persistChatAttachmentRecord(input);
 }
 
@@ -131,5 +121,18 @@ export async function readChatAttachmentFile(id: string) {
     };
   } catch {
     return null;
+  }
+}
+
+
+export async function bindDirectChatAttachment(id: string, ownerId: string, threadId: string) {
+  const records = await readIndex();
+  const record = records.find((entry) => entry.id === id);
+  if (!record || record.ownerId !== ownerId || record.groupId || (record.threadId && record.threadId !== threadId)) {
+    throw new Error("Choose an attachment from this conversation.");
+  }
+  if (!record.threadId) {
+    record.threadId = threadId;
+    await writeIndex(records);
   }
 }

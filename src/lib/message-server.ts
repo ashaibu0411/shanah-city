@@ -20,6 +20,9 @@ export async function getThreadsForUser(userId: string) {
   return threads.map((thread) => applyDisplayNamesToThread(thread, nameById));
 }
 
+export const getAccessibleMessageThread = (threadId: string, userId: string) =>
+  store().getAccessibleMessageThread(threadId, userId);
+
 export async function getMessagesForThread(threadId: string, userId: string) {
   const result = await store().getMessagesForThread(threadId, userId);
   if (!result) return null;

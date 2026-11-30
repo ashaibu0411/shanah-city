@@ -1,6 +1,6 @@
-import { parseDirectChatImageUrl } from "@/lib/chat-utils";
-import { saveChatAttachmentBytes } from "@/lib/chat-server";
-import { chatAttachmentExtension } from "@/lib/chat-attachment-media";
+import { isChatAttachmentRef, parseDirectChatImageUrl } from "@/lib/chat-utils";
+import { getChatAttachmentRecord, saveChatAttachmentBytes } from "@/lib/chat-server";
+import { chatAttachmentExtension, ChatAttachmentValidationError } from "@/lib/chat-attachment-media";
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
@@ -79,6 +79,20 @@ export async function normalizeOutgoingChatMedia(input: {
   groupId?: string;
   threadId?: string;
 }) {
+  if (isChatAttachmentRef(input.attachmentUrl)) {
+    const record = await getChatAttachmentRecord(input.attachmentUrl!.slice("chat:".length));
+    if (!record || record.ownerId !== input.ownerId || record.groupId !== input.groupId ||
+      (record.threadId && input.threadId && record.threadId !== input.threadId)) {
+      throw new ChatAttachmentValidationError("Choose an attachment from this conversation.");
+    }
+    return {
+      content: input.content,
+      attachmentUrl: input.attachmentUrl,
+      attachmentType: record.contentType,
+      attachmentName: input.attachmentName,
+    };
+  }
+
   if (input.attachmentUrl?.trim()) {
     return {
       content: input.content,
@@ -103,6 +117,8 @@ export async function normalizeOutgoingChatMedia(input: {
     url: imageUrl,
     groupId: input.groupId,
     threadId: input.threadId,
+  }).catch(() => {
+    throw new ChatAttachmentValidationError("Could not attach this image link. Try again or upload the picture.");
   });
 
   return {

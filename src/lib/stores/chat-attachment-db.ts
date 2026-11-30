@@ -1,50 +1,28 @@
-import { promises as fs } from "fs";
-import path from "path";
+import { createHash, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { prisma } from "@/lib/db";
-import { chatAttachmentExtension, isAllowedChatAttachment } from "@/lib/chat-attachment-media";
-import * as chatAttachmentJson from "@/lib/stores/chat-attachment-json";
+import { CHAT_BLOB_PREFIX, deleteChatBlob, readChatBlob, writeChatBlob } from "@/lib/chat-attachment-blob";
+import {
+  chatAttachmentExtension,
+  validateChatAttachmentBytes,
+} from "@/lib/chat-attachment-media";
 
-const ATTACHMENT_DIR = path.join(process.cwd(), "data", "chat-attachments");
-
-function extensionForFile(file: File) {
-  return chatAttachmentExtension(file);
-}
+const LEGACY_DIR = path.join(process.cwd(), "data", "chat-attachments");
 
 export async function saveChatAttachment(input: {
   ownerId: string;
   file: File;
   groupId?: string;
   threadId?: string;
+  uploadId?: string;
 }) {
-  if (!isAllowedChatAttachment(input.file)) {
-    throw new Error("Use JPG, PNG, WEBP, GIF, or a voice note (MP3, M4A, WEBM) under 15 MB.");
-  }
-
-  const id = `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const ext = extensionForFile(input.file);
-  const filename = `${id}${ext}`;
-
-  await fs.mkdir(ATTACHMENT_DIR, { recursive: true });
-  const buffer = Buffer.from(await input.file.arrayBuffer());
-  await fs.writeFile(path.join(ATTACHMENT_DIR, filename), buffer);
-
-  await prisma.chatAttachmentMeta.create({
-    data: {
-      id,
-      ownerId: input.ownerId,
-      groupId: input.groupId,
-      threadId: input.threadId,
-      contentType: input.file.type,
-      filename,
-      createdAt: new Date(),
-    },
-  });
-
-  return {
-    attachmentUrl: `chat:${id}`,
-    attachmentType: input.file.type,
+  return saveChatAttachmentBytes({
+    ...input,
+    buffer: Buffer.from(await input.file.arrayBuffer()),
+    contentType: input.file.type,
     attachmentName: input.file.name,
-  };
+  });
 }
 
 export async function saveChatAttachmentBytes(input: {
@@ -54,42 +32,52 @@ export async function saveChatAttachmentBytes(input: {
   attachmentName: string;
   groupId?: string;
   threadId?: string;
+  uploadId?: string;
 }) {
-  const type = input.contentType.split(";")[0]?.trim().toLowerCase() ?? "";
-  if (!type.startsWith("image/")) {
-    throw new Error("Use JPG, PNG, WEBP, or GIF under 15 MB.");
-  }
-  if (input.buffer.length <= 0 || input.buffer.length > 15 * 1024 * 1024) {
-    throw new Error("Use JPG, PNG, WEBP, or GIF under 15 MB.");
-  }
-
-  const id = `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const ext = chatAttachmentExtension({
-    type: input.contentType,
-    name: input.attachmentName,
-  });
-  const filename = `${id}${ext}`;
-
-  await fs.mkdir(ATTACHMENT_DIR, { recursive: true });
-  await fs.writeFile(path.join(ATTACHMENT_DIR, filename), input.buffer);
-
-  await prisma.chatAttachmentMeta.create({
-    data: {
-      id,
-      ownerId: input.ownerId,
-      groupId: input.groupId,
-      threadId: input.threadId,
-      contentType: input.contentType,
-      filename,
-      createdAt: new Date(),
-    },
-  });
-
-  return {
+  const contentType = validateChatAttachmentBytes(input.buffer, input.contentType, input.attachmentName);
+  const uploadKey = input.uploadId
+    ? createHash("sha256")
+        .update(JSON.stringify([input.ownerId, input.groupId, input.threadId, input.uploadId]))
+        .update(input.buffer)
+        .digest("hex")
+    : randomUUID();
+  const id = `chat-${uploadKey}`;
+  const ext = chatAttachmentExtension({ type: contentType, name: input.attachmentName });
+  const filename = `${CHAT_BLOB_PREFIX}${id}${ext}`;
+  const result = {
     attachmentUrl: `chat:${id}`,
-    attachmentType: input.contentType,
+    attachmentType: contentType,
     attachmentName: input.attachmentName,
   };
+
+  const metadata = prisma.chatAttachmentMeta;
+  if (input.uploadId && await metadata.findUnique({ where: { id } })) {
+    return result;
+  }
+  await writeChatBlob(filename, input.buffer, contentType);
+
+  try {
+    await metadata.create({
+      data: {
+        id,
+        ownerId: input.ownerId,
+        groupId: input.groupId,
+        threadId: input.threadId,
+        contentType,
+        filename,
+        createdAt: new Date(),
+      },
+    });
+  } catch (error) {
+    // A lost database response can leave a committed row. Only delete after confirming absence.
+    const persisted = await metadata.findUnique({ where: { id } }).catch(() => undefined);
+    if (persisted === null) {
+      await deleteChatBlob(filename).catch(() => console.error("Could not remove an unused chat attachment."));
+    }
+    if (!persisted) throw error;
+  }
+
+  return result;
 }
 
 export async function getChatAttachmentRecord(id: string) {
@@ -106,6 +94,19 @@ export async function getChatAttachmentRecord(id: string) {
   };
 }
 
-export async function readChatAttachmentFile(id: string) {
-  return chatAttachmentJson.readChatAttachmentFile(id);
+export async function readChatAttachmentFile(
+  record: { filename: string },
+) {
+  if (record.filename.startsWith(CHAT_BLOB_PREFIX)) {
+    return readChatBlob(record.filename);
+  }
+
+  // Keep legacy IDs readable when their original bytes are still present.
+  if (!/^[\w-]+\.[a-z\d]+$/i.test(record.filename)) return null;
+  try {
+    return new Uint8Array(await readFile(path.join(LEGACY_DIR, record.filename)));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
 }

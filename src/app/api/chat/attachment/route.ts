@@ -7,23 +7,22 @@ import {
   saveChatAttachment,
 } from "@/lib/chat-server";
 import { canAccessGroupChat } from "@/lib/group-chat-server";
-import { getMessagesForThread } from "@/lib/message-server";
-import { isChatAttachmentRef } from "@/lib/chat-utils";
+import { getAccessibleMessageThread } from "@/lib/message-server";
+import { CHAT_UPLOAD_ERROR, ChatAttachmentValidationError, MAX_CHAT_UPLOAD_BYTES } from "@/lib/chat-attachment-media";
 
 async function canAccessAttachment(
   userId: string,
   record: NonNullable<Awaited<ReturnType<typeof getChatAttachmentRecord>>>,
 ) {
-  if (record.ownerId === userId) return true;
   if (record.groupId) {
     const access = await canAccessGroupChat(record.groupId, userId);
     return access.allowed;
   }
   if (record.threadId) {
-    const thread = await getMessagesForThread(record.threadId, userId);
+    const thread = await getAccessibleMessageThread(record.threadId, userId);
     return Boolean(thread);
   }
-  return false;
+  return record.ownerId === userId;
 }
 
 export async function GET(request: Request) {
@@ -41,26 +40,32 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Attachment id is required." }, { status: 400 });
   }
 
-  const record = await getChatAttachmentRecord(id);
-  if (!record) {
-    return NextResponse.json({ error: "Attachment not found." }, { status: 404 });
-  }
+  try {
+    const record = await getChatAttachmentRecord(id);
+    if (!record) {
+      return NextResponse.json({ error: "Attachment not found." }, { status: 404 });
+    }
+    if (!(await canAccessAttachment(user.id, record))) {
+      return NextResponse.json({ error: "Not allowed." }, { status: 403 });
+    }
 
-  if (!(await canAccessAttachment(user.id, record))) {
-    return NextResponse.json({ error: "Not allowed." }, { status: 403 });
+    const file = await readChatAttachmentFile(record);
+    if (!file) {
+      return NextResponse.json({ error: "Attachment not found." }, { status: 404 });
+    }
+    return new NextResponse(file, {
+      headers: {
+        "Content-Type": /^(image\/(jpeg|png|webp|gif)|audio\/[\w.+-]+(?:;[\w= .-]+)?|video\/webm)$/i.test(record.contentType)
+          ? record.contentType
+          : "application/octet-stream",
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  } catch {
+    console.error("Could not retrieve a chat attachment.");
+    return NextResponse.json({ error: "Could not open this attachment. Please try again." }, { status: 503 });
   }
-
-  const file = await readChatAttachmentFile(id);
-  if (!file) {
-    return NextResponse.json({ error: "Attachment not found." }, { status: 404 });
-  }
-
-  return new NextResponse(file.buffer, {
-    headers: {
-      "Content-Type": file.contentType,
-      "Cache-Control": "private, max-age=300",
-    },
-  });
 }
 
 export async function POST(request: Request) {
@@ -82,36 +87,39 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Choose an image or voice note to upload." }, { status: 400 });
     }
 
+    if (file.size > MAX_CHAT_UPLOAD_BYTES) {
+      return NextResponse.json({ error: "Choose an attachment smaller than 4 MB." }, { status: 413 });
+    }
+    if (groupId && threadId) {
+      return NextResponse.json({ error: "Choose one conversation for this attachment." }, { status: 400 });
+    }
     if (groupId) {
       const access = await canAccessGroupChat(groupId, user.id);
       if (!access.allowed) {
-        return NextResponse.json({ error: "Join this group to upload images." }, { status: 403 });
+        return NextResponse.json({ error: "Join this group to upload attachments." }, { status: 403 });
       }
     } else if (threadId) {
-      const thread = await getMessagesForThread(threadId, user.id);
+      const thread = await getAccessibleMessageThread(threadId, user.id);
       if (!thread) {
         return NextResponse.json({ error: "Conversation not found." }, { status: 404 });
       }
-    } else {
-      return NextResponse.json({ error: "groupId or threadId is required." }, { status: 400 });
     }
 
+    const uploadId = request.headers.get("x-chat-upload-id");
     const attachment = await saveChatAttachment({
+      uploadId: uploadId && /^[\da-f-]{36}$/i.test(uploadId) ? uploadId : undefined,
       ownerId: user.id,
       file,
       groupId,
       threadId,
     });
 
-    if (!isChatAttachmentRef(attachment.attachmentUrl)) {
-      return NextResponse.json({ error: "Upload failed." }, { status: 500 });
-    }
-
     return NextResponse.json(attachment, { status: 201 });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Upload failed." },
-      { status: 400 },
-    );
+    if (error instanceof ChatAttachmentValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    console.error("Could not store a chat attachment.");
+    return NextResponse.json({ error: CHAT_UPLOAD_ERROR }, { status: 503 });
   }
 }
