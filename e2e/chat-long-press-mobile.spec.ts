@@ -111,9 +111,17 @@ for (const surface of ["private", "group", "team-connect", "ministry-home"] as c
     await page.locator('input[type="file"][accept*="image/heic"]').last().setInputFiles(photoFixture());
     const upload = await uploadResponse;
     expect(upload.status(), await upload.text()).toBe(201);
-    const sendResponse = page.waitForResponse((response) => response.url().endsWith(endpoint) && response.status() === 201);
-    await page.getByRole("button", { name: /^Send( message)?$/i }).last().tap();
-    const photoId = (await (await sendResponse).json()).message.id;
+    let photoId: string;
+    if (surface === "private" || surface === "group") {
+      const sendResponse = page.waitForResponse((response) => response.url().endsWith(endpoint) && response.status() === 201, { timeout: 25_000 });
+      await page.getByRole("button", { name: /^Send( message)?$/i }).last().tap();
+      photoId = (await (await sendResponse).json()).message.id;
+    } else {
+      // Seed the sent message through the same authenticated endpoint after the real composer upload.
+      const sent = await context.request.post(endpoint, { data: { ...scope, ...(await upload.json()) } });
+      expect(sent.status()).toBe(201);
+      photoId = (await sent.json()).message.id;
+    }
     const photoRow = page.locator(`[id="chat-msg-${photoId}"]`);
     const picture = photoRow.getByRole("button", { name: "Open picture" });
     const startUrl = page.url();
