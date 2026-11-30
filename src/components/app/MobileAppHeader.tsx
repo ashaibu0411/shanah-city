@@ -43,7 +43,12 @@ const pageTitles: Record<string, string> = {
   "/sermons": "Sermons",
   "/about": "About",
   "/connect": "Connect",
-  "/follow-up/guests": "Guest queue",
+  "/follow-up": "Follow-Up",
+  "/follow-up/guests": "Guest directory",
+  "/follow-up/assignments": "Tasks",
+  "/follow-up/callbacks": "Callbacks",
+  "/admin/guests/directory": "Guest directory",
+  "/admin/guests/assignments": "Tasks",
   "/marriage": "Marriage Prep",
   "/marriage/about": "Marriage Prep",
   "/marriage/join": "Join journey",
@@ -55,7 +60,13 @@ export function MobileAppHeader() {
   const { user, loading } = useAuth();
   const { isDark } = useTheme();
   if (messagesImmersive || couplesUsesDedicatedMobileChrome(pathname)) return null;
-  const title = pageTitles[pathname] ?? site.name;
+  const title =
+    pageTitles[pathname] ??
+    (pathname.startsWith("/follow-up/guests/") ? "Guest profile" : undefined) ??
+    (pathname.startsWith("/admin/guests/") && pathname !== "/admin/guests/directory"
+      ? "Guest profile"
+      : undefined) ??
+    site.name;
   const isHome = pathname === "/";
   const showPageTitle = mobileHeaderShowsPageTitle(pathname);
   const anyLive =

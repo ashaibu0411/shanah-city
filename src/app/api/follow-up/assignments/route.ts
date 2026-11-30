@@ -60,7 +60,7 @@ export async function POST(request: Request) {
   });
   await prisma.pushInboxItem.upsert({
     where: { userId_dedupeKey: { userId: workerId, dedupeKey: `follow-up-assigned:${guestId}:${assignment.assignedAt.toISOString()}` } },
-    create: { userId: workerId, dedupeKey: `follow-up-assigned:${guestId}:${assignment.assignedAt.toISOString()}`, title: "New guest follow-up assigned", body: `A guest has been assigned to you. Please make contact by ${dueAt.toLocaleDateString("en-US")}.`, href: "/follow-up/guests" },
+    create: { userId: workerId, dedupeKey: `follow-up-assigned:${guestId}:${assignment.assignedAt.toISOString()}`, title: "New guest follow-up assigned", body: `A guest has been assigned to you. Please make contact by ${dueAt.toLocaleDateString("en-US")}.`, href: `/follow-up/guests/${encodeURIComponent(guestId)}` },
     update: {},
   });
   return NextResponse.json({ assignment });
