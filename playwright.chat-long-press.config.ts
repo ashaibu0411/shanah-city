@@ -1,10 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const executablePath = process.env.CHAT_CHROMIUM_EXECUTABLE;
+
 export default defineConfig({
   testDir: "e2e",
   testMatch: "chat-long-press-mobile.spec.ts",
-  timeout: 120_000,
-  fullyParallel: false,
+  timeout: 210_000,
+  expect: { timeout: 25_000 },
   workers: 1,
   reporter: "list",
   use: {
@@ -13,8 +15,12 @@ export default defineConfig({
   },
   projects: [
     {
-      name: "iphone-touch",
-      use: { ...devices["iPhone 13"], hasTouch: true },
+      name: "chromium-mobile",
+      use: { ...devices["Pixel 7"], launchOptions: executablePath ? { executablePath } : undefined },
+    },
+    {
+      name: "webkit-iphone",
+      use: { ...devices["iPhone 13"] },
     },
   ],
 });

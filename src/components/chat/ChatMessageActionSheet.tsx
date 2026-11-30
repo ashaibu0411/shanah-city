@@ -20,76 +20,76 @@ export function ChatMessageActionSheet({
   showQuickReactions = false,
   onQuickReaction,
 }: ChatMessageActionSheetProps) {
-  const panelRef = useRef<HTMLDivElement>(null);
+  const pressStartedInDialog = useRef(false);
+  const backdropPress = useRef(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    if (!open) return;
-    panelRef.current?.focus({ preventScroll: true });
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
+    pressStartedInDialog.current = false;
+    backdropPress.current = false;
+    dialog.showModal();
+    return () => dialog.close();
   }, [open]);
 
   if (!open || typeof document === "undefined") return null;
 
+  function outsidePanel(panel: HTMLDialogElement, x: number, y: number) {
+    const bounds = panel.getBoundingClientRect();
+    return x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom;
+  }
+
   return createPortal(
-  <>
-      <button
-        type="button"
-        className={`${messagingUi.actionBackdrop} !z-[70]`}
-        aria-label="Close message actions"
-        onClick={onClose}
-      />
-      <div
-        className="fixed inset-x-0 z-[71] flex flex-col items-stretch px-3"
-        style={{
-          bottom: 0,
-          paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
-        }}
-      >
-        {showQuickReactions && onQuickReaction ? (
-          <div
-            className={`${messagingUi.reactionBar} mb-2 self-center`}
-            role="toolbar"
-            aria-label="Quick reactions"
-          >
-            {QUICK_CHAT_EMOJIS.slice(0, 6).map((emoji) => (
-              <button
-                key={emoji}
-                type="button"
-                className={messagingUi.reactionEmoji}
-                onClick={() => {
-                  onClose();
-                  onQuickReaction(emoji);
-                }}
-                aria-label={`React ${emoji}`}
-              >
-                {emoji}
-              </button>
-            ))}
-          </div>
-        ) : null}
-        <div
-          ref={panelRef}
-          tabIndex={-1}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Message actions"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") onClose();
-          }}
-          className={`${messagingUi.actionSheet} !relative !left-auto !w-full !max-w-md !translate-x-0 !transform-none self-center max-h-[min(55dvh,28rem)] overflow-y-auto dark:!bg-[var(--color-surface)]`}
-        >
-          {children}
+    <dialog
+      ref={dialogRef}
+      aria-label="Message actions"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onPointerDown={(event) => {
+        pressStartedInDialog.current = true;
+        backdropPress.current = event.target === event.currentTarget &&
+          outsidePanel(event.currentTarget, event.clientX, event.clientY);
+      }}
+      onPointerCancel={() => { pressStartedInDialog.current = false; }}
+      onClickCapture={(event) => {
+        // A hold begins on a bubble, but its compatibility click can land in the new top layer.
+        if (event.detail > 0 && !pressStartedInDialog.current) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        pressStartedInDialog.current = false;
+      }}
+      onClick={(event) => {
+        if (backdropPress.current && event.target === event.currentTarget &&
+            outsidePanel(event.currentTarget, event.clientX, event.clientY)) onClose();
+        backdropPress.current = false;
+      }}
+      className="fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 mt-auto w-[calc(100%-1.5rem)] max-w-md max-h-[75dvh] overflow-y-auto overscroll-contain rounded-t-2xl border-0 bg-[var(--color-surface)] p-1.5 text-[var(--color-ink)] shadow-app-md backdrop:bg-night-900/40"
+      style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+    >
+      {showQuickReactions && onQuickReaction ? (
+        <div className={`${messagingUi.reactionBar} mx-auto mb-2 w-fit dark:bg-white/10`} role="toolbar" aria-label="Quick reactions">
+          {QUICK_CHAT_EMOJIS.slice(0, 6).map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              className={messagingUi.reactionEmoji}
+              onClick={() => {
+                onClose();
+                onQuickReaction(emoji);
+              }}
+              aria-label={`React ${emoji}`}
+            >
+              {emoji}
+            </button>
+          ))}
         </div>
-      </div>
-    </>,
+      ) : null}
+      {children}
+    </dialog>,
     document.body,
   );
 }
