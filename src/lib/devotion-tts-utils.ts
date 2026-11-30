@@ -180,10 +180,12 @@ export function loadDevotionTtsVoices() {
     const finish = () => {
       if (settled) return;
       settled = true;
+      window.clearTimeout(timer);
+      window.speechSynthesis.removeEventListener("voiceschanged", finish);
       resolve(mapVoices());
     };
 
     window.speechSynthesis.addEventListener("voiceschanged", finish, { once: true });
-    window.setTimeout(finish, 800);
+    const timer = window.setTimeout(finish, 1200);
   });
 }
