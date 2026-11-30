@@ -5,8 +5,8 @@ export type DevotionChapter = { label: string; seconds: number };
 export const DEVOTION_VOICES = [
   { id: "en-US-Neural2-D", label: "Pastoral male (US)", languageCode: "en-US" },
   { id: "en-US-Neural2-F", label: "Pastoral female (US)", languageCode: "en-US" },
-  { id: "en-GB-Neural2-D", label: "Warm English male (audition)", languageCode: "en-GB" },
-  { id: "en-GB-Neural2-F", label: "Warm English female (audition)", languageCode: "en-GB" },
+  { id: "en-GB-Neural2-D", label: "Warm African-English male (audition)", languageCode: "en-GB" },
+  { id: "en-GB-Neural2-F", label: "Warm African-English female (audition)", languageCode: "en-GB" },
   { id: "en-AU-Neural2-D", label: "Warm global English male (audition)", languageCode: "en-AU" },
 ] as const;
 export const DEVOTION_SAMPLE = "Welcome to the Shanah City Daily Devotional. Let us take a moment to be still and prepare our hearts for today’s reading.";

@@ -8,8 +8,10 @@
 | Blob Range `200` / `206` for verify + stream | Fixed — `devotionBlobHttpOk()`; unit tests in `npm run test:devotions:audio:v2` |
 | `devotionNarrationSections` completeness | Covered by existing narration test (5 prayers, declaration, studies) |
 | AI billing / activation | Still **disabled** (`DEVOTION_NARRATION_ENABLED` unset); extra audition voices in UI only |
-| Physical device QA | Documented as outstanding in contact sheet |
-| Screenshot contact sheet | `docs/devotions/audio-v2-screenshots/CONTACT_SHEET.html` |
+| Physical device QA | `docs/devotions/DEVICE_TEST_MATRIX.md` (outstanding on hardware) |
+| Screenshot contact sheet | `docs/devotions/audio-v2-screenshots/CONTACT_SHEET.html` — listen/read/home/offline/studio/AI voices captured; **archive + mini-player** need stable DB or staging with `VERCEL_AUTOMATION_BYPASS_SECRET` |
+| Staging DB migration | Owner/staging deploy must run `npm run db:deploy` (`20261130150000_devotion_recording`) + `DEVOTION_BLOB_READ_WRITE_TOKEN` (or approved shared private store) |
+| Blob range integration | `npm run test:devotions:blob-smoke` against live private Blob (200 on range probe) |
 
 **Staging preview:** https://shanah-city-staging-git-feature-465a22-zaqnombre-9816s-projects.vercel.app
 

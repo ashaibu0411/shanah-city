@@ -7,7 +7,10 @@
 Regenerate:
 
 ```powershell
-$env:PLAYWRIGHT_BASE_URL='http://127.0.0.1:3025'  # or staging preview URL
+$env:PLAYWRIGHT_BASE_URL='http://127.0.0.1:3026'  # local dev with reachable DATABASE_URL
+# Staging (Vercel Deployment Protection):
+# $env:VERCEL_AUTOMATION_BYPASS_SECRET='…'
+# $env:PLAYWRIGHT_BASE_URL='https://shanah-city-staging-git-feature-465a22-zaqnombre-9816s-projects.vercel.app'
 npx playwright test -c playwright.devotion-audio-v2.config.ts
 ```
 
@@ -21,7 +24,9 @@ Open `CONTACT_SHEET.html` in a browser for side-by-side review.
 | Tablet home | | | `devotions-home-768x1024-*.png` | |
 | Read view | `devotion-read-390x844-*.png` | | | |
 | Listen player | `devotion-listen-player-390x844-*.png` | | `devotion-listen-player-1280x900-*.png` | |
-| Recording archive | (section on home) | | | |
+| Recording archive | `devotions-archive-390x844-*.png` (scroll on home) | | | |
+| Mini-player | `devotion-mini-player-390x844-light.png` | | | |
+| Offline dark | `devotions-offline-390x844-dark.png` | | | |
 | Audio Studio | **Publisher-only** — capture after sign-in on `/admin/devotions` | | | |
 | AI voice UI | Studio panel when `DEVOTION_NARRATION_ENABLED` is off shows audition disabled | | | |
 

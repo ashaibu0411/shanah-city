@@ -93,6 +93,7 @@
     "test:chat:long-press": "tsx scripts/chat-long-press.test.ts && tsx scripts/chat-viewer-deletion.test.ts",
     "test:website:inquiries": "tsx scripts/website-inquiries.test.ts",
     "test:devotions:audio:v2": "tsx scripts/devotion-audio-v2.test.ts",
+    "test:devotions:blob-smoke": "node scripts/devotion-blob-range-smoke.mjs",
     "test:guest:connect-notify": "tsx scripts/guest-connect-notify.test.ts",
     "test:form:notifications": "tsx scripts/form-notification-system.test.ts",
     "test:media:v3": "tsx scripts/premium-v4-worship-media.test.ts && tsx scripts/media-experience-v3.test.ts && tsx scripts/media-schedule.test.ts",
