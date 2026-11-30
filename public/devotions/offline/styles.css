@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; --ground: #f8f7f4; --surface: #fffdf9; --ink: #10264a; --line: #ded9cc; }
+@media (prefers-color-scheme: dark) { :root { --ground: #121925; --surface: #1b2637; --ink: #f5f2e8; --line: #3b4758; } }
+body { background: var(--ground); color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; margin: 0; }
+main { width: min(calc(100% - 2rem), 40rem); margin: 2rem auto; }
+h1, h2 { font-family: Georgia, serif; }
+a { color: inherit; }
+ul { list-style: none; padding: 0; }
+li, section { border: 1px solid var(--line); background: var(--surface); border-radius: 1rem; padding: .85rem; margin-block: .6rem; }
+li strong, li small { display: block; }
+button, select { color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: .65rem; min-height: 44px; padding: 0 .65rem; font: inherit; }
+.controls { display: flex; margin-top: .65rem; flex-wrap: wrap; gap: .4rem; }
+audio { width: 100%; }

@@ -8,7 +8,6 @@ import { DevotionCoverArt } from "@/components/devotions/DevotionCoverArt";
 import type { Devotion } from "@/lib/types";
 import { Button, Card } from "@/components/ui";
 import { DevotionBody } from "@/components/devotions/DevotionBody";
-import { DevotionBrowserPrompt } from "@/components/devotions/DevotionBrowserPrompt";
 import { DevotionListenPlayer } from "@/components/devotions/DevotionListenPlayer";
 import { DevotionPromoCard } from "@/components/devotions/DevotionPromoCard";
 import { DevotionReactions } from "@/components/devotions/DevotionReactions";
@@ -23,19 +22,20 @@ function ModeToggle({
   onChange: (mode: DevotionMode) => void;
 }) {
   return (
-    <div className="inline-flex rounded-full bg-sand-100 p-1 ring-1 ring-night-900/8">
+    <div className="inline-flex rounded-full bg-sand-100 p-1 ring-1 ring-night-900/8 dark:bg-white/10">
       {(
         [
-          ["read", "Read"],
-          ["listen", "Listen"],
+          ["read", "Read Devotion"],
+          ["listen", "Listen to Devotion"],
         ] as const
       ).map(([value, label]) => (
         <button
           key={value}
           type="button"
+          aria-pressed={mode === value}
           onClick={() => onChange(value)}
-          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-            mode === value ? "bg-night-950 text-white" : "text-night-700 hover:bg-white"
+          className={`min-h-11 rounded-full px-3 text-xs font-semibold transition ${
+            mode === value ? "bg-night-950 text-white" : "text-night-700 hover:bg-white dark:text-sand-100 dark:hover:bg-white/15"
           }`}
         >
           {label}
@@ -93,16 +93,18 @@ export function DevotionDetail({
   backHref = "/devotions",
   backLabel = "All devotions",
   showBackLink = true,
+  initialMode = "read",
 }: {
   devotion: Devotion;
   eyebrow?: string;
   backHref?: string;
   backLabel?: string;
   showBackLink?: boolean;
+  initialMode?: DevotionMode;
 }) {
-  const { isNativeApp, isMobileApp } = useAppShell();
+  const { isMobileApp } = useAppShell();
   const [completed, setCompleted] = useState(false);
-  const [mode, setMode] = useState<DevotionMode>("read");
+  const [mode, setMode] = useState<DevotionMode>(initialMode);
 
   const content = (
     <>
@@ -135,44 +137,23 @@ export function DevotionDetail({
         </>
       )}
 
-      {isNativeApp ? (
-        <div className={`flex flex-wrap items-center gap-2 ${isMobileApp ? "mb-4" : "mt-4"}`}>
-          <ModeToggle mode={mode} onChange={setMode} />
-          {completed ? (
-            <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
-              ✓ Done
-            </span>
-          ) : null}
-        </div>
-      ) : null}
+      <div className={`flex flex-wrap items-center gap-2 ${isMobileApp ? "mb-4" : "mt-4"}`}>
+        <ModeToggle mode={mode} onChange={setMode} />
+        {completed && <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">✓ Done</span>}
+      </div>
 
-      {isNativeApp ? (
-        <>
-          {mode === "listen" && (
-            <div className="mt-4">
-              <DevotionListenPlayer devotion={devotion} />
-            </div>
-          )}
+      {mode === "listen" && <div className="mt-4"><DevotionListenPlayer devotion={devotion} /></div>}
+      <DevotionBody devotion={devotion} className="mt-4" />
 
-          <DevotionBody devotion={devotion} className="mt-4" />
-
-          <div className="mt-5 border-t border-night-900/8 pt-4 dark:border-white/10">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <DevotionReactions devotionId={devotion.id} />
-              <div className="flex flex-wrap gap-3 sm:justify-end">
-                <Button onClick={() => setCompleted(true)}>
-                  {completed ? "Completed" : "Mark as read"}
-                </Button>
-                <Button href={backHref} variant="secondary">
-                  {backLabel}
-                </Button>
-              </div>
-            </div>
+      <div className="mt-5 border-t border-night-900/8 pt-4 dark:border-white/10">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <DevotionReactions devotionId={devotion.id} />
+          <div className="flex flex-wrap gap-3 sm:justify-end">
+            <Button onClick={() => setCompleted(true)}>{completed ? "Completed" : "Mark as read"}</Button>
+            <Button href={backHref} variant="secondary">{backLabel}</Button>
           </div>
-        </>
-      ) : (
-        <DevotionBrowserPrompt devotion={devotion} />
-      )}
+        </div>
+      </div>
     </>
   );
 

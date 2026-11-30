@@ -23,7 +23,7 @@ export function useAudioRecorder() {
   useEffect(() => {
     return () => {
       if (timerRef.current) window.clearInterval(timerRef.current);
-      mediaRecorderRef.current?.stop();
+      if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
       streamRef.current?.getTracks().forEach((track) => track.stop());
     };
   }, []);

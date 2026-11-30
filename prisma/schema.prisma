@@ -2895,3 +2895,23 @@ model ChatMessageHidden {
 
   @@id([userId, channelType, channelId, messageId])
 }
+
+model DevotionRecording {
+  id          String   @id
+  devotionId  String?
+  contentHash String
+  source      String
+  status      String
+  voice       String?
+  speed       Float?
+  assetKey    String?
+  contentType String?
+  fileName    String?
+  chapters    Json?
+  attempts    Int      @default(0)
+  attemptedAt DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([devotionId, createdAt])
+  @@index([attemptedAt])
+}

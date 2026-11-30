@@ -145,6 +145,10 @@ export function ShanahMediaPlayerProvider({ children }: { children: ReactNode })
   const [playbackRate, setPlaybackRateState] = useState<ShanahMediaSpeed>(1);
   const [fullPlayerOpen, setFullPlayerOpen] = useState(false);
   const [playbackMode, setPlaybackMode] = useState<ShanahMediaPlaybackMode>("audio");
+  const localDevotionalSource = item?.kind === "devotion-audio" && item.audioUrl.startsWith("blob:") ? item.audioUrl : null;
+  useEffect(() => () => {
+    if (localDevotionalSource) URL.revokeObjectURL(localDevotionalSource);
+  }, [localDevotionalSource]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const youtubeControllerRef = useRef<ShanahYouTubeController | null>(null);
@@ -454,7 +458,9 @@ export function ShanahMediaPlayerProvider({ children }: { children: ReactNode })
       const mode = options?.mode ?? "audio";
       const wantsVideo = mode === "video" && Boolean(next.hostedVideoUrl || next.youtubeVideoId);
 
-      if (itemRef.current?.id !== next.id) {
+      if (itemRef.current?.id !== next.id || itemRef.current.audioUrl !== next.audioUrl) {
+        setDuration(0);
+        setPosition(0);
         if (itemRef.current && position > 0) persistProgress(itemRef.current, position);
         audioRef.current?.pause();
       }
@@ -528,7 +534,7 @@ export function ShanahMediaPlayerProvider({ children }: { children: ReactNode })
       const streamUrl = resolveAbsoluteMediaUrl(next.audioUrl);
       let nativeStarted = false;
 
-      if (useNative) {
+      if (useNative && !streamUrl.startsWith("blob:")) {
         nativeActiveRef.current = true;
         setNativeBackgroundAudioActive(false);
         try {
