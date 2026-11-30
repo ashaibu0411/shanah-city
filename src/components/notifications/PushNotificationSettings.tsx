@@ -182,7 +182,7 @@ export function PushNotificationSettings() {
     }
 
     try {
-      const registration = await navigator.serviceWorker.register("/sw.js?v=2026-08-27-logo");
+      const registration = await navigator.serviceWorker.register("/sw.js?v=2026-11-30-chat-actions");
       await navigator.serviceWorker.ready;
 
       let subscription = await registration.pushManager.getSubscription();

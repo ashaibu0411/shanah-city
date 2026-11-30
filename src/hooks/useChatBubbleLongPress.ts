@@ -5,7 +5,8 @@ import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react
 export const CHAT_LONG_PRESS_MS = 500;
 const MOVE_TOLERANCE_PX = 14;
 
-const INTERACTIVE_SKIP = "a,textarea,input,select,video,audio,[data-chat-message-menu]";
+const INTERACTIVE_SKIP =
+  "a,textarea,input,select,video,audio,[data-chat-message-actions-trigger]";
 
 function shouldStartLongPress(target: EventTarget | null) {
   const element = target instanceof HTMLElement ? target : null;
@@ -60,10 +61,13 @@ export function useChatBubbleLongPress({ disabled = false, onLongPress }: UseCha
     if (disabled || !shouldStartLongPress(event.target)) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     beginPress(event.clientX, event.clientY);
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // Pointer capture can fail on some legacy browsers.
+    // iOS Safari often drops child clicks when the bubble holds pointer capture.
+    if (event.pointerType === "mouse") {
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Pointer capture can fail on some legacy browsers.
+      }
     }
   }
 
