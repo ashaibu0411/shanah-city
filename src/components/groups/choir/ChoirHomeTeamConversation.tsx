@@ -56,9 +56,9 @@ export function ChoirHomeTeamConversation({
 
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el || channel.loading) return;
+    if (!el || channel.loading || document.querySelector('dialog[aria-label="Shared picture"][open]')) return;
     el.scrollTop = el.scrollHeight;
-  }, [channel.messages, channel.loading]);
+  }, [channel.messages.at(-1)?.id, channel.loading]);
 
   const titleSuffix =
     unreadCount > 0 ? (
@@ -159,7 +159,8 @@ export function ChoirHomeTeamConversation({
                   showMeta={group.showMeta}
                   density="compact"
                   canEdit={false}
-                  canDelete={false}
+                  canDelete={mine}
+                  onDelete={(forMe) => channel.deleteMessage(message.id, forMe)}
                   canReport={false}
                   canBlock={false}
                   groupId={groupId}

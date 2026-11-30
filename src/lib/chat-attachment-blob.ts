@@ -32,5 +32,5 @@ export async function readChatBlob(pathname: string) {
 }
 
 export async function deleteChatBlob(pathname: string) {
-  await del(pathname, chatBlobOptions());
+  await del(pathname, { ...chatBlobOptions(), abortSignal: AbortSignal.timeout(10_000) });
 }

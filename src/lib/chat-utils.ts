@@ -158,9 +158,19 @@ export function isChatAttachmentRef(value?: string | null) {
 }
 
 export function getChatAttachmentApiUrl(attachmentRef?: string | null) {
-  if (!isChatAttachmentRef(attachmentRef)) return null;
-  const id = attachmentRef!.slice("chat:".length);
-  return `/api/chat/attachment?id=${encodeURIComponent(id)}`;
+  if (isChatAttachmentRef(attachmentRef)) {
+    return `/api/chat/attachment?id=${encodeURIComponent(attachmentRef!.slice("chat:".length))}`;
+  }
+  if (!attachmentRef) return null;
+  try {
+    const url = new URL(attachmentRef, "https://chat.invalid");
+    const id = url.searchParams.get("id");
+    return url.pathname === "/api/chat/attachment" && id
+      ? `/api/chat/attachment?id=${encodeURIComponent(id)}`
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 export function isChatAudioAttachment(attachmentType?: string, attachmentName?: string) {

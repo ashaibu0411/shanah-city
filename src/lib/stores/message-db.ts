@@ -1,3 +1,5 @@
+import { hiddenChatMessageIds } from "@/lib/chat-message-visibility";
+import { deleteReleasedChatAttachment, releaseUnusedChatAttachment } from "@/lib/chat-attachment-cleanup";
 import { getUsers, toPublicMember } from "@/lib/auth-server";
 import {
   getBlockedUserIds,
@@ -142,7 +144,20 @@ export async function getThreadsForUser(userId: string) {
     }
     if (skip) continue;
 
-    filtered.push(mapThread(record));
+    const thread = mapThread(record);
+    const hidden = await hiddenChatMessageIds({ channelType: "thread", channelId: thread.id, userId });
+    if (hidden.size) {
+      const latest = await prisma.message.findFirst({
+        where: {
+          threadId: thread.id, id: { notIn: [...hidden] }, deletedAt: null,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+        },
+        orderBy: { createdAt: "desc" },
+      });
+      thread.lastMessage = latest ? previewForMessage(mapMessage(latest)) : "";
+      thread.lastMessageAt = latest?.createdAt.toISOString() ?? thread.createdAt;
+    }
+    filtered.push(thread);
   }
 
   return filtered.sort(
@@ -350,6 +365,7 @@ export async function sendDirectMessage(input: {
             id: attachmentRef.slice("chat:".length),
             ownerId: input.senderId,
             groupId: null,
+            deletedAt: null,
             OR: [{ threadId: null }, { threadId: messageData.threadId }],
           },
           data: { threadId: messageData.threadId },
@@ -442,10 +458,14 @@ export async function deleteDirectMessage(input: {
     throw new Error("You can only delete your own messages.");
   }
 
-  const updated = await prisma.message.update({
-    where: { id: message.id },
-    data: { content: "", deletedAt: new Date() },
+  const { updated, released } = await prisma.$transaction(async (tx) => {
+    const updated = await tx.message.update({
+      where: { id: message.id },
+      data: { content: "", attachmentUrl: null, attachmentType: null, attachmentName: null, reactions: [], deletedAt: message.deletedAt ?? new Date() },
+    });
+    return { updated, released: await releaseUnusedChatAttachment(tx, message.attachmentUrl) };
   });
+  await deleteReleasedChatAttachment(released);
 
   const latest = await prisma.message.findFirst({
     where: { threadId: input.threadId, deletedAt: null },

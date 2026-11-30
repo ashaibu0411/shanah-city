@@ -4,6 +4,7 @@ import path from "node:path";
 import { prisma } from "@/lib/db";
 import { CHAT_BLOB_PREFIX, deleteChatBlob, readChatBlob, writeChatBlob } from "@/lib/chat-attachment-blob";
 import {
+  ChatAttachmentValidationError,
   chatAttachmentExtension,
   validateChatAttachmentBytes,
 } from "@/lib/chat-attachment-media";
@@ -51,8 +52,12 @@ export async function saveChatAttachmentBytes(input: {
   };
 
   const metadata = prisma.chatAttachmentMeta;
-  if (input.uploadId && await metadata.findUnique({ where: { id } })) {
-    return result;
+  if (input.uploadId) {
+    const existing = await metadata.findUnique({ where: { id } });
+    if (existing?.deletedAt) {
+      throw new ChatAttachmentValidationError("This attachment was deleted. Select the file again to upload it.");
+    }
+    if (existing) return result;
   }
   await writeChatBlob(filename, input.buffer, contentType);
 
@@ -82,7 +87,7 @@ export async function saveChatAttachmentBytes(input: {
 
 export async function getChatAttachmentRecord(id: string) {
   const record = await prisma.chatAttachmentMeta.findUnique({ where: { id } });
-  if (!record) return null;
+  if (!record || record.deletedAt) return null;
   return {
     id: record.id,
     ownerId: record.ownerId,

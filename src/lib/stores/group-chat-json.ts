@@ -1,3 +1,4 @@
+import { hiddenChatMessageIds } from "@/lib/chat-message-visibility";
 import { promises as fs } from "fs";
 import path from "path";
 import type { GroupChatMessage } from "@/lib/group-types";
@@ -239,7 +240,6 @@ export async function deleteGroupChatMessage(input: {
   groupId: string;
   messageId: string;
   userId: string;
-  isGroupAdmin?: boolean;
 }) {
   const all = await readMessages();
   const index = all.findIndex(
@@ -248,13 +248,17 @@ export async function deleteGroupChatMessage(input: {
   if (index === -1) return null;
 
   const message = all[index];
-  if (message.senderId !== input.userId && !input.isGroupAdmin) {
+  if (message.senderId !== input.userId) {
     throw new Error("You can only delete your own messages.");
   }
 
   const updated = {
     ...message,
     content: "",
+    attachmentUrl: undefined,
+    attachmentType: undefined,
+    attachmentName: undefined,
+    reactions: [],
     deletedAt: new Date().toISOString(),
   };
   all[index] = updated;
@@ -396,8 +400,9 @@ export async function getGroupChatInboxForUser(
   const entries: import("@/lib/group-types").GroupChatInboxEntry[] = [];
 
   for (const group of memberGroups) {
+    const hidden = await hiddenChatMessageIds({ channelType: "group", channelId: group.id, userId });
     const groupMessages = messages
-      .filter((message) => message.groupId === group.id)
+      .filter((message) => message.groupId === group.id && !hidden.has(message.id))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     if (groupMessages.length === 0) continue;
 

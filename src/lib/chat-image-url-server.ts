@@ -1,4 +1,4 @@
-import { isChatAttachmentRef, parseDirectChatImageUrl } from "@/lib/chat-utils";
+import { getChatAttachmentApiUrl, isChatAttachmentRef, parseDirectChatImageUrl } from "@/lib/chat-utils";
 import { getChatAttachmentRecord, saveChatAttachmentBytes } from "@/lib/chat-server";
 import { chatAttachmentExtension, ChatAttachmentValidationError } from "@/lib/chat-attachment-media";
 
@@ -79,6 +79,11 @@ export async function normalizeOutgoingChatMedia(input: {
   groupId?: string;
   threadId?: string;
 }) {
+  const attachmentPath = getChatAttachmentApiUrl(input.attachmentUrl);
+  if (attachmentPath && !isChatAttachmentRef(input.attachmentUrl)) {
+    const id = new URLSearchParams(attachmentPath.split("?")[1]).get("id")!;
+    input = { ...input, attachmentUrl: `chat:${id}` };
+  }
   if (isChatAttachmentRef(input.attachmentUrl)) {
     const record = await getChatAttachmentRecord(input.attachmentUrl!.slice("chat:".length));
     if (!record || record.ownerId !== input.ownerId || record.groupId !== input.groupId ||
