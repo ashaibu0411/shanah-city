@@ -1,5 +1,6 @@
 "use client";
 
+import { DevotionAudioStudio } from "@/components/admin/DevotionAudioStudio";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -76,7 +77,6 @@ export function DevotionAdminPanel() {
   const [focusMode, setFocusMode] = useState(false);
   const [queueQuery, setQueueQuery] = useState("");
   const [queueFilter, setQueueFilter] = useState<"all" | "draft" | "scheduled" | "live">("all");
-  const [audioBusy, setAudioBusy] = useState(false);
   const [artwork, setArtwork] = useState<
     Pick<Devotion, "artworkSquareUrl" | "artworkWideUrl" | "artworkBannerUrl">
   >({});
@@ -174,8 +174,6 @@ export function DevotionAdminPanel() {
         scheduleTime: form.scheduleTime,
         publishMode: form.publishMode,
         id: editingId ?? undefined,
-        audioUrl: form.audioUrl ?? null,
-        audioName: form.audioName ?? null,
         tags: form.forCouples ? [DEVOTION_TAG_COUPLES] : [],
       }),
     });
@@ -201,41 +199,6 @@ export function DevotionAdminPanel() {
 
     resetForm();
     await loadDevotions();
-  }
-
-  async function uploadAudio(file: File | null) {
-    if (!file) return;
-    setAudioBusy(true);
-    setStatus("");
-
-    const formData = new FormData();
-    formData.append("file", file);
-    const response = await fetch("/api/devotions/audio", {
-      method: "POST",
-      body: formData,
-    });
-    const data = await response.json();
-    setAudioBusy(false);
-
-    if (!response.ok) {
-      setStatus(data.error ?? "Could not upload audio.");
-      return;
-    }
-
-    setForm((current) => ({
-      ...current,
-      audioUrl: data.audioUrl,
-      audioName: data.audioName,
-    }));
-    setStatus("Audio uploaded. Save the devotion to attach it.");
-  }
-
-  function removeAudio() {
-    setForm((current) => ({
-      ...current,
-      audioUrl: undefined,
-      audioName: undefined,
-    }));
   }
 
   async function removeDevotion(id: string) {
@@ -473,44 +436,18 @@ export function DevotionAdminPanel() {
           </div>
         </div>
 
-          <div className="rounded-2xl border border-night-900/10 bg-sand-50/70 p-4">
-            <p className="text-sm font-semibold text-night-900">Audio version (optional)</p>
-            <p className="mt-1 text-xs text-night-600">
-              Upload a recording for anyone who prefers to listen. MP3, M4A, WAV, OGG, or WEBM up to
-              25 MB. Without an upload, listeners can still use Listen mode with device text-to-speech.
-            </p>
-
-            {form.audioUrl ? (
-              <div className="mt-3 space-y-2">
-                <p className="text-sm font-medium text-night-800">
-                  {form.audioName ?? "Attached audio"}
-                </p>
-                <audio controls preload="metadata" className="w-full" src={form.audioUrl}>
-                  Your browser does not support audio playback.
-                </audio>
-                <button
-                  type="button"
-                  onClick={removeAudio}
-                  className="text-xs font-semibold text-red-700 underline"
-                >
-                  Remove audio
-                </button>
-              </div>
-            ) : (
-              <div className="mt-3">
-                <input
-                  type="file"
-                  accept="audio/*,.mp3,.m4a,.wav,.ogg,.webm"
-                  disabled={audioBusy}
-                  onChange={(event) => uploadAudio(event.target.files?.[0] ?? null)}
-                  className="block w-full text-sm text-night-700 file:mr-3 file:rounded-full file:border-0 file:bg-night-900 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-sand-50"
-                />
-                {audioBusy && (
-                  <p className="mt-2 text-xs text-night-500">Uploading audio…</p>
-                )}
-              </div>
-            )}
-          </div>
+          {editingDevotion ? (
+            <DevotionAudioStudio
+              key={editingDevotion.id}
+              devotion={editingDevotion}
+              onApproved={(devotion) => {
+                setDevotions((current) => current.map((entry) => entry.id === devotion.id ? devotion : entry));
+                setForm((current) => ({ ...current, audioUrl: devotion.audioUrl, audioName: devotion.audioName }));
+              }}
+            />
+          ) : (
+            <p className="text-sm text-[var(--color-ink-muted)]">Save a draft to open Devotional Audio Studio.</p>
+          )}
 
           {editingId ? (
             <div className="space-y-4">

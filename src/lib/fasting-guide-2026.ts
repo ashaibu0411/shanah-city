@@ -4,6 +4,27 @@ export const FASTING_GUIDE_START = "2026-11-30";
 export const FASTING_GUIDE_END = "2026-12-13";
 export const FASTING_GUIDE_NOTIFY_HOUR = 7;
 export const FASTING_GUIDE_NOTIFY_MINUTE = 0;
+
+export type FastingGuideNotifyKind = "morning_guide" | "prayer_6pm" | "prayer_8pm";
+
+export const FASTING_GUIDE_PRAYER_TIMES_MST = [
+  "8:00 AM — Shift Your Morning (Zoom)",
+  "6:00 PM",
+  "8:00 PM",
+  "12:00 AM",
+] as const;
+
+export const FASTING_GUIDE_NOTIFY_SLOTS: {
+  kind: FastingGuideNotifyKind;
+  hour: number;
+  minute: number;
+  windowMinutes: number;
+}[] = [
+  { kind: "morning_guide", hour: 7, minute: 0, windowMinutes: 15 },
+  { kind: "prayer_6pm", hour: 17, minute: 55, windowMinutes: 15 },
+  { kind: "prayer_8pm", hour: 19, minute: 55, windowMinutes: 15 },
+];
+
 export const FASTING_GUIDE_DAYS = [
   ["Consecration for Expansion", "Romans 12:1–2"],
   ["Breaking the Limitations", "Isaiah 54:2–3"],
@@ -20,16 +41,53 @@ export const FASTING_GUIDE_DAYS = [
   ["Manifestation and Testimonies", "Luke 1:45"],
   ["Thanksgiving and Prophetic Entrustment", "Psalm 65:11"],
 ] as const;
+
 export function fastingGuideDay(reference = new Date()) {
-  const date = new Intl.DateTimeFormat("en-CA", { timeZone: FASTING_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(reference);
-  const index = Math.round((Date.parse(date + "T00:00:00Z") - Date.parse(FASTING_GUIDE_START + "T00:00:00Z")) / 86400000);
+  const date = new Intl.DateTimeFormat("en-CA", {
+    timeZone: FASTING_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(reference);
+  const index = Math.round(
+    (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${FASTING_GUIDE_START}T00:00:00Z`)) / 86400000,
+  );
   return index >= 0 && index < FASTING_GUIDE_DAYS.length ? index + 1 : null;
 }
-export function fastingGuideNotifyDue(reference = new Date()) {
+
+function denverHourMinute(reference: Date) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: FASTING_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(reference);
+  return {
+    hour: Number(parts.find((p) => p.type === "hour")?.value ?? -1),
+    minute: Number(parts.find((p) => p.type === "minute")?.value ?? -1),
+  };
+}
+
+export function fastingGuideNotifySlotDue(
+  reference = new Date(),
+): { day: number; kind: FastingGuideNotifyKind } | null {
   const day = fastingGuideDay(reference);
   if (!day) return null;
-  const parts = new Intl.DateTimeFormat("en-US", {timeZone: FASTING_TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).formatToParts(reference);
-  const hour = Number(parts.find(p=>p.type==="hour")?.value ?? -1);
-  const minute = Number(parts.find(p=>p.type==="minute")?.value ?? -1);
-  return hour === FASTING_GUIDE_NOTIFY_HOUR && minute >= FASTING_GUIDE_NOTIFY_MINUTE && minute < FASTING_GUIDE_NOTIFY_MINUTE + 15 ? day : null;
+  const { hour, minute } = denverHourMinute(reference);
+  for (const slot of FASTING_GUIDE_NOTIFY_SLOTS) {
+    if (
+      hour === slot.hour &&
+      minute >= slot.minute &&
+      minute < slot.minute + slot.windowMinutes
+    ) {
+      return { day, kind: slot.kind };
+    }
+  }
+  return null;
+}
+
+/** Legacy helper — morning guide only. */
+export function fastingGuideNotifyDue(reference = new Date()) {
+  const slot = fastingGuideNotifySlotDue(reference);
+  return slot?.kind === "morning_guide" ? slot.day : null;
 }

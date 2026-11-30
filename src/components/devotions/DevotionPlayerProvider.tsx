@@ -1,5 +1,6 @@
 "use client";
 
+import { DevotionBackgroundMusic } from "@/components/devotions/DevotionBackgroundMusic";
 import {
   createContext,
   useCallback,
@@ -581,6 +582,7 @@ export function DevotionPlayerProvider({ children }: { children: ReactNode }) {
 
   return (
     <DevotionPlayerContext.Provider value={value}>
+      <DevotionBackgroundMusic />
       <audio ref={audioRef} className="hidden" playsInline preload="none" />
       <audio ref={keepAliveRef} className="hidden" loop playsInline src={KEEP_ALIVE_SRC} />
       {children}

@@ -2818,12 +2818,22 @@ model WeeklyBulletin {
   updatedAt DateTime @updatedAt
 }
 
-// One delivery claim per fasting-guide day prevents repeated cron notifications.
+// One delivery claim per day and reminder slot prevents duplicate cron sends.
 model FastingGuideNotification {
-  day Int @id
+  day       Int
+  kind      String   @default("morning_guide")
   claimedAt DateTime @default(now())
   deliveredAt DateTime?
-  sentCount Int @default(0)
+  sentCount Int      @default(0)
+
+  @@id([day, kind])
+}
+
+model FastingGuideReminderSlot {
+  kind      String   @id
+  enabled   Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+  updatedBy String?
 }
 
 model PushInboxItem {
@@ -2898,6 +2908,26 @@ model ChatMessageHidden {
   messageId   String
 
   @@id([userId, channelType, channelId, messageId])
+}
+
+model DevotionRecording {
+  id          String   @id
+  devotionId  String?
+  contentHash String
+  source      String
+  status      String
+  voice       String?
+  speed       Float?
+  assetKey    String?
+  contentType String?
+  fileName    String?
+  chapters    Json?
+  attempts    Int      @default(0)
+  attemptedAt DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([devotionId, createdAt])
+  @@index([attemptedAt])
 }
 
 model WebsiteInquiry {

@@ -6,6 +6,7 @@ import {
   MobileDevotionFeaturedHero,
   MobileDevotionsPageHeader,
 } from "@/components/devotions/MobileDevotionsHub";
+import { DevotionRecordingArchive } from "@/components/devotions/DevotionRecordingArchive";
 import { DevotionsFeed } from "@/components/devotions/DevotionsFeed";
 import { PageHeader } from "@/components/ui";
 import { pickTodayDevotion } from "@/lib/devotion-utils";
@@ -28,6 +29,7 @@ export function DevotionsPageView({ devotions }: DevotionsPageViewProps) {
         <MobileDevotionsPageHeader />
 
         {featured ? <MobileDevotionFeaturedHero devotion={featured} /> : null}
+        <DevotionRecordingArchive devotions={devotions} />
 
         {archive.length > 0 ? (
           <section>
@@ -58,6 +60,7 @@ export function DevotionsPageView({ devotions }: DevotionsPageViewProps) {
         title="Devotions"
         description="Browse past devotions by title. Tap any message to read or listen in full."
       />
+      <div className="mb-4"><DevotionRecordingArchive devotions={devotions} /></div>
       {devotions.length === 0 ? (
         <p className="rounded-2xl bg-white p-5 text-sm text-night-600 ring-1 ring-night-900/5">
           No published devotion yet. Check back soon.
