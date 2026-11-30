@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { ChatImageViewer } from "@/components/chat/ChatImageViewer";
 import type { ChatMessageReaction } from "@/lib/chat-utils";
@@ -37,6 +37,7 @@ import { formatAmericanDateRange } from "@/lib/unavailability-dates";
 import { messagingUi } from "@/lib/messaging-ui";
 import { ChatYouTubeEmbed } from "@/components/chat/ChatYouTubeEmbed";
 import { extractYouTubeVideoIdsFromText } from "@/lib/media-clips-utils";
+import { useChatBubbleLongPress } from "@/hooks/useChatBubbleLongPress";
 
 type ChatMessageBubbleProps = {
   messageId: string;
@@ -128,11 +129,8 @@ export function ChatMessageBubble({
   const [editing, setEditing] = useState(false);
   const [editDraft, setEditDraft] = useState(content);
   const [actionBusy, setActionBusy] = useState(false);
-  const longPressTimerRef = useRef<number | null>(null);
-  const suppressClickRef = useRef(false);
-  useEffect(() => () => { if (longPressTimerRef.current !== null) window.clearTimeout(longPressTimerRef.current); }, []);
   const lastTapRef = useRef(0);
-  const swipeStartRef = useRef<{x:number;y:number} | null>(null);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const [selectionExcerpt, setSelectionExcerpt] = useState<string | null>(null);
 
@@ -277,26 +275,43 @@ export function ChatMessageBubble({
     setShowActions(true);
   }
 
-  function clearLongPressTimer() {
-    if (longPressTimerRef.current !== null) {
-      window.clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
+  const longPress = useChatBubbleLongPress({
+    disabled: unsent || editing,
+    onLongPress: () => {
+      if (hasActions) {
+        openActionsMenu();
+      } else {
+        openReactionPicker();
+      }
+    },
+  });
+
+  function onBubblePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    swipeStartRef.current = { x: event.clientX, y: event.clientY };
+    longPress.bubblePointerHandlers.onPointerDown(event);
   }
 
-  function startLongPress() {
-    if (unsent || editing) return;
-    clearLongPressTimer();
-    longPressTimerRef.current = window.setTimeout(() => {
-      suppressClickRef.current = true;
-      if (hasActions || !unsent) {
-        if (hasActions) {
-          openActionsMenu();
-        } else {
-          openReactionPicker();
-        }
+  function onBubblePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (
+      start &&
+      !longPress.suppressClickRef.current &&
+      !editing &&
+      !unsent &&
+      onStartReply &&
+      (hub || compact)
+    ) {
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      if (dx > 65 && dx > Math.abs(dy) * 2) {
+        longPress.suppressClickRef.current = true;
+        lastTapRef.current = 0;
+        beginReply();
       }
-    }, 480);
+    }
+    longPress.bubblePointerHandlers.onPointerUp(event);
+    captureSelectionExcerpt();
   }
 
   async function runDelete(forMe: boolean) {
@@ -564,6 +579,7 @@ export function ChatMessageBubble({
           />
 
         <div
+          data-chat-bubble-surface
           className={`relative min-w-0 max-w-full text-sm ${
             hub
               ? `${hubRadius} px-2.5 py-1.5 ${
@@ -576,23 +592,17 @@ export function ChatMessageBubble({
               : mine
                 ? "rounded-2xl bg-night-900 px-4 py-3 text-sand-50"
                 : "rounded-2xl bg-sand-100 px-4 py-3 text-night-800"
-          } ${unsent ? "italic opacity-70" : "cursor-pointer"}`}
-          onContextMenu={(event) => {
-            if (unsent || editing) return;
-            event.preventDefault();
-            if (hasActions) {
-              openActionsMenu();
-            } else {
-              openReactionPicker();
-            }
-          }}
+          } ${unsent ? "italic opacity-70" : "cursor-pointer select-none touch-manipulation"}`}
+          style={{ WebkitTouchCallout: "none" }}
+          onPointerDown={onBubblePointerDown}
+          onPointerMove={longPress.bubblePointerHandlers.onPointerMove}
+          onPointerUp={onBubblePointerUp}
+          onPointerCancel={longPress.bubblePointerHandlers.onPointerCancel}
+          onContextMenu={longPress.bubblePointerHandlers.onContextMenu}
           onClick={(event) => {
-            if (suppressClickRef.current) {
-              suppressClickRef.current = false;
-              return;
-            }
+            if (longPress.consumeSuppressedClick()) return;
             if (unsent || editing) return;
-            if ((event.target as HTMLElement).closest("a, button, textarea, input")) return;
+            if ((event.target as HTMLElement).closest("a, button, textarea, input, [data-chat-message-menu]")) return;
             const selection = window.getSelection();
             if (selection && !selection.isCollapsed) return;
             if (hub || compact) {
@@ -608,40 +618,24 @@ export function ChatMessageBubble({
             openReactionPicker();
           }}
           onMouseUp={captureSelectionExcerpt}
-          onTouchStart={(event) => {
-            suppressClickRef.current = false;
-            if (event.touches.length !== 1 || ((event.target as HTMLElement).closest("a,button,input,textarea,video,audio") && !(event.target as HTMLElement).closest("[data-chat-picture]"))) {
-              swipeStartRef.current = null;
-              return;
-            }
-            const touch = event.touches[0];
-            swipeStartRef.current = { x: touch.clientX, y: touch.clientY };
-            startLongPress();
-          }}
-          onTouchEnd={(event) => {
-            clearLongPressTimer();
-            const start = swipeStartRef.current;
-            swipeStartRef.current = null;
-            const touch = event.changedTouches[0];
-            if (start && touch && !suppressClickRef.current && !editing && !unsent && onStartReply && (hub || compact)) {
-              const dx = touch.clientX - start.x;
-              const dy = touch.clientY - start.y;
-              if (dx > 65 && dx > Math.abs(dy) * 2) {
-                suppressClickRef.current = true;
-                lastTapRef.current = 0;
-                beginReply();
-                return;
-              }
-            }
-            captureSelectionExcerpt();
-          }}
-          onTouchMove={clearLongPressTimer}
-          onTouchCancel={() => {
-            clearLongPressTimer();
-            swipeStartRef.current = null;
-            lastTapRef.current = 0;
-          }}
         >
+          {hasActions && !editing && !unsent ? (
+            <button
+              type="button"
+              data-chat-message-menu
+              aria-label="Message actions"
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                event.stopPropagation();
+                openActionsMenu();
+              }}
+              className={`absolute top-1 z-[2] flex h-7 w-7 items-center justify-center rounded-full text-base leading-none opacity-70 transition hover:opacity-100 focus-visible:outline focus-visible:outline-2 ${
+                mine ? "left-1 text-white/90" : "right-1 text-night-600 dark:text-sand-200"
+              } ${inlineImageSrc ? "bg-black/35 backdrop-blur-sm" : ""}`}
+            >
+              <span aria-hidden>⋯</span>
+            </button>
+          ) : null}
           {!mine && senderName && !compact && !hub && (
             <p className="mb-1 text-xs font-semibold opacity-70">{senderName}</p>
           )}
@@ -694,20 +688,25 @@ export function ChatMessageBubble({
                 </div>
               )}
               {inlineImageSrc && !unsent && (
-                <button type="button" data-chat-picture aria-label="Open picture"
+                <button
+                  type="button"
+                  data-chat-picture
+                  aria-label="Open picture"
                   onClick={(event) => {
                     event.stopPropagation();
-                    if (!suppressClickRef.current) setViewerOpen(true);
-                    suppressClickRef.current = false;
-                  }}
-                  onPointerDown={(event) => {
-                    if (event.pointerType === "mouse") suppressClickRef.current = false;
+                    if (longPress.consumeSuppressedClick()) return;
+                    setViewerOpen(true);
                   }}
                   className="messages-hub-attachment mb-0 block focus-visible:outline focus-visible:outline-2"
-                  style={{ WebkitTouchCallout: "none" }}
+                  style={{ WebkitTouchCallout: "none", touchAction: "manipulation" }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={inlineImageSrc} alt={attachmentName || "Shared image"} draggable={false} />
+                  <img
+                    src={inlineImageSrc}
+                    alt={attachmentName || "Shared image"}
+                    draggable={false}
+                    className="pointer-events-none"
+                  />
                 </button>
               )}
               {bubbleText ? (
@@ -786,21 +785,6 @@ export function ChatMessageBubble({
           ) : null}
         </div>
         </div>
-
-        {hasActions && !hub && (
-          <div className={`relative ${compact ? "mt-0.5" : "mt-1"}`}>
-            <button
-              type="button"
-              onClick={() => setShowActions((current) => !current)}
-              aria-label="Message actions"
-              className={`rounded-full font-semibold text-night-500 hover:bg-sand-50 ${
-                compact ? "px-1.5 py-0 text-[9px]" : "px-2 py-0.5 text-[10px]"
-              }`}
-            >
-              <span aria-hidden="true">•••</span>
-            </button>
-          </div>
-        )}
 
         {!unsent && (
           <MessageReactions
