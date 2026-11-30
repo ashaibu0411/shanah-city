@@ -7713,29 +7713,6 @@ html.dark body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-
 html.dark body[data-shell="mobile"] nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active { background: rgba(241, 214, 164, .13); }
 html.dark body[data-shell="mobile"] nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active .mobile-nav-icon-shell { color: #f1d6a4; }
 
-/* Home chrome must never move the shared floating dock into document flow. */
-body[data-shell="mobile"].premium-home-v3-active.premium-home-v4-active nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock {
-  position: fixed !important;
-  inset: auto 0 calc(env(safe-area-inset-bottom, 0px) + 10px) !important;
-  z-index: 55;
-  display: block;
-  margin-inline: auto;
-  transform: none !important;
-  -webkit-transform: none !important;
-  background: rgba(250, 247, 239, .94) !important;
-  border: 1px solid rgba(160, 148, 126, .28) !important;
-  box-shadow: 0 5px 24px rgba(16, 38, 74, .12) !important;
-}
-html.dark body[data-shell="mobile"].premium-home-v3-active.premium-home-v4-active nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock {
-  background: rgba(16, 29, 49, .94) !important;
-  border-color: rgba(185, 199, 218, .25) !important;
-}
-body[data-shell="mobile"].premium-home-v3-active.premium-home-v4-active nav.app-mobile-bottom-nav--dock::before,
-body[data-shell="mobile"].premium-home-v3-active.premium-home-v4-active nav.app-mobile-bottom-nav--dock::after { display: none; }
-html:not(.dark) body[data-shell="mobile"].premium-home-v3-active.premium-home-v4-active nav.app-mobile-bottom-nav--dock .mobile-nav-link { color: #5b6c81 !important; }
-html:not(.dark) body[data-shell="mobile"].premium-home-v3-active.premium-home-v4-active nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active { color: #123c70 !important; }
-html.dark body[data-shell="mobile"].premium-home-v3-active.premium-home-v4-active nav.app-mobile-bottom-nav--dock .mobile-nav-link { color: #b9c7da !important; }
-html.dark body[data-shell="mobile"].premium-home-v3-active.premium-home-v4-active nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active { color: #f1d6a4 !important; }
 
 /* Mobile controls should respond to a single tap without double-tap zoom delay. */
 body[data-shell="mobile"] :is(a, button, input, select, textarea, summary, [role="button"], [role="link"], [role="tab"]) {
@@ -7816,16 +7793,6 @@ html.dark .messages-hub-root {
 /* Shanah City Warm Editorial V1 — approved default palette. Keep route-specific content and behavior. */
 :root {--sc-warm-bg:#faf7f2;--sc-warm-surface:#fffdfb;--sc-warm-ink:#2d2418;--sc-warm-muted:#4a3d2e;--sc-warm-border:#efeae2;--sc-warm-accent:#c45d3e;--sc-warm-action:#a94b30;--sc-warm-soft:#efd8ce;}
 html.dark {--sc-warm-bg:#211c18;--sc-warm-surface:#2d2621;--sc-warm-ink:#faf7f2;--sc-warm-muted:#cfbfb0;--sc-warm-border:#493c33;--sc-warm-accent:#ed9b7c;--sc-warm-action:#a94b30;--sc-warm-soft:#51372d;}
-body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock,
-html body[data-shell="mobile"].premium-home-v3-active.premium-home-v4-active nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock,
-html.dark body[data-shell="mobile"].premium-home-v3-active.premium-home-v4-active nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock {
- background:var(--sc-warm-surface)!important;border:1px solid var(--sc-warm-border)!important;box-shadow:0 3px 14px #2d241814!important;backdrop-filter:none!important;
-}
-html body[data-shell="mobile"] nav.app-mobile-bottom-nav--dock .mobile-nav-link:not(.is-active),
-html body[data-shell="mobile"] nav.app-mobile-bottom-nav--dock .mobile-nav-link:not(.is-active) :is(.mobile-nav-label,.mobile-nav-icon-shell,.mobile-nav-icon) {color:var(--sc-warm-muted)!important;}
-html body[data-shell="mobile"] nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active {background:var(--sc-warm-soft)!important;color:var(--sc-warm-action)!important;}
-html body[data-shell="mobile"] nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active :is(.mobile-nav-label,.mobile-nav-icon-shell,.mobile-nav-icon) {color:var(--sc-warm-action)!important;background:transparent!important;box-shadow:none!important;border-color:transparent!important;}
-html.dark body[data-shell="mobile"] nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active :is(.mobile-nav-label,.mobile-nav-icon-shell,.mobile-nav-icon) {color:var(--sc-warm-accent)!important;}
 html body.premium-home-v3-active.premium-home-v4-active:has(.shanah-porcelain-home),
 html body.premium-home-v3-active.premium-home-v4-active:has(.shanah-porcelain-home) .app-main,
 html body.premium-home-v3-active.premium-home-v4-active:has(.shanah-porcelain-home) .mobile-app-header {background:var(--sc-warm-bg)!important;color:var(--sc-warm-ink)!important;border-color:var(--sc-warm-border)!important;box-shadow:none!important;}
@@ -7959,6 +7926,7 @@ html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--
   background: var(--color-bg) !important;
   border-color: var(--color-border) !important;
   box-shadow: none !important;
+  backdrop-filter: none !important;
   inset: auto 0 0 !important;
   width: 100% !important;
   max-width: none !important;
@@ -7980,7 +7948,7 @@ html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--
   justify-content: center;
   align-items: center;
   min-width: 0;
-  min-height: 44px;
+  min-height: 44px !important;
   height: 3.125rem !important;
   max-height: none !important;
   border-radius: 0.5rem !important;
