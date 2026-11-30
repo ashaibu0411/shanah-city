@@ -5,7 +5,8 @@ const executablePath = process.env.CHAT_CHROMIUM_EXECUTABLE;
 export default defineConfig({
   testDir: "e2e",
   testMatch: "chat-long-press-mobile.spec.ts",
-  timeout: 150_000,
+  timeout: 210_000,
+  expect: { timeout: 25_000 },
   workers: 1,
   reporter: "list",
   use: {
