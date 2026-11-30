@@ -317,6 +317,8 @@ body:has(.church-mobile-menu[open]) { overflow: hidden; }
   .church-home-hero .church-photo-copy { padding: 25px 25px 40px; }
   .church-home-hero .church-photo-copy > p:first-child { font-size: 25px; }
   .church-website .church-home-hero h1 { font-size: 40px; }
+  .church-home-hero .church-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .church-home-hero .church-button { padding-inline: 8px; }
   .church-location .church-split { grid-template-columns: minmax(0, 1fr); }
   .church-website .church-location h2 { font-size: 32px; }
   .church-website .church-events h2 { font-size: 35px; }
@@ -328,7 +330,7 @@ body:has(.church-mobile-menu[open]) { overflow: hidden; }
   .church-home-hero .church-photo-copy > p:first-child { font-size: 16px; }
   .church-website .church-home-hero h1 { font-size: 23px; margin-bottom: 16px; }
   .church-home-hero .church-button { min-height: 44px; padding-block: 5px; }
-  .church-home-hero .church-actions { max-width: 320px; }
+  .church-home-hero .church-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 320px; }
   .church-website .church-location h2, .church-website .church-events h2 { font-size: 22px; letter-spacing: normal; }
   .church-website .church-media h2, .church-website .church-resources h2 { font-size: 25px; }
   .church-resource-grid { grid-template-columns: minmax(0, 1fr); }
