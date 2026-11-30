@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
+import { AdminFastingGuideReminders } from "@/components/admin/AdminFastingGuideReminders";
 import { AdminPrayerSchedulePanel } from "@/components/admin/AdminPrayerSchedulePanel";
 import { PageHeader } from "@/components/ui";
 import { canManageAsAdmin } from "@/lib/admin-access-server";
@@ -27,6 +28,7 @@ export default async function AdminPrayerSchedulePage() {
         sectionIndex={0}
         accentWord="rotations"
       />
+      <AdminFastingGuideReminders />
       <AdminPrayerSchedulePanel />
     </>
   );

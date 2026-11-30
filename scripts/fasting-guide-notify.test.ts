@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  fastingGuideDay,
+  fastingGuideNotifySlotDue,
+  FASTING_GUIDE_END,
+  FASTING_GUIDE_START,
+} from "../src/lib/fasting-guide-2026";
+import { fastingGuidePushPayload } from "../src/lib/fasting-guide-notify-payload";
+
+test("fasting window is Nov 30 through Dec 13 Denver", () => {
+  assert.equal(fastingGuideDay(new Date("2026-11-29T15:00:00Z")), null);
+  assert.equal(fastingGuideDay(new Date("2026-11-30T15:00:00Z")), 1);
+  assert.equal(fastingGuideDay(new Date(`${FASTING_GUIDE_END}T15:00:00Z`)), 14);
+  assert.equal(fastingGuideDay(new Date("2026-12-14T15:00:00Z")), null);
+});
+
+test("notify slots use Denver 7am, 5:55pm, and 7:55pm", () => {
+  const morning = new Date("2026-12-01T14:05:00Z");
+  assert.deepEqual(fastingGuideNotifySlotDue(morning), { day: 2, kind: "morning_guide" });
+  const six = new Date("2026-12-01T00:58:00Z");
+  assert.deepEqual(fastingGuideNotifySlotDue(six), { day: 1, kind: "prayer_6pm" });
+  const eight = new Date("2026-12-01T02:58:00Z");
+  assert.deepEqual(fastingGuideNotifySlotDue(eight), { day: 1, kind: "prayer_8pm" });
+});
+
+test("push payloads deep-link guide or prayer anchor", () => {
+  assert.match(fastingGuidePushPayload(3, "morning_guide").url, /\/fasting-prayer-2027\/day\/3$/);
+  assert.match(fastingGuidePushPayload(3, "prayer_6pm").url, /#prayer-times$/);
+});
