@@ -376,6 +376,8 @@ export function ShanahMediaPlayerProvider({ children }: { children: ReactNode })
   }, []);
 
   const pause = useCallback(() => {
+    const current = itemRef.current;
+    if (current?.kind === "devotion-audio") saveMediaProgress(current.resumeKey ?? current.id, nativeActiveRef.current ? position : audioRef.current?.currentTime ?? position);
     if (playbackMode === "video" && youtubeControllerRef.current) {
       youtubeControllerRef.current.pauseVideo();
     } else if (playbackMode === "video" && videoRef.current) {
@@ -387,7 +389,7 @@ export function ShanahMediaPlayerProvider({ children }: { children: ReactNode })
     }
     setPaused(true);
     setPlaying(true);
-  }, [playbackMode]);
+  }, [playbackMode, position]);
 
   const resume = useCallback(() => {
     if (playbackMode === "video" && youtubeControllerRef.current) {
@@ -417,6 +419,12 @@ export function ShanahMediaPlayerProvider({ children }: { children: ReactNode })
       if (audio) audio.currentTime = next;
     }
     setPosition(next);
+    const current = itemRef.current;
+    if (current?.kind === "devotion-audio") {
+      const key = current.resumeKey ?? current.id;
+      if (next >= 1) saveMediaProgress(key, next);
+      else clearMediaProgress(key);
+    }
   }, [playbackMode]);
 
   const skipBackward = useCallback(

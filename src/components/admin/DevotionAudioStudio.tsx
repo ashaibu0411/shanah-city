@@ -128,8 +128,12 @@ export function DevotionAudioStudio({ devotion, onApproved }: { devotion: Devoti
     if (response) { select(response.id); acknowledgeOutdated(false); }
   }
 
-  const status = busy === "Generating" ? "Generating" : selectedRecording?.status === "ready" && !selectedRecording.active
-    ? "Ready for review" : data?.recordings[0]?.status === "failed" ? "Failed" : data?.status ?? "Not generated";
+  const nextRecording = data?.recordings.find((record) => !record.active);
+  const candidate = selectedRecording ? (selectedRecording.active ? undefined : selectedRecording) : nextRecording;
+  const status = busy === "Generating" || candidate?.status === "generating" ? "Generating"
+    : candidate?.status === "ready" ? "Ready for review"
+    : candidate?.status === "failed" ? "Failed"
+    : data?.status ?? "Not generated";
 
   return (
     <section aria-label="Devotional Audio Studio" className="space-y-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-[var(--color-ink)] sm:p-5">

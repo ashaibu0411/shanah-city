@@ -1,19 +1,9 @@
 import type { Devotion } from "@/lib/types";
-import { richTextToPlain } from "@/lib/rich-text";
+import { devotionNarrationSections } from "@/lib/devotion-narration";
 
 export function buildDevotionListenScript(devotion: Devotion) {
-  const verse = richTextToPlain(devotion.verse);
-  const content = richTextToPlain(devotion.content);
-  const prayer = richTextToPlain(devotion.prayer);
-  return [
-    devotion.title,
-    `From ${devotion.reference}.`,
-    verse,
-    content,
-    "Prayer.",
-    prayer,
-  ]
-    .filter((part) => part.trim())
+  return devotionNarrationSections(devotion)
+    .map(({ label, text }) => /prayer|declaration|further stud/i.test(label) ? `${label}. ${text}` : text)
     .join(" ... ");
 }
 
