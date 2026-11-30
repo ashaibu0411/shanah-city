@@ -16,8 +16,9 @@ export async function deliverGuestSubmissionNotifications(guestId: string) {
     return null;
   }
 
-  const guestUrl = `${appBaseUrl()}/follow-up/guests?guest=${encodeURIComponent(guestId)}`;
-  const deepLinkPath = `/follow-up/guests?guest=${encodeURIComponent(guestId)}`;
+  const guestQuery = `/follow-up/guests?guest=${encodeURIComponent(guestId)}`;
+  const guestUrl = `${appBaseUrl()}${guestQuery}`;
+  const deepLinkPath = guestQuery;
   const submittedLabel = record.submittedAt.toLocaleString("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -94,9 +95,12 @@ export async function retryGuestSubmissionNotifications(
     };
   }
 
-  const force = options?.forceAdmin === true || options?.forceAck === true;
-  const guestUrl = `${appBaseUrl()}/follow-up/guests?guest=${encodeURIComponent(guestId)}`;
-  const deepLinkPath = `/follow-up/guests?guest=${encodeURIComponent(guestId)}`;
+  const forceChannels = new Set<string>();
+  if (options?.forceAdmin) forceChannels.add("admin_email");
+  if (options?.forceAck) forceChannels.add("submitter_ack");
+  const guestQuery = `/follow-up/guests?guest=${encodeURIComponent(guestId)}`;
+  const guestUrl = `${appBaseUrl()}${guestQuery}`;
+  const deepLinkPath = guestQuery;
   const submittedLabel = record.submittedAt.toLocaleString("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -132,7 +136,7 @@ export async function retryGuestSubmissionNotifications(
               })
           : undefined,
     },
-    { force },
+    { forceChannels },
   );
 
   await prisma.guestSubmission.update({

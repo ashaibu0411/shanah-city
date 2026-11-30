@@ -12,7 +12,7 @@ assert.match(api, /retry-notifications/);
 assert.match(notify, /sendGuestConnectAdminEmail/);
 assert.match(notify, /dispatchFormSubmissionNotifications/);
 assert.match(email, /sendGuestConnectAdminEmail/);
-assert.match(email, /replyTo: input\.email/);
+assert.doesNotMatch(email, /replyTo: input\.email/);
 assert.doesNotMatch(notify, /wantsPrayer/);
 
 console.log("guest connect notify guards OK");

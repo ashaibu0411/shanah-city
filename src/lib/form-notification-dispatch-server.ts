@@ -25,6 +25,22 @@ export type FormNotificationDispatchInput = {
   sendSubmitterAck?: () => Promise<ResendTrackedResult>;
 };
 
+function shouldForceChannel(
+  channel: string,
+  options?: FormNotificationDispatchOptions,
+) {
+  if (options?.force === true) return true;
+  if (!options?.forceChannels?.size) return false;
+  return options.forceChannels.has(channel);
+}
+
+export type FormNotificationDispatchOptions = {
+  /** Re-sends every channel (discouraged; prefer forceChannels). */
+  force?: boolean;
+  /** Re-send only these channels, e.g. admin_email after a fix. */
+  forceChannels?: Set<string>;
+};
+
 async function claimDelivery(input: {
   formType: string;
   submissionId: string;
@@ -33,9 +49,27 @@ async function claimDelivery(input: {
   force: boolean;
 }) {
   const idempotencyKey = `${input.formType}:${input.submissionId}:${input.channel}:${input.recipientKey}`;
+  const existing = await prisma.formNotificationDelivery.findUnique({
+    where: { idempotencyKey },
+  });
+
+  if (existing?.status === "sent" && !input.force) {
+    return { idempotencyKey, skip: true as const };
+  }
+  if (existing?.status === "pending" && !input.force) {
+    return { idempotencyKey, skip: true as const };
+  }
+
   if (input.force) {
     await prisma.formNotificationDelivery.deleteMany({ where: { idempotencyKey } });
+  } else if (existing && existing.status === "failed") {
+    await prisma.formNotificationDelivery.update({
+      where: { idempotencyKey },
+      data: { status: "pending", errorMessage: null },
+    });
+    return { idempotencyKey, skip: false as const };
   }
+
   try {
     await prisma.formNotificationDelivery.create({
       data: {
@@ -50,19 +84,23 @@ async function claimDelivery(input: {
     });
     return { idempotencyKey, skip: false as const };
   } catch {
-    const existing = await prisma.formNotificationDelivery.findUnique({
+    const raced = await prisma.formNotificationDelivery.findUnique({
       where: { idempotencyKey },
     });
-    if (existing?.status === "sent" && !input.force) {
+    if (!raced || (raced.status === "sent" && !input.force)) {
       return { idempotencyKey, skip: true as const };
     }
-    if (existing && (input.force || existing.status === "failed")) {
+    if (raced.status === "pending") {
+      return { idempotencyKey, skip: true as const };
+    }
+    if (input.force || raced.status === "failed") {
       await prisma.formNotificationDelivery.update({
         where: { idempotencyKey },
         data: { status: "pending", errorMessage: null },
       });
+      return { idempotencyKey, skip: false as const };
     }
-    return { idempotencyKey, skip: false as const };
+    return { idempotencyKey, skip: true as const };
   }
 }
 
@@ -85,10 +123,9 @@ function emailStatusFromResult(result: { sent: boolean; reason?: string }) {
 
 export async function dispatchFormSubmissionNotifications(
   input: FormNotificationDispatchInput,
-  options?: { force?: boolean },
+  options?: FormNotificationDispatchOptions,
 ) {
   const rule = await getFormNotificationRule(input.formType);
-  const force = options?.force === true;
   const recipientUserIds = await resolveFormNotificationRecipientUserIds(rule);
   const deepLink = input.deepLinkPath.startsWith("http")
     ? input.deepLinkPath
@@ -113,7 +150,7 @@ export async function dispatchFormSubmissionNotifications(
         submissionId: input.submissionId,
         channel: "admin_email",
         recipientKey: adminTo.toLowerCase(),
-        force,
+        force: shouldForceChannel("admin_email", options),
       });
       if (claim.skip) continue;
 
@@ -126,7 +163,7 @@ export async function dispatchFormSubmissionNotifications(
         claim.idempotencyKey,
         result.sent ? "sent" : "failed",
         result.sent ? result.id : null,
-        result.sent ? null : result.reason,
+        result.sent ? null : ("detail" in result ? result.detail : null) ?? result.reason,
       );
     }
   }
@@ -137,7 +174,7 @@ export async function dispatchFormSubmissionNotifications(
       submissionId: input.submissionId,
       channel: "submitter_ack",
       recipientKey: "submitter",
-      force,
+      force: shouldForceChannel("submitter_ack", options),
     });
     if (!claim.skip) {
       const ack = await input.sendSubmitterAck();
@@ -147,7 +184,7 @@ export async function dispatchFormSubmissionNotifications(
         claim.idempotencyKey,
         ack.sent ? "sent" : "failed",
         ack.sent ? ack.id : null,
-        ack.sent ? null : ack.reason,
+        ack.sent ? null : ("detail" in ack ? ack.detail : null) ?? ack.reason,
       );
     }
   }
@@ -155,7 +192,7 @@ export async function dispatchFormSubmissionNotifications(
   const pushPayload = {
     title: input.pushTitle,
     body: input.pushBody,
-    url: deepLink,
+    url: input.deepLinkPath.startsWith("http") ? input.deepLinkPath : input.deepLinkPath,
   };
 
   if (rule.inboxEnabled && recipientUserIds.length) {
@@ -166,7 +203,7 @@ export async function dispatchFormSubmissionNotifications(
           submissionId: input.submissionId,
           channel: "inbox",
           recipientKey: userId,
-          force,
+          force: shouldForceChannel("inbox", options),
         });
         if (claim.skip) return;
         try {
@@ -194,7 +231,7 @@ export async function dispatchFormSubmissionNotifications(
       submissionId: input.submissionId,
       channel: "device_push",
       recipientKey: "staff_batch",
-      force,
+      force: shouldForceChannel("device_push", options),
     });
     if (!claim.skip) {
       try {

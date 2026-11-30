@@ -377,7 +377,7 @@ export async function sendCommsRequestUpdateEmail(input: {
 
 export type ResendTrackedResult =
   | { sent: true; id: string | null }
-  | { sent: false; reason: "not_configured" | "send_failed" };
+  | { sent: false; reason: "not_configured" | "send_failed"; detail?: string };
 
 async function sendResendTrackedEmail(input: {
   to: string[];
@@ -407,16 +407,24 @@ async function sendResendTrackedEmail(input: {
     }),
   });
 
-  if (!response.ok) {
-    return { sent: false as const, reason: "send_failed" as const };
+  let id: string | null = null;
+  let errorDetail: string | undefined;
+
+  try {
+    const payload = (await response.json()) as { id?: string; message?: string };
+    if (response.ok) {
+      id = payload.id?.trim() || null;
+    } else {
+      errorDetail = (payload.message ?? JSON.stringify(payload)).slice(0, 480);
+    }
+  } catch {
+    if (!response.ok) {
+      errorDetail = `HTTP ${response.status}`;
+    }
   }
 
-  let id: string | null = null;
-  try {
-    const payload = (await response.json()) as { id?: string };
-    id = payload.id?.trim() || null;
-  } catch {
-    id = null;
+  if (!response.ok) {
+    return { sent: false as const, reason: "send_failed" as const, detail: errorDetail };
   }
 
   return { sent: true as const, id };
@@ -519,11 +527,10 @@ export async function sendGuestConnectAdminEmail(input: {
   return sendResendTrackedEmail({
     to: [input.adminTo],
     subject: `[Guest Connect] ${input.name}`,
-    replyTo: input.email,
     html: `
       <p>A new guest connect form was submitted on the public website.</p>
       <p><strong>Name:</strong> ${escapeHtml(input.name)}</p>
-      <p><strong>Email:</strong> ${escapeHtml(input.email)}</p>
+      <p><strong>Email:</strong> <a href="mailto:${escapeHtml(input.email)}">${escapeHtml(input.email)}</a></p>
       ${phoneLine}
       ${visitLine}
       <p><strong>Visit type:</strong> ${input.isFirstVisit ? "First visit" : "Returning guest"}</p>

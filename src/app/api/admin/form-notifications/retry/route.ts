@@ -79,7 +79,11 @@ export async function POST(request: Request) {
             subject: inquiry.subject,
           }),
       },
-      { force },
+      force
+        ? {
+            force: true,
+          }
+        : undefined,
     );
     await prisma.websiteInquiry.update({
       where: { id: inquiry.id },

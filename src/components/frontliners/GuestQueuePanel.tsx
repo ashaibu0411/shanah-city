@@ -71,10 +71,16 @@ export function GuestQueuePanel({
 
   async function retryNotifications(id: string) {
     if (!canRetryNotifications) return;
+    const guest = guests.find((entry) => entry.id === id);
     const response = await fetch("/api/guests", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, action: "retry-notifications", forceAdmin: true, forceAck: true }),
+      body: JSON.stringify({
+        id,
+        action: "retry-notifications",
+        forceAdmin: guest?.adminEmailStatus !== "sent",
+        forceAck: guest?.ackEmailStatus !== "sent",
+      }),
     });
     const data = await response.json();
     if (response.ok) {
