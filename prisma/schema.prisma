@@ -1214,6 +1214,10 @@ model GuestSubmission {
   reviewedAt     DateTime?
   reviewedBy     String?
   reviewedByName String?
+  adminEmailId      String?
+  adminEmailStatus  String?
+  ackEmailId        String?
+  ackEmailStatus    String?
 
   @@index([status])
   @@index([submittedAt])
@@ -2894,4 +2898,35 @@ model ChatMessageHidden {
   messageId   String
 
   @@id([userId, channelType, channelId, messageId])
+}
+
+model WebsiteInquiry {
+  id              String    @id
+  fullName        String
+  organization    String?
+  email           String
+  phone           String?
+  subject         String
+  category        String
+  message         String    @db.Text
+  status          String    @default("new")
+  submittedAt     DateTime  @default(now())
+  readAt          DateTime?
+  resolvedAt      DateTime?
+  adminNotes      String?   @db.Text
+  repliedAt       DateTime?
+  repliedById     String?
+  repliedByName   String?
+  adminEmailId    String?
+  adminEmailStatus String?
+  ackEmailId      String?
+  ackEmailStatus  String?
+  replyEmailId    String?
+  replyEmailStatus String?
+  sourceIp        String?
+  userAgent       String?   @db.Text
+
+  @@index([status, submittedAt])
+  @@index([submittedAt])
+  @@index([email])
 }

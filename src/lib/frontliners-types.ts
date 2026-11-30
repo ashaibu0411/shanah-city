@@ -29,6 +29,8 @@ export type GuestSubmission = {
   reviewedAt?: string | null;
   reviewedBy?: string | null;
   reviewedByName?: string | null;
+  adminEmailStatus?: string | null;
+  ackEmailStatus?: string | null;
 };
 
 export type UsherAssignment = {
