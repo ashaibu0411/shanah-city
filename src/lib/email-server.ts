@@ -374,3 +374,179 @@ export async function sendCommsRequestUpdateEmail(input: {
 
   return { sent: true as const };
 }
+
+export type ResendTrackedResult =
+  | { sent: true; id: string | null }
+  | { sent: false; reason: "not_configured" | "send_failed" };
+
+async function sendResendTrackedEmail(input: {
+  to: string[];
+  subject: string;
+  html: string;
+  replyTo?: string;
+}) {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from = resendFromAddress();
+
+  if (!apiKey || !from) {
+    return { sent: false as const, reason: "not_configured" as const };
+  }
+
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from,
+      to: input.to,
+      subject: input.subject,
+      html: input.html,
+      ...(input.replyTo ? { reply_to: input.replyTo } : {}),
+    }),
+  });
+
+  if (!response.ok) {
+    return { sent: false as const, reason: "send_failed" as const };
+  }
+
+  let id: string | null = null;
+  try {
+    const payload = (await response.json()) as { id?: string };
+    id = payload.id?.trim() || null;
+  } catch {
+    id = null;
+  }
+
+  return { sent: true as const, id };
+}
+
+export async function sendWebsiteInquiryAdminEmail(input: {
+  adminTo: string;
+  inquiryId: string;
+  fullName: string;
+  organization?: string;
+  email: string;
+  phone?: string;
+  subject: string;
+  categoryLabel: string;
+  message: string;
+  adminUrl: string;
+}): Promise<ResendTrackedResult> {
+  const orgLine = input.organization
+    ? `<p><strong>Organization:</strong> ${escapeHtml(input.organization)}</p>`
+    : "";
+  const phoneLine = input.phone
+    ? `<p><strong>Phone:</strong> ${escapeHtml(input.phone)}</p>`
+    : "";
+
+  return sendResendTrackedEmail({
+    to: [input.adminTo],
+    subject: `[Website] ${input.subject}`,
+    replyTo: input.email,
+    html: `
+      <p>A new inquiry arrived through shanahcity.org/contact.</p>
+      <p><strong>Name:</strong> ${escapeHtml(input.fullName)}</p>
+      ${orgLine}
+      <p><strong>Email:</strong> ${escapeHtml(input.email)}</p>
+      ${phoneLine}
+      <p><strong>Category:</strong> ${escapeHtml(input.categoryLabel)}</p>
+      <p><strong>Subject:</strong> ${escapeHtml(input.subject)}</p>
+      <p><strong>Message</strong></p>
+      <p style="white-space:pre-wrap">${escapeHtml(input.message)}</p>
+      <p><a href="${escapeHtml(input.adminUrl)}">Open in Website Inquiries</a></p>
+      <p style="color:#666;font-size:12px">Reference: ${escapeHtml(input.inquiryId)}</p>
+    `,
+  });
+}
+
+export async function sendWebsiteInquiryAcknowledgmentEmail(input: {
+  to: string;
+  name: string;
+  subject: string;
+}): Promise<ResendTrackedResult> {
+  return sendResendTrackedEmail({
+    to: [input.to],
+    subject: "We received your message — Shanah City Church",
+    html: `
+      <p>Hi ${escapeHtml(input.name)},</p>
+      <p>Thank you for contacting Shanah City Church. We received your message regarding <strong>${escapeHtml(input.subject)}</strong>.</p>
+      <p>Someone from our church team will review it and respond as soon as possible.</p>
+      <p>Blessings,<br/>Shanah City Church</p>
+    `,
+  });
+}
+
+export async function sendWebsiteInquiryReplyEmail(input: {
+  to: string;
+  name: string;
+  subject: string;
+  body: string;
+}): Promise<ResendTrackedResult> {
+  return sendResendTrackedEmail({
+    to: [input.to],
+    subject: `Re: ${input.subject}`,
+    html: `
+      <p>Hi ${escapeHtml(input.name)},</p>
+      <p style="white-space:pre-wrap">${escapeHtml(input.body)}</p>
+      <p>Blessings,<br/>Shanah City Church</p>
+    `,
+  });
+}
+
+export async function sendGuestConnectAdminEmail(input: {
+  adminTo: string;
+  guestId: string;
+  name: string;
+  email: string;
+  phone?: string;
+  visitDate?: string;
+  serviceTimeLabel?: string;
+  isFirstVisit: boolean;
+  submittedAtLabel: string;
+  guestUrl: string;
+}): Promise<ResendTrackedResult> {
+  const phoneLine = input.phone
+    ? `<p><strong>Phone:</strong> ${escapeHtml(input.phone)}</p>`
+    : "";
+  const visitLine = input.visitDate
+    ? `<p><strong>Planned visit:</strong> ${escapeHtml(input.visitDate)}${input.serviceTimeLabel ? ` · ${escapeHtml(input.serviceTimeLabel)}` : ""}</p>`
+    : input.serviceTimeLabel
+      ? `<p><strong>Service time:</strong> ${escapeHtml(input.serviceTimeLabel)}</p>`
+      : "";
+
+  return sendResendTrackedEmail({
+    to: [input.adminTo],
+    subject: `[Guest Connect] ${input.name}`,
+    replyTo: input.email,
+    html: `
+      <p>A new guest connect form was submitted on the public website.</p>
+      <p><strong>Name:</strong> ${escapeHtml(input.name)}</p>
+      <p><strong>Email:</strong> ${escapeHtml(input.email)}</p>
+      ${phoneLine}
+      ${visitLine}
+      <p><strong>Visit type:</strong> ${input.isFirstVisit ? "First visit" : "Returning guest"}</p>
+      <p><strong>Submitted:</strong> ${escapeHtml(input.submittedAtLabel)}</p>
+      <p>Open the full record (notes and pastoral flags stay in the secure dashboard):</p>
+      <p><a href="${escapeHtml(input.guestUrl)}">View in Follow-Up guest queue</a></p>
+      <p style="color:#666;font-size:12px">Reference: ${escapeHtml(input.guestId)}</p>
+    `,
+  });
+}
+
+export async function sendGuestConnectAcknowledgmentEmail(input: {
+  to: string;
+  name: string;
+}): Promise<ResendTrackedResult> {
+  return sendResendTrackedEmail({
+    to: [input.to],
+    subject: "Thanks for connecting with Shanah City Church",
+    html: `
+      <p>Hi ${escapeHtml(input.name)},</p>
+      <p>Thank you for sharing your contact details with Shanah City Church. Our welcome and follow-up team received your submission.</p>
+      <p>We look forward to meeting you and will be in touch soon.</p>
+      <p>Blessings,<br/>Shanah City Church</p>
+    `,
+  });
+}

@@ -42,6 +42,8 @@ export function GuestQueuePanel({
   const isFollowUp = variant === "follow-up";
   const canManage = isFollowUp ? permissions.canAccessFollowUp : permissions.canManageGuestSubmissions;
   const canChangeStatus = permissions.canManageGuestSubmissions;
+  const canRetryNotifications =
+    permissions.canManageAdmin || permissions.canManageFollowUp || permissions.canManageGuestSubmissions;
 
   async function loadGuests() {
     setLoading(true);
@@ -58,6 +60,36 @@ export function GuestQueuePanel({
       loadGuests();
     }
   }, [canManage]);
+
+  useEffect(() => {
+    const guestId = new URLSearchParams(window.location.search).get("guest")?.trim();
+    if (guestId) {
+      setExpandedGuestId(guestId);
+      setFilter("all");
+    }
+  }, []);
+
+  async function retryNotifications(id: string) {
+    if (!canRetryNotifications) return;
+    const response = await fetch("/api/guests", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, action: "retry-notifications", forceAdmin: true, forceAck: true }),
+    });
+    const data = await response.json();
+    if (response.ok) {
+      if (data.guest) {
+        setGuests((current) => current.map((guest) => (guest.id === id ? data.guest : guest)));
+      }
+      setMessage(
+        data.delivery?.adminEmailStatus === "sent" || data.delivery?.ackEmailStatus === "sent"
+          ? "Notification emails retried."
+          : "Retry completed. Check delivery status — Resend may still be misconfigured.",
+      );
+    } else {
+      setMessage(data.error ?? "Could not retry notifications.");
+    }
+  }
 
   async function updateStatus(id: string, status: GuestSubmissionStatus) {
     if (!canChangeStatus) return;
@@ -202,6 +234,25 @@ export function GuestQueuePanel({
                 </div>
                 {guest.notes && (!isFollowUp || permissions.canManageFollowUp) && <p className="whitespace-pre-wrap rounded-lg bg-sand-100 p-3 text-sm text-night-700">{guest.notes}</p>}
                 <p className="text-xs text-night-600">Submitted {new Date(guest.submittedAt).toLocaleString()}</p>
+                {(guest.adminEmailStatus || guest.ackEmailStatus) && (
+                  <p className="text-xs text-night-500">
+                    Admin email: {guest.adminEmailStatus ?? "—"} · Guest acknowledgment: {guest.ackEmailStatus ?? "—"}
+                  </p>
+                )}
+                {canRetryNotifications &&
+                (guest.adminEmailStatus === "send_failed" ||
+                  guest.adminEmailStatus === "not_configured" ||
+                  guest.ackEmailStatus === "send_failed" ||
+                  guest.ackEmailStatus === "not_configured" ||
+                  !guest.adminEmailStatus) ? (
+                  <button
+                    type="button"
+                    onClick={() => void retryNotifications(guest.id)}
+                    className="rounded-xl border border-night-900/15 px-3 py-2 text-xs font-semibold text-night-800"
+                  >
+                    Retry failed notification emails
+                  </button>
+                ) : null}
                 {isFollowUp && <GuestCareProfile guestId={guest.id} isLeader={permissions.canManageFollowUp} />}
                 {isFollowUp && <GuestReturnVisit guestId={guest.id} />}
                 {isFollowUp && <GuestContactHistory guestId={guest.id} onConnected={() => void loadGuests()} />}

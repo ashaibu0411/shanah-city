@@ -15,6 +15,8 @@ function mapGuest(record: {
   reviewedAt: Date | null;
   reviewedBy: string | null;
   reviewedByName: string | null;
+  adminEmailStatus?: string | null;
+  ackEmailStatus?: string | null;
 }): GuestSubmission {
   return {
     id: record.id,
@@ -30,6 +32,8 @@ function mapGuest(record: {
     reviewedAt: record.reviewedAt?.toISOString(),
     reviewedBy: record.reviewedBy,
     reviewedByName: record.reviewedByName,
+    adminEmailStatus: record.adminEmailStatus ?? null,
+    ackEmailStatus: record.ackEmailStatus ?? null,
   };
 }
 
