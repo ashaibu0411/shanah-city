@@ -22,3 +22,7 @@ export function formatSermonDate(publishedAt: string) {
     year: "numeric",
   });
 }
+
+export function formatSermonTitle(title: string) {
+  return title.replace(/🔴\uFE0F?/gu, "").replace(/\s{2,}/g, " ").trim() || title;
+}

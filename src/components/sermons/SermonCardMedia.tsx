@@ -8,13 +8,15 @@ export function SermonCardMedia({
   title,
   thumbnail,
   compact,
+  mediaLayout,
 }: {
   video: SermonVideo;
   title: string;
   thumbnail: string;
   compact?: boolean;
+  mediaLayout?: boolean;
 }) {
   return (
-    <SermonMediaPanel video={video} title={title} thumbnail={thumbnail} compact={compact} className="min-h-[220px] md:min-h-[280px]" />
+    <SermonMediaPanel video={video} title={title} thumbnail={thumbnail} compact={compact} mediaLayout={mediaLayout} className="min-h-[220px] md:min-h-[280px]" />
   );
 }

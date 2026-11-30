@@ -111,7 +111,7 @@ export function formatLiveStreamCountdown(parts: LiveStreamCountdownParts) {
   return `${parts.minutes}m ${String(parts.seconds).padStart(2, "0")}s`;
 }
 
-export function formatLiveStreamStartLabel(startsAt: string) {
+export function formatLiveStreamStartLabel(startsAt: string, timeZone?: string) {
   const date = new Date(startsAt);
   if (Number.isNaN(date.getTime())) return null;
   return date.toLocaleString(undefined, {
@@ -120,6 +120,7 @@ export function formatLiveStreamStartLabel(startsAt: string) {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    ...(timeZone ? { timeZone, timeZoneName: "short" } : {}),
   });
 }
 

@@ -166,7 +166,7 @@
 }
 
 .media-short-player {
-  width: min(100%, 17rem, 34svh);
+  width: min(100%, 19rem, 38svh);
   aspect-ratio: 9 / 16;
   overflow: hidden;
   border-radius: 0.75rem;
@@ -330,39 +330,48 @@ html body[data-shell="mobile"]:has(.media-v3) header.mobile-app-header {
   box-shadow: none !important;
 }
 
-html body[data-shell="mobile"]:has(.media-v3:is(.sc-v4-media, .sc-v4-sermons)) nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock {
-  background: var(--color-bg) !important;
-  border-color: var(--color-border) !important;
-  box-shadow: none !important;
-  inset: auto 0 0 !important;
-  width: 100% !important;
-  max-width: none !important;
-  height: calc(3.625rem + env(safe-area-inset-bottom)) !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  padding: 0.18rem max(0.5rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(0.5rem, env(safe-area-inset-left)) !important;
-  border-radius: 0 !important;
-  border-width: 1px 0 0 !important;
+
+.media-countdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem;
+  font-size: 0.875rem;
 }
 
-html body[data-shell="mobile"]:has(.media-v3:is(.sc-v4-media, .sc-v4-sermons)) nav.app-mobile-bottom-nav--dock::after {
-  display: none;
+.media-countdown strong {
+  color: var(--color-ink);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  line-height: 1.1;
 }
 
-html body[data-shell="mobile"]:has(.media-v3:is(.sc-v4-media, .sc-v4-sermons)) nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock .mobile-nav-link {
-  height: 3.125rem !important;
-  max-height: none !important;
-  border-radius: 0.5rem !important;
-  gap: 0.18rem !important;
+.media-v3 .sermon-preview {
+  grid-template-areas: "art" "actions";
 }
 
-html body[data-shell="mobile"]:has(.media-v3:is(.sc-v4-media, .sc-v4-sermons)) nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active {
-  background: var(--color-bg-soft) !important;
+.media-v3 .sermon-preview-image,
+.media-v3 .sermon-inline-trigger {
+  grid-area: art;
 }
 
-html body[data-shell="mobile"]:has(.media-v3:is(.sc-v4-media, .sc-v4-sermons))
-  nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock
-  :is(.mobile-nav-link.is-active, .mobile-nav-link:not(.is-active))
-  :is(svg, .mobile-nav-label, .mobile-nav-icon-shell) {
-  color: var(--color-ink) !important;
+.sermon-inline-trigger {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  border-radius: 0.65rem;
+}
+
+.media-v3 .sermon-controls {
+  grid-area: actions;
+}
+
+.media-v3 .media-muted {
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.media-v3 .media-v3-social {
+  width: 44px;
 }

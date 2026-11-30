@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Image from "next/image";
 import { SermonMediaPanel } from "@/components/sermons/SermonMediaPanel";
-import { formatSermonDate, type SermonVideo } from "@/lib/youtube-sermons-shared";
+import { formatSermonDate, formatSermonTitle, type SermonVideo } from "@/lib/youtube-sermons-shared";
 
 export function SermonGridCard({ video }: { video: SermonVideo }) {
+  const title = formatSermonTitle(video.title);
   const [expanded, setExpanded] = useState(false);
   return (
     <article className="sermon-v5-row">
@@ -13,7 +14,7 @@ export function SermonGridCard({ video }: { video: SermonVideo }) {
         type="button"
         onClick={() => setExpanded((value) => !value)}
         aria-expanded={expanded}
-        aria-label={`${expanded ? "Close" : "Open"} ${video.title}`}
+        aria-label={`${expanded ? "Close" : "Open"} ${title}`}
         className="media-sermon-trigger"
       >
         {!expanded ? (
@@ -22,15 +23,16 @@ export function SermonGridCard({ video }: { video: SermonVideo }) {
             <span className="media-play-mark" aria-hidden="true">▶</span>
           </span>
         ) : null}
-        <span className="media-sermon-title">{video.title}</span>
+        <span className="media-sermon-title">{title}</span>
         <span className="media-muted">{formatSermonDate(video.publishedAt)}</span>
       </button>
       {expanded && <>
       <SermonMediaPanel
         video={video}
-        title={video.title}
+        title={title}
         thumbnail={video.thumbnailUrl}
         compact
+        mediaLayout
         className="media-sermon-player"
       />
       <div className="pt-1">

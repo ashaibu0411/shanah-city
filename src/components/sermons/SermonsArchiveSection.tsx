@@ -31,8 +31,9 @@ export function SermonsArchiveSection({ initialVideos }: SermonsArchiveSectionPr
       .catch(() => undefined);
   }, [initialVideos.length]);
 
-  const latest = pickLatestEligibleSermon(videos);
-  const moreVideos = latest ? videos.filter((v) => v.id !== latest.id) : videos;
+  const uniqueVideos = [...new Map(videos.map((video) => [video.id, video])).values()];
+  const latest = pickLatestEligibleSermon(uniqueVideos);
+  const moreVideos = uniqueVideos.filter((video) => video.id !== latest?.id);
 
   return (
     <>

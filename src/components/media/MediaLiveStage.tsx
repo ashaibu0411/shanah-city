@@ -54,7 +54,7 @@ export function MediaLiveStage({
         : liveStream.title
       : active.label;
   const stageSubtitle = showStageCountdown
-    ? formatLiveStreamStartLabel(schedule!.startsAt)
+    ? formatLiveStreamStartLabel(schedule!.startsAt, "America/Denver")
     : showAsLive
       ? scheduledLive
         ? liveStreamPlatformLabel(schedule?.platform)
