@@ -12,5 +12,5 @@ export const metadata: Metadata = {
 };
 
 export default function AboutWebsite() {
-  return <AboutPageView />;
+  return <div className="church-about"><AboutPageView website /></div>;
 }

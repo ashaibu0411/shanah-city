@@ -1,157 +1,138 @@
+import Image from "next/image";
 import type { Metadata } from "next";
 import { site } from "@/lib/site";
 import { getEvents } from "@/lib/event-server";
 import { pickUpcomingHomeEventRows, formatHomeEventMeta } from "@/lib/home-upcoming-events";
+import { listUrgentAlertsForHomeCarousel } from "@/lib/urgent-alert-server";
 
 export const metadata: Metadata = {
   title: "Shanah City Church | Welcome Home",
-  description: "Visit Shanah City Church in Aurora, Colorado. Experience worship, God's Word, community, and a place to belong. Sundays at 10 AM.",
+  description: "Visit Shanah City Church in Aurora, Colorado. Join us for Sunday worship at 10 AM.",
+  metadataBase: new URL(site.website),
   alternates: { canonical: "https://shanahcity.org" },
-  openGraph: {
-    title: "Shanah City Church | Welcome Home",
-    description: "Changing Lives to Higher Levels in God. Join us in Aurora, Colorado.",
-    url: "https://shanahcity.org",
-    siteName: "Shanah City Church",
-    images: [{ url: "/home/home-gallery-01.jpg", width: 1200, height: 630 }],
-  },
+  openGraph: { images: [{ url: "/home/home-gallery-36.jpg" }] },
 };
-
-const ministries = [
-  { number: "01", title: "Shanah Worship", caption: "A community of worshippers making room for God's presence.", href: "/worship" },
-  { number: "02", title: "Shanah Kids & Teens", caption: "A welcoming place for the next generation to grow in faith.", href: "/kids-ministry" },
-  { number: "03", title: "Men & Women", caption: "Meaningful relationships, discipleship, and spiritual growth.", href: "/groups" },
-  { number: "04", title: "Young Adults", caption: "Building authentic friendships and a faith that lasts.", href: "/groups" },
-];
 
 export const dynamic = "force-dynamic";
 
+const eventPhotos = ["/home/home-gallery-20.jpg", "/home/home-gallery-30.jpg", "/home/home-gallery-13.jpg"];
+
+const resources = [
+  { title: "Ministries", href: "/ministries", description: "Meet the people who make Shanah City home." },
+  { title: "Give", href: "/giving", description: "Support the work of ministry in Aurora and beyond." },
+  { title: "Download the app", href: "/app", description: "Take sermons, devotionals and the church calendar with you." },
+  { title: "Daily devotionals", href: "/devotions", description: "Spend time in the Word throughout the week." },
+  { title: "Contact us", href: "/contact", description: "Talk with our team about your next step." },
+];
+
 export default async function ChurchSitePage() {
-  const upcomingEvents = pickUpcomingHomeEventRows(await getEvents({ groupId: null }), 3);
-  return (
-          <main>
-        <section className="relative isolate min-h-[610px] overflow-hidden bg-[#103456] text-white lg:min-h-[690px]">
-          <div className="absolute inset-0 bg-[url('/home/home-gallery-36.jpg')] bg-cover bg-[position:50%_30%] sm:bg-[position:50%_32%]" role="img" aria-label="Shanah City church welcome" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#051c32]/95 via-[#07233a]/75 to-[#092d46]/15" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#051a2b]/60 via-transparent to-transparent" />
-          <div className="relative mx-auto flex min-h-[610px] max-w-[1320px] items-center px-6 py-20 sm:px-10 lg:min-h-[690px] lg:px-16">
-            <div className="max-w-[760px]">
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-4 py-2 text-[11px] font-extrabold uppercase tracking-[0.22em] text-[#ffe3ad] backdrop-blur-sm"><span className="h-2 w-2 rounded-full bg-[#f9ca75]" /> Welcome to Shanah City Church</span>
-              <h1 className="mt-7 font-display text-[clamp(3.5rem,8vw,7.4rem)] font-bold leading-[0.96] tracking-[-0.055em]">There's room<br/>for <span className="italic text-[#f8d49a]">you</span> here.</h1>
-              <p className="mt-7 max-w-xl text-base leading-8 text-white/90 sm:text-lg">Encounter God. Find your people. Discover the life you were created for. We would love to welcome you this Sunday.</p>
-              <div className="mt-9 flex flex-wrap items-center gap-3">
-                <a href="/visit" className="inline-flex items-center justify-center rounded-full bg-[#f9d49a] px-7 py-4 text-sm font-extrabold text-[#082a43] transition hover:bg-white">Plan Your First Visit <span className="ml-3" aria-hidden="true">↗</span></a>
-                <a href="/messages" className="inline-flex items-center justify-center rounded-full border border-white/50 bg-white/10 px-7 py-4 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/20">Watch a Service <span className="ml-3" aria-hidden="true">▶</span></a>
+  const [events, alerts] = await Promise.all([
+    getEvents({ groupId: null }),
+    listUrgentAlertsForHomeCarousel(),
+  ]);
+  const upcoming = pickUpcomingHomeEventRows(events, 3);
+
+  return <main>
+    {alerts.length > 0 && <aside className="church-announcement" aria-label="Church announcements">
+      {alerts.map(alert => <p key={alert.id}>
+        <a href={`/alerts/${encodeURIComponent(alert.id)}`}>{alert.title}</a>
+      </p>)}
+    </aside>}
+    <section className="church-photo-panel church-home-hero">
+      <Image src="/home/home-gallery-36.jpg" alt="" fill priority sizes="100vw" style={{ objectPosition: "center 32%" }} />
+      <div className="church-photo-copy">
+        <p>Welcome to Shanah City Church</p>
+        <h1>Changing lives<br />to higher levels in God.</h1>
+        <div className="church-actions">
+          <a className="church-button" href="/visit">Plan Your Visit</a>
+          <a className="church-button" href="/watch">Watch Live</a>
+          <a className="church-button" href="/ministries">Get Connected</a>
+          <a className="church-button" href="/events">See What’s On</a>
+        </div>
+      </div>
+    </section>
+
+    <section className="church-section church-location">
+      <div className="church-width church-split">
+        <div className="church-split-photo">
+          <Image src="/home/home-gallery-08.jpg" alt="The Shanah City church community gathered together" fill sizes="(max-width: 767px) 100vw, 50vw" />
+        </div>
+        <div>
+          <p>Worship with us in Aurora</p>
+          <h2>Times &amp; location</h2>
+          {site.serviceTimes.map(service => <p key={service.day}><strong>{service.day}</strong> at {service.time}</p>)}
+          <p>{site.address}</p>
+          <div className="church-actions">
+            <a className="church-button" href="/visit">Plan Your Visit</a>
+            <a className="church-button church-button-outline" href={site.mapsUrl}>Get Directions</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section className="church-section church-events">
+      <div className="church-width">
+        <div className="church-section-lead"><h2>Upcoming events</h2><a className="church-button" href="/events">All Events</a></div>
+        {upcoming.length ? <div className="church-event-grid">
+          {upcoming.map(({ event, occurrenceDate }, index) => {
+            const artwork = event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl;
+            return <article className="church-event-card" key={event.id}>
+              <div className="church-card-photo">
+                {artwork ? <>
+                {/* Calendar artwork can use dynamically configured storage hosts. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={artwork} alt="" loading="lazy" decoding="async" />
+                </> : <Image src={eventPhotos[index]} alt="" fill sizes="(max-width: 767px) 100vw, (max-width: 1024px) 50vw, 34vw" />}
               </div>
-              <div className="mt-11 flex flex-wrap gap-x-8 gap-y-3 border-t border-white/25 pt-5 text-xs font-semibold tracking-wide text-white/80">
-                <span>Sunday Worship · 10:00 AM</span>
-                <span>380 S Potomac St · Aurora, CO</span>
+              <div className="church-event-card-copy">
+                <p>{formatHomeEventMeta(event, occurrenceDate).meta}</p>
+                <h3><a href="/events">{event.title}</a></h3>
+                {event.location && <p>{event.location}</p>}
               </div>
-            </div>
-          </div>
-        </section>
+            </article>;
+          })}
+        </div> : <p>Join us this Sunday at 10 AM. Check the church calendar for special gatherings.</p>}
+      </div>
+    </section>
 
-        <section id="about" className="scroll-mt-20 bg-white px-6 py-20 sm:px-10 lg:py-28">
-          <div className="mx-auto grid max-w-[1210px] items-center gap-12 lg:grid-cols-[0.92fr_1.08fr] lg:gap-20">
-            <div>
-              <p className="text-xs font-extrabold uppercase tracking-[0.24em] text-[#0074aa]">More than a Sunday service</p>
-              <h2 className="mt-5 font-display text-[clamp(2.6rem,5vw,4.9rem)] font-semibold leading-[1.08] tracking-[-0.045em]">A church where<br/><span className="italic text-[#1377a6]">lives change.</span></h2>
-              <div className="my-7 h-[3px] w-16 rounded-full bg-[#e4ad58]" />
-              <p className="max-w-xl text-[16px] leading-8 text-slate-600">Shanah City is a diverse, family-oriented, non-denominational charismatic church in Colorado. We are a community where people can meet Jesus, grow in God's Word, and experience life-giving relationships.</p>
-              <p className="mt-5 max-w-xl text-[16px] leading-8 text-slate-600">Our vision is simple and enduring: <strong className="text-[#0b365c]">Changing lives to higher levels in God.</strong></p>
-              <a href="/about" className="mt-8 inline-flex items-center gap-2 border-b-2 border-[#0a6398] pb-2 text-sm font-extrabold text-[#0b527f]">Discover our story <span aria-hidden="true">↗</span></a>
-            </div>
-            <div className="relative">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/home/home-gallery-08.jpg" alt="Shanah City church gathering" className="aspect-[5/4] w-full rounded-[28px] object-cover shadow-[0_24px_60px_rgba(4,30,54,.13)]" />
-              <div className="absolute -bottom-7 left-4 max-w-[290px] rounded-2xl bg-[#07385d] px-6 py-5 text-white shadow-xl sm:-left-6"><span className="text-[11px] font-bold uppercase tracking-widest text-[#fad99c]">Our foundation</span><p className="mt-2 font-display text-lg font-semibold leading-snug">“Changed into His image.”</p><span className="mt-2 block text-xs text-blue-100">2 Corinthians 3:18</span></div>
-            </div>
-          </div>
-        </section>
+    <section className="church-section">
+      <div className="church-width church-split">
+        <div>
+          <h2>Our church, our story</h2>
+          <p>{site.description}</p>
+          <div className="church-actions"><a className="church-button" href="/about">About Shanah City</a></div>
+        </div>
+        <div className="church-split-photo">
+          <Image src="/home/home-gallery-01.jpg" alt="Shanah City church family" fill sizes="(max-width: 767px) 100vw, 50vw" />
+        </div>
+      </div>
+    </section>
 
-        <section id="visit" className="scroll-mt-16 bg-[#edf5f9] px-6 py-20 sm:px-10 lg:py-24">
-          <div className="mx-auto max-w-[1210px]">
-            <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
-              <div><p className="text-xs font-extrabold uppercase tracking-[0.23em] text-[#0074aa]">Your first Sunday</p><h2 className="mt-3 font-display text-[clamp(2.5rem,5vw,4.5rem)] font-semibold tracking-[-0.05em]">Come as you are.</h2></div>
-              <p className="max-w-md text-base leading-7 text-slate-600">Whether you've been in church for years or this is your first time, you belong in the room.</p>
-            </div>
-            <div className="mt-10 grid gap-4 lg:grid-cols-3">
-              <div className="rounded-3xl bg-white p-8 shadow-sm"><span className="text-3xl">✦</span><h3 className="mt-6 text-xl font-extrabold">Sunday Worship</h3><p className="mt-3 text-sm leading-7 text-slate-600">Join us Sundays at <strong>10:00 AM</strong> for worship, prayer, and a message grounded in God's Word.</p></div>
-              <div className="rounded-3xl bg-white p-8 shadow-sm"><span className="text-3xl">♡</span><h3 className="mt-6 text-xl font-extrabold">A Warm Welcome</h3><p className="mt-3 text-sm leading-7 text-slate-600">Expect friendly faces, a culturally diverse congregation, and a welcoming place for families.</p></div>
-              <div className="rounded-3xl bg-white p-8 shadow-sm"><span className="text-3xl">⌁</span><h3 className="mt-6 text-xl font-extrabold">Find Us in Aurora</h3><p className="mt-3 text-sm leading-7 text-slate-600">380 S Potomac Street, Unit 120<br/>Aurora, Colorado 80012.</p><a href={site.mapsUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex text-sm font-bold text-[#076c9f] underline underline-offset-4">Get directions ↗</a></div>
-            </div>
-            <div className="mt-10 flex flex-wrap items-center justify-between gap-5 rounded-[26px] bg-[#07365a] px-7 py-7 text-white sm:px-10">
-              <div><h3 className="font-display text-2xl font-semibold">We can't wait to meet you.</h3><p className="mt-1 text-sm text-blue-100">Questions about your visit? We're happy to help.</p></div>
-              <a href={"mailto:" + site.email + "?subject=Planning%20a%20visit%20to%20Shanah%20City"} className="rounded-full bg-white px-6 py-3.5 text-sm font-extrabold text-[#07365a]">Connect with Us ↗</a>
-            </div>
+    <section className="church-section church-soft church-media">
+      <div className="church-width church-split">
+        <div className="church-split-photo">
+          <Image src="/home/home-gallery-12.jpg" alt="Worship at Shanah City Church" fill sizes="(max-width: 767px) 100vw, 50vw" />
+        </div>
+        <div>
+          <h2>Sermons &amp; worship</h2>
+          <p>Join a livestream or revisit messages from Shanah City throughout the week.</p>
+          <div className="church-actions">
+            <a className="church-button" href="/messages">Browse Sermons</a>
+            <a className="church-button church-button-outline" href="/watch">Watch Live</a>
           </div>
-        </section>
+        </div>
+      </div>
+    </section>
 
-        <section id="ministries" className="scroll-mt-16 bg-white px-6 py-20 sm:px-10 lg:py-28">
-          <div className="mx-auto max-w-[1210px]">
-            <p className="text-xs font-extrabold uppercase tracking-[0.23em] text-[#0074aa]">Life happens together</p>
-            <div className="mt-3 flex flex-wrap items-end justify-between gap-4"><h2 className="font-display text-[clamp(2.6rem,5vw,4.6rem)] font-semibold leading-tight tracking-[-0.045em]">Find your community.</h2><a href="/ministries" className="border-b-2 border-[#0a6398] pb-1 text-sm font-extrabold text-[#0b527f]">Explore groups ↗</a></div>
-            <div className="mt-10 grid overflow-hidden rounded-[26px] border border-slate-200 md:grid-cols-2">
-              {ministries.map((item, i) => <a key={item.number} href="/ministries" className={`group flex min-h-[205px] gap-5 border-slate-200 p-7 transition hover:bg-[#f4f9fc] sm:p-9 ${i % 2 === 0 ? "md:border-r" : ""} ${i < 2 ? "border-b" : ""} ${i === 2 ? "max-md:border-b" : ""}`}>
-                <span className="pt-1 text-xs font-extrabold tracking-widest text-[#0b83bd]">{item.number}</span>
-                <div><h3 className="font-display text-2xl font-bold text-[#17304c]">{item.title} <span className="ml-2 inline-block text-sm text-[#0b83bd] transition group-hover:translate-x-1">↗</span></h3><p className="mt-3 max-w-xs text-sm leading-7 text-slate-600">{item.caption}</p></div>
-              </a>)}
-            </div>
-          </div>
-        </section>
-
-        <section id="events" className="bg-[#eef5f8] px-6 py-20 sm:px-10 lg:py-24">
-          <div className="mx-auto max-w-[1210px]">
-            <div className="flex flex-wrap items-end justify-between gap-5">
-              <div><p className="text-xs font-extrabold uppercase tracking-[0.23em] text-[#0876a9]">Life at Shanah City</p><h2 className="mt-3 font-display text-[clamp(2.5rem,5vw,4.3rem)] font-semibold tracking-[-0.05em]">What's happening.</h2></div>
-              <a href="/events" className="rounded-full border border-[#116c99] px-5 py-3 text-sm font-extrabold text-[#07527d]">View All Events ↗</a>
-            </div>
-            <div className="mt-10 grid gap-5 md:grid-cols-3">
-              {upcomingEvents.length ? upcomingEvents.map(({event,occurrenceDate}) => (
-                <article key={event.id} className="overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-sm">
-                  <div className="relative h-44 bg-[#103858]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl || "/home/home-gallery-16.jpg"} alt="" className="h-full w-full object-cover"/>
-                  </div>
-                  <div className="p-6"><p className="text-xs font-extrabold uppercase tracking-wider text-[#0a78a8]">{formatHomeEventMeta(event, occurrenceDate).meta}</p><h3 className="mt-3 font-display text-2xl font-bold leading-snug">{event.title}</h3><p className="mt-2 text-sm text-slate-600">{event.location}</p><a href="/events" className="mt-5 inline-block border-b-2 border-[#0c719c] pb-1 text-sm font-bold text-[#0a5d85]">Learn more ↗</a></div>
-                </article>
-              )) : <div className="rounded-2xl bg-white p-8 text-slate-700 md:col-span-3">Check back for upcoming services and special gatherings. Join us Sunday at 10 AM.</div>}
-            </div>
-          </div>
-        </section>
-
-        <section id="messages" className="scroll-mt-16 bg-[#092d4b] px-6 py-20 text-white sm:px-10 lg:py-24">
-          <div className="mx-auto grid max-w-[1210px] items-center gap-10 lg:grid-cols-[1.1fr_0.9fr]">
-            <div className="relative overflow-hidden rounded-[26px]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/home/home-gallery-12.jpg" alt="Church worship and teaching" className="aspect-video w-full object-cover opacity-90" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#092d4b]/65 to-transparent" />
-              <a href="/messages" className="absolute bottom-5 left-5 inline-flex items-center gap-3 rounded-full bg-white px-5 py-3 text-sm font-extrabold text-[#092d4b]">Watch Messages <span aria-hidden="true">▶</span></a>
-            </div>
-            <div><p className="text-xs font-extrabold uppercase tracking-[0.23em] text-[#ffcf8a]">Faith for every day</p><h2 className="mt-4 font-display text-[clamp(2.6rem,5vw,4.4rem)] font-semibold leading-[1.08] tracking-[-0.04em]">A word that moves you forward.</h2><p className="mt-6 max-w-lg text-base leading-8 text-blue-100">Carry the message beyond Sunday. Explore sermons, daily devotions, and meaningful ways to grow in faith throughout the week.</p><div className="mt-8 flex flex-wrap gap-3"><a href="/messages" className="rounded-full bg-[#fbd69d] px-6 py-3.5 text-sm font-extrabold text-[#092d4b]">Explore Sermons ↗</a><a href="/devotions" className="rounded-full border border-white/50 px-6 py-3.5 text-sm font-bold text-white">Daily Devotions</a></div></div>
-          </div>
-        </section>
-
-        <section className="bg-[#edf5f9] px-6 py-20 sm:px-10 lg:py-24">
-          <div className="mx-auto grid max-w-[1210px] items-center gap-10 overflow-hidden rounded-[28px] bg-[#083453] px-7 py-10 text-white shadow-xl sm:px-12 lg:grid-cols-[1fr_290px] lg:py-14">
-            <div>
-              <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#f3cb8b]">Stay connected all week</p>
-              <h2 className="mt-5 max-w-[700px] font-display text-[clamp(2.5rem,5vw,4.6rem)] font-semibold leading-[1.07] tracking-[-0.04em]">Your church family.<br/><em className="text-[#f6d39a]">In your pocket.</em></h2>
-              <p className="mt-6 max-w-xl text-base leading-8 text-blue-100">Sermons, daily devotions, upcoming events, prayer, and community—anytime, anywhere. Download the official Shanah City mobile app.</p>
-              <a href="/app" className="mt-8 inline-flex rounded-full bg-[#f8d49a] px-7 py-4 text-sm font-extrabold text-[#072c48] transition hover:bg-white">Get the Free App ↗</a>
-            </div>
-            <div className="mx-auto w-[190px] rounded-[34px] border-[7px] border-[#122337] bg-[#122337] p-1 shadow-2xl sm:w-[210px]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/app-store-screenshots/01-home-1242x2688.png" alt="Shanah City mobile app home preview" className="w-full rounded-[24px] object-cover"/>
-            </div>
-          </div>
-        </section>
-
-        <section className="bg-[#fbfaf7] px-6 py-20 sm:px-10 lg:py-24">
-          <div className="mx-auto grid max-w-[1210px] items-center gap-8 rounded-[28px] bg-white p-7 shadow-[0_12px_45px_rgba(5,40,72,.07)] sm:p-12 lg:grid-cols-[1fr_auto]">
-            <div><p className="text-xs font-extrabold uppercase tracking-[0.23em] text-[#0d7cac]">Make a difference</p><h2 className="mt-3 font-display text-4xl font-semibold tracking-tight text-[#142d49] sm:text-5xl">Generosity changes lives.</h2><p className="mt-4 max-w-2xl text-base leading-8 text-slate-600">Your giving helps support the mission of Shanah City, ministry to families, and reaching our community with the love of Christ.</p></div>
-            <a href="/give" className="inline-flex justify-center rounded-full bg-[#0b6699] px-8 py-4 text-sm font-extrabold text-white hover:bg-[#084b77]">Give Online ↗</a>
-          </div>
-        </section>
-      </main>
-  );
+    <section className="church-section church-dark church-resources">
+      <div className="church-width">
+        <h2>Stay connected</h2>
+        <div className="church-resource-grid">
+          {resources.map(resource => <a className="church-resource" key={resource.href} href={resource.href}>
+            <h3>{resource.title}</h3><p>{resource.description}</p>
+          </a>)}
+        </div>
+      </div>
+    </section>
+  </main>;
 }
