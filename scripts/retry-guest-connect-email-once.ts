@@ -1,6 +1,8 @@
 /**
- * One-off: retry Resend admin + ack for a guest submission (production-safe).
- * Usage: npx tsx scripts/retry-guest-connect-email-once.ts [guestId]
+ * One-off: retry guest Connect notifications (failed channels only by default).
+ * Usage:
+ *   npx tsx scripts/retry-guest-connect-email-once.ts [guestId]
+ *   npx tsx scripts/retry-guest-connect-email-once.ts [guestId] --force-admin --force-ack
  */
 import { existsSync, readFileSync } from "node:fs";
 
@@ -19,21 +21,25 @@ function loadEnvFile(path: string) {
 
 loadEnvFile(".env");
 loadEnvFile(".env.local");
+loadEnvFile(".env.production.local");
 
 import { retryGuestSubmissionNotifications } from "../src/lib/guest-submission-notify-server";
 
-const guestId = process.argv[2]?.trim() || "guest-1796055873699-t4rmw";
+const argv = process.argv.slice(2);
+const guestId = argv.find((arg) => !arg.startsWith("--"))?.trim() || "guest-1796055873699-t4rmw";
+const forceAdmin = argv.includes("--force-admin");
+const forceAck = argv.includes("--force-ack");
 
 async function main() {
   const result = await retryGuestSubmissionNotifications(guestId, {
-    forceAdmin: true,
-    forceAck: true,
+    ...(forceAdmin ? { forceAdmin: true } : {}),
+    ...(forceAck ? { forceAck: true } : {}),
   });
   if (!result) {
     console.error("Guest not found or missing email:", guestId);
     process.exit(1);
   }
-  console.log(JSON.stringify({ guestId, ...result }, null, 2));
+  console.log(JSON.stringify({ guestId, forceAdmin, forceAck, ...result }, null, 2));
 }
 
 main().catch((error) => {
