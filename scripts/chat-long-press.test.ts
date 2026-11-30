@@ -7,7 +7,7 @@ const sheet = readFileSync("src/components/chat/ChatMessageActionSheet.tsx", "ut
 
 assert.match(hook, /CHAT_LONG_PRESS_MS = 500/);
 assert.match(hook, /MOVE_TOLERANCE_PX/);
-assert.match(hook, /data-chat-message-actions-trigger/);
+assert.match(hook, /data-chat-picture/);
 assert.match(hook, /pointerType === "mouse"/);
 assert.match(bubble, /useChatBubbleLongPress/);
 assert.match(bubble, /data-chat-message-actions-trigger/);
@@ -17,6 +17,6 @@ assert.doesNotMatch(bubble, /data-chat-message-menu/);
 assert.doesNotMatch(bubble, /hasActions && !hub/);
 assert.match(bubble, /WebkitTouchCallout/);
 assert.match(sheet, /createPortal/);
-assert.match(sheet, /messagingUi\.actionSheet/);
+assert.match(sheet, /showModal\(\)/);
 
 console.log("chat long-press mobile guards OK");

@@ -6,7 +6,7 @@ export const CHAT_LONG_PRESS_MS = 500;
 const MOVE_TOLERANCE_PX = 14;
 
 const INTERACTIVE_SKIP =
-  "a,textarea,input,select,video,audio,[data-chat-message-actions-trigger]";
+  "a,button:not([data-chat-picture]),textarea,input,select,video,audio";
 
 function shouldStartLongPress(target: EventTarget | null) {
   const element = target instanceof HTMLElement ? target : null;
@@ -61,14 +61,6 @@ export function useChatBubbleLongPress({ disabled = false, onLongPress }: UseCha
     if (disabled || !shouldStartLongPress(event.target)) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     beginPress(event.clientX, event.clientY);
-    // iOS Safari often drops child clicks when the bubble holds pointer capture.
-    if (event.pointerType === "mouse") {
-      try {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      } catch {
-        // Pointer capture can fail on some legacy browsers.
-      }
-    }
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLElement>) {
@@ -81,21 +73,15 @@ export function useChatBubbleLongPress({ disabled = false, onLongPress }: UseCha
     }
   }
 
-  function finishPress(event: ReactPointerEvent<HTMLElement>) {
+  function finishPress() {
     clearTimer();
     originRef.current = null;
-    try {
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-      }
-    } catch {
-      // Ignore release failures.
-    }
   }
 
   function onContextMenu(event: React.MouseEvent<HTMLElement>) {
-    if (disabled) return;
+    if (disabled || !shouldStartLongPress(event.target)) return;
     event.preventDefault();
+    clearTimer();
     suppressClickRef.current = true;
     onLongPress();
   }
@@ -114,6 +100,7 @@ export function useChatBubbleLongPress({ disabled = false, onLongPress }: UseCha
       onPointerMove,
       onPointerUp: finishPress,
       onPointerCancel: finishPress,
+      onPointerLeave: finishPress,
       onContextMenu,
     },
     consumeSuppressedClick,

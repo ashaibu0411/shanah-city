@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useMemo, type PointerEvent as ReactPointerEvent } from "react";
+import { useRef, useState, useMemo, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { ChatImageViewer } from "@/components/chat/ChatImageViewer";
 import type { ChatMessageReaction } from "@/lib/chat-utils";
@@ -11,7 +11,6 @@ import {
   isChatImageAttachment,
   messageIsUnsent,
   parseDirectChatImageUrl,
-  QUICK_CHAT_EMOJIS,
 } from "@/lib/chat-utils";
 import { ChatMessageText } from "@/components/chat/ChatMessageText";
 import { ChatWorshipActionButton } from "@/components/chat/ChatWorshipActionButton";
@@ -124,8 +123,6 @@ export function ChatMessageBubble({
   const [viewerOpen, setViewerOpen] = useState(false);
   const [actionError, setActionError] = useState("");
   const [showActions, setShowActions] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (showActions) menuRef.current?.focus({ preventScroll: true }); }, [showActions]);
   const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editDraft, setEditDraft] = useState(content);
@@ -283,12 +280,6 @@ export function ChatMessageBubble({
     setDeleteConfirmEveryone(false);
   }
 
-  function onActionsTriggerPointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
-    event.stopPropagation();
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-    openActionsMenu();
-  }
-
   const longPress = useChatBubbleLongPress({
     disabled: unsent || editing,
     onLongPress: () => {
@@ -383,7 +374,7 @@ export function ChatMessageBubble({
   }
 
   const actionSheetBody = hasActions ? (
-    <div ref={menuRef} className="flex flex-col">
+    <div className="flex flex-col [&>button]:min-h-11 dark:[&>button]:text-sand-100 dark:[&>button:hover]:bg-white/10">
       {deleteConfirmEveryone ? (
         <>
           <p className="px-3 py-2 text-sm font-medium text-night-800 dark:text-sand-100">
@@ -516,6 +507,9 @@ export function ChatMessageBubble({
               Copy text
             </button>
           ) : null}
+          <button type="button" className={messagingUi.actionSheetItem} onClick={closeActionsMenu}>
+            Cancel
+          </button>
         </>
       )}
     </div>
@@ -593,7 +587,6 @@ export function ChatMessageBubble({
               aria-label="Message actions"
               aria-haspopup="dialog"
               aria-expanded={showActions}
-              onPointerUp={onActionsTriggerPointerUp}
               onClick={(event) => {
                 event.stopPropagation();
                 openActionsMenu();
@@ -632,6 +625,7 @@ export function ChatMessageBubble({
           onPointerMove={longPress.bubblePointerHandlers.onPointerMove}
           onPointerUp={onBubblePointerUp}
           onPointerCancel={longPress.bubblePointerHandlers.onPointerCancel}
+          onPointerLeave={longPress.bubblePointerHandlers.onPointerLeave}
           onContextMenu={longPress.bubblePointerHandlers.onContextMenu}
           onClick={(event) => {
             if (longPress.consumeSuppressedClick()) return;
