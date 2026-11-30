@@ -11,6 +11,22 @@
       "schedule": "0,5,10 14 1-13 12 *"
     },
     {
+      "path": "/api/cron/fasting-guide",
+      "schedule": "55,0,5,10 0,1 30 11"
+    },
+    {
+      "path": "/api/cron/fasting-guide",
+      "schedule": "55,0,5,10 0,1,2 1-13 12"
+    },
+    {
+      "path": "/api/cron/fasting-guide",
+      "schedule": "55,0,5,10 2,3 30 11"
+    },
+    {
+      "path": "/api/cron/fasting-guide",
+      "schedule": "55,0,5,10 3 1-13 12"
+    },
+    {
       "path": "/api/cron/publish-devotions",
       "schedule": "25,35,45,55 13 * * *"
     },

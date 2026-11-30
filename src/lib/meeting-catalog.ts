@@ -31,7 +31,7 @@ export const AUTOMATED_MEETING_REMINDERS: Record<string, AutomatedReminderRule> 
     endHour: 8,
     endMinute: 10,
     notifyHour: 7,
-    notifyMinute: 57,
+    notifyMinute: 55,
     whenLabel: "Monday–Friday at 8:00 AM MST",
   },
   [SHIFT_YOUR_EVENING_ID]: {
