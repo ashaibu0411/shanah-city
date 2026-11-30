@@ -1,4 +1,4 @@
-const version = "shanah-devotion-offline-v1";
+const version = "shanah-devotion-offline-v2";
 const shell = ["/devotions/offline/index.html", "/devotions/offline/player.js", "/devotions/offline/styles.css"];
 
 self.addEventListener("install", (event) => {
@@ -10,5 +10,5 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== self.location.origin || !shell.includes(url.pathname)) return;
-  event.respondWith(fetch(event.request).catch(() => caches.match(url.pathname)));
+  event.respondWith(caches.open(version).then(async (cache) => (await cache.match(url.pathname)) ?? fetch(event.request)));
 });

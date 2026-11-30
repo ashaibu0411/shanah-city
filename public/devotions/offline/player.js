@@ -34,7 +34,8 @@ function render() {
       controls.className = "controls";
       controls.append(button("Play", () => {
         if (objectUrl) URL.revokeObjectURL(objectUrl);
-        objectUrl = URL.createObjectURL(entry.bytes);
+        const bytes = entry.bytes instanceof Blob ? entry.bytes : new Blob([entry.bytes], { type: entry.contentType });
+        objectUrl = URL.createObjectURL(bytes);
         current = entry.id;
         const revision = entry.audioUrl?.startsWith("/api/devotions/audio/recording/") ? ":" + entry.audioUrl.split("/").at(-1) : "";
         positionKey = "shanah-media-progress:devotion-" + current + revision;

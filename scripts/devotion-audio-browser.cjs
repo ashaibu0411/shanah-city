@@ -208,14 +208,14 @@ async function waitForAsset(studio) {
 
     await listening.goto(`/devotions/${id}?mode=listen`);
     await listening.waitForFunction(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("?details=1")));
-    await player.getByRole("button", { name: "Download for offline" }).click();
+    await player.getByRole("button", { name: "Download for offline" }).tap();
     await player.getByText("Saved to this device.", { exact: true }).waitFor();
     await listening.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration("/devotions/offline/"))?.active));
     await browsing.setOffline(true);
     await listening.goto("/devotions/offline/index.html");
-    await listening.getByRole("button", { name: "Play", exact: true }).click();
+    await listening.getByRole("button", { name: "Play", exact: true }).tap();
     await listening.waitForFunction(() => document.querySelector("audio")?.currentTime > 0);
-    await listening.getByRole("button", { name: "Remove download" }).click();
+    await listening.getByRole("button", { name: "Remove download" }).tap();
     await listening.getByText("Download a recording from a devotion while connected.").waitFor();
     console.log(engine, "offline cold navigation, playback and removal verified");
     await browsing.close();
@@ -230,7 +230,6 @@ async function waitForAsset(studio) {
     const darkPlayer = darkPage.getByRole("region", { name: "Devotion audio player" });
     await darkPage.waitForFunction(() => document.documentElement.classList.contains("dark"));
     await darkPlayer.getByRole("button", { name: "Play", exact: true }).waitFor();
-    await darkPlayer.scrollIntoViewIfNeeded();
     await darkPage.screenshot({ path: path.join(evidence, `${engine}-member-dark.png`), scale: "css", style: "nextjs-portal { display: none !important }" });
     await darkMember.close();
     console.log(engine, "all functional browser checks passed");
