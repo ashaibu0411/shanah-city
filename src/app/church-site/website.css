@@ -40,6 +40,9 @@
 }
 .church-logo { display: inline-flex; flex-shrink: 0; align-items: center; }
 .church-logo img { width: 92px; height: 72px; object-fit: contain; }
+.church-logo-on-dark { display: none; }
+.church-header--dark .church-logo-light { display: none; }
+.church-header--dark .church-logo-on-dark { display: block; }
 .church-header-nav-slot { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; }
 .church-header-end { display: flex; flex-shrink: 0; align-items: center; gap: 12px; }
 .church-header-give {
@@ -60,9 +63,9 @@
   flex-wrap: wrap;
   gap: clamp(10px, 1.35vw, 22px);
   font-family: var(--church-display), var(--font-sans), Arial, sans-serif;
-  font-size: clamp(11px, 0.95vw, 13px);
+  font-size: clamp(13px, 1.15vw, 16px);
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.055em;
   text-transform: uppercase;
 }
 .church-website nav a:hover, .church-website nav summary:hover { color: var(--church-blue); }

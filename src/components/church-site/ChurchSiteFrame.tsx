@@ -26,7 +26,6 @@ export function ChurchSiteFrame({
   headerClassName?: string;
 }) {
   const headerDark = headerClassName?.includes("church-header--dark");
-  const headerLogo = headerDark ? brandLogos.dark : brandLogos.default;
   const headerClasses = ["church-header", headerClassName].filter(Boolean).join(" ");
 
   return <div className={`church-website ${typography}`}>
@@ -34,7 +33,8 @@ export function ChurchSiteFrame({
     <header className={headerClasses}>
       <div className="church-header-inner">
         <a href="/" className="church-logo" aria-label="Shanah City Church home">
-          <Image src={headerLogo} alt="" width={92} height={72} priority />
+          <Image className="church-logo-light" src={brandLogos.default} alt="" width={92} height={72} priority />
+          <Image className="church-logo-on-dark" src={brandLogos.dark} alt="" width={92} height={72} priority />
         </a>
         <ChurchNavigation headerDark={headerDark} />
       </div>
