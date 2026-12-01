@@ -42,6 +42,9 @@ model User {
   askShepherdAccessGrantsGrantedBy         AskShepherdAccessGrant[] @relation("AskShepherdGrantGranter")
   askShepherdGuidanceSourcesApprovedBy    AskShepherdGuidanceSource[] @relation("AskShepherdSourceApprover")
   askShepherdUsageDaily                    AskShepherdUsageDaily[]
+  userMergeAuditsAsSurvivor                UserMergeAudit[] @relation("MergeSurvivor")
+  userMergeAuditsAsActor                   UserMergeAudit[] @relation("MergeActor")
+  userDuplicateDismissals                  UserDuplicateDismissal[] @relation("DuplicateDismissActor")
 }
 
 model FamilyMember {
@@ -2993,4 +2996,32 @@ model FormNotificationDelivery {
 
   @@index([formType, submissionId])
   @@index([status, createdAt])
+}
+
+/// Administrator audit when two member accounts are merged (absorbed row deleted).
+model UserMergeAudit {
+  id              String   @id
+  survivorUserId  String
+  survivor        User     @relation("MergeSurvivor", fields: [survivorUserId], references: [id], onDelete: Restrict)
+  mergedUserId    String
+  actorUserId     String
+  actor           User     @relation("MergeActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  mergedEmail     String
+  mergedName      String
+  summary         Json
+  createdAt       DateTime @default(now())
+
+  @@index([survivorUserId, createdAt])
+  @@index([mergedUserId])
+}
+
+/// Admin-marked “not a duplicate” pairs (sorted user ids).
+model UserDuplicateDismissal {
+  userIdA     String
+  userIdB     String
+  dismissedBy String
+  actor       User     @relation("DuplicateDismissActor", fields: [dismissedBy], references: [id], onDelete: Restrict)
+  dismissedAt DateTime @default(now())
+
+  @@id([userIdA, userIdB])
 }

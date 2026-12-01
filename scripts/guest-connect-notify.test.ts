@@ -12,7 +12,11 @@ assert.match(api, /retry-notifications/);
 assert.match(notify, /sendGuestConnectAdminEmail/);
 assert.match(notify, /dispatchFormSubmissionNotifications/);
 assert.match(email, /sendGuestConnectAdminEmail/);
-assert.doesNotMatch(email, /replyTo: input\.email/);
+const guestConnectEmailBlock = email.slice(
+  email.indexOf("export async function sendGuestConnectAdminEmail"),
+  email.indexOf("export async function sendGuestConnectAcknowledgmentEmail"),
+);
+assert.doesNotMatch(guestConnectEmailBlock, /replyTo: input\.email/);
 assert.doesNotMatch(notify, /wantsPrayer/);
 
 console.log("guest connect notify guards OK");

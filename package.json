@@ -95,6 +95,7 @@
     "test:devotions:audio:v2": "tsx scripts/devotion-audio-v2.test.ts",
     "test:devotions:blob-smoke": "node scripts/devotion-blob-range-smoke.mjs",
     "test:guest:connect-notify": "tsx scripts/guest-connect-notify.test.ts",
+    "test:person:duplicate": "tsx scripts/person-duplicate-detect.test.ts",
     "test:form:notifications": "tsx scripts/form-notification-system.test.ts",
     "test:media:v3": "tsx scripts/premium-v4-worship-media.test.ts && tsx scripts/media-experience-v3.test.ts && tsx scripts/media-schedule.test.ts",
     "test:vision:phase1": "tsx scripts/vision-center-phase1.test.ts && tsx scripts/vision-center-premium-layout.test.ts && tsx scripts/men-legacy-vision.test.ts && tsx scripts/vision-leadership-accountability.test.ts && tsx scripts/transformed-women-vision.test.ts && tsx scripts/vision-three-ministries-2027.test.ts && tsx scripts/dream-team-kids-vbs-2027.test.ts && tsx scripts/master-pastoral-review-2027.test.ts && tsx scripts/vision-member-invite-search.test.ts && tsx scripts/vision-center-share.test.ts",
