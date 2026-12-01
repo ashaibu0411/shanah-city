@@ -12,6 +12,7 @@ const SLOT_LABELS: Record<FastingGuideNotifyKind, string> = {
   morning_guide: "7:00 AM · daily fasting guide",
   prayer_6pm: "5:55 PM · 6:00 PM prayer",
   prayer_8pm: "7:55 PM · 8:00 PM prayer",
+  prayer_midnight: "11:55 PM · midnight closing prayer (12:00 AM MST)",
 };
 
 export async function GET() {
