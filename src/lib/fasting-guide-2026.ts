@@ -5,13 +5,17 @@ export const FASTING_GUIDE_END = "2026-12-13";
 export const FASTING_GUIDE_NOTIFY_HOUR = 7;
 export const FASTING_GUIDE_NOTIFY_MINUTE = 0;
 
-export type FastingGuideNotifyKind = "morning_guide" | "prayer_6pm" | "prayer_8pm";
+export type FastingGuideNotifyKind =
+  | "morning_guide"
+  | "prayer_6pm"
+  | "prayer_8pm"
+  | "prayer_midnight";
 
 export const FASTING_GUIDE_PRAYER_TIMES_MST = [
-  "8:00 AM — Shift Your Morning (Zoom)",
+  "8:00 AM",
   "6:00 PM",
   "8:00 PM",
-  "12:00 AM",
+  "12:00 AM — Midnight",
 ] as const;
 
 export const FASTING_GUIDE_NOTIFY_SLOTS: {
@@ -23,6 +27,8 @@ export const FASTING_GUIDE_NOTIFY_SLOTS: {
   { kind: "morning_guide", hour: 7, minute: 0, windowMinutes: 15 },
   { kind: "prayer_6pm", hour: 17, minute: 55, windowMinutes: 15 },
   { kind: "prayer_8pm", hour: 19, minute: 55, windowMinutes: 15 },
+  /** Closing prayer for the fasting day (11:55 PM MST, still on that calendar day). */
+  { kind: "prayer_midnight", hour: 23, minute: 55, windowMinutes: 5 },
 ];
 
 export const FASTING_GUIDE_DAYS = [

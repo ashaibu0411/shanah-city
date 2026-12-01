@@ -93,9 +93,9 @@ export default function FastingPrayerGuidePage() {
         </ol>
       </section>
       <p className="mt-8 text-sm text-night-600 dark:text-sand-300">
-        Push reminders (America/Denver, Nov 30–Dec 13): 7:00 AM daily guide · Shift Your Morning at
-        7:55 AM (Mon–Fri, existing schedule) · 5:55 PM and 7:55 PM prayer times. Requires enabled
-        notifications.
+        Push reminders (America/Denver, Nov 30–Dec 13): 7:00 AM daily guide · 5:55 PM and 7:55 PM
+        prayer times · 11:55 PM midnight closing prayer. Shift Your Morning (Mon–Fri, 7:55 AM) uses the
+        separate meeting reminder cron. Requires enabled notifications.
       </p>
       <Link href="/devotions" className="mt-6 inline-block text-sm font-semibold underline">
         Explore Shanah City devotions
