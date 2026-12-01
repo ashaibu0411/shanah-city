@@ -17,12 +17,11 @@ export default function SmsConsentPage() {
       <header className="space-y-3">
         <p className="text-xs font-semibold uppercase tracking-widest text-[#10264a]">Shanah City · SMS program</p>
         <h1 className="text-3xl font-semibold tracking-tight text-[#17191c] sm:text-4xl">
-          Subscribe to church text messages
+          Optional SMS Consent
         </h1>
         <p className="text-base leading-relaxed text-[#667085]">
-          Use this public form to opt in to optional SMS updates from {site.name}. You do not need a church account
-          or app installation. Consent is voluntary and is not required to attend services, join ministries, or
-          give.
+          Shanah City Church SMS is voluntary. You can attend, register, give, and use church services without
+          subscribing. Choose Subscribe to SMS only if you want texts, or choose No thanks.
         </p>
       </header>
 
@@ -54,9 +53,9 @@ export default function SmsConsentPage() {
       <section className="space-y-2 text-sm text-[#667085]">
         <h2 className="text-lg font-semibold text-[#17191c]">Opt out and help</h2>
         <p>
-          Reply <strong>STOP</strong> to unsubscribe or <strong>HELP</strong> for assistance. After STOP, you may
-          re-subscribe on this page with a new affirmative opt-in, or reply <strong>START</strong> where supported by
-          your carrier.
+          Reply <strong>STOP</strong> to unsubscribe or <strong>HELP</strong> for assistance. After STOP, campaign
+          messages stay off until you opt in again on this page by checking the box. A later START text does not
+          restore consent.
         </p>
       </section>
     </main>
