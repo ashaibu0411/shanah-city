@@ -25,8 +25,14 @@ export function fastingGuidePushPayload(day: number, kind: FastingGuideNotifyKin
     case "prayer_8pm":
       return {
         title: `8:00 PM prayer · Day ${day}`,
-        body: `${focus}. Tap for today's guide · Tue–Thu join Shift Your Evening on Zoom at 8:00 PM MST.`,
+        body: `${focus}. Tap for today's guide and the Prayer Line before 8:00 PM MST.`,
         url: scheduleUrl,
+      };
+    case "prayer_midnight":
+      return {
+        title: `Midnight prayer · Day ${day}`,
+        body: `${focus}. Closing prayer at 12:00 AM MST. Tap for today's guide and the Prayer Line.`,
+        url: guideUrl,
       };
     default: {
       const _exhaustive: never = kind;
