@@ -1,0 +1,29 @@
+name: Vercel cron config
+
+on:
+  pull_request:
+    paths:
+      - vercel.json
+      - scripts/vercel-cron-expressions.test.ts
+      - .github/workflows/vercel-config.yml
+  push:
+    branches:
+      - main
+    paths:
+      - vercel.json
+      - scripts/vercel-cron-expressions.test.ts
+      - .github/workflows/vercel-config.yml
+
+jobs:
+  verify-cron-expressions:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test:vercel:cron
