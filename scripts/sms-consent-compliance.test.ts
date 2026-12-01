@@ -13,7 +13,8 @@ assert.match(page, /In-person opt-in/i);
 
 const form = readFileSync(join(root, "src/components/sms/SmsConsentForm.tsx"), "utf8");
 assert.match(form, /useState\(false\)/);
-assert.match(form, /disabled=\{loading \|\| !consent\}/);
+assert.match(form, /No thanks/);
+assert.doesNotMatch(form, /disabled=\{loading \|\| !consent\}/);
 assert.match(form, /SMS_CONSENT_DISCLOSURE_TEXT/);
 assert.match(form, /href="\/privacy"/);
 assert.match(form, /href="\/terms"/);
@@ -38,7 +39,8 @@ const footer = readFileSync(join(root, "src/components/church-site/ChurchSiteFra
 assert.match(footer, /href="\/sms-consent"/);
 
 assert.match(SMS_CONSENT_DISCLOSURE_TEXT, /Reply STOP/);
-assert.match(SMS_CONSENT_DISCLOSURE_TEXT, /not a condition of church attendance/);
-assert.equal(SMS_CONSENT_DISCLOSURE_VERSION, "2026-11-27");
+assert.match(SMS_CONSENT_DISCLOSURE_TEXT, /not a condition of membership, account registration, donations, event participation or receiving church services/);
+assert.equal(SMS_CONSENT_DISCLOSURE_VERSION, "2026-12-01");
+assert.doesNotMatch(sms, /SMS consent checkbox is required/);
 
 console.log("sms-consent-compliance.test.ts OK");
