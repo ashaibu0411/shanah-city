@@ -19,6 +19,12 @@ export function SmsConsentForm() {
     setError(null);
     setSuccess(null);
 
+    if (!consent) {
+      setLoading(false);
+      setError("The SMS box is optional. Check it only if you want texts, or choose No thanks.");
+      return;
+    }
+
     const response = await fetch("/api/sms-consent", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -120,17 +126,25 @@ export function SmsConsentForm() {
 
       {error ? <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p> : null}
 
-      <button
-        type="submit"
-        disabled={loading || !consent}
-        className="min-h-11 w-full rounded-full bg-[#10264a] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#091628] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-      >
-        {loading ? "Saving…" : "Subscribe to SMS updates"}
-      </button>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <button
+          type="submit"
+          disabled={loading}
+          className="min-h-11 rounded-full bg-[#10264a] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#091628] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {loading ? "Saving…" : "Subscribe to SMS"}
+        </button>
+        <Link
+          href="/"
+          className="inline-flex min-h-11 items-center justify-center rounded-full border border-night-900/15 px-6 py-3 text-sm font-semibold text-night-800"
+        >
+          No thanks
+        </Link>
+      </div>
 
       <p className="text-xs text-night-500">
-        Leave the checkbox unchecked if you do not want text messages. Submitting your name and phone alone does
-        not enroll you in SMS.
+        Optional SMS Consent is unchecked by default. Choosing No thanks, or leaving the box unchecked, does not
+        enroll you. A phone number alone is not consent.
       </p>
     </form>
   );

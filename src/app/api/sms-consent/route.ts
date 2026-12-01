@@ -25,6 +25,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
 
+  if ("declined" in result && result.declined) {
+    return NextResponse.json({
+      declined: true,
+      message: "You were not subscribed. SMS consent is optional.",
+    });
+  }
+
   return NextResponse.json({
     message: result.alreadySubscribed
       ? "This number is already subscribed to Shanah City SMS updates."
