@@ -22,6 +22,9 @@ test("notify slots use Denver 7am, 5:55pm, and 7:55pm", () => {
   assert.deepEqual(fastingGuideNotifySlotDue(six), { day: 1, kind: "prayer_6pm" });
   const eight = new Date("2026-12-01T02:58:00Z");
   assert.deepEqual(fastingGuideNotifySlotDue(eight), { day: 1, kind: "prayer_8pm" });
+  const eightWindowStart = new Date("2026-12-02T02:55:00Z");
+  assert.deepEqual(fastingGuideNotifySlotDue(eightWindowStart), { day: 2, kind: "prayer_8pm" });
+  assert.equal(fastingGuideNotifySlotDue(new Date("2026-12-02T03:11:00Z")), null);
 });
 
 test("push payloads deep-link guide or prayer anchor", () => {
