@@ -40,9 +40,9 @@ export type MiracleWallAdminRecord = MiracleWallMineRecord & {
 };
 
 export const MIRACLE_WALL_VISIBILITY_LABELS: Record<MiracleWallVisibility, string> = {
-  public: "Share on the wall with my name",
-  anonymous: "Share on the wall anonymously",
-  confidential: "Pastoral team only (not on public wall)",
+  confidential: "Pastoral team only (default — not on public wall)",
+  anonymous: "Publish on the wall without my name (reviewed first)",
+  public: "Publish on the wall with my name (I consent to public sharing)",
 };
 
 export const MIRACLE_WALL_MODERATION_LABELS: Record<MiracleWallModerationStatus, string> = {

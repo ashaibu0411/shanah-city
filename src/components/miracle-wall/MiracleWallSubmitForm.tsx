@@ -18,7 +18,8 @@ export function MiracleWallSubmitForm({
   defaultEmail?: string;
 }) {
   const [body, setBody] = useState("");
-  const [visibility, setVisibility] = useState<MiracleWallVisibility>("anonymous");
+  const [visibility, setVisibility] = useState<MiracleWallVisibility>("confidential");
+  const [publicConsent, setPublicConsent] = useState(false);
   const [name, setName] = useState(defaultName ?? "");
   const [email, setEmail] = useState(defaultEmail ?? "");
   const [busy, setBusy] = useState(false);
@@ -27,6 +28,10 @@ export function MiracleWallSubmitForm({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (visibility === "public" && !publicConsent) {
+      setMessage("Confirm public sharing consent before submitting.");
+      return;
+    }
     setBusy(true);
     setMessage("");
     try {
@@ -73,19 +78,41 @@ export function MiracleWallSubmitForm({
         placeholder="Share what you would like the church family to pray with you about."
       />
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Sharing</legend>
+        <legend className="text-sm font-medium text-night-900 dark:text-sand-50">Sharing</legend>
+        <p className="text-sm text-night-600 dark:text-sand-300">
+          New requests default to confidential pastoral care. Choose public sharing only if you want the church family
+          to see your request after Prayer Warrior review.
+        </p>
         {MIRACLE_WALL_VISIBILITIES.map((option) => (
-          <label key={option} className="flex gap-3 rounded-xl border p-3">
+          <label
+            key={option}
+            className="flex gap-3 rounded-xl border border-night-200 p-3 dark:border-night-700"
+          >
             <input
               type="radio"
               name="visibility"
               checked={visibility === option}
-              onChange={() => setVisibility(option)}
+              onChange={() => {
+                setVisibility(option);
+                if (option !== "public") setPublicConsent(false);
+              }}
             />
-            <span className="text-sm">{MIRACLE_WALL_VISIBILITY_LABELS[option]}</span>
+            <span className="text-sm text-night-800 dark:text-sand-100">
+              {MIRACLE_WALL_VISIBILITY_LABELS[option]}
+            </span>
           </label>
         ))}
       </fieldset>
+      {visibility === "public" ? (
+        <label className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-900/40 dark:bg-amber-950/30">
+          <input
+            type="checkbox"
+            checked={publicConsent}
+            onChange={(e) => setPublicConsent(e.target.checked)}
+          />
+          <span>I consent to share this request publicly on the Miracle Wall after review.</span>
+        </label>
+      ) : null}
       {!signedIn && visibility === "public" ? (
         <input
           required
