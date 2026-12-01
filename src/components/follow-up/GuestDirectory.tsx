@@ -27,7 +27,7 @@ function urgencyLabel(guest: { status: string; submittedAt: string }) {
   return { text: "New", className: "text-night-600 dark:text-sand-300" };
 }
 
-export function GuestDirectory() {
+export function GuestDirectory({ canAddGuest = false }: { canAddGuest?: boolean }) {
   const { variant } = useFollowUpWorkspace();
   const { guests, loading } = useGuestList(true);
   const searchParams = useSearchParams();
@@ -67,6 +67,19 @@ export function GuestDirectory() {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-night-600 dark:text-sand-300">
+          {filtered.length} guest{filtered.length === 1 ? "" : "s"} in this view
+        </p>
+        {canAddGuest ? (
+          <Link
+            href="/guest"
+            className="inline-flex min-h-11 items-center rounded-xl bg-[#10264a] px-4 text-sm font-semibold text-white dark:bg-sand-100 dark:text-night-900"
+          >
+            Add guest
+          </Link>
+        ) : null}
+      </div>
       <input
         aria-label="Search guests"
         value={search}
@@ -91,7 +104,7 @@ export function GuestDirectory() {
             className={`min-h-11 rounded-full px-4 text-sm font-semibold ${
               filter === item.id
                 ? "bg-night-900 text-sand-50 dark:bg-sand-100 dark:text-night-900"
-                : "bg-white text-night-600 ring-1 ring-night-900/10 dark:bg-night-900/40 dark:text-sand-200"
+                : "bg-white text-night-600 ring-1 ring-night-900/10 dark:bg-night-800 dark:text-sand-100 dark:ring-white/20"
             }`}
           >
             {item.label}

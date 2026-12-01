@@ -65,7 +65,7 @@ export function FollowUpMinistryNav() {
               className={`inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold transition sm:px-4 ${
                 active
                   ? "bg-[#10264a] text-sand-50 dark:bg-sand-100 dark:text-night-900"
-                  : "bg-white/80 text-night-700 hover:bg-sand-100 dark:bg-night-900/40 dark:text-sand-100"
+                  : "bg-white/80 text-night-700 ring-1 ring-night-900/10 hover:bg-sand-100 dark:bg-night-800 dark:text-sand-100 dark:ring-white/20"
               }`}
             >
               {link.label}

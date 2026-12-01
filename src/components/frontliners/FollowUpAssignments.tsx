@@ -41,7 +41,7 @@ export function FollowUpAssignments({ guests, onChanged }: { guests: { id: strin
    <button type="button" onClick={() => void load()} className="rounded-lg border px-3 py-2 text-sm font-semibold">Refresh</button>
   </div>
   <label className="flex items-center gap-2 rounded-xl bg-sand-100 p-3 text-sm"><input type="checkbox" checked={available} onChange={e=>void setAvailability(e.target.checked)}/>I am available for new guest assignments</label>
-  {isLeader && <button type="button" disabled={busy==="auto"} onClick={()=>void autoAssign()} className="min-h-11 w-full rounded-xl bg-blue-700 px-4 font-semibold text-white disabled:opacity-50">Assign unassigned guests fairly</button>}
+  {isLeader && <button type="button" disabled={busy==="auto"} onClick={()=>void autoAssign()} className="min-h-11 w-full rounded-xl bg-blue-700 px-4 font-semibold text-white disabled:opacity-50">Automatically assign guests</button>}
   {isLeader && workers.length === 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">No active follow-up workers yet. Open Follow-Up Ministry → Manage to add team members and assign a leader. Assignments will become available after their access is approved.</p>}
   {isLeader && workers.length > 0 && <div className="space-y-2">
    <p className="text-sm font-semibold text-night-800">Assign a guest to an active follow-up worker</p>

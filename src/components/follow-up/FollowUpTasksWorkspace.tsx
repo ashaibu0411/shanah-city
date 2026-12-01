@@ -98,7 +98,7 @@ export function FollowUpTasksWorkspace() {
             onClick={() => void autoAssign()}
             className="min-h-11 rounded-xl bg-[#10264a] px-4 text-sm font-semibold text-white disabled:opacity-50"
           >
-            Fair assign unassigned
+            Automatically assign guests
           </button>
         </div>
       ) : (
