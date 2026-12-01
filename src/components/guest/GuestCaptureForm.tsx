@@ -195,14 +195,14 @@ export function GuestCaptureForm({ embedded = false, standalone = false }: { emb
         </label>
 
         <fieldset className="space-y-3 rounded-xl border border-night-900/15 p-3"><legend className="px-1 text-sm font-semibold">How can Shanah City connect with you?</legend>
-        <label className="block text-sm">Preferred contact method<select value={contactPreference} onChange={e=>setContactPreference(e.target.value)} className={fieldClass}><option value="any">Any method</option><option value="email">Email</option><option value="phone">Phone call</option><option value="text">Text message</option></select></label>
+        <label className="block text-sm">Preferred contact method<select value={contactPreference} onChange={e=>setContactPreference(e.target.value)} className={fieldClass}><option value="any">Any method</option><option value="email">Email</option><option value="phone">Phone call</option><option value="text">Text message</option></select><span className="mt-1 block text-xs text-night-600">Choosing text or entering a phone number does not subscribe you to Shanah City Church SMS.</span></label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={wantsPrayer} onChange={e=>setWantsPrayer(e.target.checked)}/>I would like prayer</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={wantsPastoralContact} onChange={e=>setWantsPastoralContact(e.target.checked)}/>I would like a pastor to contact me</label>
         <label className="block text-sm">I'm interested in<select value={ministryInterest} onChange={e=>setMinistryInterest(e.target.value)} className={fieldClass}><option value="">Select if interested</option><option value="Men of Legacy">Men of Legacy</option><option value="Transformed Women">Transformed Women</option><option value="Young Adults">Young Adults</option><option value="Shanah Worship">Shanah Worship</option><option value="Shanah Kids">Shanah Kids</option><option value="Prayer Ministry">Prayer Ministry</option></select></label>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={emailConsent} onChange={e=>setEmailConsent(e.target.checked)} className="mt-1"/>I agree to receive welcome and follow-up emails from Shanah City. I can unsubscribe at any time.</label>
         <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3 text-sm text-night-800">
           <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={smsConsent} onChange={e=>setSmsConsent(e.target.checked)}/><span><strong>Optional SMS updates:</strong> {SMS_CONSENT_DISCLOSURE_TEXT}</span></label>
-          <p className="mt-2 pl-6 text-xs">Read our <Link href="/privacy" className="font-semibold underline">Privacy Policy</Link> and <Link href="/terms" className="font-semibold underline">Terms &amp; Conditions</Link>. This checkbox is unchecked by default.</p>
+          <p className="mt-2 pl-6 text-xs">Read our <Link href="/privacy" className="font-semibold underline">Privacy Policy</Link> and <Link href="/terms" className="font-semibold underline">Terms of Service</Link>. Leave this unchecked to continue without SMS.</p>
         </div>
         <div className="rounded-xl border border-green-200 bg-green-50/60 p-3 text-sm text-night-800">
           <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={whatsAppConsent} onChange={e=>setWhatsAppConsent(e.target.checked)}/><span><strong>Optional WhatsApp updates:</strong> I separately agree to receive WhatsApp messages from Shanah City at the phone number provided about services, events, church announcements and guest follow-up. Message frequency varies. I may opt out by replying STOP or contacting the church. This consent is optional and independent of SMS consent.</span></label>
@@ -225,7 +225,8 @@ export function GuestCaptureForm({ embedded = false, standalone = false }: { emb
         )}
 
         <p className="text-xs text-night-500">
-          No account required. Email and phone help our welcome team follow up with you.
+          Continue without SMS by leaving Optional SMS Consent unchecked. A phone number is for the welcome team and
+          does not opt you in. No account is required.
         </p>
       </form>
   );
