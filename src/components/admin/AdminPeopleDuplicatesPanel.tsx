@@ -5,6 +5,16 @@ import { useCallback, useEffect, useState } from "react";
 import { Card } from "@/components/ui";
 import type { DuplicateCluster } from "@/lib/person-duplicate-detect";
 
+const REASON_LABELS: Record<string, string> = {
+  same_phone: "Same phone number",
+  similar_name_same_campus: "Similar name on same campus",
+  similar_email_local: "Similar email address",
+};
+
+function reasonCopy(reasons: string[]) {
+  return reasons.map((r) => REASON_LABELS[r] ?? r).join(" · ");
+}
+
 type MergeAudit = {
   id: string;
   survivorUserId: string;
@@ -20,6 +30,9 @@ export function AdminPeopleDuplicatesPanel() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [previewKey, setPreviewKey] = useState<string | null>(null);
+  const [previewSummary, setPreviewSummary] = useState<string | null>(null);
+  const [identityConfirm, setIdentityConfirm] = useState<Record<string, boolean>>({});
 
   const load = useCallback(() => {
     setLoading(true);
@@ -70,12 +83,15 @@ export function AdminPeopleDuplicatesPanel() {
       body: JSON.stringify({ action: "merge_preview", survivorUserId, absorbUserId }),
     });
     const data = await response.json();
-    if (data.result) {
-      setMessage(
+    const key = `${survivorUserId}:${absorbUserId}`;
+  if (data.result) {
+      setPreviewKey(key);
+      setPreviewSummary(
         data.result.blockedReason
           ? data.result.blockedReason
-          : `Preview: would reassign ${data.result.updatedTables.join(", ")}`,
+          : `Merge impact: reassigns ${data.result.updatedTables.join(", ")}. Relationships and giving follow the survivor login.`,
       );
+      setMessage(null);
     } else {
       setMessage(data.error ?? "Preview failed.");
     }
@@ -89,9 +105,14 @@ export function AdminPeopleDuplicatesPanel() {
     const absorb = clusters
       .flatMap((cluster) => cluster.members)
       .find((member) => member.id === absorbUserId);
+    const confirmKey = `${survivorUserId}:${absorbUserId}`;
+    if (!identityConfirm[confirmKey]) {
+      setMessage("Confirm identity for both accounts before merging.");
+      return;
+    }
     const confirmed = window.confirm(
-      `Merge "${absorb?.name ?? absorbUserId}" into "${survivor?.name ?? survivorUserId}"? ` +
-        "The duplicate login will be removed; giving and groups move to the survivor.",
+      `Final step: merge "${absorb?.name ?? absorbUserId}" into "${survivor?.name ?? survivorUserId}"? ` +
+        "The duplicate login is removed after records move to the survivor. This cannot be undone from the app.",
     );
     if (!confirmed) return;
 
@@ -118,13 +139,17 @@ export function AdminPeopleDuplicatesPanel() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-night-600">
-        Review only — merge writes an audit row and deletes the duplicate login after reassigning
-        linked records.{" "}
-        <Link href="/admin/people" className="underline decoration-night-400 underline-offset-2">
+      <div className="space-y-2 rounded-xl border border-night-900/10 bg-sand-50 px-4 py-3 text-sm text-night-800 dark:bg-night-900/30 dark:text-sand-100">
+        <p className="font-semibold text-night-900 dark:text-sand-50">Administrator review only</p>
+        <p>
+          Suggested matches are hints (shared phone, name, or email patterns).{" "}
+          <strong>Accounts are never merged automatically.</strong> An authorized administrator must
+          preview impact, confirm identity, and choose the survivor login.
+        </p>
+        <Link href="/admin/people" className="font-semibold text-clay-700 underline">
           Back to directory
         </Link>
-      </p>
+      </div>
 
       {message && (
         <p className="rounded-xl bg-sand-100 px-4 py-3 text-sm text-night-800">{message}</p>
@@ -142,15 +167,21 @@ export function AdminPeopleDuplicatesPanel() {
                 <h2 className="font-display text-lg font-semibold text-night-900">
                   {cluster.members.length} accounts
                 </h2>
-                <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                    cluster.confidence === "high"
-                      ? "bg-amber-100 text-amber-900"
-                      : "bg-night-900/5 text-night-700"
-                  }`}
-                >
-                  {cluster.confidence} · {cluster.reasons.join(", ")}
-                </span>
+                <div className="text-right text-xs text-night-600 dark:text-sand-300">
+                  <p className="font-semibold uppercase tracking-wide text-night-800 dark:text-sand-100">
+                    Why suggested
+                  </p>
+                  <p className="mt-1">{reasonCopy(cluster.reasons)}</p>
+                  <p
+                    className={`mt-1 inline-flex rounded-full px-2.5 py-1 font-medium ${
+                      cluster.confidence === "high"
+                        ? "bg-amber-100 text-amber-900"
+                        : "bg-night-900/5 text-night-700"
+                    }`}
+                  >
+                    {cluster.confidence} confidence
+                  </p>
+                </div>
               </div>
               <ul className="mt-4 space-y-3">
                 {cluster.members.map((member) => (
@@ -173,31 +204,55 @@ export function AdminPeopleDuplicatesPanel() {
                       {cluster.members
                         .filter((other) => other.id !== member.id)
                         .map((other) => (
-                          <div key={other.id} className="flex flex-wrap gap-1">
+                          <div key={other.id} className="flex w-full flex-col gap-2 border-t border-night-900/8 pt-2 sm:w-auto sm:border-0 sm:pt-0">
+                            <p className="text-xs text-night-600">
+                              Merge <span className="font-medium">{other.name}</span> into{" "}
+                              <span className="font-medium">{member.name}</span> (keep this login)
+                            </p>
+                            <label className="flex items-start gap-2 text-xs text-night-700">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(identityConfirm[`${member.id}:${other.id}`])}
+                                onChange={(e) =>
+                                  setIdentityConfirm((prev) => ({
+                                    ...prev,
+                                    [`${member.id}:${other.id}`]: e.target.checked,
+                                  }))
+                                }
+                              />
+                              I verified both people are the same individual.
+                            </label>
+                            {previewKey === `${member.id}:${other.id}` && previewSummary ? (
+                              <p className="rounded-lg bg-white px-2 py-1.5 text-xs text-night-800 ring-1 ring-night-900/10">
+                                {previewSummary}
+                              </p>
+                            ) : null}
+                            <div className="flex flex-wrap gap-1">
                             <button
                               type="button"
                               disabled={Boolean(busyKey)}
                               onClick={() => mergePreview(member.id, other.id)}
-                              className="rounded-lg border border-night-900/10 px-2.5 py-1.5 text-xs text-night-800"
+                              className="min-h-9 rounded-lg border border-night-900/15 px-3 py-1.5 text-xs font-semibold text-night-800"
                             >
-                              Preview merge
+                              Preview impact
                             </button>
                             <button
                               type="button"
                               disabled={Boolean(busyKey)}
                               onClick={() => mergeAccounts(member.id, other.id)}
-                              className="rounded-lg bg-night-900 px-2.5 py-1.5 text-xs font-medium text-porcelain-50"
+                              className="min-h-9 rounded-lg bg-[#10264a] px-3 py-1.5 text-xs font-semibold text-white"
                             >
-                              Keep this account
+                              Merge into this account
                             </button>
                             <button
                               type="button"
                               disabled={Boolean(busyKey)}
                               onClick={() => dismissPair(member.id, other.id)}
-                              className="rounded-lg px-2.5 py-1.5 text-xs text-night-600 underline"
+                              className="min-h-9 rounded-lg px-3 py-1.5 text-xs text-night-600 underline"
                             >
                               Not duplicate
                             </button>
+                            </div>
                           </div>
                         ))}
                     </div>
