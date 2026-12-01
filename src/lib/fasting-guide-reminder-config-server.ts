@@ -2,7 +2,12 @@ import { prisma } from "@/lib/db";
 import type { FastingGuideNotifyKind } from "@/lib/fasting-guide-2026";
 import { useDatabase } from "@/lib/use-database";
 
-const DEFAULT_SLOTS: FastingGuideNotifyKind[] = ["morning_guide", "prayer_6pm", "prayer_8pm"];
+const DEFAULT_SLOTS: FastingGuideNotifyKind[] = [
+  "morning_guide",
+  "prayer_6pm",
+  "prayer_8pm",
+  "prayer_midnight",
+];
 
 const memory = new Map<FastingGuideNotifyKind, boolean>(
   DEFAULT_SLOTS.map((kind) => [kind, true]),
