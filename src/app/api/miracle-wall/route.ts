@@ -47,6 +47,13 @@ export async function POST(request: Request) {
     user?.displayName?.trim() || user?.name?.trim() || String(body.name ?? "").trim() || null;
   const submitterEmail = user?.email?.trim() || String(body.email ?? "").trim() || null;
 
+  if ((visibility === "public" || visibility === "anonymous") && body.publicConsent !== true) {
+    return NextResponse.json(
+      { error: "Public or anonymous wall sharing requires explicit consent. Confidential requests do not." },
+      { status: 400 },
+    );
+  }
+
   if (!user && visibility === "public" && !submitterName) {
     return NextResponse.json({ error: "Add your name or choose anonymous sharing." }, { status: 400 });
   }

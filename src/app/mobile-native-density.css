@@ -9,7 +9,7 @@
     width: 100%;
     max-width: 100%;
     scroll-padding-top: calc(3.75rem + env(safe-area-inset-top, 0px));
-    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: calc(8.5rem + env(safe-area-inset-bottom, 0px));
   }
   body {
     width: 100%;
@@ -24,7 +24,7 @@
   }
   .app-main {
     /* Mobile nav is fixed; reserve its full height and the iOS safe area. */
-    padding-bottom: calc(6.25rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(8.5rem + env(safe-area-inset-bottom, 0px));
     padding-top: .75rem;
     padding-left: max(.75rem, env(safe-area-inset-left, 0px));
     padding-right: max(.75rem, env(safe-area-inset-right, 0px));

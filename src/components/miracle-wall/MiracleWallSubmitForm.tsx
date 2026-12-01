@@ -28,7 +28,7 @@ export function MiracleWallSubmitForm({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (visibility === "public" && !publicConsent) {
+    if (visibility !== "confidential" && !publicConsent) {
       setMessage("Confirm public sharing consent before submitting.");
       return;
     }
@@ -41,6 +41,7 @@ export function MiracleWallSubmitForm({
         body: JSON.stringify({
           body,
           visibility,
+          publicConsent: visibility !== "confidential" && publicConsent,
           name: signedIn ? undefined : name,
           email: signedIn ? undefined : email,
         }),
@@ -67,7 +68,7 @@ export function MiracleWallSubmitForm({
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="space-y-6">
+    <form onSubmit={(e) => void submit(e)} className="space-y-6 max-lg:pb-16">
       <textarea
         required
         rows={6}
@@ -103,7 +104,7 @@ export function MiracleWallSubmitForm({
           </label>
         ))}
       </fieldset>
-      {visibility === "public" ? (
+      {visibility !== "confidential" ? (
         <label className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-900/40 dark:bg-amber-950/30">
           <input
             type="checkbox"
@@ -132,7 +133,11 @@ export function MiracleWallSubmitForm({
         />
       ) : null}
       {message ? <p className="text-sm text-clay-700">{message}</p> : null}
-      <button type="submit" disabled={busy} className="min-h-11 rounded-xl bg-clay-600 px-6 py-2.5 font-semibold text-white">
+      <button
+        type="submit"
+        disabled={busy}
+        className="min-h-11 rounded-xl bg-clay-600 px-6 py-2.5 font-semibold text-white max-lg:sticky max-lg:bottom-[calc(5.75rem+env(safe-area-inset-bottom))] max-lg:z-30"
+      >
         {busy ? "Submitting…" : "Submit request"}
       </button>
     </form>
