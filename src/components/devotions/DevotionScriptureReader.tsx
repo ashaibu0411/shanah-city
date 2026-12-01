@@ -21,6 +21,11 @@ type DevotionScriptureReaderProps = {
   onNavigate: (ref: ParsedScriptureReference) => void;
 };
 
+const footerNavClass =
+  "min-h-11 flex-1 border border-night-900/12 bg-white text-night-900 hover:bg-sand-100 " +
+  "dark:border-white/20 dark:bg-night-900 dark:text-sand-50 dark:hover:bg-night-800 " +
+  "disabled:opacity-40";
+
 export function DevotionScriptureReader({
   open,
   onClose,
@@ -85,7 +90,10 @@ export function DevotionScriptureReader({
 
   if (!open || !activeRef || typeof document === "undefined") return null;
 
-  const externalUrl = bibleGatewayPassageUrl(activeRef.passageQuery, translation);
+  const meta = getBibleTranslation(translation);
+  const externalUrl =
+    passage?.kind === "external" ? passage.externalUrl : bibleGatewayPassageUrl(activeRef.passageQuery, translation);
+  const showKjvInApp = !meta.inApp;
 
   return createPortal(
     <dialog
@@ -101,36 +109,34 @@ export function DevotionScriptureReader({
       className="fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 mt-auto flex max-h-[min(88dvh,720px)] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border-0 bg-[#f8f7f4] p-0 text-night-900 shadow-app-md backdrop:bg-night-900/45 dark:bg-night-950 dark:text-sand-100"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <header className="shrink-0 border-b border-night-900/8 px-5 pb-3 pt-4 dark:border-white/10">
+      <header className="shrink-0 border-b border-night-900/8 px-5 pb-3 pt-4 dark:border-white/15">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="font-display text-lg font-semibold leading-snug text-night-900 dark:text-white">
               {activeRef.label}
             </p>
-            <p className="mt-0.5 text-xs text-night-500 dark:text-sand-400">
-              {getBibleTranslation(translation).label}
-            </p>
+            <p className="mt-0.5 text-xs text-night-500 dark:text-sand-300">{meta.label}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-11 min-w-11 rounded-full text-sm font-semibold text-night-600 hover:bg-night-900/5 dark:text-sand-300 dark:hover:bg-white/10"
+            className="min-h-11 min-w-11 rounded-full border border-transparent text-sm font-semibold text-night-700 hover:bg-night-900/5 dark:border-white/15 dark:bg-night-900 dark:text-sand-50 dark:hover:bg-night-800"
             aria-label="Close scripture reader"
           >
             Close
           </button>
         </div>
-        <label className="mt-3 block text-xs font-semibold text-night-600 dark:text-sand-400">
+        <label className="mt-3 block text-xs font-semibold text-night-600 dark:text-sand-300">
           Translation
           <select
             value={translation}
             onChange={(event) => setTranslation(event.target.value as BibleTranslationId)}
-            className="mt-1 w-full min-h-11 rounded-xl border border-night-900/12 bg-white px-3 text-sm text-night-900 dark:border-white/15 dark:bg-night-900 dark:text-sand-100"
+            className="mt-1 w-full min-h-11 rounded-xl border border-night-900/12 bg-white px-3 text-sm text-night-900 dark:border-white/20 dark:bg-night-900 dark:text-sand-50"
           >
             {BIBLE_TRANSLATIONS.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.label}
-                {!t.inApp ? " (external)" : ""}
+                {!t.inApp ? " — opens in Bible Gateway" : ""}
               </option>
             ))}
           </select>
@@ -139,12 +145,15 @@ export function DevotionScriptureReader({
 
       <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4">
         {loading ? (
-          <p className="text-sm text-night-500 dark:text-sand-400">Loading passage…</p>
+          <p className="text-sm text-night-500 dark:text-sand-300">Loading passage…</p>
         ) : passage?.kind === "inApp" ? (
           <article className="space-y-4 text-[1.05rem] leading-relaxed text-night-800 dark:text-sand-100">
+            <p className="text-xs font-semibold uppercase tracking-wide text-night-500 dark:text-sand-400">
+              {meta.label}
+            </p>
             {passage.verses.map((verse) => (
               <p key={verse.verse} className="flex gap-3">
-                <span className="w-7 shrink-0 text-right text-xs font-bold tabular-nums text-blue-800 dark:text-blue-300">
+                <span className="w-7 shrink-0 text-right text-xs font-bold tabular-nums text-blue-800 dark:text-gold-300">
                   {verse.verse}
                 </span>
                 <span>{verse.text}</span>
@@ -152,30 +161,38 @@ export function DevotionScriptureReader({
             ))}
           </article>
         ) : (
-          <div className="space-y-3 text-sm text-night-600 dark:text-sand-300">
-            <p>{passage?.kind === "external" ? passage.reason : "Passage unavailable."}</p>
+          <div className="space-y-4 text-sm text-night-700 dark:text-sand-200">
             <p>
-              Read the exact passage in{" "}
-              <span className="font-semibold text-night-900 dark:text-white">
-                {getBibleTranslation(translation).label}
-              </span>{" "}
-              without substituting another translation.
+              {meta.label} is not stored in the app. Continue in Bible Gateway for the publisher&apos;s wording, or read
+              King James Version here.
             </p>
-            <Button href={passage?.kind === "external" ? passage.externalUrl : externalUrl} variant="secondary" className="w-full">
-              Open in Bible Gateway
-            </Button>
+            <div className="flex flex-col gap-2">
+              <Button href={externalUrl} className="min-h-12 w-full text-base font-semibold">
+                Read in {meta.id}
+              </Button>
+              {showKjvInApp ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="min-h-12 w-full border-night-900/15 text-base font-semibold dark:border-white/25 dark:bg-night-900 dark:text-sand-50 dark:hover:bg-night-800"
+                  onClick={() => setTranslation("KJV")}
+                >
+                  Read KJV here
+                </Button>
+              ) : null}
+            </div>
           </div>
         )}
       </div>
 
-      <footer className="shrink-0 border-t border-night-900/8 px-5 py-3 dark:border-white/10">
+      <footer className="shrink-0 border-t border-night-900/8 px-5 py-3 dark:border-white/15">
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="secondary"
             disabled={!prev}
             onClick={() => prev && onNavigate(prev)}
-            className="min-h-11 flex-1"
+            className={footerNavClass}
           >
             Previous
           </Button>
@@ -184,12 +201,17 @@ export function DevotionScriptureReader({
             variant="secondary"
             disabled={!next}
             onClick={() => next && onNavigate(next)}
-            className="min-h-11 flex-1"
+            className={footerNavClass}
           >
             Next
           </Button>
           {passage?.kind === "inApp" ? (
-            <Button type="button" onClick={() => void copyPassage()} className="min-h-11 flex-1">
+            <Button
+              type="button"
+              onClick={() => void copyPassage()}
+              variant="secondary"
+              className={footerNavClass}
+            >
               {copyStatus || "Copy"}
             </Button>
           ) : null}
