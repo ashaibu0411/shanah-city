@@ -39,7 +39,7 @@ export function MiracleWallHero() {
 
 export function MiracleWallDestination({ signedIn }: { signedIn: boolean }) {
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 px-4 pb-12 pt-4 sm:px-6 lg:max-w-4xl">
+    <div className="mx-auto w-full max-w-3xl space-y-6 px-4 pb-[calc(8.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:max-w-4xl lg:pb-12">
       <MiracleWallHero />
       <header className="space-y-2 border-b border-night-900/10 pb-4 dark:border-white/15">
         <h2 className="font-display text-xl font-semibold text-night-900 dark:text-sand-50">
