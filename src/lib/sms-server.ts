@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/db";
-import { SMS_CONSENT_DISCLOSURE_VERSION } from "@/lib/sms-consent-copy";
+import { SMS_CONSENT_CAMPAIGN_SCOPE, SMS_CONSENT_DISCLOSURE_VERSION } from "@/lib/sms-consent-copy";
 
 export function normalizeUsPhone(value: string): string | null {
   const digits = value.replace(/\D/g, "");
@@ -35,7 +35,7 @@ export async function recordSmsConsent(
       data: {
         phone,
         eventType: "web_opt_in",
-        source,
+        source: `${source}|${SMS_CONSENT_CAMPAIGN_SCOPE}`,
         disclosureVersion,
         subscriberName: trimmedName,
       },
@@ -56,7 +56,11 @@ export async function subscribeSmsFromPublicForm(input: {
   source?: string;
 }) {
   if (input.consent !== true) {
-    return { ok: false as const, error: "SMS consent checkbox is required.", status: 400 };
+    return {
+      ok: true as const,
+      declined: true,
+      alreadySubscribed: false,
+    };
   }
   const phone = normalizeUsPhone(input.phone);
   if (!phone) {
@@ -94,14 +98,21 @@ export async function recordSmsKeyword(phoneInput: string, keywordInput: string)
   const keyword = keywordInput.trim().split(/\s+/)[0]?.toUpperCase() ?? "";
   const stop = ["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"].includes(keyword);
   const start = ["START", "UNSTOP"].includes(keyword);
+  // START is logged for the carrier, but it does not restore campaign consent after STOP.
   const help = keyword === "HELP" || keyword === "INFO";
   if (!stop && !start && !help) return "ignored" as const;
   await prisma.$transaction(async tx => {
-    if (stop || start) {
+    if (stop) {
       await tx.smsContactState.upsert({
         where: { phone },
-        create: { phone, optedOut: stop, optedOutAt: stop ? new Date() : null, lastKeyword: keyword },
-        update: { optedOut: stop, optedOutAt: stop ? new Date() : null, lastKeyword: keyword },
+        create: { phone, optedOut: true, optedOutAt: new Date(), lastKeyword: keyword },
+        update: { optedOut: true, optedOutAt: new Date(), lastKeyword: keyword },
+      });
+    } else if (start) {
+      await tx.smsContactState.upsert({
+        where: { phone },
+        create: { phone, optedOut: false, lastKeyword: keyword },
+        update: { lastKeyword: keyword },
       });
     }
     await tx.smsConsentEvent.create({ data: { phone, eventType: stop ? "carrier_stop" : start ? "carrier_start" : "carrier_help", source: "twilio_inbound" } });
@@ -115,7 +126,7 @@ export async function canSendSms(phoneInput: string, purpose: "marketing" | "tra
   const state = await prisma.smsContactState.findUnique({ where: { phone } });
   if (state?.optedOut) return false;
   if (purpose === "marketing") {
-    const consent = await prisma.smsConsentEvent.findFirst({ where: { phone, eventType: { in: ["web_opt_in", "carrier_start"] } }, orderBy: { createdAt: "desc" } });
+    const consent = await prisma.smsConsentEvent.findFirst({ where: { phone, eventType: "web_opt_in" }, orderBy: { createdAt: "desc" } });
     if (!consent) return false;
     const lastStop = await prisma.smsConsentEvent.findFirst({ where: { phone, eventType: "carrier_stop" }, orderBy: { createdAt: "desc" } });
     if (lastStop && lastStop.createdAt >= consent.createdAt) return false;
