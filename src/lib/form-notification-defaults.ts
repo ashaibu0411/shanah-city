@@ -68,6 +68,9 @@ export const DEFAULT_FORM_NOTIFICATION_RULES: FormNotificationRuleRecord[] = [
     submitterAckEnabled: false,
     includeAllGroupMembers: false,
   }),
+  rule("miracle_wall_request", "Miracle Wall prayer request", [ADMIN_GROUP_ID, PRAYER_GROUP_ID], {
+    submitterAckEnabled: true,
+  }),
 ];
 
 export function websiteInquiryFormType(category: WebsiteInquiryCategory): FormNotificationType {

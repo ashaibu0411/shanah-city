@@ -98,6 +98,12 @@ export const ADMIN_PORTAL_LINKS = [
     adminOnly: true,
   },
   {
+    href: "/admin/miracle-wall",
+    label: "Prayer Warriors",
+    description: "Miracle Wall moderation — approve, hide, and mark answered prayers",
+    adminOnly: true,
+  },
+  {
     href: "/admin/reports",
     label: "Reports",
     description: "Morning & evening clicks and leader reports",

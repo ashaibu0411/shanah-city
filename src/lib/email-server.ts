@@ -577,3 +577,48 @@ export async function sendKidsArrivalAdminEmail(input: {
     `,
   });
 }
+
+export async function sendMiracleWallAdminEmail(input: {
+  adminTo: string;
+  requestId: string;
+  visibilityLabel: string;
+  submitterName: string;
+  submitterEmail?: string;
+  bodyPreview: string;
+  adminUrl: string;
+}): Promise<ResendTrackedResult> {
+  const emailLine = input.submitterEmail
+    ? `<p><strong>Email:</strong> ${escapeHtml(input.submitterEmail)}</p>`
+    : "";
+  return sendResendTrackedEmail({
+    to: [input.adminTo],
+    subject: "[Miracle Wall] New prayer request",
+    replyTo: input.submitterEmail,
+    html: `
+      <p>A new Miracle Wall prayer request is awaiting review.</p>
+      <p><strong>Sharing:</strong> ${escapeHtml(input.visibilityLabel)}</p>
+      <p><strong>Name:</strong> ${escapeHtml(input.submitterName)}</p>
+      ${emailLine}
+      <p><strong>Request</strong></p>
+      <p style="white-space:pre-wrap">${escapeHtml(input.bodyPreview)}</p>
+      <p><a href="${escapeHtml(input.adminUrl)}">Open Prayer Warriors dashboard</a></p>
+      <p style="color:#666;font-size:12px">Reference: ${escapeHtml(input.requestId)}</p>
+    `,
+  });
+}
+
+export async function sendMiracleWallAcknowledgmentEmail(input: {
+  to: string;
+  name: string;
+}): Promise<ResendTrackedResult> {
+  return sendResendTrackedEmail({
+    to: [input.to],
+    subject: "We received your prayer request — Shanah City Church",
+    html: `
+      <p>Hi ${escapeHtml(input.name)},</p>
+      <p>Thank you for sharing your prayer request with Shanah City Church. Our Prayer Warriors will review it soon.</p>
+      <p>If you submitted with an account, you can track status under My Prayers in the app.</p>
+      <p>Blessings,<br/>Shanah City Church</p>
+    `,
+  });
+}

@@ -2994,3 +2994,44 @@ model FormNotificationDelivery {
   @@index([formType, submissionId])
   @@index([status, createdAt])
 }
+
+/// Public Miracle Wall prayer requests (moderated).
+model MiracleWallRequest {
+  id                 String   @id
+  body               String   @db.Text
+  visibility         String
+  moderationStatus   String   @default("pending")
+  submitterUserId    String?
+  submitterName      String?
+  submitterEmail     String?
+  campusId           String   @default("main")
+  prayingCount       Int      @default(0)
+  isAnswered         Boolean  @default(false)
+  answeredAt         DateTime?
+  answeredNote       String?  @db.Text
+  testimony          String?  @db.Text
+  moderatedAt        DateTime?
+  moderatedById      String?
+  moderatedByName    String?
+  notifyAdminStatus  String?
+  notifyAckStatus    String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  prayingReactions   MiracleWallPrayingReaction[]
+
+  @@index([moderationStatus, createdAt])
+  @@index([submitterUserId, createdAt])
+  @@index([isAnswered, moderationStatus])
+}
+
+model MiracleWallPrayingReaction {
+  id        String             @id
+  requestId String
+  request   MiracleWallRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime           @default(now())
+
+  @@unique([requestId, userId])
+  @@index([requestId])
+  @@index([userId])
+}
