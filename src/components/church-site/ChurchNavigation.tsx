@@ -4,17 +4,33 @@ import { useRef, useState } from "react";
 
 const links = [
   { label: "About", href: "/about" },
-  { label: "Plan a Visit", href: "/visit" },
+  { label: "Visit", href: "/visit" },
   { label: "Events", href: "/events" },
-  { label: "Connect", children: [
-    { label: "Ministries", href: "/ministries" },
-    { label: "Contact", href: "/contact" },
-    { label: "Download the App", href: "/app" },
-  ] },
-  { label: "Watch", children: [
-    { label: "Watch Live", href: "/watch" },
-    { label: "Sermons", href: "/messages" },
-  ] },
+  {
+    label: "Connect",
+    children: [
+      { label: "Ministries", href: "/ministries" },
+      { label: "Contact", href: "/contact" },
+      { label: "Download the App", href: "/app" },
+    ],
+  },
+  {
+    label: "Watch",
+    children: [
+      { label: "Watch Live", href: "/watch" },
+      { label: "Sermons", href: "/messages" },
+    ],
+  },
+  {
+    label: "Resources",
+    children: [
+      { label: "Ministries", href: "/ministries" },
+      { label: "Sermons", href: "/messages" },
+      { label: "Giving", href: "/giving" },
+      { label: "Download the App", href: "/app" },
+    ],
+  },
+  { label: "Contact", href: "/contact" },
 ] as const;
 
 function NavigationLinks({ hover = false }: { hover?: boolean }) {
@@ -66,6 +82,7 @@ export function ChurchNavigation({ headerDark = false }: { headerDark?: boolean 
         type="button"
         aria-haspopup="dialog"
         aria-expanded={menuOpen}
+        data-testid="mobile-menu"
         data-header-tone={headerDark ? "dark" : "light"}
         onClick={() => {
           dialog.current?.showModal();

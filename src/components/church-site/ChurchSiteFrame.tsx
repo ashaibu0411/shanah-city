@@ -34,7 +34,7 @@ export function ChurchSiteFrame({
     <header className={headerClasses}>
       <div className="church-header-inner">
         <a href="/" className="church-logo" aria-label="Shanah City Church home">
-          <Image src={headerLogo} alt="" width={74} height={60} priority />
+          <Image src={headerLogo} alt="" width={92} height={72} priority />
         </a>
         <ChurchNavigation headerDark={headerDark} />
       </div>

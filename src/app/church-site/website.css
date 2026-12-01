@@ -30,25 +30,40 @@
 .church-header { background: #fff; color: var(--church-ink); position: sticky; top: 0; z-index: 30; box-shadow: 0 2px 8px #0002; }
 .church-header-inner {
   max-width: 1440px;
-  height: 81px;
+  min-height: 88px;
   margin-inline: auto;
   padding-inline: max(var(--church-gutter), 3.3vw);
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: clamp(12px, 2vw, 28px);
 }
 .church-logo { display: inline-flex; flex-shrink: 0; align-items: center; }
-.church-logo img { width: 74px; height: 60px; object-fit: contain; }
+.church-logo img { width: 92px; height: 72px; object-fit: contain; }
 .church-header-nav-slot { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; }
 .church-header-end { display: flex; flex-shrink: 0; align-items: center; gap: 12px; }
-.church-header-give { white-space: nowrap; }
-.church-desktop-nav, .church-desktop-nav summary {
+.church-header-give {
+  white-space: nowrap;
+  min-height: 52px;
+  padding: 12px 30px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: 6px;
+}
+.church-desktop-nav,
+.church-desktop-nav summary {
   display: flex;
   align-items: center;
-  gap: clamp(14px, 2vw, 32px);
-  font-size: 15px;
-  font-weight: 650;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: clamp(10px, 1.35vw, 22px);
+  font-family: var(--church-display), var(--font-sans), Arial, sans-serif;
+  font-size: clamp(11px, 0.95vw, 13px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .church-website nav a:hover, .church-website nav summary:hover { color: var(--church-blue); }
 .church-website nav details { position: relative; }
