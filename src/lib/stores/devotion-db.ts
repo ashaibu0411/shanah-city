@@ -32,6 +32,7 @@ function mapDevotion(record: {
   publishAt: Date | null;
   notifiedAt: Date | null;
   tags: unknown;
+  scriptureTranslation: string | null;
 }): Devotion {
   const tagsRaw = record.tags;
   const tags = Array.isArray(tagsRaw)
@@ -60,6 +61,7 @@ function mapDevotion(record: {
     publishAt: record.publishAt?.toISOString(),
     notifiedAt: record.notifiedAt?.toISOString(),
     tags: tags?.length ? tags : undefined,
+    scriptureTranslation: record.scriptureTranslation ?? undefined,
   };
 }
 
@@ -128,6 +130,7 @@ export async function createDevotion(
       artworkBannerUrl: input.artworkBannerUrl ?? null,
       publishAt: input.publishAt ? new Date(input.publishAt) : null,
       tags: input.tags?.length ? input.tags : undefined,
+      scriptureTranslation: input.scriptureTranslation ?? null,
       createdAt: now,
       updatedAt: now,
     },
@@ -198,6 +201,10 @@ export async function updateDevotion(
           : update.tags?.length
             ? update.tags
             : Prisma.DbNull,
+      scriptureTranslation:
+        update.scriptureTranslation === undefined
+          ? undefined
+          : update.scriptureTranslation ?? null,
       updatedAt: new Date(),
     },
   });
