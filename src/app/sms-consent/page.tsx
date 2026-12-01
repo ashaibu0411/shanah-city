@@ -53,9 +53,9 @@ export default function SmsConsentPage() {
       <section className="space-y-2 text-sm text-[#667085]">
         <h2 className="text-lg font-semibold text-[#17191c]">Opt out and help</h2>
         <p>
-          Reply <strong>STOP</strong> to unsubscribe or <strong>HELP</strong> for assistance. After STOP, you may
-          re-subscribe on this page with a new affirmative opt-in, or reply <strong>START</strong> where supported by
-          your carrier.
+          Reply <strong>STOP</strong> to unsubscribe or <strong>HELP</strong> for assistance. After STOP, campaign
+          messages stay off until you opt in again on this page by checking the box. A later START text does not
+          restore consent.
         </p>
       </section>
     </main>
