@@ -43,7 +43,7 @@ export function MiracleWallDestination({ signedIn }: { signedIn: boolean }) {
       <MiracleWallHero />
       <header className="space-y-2 border-b border-night-900/10 pb-4 dark:border-white/15">
         <h2 className="font-display text-xl font-semibold text-night-900 dark:text-sand-50">
-          Evidence of His faithfulness
+          Evidence of His Faithfulness
         </h2>
         <p className="text-sm text-night-600 dark:text-sand-300">
           Pray together. Believe together. Celebrate together.
