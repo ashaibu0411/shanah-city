@@ -1,4 +1,4 @@
-import { withDefaultCommunionArtwork } from "@/lib/communion-artwork";
+import { withDefaultEventArtwork } from "@/lib/event-default-artwork";
 import { readJsonFromData, writeJsonToData } from "@/lib/json-file-store";
 import { upcomingEvents } from "@/lib/site";
 import type { ChurchEvent } from "@/lib/types";
@@ -31,7 +31,7 @@ function sortEvents(events: ChurchEvent[]) {
 export async function getEventById(id: string) {
   const events = await readEvents();
   const event = events.find((item) => item.id === id);
-  return event ? withDefaultCommunionArtwork(event) : null;
+  return event ? withDefaultEventArtwork(event) : null;
 }
 
 export async function getEvents(options?: {
@@ -47,14 +47,14 @@ export async function getEvents(options?: {
   const visible = options?.includeUnpublished
     ? events
     : events.filter((event) => event.published !== false);
-  return visible.map((event) => withDefaultCommunionArtwork(event));
+  return visible.map((event) => withDefaultEventArtwork(event));
 }
 
 export async function createEvent(
   input: Omit<ChurchEvent, "id" | "sortOrder"> & { sortOrder?: number },
 ) {
   const events = await readEvents();
-  const event: ChurchEvent = withDefaultCommunionArtwork({
+  const event: ChurchEvent = withDefaultEventArtwork({
     ...input,
     id: `event-${Date.now()}`,
     published: input.published ?? true,
@@ -85,7 +85,7 @@ export async function deleteEvent(id: string) {
 
 export async function upsertEvent(event: ChurchEvent) {
   const events = await readEvents();
-  const artwork = withDefaultCommunionArtwork(event);
+  const artwork = withDefaultEventArtwork(event);
   const index = events.findIndex((item) => item.id === event.id);
   if (index === -1) {
     events.push({
@@ -94,7 +94,7 @@ export async function upsertEvent(event: ChurchEvent) {
       sortOrder: event.sortOrder ?? events.length,
     });
   } else {
-    events[index] = withDefaultCommunionArtwork({
+    events[index] = withDefaultEventArtwork({
       ...events[index],
       ...event,
       id: events[index].id,

@@ -63,7 +63,7 @@ function EventDetailCard({
         {needsRsvp ? <EventRsvpBadge /> : null}
       </div>
       {(event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl) ? (
-        <div className="mt-4 overflow-hidden rounded-2xl border border-night-900/10 bg-white">
+        <div className="mt-4 overflow-hidden rounded-2xl border border-night-900/10 bg-white dark:border-white/10 dark:bg-[#061018]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl}
