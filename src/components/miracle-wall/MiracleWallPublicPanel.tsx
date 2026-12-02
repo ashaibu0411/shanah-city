@@ -71,7 +71,7 @@ export function MiracleWallPublicPanel({ signedIn }: { signedIn: boolean }) {
     tab === "wall" ? activeWall : tab === "answered" ? answered : testimonies;
 
   return (
-    <section className="space-y-6" data-testid="miracle-wall-public">
+    <section id="prayer-wall" className="space-y-6" data-testid="miracle-wall-public">
       <div
         className="flex flex-wrap gap-2 border-b border-night-900/10 pb-2 dark:border-white/15"
         role="tablist"
@@ -79,8 +79,8 @@ export function MiracleWallPublicPanel({ signedIn }: { signedIn: boolean }) {
       >
         {(
           [
-            { id: "wall" as const, label: "Prayer wall" },
-            { id: "answered" as const, label: "Answered prayers" },
+            { id: "wall" as const, label: "Prayer Wall" },
+            { id: "answered" as const, label: "Answered Prayers" },
             { id: "testimonies" as const, label: "Testimonies" },
           ] as const
         ).map((item) => (
@@ -102,6 +102,12 @@ export function MiracleWallPublicPanel({ signedIn }: { signedIn: boolean }) {
       </div>
 
       <div className="flex flex-wrap gap-3">
+        <Link
+          href="/miracle-wall/submit?kind=testimony"
+          className="inline-flex min-h-11 items-center rounded-xl bg-[#10264a] px-4 text-sm font-semibold text-sand-50"
+        >
+          Share a testimony
+        </Link>
         {signedIn ? (
           <Link
             href="/miracle-wall/my"

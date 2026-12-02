@@ -21,9 +21,7 @@ export function middleware(request: NextRequest) {
     headers.set("x-shanah-standalone-public", "1");
     return NextResponse.next({ request: { headers } });
   }
-  const stagingPublicWebsite =
-    process.env.VERCEL_ENV === "preview" && process.env.STAGING_PUBLIC_WEBSITE_PREVIEW?.trim() === "1";
-  if (stagingPublicWebsite && (path === "/church-site" || path.startsWith("/church-site/"))) {
+  if (path === "/church-site" || path.startsWith("/church-site/")) {
     const headers = new Headers(request.headers);
     headers.set("x-shanah-public-home", "1");
     return NextResponse.next({ request: { headers } });
@@ -32,6 +30,13 @@ export function middleware(request: NextRequest) {
   const websitePreview = process.env.VERCEL_ENV === "preview"
     && process.env.VERCEL_GIT_COMMIT_REF === "feature/public-website-reference-v3"
     && [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].includes(host);
+  if ((publicHost || websitePreview) && path === "/miracle-wall") {
+    const headers = new Headers(request.headers);
+    headers.set("x-shanah-public-home", "1");
+    const url = request.nextUrl.clone();
+    url.pathname = "/church-site/miracle-wall";
+    return NextResponse.rewrite(url, { request: { headers } });
+  }
   if ((publicHost || websitePreview) && publicPages.has(path)) {
     const headers = new Headers(request.headers);
     headers.set("x-shanah-public-home", "1");
@@ -56,6 +61,7 @@ export const config = {
     "/contact",
     "/giving",
     "/app",
+    "/miracle-wall",
     "/sms-consent",
     "/privacy",
     "/terms",

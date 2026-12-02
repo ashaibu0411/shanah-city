@@ -1,20 +1,36 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 const links = [
   { label: "About", href: "/about" },
-  { label: "Plan a Visit", href: "/visit" },
+  { label: "Visit", href: "/visit" },
   { label: "Events", href: "/events" },
-  { label: "Connect", children: [
-    { label: "Ministries", href: "/ministries" },
-    { label: "Contact", href: "/contact" },
-    { label: "Download the App", href: "/app" },
-  ] },
-  { label: "Watch", children: [
-    { label: "Watch Live", href: "/watch" },
-    { label: "Sermons", href: "/messages" },
-  ] },
+  {
+    label: "Connect",
+    children: [
+      { label: "Ministries", href: "/ministries" },
+      { label: "Contact", href: "/contact" },
+      { label: "Download the App", href: "/app" },
+    ],
+  },
+  {
+    label: "Watch",
+    children: [
+      { label: "Watch Live", href: "/watch" },
+      { label: "Sermons", href: "/messages" },
+    ],
+  },
+  {
+    label: "Resources",
+    children: [
+      { label: "Ministries", href: "/ministries" },
+      { label: "Sermons", href: "/messages" },
+      { label: "Giving", href: "/giving" },
+      { label: "Download the App", href: "/app" },
+    ],
+  },
+  { label: "Contact", href: "/contact" },
 ] as const;
 
 function NavigationLinks({ hover = false }: { hover?: boolean }) {
@@ -52,21 +68,42 @@ function NavigationLinks({ hover = false }: { hover?: boolean }) {
     </details>);
 }
 
-export function ChurchNavigation() {
+export function ChurchNavigation({ headerDark = false }: { headerDark?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   return <>
-    <nav className="church-desktop-nav" aria-label="Main navigation"><NavigationLinks hover /></nav>
-    <a href="/give" className="church-button church-header-give">Give</a>
-    <button className="church-menu-toggle" type="button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
-      <span aria-hidden="true" /><span className="sr-only">Open menu</span>
-    </button>
-    <dialog className="church-mobile-menu" ref={dialog} aria-label="Church menu" onClick={event => {
-      if (event.target === event.currentTarget) event.currentTarget.close();
-    }}>
-      <div className="church-menu-content">
-        <button type="button" onClick={() => dialog.current?.close()}>Close menu</button>
-        <nav aria-label="Mobile navigation"><NavigationLinks /><a href="/give">Give</a></nav>
-      </div>
-    </dialog>
+    <div className="church-header-nav-slot">
+      <nav className="church-desktop-nav" aria-label="Main navigation"><NavigationLinks hover /></nav>
+    </div>
+    <div className="church-header-end">
+      <a href="/giving" className="church-button church-header-give">Giving</a>
+      <button
+        className="church-menu-toggle"
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={menuOpen}
+        data-testid="mobile-menu"
+        data-header-tone={headerDark ? "dark" : "light"}
+        onClick={() => {
+          dialog.current?.showModal();
+          setMenuOpen(true);
+        }}
+      >
+        <span aria-hidden="true" /><span className="sr-only">Open menu</span>
+      </button>
+      <dialog className="church-mobile-menu" ref={dialog} aria-label="Church menu" onClick={event => {
+        if (event.target === event.currentTarget) event.currentTarget.close();
+      }}
+      onClose={() => setMenuOpen(false)}
+      >
+        <div className="church-menu-content">
+          <button className="church-menu-close" type="button" onClick={() => dialog.current?.close()}>Close menu</button>
+          <nav aria-label="Mobile navigation" className="church-mobile-nav">
+            <NavigationLinks />
+            <a href="/giving" className="church-button church-mobile-give">Giving</a>
+          </nav>
+        </div>
+      </dialog>
+    </div>
   </>;
 }

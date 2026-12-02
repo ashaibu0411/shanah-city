@@ -17,8 +17,6 @@ export default async function ChurchSiteMiracleWallPage() {
   const user = await getUserFromSession(token);
 
   return (
-    <div className="church-miracle-wall-wrap py-8">
-      <MiracleWallDestination signedIn={Boolean(user)} />
-    </div>
+    <MiracleWallDestination signedIn={Boolean(user)} surface="public" />
   );
 }

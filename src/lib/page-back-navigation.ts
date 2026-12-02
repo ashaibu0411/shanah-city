@@ -31,6 +31,7 @@ const ROOT_PATHS = new Set([
   "/photos",
   "/guest",
   "/couples",
+  "/miracle-wall",
 ]);
 
 export function resolvePageBackLink(

@@ -16,5 +16,5 @@ export default async function MiracleWallPage() {
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   const user = await getUserFromSession(token);
 
-  return <MiracleWallDestination signedIn={Boolean(user)} />;
+  return <MiracleWallDestination signedIn={Boolean(user)} surface="app" />;
 }
