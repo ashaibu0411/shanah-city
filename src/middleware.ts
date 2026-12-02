@@ -21,6 +21,13 @@ export function middleware(request: NextRequest) {
     headers.set("x-shanah-standalone-public", "1");
     return NextResponse.next({ request: { headers } });
   }
+  const stagingPublicWebsite =
+    process.env.VERCEL_ENV === "preview" && process.env.STAGING_PUBLIC_WEBSITE_PREVIEW?.trim() === "1";
+  if (stagingPublicWebsite && (path === "/church-site" || path.startsWith("/church-site/"))) {
+    const headers = new Headers(request.headers);
+    headers.set("x-shanah-public-home", "1");
+    return NextResponse.next({ request: { headers } });
+  }
   const publicHost = host === "shanahcity.org" || host === "www.shanahcity.org";
   const websitePreview = process.env.VERCEL_ENV === "preview"
     && process.env.VERCEL_GIT_COMMIT_REF === "feature/public-website-reference-v3"
@@ -37,6 +44,8 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/church-site",
+    "/church-site/:path*",
     "/",
     "/visit",
     "/about",
