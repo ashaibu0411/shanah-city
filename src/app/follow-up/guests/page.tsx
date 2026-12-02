@@ -1,9 +1,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { GuestQueuePanel } from "@/components/frontliners/GuestQueuePanel";
-import { PageHeader } from "@/components/ui";
+import { GuestDirectory } from "@/components/follow-up/GuestDirectory";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
-import { canAccessFollowUp } from "@/lib/follow-up-access-server";
+import { canAccessFollowUp, canManageFollowUp } from "@/lib/follow-up-access-server";
 
 export default async function FollowUpGuestsPage() {
   const cookieStore = await cookies();
@@ -18,14 +17,7 @@ export default async function FollowUpGuestsPage() {
     redirect("/");
   }
 
-  return (
-    <>
-      <PageHeader
-        eyebrow="Follow-up ministry"
-        title="Guest queue"
-        description="Contact first-time guests within 48 hours. Updates sync with the church guest system."
-      />
-      <GuestQueuePanel variant="follow-up" />
-    </>
-  );
+  const canAdd = await canManageFollowUp(user);
+
+  return <GuestDirectory canAddGuest={canAdd} />;
 }
