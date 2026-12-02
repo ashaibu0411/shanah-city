@@ -70,9 +70,9 @@ export function premiumV4ServiceChip(campusLabel?: string) {
 }
 
 export function premiumV4HomeGreeting(firstName?: string | null) {
-  if (!firstName?.trim()) return null;
   const hour = new Date().getHours();
   const time =
     hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  return `${time}, ${firstName.trim().split(/\s+/)[0]}`;
+  const name = firstName?.trim().split(/\s+/)[0];
+  return name ? `${time}, ${name}` : time;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { AppHomePromos } from "@/components/home/AppHomePromos";
 import { MiracleWallHomeSection } from "@/components/home/MiracleWallHomeSection";
 import { PrayerHomeBanner } from "@/components/meetings/PrayerHomeBanner";
 import { AboutShanahHomeLink } from "@/components/home/premium/AboutShanahHomeLink";
@@ -45,29 +46,29 @@ export function PremiumHomeMobile({
     <>
       <PremiumHomeV3Chrome />
       <div className="premium-home-v3 premium-home-v4 premium-home-v3--spacing-v3 shanah-porcelain-home animate-fade-in">
+        <PremiumHomeV4Hero firstName={firstName} campusLabel={campus.city} editorial heroV3 />
         <PremiumStoriesSection
           sectionTitle="Stories"
           storiesPresentation="v6"
           homeV3
         />
-        <div className="mx-4"><PrayerHomeBanner variant="mobile" /></div>
-        <Link href="/fasting-prayer-2027" className="mx-4 block rounded-2xl border border-amber-200 bg-[#122c54] p-4 text-white shadow-lg"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-amber-200">14 Days · November 30 – December 13</p><p className="mt-1 text-lg font-semibold">Fasting & Praying into 2027</p><p className="mt-1 text-sm text-slate-200">Read all 14 days of scriptures and prophetic prayers →</p></Link>
-        <MiracleWallHomeSection className="mx-4 mt-4" />
-
-        <PremiumHomeV4Hero firstName={firstName} campusLabel={campus.city} editorial heroV3 />
+        <AppHomePromos>
+          <div className="mx-4"><PrayerHomeBanner variant="mobile" /></div>
+          <Link href="/fasting-prayer-2027" className="mx-4 block rounded-2xl border border-amber-200 bg-[#122c54] p-4 text-white shadow-lg"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-amber-200">14 Days · November 30 – December 13</p><p className="mt-1 text-lg font-semibold">Fasting & Praying into 2027</p><p className="mt-1 text-sm text-slate-200">Read all 14 days of scriptures and prophetic prayers →</p></Link>
+          <MiracleWallHomeSection className="mx-4" />
+          {urgentAlerts.length > 0 ? (
+            <UrgentNewsHomeStrip
+              alerts={urgentAlerts}
+              variant="mobile"
+              highlightAlertId={highlightAlertId}
+            />
+          ) : null}
+        </AppHomePromos>
 
         <PremiumHomeV3QuickTiles />
         <PremiumHomeV4GiveBar />
         <PremiumHomeV4UpcomingEvents rows={upcomingEventRows} />
         <PremiumHomeV4LatestSermon video={latestSermon} />
-
-        {urgentAlerts.length > 0 ? (
-          <UrgentNewsHomeStrip
-            alerts={urgentAlerts}
-            variant="mobile"
-            highlightAlertId={highlightAlertId}
-          />
-        ) : null}
 
         <AboutShanahHomeLink compact />
 

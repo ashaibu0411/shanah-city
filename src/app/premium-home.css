@@ -215,6 +215,12 @@ html.dark .premium-btn--secondary {
   text-align: center;
 }
 
+.premium-hero--desktop .premium-hero__greeting {
+  margin-bottom: 0.35rem;
+  font-size: clamp(1.15rem, 2vw, 1.5rem);
+  text-align: left;
+}
+
 .premium-hero__sub {
   margin-top: 0.65rem;
   font-size: clamp(0.9375rem, 1.2vw, 1.0625rem);

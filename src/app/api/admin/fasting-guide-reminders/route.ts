@@ -9,7 +9,7 @@ import {
 } from "@/lib/fasting-guide-reminder-config-server";
 
 const SLOT_LABELS: Record<FastingGuideNotifyKind, string> = {
-  morning_guide: "7:00 AM · daily fasting guide",
+  morning_guide: "5:30 PM · daily fasting guide",
   prayer_morning: "7:55 AM · Morning Prayer",
   prayer_6pm: "5:55 PM · Evening Prayer",
   prayer_8pm: "7:55 PM · Evening Prayer",

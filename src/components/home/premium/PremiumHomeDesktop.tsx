@@ -1,9 +1,12 @@
 "use client";
 
+import { AppHomePromos } from "@/components/home/AppHomePromos";
 import { MiracleWallHomeSection } from "@/components/home/MiracleWallHomeSection";
 import { site } from "@/lib/site";
+import { homeTimeGreeting } from "@/lib/home-premium";
 import { PrayerHomeBanner } from "@/components/meetings/PrayerHomeBanner";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { AboutShanahHomeLink } from "@/components/home/premium/AboutShanahHomeLink";
 
 import { UrgentNewsHomeStrip } from "@/components/home/UrgentNewsHomeStrip";
@@ -44,16 +47,18 @@ export function PremiumHomeDesktop({
 }: PremiumHomeDesktopProps) {
   const { user, loading } = useAuth();
   const firstName = user ? getPublicDisplayFirstName(user) : null;
+  const [greeting, setGreeting] = useState("Good Morning");
+  useEffect(() => {
+    setGreeting(homeTimeGreeting());
+  }, []);
 
   if (!loading && !user) return (
     <main className="mx-auto max-w-[1440px] bg-[#F8F5EF] text-[#2D2418]">
-        <div className="px-6 pb-6 pt-6 lg:px-16">
-          <PremiumStoriesSection sectionTitle="Stories" />
-        </div>
         <section aria-label="Welcome to Shanah City" className="relative isolate flex min-h-[480px] items-end overflow-hidden rounded-2xl bg-[#2D2418] px-6 py-12 sm:px-12 lg:min-h-[620px] lg:px-16 lg:py-20">
           <img src={publicPhotos[0] || churchImages.live} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover" />
           <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-black/85 via-black/60 to-black/25" />
           <div className="max-w-3xl text-white">
+            <p className="mb-2 text-lg font-semibold !text-white">{greeting}</p>
             <p className="mb-5 text-xs font-bold uppercase tracking-[0.2em] !text-[#F2C4B0]">Welcome to Shanah City</p>
             <h1 className="!text-white font-normal tracking-tight leading-[1.06] text-[clamp(2.5rem,6vw,5.5rem)]">Changing lives.<br />To higher levels in God.</h1>
             <p className="mt-6 max-w-xl text-lg !text-white">A place to encounter God, discover purpose and find your family.</p>
@@ -63,17 +68,24 @@ export function PremiumHomeDesktop({
             </div>
           </div>
         </section>
+        <div className="px-6 pb-6 pt-6 lg:px-16">
+          <PremiumStoriesSection sectionTitle="Stories" />
+        </div>
+        <AppHomePromos>
+          {urgentAlerts.length > 0 ? <UrgentNewsHomeStrip alerts={urgentAlerts} highlightAlertId={highlightAlertId} variant="desktop" /> : null}
+          <MiracleWallHomeSection className="px-6 lg:px-16" />
+          <div className="px-6 lg:px-16">
+            <Link href="/fasting-prayer-2027" className="block rounded-lg bg-[#2D2418] p-6 !text-white"><span className="text-xs uppercase tracking-widest">November 30 – December 13</span><h2 className="mt-2 text-2xl !text-white">14 Days of Fasting &amp; Praying into 2027</h2><p>Read the complete daily guide →</p></Link>
+          </div>
+        </AppHomePromos>
       <nav aria-label="Explore Shanah City" className="grid grid-cols-2 divide-x divide-[#ded5c8] border-b border-[#ded5c8] md:grid-cols-4">
         {[["I'm new here",site.visitCTA.href],["Watch online","/live"],["Find community","/groups"],["Upcoming events","/calendar"]].map(([label,href]) => <Link key={href} href={href} className="p-5 font-semibold !text-[#2D2418] hover:underline">{label} ↗</Link>)}
       </nav>
-      {urgentAlerts.length > 0 && <UrgentNewsHomeStrip alerts={urgentAlerts} highlightAlertId={highlightAlertId} variant="desktop" />}
-      <MiracleWallHomeSection className="px-6 pt-8 lg:px-16" />
       <section className="grid items-center gap-8 px-6 py-14 md:grid-cols-2 lg:px-16 lg:py-24">
         <div><p className="text-xs font-bold uppercase tracking-widest !text-[#A3462E]">More than a church</p><h2 className="mt-4 text-4xl font-normal tracking-tight !text-[#2D2418] lg:text-6xl">You belong here.</h2><p className="mt-5 text-lg leading-relaxed !text-[#594D40]">{site.description}</p><Link href="/about" className="mt-6 inline-block font-semibold !text-[#A3462E]">Discover our story →</Link></div>
         {publicPhotos[1] && <img src={publicPhotos[1]} alt="Shanah City community" loading="lazy" className="aspect-[4/3] w-full rounded-lg object-cover" />}
       </section>
       <section className="border-y border-[#ded5c8] bg-[#FDFBF9] px-6 py-12 lg:px-16">
-        <Link href="/fasting-prayer-2027" className="mb-8 block rounded-lg bg-[#2D2418] p-6 !text-white"><span className="text-xs uppercase tracking-widest">November 30 – December 13</span><h2 className="mt-2 text-2xl !text-white">14 Days of Fasting &amp; Praying into 2027</h2><p>Read the complete daily guide →</p></Link>
         <PremiumUpcomingEvents rows={upcomingEventRows} variant="desktop" />
       </section>
       <section className="grid gap-8 bg-[#2D2418] px-6 py-14 text-white md:grid-cols-2 lg:px-16 lg:py-20">
@@ -90,21 +102,21 @@ export function PremiumHomeDesktop({
 
   return (
     <div className="premium-home premium-home--desktop">
-      <PremiumStoriesSection sectionTitle="Stories" />
-      <PrayerHomeBanner variant="desktop" />
-      {urgentAlerts.length > 0 ? (
-        <UrgentNewsHomeStrip
-          alerts={urgentAlerts}
-          highlightAlertId={highlightAlertId}
-          variant="desktop"
-        />
-      ) : null}
-
-      <Link href="/fasting-prayer-2027" className="mb-6 block rounded-2xl bg-[#122c54] px-6 py-5 text-white"><span className="text-xs font-semibold uppercase tracking-widest text-amber-200">November 30 – December 13</span><h2 className="mt-2 text-2xl font-semibold">14 Days of Fasting & Praying into 2027</h2><p className="mt-1 text-sm text-slate-200">Read the complete daily guide →</p></Link>
-      <MiracleWallHomeSection className="mb-6" />
-      <PremiumEngagementRail variant="desktop" />
-
       <PremiumHomeHero variant="desktop" firstName={firstName} />
+      <PremiumStoriesSection sectionTitle="Stories" />
+      <AppHomePromos>
+        <PrayerHomeBanner variant="desktop" />
+        {urgentAlerts.length > 0 ? (
+          <UrgentNewsHomeStrip
+            alerts={urgentAlerts}
+            highlightAlertId={highlightAlertId}
+            variant="desktop"
+          />
+        ) : null}
+        <Link href="/fasting-prayer-2027" className="block rounded-2xl bg-[#122c54] px-6 py-5 text-white"><span className="text-xs font-semibold uppercase tracking-widest text-amber-200">November 30 – December 13</span><h2 className="mt-2 text-2xl font-semibold">14 Days of Fasting & Praying into 2027</h2><p className="mt-1 text-sm text-slate-200">Read the complete daily guide →</p></Link>
+        <MiracleWallHomeSection />
+        <PremiumEngagementRail variant="desktop" />
+      </AppHomePromos>
 
       <PremiumQuickActions />
 
