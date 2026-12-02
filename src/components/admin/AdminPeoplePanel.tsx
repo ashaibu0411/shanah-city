@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AdminMemberDetail } from "@/components/admin/AdminMemberDetail";
@@ -78,6 +79,15 @@ export function AdminPeoplePanel() {
       )}
 
       <AdminPastoralRoleShortcuts className="mb-6" />
+
+      <p className="mb-4 text-sm text-night-600">
+        <Link
+          href="/admin/people/duplicates"
+          className="font-medium text-night-900 underline decoration-night-300 underline-offset-2"
+        >
+          Review potential duplicate accounts
+        </Link>
+      </p>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
         <Card className={`p-0 ${selected ? "hidden lg:block" : ""}`}>
