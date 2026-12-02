@@ -7,6 +7,7 @@ export const FASTING_GUIDE_NOTIFY_MINUTE = 0;
 
 export type FastingGuideNotifyKind =
   | "morning_guide"
+  | "prayer_morning"
   | "prayer_6pm"
   | "prayer_8pm"
   | "prayer_midnight";
@@ -25,6 +26,7 @@ export const FASTING_GUIDE_NOTIFY_SLOTS: {
   windowMinutes: number;
 }[] = [
   { kind: "morning_guide", hour: 7, minute: 0, windowMinutes: 15 },
+  { kind: "prayer_morning", hour: 7, minute: 55, windowMinutes: 15 },
   { kind: "prayer_6pm", hour: 17, minute: 55, windowMinutes: 15 },
   { kind: "prayer_8pm", hour: 19, minute: 55, windowMinutes: 15 },
   /** Closing prayer for the fasting day (11:55 PM MST, still on that calendar day). */
@@ -80,12 +82,11 @@ export function fastingGuideNotifySlotDue(
   const day = fastingGuideDay(reference);
   if (!day) return null;
   const { hour, minute } = denverHourMinute(reference);
+  const nowMinutes = hour * 60 + minute;
   for (const slot of FASTING_GUIDE_NOTIFY_SLOTS) {
-    if (
-      hour === slot.hour &&
-      minute >= slot.minute &&
-      minute < slot.minute + slot.windowMinutes
-    ) {
+    const start = slot.hour * 60 + slot.minute;
+    // Windows may cross the hour so the :00/:05/:10 retry crons still match.
+    if (nowMinutes >= start && nowMinutes < start + slot.windowMinutes) {
       return { day, kind: slot.kind };
     }
   }

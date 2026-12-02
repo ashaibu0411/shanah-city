@@ -32,7 +32,7 @@ export default async function FastingPrayerDay({ params }: { params: Promise<{ d
         </p>
         <h1 className="mt-4 font-display text-3xl font-semibold leading-tight sm:text-4xl">{title}</h1>
         <p className="mt-3 text-sm text-slate-200">{date}</p>
-        <div className="mt-5">
+        <div id="prayer-line" className="mt-5 scroll-mt-24">
           <FastingShiftYourMorningZoomButton />
         </div>
       </header>
