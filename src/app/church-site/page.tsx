@@ -94,11 +94,11 @@ export default async function ChurchSitePage() {
           {upcoming.map(({ event, occurrenceDate }, index) => {
             const artwork = event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl;
             return <article className="church-event-card" key={event.id}>
-              <div className="church-card-photo">
+              <div className={artwork ? "church-card-photo church-card-photo-flyer" : "church-card-photo"}>
                 {artwork ? <>
                 {/* Calendar artwork can use dynamically configured storage hosts. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={artwork} alt="" loading="lazy" decoding="async" />
+                <img src={artwork} alt="" width={1024} height={576} loading="lazy" decoding="async" />
                 </> : <Image src={eventPhotos[index]} alt="" fill sizes="(max-width: 767px) 100vw, (max-width: 1024px) 50vw, 34vw" />}
               </div>
               <div className="church-event-card-copy">
