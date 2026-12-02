@@ -456,6 +456,10 @@ body.premium-home-v3-active .ph4-event-row.ph4-event-row--flyer {
   object-fit: contain;
 }
 
+body.premium-home-v3-active .ph4-event-row--flyer .ph4-event-row__meta {
+  white-space: normal;
+}
+
 .ph4-sermon {
   display: flex;
   align-items: stretch;

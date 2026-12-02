@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAppShell } from "@/components/app/AppShellContext";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -18,6 +18,8 @@ import { EventRsvpBadge } from "@/components/calendar/EventRsvpBadge";
 import { useMyEventRsvps } from "@/components/calendar/useMyEventRsvps";
 import { EventShareTools } from "@/components/share/EventShareTools";
 import { isOutlookSyncedEventId } from "@/lib/calendar-utils";
+import { getZonedDateParts } from "@/lib/denver-time";
+import { churchEventOccurrenceDate } from "@/lib/home-upcoming-events";
 import type { ArtworkFields } from "@/lib/content-artwork";
 import type { ChurchEvent } from "@/lib/types";
 import { Button, Card } from "@/components/ui";
@@ -148,14 +150,13 @@ export function CalendarHub() {
     void loadEvents();
   }, []);
 
-  useEffect(() => {
-    if (!highlightEventId || events.length === 0) return;
-    const element = document.getElementById(`event-${highlightEventId}`);
-    if (!element) return;
-    window.setTimeout(() => {
-      element.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 100);
-  }, [highlightEventId, events]);
+  const focusDate = useMemo(() => {
+    if (!highlightEventId || events.length === 0) return null;
+    const event = events.find((entry) => entry.id === highlightEventId);
+    if (!event) return null;
+    const todayKey = getZonedDateParts(new Date(), "America/Denver").dateKey;
+    return churchEventOccurrenceDate(event, todayKey);
+  }, [events, highlightEventId]);
 
   function updateEventArtwork(id: string, artwork: ArtworkFields) {
     setEvents((current) =>
@@ -267,6 +268,8 @@ export function CalendarHub() {
       ) : (
         <CalendarMonthView
           items={events}
+          focusDate={focusDate}
+          focusItemId={highlightEventId}
           emptyDayLabel="No church events on this day."
           renderItem={(event) => (
             <EventDetailCard

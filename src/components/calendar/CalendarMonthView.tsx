@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { WorshipPlanDayPicker } from "@/components/calendar/WorshipPlanDayPicker";
 import {
   dayHasWorshipPlannerLink,
@@ -34,6 +34,9 @@ type CalendarMonthViewProps<T extends CalendarPlannable> = {
   canManageWorship?: boolean;
   /** Avoid forcing a wide month grid — keeps the calendar inside its parent. */
   containInParent?: boolean;
+  /** Open this yyyy-mm-dd when a shared event link is present. */
+  focusDate?: string | null;
+  focusItemId?: string | null;
 };
 
 const WEEKDAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -307,6 +310,8 @@ export function CalendarMonthView<T extends CalendarPlannable>({
   worshipPlans,
   canManageWorship = false,
   containInParent = false,
+  focusDate = null,
+  focusItemId = null,
 }: CalendarMonthViewProps<T>) {
   const router = useRouter();
   const worshipLinked = worshipPlans !== undefined;
@@ -321,6 +326,23 @@ export function CalendarMonthView<T extends CalendarPlannable>({
   const [weekStart, setWeekStart] = useState(() => startOfWeekSunday(todayKey));
   const [selectedDate, setSelectedDate] = useState<string | null>(todayKey);
   const [multiPlanDate, setMultiPlanDate] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!focusDate || !/^\d{4}-\d{2}-\d{2}$/.test(focusDate)) return;
+    const [year, month] = focusDate.split("-").map(Number);
+    setMonthCursor({ year, month: month - 1 });
+    setWeekStart(startOfWeekSunday(focusDate));
+    setSelectedDate(focusDate);
+    if (!focusItemId) return;
+    const timer = window.setTimeout(() => {
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.getElementById(`event-${focusItemId}`)?.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "start",
+      });
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [focusDate, focusItemId]);
 
   const itemsByDate = useMemo(
     () => groupItemsByDate(items, monthCursor.year, monthCursor.month),
