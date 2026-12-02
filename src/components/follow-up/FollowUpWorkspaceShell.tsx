@@ -13,7 +13,7 @@ export function FollowUpWorkspaceShell({
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-5 lg:max-w-5xl lg:px-8">
+    <div className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-5 lg:max-w-5xl lg:px-8">
       <header className="space-y-1">
         {subtitle ? (
           <p className="text-xs font-medium text-[#10264a] dark:text-sand-300">{subtitle}</p>

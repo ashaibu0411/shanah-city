@@ -4,6 +4,7 @@ import { groupsPremium } from "@/components/groups/groups-premium";
 import { getCampus } from "@/lib/site";
 import type { GroupSummary } from "@/lib/group-types";
 import { getGroupArtwork } from "@/lib/group-artwork";
+import { isFollowUpGroup } from "@/lib/follow-up-types";
 
 export function GroupListItem({ group }: { group: GroupSummary }) {
   const artworkUrl = getGroupArtwork(group, "square");
@@ -11,7 +12,14 @@ export function GroupListItem({ group }: { group: GroupSummary }) {
   const preview = group.description.trim() || (campusLabel ? `${campusLabel} · Ministry group` : "Tap to open group");
 
   return (
-    <Link href={`/groups/${group.id}`} className={groupsPremium.listRow}>
+    <Link
+      href={
+        isFollowUpGroup(group) && group.isMember && !group.trainingPending
+          ? "/follow-up"
+          : `/groups/${group.id}`
+      }
+      className={groupsPremium.listRow}
+    >
       <span className={groupsPremium.iconTile}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={artworkUrl} alt="" className={groupsPremium.iconTileImage} />

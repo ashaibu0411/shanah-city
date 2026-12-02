@@ -133,8 +133,26 @@ export function resolvePageBackLink(
     return { href: "/groups", label: "Back to groups" };
   }
 
-  if (path.startsWith("/follow-up/")) {
+  if (path === "/follow-up" || path === "/admin/guests") {
     return { href: "/groups", label: "Back to groups" };
+  }
+
+  if (/^\/follow-up\/guests\/[^/]+$/.test(path)) {
+    return { href: "/follow-up/guests", label: "Back to guests" };
+  }
+
+  const adminGuestMatch = path.match(/^\/admin\/guests\/([^/]+)$/);
+  const adminSections = new Set(["directory", "assignments", "callbacks", "referrals", "reports", "team"]);
+  if (adminGuestMatch && !adminSections.has(adminGuestMatch[1])) {
+    return { href: "/admin/guests/directory", label: "Back to guests" };
+  }
+
+  if (path.startsWith("/follow-up/")) {
+    return { href: "/follow-up", label: "Back" };
+  }
+
+  if (path.startsWith("/admin/guests/")) {
+    return { href: "/admin/guests", label: "Back" };
   }
 
   if (path.startsWith("/ministry-reports")) {

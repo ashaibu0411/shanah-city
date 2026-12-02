@@ -6,7 +6,8 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { FollowUpAssignmentSheet } from "@/components/follow-up/FollowUpAssignmentSheet";
 import { useFollowUpWorkspace } from "@/components/follow-up/FollowUpWorkspaceContext";
 import { useGuestList } from "@/components/follow-up/useGuestList";
-import { guestProfileHref, guestDirectoryHref } from "@/lib/follow-up-workspace-paths";
+import { formatGuestShortDateTime } from "@/lib/follow-up-guest-view";
+import { guestProfileHref } from "@/lib/follow-up-workspace-paths";
 
 type Assignment = {
   guestId: string;
@@ -107,7 +108,7 @@ export function FollowUpTasksWorkspace() {
         </p>
       )}
 
-      <ul className="divide-y divide-night-900/8 rounded-2xl bg-white dark:divide-white/10 dark:bg-night-900/30">
+      <ul className="divide-y divide-night-900/10 dark:divide-white/10">
         {myTasks.map((task) => {
           const guest = guests.find((g) => g.id === task.guestId);
           const overdue = new Date(task.dueAt).getTime() < Date.now();
@@ -115,13 +116,13 @@ export function FollowUpTasksWorkspace() {
             <li key={task.guestId}>
               <Link
                 href={guestProfileHref(variant, task.guestId)}
-                className="flex min-h-[72px] flex-col justify-center gap-1 px-4 py-3 hover:bg-sand-50 dark:hover:bg-night-900/50"
+                className="flex min-h-14 flex-col justify-center gap-0.5 py-2.5"
               >
                 <span className="font-semibold text-night-900 dark:text-sand-50">
                   {guest?.name ?? "Guest"}
                 </span>
-                <span className={`text-sm ${overdue ? "text-red-700 dark:text-red-300" : "text-night-600 dark:text-sand-300"}`}>
-                  Due {new Date(task.dueAt).toLocaleString()}
+                <span className={`text-sm ${overdue ? "font-semibold text-clay-700 dark:text-clay-300" : "text-night-600 dark:text-sand-300"}`}>
+                  Due {formatGuestShortDateTime(task.dueAt)}
                   {isLeaderView ? ` · ${task.workerName}` : ""}
                 </span>
               </Link>
@@ -161,12 +162,6 @@ export function FollowUpTasksWorkspace() {
           {message}
         </p>
       ) : null}
-
-      <p className="text-sm">
-        <Link href={guestDirectoryHref(variant)} className="font-semibold text-[#10264a] underline dark:text-sand-100">
-          Browse directory
-        </Link>
-      </p>
 
       {sheetGuest ? (
         <FollowUpAssignmentSheet

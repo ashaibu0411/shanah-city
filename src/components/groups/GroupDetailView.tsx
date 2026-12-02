@@ -28,7 +28,6 @@ import { CoupleMentorPanel } from "@/components/groups/CoupleMentorPanel";
 import { CouplePrayerPanel } from "@/components/groups/CouplePrayerPanel";
 import { GroupResourcesPanel } from "@/components/groups/GroupResourcesPanel";
 import { Button, Card } from "@/components/ui";
-import { GuestQueuePanel } from "@/components/frontliners/GuestQueuePanel";
 import {
   groupHasEmbeddedCalendar,
   FOLLOW_UP_GROUP_ID,
@@ -199,8 +198,6 @@ export function GroupDetailView({
   const isChoirGroup = detail.id === SHANAH_WORSHIP_GROUP_ID;
   const showChoirHome =
     isChoirGroup && hasMemberAccess && detailSection === "overview" && !detail.trainingPending;
-  const showGuestQueueTab =
-    isFollowUpGroup && permissions.canAccessFollowUp && (hasMemberAccess || permissions.canManageAdmin);
   const groupLeaders = useMemo(
     () =>
       detail.members.filter(
@@ -241,7 +238,6 @@ export function GroupDetailView({
       tabs.push({ id: "manage", label: "Manage" });
     }
     if (showLeaderReport) tabs.push({ id: "report", label: "Report" });
-    if (showGuestQueueTab) tabs.push({ id: "guests", label: "Guests" });
     if (showEmbeddedCalendar) tabs.push({ id: "calendar", label: "Events" });
     if (isYoungAdultsHubGroup && hasMemberAccess) {
       tabs.push({ id: "prayer", label: "Prayer" });
@@ -262,7 +258,6 @@ export function GroupDetailView({
   }, [
     showEmbeddedCalendar,
     showLeaderReport,
-    showGuestQueueTab,
     isPowerCouplesGroup,
     isYoungAdultsHubGroup,
     hasMemberAccess,
@@ -322,7 +317,7 @@ export function GroupDetailView({
       return;
     }
     if (action.action === "guests") {
-      setDetailSection("guests");
+      router.push("/follow-up");
       return;
     }
     if (action.action === "invite") {
@@ -409,7 +404,7 @@ export function GroupDetailView({
   ) : !detail.isMember ? (
     isSiteAdminManaging ? (
       <div className="space-y-3">
-        {isFollowUpGroup && <Button href="/follow-up/guests" className="w-full">Open Guest Care Dashboard</Button>}
+        {isFollowUpGroup && <Button href="/follow-up" className="w-full">Open Follow-Up Ministry</Button>}
         <p className="rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900 dark:bg-violet-950/45 dark:text-violet-100">
           Admin access — open Manage to add members and assign a group leader.
         </p>
@@ -595,22 +590,6 @@ export function GroupDetailView({
           <CoupleMentorPanel groupId={detail.id} />
         ) : detailSection === "growth" && isPowerCouplesGroup && hasMemberAccess && user ? (
           <CoupleEnrichmentPanel groupId={detail.id} />
-        ) : detailSection === "guests" && showGuestQueueTab && user ? (
-          <div className="space-y-6">
-            <Card className="p-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-clay-700">
-                Follow-Up Ministry
-              </p>
-              <p className="mt-1 font-display text-lg font-semibold text-night-900">
-                Contact guests within 48 hours
-              </p>
-              <p className="mt-2 text-sm text-night-600">
-                Work the queue below, log outcomes in your monthly report, and escalate urgent
-                pastoral needs to staff immediately.
-              </p>
-            </Card>
-            <GuestQueuePanel variant="follow-up" compactHeader />
-          </div>
         ) : detailSection === "overview" && user ? (
           isPowerCouplesGroup ? (
             <CouplesHubGroupDashboard
