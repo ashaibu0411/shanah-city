@@ -436,6 +436,26 @@ body.premium-home-v4-active .premium-home-v4 > .urgent-news-home-strip--embedded
   flex-shrink: 0;
 }
 
+.ph4-event-row--flyer,
+body.premium-home-v3-active .ph4-event-row.ph4-event-row--flyer {
+  flex-wrap: wrap;
+  align-items: center;
+  height: auto;
+}
+
+.ph4-event-row__flyer {
+  position: relative;
+  flex: 1 0 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 0.65rem;
+  background: #061018;
+}
+
+.ph4-event-row__flyer img {
+  object-fit: contain;
+}
+
 .ph4-sermon {
   display: flex;
   align-items: stretch;
