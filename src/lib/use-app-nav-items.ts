@@ -14,8 +14,11 @@ import {
   worshipNavItem,
   temperamentShepherdingNavItem,
   writeDevotionsNavItem,
+  miracleWallNavItem,
+  miracleWallModerationNavItem,
   type AppNavItem,
 } from "@/lib/site";
+import { miracleWallClientEnabled } from "@/lib/miracle-wall-feature";
 import { canAccessAdminPortal } from "@/lib/admin-portal-links";
 import type { PublicMember } from "@/lib/auth-types";
 
@@ -31,6 +34,7 @@ type NavPermissions = {
   canAccessMarriageCounselorAssignments: boolean;
   canAccessTemperamentShepherdingHub: boolean;
   canAccessAskShepherd: boolean;
+  canModerateMiracleWall: boolean;
 };
 
 function insertAfterGroups(items: AppNavItem[], ...toInsert: AppNavItem[]): AppNavItem[] {
@@ -57,6 +61,16 @@ export function buildAppNavItems(
     afterGroups.unshift(couplesNavItem);
   }
   items = insertAfterGroups(items, ...afterGroups);
+
+  if (miracleWallClientEnabled()) {
+    const communityIndex = items.findIndex((item) => item.href === "/community");
+    const insertAt = communityIndex === -1 ? items.length : communityIndex + 1;
+    const miracleItems: AppNavItem[] = [miracleWallNavItem];
+    if (user && permissions.canModerateMiracleWall) {
+      miracleItems.push(miracleWallModerationNavItem);
+    }
+    items = [...items.slice(0, insertAt), ...miracleItems, ...items.slice(insertAt)];
+  }
 
   if (user && permissions.canAccessMarriageCounselorAssignments) {
     const marriageIdx = items.findIndex((item) => item.href === marriageCounselingNavItem.href);
@@ -185,6 +199,7 @@ export function useAppNavItems(): AppNavItem[] {
       permissions.canAccessMarriageCounselorAssignments,
       permissions.canAccessTemperamentShepherdingHub,
       permissions.canAccessAskShepherd,
+      permissions.canModerateMiracleWall,
     ],
   );
 }

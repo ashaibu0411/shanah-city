@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { canManageAsAdmin } from "@/lib/admin-access-server";
+import { canModerateMiracleWall } from "@/lib/miracle-wall-access-server";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { prisma } from "@/lib/db";
 import { isMiracleWallEnabled } from "@/lib/miracle-wall-feature";
@@ -16,7 +16,7 @@ async function requireAdmin() {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   const user = await getUserFromSession(token);
-  if (!user || !(await canManageAsAdmin(user))) return null;
+  if (!user || !(await canModerateMiracleWall(user))) return null;
   return user;
 }
 

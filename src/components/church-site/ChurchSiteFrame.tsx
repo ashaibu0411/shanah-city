@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { miracleWallClientEnabled } from "@/lib/miracle-wall-feature";
 import { brandLogos, site } from "@/lib/site";
 import { ChurchNavigation } from "./ChurchNavigation";
 
@@ -11,6 +12,7 @@ const footerLinks = [
   { label: "Sermons", href: "/messages" },
   { label: "Watch Live", href: "/watch" },
   { label: "Contact", href: "/contact" },
+  ...(miracleWallClientEnabled() ? [{ label: "Miracle Wall", href: "/miracle-wall" }] : []),
   { label: "Download the App", href: "/app" },
   { label: "Giving", href: "/giving" },
 ];

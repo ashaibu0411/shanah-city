@@ -151,6 +151,7 @@ export async function submitMiracleWallRequest(input: {
   submitterName?: string | null;
   submitterEmail?: string | null;
   campusId?: string;
+  kind?: "prayer" | "testimony";
 }) {
   const body = input.body.trim();
   if (!body) throw new Error("Write your prayer request.");
@@ -163,6 +164,9 @@ export async function submitMiracleWallRequest(input: {
       id,
       body,
       visibility: input.visibility,
+      testimony: input.kind === "testimony" ? body : null,
+      isAnswered: input.kind === "testimony",
+      answeredAt: input.kind === "testimony" ? now : null,
       moderationStatus: "pending",
       submitterUserId: input.submitterUserId ?? null,
       submitterName: input.submitterName?.trim() || null,

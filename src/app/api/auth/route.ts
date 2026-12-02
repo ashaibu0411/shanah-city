@@ -76,6 +76,7 @@ const unauthenticatedPermissions = {
   canAccessMarriageCounselorAssignments: false,
   canAccessTemperamentShepherdingHub: false,
   canAccessAskShepherd: false,
+  canModerateMiracleWall: false,
 };
 
 function unauthenticatedAuthResponse(clearSessionCookie: boolean) {

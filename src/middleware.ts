@@ -23,9 +23,11 @@ export function middleware(request: NextRequest) {
   }
   const stagingPublicWebsite =
     process.env.VERCEL_ENV === "preview" && process.env.STAGING_PUBLIC_WEBSITE_PREVIEW?.trim() === "1";
+  const churchSiteMiracle =
+    path === "/church-site/miracle-wall" || path.startsWith("/church-site/miracle-wall/");
   if (
     (stagingPublicWebsite && (path === "/church-site" || path.startsWith("/church-site/")))
-    || path === "/church-site/miracle-wall"
+    || churchSiteMiracle
   ) {
     const headers = new Headers(request.headers);
     headers.set("x-shanah-public-home", "1");
@@ -36,12 +38,15 @@ export function middleware(request: NextRequest) {
   const websitePreview = process.env.VERCEL_ENV === "preview"
     && process.env.VERCEL_GIT_COMMIT_REF === "feature/public-website-reference-v3"
     && [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].includes(host);
-  if ((publicHost || websitePreview) && path === "/miracle-wall") {
+  if (
+    (publicHost || websitePreview) &&
+    (path === "/miracle-wall" || path.startsWith("/miracle-wall/"))
+  ) {
     const headers = new Headers(request.headers);
     headers.set("x-shanah-public-home", "1");
-    headers.set("x-shanah-dark-header", "1");
+    if (path === "/miracle-wall") headers.set("x-shanah-dark-header", "1");
     const url = request.nextUrl.clone();
-    url.pathname = "/church-site/miracle-wall";
+    url.pathname = `/church-site${path}`;
     return NextResponse.rewrite(url, { request: { headers } });
   }
   if ((publicHost || websitePreview) && publicPages.has(path)) {
@@ -69,6 +74,7 @@ export const config = {
     "/giving",
     "/app",
     "/miracle-wall",
+    "/miracle-wall/:path*",
     "/sms-consent",
     "/privacy",
     "/terms",

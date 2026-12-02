@@ -71,9 +71,9 @@ export function MiracleWallPublicPanel({ signedIn }: { signedIn: boolean }) {
     tab === "wall" ? activeWall : tab === "answered" ? answered : testimonies;
 
   return (
-    <section id="prayer-wall" className="space-y-6" data-testid="miracle-wall-public">
+    <section className="space-y-5" data-testid="miracle-wall-public">
       <div
-        className="flex flex-wrap gap-2 border-b border-night-900/10 pb-2 dark:border-white/15"
+        className="flex gap-5 overflow-x-auto border-b border-[#10264a]/15"
         role="tablist"
         aria-label="Miracle Wall sections"
       >
@@ -90,11 +90,7 @@ export function MiracleWallPublicPanel({ signedIn }: { signedIn: boolean }) {
             role="tab"
             aria-selected={tab === item.id}
             onClick={() => setTab(item.id)}
-            className={`min-h-11 rounded-xl px-4 text-sm font-semibold ${
-              tab === item.id
-                ? "bg-[#10264a] text-sand-50 dark:bg-sand-100 dark:text-night-900"
-                : "bg-sand-100 text-night-700 dark:bg-night-800 dark:text-sand-100"
-            }`}
+            className="miracle-tab"
           >
             {item.label}
           </button>
@@ -102,41 +98,45 @@ export function MiracleWallPublicPanel({ signedIn }: { signedIn: boolean }) {
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <Link
-          href="/miracle-wall/submit?kind=testimony"
-          className="inline-flex min-h-11 items-center rounded-xl bg-[#10264a] px-4 text-sm font-semibold text-sand-50"
-        >
+        <Link href="/miracle-wall/submit?kind=testimony" className="miracle-btn-primary">
           Share a testimony
         </Link>
         {signedIn ? (
-          <Link
-            href="/miracle-wall/my"
-            className="inline-flex min-h-11 items-center rounded-xl border border-night-200 px-4 text-sm font-semibold dark:border-night-700"
-          >
+          <Link href="/miracle-wall/my" className="miracle-btn-secondary">
             My prayers
           </Link>
         ) : (
-          <Link
-            href="/sign-in?next=/miracle-wall/my"
-            className="inline-flex min-h-11 items-center rounded-xl border border-night-200 px-4 text-sm font-semibold"
-          >
+          <Link href="/sign-in?next=/miracle-wall/my" className="miracle-btn-secondary">
             Sign in
           </Link>
         )}
       </div>
 
-      {message ? <p className="text-sm text-clay-700 dark:text-clay-300">{message}</p> : null}
-      {loading ? <p className="text-night-600 dark:text-sand-300">Loading…</p> : null}
+      {message ? <p className="text-sm font-semibold text-[#8a3b28]">{message}</p> : null}
+      {loading ? <p className="text-[#5c5348]">Loading the wall…</p> : null}
 
       {!loading && show.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-night-200 bg-sand-50 p-8 text-center dark:border-night-700 dark:bg-night-900/40">
-          <p className="font-display text-lg text-night-900 dark:text-sand-50">
+        <div className="rounded-2xl bg-[#f7f3ea] px-5 py-8 text-center">
+          <p className="font-display text-2xl text-[#10264a]">
             {tab === "wall"
-              ? "Prayers will appear here after review"
+              ? "The wall is ready for prayer"
               : tab === "answered"
-                ? "No answered prayers published yet"
-                : "No testimonies published yet"}
+                ? "Answered prayers will gather here"
+                : "Testimonies will gather here"}
           </p>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#5c5348]">
+            {tab === "wall"
+              ? "Share a request. Prayer Warriors review it before it appears, and confidential requests stay off this wall."
+              : tab === "answered"
+                ? "When a published prayer is marked answered, it moves here."
+                : "A testimony appears only after it is reviewed and approved."}
+          </p>
+          <Link
+            href={tab === "testimonies" ? "/miracle-wall/submit?kind=testimony" : "/miracle-wall/submit"}
+            className="miracle-btn-primary mt-5"
+          >
+            {tab === "testimonies" ? "Share a testimony" : "Share a prayer request"}
+          </Link>
         </div>
       ) : null}
 
@@ -144,30 +144,28 @@ export function MiracleWallPublicPanel({ signedIn }: { signedIn: boolean }) {
         {show.map((item) => (
           <li
             key={item.id}
-            className="rounded-2xl border border-night-100 bg-white p-5 shadow-app-sm dark:border-night-800 dark:bg-night-900"
+            className="rounded-2xl border border-[#10264a]/10 bg-white p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold text-night-800 dark:text-sand-100">{item.displayName}</p>
-              <span className="rounded-full bg-sand-100 px-2.5 py-1 text-xs font-semibold text-night-700 dark:bg-night-800 dark:text-sand-200">
+              <p className="text-sm font-semibold text-[#10264a]">{item.displayName}</p>
+              <span className="rounded-full bg-[#f7f3ea] px-2.5 py-1 text-xs font-semibold text-[#10264a]">
                 {categoryLabel(item)}
               </span>
             </div>
-            <p className="mt-3 whitespace-pre-wrap text-night-800 dark:text-sand-100">
+            <p className="mt-3 whitespace-pre-wrap text-[#10264a]">
               {item.testimony && tab === "testimonies" ? item.testimony : item.body}
             </p>
             {tab === "wall" ? (
               <button
                 type="button"
                 onClick={() => void togglePraying(item.id)}
-                className="mt-4 min-h-11 rounded-xl border border-night-200 px-4 py-2 text-sm font-semibold dark:border-night-600 dark:text-sand-100"
+                className={item.viewerIsPraying ? "miracle-btn-primary mt-4" : "miracle-btn-secondary mt-4"}
                 aria-pressed={item.viewerIsPraying}
               >
                 {item.viewerIsPraying ? "Praying" : "I'm praying"} · {item.prayingCount}
               </button>
             ) : (
-              <p className="mt-4 text-sm font-semibold text-clay-700 dark:text-clay-300" aria-label="Praise God">
-                Praise God
-              </p>
+              <p className="mt-4 text-sm font-semibold text-[#0d3d63]">Praise God</p>
             )}
           </li>
         ))}

@@ -58,6 +58,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Add your name or choose anonymous sharing." }, { status: 400 });
   }
 
+  const kind = body.kind === "testimony" ? "testimony" : "prayer";
+  if (kind === "testimony" && visibility === "confidential") {
+    return NextResponse.json(
+      { error: "A testimony for the wall must be public or anonymous." },
+      { status: 400 },
+    );
+  }
+
   try {
     const record = await submitMiracleWallRequest({
       body: String(body.body ?? ""),
@@ -65,6 +73,7 @@ export async function POST(request: Request) {
       submitterUserId: user?.id ?? null,
       submitterName,
       submitterEmail,
+      kind,
     });
     return NextResponse.json({ request: record });
   } catch (error) {

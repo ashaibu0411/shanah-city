@@ -1,5 +1,6 @@
 "use client";
 
+import { MiracleWallHomeSection } from "@/components/home/MiracleWallHomeSection";
 import { site } from "@/lib/site";
 import { PrayerHomeBanner } from "@/components/meetings/PrayerHomeBanner";
 import Link from "next/link";
@@ -64,6 +65,7 @@ export function PremiumHomeDesktop({
         {[["I'm new here",site.visitCTA.href],["Watch online","/live"],["Find community","/groups"],["Upcoming events","/calendar"]].map(([label,href]) => <Link key={href} href={href} className="p-5 font-semibold !text-[#2D2418] hover:underline">{label} ↗</Link>)}
       </nav>
       {urgentAlerts.length > 0 && <UrgentNewsHomeStrip alerts={urgentAlerts} highlightAlertId={highlightAlertId} variant="desktop" />}
+      <MiracleWallHomeSection className="px-6 pt-8 lg:px-16" />
       <section className="grid items-center gap-8 px-6 py-14 md:grid-cols-2 lg:px-16 lg:py-24">
         <div><p className="text-xs font-bold uppercase tracking-widest !text-[#A3462E]">More than a church</p><h2 className="mt-4 text-4xl font-normal tracking-tight !text-[#2D2418] lg:text-6xl">You belong here.</h2><p className="mt-5 text-lg leading-relaxed !text-[#594D40]">{site.description}</p><Link href="/about" className="mt-6 inline-block font-semibold !text-[#A3462E]">Discover our story →</Link></div>
         {publicPhotos[1] && <img src={publicPhotos[1]} alt="Shanah City community" loading="lazy" className="aspect-[4/3] w-full rounded-lg object-cover" />}
@@ -96,6 +98,7 @@ export function PremiumHomeDesktop({
       ) : null}
 
       <Link href="/fasting-prayer-2027" className="mb-6 block rounded-2xl bg-[#122c54] px-6 py-5 text-white"><span className="text-xs font-semibold uppercase tracking-widest text-amber-200">November 30 – December 13</span><h2 className="mt-2 text-2xl font-semibold">14 Days of Fasting & Praying into 2027</h2><p className="mt-1 text-sm text-slate-200">Read the complete daily guide →</p></Link>
+      <MiracleWallHomeSection className="mb-6" />
       <PremiumEngagementRail variant="desktop" />
 
       <PremiumHomeHero variant="desktop" firstName={firstName} />

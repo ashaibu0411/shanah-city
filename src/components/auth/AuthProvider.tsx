@@ -35,6 +35,7 @@ type AuthPermissions = {
   canAccessMarriageCounselorAssignments: boolean;
   canAccessTemperamentShepherdingHub: boolean;
   canAccessAskShepherd: boolean;
+  canModerateMiracleWall: boolean;
 };
 
 type AuthContextValue = {
@@ -70,6 +71,7 @@ const defaultPermissions: AuthPermissions = {
   canAccessMarriageCounselorAssignments: false,
   canAccessTemperamentShepherdingHub: false,
   canAccessAskShepherd: false,
+  canModerateMiracleWall: false,
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);

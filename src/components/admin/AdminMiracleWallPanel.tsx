@@ -132,7 +132,7 @@ export function AdminMiracleWallPanel({ initialRequestId }: { initialRequestId?:
                 type="button"
                 disabled={busy}
                 onClick={() => void patch({ moderationStatus: "hidden" })}
-                className="min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold"
+                className="min-h-11 rounded-xl border border-night-300 px-4 py-2 text-sm font-semibold text-night-900 dark:border-night-600 dark:text-sand-50"
               >
                 Hide
               </button>

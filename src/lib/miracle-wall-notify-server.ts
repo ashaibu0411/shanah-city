@@ -26,8 +26,10 @@ export async function deliverMiracleWallSubmissionNotifications(requestId: strin
     formType: "miracle_wall_request",
     submissionId: requestId,
     deepLinkPath: adminPath,
-    pushTitle: "New Miracle Wall request",
-    pushBody: "A prayer request needs Prayer Warrior review.",
+    pushTitle: record.testimony ? "New Miracle Wall testimony" : "New Miracle Wall request",
+    pushBody: record.testimony
+      ? "A testimony needs Prayer Warrior review."
+      : "A prayer request needs Prayer Warrior review.",
     sendAdminEmail: (adminTo) =>
       sendMiracleWallAdminEmail({
         adminTo,

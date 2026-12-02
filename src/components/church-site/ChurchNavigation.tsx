@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { miracleWallClientEnabled } from "@/lib/miracle-wall-feature";
 
 const links = [
   { label: "About", href: "/about" },
@@ -11,6 +12,9 @@ const links = [
     children: [
       { label: "Ministries", href: "/ministries" },
       { label: "Contact", href: "/contact" },
+      ...(miracleWallClientEnabled()
+        ? [{ label: "Miracle Wall", href: "/miracle-wall" }]
+        : []),
       { label: "Download the App", href: "/app" },
     ],
   },
@@ -31,7 +35,7 @@ const links = [
     ],
   },
   { label: "Contact", href: "/contact" },
-] as const;
+];
 
 function NavigationLinks({ hover = false }: { hover?: boolean }) {
   return links.map(item => "href" in item

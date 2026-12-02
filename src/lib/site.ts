@@ -188,6 +188,18 @@ export const couplesNavItem = {
 } as const;
 
 /** Premarital / marriage counseling hub (More menu + sidebar). */
+export const miracleWallNavItem = {
+  label: "Miracle Wall",
+  href: "/miracle-wall",
+  icon: "✝",
+} as const;
+
+export const miracleWallModerationNavItem = {
+  label: "Prayer Warriors",
+  href: "/admin/miracle-wall",
+  icon: "✝",
+} as const;
+
 export const marriageCounselingNavItem = {
   label: "Marriage Prep",
   href: "/marriage",
