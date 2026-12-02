@@ -34,7 +34,10 @@ import { getAppNotifications } from "@/lib/notification-server";
 import { worshipMemberServicePath } from "@/lib/worship-plan-links";
 
 export type { PushDeliveryResult } from "@/lib/push-delivery-utils";
-export { shouldMarkScheduledPushComplete } from "@/lib/push-delivery-utils";
+export {
+  fastingDeviceDeliveryComplete,
+  shouldMarkScheduledPushComplete,
+} from "@/lib/push-delivery-utils";
 
 const store = () => (useDatabase() ? pushDb : pushJson);
 
@@ -189,6 +192,7 @@ async function dispatchPushToUsers(
   payload: { title: string; body: string; url: string },
   passesPreference: (prefs: NotificationPrefs) => boolean,
   devotionDedupe = false,
+  independentInbox = false,
 ): Promise<PushDeliveryResult> {
   const webConfigured = configureWebPush();
   const nativeConfigured = isNativePushConfigured();
@@ -238,6 +242,16 @@ async function dispatchPushToUsers(
     }
 
     result.eligibleUsers += 1;
+    const requireNative = independentInbox && userTokens.length > 0;
+    if (requireNative) result.nativeEligibleUsers += 1;
+    if (independentInbox) {
+      try {
+        await recordPushInboxItem(userId, payload);
+        result.inboxRecorded += 1;
+      } catch (error) {
+        console.error("[push-inbox] record failed", error);
+      }
+    }
     const dedupeKey = `devotion-delivery:${payload.url}`;
     let claimed = false;
     if (devotionDedupe && useDatabase()) {
@@ -263,7 +277,7 @@ async function dispatchPushToUsers(
         );
         result.sent += 1;
         result.webSent += 1;
-        userDelivered = true;
+        if (!requireNative) userDelivered = true;
       } catch (error) {
         userFailed = true;
         if (shouldDropWebPushSubscription(error)) {
@@ -318,7 +332,9 @@ async function dispatchPushToUsers(
       await prisma.pushInboxItem.deleteMany({ where: { userId, dedupeKey } });
     }
     if (userDelivered) {
-      try { await recordPushInboxItem(userId, payload); } catch (error) { console.error("[push-inbox] record failed", error); }
+      if (!independentInbox) {
+        try { await recordPushInboxItem(userId, payload); } catch (error) { console.error("[push-inbox] record failed", error); }
+      }
       result.deliveredUsers += 1;
     } else if (userFailed) {
       result.failedUsers += 1;
@@ -376,6 +392,21 @@ export async function notifyNewDevotion(input: {
     },
     (prefs) => preferenceMatchesAnyTopic(prefs, ["devotions", "announcements", "worship"]),
     Boolean(input.devotionId),
+  );
+}
+
+/** Same recipient rule as daily devotion and Shift Your Morning, with inbox tracked apart from the phone push. */
+export async function notifyFastingPrayer(
+  payload: { title: string; body: string; url: string },
+  userIds?: string[],
+) {
+  const ids = userIds ?? (await getUsers()).map((user) => user.id);
+  return dispatchPushToUsers(
+    ids,
+    payload,
+    (prefs) => preferenceMatchesAnyTopic(prefs, ["devotions", "announcements", "worship"]),
+    false,
+    true,
   );
 }
 

@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { FollowUpOverview } from "@/components/follow-up/FollowUpOverview";
 
-export default function FollowUpRedirectPage() {
-  redirect("/follow-up/guests");
+export default function FollowUpOverviewPage() {
+  return <FollowUpOverview />;
 }

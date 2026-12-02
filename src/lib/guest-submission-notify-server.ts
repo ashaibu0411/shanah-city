@@ -16,9 +16,9 @@ export async function deliverGuestSubmissionNotifications(guestId: string) {
     return null;
   }
 
-  const guestQuery = `/follow-up/guests?guest=${encodeURIComponent(guestId)}`;
-  const guestUrl = `${appBaseUrl()}${guestQuery}`;
-  const deepLinkPath = guestQuery;
+  const guestPath = `/follow-up/guests/${encodeURIComponent(guestId)}`;
+  const guestUrl = `${appBaseUrl()}${guestPath}`;
+  const deepLinkPath = guestPath;
   const submittedLabel = record.submittedAt.toLocaleString("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -98,9 +98,9 @@ export async function retryGuestSubmissionNotifications(
   const forceChannels = new Set<string>();
   if (options?.forceAdmin) forceChannels.add("admin_email");
   if (options?.forceAck) forceChannels.add("submitter_ack");
-  const guestQuery = `/follow-up/guests?guest=${encodeURIComponent(guestId)}`;
-  const guestUrl = `${appBaseUrl()}${guestQuery}`;
-  const deepLinkPath = guestQuery;
+  const guestPath = `/follow-up/guests/${encodeURIComponent(guestId)}`;
+  const guestUrl = `${appBaseUrl()}${guestPath}`;
+  const deepLinkPath = guestPath;
   const submittedLabel = record.submittedAt.toLocaleString("en-US", {
     dateStyle: "medium",
     timeStyle: "short",

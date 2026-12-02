@@ -1,7 +1,6 @@
 import type { Devotion } from "@/lib/types";
 import { devotionHasLegacySections } from "@/lib/devotion-utils";
-import { RichTextContent } from "@/components/ui/RichTextContent";
-
+import { ScriptureAwareRichText } from "@/components/devotions/ScriptureAwareRichText";
 export function DevotionBody({
   devotion,
   className = "",
@@ -13,8 +12,8 @@ export function DevotionBody({
 
   if (!legacy) {
     return (
-      <div className={`text-sm leading-relaxed text-night-600 ${className}`.trim()}>
-        <RichTextContent text={devotion.content} />
+      <div className={`text-sm leading-relaxed text-night-600 dark:text-sand-200 ${className}`.trim()}>
+        <ScriptureAwareRichText text={devotion.content} />
       </div>
     );
   }
@@ -26,13 +25,13 @@ export function DevotionBody({
           {devotion.verse ? (
             <>
               &ldquo;
-              <RichTextContent text={devotion.verse} className="inline" />
+              <ScriptureAwareRichText text={devotion.verse} className="inline" />
               &rdquo;
             </>
           ) : null}
           {devotion.reference ? (
             <footer className="mt-2 not-italic text-sm font-semibold text-night-500">
-              — {devotion.reference}
+              — <ScriptureAwareRichText text={devotion.reference} className="inline" />
             </footer>
           ) : null}
         </blockquote>
@@ -40,14 +39,14 @@ export function DevotionBody({
 
       {devotion.content ? (
         <div className="mt-4 text-sm leading-relaxed text-night-600">
-          <RichTextContent text={devotion.content} />
+          <ScriptureAwareRichText text={devotion.content} />
         </div>
       ) : null}
 
       {devotion.prayer ? (
         <div className="mt-4 rounded-xl bg-sand-50 p-3 text-sm text-night-600">
           <span className="font-semibold text-night-800">Prayer: </span>
-          <RichTextContent text={devotion.prayer} className="inline" />
+          <ScriptureAwareRichText text={devotion.prayer} className="inline" />
         </div>
       ) : null}
     </div>

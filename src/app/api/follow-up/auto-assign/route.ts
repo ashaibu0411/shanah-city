@@ -15,7 +15,7 @@ export async function POST(request:Request){
   const worker=[...workers].sort((a,b)=>(counts.get(a.id)??0)-(counts.get(b.id)??0)||a.id.localeCompare(b.id))[0];
   const dueAt=new Date(Date.now()+24*3600000);
   const result=await prisma.guestFollowUpAssignment.createMany({data:[{guestId:guest.id,workerId:worker.id,workerName:worker.name,assignedById:user.id,dueAt}],skipDuplicates:true});
-  if(result.count){created++;counts.set(worker.id,(counts.get(worker.id)??0)+1);await prisma.pushInboxItem.upsert({where:{userId_dedupeKey:{userId:worker.id,dedupeKey:"follow-up-auto:"+guest.id}},create:{userId:worker.id,dedupeKey:"follow-up-auto:"+guest.id,title:"New guest follow-up assigned",body:"A guest needs a welcome contact within 24 hours.",href:"/follow-up/guests"},update:{}})}
+  if(result.count){created++;counts.set(worker.id,(counts.get(worker.id)??0)+1);await prisma.pushInboxItem.upsert({where:{userId_dedupeKey:{userId:worker.id,dedupeKey:"follow-up-auto:"+guest.id}},create:{userId:worker.id,dedupeKey:"follow-up-auto:"+guest.id,title:"New guest follow-up assigned",body:"A guest needs a welcome contact within 24 hours.",href:`/follow-up/guests/${encodeURIComponent(guest.id)}`},update:{}})}
  }
  return NextResponse.json({created,availableWorkers:workers.length});
 }

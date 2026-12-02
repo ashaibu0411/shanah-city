@@ -155,6 +155,7 @@ function sendApns(
       "apns-topic": bundleId,
       "apns-push-type": "alert",
       "apns-priority": "10",
+      "apns-expiration": String(Math.floor(Date.now() / 1000) + 2 * 60 * 60),
       "content-type": "application/json",
     });
     let response = "";
@@ -347,6 +348,7 @@ export async function sendNativePush(
       },
       android: {
         priority: "high",
+        ttl: 2 * 60 * 60 * 1000,
         notification: {
           channelId: "default",
           icon: "ic_stat_shanah",

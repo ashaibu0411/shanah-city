@@ -8,6 +8,9 @@ import { Button, Card } from "@/components/ui";
 import { FormInput } from "@/components/ui/form-fields";
 import { RichTextArea } from "@/components/ui/RichTextArea";
 import { RichTextContent } from "@/components/ui/RichTextContent";
+import { BIBLE_TRANSLATIONS, DEFAULT_BIBLE_TRANSLATION, type BibleTranslationId } from "@/lib/bible/bible-translations";
+import { DevotionScriptureProvider } from "@/components/devotions/DevotionScriptureContext";
+import { ScriptureAwareRichText } from "@/components/devotions/ScriptureAwareRichText";
 import { defaultDevotionScheduleTime } from "@/lib/devotion-schedule";
 import {
   defaultScheduleDateInput,
@@ -37,6 +40,7 @@ type DevotionForm = {
   scheduleTime: string;
   publishMode: DevotionPublishMode;
   forCouples: boolean;
+  scriptureTranslation: BibleTranslationId;
   audioUrl?: string;
   audioName?: string;
 };
@@ -49,6 +53,7 @@ function createEmptyForm(): DevotionForm {
     scheduleTime: defaultDevotionScheduleTime(),
     publishMode: "schedule",
     forCouples: false,
+    scriptureTranslation: DEFAULT_BIBLE_TRANSLATION,
   };
 }
 
@@ -104,6 +109,21 @@ export function DevotionAdminPanel() {
     [devotions, editingId],
   );
 
+  const previewDevotion = useMemo(
+    (): Devotion => ({
+      id: editingId ?? "preview",
+      title: form.title,
+      verse: "",
+      reference: "",
+      readingTime,
+      content: form.body,
+      prayer: "",
+      date: displayDate,
+      scriptureTranslation: form.scriptureTranslation,
+    }),
+    [editingId, form.title, form.body, form.scriptureTranslation, displayDate, readingTime],
+  );
+
   async function loadDevotions() {
     if (!permissions.canWriteDevotions) return;
 
@@ -133,6 +153,8 @@ export function DevotionAdminPanel() {
       scheduleTime: schedule.scheduleTime,
       publishMode: devotionToPublishMode(devotion),
       forCouples: devotion.tags?.includes(DEVOTION_TAG_COUPLES) ?? false,
+      scriptureTranslation:
+        (devotion.scriptureTranslation as BibleTranslationId | undefined) ?? DEFAULT_BIBLE_TRANSLATION,
       audioUrl: devotion.audioUrl,
       audioName: devotion.audioName,
     });
@@ -175,6 +197,7 @@ export function DevotionAdminPanel() {
         publishMode: form.publishMode,
         id: editingId ?? undefined,
         tags: form.forCouples ? [DEVOTION_TAG_COUPLES] : [],
+        scriptureTranslation: form.scriptureTranslation,
       }),
     });
     const data = await response.json();
@@ -319,6 +342,32 @@ export function DevotionAdminPanel() {
             </span>
           </label>
 
+          <div>
+            <label htmlFor="scriptureTranslation" className="mb-2 block text-xs font-extrabold uppercase tracking-[0.15em] text-slate-500">
+              Default scripture translation
+            </label>
+            <select
+              id="scriptureTranslation"
+              value={form.scriptureTranslation}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  scriptureTranslation: event.target.value as BibleTranslationId,
+                }))
+              }
+              className="min-h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-900 dark:border-white/15 dark:bg-night-900 dark:text-sand-100"
+            >
+              {BIBLE_TRANSLATIONS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+            <p className="mt-2 text-xs text-night-600 dark:text-sand-400">
+              Used for auto-linked references unless the manuscript names another translation explicitly.
+            </p>
+          </div>
+
           <div className="rounded-[24px] border border-slate-200 bg-white p-3 shadow-[0_10px_35px_rgba(15,47,88,.06)] sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
@@ -334,7 +383,11 @@ export function DevotionAdminPanel() {
               <div className="min-h-[420px] rounded-2xl bg-[#fbfcff] px-4 py-7 sm:px-9">
                 <p className="mb-3 text-xs font-extrabold uppercase tracking-widest text-blue-700">{displayDate}</p>
                 <h2 className="mb-7 font-display text-2xl font-extrabold leading-tight text-slate-900 sm:text-3xl">{form.title || "Untitled devotion"}</h2>
-                <div className="whitespace-pre-wrap break-words text-[16px] leading-[1.9] text-slate-700"><RichTextContent text={form.body || "Your devotion preview will appear here as you write."} /></div>
+                <DevotionScriptureProvider devotion={previewDevotion}>
+                  <div className="whitespace-pre-wrap break-words text-[16px] leading-[1.9] text-slate-700 dark:text-sand-200">
+                    <ScriptureAwareRichText text={form.body || "Your devotion preview will appear here as you write."} />
+                  </div>
+                </DevotionScriptureProvider>
               </div>
             ) : (
               <RichTextArea

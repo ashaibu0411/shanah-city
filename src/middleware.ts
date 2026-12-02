@@ -21,7 +21,12 @@ export function middleware(request: NextRequest) {
     headers.set("x-shanah-standalone-public", "1");
     return NextResponse.next({ request: { headers } });
   }
-  if (path === "/church-site" || path.startsWith("/church-site/")) {
+  const stagingPublicWebsite =
+    process.env.VERCEL_ENV === "preview" && process.env.STAGING_PUBLIC_WEBSITE_PREVIEW?.trim() === "1";
+  if (
+    (stagingPublicWebsite && (path === "/church-site" || path.startsWith("/church-site/")))
+    || path === "/church-site/miracle-wall"
+  ) {
     const headers = new Headers(request.headers);
     headers.set("x-shanah-public-home", "1");
     if (path === "/church-site/miracle-wall") headers.set("x-shanah-dark-header", "1");

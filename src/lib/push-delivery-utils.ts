@@ -12,6 +12,10 @@ export type PushDeliveryResult = {
   failedUsers: number;
   skippedPrefUsers: number;
   skippedNoDeviceUsers: number;
+  /** Unread in-app rows written for this attempt. Independent of provider acceptance. */
+  inboxRecorded: number;
+  /** Eligible members who have at least one iOS or Android token. */
+  nativeEligibleUsers: number;
 };
 
 export function emptyPushDeliveryResult(configured = false): PushDeliveryResult {
@@ -27,6 +31,8 @@ export function emptyPushDeliveryResult(configured = false): PushDeliveryResult 
     failedUsers: 0,
     skippedPrefUsers: 0,
     skippedNoDeviceUsers: 0,
+    inboxRecorded: 0,
+    nativeEligibleUsers: 0,
   };
 }
 
@@ -61,6 +67,16 @@ export function shouldMarkScheduledPushComplete(result: PushDeliveryResult) {
   // Members opted in but have no registered device yet — keep retrying (e.g. Android token sync).
   if (result.skippedNoDeviceUsers > 0) return false;
   return result.eligibleUsers === 0;
+}
+
+/**
+ * Fasting reminders must not close a slot when the only success was an inbox row
+ * or a browser subscription. Members with a phone token need a native accept.
+ */
+export function fastingDeviceDeliveryComplete(result: PushDeliveryResult) {
+  if (!shouldMarkScheduledPushComplete(result)) return false;
+  if (result.nativeEligibleUsers > 0 && result.nativeSent === 0) return false;
+  return true;
 }
 
 export function preferenceMatchesTopic(
