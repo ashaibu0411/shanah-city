@@ -1,10 +1,70 @@
 import { NextResponse } from "next/server";
+import { canManageAsAdmin } from "@/lib/admin-access-server";
+import { getUsers } from "@/lib/auth-server";
 import { authorizeCronRequest } from "@/lib/cron-auth";
 import { prisma } from "@/lib/db";
-import { fastingGuideNotifySlotDue } from "@/lib/fasting-guide-2026";
+import { fastingGuideDay, fastingGuideNotifySlotDue } from "@/lib/fasting-guide-2026";
 import { fastingGuidePushPayload } from "@/lib/fasting-guide-notify-payload";
 import { isFastingGuideReminderEnabled } from "@/lib/fasting-guide-reminder-config-server";
-import { sendPushToAllMembers, shouldMarkScheduledPushComplete } from "@/lib/push-server";
+import {
+  isAndroidNativePushConfigured,
+  isIosNativePushConfigured,
+} from "@/lib/native-push-server";
+import {
+  fastingDeviceDeliveryComplete,
+  notifyFastingPrayer,
+  type PushDeliveryResult,
+} from "@/lib/push-server";
+
+export const maxDuration = 60;
+
+function deliveryReport(result: PushDeliveryResult) {
+  return {
+    sent: result.sent,
+    nativeSent: result.nativeSent,
+    webSent: result.webSent,
+    inboxRecorded: result.inboxRecorded,
+    nativeEligibleUsers: result.nativeEligibleUsers,
+    deliveredUsers: result.deliveredUsers,
+    failedUsers: result.failedUsers,
+    eligibleUsers: result.eligibleUsers,
+    skippedNoDeviceUsers: result.skippedNoDeviceUsers,
+    skipped: result.skipped,
+    configured: result.configured,
+    errors: result.errors,
+    androidConfigured: isAndroidNativePushConfigured(),
+    iosConfigured: isIosNativePushConfigured(),
+  };
+}
+
+async function sendAdministratorDeviceTest(userId: string) {
+  const user = (await getUsers()).find((item) => item.id === userId);
+  if (!user || !(await canManageAsAdmin(user))) {
+    return NextResponse.json(
+      { error: "Device test is limited to one administrator account." },
+      { status: 403 },
+    );
+  }
+
+  const day = fastingGuideDay() ?? 1;
+  const payload = fastingGuidePushPayload(day, "prayer_morning");
+  const result = await notifyFastingPrayer(
+    {
+      ...payload,
+      title: "Morning Prayer",
+      body: `${payload.body} This is a single-device delivery check.`,
+    },
+    [user.id],
+  );
+
+  return NextResponse.json({
+    test: true,
+    audience: "administrator",
+    day,
+    url: payload.url,
+    ...deliveryReport(result),
+  });
+}
 
 async function run() {
   const slot = fastingGuideNotifySlotDue();
@@ -30,28 +90,31 @@ async function run() {
   const payload = fastingGuidePushPayload(slot.day, slot.kind);
 
   try {
-    const result = await sendPushToAllMembers(payload, "devotions");
-    if (!shouldMarkScheduledPushComplete(result)) {
+    const result = await notifyFastingPrayer(payload);
+    const report = deliveryReport(result);
+    if (!fastingDeviceDeliveryComplete(result)) {
       await prisma.fastingGuideNotification.delete({
         where: { day_kind: { day: slot.day, kind: slot.kind } },
       });
       return NextResponse.json({
         ...slot,
-        sent: result.sent,
-        configured: result.configured,
+        ...report,
         retry: true,
-        reason: "delivery_not_complete",
+        reason: "device_delivery_not_complete",
       });
     }
     await prisma.fastingGuideNotification.update({
       where: { day_kind: { day: slot.day, kind: slot.kind } },
-      data: { deliveredAt: new Date(), sentCount: result.sent },
+      data: {
+        deliveredAt: new Date(),
+        sentCount: result.sent,
+        nativeSent: result.nativeSent,
+        inboxCount: result.inboxRecorded,
+      },
     });
     return NextResponse.json({
       ...slot,
-      sent: result.sent,
-      skipped: result.skipped,
-      configured: result.configured,
+      ...report,
     });
   } catch (error) {
     await prisma.fastingGuideNotification
@@ -70,5 +133,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const authError = authorizeCronRequest(request);
   if (authError) return authError;
+  const testUserId = new URL(request.url).searchParams.get("deviceTestUserId")?.trim();
+  if (testUserId) return sendAdministratorDeviceTest(testUserId);
   return run();
 }

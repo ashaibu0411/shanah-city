@@ -2826,6 +2826,8 @@ model FastingGuideNotification {
   claimedAt DateTime @default(now())
   deliveredAt DateTime?
   sentCount Int      @default(0)
+  nativeSent Int     @default(0)
+  inboxCount Int     @default(0)
 
   @@id([day, kind])
 }

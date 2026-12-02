@@ -12,6 +12,22 @@
     },
     {
       "path": "/api/cron/fasting-guide",
+      "schedule": "55 14 30 11 *"
+    },
+    {
+      "path": "/api/cron/fasting-guide",
+      "schedule": "55 14 1-13 12 *"
+    },
+    {
+      "path": "/api/cron/fasting-guide",
+      "schedule": "0,5,10 15 30 11 *"
+    },
+    {
+      "path": "/api/cron/fasting-guide",
+      "schedule": "0,5,10 15 1-13 12 *"
+    },
+    {
+      "path": "/api/cron/fasting-guide",
       "schedule": "55 0 1-14 12 *"
     },
     {

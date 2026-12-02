@@ -4,6 +4,7 @@ import { useDatabase } from "@/lib/use-database";
 
 const DEFAULT_SLOTS: FastingGuideNotifyKind[] = [
   "morning_guide",
+  "prayer_morning",
   "prayer_6pm",
   "prayer_8pm",
   "prayer_midnight",
