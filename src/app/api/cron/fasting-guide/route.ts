@@ -90,7 +90,7 @@ async function run() {
   const payload = fastingGuidePushPayload(slot.day, slot.kind);
 
   try {
-    const result = await notifyFastingPrayer(payload);
+    const result = await notifyFastingPrayer(payload, undefined, `${slot.day}:${slot.kind}`);
     const report = deliveryReport(result);
     if (!fastingDeviceDeliveryComplete(result)) {
       await prisma.fastingGuideNotification.delete({

@@ -26,11 +26,14 @@ export const FASTING_GUIDE_NOTIFY_SLOTS: {
   windowMinutes: number;
 }[] = [
   { kind: "morning_guide", hour: 17, minute: 30, windowMinutes: 15 },
-  { kind: "prayer_morning", hour: 7, minute: 55, windowMinutes: 15 },
-  { kind: "prayer_6pm", hour: 17, minute: 55, windowMinutes: 15 },
-  { kind: "prayer_8pm", hour: 19, minute: 55, windowMinutes: 15 },
-  /** Closing prayer for the fasting day (11:55 PM MST, still on that calendar day). */
-  { kind: "prayer_midnight", hour: 23, minute: 55, windowMinutes: 5 },
+  /** 8:00 AM session. Opens at 7:58 and retries only through 8:01. */
+  { kind: "prayer_morning", hour: 7, minute: 58, windowMinutes: 4 },
+  /** 6:00 PM session. Opens at 5:58, after the 5:30 booklet window has closed. */
+  { kind: "prayer_6pm", hour: 17, minute: 58, windowMinutes: 4 },
+  /** 8:00 PM session. Opens at 7:58 and retries only through 8:01. */
+  { kind: "prayer_8pm", hour: 19, minute: 58, windowMinutes: 4 },
+  /** Midnight session. 11:58–11:59 only, so the retry stays on this fasting day. */
+  { kind: "prayer_midnight", hour: 23, minute: 58, windowMinutes: 2 },
 ];
 
 export const FASTING_GUIDE_DAYS = [
@@ -85,7 +88,7 @@ export function fastingGuideNotifySlotDue(
   const nowMinutes = hour * 60 + minute;
   for (const slot of FASTING_GUIDE_NOTIFY_SLOTS) {
     const start = slot.hour * 60 + slot.minute;
-    // Windows may cross the hour so the :00/:05/:10 retry crons still match.
+    // Short windows cover the 2-minute reminder plus the next few minutes of retry.
     if (nowMinutes >= start && nowMinutes < start + slot.windowMinutes) {
       return { day, kind: slot.kind };
     }

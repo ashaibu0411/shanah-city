@@ -11,6 +11,7 @@ import { fastingGuidePushPayload } from "../src/lib/fasting-guide-notify-payload
 import {
   emptyPushDeliveryResult,
   fastingDeviceDeliveryComplete,
+  fastingDeviceReceiptKey,
 } from "../src/lib/push-delivery-utils";
 
 test("the 7:00 AM booklet cron is removed and 5:30 PM Denver is scheduled", () => {
@@ -20,11 +21,36 @@ test("the 7:00 AM booklet cron is removed and 5:30 PM Denver is scheduled", () =
   const fasting = cron.crons
     .filter((item) => item.path === "/api/cron/fasting-guide")
     .map((item) => item.schedule);
-  assert.equal(fasting.includes("0,5,10 14 30 11 *"), false);
-  assert.equal(fasting.includes("0,5,10 14 1-13 12 *"), false);
-  assert.equal(fasting.includes("30,35,40 0 1-14 12 *"), true);
-  assert.equal(fasting.includes("55 14 1-13 12 *"), true);
-  assert.equal(fasting.includes("25,35,45,55 13 * * *"), false);
+  const obsolete = [
+    "0,5,10 14 30 11 *",
+    "0,5,10 14 1-13 12 *",
+    "55 14 30 11 *",
+    "55 14 1-13 12 *",
+    "0,5,10 15 30 11 *",
+    "0,5,10 15 1-13 12 *",
+    "55 0 1-14 12 *",
+    "0,5,10 1 1-14 12 *",
+    "55 2 1-14 12 *",
+    "0,5,10 3 1-14 12 *",
+    "55,56,57,58,59 6 1-14 12 *",
+  ];
+  for (const schedule of obsolete) assert.equal(fasting.includes(schedule), false, schedule);
+  for (const schedule of [
+    "30,35,40 0 1-14 12 *",
+    "58,59 14 1-13 12 *",
+    "0,1 15 1-13 12 *",
+    "58,59 0 1-14 12 *",
+    "0,1 1 1-14 12 *",
+    "58,59 2 1-14 12 *",
+    "0,1 3 1-14 12 *",
+    "58,59 6 1-14 12 *",
+  ]) {
+    assert.equal(fasting.includes(schedule), true, schedule);
+  }
+  const morning = cron.crons.find((item) => item.path === "/api/cron/morning-prayer");
+  assert.equal(morning?.schedule, "52,57,2,7,12,17 13,14,15 * * 1-5");
+  const devotions = cron.crons.filter((item) => item.path === "/api/cron/publish-devotions").map((item) => item.schedule);
+  assert.deepEqual(devotions, ["25,35,45,55 13 * * *", "5,15,25,35,45,55 14 * * *", "5,15 15 * * *"]);
 });
 
 test("fasting window is Nov 30 through Dec 13 Denver", () => {
@@ -46,41 +72,58 @@ test("daily booklet is 5:30 PM Denver, and 7:00 AM no longer opens the guide", (
   assert.equal(fastingGuideNotifySlotDue(new Date("2026-12-15T00:32:00Z")), null);
 });
 
-test("notify slots keep Denver 7:55am, 5:55pm, 7:55pm, and 11:55pm prayers", () => {
-  const oldGuideHour = new Date("2026-12-01T14:05:00Z");
-  assert.equal(fastingGuideNotifySlotDue(oldGuideHour), null);
-  const morningPrayer = new Date("2026-12-01T14:55:00Z");
-  assert.deepEqual(fastingGuideNotifySlotDue(morningPrayer), { day: 2, kind: "prayer_morning" });
-  const morningPrayerRetry = new Date("2026-12-01T15:05:00Z");
-  assert.deepEqual(fastingGuideNotifySlotDue(morningPrayerRetry), { day: 2, kind: "prayer_morning" });
-  const six = new Date("2026-12-01T00:58:00Z");
-  assert.deepEqual(fastingGuideNotifySlotDue(six), { day: 1, kind: "prayer_6pm" });
-  const sixRetry = new Date("2026-12-02T01:05:00Z");
-  assert.deepEqual(fastingGuideNotifySlotDue(sixRetry), { day: 2, kind: "prayer_6pm" });
-  const eight = new Date("2026-12-01T02:58:00Z");
-  assert.deepEqual(fastingGuideNotifySlotDue(eight), { day: 1, kind: "prayer_8pm" });
-  const eightWindowStart = new Date("2026-12-02T02:55:00Z");
-  assert.deepEqual(fastingGuideNotifySlotDue(eightWindowStart), { day: 2, kind: "prayer_8pm" });
-  assert.equal(fastingGuideNotifySlotDue(new Date("2026-12-02T03:11:00Z")), null);
+test("prayer reminders open two minutes before each session and the old five-minute times do not", () => {
+  assert.equal(fastingGuideNotifySlotDue(new Date("2026-12-01T14:55:00Z")), null);
+  assert.deepEqual(fastingGuideNotifySlotDue(new Date("2026-12-01T14:58:00Z")), { day: 2, kind: "prayer_morning" });
+  assert.deepEqual(fastingGuideNotifySlotDue(new Date("2026-12-01T15:01:00Z")), { day: 2, kind: "prayer_morning" });
+  assert.equal(fastingGuideNotifySlotDue(new Date("2026-12-01T15:02:00Z")), null);
 
-  const midnightCloseDay1 = new Date("2026-12-01T06:57:00Z");
-  assert.deepEqual(fastingGuideNotifySlotDue(midnightCloseDay1), { day: 1, kind: "prayer_midnight" });
-  const midnightCloseDay14 = new Date("2026-12-14T06:57:00Z");
-  assert.deepEqual(fastingGuideNotifySlotDue(midnightCloseDay14), { day: 14, kind: "prayer_midnight" });
-  assert.equal(fastingGuideNotifySlotDue(new Date("2026-12-15T06:57:00Z")), null);
-  assert.equal(fastingGuideNotifySlotDue(new Date("2026-12-02T07:05:00Z")), null);
+  assert.deepEqual(fastingGuideNotifySlotDue(new Date("2026-12-01T00:58:00Z")), { day: 1, kind: "prayer_6pm" });
+  assert.equal(fastingGuideNotifySlotDue(new Date("2026-12-02T00:55:00Z")), null);
+  assert.deepEqual(fastingGuideNotifySlotDue(new Date("2026-12-02T00:58:00Z")), { day: 2, kind: "prayer_6pm" });
+  assert.deepEqual(fastingGuideNotifySlotDue(new Date("2026-12-02T01:01:00Z")), { day: 2, kind: "prayer_6pm" });
+
+  assert.equal(fastingGuideNotifySlotDue(new Date("2026-12-02T02:55:00Z")), null);
+  assert.deepEqual(fastingGuideNotifySlotDue(new Date("2026-12-02T02:58:00Z")), { day: 2, kind: "prayer_8pm" });
+  assert.equal(fastingGuideNotifySlotDue(new Date("2026-12-02T03:02:00Z")), null);
+
+  assert.equal(fastingGuideNotifySlotDue(new Date("2026-12-02T06:55:00Z")), null);
+  assert.deepEqual(fastingGuideNotifySlotDue(new Date("2026-12-02T06:58:00Z")), { day: 2, kind: "prayer_midnight" });
+  assert.deepEqual(fastingGuideNotifySlotDue(new Date("2026-12-14T06:58:00Z")), { day: 14, kind: "prayer_midnight" });
+  assert.equal(fastingGuideNotifySlotDue(new Date("2026-12-14T07:00:00Z")), null);
+  assert.equal(fastingGuideNotifySlotDue(new Date("2026-12-15T06:58:00Z")), null);
 });
 
-test("push payloads deep-link the guide or the prayer-line anchor", () => {
-  assert.match(fastingGuidePushPayload(3, "morning_guide").url, /\/fasting-prayer-2027\/day\/3$/);
-  assert.equal(fastingGuidePushPayload(3, "prayer_morning").title, "Morning Prayer");
-  assert.match(fastingGuidePushPayload(3, "prayer_6pm").url, /#prayer-line$/);
-  assert.match(fastingGuidePushPayload(3, "prayer_6pm").body, /Prayer Line/);
-  assert.match(fastingGuidePushPayload(3, "prayer_midnight").url, /#prayer-line$/);
-  assert.notEqual(
-    fastingGuidePushPayload(3, "prayer_6pm").title,
-    fastingGuidePushPayload(3, "prayer_8pm").title,
-  );
+test("push payloads use the fasting wording and open the guide or prayer line", () => {
+  const guide = fastingGuidePushPayload(3, "morning_guide");
+  assert.equal(guide.title, "Today's Fasting & Prayer Guide");
+  assert.equal(guide.body, "Prepare your heart and review today's scriptures and prayer points.");
+  assert.equal(guide.url, "/fasting-prayer-2027/day/3");
+
+  const morning = fastingGuidePushPayload(3, "prayer_morning");
+  assert.equal(morning.title, "Morning Prayer Begins in 2 Minutes");
+  assert.equal(morning.body, "Join us as we seek God together during our fasting and prayer.");
+  assert.equal(morning.url, "/fasting-prayer-2027/day/3#prayer-line");
+
+  const evening = fastingGuidePushPayload(3, "prayer_6pm");
+  assert.equal(evening.title, "Prayer Begins in 2 Minutes");
+  assert.equal(evening.body, "Get ready to join the Shanah City prayer line.");
+  assert.equal(evening.url, fastingGuidePushPayload(3, "prayer_8pm").url);
+
+  const midnight = fastingGuidePushPayload(14, "prayer_midnight");
+  assert.equal(midnight.title, "Midnight Prayer Begins in 2 Minutes");
+  assert.equal(midnight.body, "Join us as we close the day in prayer.");
+  assert.equal(midnight.url, "/fasting-prayer-2027/day/14#prayer-line");
+});
+
+test("device receipts stay unique per device and per session", () => {
+  const phone = fastingDeviceReceiptKey("3:prayer_6pm", "device-a");
+  const tablet = fastingDeviceReceiptKey("3:prayer_6pm", "device-b");
+  const later = fastingDeviceReceiptKey("3:prayer_8pm", "device-a");
+  assert.notEqual(phone, tablet);
+  assert.notEqual(phone, later);
+  assert.equal(phone, fastingDeviceReceiptKey("3:prayer_6pm", "device-a"));
+  assert.equal(phone.startsWith("fasting-device:"), true);
 });
 
 test("inbox success does not close a fasting slot without a native accept", () => {

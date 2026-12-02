@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { isFastingDeviceReceiptKey } from "@/lib/push-delivery-utils";
 import type { AppNotificationItem } from "@/lib/notification-types";
 export async function recordPushInboxItem(userId: string, payload: {title:string;body:string;url:string}) {
   const date = new Date().toISOString().slice(0,10);
@@ -11,7 +12,9 @@ export async function recordPushInboxItem(userId: string, payload: {title:string
 }
 export async function getPushInboxItems(userId: string): Promise<AppNotificationItem[]> {
   const records = await prisma.pushInboxItem.findMany({where:{userId,readAt:null},orderBy:{createdAt:"desc"},take:50});
-  return records.map(record=>({id:`push-${record.id}`,type:"push" as const,title:record.title,body:record.body,href:record.href,count:1,at:record.createdAt.toISOString()}));
+  return records
+    .filter((record) => !isFastingDeviceReceiptKey(record.dedupeKey))
+    .map(record=>({id:`push-${record.id}`,type:"push" as const,title:record.title,body:record.body,href:record.href,count:1,at:record.createdAt.toISOString()}));
 }
 export async function markPushInboxRead(userId:string, ids?:string[]) {
   return prisma.pushInboxItem.updateMany({where:{userId,readAt:null,...(ids?{id:{in:ids}}:{})},data:{readAt:new Date()}});
