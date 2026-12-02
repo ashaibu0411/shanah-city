@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { ChurchFlyerImage } from "@/components/home/ChurchFlyerImage";
+import { eventArtworkUrl } from "@/lib/home-premium";
 import type { HomeUpcomingEventRow } from "@/lib/home-upcoming-events";
 import { formatHomeEventMeta } from "@/lib/home-upcoming-events";
 import { PremiumHomeV4Chevron } from "@/components/home/premium/v4/PremiumHomeV4Icons";
@@ -27,10 +29,24 @@ export function PremiumHomeV4UpcomingEvents({ rows }: PremiumHomeV4UpcomingEvent
           const { day, meta } = formatHomeEventMeta(event, occurrenceDate);
           const month = day?.toLocaleDateString(undefined, { month: "short" }).toUpperCase() ?? "—";
           const dayNum = day?.getDate() ?? "·";
+          const artwork = event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl;
 
           return (
             <li key={`${event.id}-${occurrenceDate}`}>
-              <Link href="/calendar" className="ph4-event-row">
+              <Link
+                href={`/calendar?event=${encodeURIComponent(event.id)}`}
+                className={artwork ? "ph4-event-row ph4-event-row--flyer" : "ph4-event-row"}
+              >
+                {artwork ? (
+                  <span className="ph4-event-row__flyer">
+                    <ChurchFlyerImage
+                      src={eventArtworkUrl(event)}
+                      alt=""
+                      sizes="100vw"
+                      className="object-contain"
+                    />
+                  </span>
+                ) : null}
                 <span className="ph4-event-row__date">
                   <span className="ph4-event-row__month">{month}</span>
                   <span className="ph4-event-row__day">{dayNum}</span>
