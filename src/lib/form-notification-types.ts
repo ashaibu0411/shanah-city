@@ -7,6 +7,7 @@ export const FORM_NOTIFICATION_TYPES = [
   "website_inquiry_partnership",
   "website_inquiry_other",
   "kids_arrival",
+  "miracle_wall_request",
 ] as const;
 
 export type FormNotificationType = (typeof FORM_NOTIFICATION_TYPES)[number];

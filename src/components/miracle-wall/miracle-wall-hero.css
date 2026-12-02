@@ -1,0 +1,223 @@
+.miracle-hero {
+  --miracle-ivory: #f0e8db;
+  --miracle-ink: #104b72;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: clamp(3.5rem, 9vh, 6.5rem) clamp(1rem, 4vw, 2.5rem);
+  overflow: visible;
+  text-align: center;
+  color: var(--miracle-ivory);
+  background:
+    radial-gradient(ellipse at 50% 45%, #146b92 0%, #10547d 48%, #0d3d63 100%);
+}
+
+.miracle-wall-public .miracle-hero {
+  min-height: calc(100dvh - 5.5rem);
+}
+
+.miracle-wall-app {
+  margin-top: -1rem;
+}
+
+.miracle-wall-app .miracle-hero {
+  width: calc(100% + 2rem);
+  margin-inline: -1rem;
+  min-height: calc(100dvh - 8.75rem - env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  .miracle-wall-app {
+    margin-top: -1.5rem;
+  }
+
+  .miracle-wall-app .miracle-hero {
+    width: calc(100% + 3rem);
+    margin-inline: -1.5rem;
+    min-height: calc(100dvh - 6.5rem);
+  }
+}
+
+.miracle-hero-inner {
+  width: min(100%, 1100px);
+  margin-inline: auto;
+}
+
+.miracle-hero-title {
+  margin: 0;
+  color: var(--miracle-ivory);
+  font-weight: 400;
+}
+
+.miracle-hero-script,
+.miracle-hero-word {
+  display: block;
+  max-width: 100%;
+  color: var(--miracle-ivory);
+  white-space: nowrap;
+}
+
+.miracle-hero-script {
+  font-size: clamp(3.15rem, 9.6vw, 10.75rem);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  padding-bottom: 0.22em;
+}
+
+.miracle-hero-word {
+  margin-top: 0.55em;
+  font-size: clamp(3.05rem, 12.6vw, 11.4rem);
+  font-weight: 900;
+  line-height: 0.9;
+  letter-spacing: -0.045em;
+}
+
+.miracle-hero-copy,
+.miracle-hero-verse {
+  max-width: 34rem;
+  margin-inline: auto;
+  color: var(--miracle-ivory);
+}
+
+.miracle-hero-copy {
+  margin-top: clamp(1.6rem, 4vh, 2.8rem);
+  font-size: clamp(1.05rem, 1.7vw, 1.35rem);
+  line-height: 1.45;
+}
+
+.miracle-hero-verse {
+  margin-top: 0.9rem;
+  font-size: clamp(0.98rem, 1.35vw, 1.15rem);
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.miracle-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1.15rem 2rem;
+  margin-top: clamp(1.8rem, 4.5vh, 2.8rem);
+}
+
+.church-website .miracle-hero a.miracle-hero-share,
+a.miracle-hero-share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 4rem;
+  padding: 1.2rem 2.15rem;
+  border-radius: 10px;
+  background: var(--miracle-ivory);
+  color: var(--miracle-ink);
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.church-website .miracle-hero a.miracle-hero-share:hover,
+a.miracle-hero-share:hover {
+  background: #fffaf3;
+  color: var(--miracle-ink);
+}
+
+.church-website .miracle-hero a.miracle-hero-read,
+a.miracle-hero-read {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.35rem 0 0.4rem;
+  border-bottom: 1px solid rgba(240, 232, 219, 0.9);
+  background: transparent;
+  color: var(--miracle-ivory);
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.church-website .miracle-hero a.miracle-hero-read:hover,
+a.miracle-hero-read:hover {
+  color: #fff;
+  border-bottom-color: #fff;
+}
+
+.miracle-hero a:focus-visible {
+  outline: 3px solid #f0e8db;
+  outline-offset: 4px;
+}
+
+@media (min-width: 721px) {
+  .miracle-hero-copy {
+    font-size: clamp(1.24rem, 2vw, 1.6rem);
+  }
+
+  .miracle-hero-verse {
+    font-size: clamp(1.16rem, 1.6vw, 1.38rem);
+  }
+
+  .church-website .miracle-hero a.miracle-hero-share,
+  a.miracle-hero-share {
+    min-height: 4.7rem;
+    padding: 1.4rem 2.55rem;
+    font-size: 1.03rem;
+  }
+
+  .church-website .miracle-hero a.miracle-hero-read,
+  a.miracle-hero-read {
+    min-height: 3.25rem;
+    font-size: 0.96rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .miracle-hero {
+    padding: 1.75rem 1rem 1.5rem;
+  }
+
+  .miracle-wall-public .miracle-hero,
+  .miracle-wall-app .miracle-hero {
+    min-height: auto;
+  }
+
+  .miracle-hero-actions {
+    flex-direction: column;
+    gap: 0.85rem;
+    margin-top: 1.35rem;
+  }
+
+  .miracle-hero-copy {
+    margin-top: 1.15rem;
+  }
+
+  .miracle-hero-verse {
+    margin-top: 0.55rem;
+  }
+
+  .miracle-hero-script {
+    font-size: clamp(2.85rem, 12.4vw, 4.4rem);
+  }
+
+  .miracle-hero-word {
+    font-size: clamp(2.55rem, 13.2vw, 4.1rem);
+    letter-spacing: -0.04em;
+  }
+}
+
+#prayer-wall {
+  scroll-margin-top: 5.5rem;
+  scroll-margin-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+}
