@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   fastingGuideDay,
@@ -12,6 +13,20 @@ import {
   fastingDeviceDeliveryComplete,
 } from "../src/lib/push-delivery-utils";
 
+test("the 7:00 AM booklet cron is removed and 5:30 PM Denver is scheduled", () => {
+  const cron = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8")) as {
+    crons: { path: string; schedule: string }[];
+  };
+  const fasting = cron.crons
+    .filter((item) => item.path === "/api/cron/fasting-guide")
+    .map((item) => item.schedule);
+  assert.equal(fasting.includes("0,5,10 14 30 11 *"), false);
+  assert.equal(fasting.includes("0,5,10 14 1-13 12 *"), false);
+  assert.equal(fasting.includes("30,35,40 0 1-14 12 *"), true);
+  assert.equal(fasting.includes("55 14 1-13 12 *"), true);
+  assert.equal(fasting.includes("25,35,45,55 13 * * *"), false);
+});
+
 test("fasting window is Nov 30 through Dec 13 Denver", () => {
   assert.equal(fastingGuideDay(new Date("2026-11-29T15:00:00Z")), null);
   assert.equal(fastingGuideDay(new Date("2026-11-30T15:00:00Z")), 1);
@@ -19,9 +34,21 @@ test("fasting window is Nov 30 through Dec 13 Denver", () => {
   assert.equal(fastingGuideDay(new Date("2026-12-14T15:00:00Z")), null);
 });
 
-test("notify slots use Denver 7am, 7:55am, 5:55pm, 7:55pm, and 11:55pm", () => {
-  const morning = new Date("2026-12-01T14:05:00Z");
-  assert.deepEqual(fastingGuideNotifySlotDue(morning), { day: 2, kind: "morning_guide" });
+test("daily booklet is 5:30 PM Denver, and 7:00 AM no longer opens the guide", () => {
+  const evening = new Date("2026-12-03T00:30:00Z");
+  assert.deepEqual(fastingGuideNotifySlotDue(evening), { day: 3, kind: "morning_guide" });
+  const retry = new Date("2026-12-03T00:40:00Z");
+  assert.deepEqual(fastingGuideNotifySlotDue(retry), { day: 3, kind: "morning_guide" });
+  assert.equal(fastingGuideNotifySlotDue(new Date("2026-12-03T00:45:00Z")), null);
+  assert.equal(fastingGuideNotifySlotDue(new Date("2026-12-02T14:00:00Z")), null);
+  const lastDay = new Date("2026-12-14T00:32:00Z");
+  assert.deepEqual(fastingGuideNotifySlotDue(lastDay), { day: 14, kind: "morning_guide" });
+  assert.equal(fastingGuideNotifySlotDue(new Date("2026-12-15T00:32:00Z")), null);
+});
+
+test("notify slots keep Denver 7:55am, 5:55pm, 7:55pm, and 11:55pm prayers", () => {
+  const oldGuideHour = new Date("2026-12-01T14:05:00Z");
+  assert.equal(fastingGuideNotifySlotDue(oldGuideHour), null);
   const morningPrayer = new Date("2026-12-01T14:55:00Z");
   assert.deepEqual(fastingGuideNotifySlotDue(morningPrayer), { day: 2, kind: "prayer_morning" });
   const morningPrayerRetry = new Date("2026-12-01T15:05:00Z");

@@ -21,13 +21,19 @@ body.premium-home-v3-active {
   overflow-x: clip;
 }
 
-.premium-home-v3.premium-home-v4 > .premium-stories--home-v3 {
+.premium-home-v3.premium-home-v4 > .ph4-hero {
   margin-top: 0;
+}
+
+.premium-home-v3.premium-home-v4 > .premium-stories--home-v3 {
+  margin-top: var(--home-v3-space-stories-hero);
   margin-bottom: var(--home-v3-space-stories-hero);
 }
 
-.premium-home-v3.premium-home-v4 > .ph4-hero {
-  margin-top: var(--home-v3-space-stories-hero);
+.home-seasonal-promos {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
 }
 
 .premium-home-v3.premium-home-v4 > .ph4-section:has(.ph4-tile-grid) {

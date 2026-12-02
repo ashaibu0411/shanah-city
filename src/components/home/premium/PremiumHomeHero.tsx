@@ -4,9 +4,9 @@ import Link from "next/link";
 import { HomePastorPortrait } from "@/components/home/HomePastorPortrait";
 import {
   homeGreetingEmoji,
-  homeHeroHeadline,
   homeHeroSubcopy,
   homeHeroSupportLine,
+  homeTimeGreeting,
 } from "@/lib/home-premium";
 import { site } from "@/lib/site";
 import { homeMobileHeroImage } from "@/lib/home-explore-tile-images";
@@ -25,7 +25,9 @@ export function PremiumHomeHero({
   campusLabel,
   nextServiceLabel,
 }: PremiumHomeHeroProps) {
-  const headline = homeHeroHeadline(firstName);
+  const greeting = firstName?.trim()
+    ? `${homeTimeGreeting()}, ${firstName.trim().split(/\s+/)[0]}`
+    : homeTimeGreeting();
   const sub = homeHeroSubcopy(firstName);
   const emoji = firstName ? homeGreetingEmoji() : "";
   const support =
@@ -48,9 +50,10 @@ export function PremiumHomeHero({
         </div>
         <div className="premium-hero__content premium-hero__content--mobile">
           <p className="premium-hero__greeting">
-            {headline}
+            {greeting}
             {emoji ? ` ${emoji}` : ""}
           </p>
+          <p className="premium-hero__sub">Welcome to Shanah City</p>
           <p className="premium-hero__sub">{sub}</p>
           <p className="premium-hero__meta">{site.welcome}</p>
           {campusLabel && nextServiceLabel ? (
@@ -80,10 +83,11 @@ export function PremiumHomeHero({
       <div className="premium-hero__scrim premium-hero__scrim--desktop" aria-hidden />
       <div className="premium-hero__content premium-hero__content--desktop">
         <div className="premium-hero__copy">
-          <h1 className="premium-hero__title">
-            {headline}
+          <p className="premium-hero__greeting">
+            {greeting}
             {emoji ? ` ${emoji}` : ""}
-          </h1>
+          </p>
+          <h1 className="premium-hero__title">Welcome to Shanah City</h1>
           <p className="premium-hero__sub">{support}</p>
           <p className="premium-hero__verse">{site.welcome}</p>
           <div className="premium-hero__actions">

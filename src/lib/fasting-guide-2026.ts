@@ -2,8 +2,8 @@ export const FASTING_TIME_ZONE = "America/Denver";
 export const FASTING_GUIDE_YEAR = 2026;
 export const FASTING_GUIDE_START = "2026-11-30";
 export const FASTING_GUIDE_END = "2026-12-13";
-export const FASTING_GUIDE_NOTIFY_HOUR = 7;
-export const FASTING_GUIDE_NOTIFY_MINUTE = 0;
+export const FASTING_GUIDE_NOTIFY_HOUR = 17;
+export const FASTING_GUIDE_NOTIFY_MINUTE = 30;
 
 export type FastingGuideNotifyKind =
   | "morning_guide"
@@ -25,7 +25,7 @@ export const FASTING_GUIDE_NOTIFY_SLOTS: {
   minute: number;
   windowMinutes: number;
 }[] = [
-  { kind: "morning_guide", hour: 7, minute: 0, windowMinutes: 15 },
+  { kind: "morning_guide", hour: 17, minute: 30, windowMinutes: 15 },
   { kind: "prayer_morning", hour: 7, minute: 55, windowMinutes: 15 },
   { kind: "prayer_6pm", hour: 17, minute: 55, windowMinutes: 15 },
   { kind: "prayer_8pm", hour: 19, minute: 55, windowMinutes: 15 },
