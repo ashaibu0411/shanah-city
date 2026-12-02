@@ -18,6 +18,7 @@ import { EventRsvpBadge } from "@/components/calendar/EventRsvpBadge";
 import { useMyEventRsvps } from "@/components/calendar/useMyEventRsvps";
 import { EventShareTools } from "@/components/share/EventShareTools";
 import { isOutlookSyncedEventId } from "@/lib/calendar-utils";
+import { isPortraitEventArtwork } from "@/lib/event-artwork-frame";
 import { getZonedDateParts } from "@/lib/denver-time";
 import { churchEventOccurrenceDate } from "@/lib/home-upcoming-events";
 import type { ArtworkFields } from "@/lib/content-artwork";
@@ -70,13 +71,32 @@ function EventDetailCard({
         {needsRsvp ? <EventRsvpBadge /> : null}
       </div>
       {(event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl) ? (
-        <div className="mt-4 overflow-hidden rounded-2xl border border-night-900/10 bg-white dark:border-white/10 dark:bg-[#061018]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl}
-            alt={`${event.title} event flyer`}
-            className="aspect-video w-full object-contain"
-          />
+        <div className={`mt-4 overflow-hidden rounded-2xl border border-night-900/10 bg-white dark:border-white/10 ${isPortraitEventArtwork(event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl) ? "dark:bg-[#47120c]" : "dark:bg-[#061018]"}`}>
+          {isPortraitEventArtwork(event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl) ? (
+            <a
+              href={event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl || ""}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`View the full ${event.title} flyer`}
+              className="block"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl || ""}
+                alt={`${event.title} event flyer`}
+                width={1121}
+                height={1403}
+                className="h-auto w-full object-contain"
+              />
+            </a>
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl || ""}
+              alt={`${event.title} event flyer`}
+              className="aspect-video w-full object-contain"
+            />
+          )}
         </div>
       ) : null}
       {event.rsvpEnabled && !needsRsvp ? (

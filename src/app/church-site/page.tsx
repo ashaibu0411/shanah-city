@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { site } from "@/lib/site";
 import { getEvents } from "@/lib/event-server";
 import { pickHomeEventRowsWithArtwork, formatHomeEventMeta } from "@/lib/home-upcoming-events";
+import { isPortraitEventArtwork } from "@/lib/event-artwork-frame";
 import { listUrgentAlertsForHomeCarousel } from "@/lib/urgent-alert-server";
 
 export const metadata: Metadata = {
@@ -93,12 +94,18 @@ export default async function ChurchSitePage() {
         {upcoming.length ? <div className="church-event-grid">
           {upcoming.map(({ event, occurrenceDate }, index) => {
             const artwork = event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl;
+            const portrait = isPortraitEventArtwork(artwork);
             return <article className="church-event-card" key={event.id}>
-              <div className={artwork ? "church-card-photo church-card-photo-flyer" : "church-card-photo"}>
+              <div className={artwork ? `church-card-photo church-card-photo-flyer${portrait ? " church-card-photo-flyer--portrait" : ""}` : "church-card-photo"}>
                 {artwork ? <>
                 {/* Calendar artwork can use dynamically configured storage hosts. */}
+                {portrait ? <a className="church-flyer-open" href={artwork} target="_blank" rel="noopener noreferrer" aria-label={`View the full ${event.title} flyer`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={artwork} alt="" width={1121} height={1403} loading="lazy" decoding="async" />
+                </a> : <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={artwork} alt="" width={1024} height={576} loading="lazy" decoding="async" />
+                </>}
                 </> : <Image src={eventPhotos[index]} alt="" fill sizes="(max-width: 767px) 100vw, (max-width: 1024px) 50vw, 34vw" />}
               </div>
               <div className="church-event-card-copy">
@@ -106,6 +113,7 @@ export default async function ChurchSitePage() {
                 <h3><a href={`/calendar?event=${encodeURIComponent(event.id)}`}>{event.title}</a></h3>
                 {!event.rsvpEnabled && event.rsvpInstructions ? <p>{event.date}</p> : null}
                 {event.location && <p>{event.location}</p>}
+                {portrait && !event.rsvpEnabled && event.rsvpInstructions ? <p>{event.rsvpInstructions}</p> : null}
               </div>
             </article>;
           })}
