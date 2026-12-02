@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { withDefaultCommunionArtwork } from "@/lib/communion-artwork";
+import { withDefaultEventArtwork } from "@/lib/event-default-artwork";
 import { upcomingEvents } from "@/lib/site";
 import type { ChurchEvent } from "@/lib/types";
 
@@ -33,7 +33,7 @@ type EventRecord = {
 };
 
 function mapEvent(record: EventRecord): ChurchEvent {
-  return withDefaultCommunionArtwork({
+  return withDefaultEventArtwork({
     id: record.id,
     title: record.title,
     date: record.date,
@@ -180,7 +180,7 @@ export async function createEvent(
   const now = new Date();
   const events = await getEvents({ includeUnpublished: true });
   const rsvp = rsvpDataFromInput(input);
-  const artwork = withDefaultCommunionArtwork(input);
+  const artwork = withDefaultEventArtwork(input);
   const record = await prisma.churchEvent.create({
     data: {
       id: `event-${Date.now()}`,
@@ -266,7 +266,7 @@ export async function upsertEvent(event: ChurchEvent) {
   const now = new Date();
   const existing = await prisma.churchEvent.findUnique({ where: { id: event.id } });
   const rsvp = rsvpDataFromInput(event, existing);
-  const artwork = withDefaultCommunionArtwork(event);
+  const artwork = withDefaultEventArtwork(event);
   const record = await prisma.churchEvent.upsert({
     where: { id: event.id },
     create: {
