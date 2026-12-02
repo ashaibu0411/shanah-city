@@ -1,5 +1,5 @@
 import { getDatesInMonth, isPrivateChurchCalendarEvent } from "@/lib/calendar-utils";
-import { getZonedDateParts } from "@/lib/denver-time";
+import { addDaysToDateKey, denverWallClockToDate, getZonedDateParts } from "@/lib/denver-time";
 import type { ChurchEvent } from "@/lib/types";
 
 export type HomeUpcomingEventRow = {
@@ -85,6 +85,103 @@ export function pickUpcomingHomeEventRows(events: ChurchEvent[], limit = 3): Hom
   return rows
     .sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate))
     .slice(0, limit);
+}
+
+const APP_HOME_TIME_ZONE = "America/Denver";
+
+function clocksInLabel(time: string) {
+  const clocks: number[] = [];
+  const pattern = /(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)/gi;
+  for (const match of time.matchAll(pattern)) {
+    let hour = Number(match[1]);
+    const minute = Number(match[2] ?? "0");
+    const meridiem = match[3].toLowerCase().replace(/\./g, "");
+    if (hour > 12 || minute > 59) continue;
+    if (meridiem === "pm" && hour < 12) hour += 12;
+    if (meridiem === "am" && hour === 12) hour = 0;
+    clocks.push(hour * 60 + minute);
+  }
+  return clocks;
+}
+
+function clockInput(minutes: number) {
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+function appHomeOccurrenceWindow(event: ChurchEvent, occurrenceDate: string) {
+  const label = event.time?.trim() ?? "";
+  const clocks = /all\s*day/i.test(label) ? [] : clocksInLabel(label);
+  const startMinutes = clocks[0] ?? 0;
+  let endDate = occurrenceDate;
+  let endMinutes = 24 * 60;
+
+  if (clocks.length >= 2) {
+    if (clocks[1] <= startMinutes) {
+      endDate = addDaysToDateKey(occurrenceDate, 1);
+      endMinutes = clocks[1];
+    } else {
+      endMinutes = clocks[1];
+    }
+  } else if (isOvernightChurchEvent(event) && event.endsOn) {
+    endDate = event.endsOn;
+  }
+
+  const start = denverWallClockToDate(occurrenceDate, clockInput(startMinutes), APP_HOME_TIME_ZONE);
+  const end =
+    endMinutes >= 24 * 60
+      ? denverWallClockToDate(addDaysToDateKey(endDate, 1), "00:00", APP_HOME_TIME_ZONE)
+      : denverWallClockToDate(endDate, clockInput(endMinutes), APP_HOME_TIME_ZONE);
+  return { startMs: start.getTime(), endMs: end.getTime() };
+}
+
+function appHomeCandidateDates(event: ChurchEvent, todayKey: string) {
+  if (isOvernightChurchEvent(event) && event.startsOn) return [event.startsOn];
+
+  const [year, month] = todayKey.split("-").map(Number);
+  const dates: string[] = [];
+  for (let offset = -1; offset < 4; offset += 1) {
+    const cursor = new Date(year, month - 1 + offset, 1);
+    dates.push(...getDatesInMonth(event, cursor.getFullYear(), cursor.getMonth()));
+  }
+  if (dates.length === 0) {
+    const fallback = parseChurchEventDay(event);
+    if (fallback) {
+      dates.push(
+        `${fallback.getFullYear()}-${String(fallback.getMonth() + 1).padStart(2, "0")}-${String(fallback.getDate()).padStart(2, "0")}`,
+      );
+    }
+  }
+  return [...new Set(dates)].sort();
+}
+
+/** Next three church-app homepage events, nearest start first. Ongoing events stay until they end. */
+export function pickAppHomeUpcomingEvents(events: ChurchEvent[], now = new Date(), limit = 3) {
+  const todayKey = getZonedDateParts(now, APP_HOME_TIME_ZONE).dateKey;
+  const rows: Array<HomeUpcomingEventRow & { startMs: number }> = [];
+
+  for (const event of events) {
+    if (event.published === false) continue;
+    if (isPrivateChurchCalendarEvent(event)) continue;
+    let chosen: { occurrenceDate: string; startMs: number } | null = null;
+    for (const occurrenceDate of appHomeCandidateDates(event, todayKey)) {
+      const window = appHomeOccurrenceWindow(event, occurrenceDate);
+      if (window.endMs <= now.getTime()) continue;
+      if (!chosen || window.startMs < chosen.startMs) {
+        chosen = { occurrenceDate, startMs: window.startMs };
+      }
+    }
+    if (chosen) rows.push({ event, occurrenceDate: chosen.occurrenceDate, startMs: chosen.startMs });
+  }
+
+  return rows
+    .sort(
+      (a, b) =>
+        a.startMs - b.startMs ||
+        a.event.title.localeCompare(b.event.title) ||
+        a.event.id.localeCompare(b.event.id),
+    )
+    .slice(0, Math.max(0, limit))
+    .map(({ event, occurrenceDate }) => ({ event, occurrenceDate }));
 }
 
 /** Nearest events, plus later events that already have their own flyer. */

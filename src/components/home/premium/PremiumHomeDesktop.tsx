@@ -47,7 +47,9 @@ export function PremiumHomeDesktop({
 
   if (!loading && !user) return (
     <main className="mx-auto max-w-[1440px] bg-[#F8F5EF] text-[#2D2418]">
-      
+        <div className="px-6 pb-6 pt-6 lg:px-16">
+          <PremiumStoriesSection sectionTitle="Stories" />
+        </div>
         <section aria-label="Welcome to Shanah City" className="relative isolate flex min-h-[480px] items-end overflow-hidden rounded-2xl bg-[#2D2418] px-6 py-12 sm:px-12 lg:min-h-[620px] lg:px-16 lg:py-20">
           <img src={publicPhotos[0] || churchImages.live} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover" />
           <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-black/85 via-black/60 to-black/25" />
@@ -88,6 +90,7 @@ export function PremiumHomeDesktop({
 
   return (
     <div className="premium-home premium-home--desktop">
+      <PremiumStoriesSection sectionTitle="Stories" />
       <PrayerHomeBanner variant="desktop" />
       {urgentAlerts.length > 0 ? (
         <UrgentNewsHomeStrip
@@ -115,8 +118,6 @@ export function PremiumHomeDesktop({
       </div>
 
       <PremiumStayConnected />
-
-      <PremiumStoriesSection />
 
       <div className="premium-home__media-row">
         <div className="premium-home__media-main">

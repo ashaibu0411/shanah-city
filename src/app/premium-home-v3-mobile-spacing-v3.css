@@ -23,6 +23,7 @@ body.premium-home-v3-active {
 
 .premium-home-v3.premium-home-v4 > .premium-stories--home-v3 {
   margin-top: 0;
+  margin-bottom: var(--home-v3-space-stories-hero);
 }
 
 .premium-home-v3.premium-home-v4 > .ph4-hero {
