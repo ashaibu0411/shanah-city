@@ -1,3 +1,4 @@
+import { withDefaultCommunionArtwork } from "@/lib/communion-artwork";
 import { readJsonFromData, writeJsonToData } from "@/lib/json-file-store";
 import { upcomingEvents } from "@/lib/site";
 import type { ChurchEvent } from "@/lib/types";
@@ -29,7 +30,8 @@ function sortEvents(events: ChurchEvent[]) {
 
 export async function getEventById(id: string) {
   const events = await readEvents();
-  return events.find((event) => event.id === id) ?? null;
+  const event = events.find((item) => item.id === id);
+  return event ? withDefaultCommunionArtwork(event) : null;
 }
 
 export async function getEvents(options?: {
@@ -42,22 +44,22 @@ export async function getEvents(options?: {
     events = events.filter((event) => (event.groupId ?? null) === options.groupId);
   }
 
-  if (options?.includeUnpublished) {
-    return events;
-  }
-  return events.filter((event) => event.published !== false);
+  const visible = options?.includeUnpublished
+    ? events
+    : events.filter((event) => event.published !== false);
+  return visible.map((event) => withDefaultCommunionArtwork(event));
 }
 
 export async function createEvent(
   input: Omit<ChurchEvent, "id" | "sortOrder"> & { sortOrder?: number },
 ) {
   const events = await readEvents();
-  const event: ChurchEvent = {
+  const event: ChurchEvent = withDefaultCommunionArtwork({
     ...input,
     id: `event-${Date.now()}`,
     published: input.published ?? true,
     sortOrder: input.sortOrder ?? events.length,
-  };
+  });
   events.push(event);
   await writeJsonToData(EVENTS_FILENAME, events);
   return event;
@@ -83,15 +85,16 @@ export async function deleteEvent(id: string) {
 
 export async function upsertEvent(event: ChurchEvent) {
   const events = await readEvents();
+  const artwork = withDefaultCommunionArtwork(event);
   const index = events.findIndex((item) => item.id === event.id);
   if (index === -1) {
     events.push({
-      ...event,
+      ...artwork,
       published: event.published ?? true,
       sortOrder: event.sortOrder ?? events.length,
     });
   } else {
-    events[index] = {
+    events[index] = withDefaultCommunionArtwork({
       ...events[index],
       ...event,
       id: events[index].id,
@@ -103,7 +106,7 @@ export async function upsertEvent(event: ChurchEvent) {
       rsvpCapacity: event.rsvpCapacity ?? events[index].rsvpCapacity,
       rsvpInstructions: event.rsvpInstructions ?? events[index].rsvpInstructions,
       rsvpLastNotifiedAt: event.rsvpLastNotifiedAt ?? events[index].rsvpLastNotifiedAt,
-    };
+    });
   }
   await writeJsonToData(EVENTS_FILENAME, events);
   return events.find((item) => item.id === event.id)!;
