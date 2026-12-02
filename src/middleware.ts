@@ -24,6 +24,7 @@ export function middleware(request: NextRequest) {
   if (path === "/church-site" || path.startsWith("/church-site/")) {
     const headers = new Headers(request.headers);
     headers.set("x-shanah-public-home", "1");
+    if (path === "/church-site/miracle-wall") headers.set("x-shanah-dark-header", "1");
     return NextResponse.next({ request: { headers } });
   }
   const publicHost = host === "shanahcity.org" || host === "www.shanahcity.org";
@@ -33,6 +34,7 @@ export function middleware(request: NextRequest) {
   if ((publicHost || websitePreview) && path === "/miracle-wall") {
     const headers = new Headers(request.headers);
     headers.set("x-shanah-public-home", "1");
+    headers.set("x-shanah-dark-header", "1");
     const url = request.nextUrl.clone();
     url.pathname = "/church-site/miracle-wall";
     return NextResponse.rewrite(url, { request: { headers } });

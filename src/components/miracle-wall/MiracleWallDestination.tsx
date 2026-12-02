@@ -10,7 +10,7 @@ const miracleScript = Great_Vibes({
 });
 
 const miracleEditorial = Bodoni_Moda({
-  weight: ["600", "700"],
+  weight: "900",
   subsets: ["latin"],
   display: "swap",
 });
