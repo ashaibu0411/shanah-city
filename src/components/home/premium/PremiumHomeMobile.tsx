@@ -53,9 +53,15 @@ export function PremiumHomeMobile({
         />
         <PremiumHomeV4Hero firstName={firstName} campusLabel={campus.city} editorial heroV3 />
         <AppHomePromos>
-          <div className="mx-4"><PrayerHomeBanner variant="mobile" /></div>
-          <Link href="/fasting-prayer-2027" className="mx-4 block rounded-2xl border border-amber-200 bg-[#122c54] p-4 text-white shadow-lg"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-amber-200">14 Days · November 30 – December 13</p><p className="mt-1 text-lg font-semibold">Fasting & Praying into 2027</p><p className="mt-1 text-sm text-slate-200">Read all 14 days of scriptures and prophetic prayers →</p></Link>
-          <MiracleWallHomeSection className="mx-4" />
+          <PrayerHomeBanner variant="mobile" />
+          <Link href="/fasting-prayer-2027" className="home-fasting-banner">
+            <span className="home-fasting-banner__copy">
+              <span className="home-fasting-banner__kicker">November 30 – December 13</span>
+              <span className="home-fasting-banner__title">Fasting &amp; Praying into 2027</span>
+            </span>
+            <span className="home-fasting-banner__action">Open guide</span>
+          </Link>
+          <MiracleWallHomeSection />
           {urgentAlerts.length > 0 ? (
             <UrgentNewsHomeStrip
               alerts={urgentAlerts}
@@ -72,7 +78,7 @@ export function PremiumHomeMobile({
 
         <AboutShanahHomeLink compact />
 
-        <div className="premium-home-v3__balance-lower mx-4 mb-8 space-y-4 rounded-[28px] border border-[#dfd0b6] bg-[#f8f3e9] p-4 shadow-[0_14px_34px_rgba(31,42,54,0.10)] dark:border-slate-600 dark:bg-[#14243c] sm:p-5">
+        <div className="premium-home-v3__balance-lower mb-4 space-y-3 rounded-2xl border border-[#dfd0b6] bg-[#f8f3e9] p-3 shadow-[0_8px_18px_rgba(31,42,54,0.08)] dark:border-slate-600 dark:bg-[#14243c]">
           <CheckInHomeBanner />
 
           <Link href="/guest" className="premium-guest-cta !min-h-[64px] !rounded-2xl !border !border-[#d7c3a4] !bg-white !px-4 !py-3 !text-[#17365a] shadow-sm dark:!border-slate-600 dark:!bg-[#203552] dark:!text-white">

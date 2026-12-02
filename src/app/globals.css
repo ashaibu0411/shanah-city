@@ -7802,7 +7802,7 @@ html body.premium-home-v3-active.premium-home-v4-active:has(.shanah-porcelain-ho
 }
 html body .shanah-porcelain-home,html body .premium-home--desktop {font-family:var(--font-couples-ui),-apple-system,BlinkMacSystemFont,sans-serif;color:var(--sc-warm-ink);}
 html body .shanah-porcelain-home :is(h1,h2,h3,.font-display,.font-home-hero),html body .premium-home--desktop :is(h1,h2,h3) {font-family:var(--font-couples-ui),-apple-system,BlinkMacSystemFont,sans-serif!important;}
-html body.premium-home-v3-active .shanah-porcelain-home > .ph4-hero--v3.ph4-hero--editorial {display:flex;flex-direction:column-reverse;min-height:0!important;background:var(--sc-warm-surface)!important;border:1px solid var(--sc-warm-border)!important;box-shadow:none!important;border-radius:24px!important;overflow:hidden;}
+html body.premium-home-v3-active .shanah-porcelain-home > .ph4-hero--v3.ph4-hero--editorial {display:flex;flex-direction:column-reverse;min-height:0!important;background:var(--sc-warm-surface)!important;border:1px solid var(--sc-warm-border)!important;box-shadow:none!important;border-radius:16px!important;overflow:hidden;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__media {position:relative!important;inset:auto!important;height:180px;min-height:180px;overflow:hidden;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__content {position:relative!important;min-height:0!important;padding:24px 20px!important;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 :is(.ph4-hero__scrim,.ph4-hero__glow,.ph4-hero__sunrise) {display:none!important;}
@@ -7815,11 +7815,12 @@ html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero_
 html body.premium-home-v3-active .shanah-porcelain-home :is(.ph4-section__title,.premium-section__title,.ph4-event-row__title,.ph4-sermon__title,.ph4-event-row__day) {color:var(--sc-warm-ink)!important;font-weight:800!important;}
 html body.premium-home-v3-active .shanah-porcelain-home :is(.ph4-section__link,.premium-section__link,.ph4-event-row__month,.ph4-event-row__chevron,.ph4-sermon__all,.ph4-sermon__date) {color:var(--sc-warm-accent)!important;}
 html body.premium-home-v3-active .shanah-porcelain-home :is(.ph4-event-row__meta,.ph4-event-row__location,.ph4-sermon__speaker) {color:var(--sc-warm-muted)!important;}
-html body.premium-home-v3-active .shanah-porcelain-home :is(.ph4-event-row,.ph4-sermon,.premium-home-v3__balance-lower,.premium-guest-cta,.premium-stories__guest,.ph4-section:has(.ph4-events),.ph4-section:has(.ph4-sermon)) {background:var(--sc-warm-surface)!important;border-color:var(--sc-warm-border)!important;box-shadow:none!important;color:var(--sc-warm-ink)!important;}
+html body.premium-home-v3-active .shanah-porcelain-home :is(.ph4-event-row,.ph4-sermon,.premium-home-v3__balance-lower,.premium-guest-cta,.premium-stories__guest,.ph4-section:has(.ph4-events),.ph4-section:has(.ph4-sermon)) {background:var(--sc-warm-surface)!important;border-color:var(--sc-warm-border)!important;box-shadow:none!important;color:var(--sc-warm-ink)!important;border-radius:16px!important;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-event-row__date {background:var(--sc-warm-soft)!important;border-color:var(--sc-warm-border)!important;}
-html body.premium-home-v3-active .shanah-porcelain-home .ph4-give,html body .premium-home a[href="/fasting-prayer-2027"],html body .shanah-porcelain-home a[href="/fasting-prayer-2027"] {background:var(--sc-warm-action)!important;border-color:transparent!important;box-shadow:none!important;color:white!important;border-radius:24px!important;}
-html body .shanah-porcelain-home a[href="/fasting-prayer-2027"] p,html body .premium-home a[href="/fasting-prayer-2027"] :is(p,span) {color:white!important;}
-html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile {background:var(--sc-warm-surface)!important;border:1px solid var(--sc-warm-border)!important;box-shadow:none!important;border-radius:20px!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-give,html body .premium-home a[href="/fasting-prayer-2027"],html body .shanah-porcelain-home a[href="/fasting-prayer-2027"] {background:var(--sc-warm-action)!important;border-color:transparent!important;box-shadow:none!important;color:white!important;border-radius:16px!important;}
+html body .shanah-porcelain-home a.home-fasting-banner :is(.home-fasting-banner__kicker,.home-fasting-banner__title) {color:#fffdfb!important;}
+html body .shanah-porcelain-home a.home-fasting-banner .home-fasting-banner__action {background:#fffdfb!important;color:var(--sc-warm-ink)!important;border-radius:12px!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile {background:var(--sc-warm-surface)!important;border:1px solid var(--sc-warm-border)!important;box-shadow:none!important;border-radius:16px!important;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile :is(.ph4-tile__image,.ph4-tile__scrim) {display:block!important;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile__label {color:var(--sc-warm-ink)!important;text-shadow:none!important;font-size:17px!important;font-weight:800!important;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile :is(.ph4-tile__icon,.ph4-tile__chevron) {color:var(--sc-warm-accent)!important;filter:none!important;}
@@ -7834,7 +7835,7 @@ html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile__label {color:
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile :is(.ph4-tile__icon,.ph4-tile__chevron) {color:#fffdfb!important;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__title {font-size:clamp(2rem,9vw,2.375rem)!important;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__tagline {font-size:1rem!important;}
-html body.premium-home-v3-active .shanah-porcelain-home a[href="/about"] {background:var(--sc-warm-surface)!important;border-color:var(--sc-warm-border)!important;box-shadow:none!important;}
+html body.premium-home-v3-active .shanah-porcelain-home a[href="/about"] {background:var(--sc-warm-surface)!important;border-color:var(--sc-warm-border)!important;box-shadow:none!important;border-radius:16px!important;}
 html body.premium-home-v3-active .shanah-porcelain-home a[href="/about"] h2 {color:var(--sc-warm-ink)!important;font-size:1.375rem!important;line-height:1.3;}
 html body.premium-home-v3-active .shanah-porcelain-home a[href="/about"] p {color:var(--sc-warm-muted)!important;font-size:1rem!important;line-height:1.5;}
 html body.premium-home-v3-active .shanah-porcelain-home a[href="/about"] span[class*="bg-"],html body.premium-home-v3-active .shanah-porcelain-home .premium-guest-cta__pill,html body.premium-home-v3-active .shanah-porcelain-home .premium-home-v3__balance-lower > a.mobile-card[href="/check-in"] > span:last-child {background:var(--sc-warm-action)!important;color:white!important;}
@@ -7875,7 +7876,7 @@ html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero_
 
 /* Warm Editorial V2.2 — compact photographic quick actions; no legacy overlays. */
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile-grid {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;align-items:stretch;}
-html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile {display:grid!important;grid-template-columns:minmax(0,1fr) 16px!important;grid-template-rows:auto auto minmax(44px,auto)!important;gap:0!important;align-content:start!important;align-items:center!important;min-width:0!important;min-height:0!important;height:auto!important;aspect-ratio:auto!important;padding:0 0 10px!important;background:var(--sc-warm-surface)!important;background-image:none!important;border:1px solid var(--sc-warm-border)!important;border-radius:20px!important;overflow:hidden!important;}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile {display:grid!important;grid-template-columns:minmax(0,1fr) 16px!important;grid-template-rows:auto auto minmax(44px,auto)!important;gap:0!important;align-content:start!important;align-items:center!important;min-width:0!important;min-height:0!important;height:auto!important;aspect-ratio:auto!important;padding:0 0 10px!important;background:var(--sc-warm-surface)!important;background-image:none!important;border:1px solid var(--sc-warm-border)!important;border-radius:16px!important;overflow:hidden!important;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile::before,html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile::after {content:none!important;display:none!important;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile .ph4-tile__scrim {display:none!important;background:none!important;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile .ph4-tile__image {display:block!important;position:relative!important;inset:auto!important;grid-column:1/-1!important;grid-row:1!important;width:100%!important;height:auto!important;aspect-ratio:16/9!important;object-fit:cover!important;margin:0!important;}
@@ -7920,10 +7921,17 @@ html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--
 html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .mobile-nav-icon-shell svg,html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock svg.mobile-nav-icon{width:22px!important;height:22px!important;}
 html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .mobile-nav-label{font-size:12px!important;font-weight:600!important;line-height:14px!important;margin:0!important;padding:0!important;white-space:nowrap!important;}
 
+html.dark body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock {
+  background: #211c18 !important;
+  background-color: #211c18 !important;
+  opacity: 1 !important;
+}
 html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock {
   position: fixed !important;
   box-sizing: border-box;
-  background: var(--color-bg) !important;
+  background: #f8f5ef !important;
+  background-color: #f8f5ef !important;
+  opacity: 1 !important;
   border-color: var(--color-border) !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
