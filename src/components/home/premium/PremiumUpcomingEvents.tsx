@@ -35,12 +35,15 @@ export function PremiumUpcomingEvents({ rows, variant = "desktop" }: PremiumUpco
             const month = day?.toLocaleDateString(undefined, { month: "short" }).toUpperCase();
             const dayNum = day?.getDate();
             const image = eventArtworkUrl(event);
+            const flyer = Boolean(
+              event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl,
+            );
 
             return (
               <li key={`${event.id}-${occurrenceDate}`}>
-                <Link href="/calendar" className="premium-event-card premium-event-card--mobile">
+                <Link href={`/calendar?event=${encodeURIComponent(event.id)}`} className={`premium-event-card premium-event-card--mobile${flyer ? " premium-event-card--flyer" : ""}`}>
                   <div className="premium-event-card__media">
-                    <ChurchFlyerImage src={image} alt="" sizes="100vw" className="h-full w-full object-cover" />
+                    <ChurchFlyerImage src={image} alt="" sizes="100vw" className={flyer ? "h-full w-full object-contain" : "h-full w-full object-cover"} />
                     <div className="premium-event-card__scrim" aria-hidden />
                     <div className="premium-event-card__date">
                       <span className="premium-event-card__month">{month ?? "—"}</span>
@@ -69,15 +72,18 @@ export function PremiumUpcomingEvents({ rows, variant = "desktop" }: PremiumUpco
             const month = day?.toLocaleDateString(undefined, { month: "short" }).toUpperCase();
             const dayNum = day?.getDate();
             const image = eventArtworkUrl(event);
+            const flyer = Boolean(
+              event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl,
+            );
 
             return (
               <Link
                 key={`${event.id}-${occurrenceDate}`}
-                href="/calendar"
-                className="premium-event-card premium-event-card--desktop"
+                href={`/calendar?event=${encodeURIComponent(event.id)}`}
+                className={`premium-event-card premium-event-card--desktop${flyer ? " premium-event-card--flyer" : ""}`}
               >
                 <div className="premium-event-card__media">
-                  <ChurchFlyerImage src={image} alt="" sizes="(max-width:1280px) 33vw, 360px" className="h-full w-full object-cover" />
+                  <ChurchFlyerImage src={image} alt="" sizes="(max-width:1280px) 33vw, 360px" className={flyer ? "h-full w-full object-contain" : "h-full w-full object-cover"} />
                   <div className="premium-event-card__scrim" aria-hidden />
                   <div className="premium-event-card__date">
                     <span className="premium-event-card__month">{month ?? "—"}</span>

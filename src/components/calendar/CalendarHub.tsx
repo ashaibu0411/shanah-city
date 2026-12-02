@@ -59,6 +59,11 @@ function EventDetailCard({
           <p className="mt-1 text-sm text-night-600">
             {event.time} · {event.location}
           </p>
+          {!event.rsvpEnabled && event.rsvpInstructions ? (
+            <p className="mt-3 max-w-prose text-sm leading-6 text-night-700 dark:text-sand-100">
+              {event.rsvpInstructions}
+            </p>
+          ) : null}
         </div>
         {needsRsvp ? <EventRsvpBadge /> : null}
       </div>

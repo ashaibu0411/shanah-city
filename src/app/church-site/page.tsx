@@ -2,7 +2,7 @@ import Image from "next/image";
 import type { Metadata } from "next";
 import { site } from "@/lib/site";
 import { getEvents } from "@/lib/event-server";
-import { pickUpcomingHomeEventRows, formatHomeEventMeta } from "@/lib/home-upcoming-events";
+import { pickHomeEventRowsWithArtwork, formatHomeEventMeta } from "@/lib/home-upcoming-events";
 import { listUrgentAlertsForHomeCarousel } from "@/lib/urgent-alert-server";
 
 export const metadata: Metadata = {
@@ -30,12 +30,7 @@ export default async function ChurchSitePage() {
     getEvents({ groupId: null }),
     listUrgentAlertsForHomeCarousel(),
   ]);
-  const nearest = pickUpcomingHomeEventRows(events, 3);
-  const withArtwork = pickUpcomingHomeEventRows(events, 12).filter(
-    (row) => row.event.artworkWideUrl || row.event.artworkBannerUrl || row.event.artworkSquareUrl,
-  );
-  const seen = new Set(nearest.map((row) => row.event.id));
-  const upcoming = [...nearest, ...withArtwork.filter((row) => !seen.has(row.event.id))];
+  const upcoming = pickHomeEventRowsWithArtwork(events);
 
   return <main>
     {alerts.length > 0 && <aside className="church-announcement" aria-label="Church announcements">
@@ -108,7 +103,8 @@ export default async function ChurchSitePage() {
               </div>
               <div className="church-event-card-copy">
                 <p>{formatHomeEventMeta(event, occurrenceDate).meta}</p>
-                <h3><a href="/events">{event.title}</a></h3>
+                <h3><a href={`/calendar?event=${encodeURIComponent(event.id)}`}>{event.title}</a></h3>
+                {!event.rsvpEnabled && event.rsvpInstructions ? <p>{event.date}</p> : null}
                 {event.location && <p>{event.location}</p>}
               </div>
             </article>;
