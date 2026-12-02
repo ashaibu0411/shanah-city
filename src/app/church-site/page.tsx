@@ -52,6 +52,23 @@ export default async function ChurchSitePage() {
       </div>
     </section>
 
+    <section className="church-miracle-band" aria-label="Miracle Wall">
+      <a className="church-miracle-art" href="/miracle-wall" aria-label="Shanah City Miracle Wall. God Can Do Anything.">
+        {/* Approved artwork is served as-is so the flyer is not rebuilt in HTML. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/home/miracle-wall-flyer.jpg"
+          alt=""
+          width={1024}
+          height={576}
+          decoding="async"
+        />
+      </a>
+      <div className="church-miracle-action">
+        <a className="church-miracle-share" href="/miracle-wall#share-request">Share a Prayer Request</a>
+      </div>
+    </section>
+
     <section className="church-section church-location">
       <div className="church-width church-split">
         <div className="church-split-photo">
