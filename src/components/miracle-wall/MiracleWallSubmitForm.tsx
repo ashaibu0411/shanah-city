@@ -1,39 +1,50 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import {
-  MIRACLE_WALL_VISIBILITY_LABELS,
-  MIRACLE_WALL_VISIBILITIES,
-  type MiracleWallVisibility,
-} from "@/lib/miracle-wall-types";
+import type { MiracleWallVisibility } from "@/lib/miracle-wall-types";
+
+export function splitPersonName(name?: string | null) {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { first: "", last: "" };
+  if (parts.length === 1) return { first: parts[0], last: "" };
+  return { first: parts[0], last: parts.slice(1).join(" ") };
+}
 
 export function MiracleWallSubmitForm({
   signedIn,
   defaultName,
   defaultEmail,
   mode = "prayer",
+  variant = "page",
 }: {
   signedIn: boolean;
   defaultName?: string;
   defaultEmail?: string;
   mode?: "prayer" | "testimony";
+  variant?: "page" | "embedded";
 }) {
+  const seeded = splitPersonName(defaultName);
+  const [firstName, setFirstName] = useState(seeded.first);
+  const [lastName, setLastName] = useState(seeded.last);
+  const [email, setEmail] = useState(defaultEmail ?? "");
   const [body, setBody] = useState("");
+  const [company, setCompany] = useState("");
   const [visibility, setVisibility] = useState<MiracleWallVisibility>(
     mode === "testimony" ? "anonymous" : "confidential",
   );
   const [publicConsent, setPublicConsent] = useState(false);
-  const [name, setName] = useState(defaultName ?? "");
-  const [email, setEmail] = useState(defaultEmail ?? "");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [done, setDone] = useState(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (!firstName.trim()) {
+      setMessage("Add your first name so the prayer team knows who this is from.");
+      return;
+    }
     if (visibility !== "confidential" && !publicConsent) {
-      setMessage("Confirm public sharing consent before submitting.");
+      setMessage("Confirm that this may be shared on the public wall after review.");
       return;
     }
     setBusy(true);
@@ -47,8 +58,9 @@ export function MiracleWallSubmitForm({
           visibility,
           kind: mode === "testimony" ? "testimony" : "prayer",
           publicConsent: visibility !== "confidential" && publicConsent,
-          name: signedIn ? undefined : name,
-          email: signedIn ? undefined : email,
+          name: [firstName.trim(), lastName.trim()].filter(Boolean).join(" "),
+          email,
+          company,
         }),
       });
       const data = await response.json();
@@ -63,104 +75,141 @@ export function MiracleWallSubmitForm({
 
   if (done) {
     return (
-      <div className="rounded-2xl bg-[#f7f3ea] p-8">
-        <p className="font-display text-2xl text-[#10264a]">
-          {mode === "testimony" ? "Testimony received" : "Request received"}
+      <div className="miracle-confirm" role="status">
+        <p className="miracle-confirm-title">
+          {mode === "testimony" ? "Testimony received" : "Prayer request received"}
         </p>
-        <p className="mt-2 text-sm leading-relaxed text-[#5c5348]">
+        <p>
           {mode === "testimony"
-            ? "Prayer Warriors will review this testimony before it can appear on the wall."
+            ? "Thank you. Prayer Warriors will review this testimony before it can appear below."
             : visibility === "confidential"
-              ? "This stays with the pastoral team. It will not be published on the wall."
-              : "Prayer Warriors will review this before anything appears on the wall."}
+              ? "This stays with the authorized prayer team. It will not be published on the wall."
+              : "Thank you. Prayer Warriors will review this before it can appear on the wall. Your name and email stay private."}
         </p>
-        <Link href="/miracle-wall" className="miracle-btn-primary mt-5">
-          Back to the wall
-        </Link>
+        {variant === "embedded" ? (
+          <a href={mode === "testimony" ? "#god-did-it" : "#prayer-wall"} className="miracle-send">
+            {mode === "testimony" ? "See testimonies" : "Read the prayer wall"}
+          </a>
+        ) : (
+          <a href="/miracle-wall" className="miracle-send">
+            Back to Miracle Wall
+          </a>
+        )}
       </div>
     );
   }
 
+  const publicChoice = visibility !== "confidential";
+
   return (
-    <form onSubmit={(e) => void submit(e)} className="space-y-6 max-lg:pb-16">
-      <textarea
-        required
-        rows={6}
-        maxLength={4000}
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        className="w-full rounded-xl border border-night-200 px-4 py-3"
-        placeholder={
-          mode === "testimony"
-            ? "Share what God has done. This is reviewed before it appears."
-            : "Share what you would like the church family to pray with you about."
-        }
-      />
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-night-900 dark:text-sand-50">Sharing</legend>
-        <p className="text-sm text-[#5c5348]">
-          {mode === "testimony"
-            ? "A testimony for the wall is public or anonymous, and it stays hidden until Prayer Warriors approve it."
-            : "New requests default to confidential pastoral care. Choose public sharing only if you want the church family to see your request after Prayer Warrior review."}
-        </p>
-        {MIRACLE_WALL_VISIBILITIES.filter((option) => mode !== "testimony" || option !== "confidential").map((option) => (
-          <label
-            key={option}
-            className="flex gap-3 rounded-xl border border-night-200 p-3 dark:border-night-700"
-          >
+    <form className="miracle-form" onSubmit={(event) => void submit(event)}>
+      <div className="miracle-hp" aria-hidden="true">
+        <label>
+          Company
+          <input
+            tabIndex={-1}
+            autoComplete="off"
+            value={company}
+            onChange={(event) => setCompany(event.target.value)}
+          />
+        </label>
+      </div>
+      <div className="miracle-name-row">
+        <label className="miracle-field">
+          <span>First name</span>
+          <input
+            required
+            autoComplete="given-name"
+            value={firstName}
+            onChange={(event) => setFirstName(event.target.value)}
+          />
+        </label>
+        <label className="miracle-field">
+          <span>Last name</span>
+          <input
+            autoComplete="family-name"
+            value={lastName}
+            onChange={(event) => setLastName(event.target.value)}
+          />
+        </label>
+      </div>
+      <label className="miracle-field">
+        <span>Email address</span>
+        <input
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          placeholder="Optional"
+        />
+      </label>
+      <label className="miracle-field">
+        <span>{mode === "testimony" ? "Your testimony" : "Prayer request"}</span>
+        <textarea
+          required
+          rows={7}
+          maxLength={4000}
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          placeholder={
+            mode === "testimony"
+              ? "Tell what God has done. This is reviewed before it appears."
+              : "What are you believing God for?"
+          }
+        />
+      </label>
+      {mode === "prayer" ? (
+        <fieldset className="miracle-privacy">
+          <legend>Privacy</legend>
+          <label>
             <input
               type="radio"
-              name="visibility"
-              checked={visibility === option}
+              name="miracle-privacy"
+              checked={visibility === "confidential"}
               onChange={() => {
-                setVisibility(option);
-                if (option !== "public") setPublicConsent(false);
+                setVisibility("confidential");
+                setPublicConsent(false);
               }}
             />
-            <span className="text-sm text-night-800 dark:text-sand-100">
-              {MIRACLE_WALL_VISIBILITY_LABELS[option]}
-            </span>
+            <span>Confidential — authorized prayer team only</span>
           </label>
-        ))}
-      </fieldset>
-      {visibility !== "confidential" ? (
-        <label className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-900/40 dark:bg-amber-950/30">
+          <label>
+            <input
+              type="radio"
+              name="miracle-privacy"
+              checked={visibility === "anonymous"}
+              onChange={() => setVisibility("anonymous")}
+            />
+            <span>Share anonymously on the public prayer wall</span>
+          </label>
+          <p>
+            Confidential requests never appear on the wall. Anonymous requests are reviewed by Prayer
+            Warriors before publication. Your name and email are not shown publicly.
+          </p>
+        </fieldset>
+      ) : (
+        <p className="miracle-privacy-note">
+          Testimonies are shared anonymously and stay hidden until Prayer Warriors approve them. Your
+          name and email are not shown publicly.
+        </p>
+      )}
+      {publicChoice ? (
+        <label className="miracle-consent">
           <input
             type="checkbox"
             checked={publicConsent}
-            onChange={(e) => setPublicConsent(e.target.checked)}
+            onChange={(event) => setPublicConsent(event.target.checked)}
           />
           <span>
-            I consent to share this {mode === "testimony" ? "testimony" : "request"} publicly on the
-            Miracle Wall after review.
+            I consent to share this {mode === "testimony" ? "testimony" : "request"} on the public
+            Miracle Wall after it is reviewed.
           </span>
         </label>
       ) : null}
-      {!signedIn && visibility === "public" ? (
-        <input
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="w-full rounded-xl border px-4 py-2.5"
-          placeholder="Your name"
-        />
-      ) : null}
-      {!signedIn ? (
-        <input
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="w-full max-w-md rounded-xl border px-4 py-2.5"
-          placeholder="Email (optional)"
-        />
-      ) : null}
-      {message ? <p className="text-sm text-clay-700">{message}</p> : null}
-      <button
-        type="submit"
-        disabled={busy}
-        className="miracle-btn-primary max-lg:sticky max-lg:bottom-[calc(5.75rem+env(safe-area-inset-bottom))] max-lg:z-30"
-      >
-        {busy ? "Submitting…" : mode === "testimony" ? "Submit testimony" : "Submit request"}
+      {message ? <p className="miracle-form-error">{message}</p> : null}
+      {signedIn ? <p className="miracle-signed-note">Signed in. You can still edit the name we have on file.</p> : null}
+      <button type="submit" className="miracle-send" disabled={busy}>
+        {busy ? "Sending…" : mode === "testimony" ? "Share Your Testimony" : "Send Prayer Request"}
       </button>
     </form>
   );

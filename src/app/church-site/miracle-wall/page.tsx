@@ -22,6 +22,8 @@ export default async function ChurchSiteMiracleWallPage() {
       signedIn={Boolean(user)}
       surface="public"
       canModerate={await canModerateMiracleWall(user)}
+      defaultName={user?.displayName?.trim() || user?.name}
+      defaultEmail={user?.email}
     />
   );
 }

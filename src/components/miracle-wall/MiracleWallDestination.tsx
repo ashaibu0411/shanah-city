@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { Bodoni_Moda, Great_Vibes } from "next/font/google";
-import { MiracleWallPublicPanel } from "@/components/miracle-wall/MiracleWallPublicPanel";
+import { MiracleWallPage } from "@/components/miracle-wall/MiracleWallPage";
 import "./miracle-wall-hero.css";
 
 const miracleScript = Great_Vibes({
@@ -34,9 +33,9 @@ export function MiracleWallHero() {
           — Luke 1:37 (KJV)
         </p>
         <div className="miracle-hero-actions">
-          <Link href="/miracle-wall/submit" className="miracle-hero-share">
+          <a href="#share-request" className="miracle-hero-share">
             Share a prayer request
-          </Link>
+          </a>
           <a href="#prayer-wall" className="miracle-hero-read">
             Read the prayer wall
           </a>
@@ -50,41 +49,26 @@ export function MiracleWallDestination({
   signedIn,
   surface,
   canModerate = false,
+  defaultName,
+  defaultEmail,
 }: {
   signedIn: boolean;
   surface: "public" | "app";
   canModerate?: boolean;
+  defaultName?: string;
+  defaultEmail?: string;
 }) {
   return (
     <div className={surface === "public" ? "miracle-wall-public" : "miracle-wall-app"}>
       <MiracleWallHero />
-      <div
-        id="prayer-wall"
-        className={`mx-auto w-full max-w-[1100px] space-y-6 px-4 pt-6 sm:px-6 ${
-          surface === "app"
-            ? "pb-[calc(8.5rem+env(safe-area-inset-bottom))] lg:pb-16"
-            : "pb-12"
-        }`}
-      >
-        <header className="space-y-3 border-b border-[#10264a]/10 pb-5 dark:border-white/15">
-          <h2 className="font-display text-3xl font-semibold tracking-tight text-[#10264a] sm:text-4xl dark:text-[#f0e8db]">
-            Evidence of His Faithfulness
-          </h2>
-          <p className="max-w-2xl text-base leading-relaxed text-[#10264a]/80 sm:text-lg dark:text-[#f0e8db]">
-            Pray together. Believe together. Celebrate together.
-          </p>
-          <p className="max-w-2xl text-sm leading-relaxed text-[#5c5348] sm:text-base dark:text-[#d9d0c3]">
-            New requests are reviewed by Prayer Warriors before anything appears on the public wall.
-            Confidential sharing remains pastoral-only.
-          </p>
-          {canModerate ? (
-            <a href="/admin/miracle-wall" className="miracle-btn-primary">
-              Review submissions
-            </a>
-          ) : null}
-        </header>
-        <MiracleWallPublicPanel signedIn={signedIn} />
-      </div>
+      <MiracleWallPage
+        signedIn={signedIn}
+        canModerate={canModerate}
+        scriptClass={miracleScript.className}
+        editorialClass={miracleEditorial.className}
+        defaultName={defaultName}
+        defaultEmail={defaultEmail}
+      />
     </div>
   );
 }

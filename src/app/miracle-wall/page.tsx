@@ -22,6 +22,8 @@ export default async function MiracleWallPage() {
       signedIn={Boolean(user)}
       surface="app"
       canModerate={await canModerateMiracleWall(user)}
+      defaultName={user?.displayName?.trim() || user?.name}
+      defaultEmail={user?.email}
     />
   );
 }
