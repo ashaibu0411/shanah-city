@@ -4,7 +4,23 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import dotenv from "dotenv";
 import puppeteer from "puppeteer";
+
+dotenv.config({ path: ".env.local" });
+const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim();
+const extraHeaders = bypass
+  ? { "x-vercel-protection-bypass": bypass, "x-vercel-set-bypass-cookie": "true" }
+  : {};
+
+function withBypassUrl(base, path) {
+  const url = `${base.replace(/\/$/, "")}${path}`;
+  if (!bypass) return url;
+  const u = new URL(url);
+  u.searchParams.set("x-vercel-protection-bypass", bypass);
+  u.searchParams.set("x-vercel-set-bypass-cookie", "true");
+  return u.href;
+}
 
 const baseUrl = process.env.CHURCH_SITE_URL ?? "http://127.0.0.1:3000";
 const outDir = join(process.cwd(), "docs/church-site/screenshots");
@@ -15,7 +31,7 @@ const viewports = [
 ];
 
 async function capture(page, name, path) {
-  await page.goto(`${baseUrl}${path}`, { waitUntil: "networkidle2", timeout: 60_000 });
+  await page.goto(withBypassUrl(baseUrl, path), { waitUntil: "networkidle2", timeout: 60_000 });
   await page.waitForSelector(".church-header", { timeout: 15_000 });
   const header = await page.$(".church-header");
   if (!header) throw new Error("Missing .church-header");
@@ -29,6 +45,7 @@ const browser = await puppeteer.launch({ headless: true });
 try {
   await mkdir(outDir, { recursive: true });
   const page = await browser.newPage();
+  if (Object.keys(extraHeaders).length) await page.setExtraHTTPHeaders(extraHeaders);
   for (const vp of viewports) {
     await page.setViewport(vp);
     await capture(page, `header-default-${vp.name}.png`, "/church-site");

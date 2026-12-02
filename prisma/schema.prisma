@@ -318,6 +318,7 @@ model Devotion {
   publishAt   DateTime?
   notifiedAt  DateTime?
   tags        Json?
+  scriptureTranslation String?
 }
 
 model DevotionReaction {

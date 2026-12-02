@@ -103,6 +103,8 @@ export type Devotion = {
   publishAt?: string | null;
   notifiedAt?: string | null;
   tags?: string[];
+  /** Preferred Bible translation for linked scripture (KJV, NIV, …). */
+  scriptureTranslation?: string;
 };
 
 export type ChurchEvent = {
