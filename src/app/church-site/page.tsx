@@ -30,7 +30,12 @@ export default async function ChurchSitePage() {
     getEvents({ groupId: null }),
     listUrgentAlertsForHomeCarousel(),
   ]);
-  const upcoming = pickUpcomingHomeEventRows(events, 3);
+  const nearest = pickUpcomingHomeEventRows(events, 3);
+  const withArtwork = pickUpcomingHomeEventRows(events, 12).filter(
+    (row) => row.event.artworkWideUrl || row.event.artworkBannerUrl || row.event.artworkSquareUrl,
+  );
+  const seen = new Set(nearest.map((row) => row.event.id));
+  const upcoming = [...nearest, ...withArtwork.filter((row) => !seen.has(row.event.id))];
 
   return <main>
     {alerts.length > 0 && <aside className="church-announcement" aria-label="Church announcements">
