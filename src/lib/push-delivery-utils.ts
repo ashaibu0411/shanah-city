@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { NotificationPrefs, NotificationTopic } from "@/lib/auth-types";
 
 export type PushDeliveryResult = {
@@ -16,6 +17,8 @@ export type PushDeliveryResult = {
   inboxRecorded: number;
   /** Eligible members who have at least one iOS or Android token. */
   nativeEligibleUsers: number;
+  /** Native tokens already accepted for this fasting slot on an earlier attempt. */
+  priorNativeDeliveries: number;
 };
 
 export function emptyPushDeliveryResult(configured = false): PushDeliveryResult {
@@ -33,7 +36,18 @@ export function emptyPushDeliveryResult(configured = false): PushDeliveryResult 
     skippedNoDeviceUsers: 0,
     inboxRecorded: 0,
     nativeEligibleUsers: 0,
+    priorNativeDeliveries: 0,
   };
+}
+
+/** One receipt per fasting slot and device. A second device for the same person gets its own key. */
+export function fastingDeviceReceiptKey(scope: string, target: string) {
+  const hash = createHash("sha256").update(target).digest("hex").slice(0, 24);
+  return `fasting-device:${scope}:${hash}`;
+}
+
+export function isFastingDeviceReceiptKey(dedupeKey: string) {
+  return dedupeKey.startsWith("fasting-device:");
 }
 
 export function resolveNotificationPrefs(
@@ -75,7 +89,13 @@ export function shouldMarkScheduledPushComplete(result: PushDeliveryResult) {
  */
 export function fastingDeviceDeliveryComplete(result: PushDeliveryResult) {
   if (!shouldMarkScheduledPushComplete(result)) return false;
-  if (result.nativeEligibleUsers > 0 && result.nativeSent === 0) return false;
+  if (
+    result.nativeEligibleUsers > 0 &&
+    result.nativeSent === 0 &&
+    result.priorNativeDeliveries === 0
+  ) {
+    return false;
+  }
   return true;
 }
 

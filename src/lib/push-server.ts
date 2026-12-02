@@ -23,6 +23,7 @@ import { mediaClipPageHref } from "@/lib/media-clips-utils";
 import { SCHEDULE_SLOT_META, type ScheduleSlotType } from "@/lib/prayer-schedule-types";
 import {
   emptyPushDeliveryResult,
+  fastingDeviceReceiptKey,
   getScheduledPushEligibility,
   preferenceMatchesAnyTopic,
   preferenceMatchesPushEnabled,
@@ -187,12 +188,47 @@ export async function sendTestPushToUser(
   };
 }
 
+async function rememberFastingDevice(
+  userId: string,
+  scope: string,
+  target: string,
+  payload: { title: string; body: string; url: string },
+) {
+  if (!useDatabase()) return;
+  const dedupeKey = fastingDeviceReceiptKey(scope, target);
+  await prisma.pushInboxItem
+    .create({
+      data: {
+        userId,
+        dedupeKey,
+        title: payload.title,
+        body: payload.body,
+        href: payload.url,
+        readAt: new Date(),
+      },
+    })
+    .catch((error: unknown) => {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") return;
+      console.error("[fasting-device] receipt failed", error);
+    });
+}
+
+async function fastingDeviceWasDelivered(userId: string, scope: string, target: string) {
+  if (!useDatabase()) return false;
+  const existing = await prisma.pushInboxItem.findUnique({
+    where: { userId_dedupeKey: { userId, dedupeKey: fastingDeviceReceiptKey(scope, target) } },
+    select: { id: true },
+  });
+  return Boolean(existing);
+}
+
 async function dispatchPushToUsers(
   userIds: string[],
   payload: { title: string; body: string; url: string },
   passesPreference: (prefs: NotificationPrefs) => boolean,
   devotionDedupe = false,
   independentInbox = false,
+  deviceScope?: string,
 ): Promise<PushDeliveryResult> {
   const webConfigured = configureWebPush();
   const nativeConfigured = isNativePushConfigured();
@@ -268,8 +304,13 @@ async function dispatchPushToUsers(
     }
     let userDelivered = false;
     let userFailed = false;
+    let sawPriorDelivery = false;
 
     for (const record of (devotionDedupe && userTokens.length ? [] : userSubs)) {
+      if (deviceScope && (await fastingDeviceWasDelivered(userId, deviceScope, record.endpoint))) {
+        sawPriorDelivery = true;
+        continue;
+      }
       try {
         await webpush.sendNotification(
           record.subscription,
@@ -278,6 +319,7 @@ async function dispatchPushToUsers(
         result.sent += 1;
         result.webSent += 1;
         if (!requireNative) userDelivered = true;
+        if (deviceScope) await rememberFastingDevice(userId, deviceScope, record.endpoint, payload);
       } catch (error) {
         userFailed = true;
         if (shouldDropWebPushSubscription(error)) {
@@ -291,6 +333,11 @@ async function dispatchPushToUsers(
     }
 
     for (const record of userTokens) {
+      if (deviceScope && (await fastingDeviceWasDelivered(userId, deviceScope, record.token))) {
+        sawPriorDelivery = true;
+        result.priorNativeDeliveries += 1;
+        continue;
+      }
       try {
         await sendNativePush(record, {
           title: brandedPayload.title,
@@ -302,6 +349,7 @@ async function dispatchPushToUsers(
         result.sent += 1;
         result.nativeSent += 1;
         userDelivered = true;
+        if (deviceScope) await rememberFastingDevice(userId, deviceScope, record.token, payload);
       } catch (error) {
         userFailed = true;
         if (shouldDropNativeToken(error)) {
@@ -331,11 +379,12 @@ async function dispatchPushToUsers(
     if (claimed && !userDelivered) {
       await prisma.pushInboxItem.deleteMany({ where: { userId, dedupeKey } });
     }
-    if (userDelivered) {
+    if (userDelivered || sawPriorDelivery) {
       if (!independentInbox) {
         try { await recordPushInboxItem(userId, payload); } catch (error) { console.error("[push-inbox] record failed", error); }
       }
       result.deliveredUsers += 1;
+      if (deviceScope && userFailed) result.failedUsers += 1;
     } else if (userFailed) {
       result.failedUsers += 1;
     }
@@ -399,6 +448,7 @@ export async function notifyNewDevotion(input: {
 export async function notifyFastingPrayer(
   payload: { title: string; body: string; url: string },
   userIds?: string[],
+  deviceScope?: string,
 ) {
   const ids = userIds ?? (await getUsers()).map((user) => user.id);
   return dispatchPushToUsers(
@@ -407,6 +457,7 @@ export async function notifyFastingPrayer(
     (prefs) => preferenceMatchesAnyTopic(prefs, ["devotions", "announcements", "worship"]),
     false,
     true,
+    deviceScope,
   );
 }
 
