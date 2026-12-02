@@ -11,8 +11,9 @@ import { GuestProfileSection } from "@/components/follow-up/GuestProfileSection"
 import { FollowUpAssignmentSheet } from "@/components/follow-up/FollowUpAssignmentSheet";
 import { useFollowUpWorkspace } from "@/components/follow-up/FollowUpWorkspaceContext";
 import type { GuestSubmission } from "@/lib/frontliners-types";
+import { formatGuestShortDate } from "@/lib/follow-up-guest-view";
 import { guestStatusLabel, serviceTimeLabel } from "@/lib/frontliners-types";
-import { guestDirectoryHref, workspacePath } from "@/lib/follow-up-workspace-paths";
+import { workspacePath } from "@/lib/follow-up-workspace-paths";
 import { useEffect, useState } from "react";
 
 type Assignment = { guestId: string; workerName: string; dueAt: string; completedAt: string | null };
@@ -96,16 +97,12 @@ export function GuestProfileWorkspace({ guestId }: { guestId: string }) {
 
   return (
     <div className="space-y-5">
-      <Link href={guestDirectoryHref(variant)} className="text-sm font-semibold text-[#10264a] dark:text-sand-200">
-        ← Back
-      </Link>
-
-      <header className="space-y-4 rounded-2xl bg-white p-5 dark:bg-night-900/30">
+      <header className="space-y-4 rounded-2xl bg-white p-4 dark:bg-night-900/30">
         <div>
           <h2 className="font-display text-2xl font-semibold text-night-900 dark:text-sand-50">{guest.name}</h2>
           <p className="mt-1 text-sm text-night-600 dark:text-sand-300">
-            {guestStatusLabel(guest.status)} · {guest.isFirstVisit ? "First visit" : "Returning"} · Submitted{" "}
-            {new Date(guest.submittedAt).toLocaleDateString()}
+            {guestStatusLabel(guest.status)} · {guest.isFirstVisit ? "First visit" : "Returning"} ·{" "}
+            {formatGuestShortDate(guest.submittedAt)}
           </p>
         </div>
 

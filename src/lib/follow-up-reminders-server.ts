@@ -18,13 +18,14 @@ export async function processFollowUpReminders(now = new Date()) {
   const existing=await prisma.pushInboxItem.findUnique({where:{userId_dedupeKey:{userId:task.workerId,dedupeKey}}});
   if(existing){skipped++;continue;}
   const title=period==="overdue"?"Follow-up overdue":period==="due"?"Follow-up due soon":"Upcoming guest follow-up";
-  await prisma.pushInboxItem.create({data:{userId:task.workerId,dedupeKey,title,body:"A guest follow-up task needs your attention. Open your assigned guest list.",href:"/follow-up/guests"}});
+  const guestHref=`/follow-up/guests/${encodeURIComponent(task.guestId)}`;
+  await prisma.pushInboxItem.create({data:{userId:task.workerId,dedupeKey,title,body:"A guest follow-up task needs your attention. Open your assigned guest list.",href:guestHref}});
   workerAlerts++;
-  await sendPushToUsers([task.workerId],{title,body:"Please review your guest follow-up task.",url:"/follow-up/guests"},"announcements").catch(()=>null);
+  await sendPushToUsers([task.workerId],{title,body:"Please review your guest follow-up task.",url:guestHref},"announcements").catch(()=>null);
   if(period==="overdue") {
    for(const leaderId of leaders.filter(id=>id!==task.workerId)) {
     const key=`follow-up:leader-overdue:${task.guestId}:${day}`;
-    await prisma.pushInboxItem.upsert({where:{userId_dedupeKey:{userId:leaderId,dedupeKey:key}},create:{userId:leaderId,dedupeKey:key,title:"Guest follow-up needs attention",body:"An assigned guest follow-up is overdue. Review the ministry dashboard.",href:"/follow-up/guests"},update:{}});
+    await prisma.pushInboxItem.upsert({where:{userId_dedupeKey:{userId:leaderId,dedupeKey:key}},create:{userId:leaderId,dedupeKey:key,title:"Guest follow-up needs attention",body:"An assigned guest follow-up is overdue. Review the ministry dashboard.",href:guestHref},update:{}});
     leaderAlerts++;
    }
   }

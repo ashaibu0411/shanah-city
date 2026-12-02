@@ -13,7 +13,7 @@ export default async function FollowUpLayout({ children }: { children: ReactNode
 
   return (
     <FollowUpWorkspaceProvider variant="ministry">
-      <FollowUpWorkspaceShell title="Guest care" subtitle="Follow-Up Ministry">
+      <FollowUpWorkspaceShell title="Follow-Up Ministry">
         {children}
       </FollowUpWorkspaceShell>
     </FollowUpWorkspaceProvider>

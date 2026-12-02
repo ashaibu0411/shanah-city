@@ -1,30 +1,49 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useFollowUpWorkspace } from "@/components/follow-up/FollowUpWorkspaceContext";
 import { useGuestList } from "@/components/follow-up/useGuestList";
+import {
+  formatGuestShortDate,
+  isOverdueGuest,
+  isSyntheticGuestRecord,
+  type GuestListFilter,
+} from "@/lib/follow-up-guest-view";
 import { guestProfileHref } from "@/lib/follow-up-workspace-paths";
-import { guestStatusLabel, type GuestSubmissionStatus } from "@/lib/frontliners-types";
 
 type Assignment = { guestId: string; workerName: string; dueAt: string; completedAt: string | null };
+
+const FILTER_KEY = "shanah-follow-up-guest-filter";
+const FILTERS: { id: GuestListFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "new", label: "New" },
+  { id: "contacted", label: "Contacted" },
+  { id: "assigned", label: "Assigned" },
+  { id: "overdue", label: "Overdue" },
+];
+
+function readStoredFilter(): GuestListFilter {
+  if (typeof window === "undefined") return "all";
+  const stored = window.localStorage.getItem(FILTER_KEY);
+  return FILTERS.some((item) => item.id === stored) ? (stored as GuestListFilter) : "all";
+}
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return "?";
   return parts
     .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? "")
+    .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
 }
 
-function urgencyLabel(guest: { status: string; submittedAt: string }) {
-  if (guest.status !== "new") return null;
-  const hours = (Date.now() - new Date(guest.submittedAt).getTime()) / 3600000;
-  if (hours > 72) return { text: "Overdue", className: "text-red-700 dark:text-red-300" };
-  if (hours > 48) return { text: "Due soon", className: "text-amber-800 dark:text-amber-200" };
-  return { text: "New", className: "text-night-600 dark:text-sand-300" };
+function statusTone(label: string) {
+  if (label === "Overdue") return "text-clay-700 dark:text-clay-300";
+  if (label === "Assigned") return "text-[#10264a] dark:text-sand-100";
+  if (label === "Contacted") return "text-night-500 dark:text-sand-400";
+  return "text-[#10264a] dark:text-sand-200";
 }
 
 export function GuestDirectory({ canAddGuest = false }: { canAddGuest?: boolean }) {
@@ -32,28 +51,45 @@ export function GuestDirectory({ canAddGuest = false }: { canAddGuest?: boolean 
   const { guests, loading } = useGuestList(true);
   const searchParams = useSearchParams();
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<GuestSubmissionStatus | "all">("new");
+  const [filter, setFilter] = useState<GuestListFilter>("all");
   const [sort, setSort] = useState<"newest" | "oldest" | "name">("newest");
   const [assignments, setAssignments] = useState<Assignment[]>([]);
 
   useEffect(() => {
     const status = searchParams.get("status");
-    if (status === "new" || status === "contacted" || status === "archived") {
-      setFilter(status);
+    const attention = searchParams.get("attention");
+    if (attention === "overdue") {
+      setFilter("overdue");
+      return;
     }
+    if (status === "new" || status === "contacted" || status === "assigned") {
+      setFilter(status);
+      return;
+    }
+    setFilter(readStoredFilter());
   }, [searchParams]);
+
+  function selectFilter(next: GuestListFilter) {
+    setFilter(next);
+    window.localStorage.setItem(FILTER_KEY, next);
+  }
 
   useEffect(() => {
     void fetch("/api/follow-up/assignments")
-      .then((r) => r.json())
-      .then((d) => setAssignments(d.assignments ?? []))
+      .then((response) => response.json())
+      .then((data) => setAssignments(data.assignments ?? []))
       .catch(() => setAssignments([]));
   }, [guests.length]);
 
   const filtered = useMemo(() => {
-    let rows = guests.filter((g) => {
-      if (filter !== "all" && g.status !== filter) return false;
-      const hay = `${g.name} ${g.email ?? ""} ${g.phone ?? ""}`.toLowerCase();
+    const openAssignments = assignments.filter((assignment) => !assignment.completedAt);
+    let rows = guests.filter((guest) => {
+      const assigned = openAssignments.some((assignment) => assignment.guestId === guest.id);
+      if (filter === "overdue" && !isOverdueGuest(guest)) return false;
+      if (filter === "assigned" && !assigned) return false;
+      if (filter === "new" && guest.status !== "new") return false;
+      if (filter === "contacted" && guest.status !== "contacted") return false;
+      const hay = `${guest.name} ${guest.email ?? ""} ${guest.phone ?? ""}`.toLowerCase();
       return hay.includes(search.toLowerCase().trim());
     });
     rows = [...rows].sort((a, b) => {
@@ -63,104 +99,117 @@ export function GuestDirectory({ canAddGuest = false }: { canAddGuest?: boolean 
       return sort === "newest" ? tb - ta : ta - tb;
     });
     return rows;
-  }, [guests, filter, search, sort]);
+  }, [guests, filter, search, sort, assignments]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-night-600 dark:text-sand-300">
-          {filtered.length} guest{filtered.length === 1 ? "" : "s"} in this view
-        </p>
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <input
+          aria-label="Search guests"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search"
+          className="h-11 min-w-0 flex-1 rounded-lg border border-night-900/10 bg-white px-3 text-sm text-night-900 dark:border-white/10 dark:bg-night-900/40 dark:text-sand-50"
+        />
+        <label className="sr-only" htmlFor="guest-sort">
+          Sort guests
+        </label>
+        <select
+          id="guest-sort"
+          aria-label="Sort guests"
+          value={sort}
+          onChange={(event) => setSort(event.target.value as typeof sort)}
+          className="h-11 w-[5.75rem] shrink-0 rounded-lg border border-night-900/10 bg-white px-2 text-xs text-night-800 dark:border-white/10 dark:bg-night-900/40 dark:text-sand-100"
+        >
+          <option value="newest">Newest</option>
+          <option value="oldest">Oldest</option>
+          <option value="name">Name</option>
+        </select>
         {canAddGuest ? (
           <Link
             href="/guest"
-            className="inline-flex min-h-11 items-center rounded-xl bg-[#10264a] px-4 text-sm font-semibold text-white dark:bg-sand-100 dark:text-night-900"
+            aria-label="Add guest"
+            className="inline-flex h-11 shrink-0 items-center rounded-lg bg-[#10264a] px-3 text-sm font-semibold text-white dark:bg-sand-100 dark:text-night-900"
           >
-            Add guest
+            <span className="min-[380px]:hidden">Add</span>
+            <span className="hidden min-[380px]:inline">Add guest</span>
           </Link>
         ) : null}
       </div>
-      <input
-        aria-label="Search guests"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search by name, email, or phone"
-        className="min-h-11 w-full rounded-xl border border-night-900/15 bg-white px-4 text-base text-night-900 dark:border-white/15 dark:bg-night-900/40 dark:text-sand-50"
-      />
 
-      <div className="flex flex-wrap gap-2">
-        {(
-          [
-            { id: "new", label: "New" },
-            { id: "contacted", label: "Contacted" },
-            { id: "archived", label: "Archived" },
-            { id: "all", label: "All" },
-          ] as const
-        ).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setFilter(item.id)}
-            className={`min-h-11 rounded-full px-4 text-sm font-semibold ${
-              filter === item.id
-                ? "bg-night-900 text-sand-50 dark:bg-sand-100 dark:text-night-900"
-                : "bg-white text-night-600 ring-1 ring-night-900/10 dark:bg-night-800 dark:text-sand-100 dark:ring-white/20"
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      <label className="flex items-center gap-2 text-sm text-night-700 dark:text-sand-200">
-        <span className="font-medium">Sort</span>
-        <select
-          value={sort}
-          onChange={(e) => setSort(e.target.value as typeof sort)}
-          className="min-h-11 rounded-lg border border-night-900/15 bg-white px-3 dark:bg-night-900/40"
+      <div className="flex items-center">
+        <div
+          role="tablist"
+          aria-label="Guest status"
+          className="flex min-w-0 flex-1 gap-1 overflow-x-auto"
         >
-          <option value="newest">Newest first</option>
-          <option value="oldest">Oldest first</option>
-          <option value="name">Name A–Z</option>
-        </select>
-      </label>
+          {FILTERS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === item.id}
+              onClick={() => selectFilter(item.id)}
+              className={`inline-flex h-11 shrink-0 items-center rounded-full px-2 text-xs font-semibold ${
+                filter === item.id
+                  ? item.id === "overdue"
+                    ? "bg-clay-700 text-white"
+                    : "bg-[#10264a] text-white dark:bg-sand-100 dark:text-night-900"
+                  : "text-night-600 dark:text-sand-300"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {loading ? (
         <p className="text-sm text-night-500">Loading guests…</p>
       ) : filtered.length === 0 ? (
-        <p className="rounded-xl bg-sand-100 px-4 py-6 text-sm text-night-700 dark:bg-night-900/40 dark:text-sand-200">
-          No guests match this view.
-        </p>
+        <p className="py-6 text-sm text-night-600 dark:text-sand-300">No guests match this view.</p>
       ) : (
-        <ul className="divide-y divide-night-900/8 overflow-hidden rounded-2xl bg-white ring-1 ring-night-900/8 dark:divide-white/10 dark:bg-night-900/30 dark:ring-white/10">
+        <ul className="divide-y divide-night-900/10 dark:divide-white/10">
           {filtered.map((guest) => {
-            const assign = assignments.find((a) => a.guestId === guest.id);
-            const urgency = urgencyLabel(guest);
+            const assign = assignments.find(
+              (assignment) => assignment.guestId === guest.id && !assignment.completedAt,
+            );
+            const overdue = isOverdueGuest(guest);
+            const stateLabel = overdue
+              ? "Overdue"
+              : guest.status === "contacted"
+                ? "Contacted"
+                : assign
+                  ? "Assigned"
+                  : "New";
             return (
               <li key={guest.id}>
                 <Link
                   href={guestProfileHref(variant, guest.id)}
-                  className="flex min-h-[72px] items-center gap-3 px-4 py-3 transition hover:bg-sand-50 active:bg-sand-100 dark:hover:bg-night-900/50"
+                  className="flex min-h-14 items-center gap-3 py-2.5"
                 >
                   <span
                     aria-hidden
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#10264a]/10 text-sm font-bold text-[#10264a] dark:bg-sand-100/10 dark:text-sand-100"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#10264a]/10 text-[11px] font-semibold text-[#10264a] dark:bg-sand-100/10 dark:text-sand-100"
                   >
                     {initials(guest.name)}
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold text-night-900 dark:text-sand-50">{guest.name}</p>
-                    <p className="mt-0.5 truncate text-xs text-night-600 dark:text-sand-300">
-                      {guest.isFirstVisit ? "Connect / visit" : "Returning"} ·{" "}
-                      {new Date(guest.submittedAt).toLocaleDateString()} · {guestStatusLabel(guest.status)}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs text-night-500 dark:text-sand-400">
-                      {assign ? `Assigned: ${assign.workerName}` : "Unassigned"}
-                      {urgency ? ` · ${urgency.text}` : ""}
-                    </p>
-                  </div>
-                  <span className="text-night-400" aria-hidden>
-                    →
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline gap-2">
+                      <span className="break-words font-semibold text-night-900 dark:text-sand-50">{guest.name}</span>
+                      {isSyntheticGuestRecord(guest) ? (
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-night-400">
+                          QA
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-night-500 dark:text-sand-400">
+                      {formatGuestShortDate(guest.submittedAt)}
+                      {assign ? ` · ${assign.workerName}` : ""}
+                    </span>
+                  </span>
+                  <span className={`shrink-0 text-xs font-semibold ${statusTone(stateLabel)}`}>
+                    {stateLabel}
                   </span>
                 </Link>
               </li>

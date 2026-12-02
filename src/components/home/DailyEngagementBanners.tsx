@@ -90,7 +90,7 @@ export function FollowUpHomeBanner() {
 
   return (
     <Link
-      href="/follow-up/guests"
+      href="/follow-up/guests?status=new"
       className={`theme-light-surface block rounded-2xl border border-clay-200/80 bg-gradient-to-r from-clay-50/95 to-orange-50/90 px-4 py-3 ring-1 ring-clay-100 transition hover:border-clay-300 active:scale-[0.99] ${themeBannerDark.clay}`}
     >
       <p className={`text-[10px] font-bold uppercase tracking-[0.2em] ${themeBannerText.eyebrowClay}`}>

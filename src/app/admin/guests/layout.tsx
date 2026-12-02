@@ -13,7 +13,7 @@ export default async function AdminGuestsLayout({ children }: { children: ReactN
 
   return (
     <FollowUpWorkspaceProvider variant="admin">
-      <FollowUpWorkspaceShell title="Guest submissions" subtitle="Admin workspace">
+      <FollowUpWorkspaceShell title="Follow-Up Ministry" subtitle="Admin">
         {children}
       </FollowUpWorkspaceShell>
     </FollowUpWorkspaceProvider>

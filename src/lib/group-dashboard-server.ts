@@ -134,7 +134,7 @@ function baseQuickActions(
     actions.push({ id: "frontliners", label: "FrontLiners hub", href: "/frontliners" });
   }
   if (options.showFollowUpHub) {
-    actions.push({ id: "guests", label: "Guest queue", action: "guests" });
+    actions.push({ id: "guests", label: "Follow-Up Ministry", href: "/follow-up" });
   }
   if (options.showRoster && options.isLeader) {
     actions.push({ id: "roster", label: "Manage roster", action: "roster" });

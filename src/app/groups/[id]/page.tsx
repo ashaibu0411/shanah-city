@@ -1,10 +1,11 @@
 import { cookies } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { GroupDetailView } from "@/components/groups/GroupDetailView";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { getGroupDetail } from "@/lib/group-server";
 import { enrichGroupDetailWithReadiness } from "@/lib/ministry-readiness-server";
 import { SHANAH_POWER_COUPLES_GROUP_ID } from "@/lib/church-groups";
+import { isFollowUpGroup } from "@/lib/follow-up-types";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,10 @@ export default async function GroupDetailPage({ params, searchParams }: GroupDet
 
   if (!group) {
     notFound();
+  }
+
+  if (guests === "1" && isFollowUpGroup(group)) {
+    redirect("/follow-up/guests");
   }
 
   const isPowerCouples = group.id === SHANAH_POWER_COUPLES_GROUP_ID;

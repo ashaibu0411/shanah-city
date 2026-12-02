@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useFollowUpWorkspace } from "@/components/follow-up/FollowUpWorkspaceContext";
 import { useGuestList } from "@/components/follow-up/useGuestList";
+import { formatGuestShortDateTime } from "@/lib/follow-up-guest-view";
 import { guestProfileHref } from "@/lib/follow-up-workspace-paths";
 
 type Task = {
@@ -52,16 +53,16 @@ export function FollowUpCallbacksView() {
   }
 
   return (
-    <ul className="divide-y divide-night-900/8 overflow-hidden rounded-2xl bg-white ring-1 ring-night-900/8 dark:divide-white/10 dark:bg-night-900/30 dark:ring-white/10">
+    <ul className="divide-y divide-night-900/10 dark:divide-white/10">
       {callbacks.map((row) => (
         <li key={row.guestId}>
           <Link
             href={guestProfileHref(variant, row.guestId)}
-            className="flex min-h-[72px] flex-col justify-center gap-1 px-4 py-3 hover:bg-sand-50 dark:hover:bg-night-900/50"
+            className="flex min-h-14 flex-col justify-center gap-0.5 py-2.5"
           >
             <p className="font-semibold text-night-900 dark:text-sand-50">{row.guestName}</p>
-            <p className={`text-sm ${row.overdue ? "font-semibold text-red-700 dark:text-red-300" : "text-night-600 dark:text-sand-300"}`}>
-              {new Date(row.nextContactAt!).toLocaleString()}
+            <p className={`text-sm ${row.overdue ? "font-semibold text-clay-700 dark:text-clay-300" : "text-night-600 dark:text-sand-300"}`}>
+              {formatGuestShortDateTime(row.nextContactAt!)}
               {row.overdue ? " · Overdue" : ""} · {row.workerName}
             </p>
           </Link>
