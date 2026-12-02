@@ -23,7 +23,30 @@ export function parseChurchEventDay(event: ChurchEvent): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function nextOccurrenceDate(event: ChurchEvent, todayKey: string): string | null {
+function isoDayAfter(iso: string) {
+  const [year, month, day] = iso.split("-").map(Number);
+  const next = new Date(year, month - 1, day + 1);
+  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}`;
+}
+
+/** A one-night service that starts on one date and ends after midnight. */
+export function isOvernightChurchEvent(event: ChurchEvent) {
+  if (!event.startsOn || !event.endsOn) return false;
+  if (event.recurringWeekday != null || event.recurringMonthDay != null) return false;
+  return event.endsOn === isoDayAfter(event.startsOn);
+}
+
+export function churchEventOccurrenceDate(event: ChurchEvent, todayKey: string): string | null {
+  if (
+    isOvernightChurchEvent(event) &&
+    event.startsOn &&
+    event.endsOn &&
+    event.startsOn <= todayKey &&
+    todayKey <= event.endsOn
+  ) {
+    return event.startsOn;
+  }
+
   const [startYear, startMonth] = todayKey.split("-").map(Number);
   let best: string | null = null;
 
@@ -53,7 +76,7 @@ export function pickUpcomingHomeEventRows(events: ChurchEvent[], limit = 3): Hom
   for (const event of events) {
     if (event.published === false) continue;
     if (isPrivateChurchCalendarEvent(event)) continue;
-    const occurrenceDate = nextOccurrenceDate(event, todayKey);
+    const occurrenceDate = churchEventOccurrenceDate(event, todayKey);
     if (occurrenceDate) {
       rows.push({ event, occurrenceDate });
     }
@@ -62,6 +85,16 @@ export function pickUpcomingHomeEventRows(events: ChurchEvent[], limit = 3): Hom
   return rows
     .sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate))
     .slice(0, limit);
+}
+
+/** Nearest events, plus later events that already have their own flyer. */
+export function pickHomeEventRowsWithArtwork(events: ChurchEvent[], nearest = 3, artworkWindow = 12) {
+  const nearestRows = pickUpcomingHomeEventRows(events, nearest);
+  const featured = pickUpcomingHomeEventRows(events, artworkWindow).filter(
+    (row) => row.event.artworkWideUrl || row.event.artworkBannerUrl || row.event.artworkSquareUrl,
+  );
+  const seen = new Set(nearestRows.map((row) => row.event.id));
+  return [...nearestRows, ...featured.filter((row) => !seen.has(row.event.id))];
 }
 
 /** @deprecated Use pickUpcomingHomeEventRows — kept for any legacy callers. */
