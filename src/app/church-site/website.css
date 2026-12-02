@@ -229,6 +229,10 @@ body:has(.church-mobile-menu[open]) { overflow: hidden; }
   transition: transform .4s ease;
 }
 .church-card-photo:hover img { transform: scale(1.035); }
+.church-card-photo-flyer { aspect-ratio: 16 / 9; background: #061018; }
+.church-card-photo-flyer img { object-fit: contain; }
+.church-card-photo-flyer:hover img { transform: none; }
+.church-event-flyer { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #061018; object-fit: contain; }
 .church-event-card-copy { padding: 18px 20px 22px; }
 .church-event-card h3, .church-resource h3 { font-size: clamp(1.15rem, 2vw, 1.55rem); font-weight: 800; line-height: 1.2; margin-block: 8px; }
 .church-event-card a { text-decoration: underline; text-underline-offset: 4px; }
