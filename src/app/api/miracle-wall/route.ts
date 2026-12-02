@@ -34,6 +34,9 @@ export async function POST(request: Request) {
   }
 
   const body = (await request.json()) as Record<string, unknown>;
+  if (String(body.company ?? "").trim()) {
+    return NextResponse.json({ request: { received: true } });
+  }
   const visibility = parseMiracleWallVisibility(body.visibility);
   if (!visibility) {
     return NextResponse.json({ error: "Choose how this request is shared." }, { status: 400 });
@@ -43,9 +46,14 @@ export async function POST(request: Request) {
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   const user = await getUserFromSession(token);
 
-  const submitterName =
-    user?.displayName?.trim() || user?.name?.trim() || String(body.name ?? "").trim() || null;
-  const submitterEmail = user?.email?.trim() || String(body.email ?? "").trim() || null;
+  const formName = String(body.name ?? "").trim();
+  const submitterName = formName || user?.displayName?.trim() || user?.name?.trim() || null;
+  const formEmail = String(body.email ?? "").trim();
+  const submitterEmail = formEmail || user?.email?.trim() || null;
+
+  if (!submitterName) {
+    return NextResponse.json({ error: "Add your first name." }, { status: 400 });
+  }
 
   if ((visibility === "public" || visibility === "anonymous") && body.publicConsent !== true) {
     return NextResponse.json(

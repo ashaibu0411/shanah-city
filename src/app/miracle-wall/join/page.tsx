@@ -10,7 +10,7 @@ export default async function MiracleWallJoinPage() {
   if (!miracleWallPilotUiEnabled()) notFound();
 
   const base = process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://shanah-city.vercel.app";
-  const submitUrl = `${base}/miracle-wall/submit`;
+  const submitUrl = `${base}/miracle-wall#share-request`;
   const qr = await QRCode.toDataURL(submitUrl, { width: 520, margin: 2, errorCorrectionLevel: "H" });
 
   return (

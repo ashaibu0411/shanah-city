@@ -325,6 +325,23 @@ body:has(.church-mobile-menu[open]) { overflow: hidden; }
   font-weight: 600;
 }
 .church-footer { background: #fff; }
+.church-footer-logo-on-dark { display: none; }
+.church-website:has(.miracle-wall-public) .church-footer {
+  background: #0c1d38;
+  color: #f0e8db;
+}
+.church-website:has(.miracle-wall-public) .church-footer a,
+.church-website:has(.miracle-wall-public) .church-footer p,
+.church-website:has(.miracle-wall-public) .church-footer address,
+.church-website:has(.miracle-wall-public) .church-footer small,
+.church-website:has(.miracle-wall-public) .church-footer strong {
+  color: #f0e8db;
+}
+.church-website:has(.miracle-wall-public) .church-footer-bottom {
+  border-top-color: rgba(240, 232, 219, 0.28);
+}
+.church-website:has(.miracle-wall-public) .church-footer-logo-light { display: none; }
+.church-website:has(.miracle-wall-public) .church-footer-logo-on-dark { display: block; }
 .church-footer-main { font-size: 18px; line-height: 27px; }
 .church-about { --sc-brand-font: var(--church-body); }
 .church-website .church-photo-copy h1,

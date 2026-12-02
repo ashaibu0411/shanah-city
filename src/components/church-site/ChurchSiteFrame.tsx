@@ -46,7 +46,8 @@ export function ChurchSiteFrame({
       <div className="church-footer-main">
         <div>
           <a href="/" className="church-logo" aria-label="Shanah City Church home">
-            <Image src={brandLogos.default} alt="" width={144} height={52} />
+            <Image className="church-footer-logo-light" src={brandLogos.default} alt="" width={144} height={52} />
+            <Image className="church-footer-logo-on-dark" src={brandLogos.dark} alt="" width={144} height={52} />
           </a>
           <p>{site.mission}</p>
         </div>

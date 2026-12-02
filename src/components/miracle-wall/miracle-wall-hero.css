@@ -217,9 +217,526 @@ a.miracle-hero-read:hover {
   }
 }
 
-#prayer-wall {
+#share-request,
+#prayer-wall,
+#god-did-it,
+#share-testimony {
   scroll-margin-top: 7rem;
   scroll-margin-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+}
+
+.miracle-band {
+  box-sizing: border-box;
+  width: 100%;
+  line-height: 1.5;
+}
+
+.miracle-wall-app .miracle-band {
+  width: calc(100% + 2rem);
+  margin-inline: -1rem;
+}
+
+@media (min-width: 1024px) {
+  .miracle-wall-app .miracle-band {
+    width: calc(100% + 3rem);
+    margin-inline: -1.5rem;
+  }
+}
+
+.miracle-share,
+.miracle-praise {
+  background: #f4efe4;
+  color: #104b72;
+  padding: clamp(3.25rem, 7vw, 5.5rem) clamp(1.25rem, 4vw, 2.5rem);
+}
+
+.miracle-share-inner,
+.miracle-board-inner {
+  width: min(100%, 920px);
+  margin-inline: auto;
+}
+
+.miracle-board-inner {
+  width: min(100%, 1100px);
+}
+
+.miracle-rule-heading {
+  display: grid;
+  justify-items: center;
+  gap: 0.85rem;
+  text-align: center;
+}
+
+.miracle-rule {
+  display: block;
+  width: min(100%, 220px);
+  height: 1px;
+  background: #146b92;
+}
+
+.miracle-wall-public .miracle-rule-heading h2,
+.miracle-wall-app .miracle-rule-heading h2,
+.miracle-god-title {
+  margin: 0;
+  color: #104b72;
+  font-size: clamp(2.15rem, 4.6vw, 3.6rem);
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+.miracle-share-lede,
+.miracle-privacy-note,
+.miracle-signed-note {
+  max-width: 38rem;
+  margin: 1rem auto 0;
+  color: #3d4c5c;
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-size: 1rem;
+  text-align: center;
+}
+
+.miracle-form {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  max-width: 720px;
+  margin: 1.75rem auto 0;
+  text-align: left;
+}
+
+.miracle-hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.miracle-name-row {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 720px) {
+  .miracle-name-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.miracle-field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.miracle-wall-public .miracle-field span,
+.miracle-wall-app .miracle-field span,
+.miracle-privacy legend {
+  color: #104b72;
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.miracle-field input,
+.miracle-field textarea,
+.miracle-wall-subpage .miracle-field input,
+.miracle-wall-subpage .miracle-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #146b92;
+  border-radius: 2px;
+  background: #fff;
+  color: #10264a;
+  color-scheme: light;
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.miracle-field input {
+  min-height: 2.85rem;
+  padding: 0.65rem 0.8rem;
+}
+
+.miracle-field textarea {
+  min-height: 9rem;
+  padding: 0.8rem;
+  resize: vertical;
+}
+
+.miracle-field input:focus-visible,
+.miracle-field textarea:focus-visible,
+.miracle-react:focus-visible,
+.miracle-send:focus-visible,
+.miracle-more:focus-visible,
+.miracle-load:focus-visible {
+  outline: 3px solid #104b72;
+  outline-offset: 2px;
+}
+
+.miracle-privacy {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.miracle-privacy label,
+.miracle-consent {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  color: #10264a;
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-size: 0.98rem;
+}
+
+.miracle-privacy p,
+.miracle-form-error {
+  margin: 0;
+  color: #3d4c5c;
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-size: 0.92rem;
+}
+
+.miracle-form-error {
+  color: #8a3b28;
+  font-weight: 700;
+}
+
+.miracle-send,
+.miracle-wall-public a.miracle-send,
+.miracle-wall-app a.miracle-send,
+.miracle-wall-subpage a.miracle-send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  width: fit-content;
+  margin-top: 0.35rem;
+  padding: 0.75rem 1.4rem;
+  border: 0;
+  border-radius: 2px;
+  background: #10264a;
+  color: #fff;
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.miracle-send:hover {
+  background: #0c1d38;
+  color: #fff;
+}
+
+.miracle-confirm {
+  max-width: 640px;
+  margin: 1.5rem auto 0;
+  text-align: center;
+}
+
+.miracle-confirm-title,
+.miracle-wall-public .miracle-confirm-title,
+.miracle-wall-app .miracle-confirm-title {
+  margin: 0;
+  color: #104b72;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+}
+
+.miracle-confirm p {
+  color: #3d4c5c;
+}
+
+.miracle-quiet-link,
+.miracle-wall-public a.miracle-quiet-link,
+.miracle-wall-app a.miracle-quiet-link {
+  display: inline-block;
+  margin-top: 1.25rem;
+  color: #104b72;
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.miracle-board-band {
+  padding: clamp(3.5rem, 8vw, 6rem) clamp(1rem, 4vw, 2rem);
+  text-align: center;
+  color: #f0e8db;
+  background: radial-gradient(ellipse at 50% 40%, #146b92 0%, #10547d 48%, #0d3d63 100%);
+}
+
+.miracle-board-title {
+  margin: 0;
+}
+
+.miracle-board-title span {
+  display: block;
+  color: #f0e8db;
+}
+
+.miracle-board-title span:first-child {
+  font-size: clamp(3.4rem, 8vw, 6.4rem);
+  line-height: 0.9;
+}
+
+.miracle-board-title span:last-child {
+  margin-top: 0.15em;
+  font-size: clamp(2.3rem, 5vw, 4.3rem);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+
+.miracle-board-lede,
+.miracle-wall-public .miracle-board-lede,
+.miracle-wall-app .miracle-board-lede {
+  margin: 1rem 0 0;
+  color: #f0e8db;
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
+}
+
+.miracle-board-note,
+.miracle-wall-public .miracle-board-note,
+.miracle-wall-app .miracle-board-note {
+  margin: 0.45rem 0 0;
+  color: rgba(240, 232, 219, 0.86);
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-size: 0.95rem;
+}
+
+.miracle-quiet-link-light,
+.miracle-wall-public a.miracle-quiet-link-light,
+.miracle-wall-app a.miracle-quiet-link-light {
+  color: #f0e8db;
+}
+
+.miracle-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.15rem;
+  align-items: start;
+  margin-top: 2rem;
+  text-align: left;
+}
+
+@media (min-width: 720px) {
+  .miracle-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 1024px) {
+  .miracle-grid {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+}
+
+.miracle-card {
+  border: 1px solid rgba(16, 75, 114, 0.16);
+  border-radius: 6px;
+  background: #f7f3ea;
+  color: #104b72;
+  padding: 1.25rem 1.15rem 1rem;
+}
+
+.miracle-card p,
+.miracle-wall-public .miracle-card p,
+.miracle-wall-app .miracle-card p {
+  margin: 0;
+  color: #104b72;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+
+.miracle-clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+
+.miracle-more,
+.miracle-load {
+  margin-top: 0.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #104b72;
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+.miracle-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.9rem;
+}
+
+.miracle-card-name,
+.miracle-wall-public .miracle-card-name,
+.miracle-wall-app .miracle-card-name {
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.miracle-react {
+  margin-left: auto;
+  padding: 0.35rem 0;
+  border: 0;
+  background: transparent;
+  color: #0d3d63;
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.miracle-react.is-on {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.miracle-load,
+.miracle-wall-public button.miracle-load,
+.miracle-wall-app button.miracle-load {
+  display: inline-flex;
+  margin-top: 1.5rem;
+  color: #f0e8db;
+}
+
+.miracle-praise .miracle-load,
+.miracle-praise button.miracle-load {
+  color: #104b72;
+}
+
+.miracle-empty {
+  max-width: 34rem;
+  margin: 2rem auto 0;
+  padding: 2rem 1.25rem;
+  border: 1px solid rgba(240, 232, 219, 0.35);
+  border-radius: 6px;
+}
+
+.miracle-empty p,
+.miracle-wall-public .miracle-empty p,
+.miracle-wall-app .miracle-empty p {
+  margin: 0.4rem 0 0;
+  color: #f0e8db;
+  font-family: var(--font-sans), Arial, sans-serif;
+}
+
+.miracle-empty p:first-child {
+  font-family: var(--font-display), Georgia, serif;
+  font-size: clamp(1.7rem, 3vw, 2.3rem);
+  line-height: 1.15;
+}
+
+.miracle-empty a,
+.miracle-wall-public .miracle-empty a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  margin-top: 1rem;
+  padding: 0.55rem 1rem;
+  background: #f7f3ea;
+  color: #104b72;
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.miracle-empty-cream {
+  border-color: rgba(16, 75, 114, 0.18);
+  background: transparent;
+}
+
+.miracle-empty-cream p,
+.miracle-wall-public .miracle-empty-cream p,
+.miracle-wall-app .miracle-empty-cream p {
+  color: #104b72;
+}
+
+.miracle-god-title {
+  display: block;
+  text-align: center;
+}
+
+.miracle-god-script,
+.miracle-wall-public .miracle-god-script,
+.miracle-wall-app .miracle-god-script {
+  display: block;
+  margin: 0.35rem 0 0;
+  color: #104b72;
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.1;
+  text-align: center;
+}
+
+.miracle-praise .miracle-send {
+  display: flex;
+  margin-inline: auto;
+}
+
+.miracle-testimony-form {
+  margin-top: 1.5rem;
+}
+
+.miracle-wall-app .miracle-praise {
+  padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.dark .miracle-wall-app .miracle-share,
+.dark .miracle-wall-app .miracle-praise {
+  background: #1c1610;
+  color: #f0e8db;
+}
+
+.dark .miracle-wall-app .miracle-rule {
+  background: #8eb7d4;
+}
+
+.dark .miracle-wall-app .miracle-rule-heading h2,
+.dark .miracle-wall-app .miracle-god-title,
+.dark .miracle-wall-app .miracle-god-script,
+.dark .miracle-wall-app .miracle-share-lede,
+.dark .miracle-wall-app .miracle-privacy-note,
+.dark .miracle-wall-app .miracle-signed-note,
+.dark .miracle-wall-app .miracle-field span,
+.dark .miracle-wall-app .miracle-privacy legend,
+.dark .miracle-wall-app .miracle-privacy label,
+.dark .miracle-wall-app .miracle-consent,
+.dark .miracle-wall-app .miracle-privacy p,
+.dark .miracle-wall-app .miracle-confirm-title,
+.dark .miracle-wall-app .miracle-confirm p,
+.dark .miracle-wall-app a.miracle-quiet-link,
+.dark .miracle-wall-app .miracle-empty-cream p {
+  color: #f0e8db;
+}
+
+.dark .miracle-wall-app .miracle-card,
+.dark .miracle-wall-app .miracle-card p,
+.dark .miracle-wall-app .miracle-more,
+.dark .miracle-wall-app .miracle-react {
+  color: #104b72;
 }
 
 .miracle-wall-public .miracle-btn-primary,
