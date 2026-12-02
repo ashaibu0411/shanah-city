@@ -23,8 +23,15 @@ import {
   normalizeDevotionTags,
   type DevotionPublishMode,
 } from "@/lib/devotion-utils";
+import { isBibleTranslationId } from "@/lib/bible/bible-translations";
 
 const accessError = `Devotion writing is limited to members of ${devotionGroupMatchHint()}.`;
+
+function normalizeScriptureTranslation(value: unknown) {
+  const raw = String(value ?? "").trim().toUpperCase();
+  if (!raw) return undefined;
+  return isBibleTranslationId(raw) ? raw : undefined;
+}
 
 function parseScheduleBody(body: Record<string, unknown>) {
   return resolveDevotionPublishFields({
@@ -85,6 +92,7 @@ export async function POST(request: Request) {
   const audioUrl = body.audioUrl ? String(body.audioUrl).trim() : undefined;
   const audioName = body.audioName ? String(body.audioName).trim() : undefined;
   const tags = normalizeDevotionTags(body.tags);
+  const scriptureTranslation = normalizeScriptureTranslation(body.scriptureTranslation);
 
   const devotion = await createDevotion(
     {
@@ -100,6 +108,7 @@ export async function POST(request: Request) {
       audioUrl,
       audioName,
       tags: tags.length ? tags : undefined,
+      scriptureTranslation,
     },
     { id: user!.id, name: user!.name },
   );
@@ -176,6 +185,10 @@ export async function PATCH(request: Request) {
           ? String(body.audioName).trim()
           : undefined,
     tags: body.tags !== undefined ? normalizeDevotionTags(body.tags) : undefined,
+    scriptureTranslation:
+      body.scriptureTranslation !== undefined
+        ? normalizeScriptureTranslation(body.scriptureTranslation)
+        : undefined,
   });
 
   if (devotion && shouldNotifyDevotionPublish(devotion)) {

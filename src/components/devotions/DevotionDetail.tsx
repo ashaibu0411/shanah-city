@@ -8,6 +8,7 @@ import { DevotionCoverArt } from "@/components/devotions/DevotionCoverArt";
 import type { Devotion } from "@/lib/types";
 import { Button, Card } from "@/components/ui";
 import { DevotionBody } from "@/components/devotions/DevotionBody";
+import { DevotionScriptureProvider } from "@/components/devotions/DevotionScriptureContext";
 import { DevotionListenPlayer } from "@/components/devotions/DevotionListenPlayer";
 import { DevotionPromoCard } from "@/components/devotions/DevotionPromoCard";
 import { DevotionReactions } from "@/components/devotions/DevotionReactions";
@@ -158,10 +159,18 @@ export function DevotionDetail({
   );
 
   if (isMobileApp) {
-    return <div className="mobile-card mobile-premium-surface p-4">{content}</div>;
+    return (
+      <DevotionScriptureProvider devotion={devotion}>
+        <div className="mobile-card mobile-premium-surface p-4">{content}</div>
+      </DevotionScriptureProvider>
+    );
   }
 
-  return <Card>{content}</Card>;
+  return (
+    <DevotionScriptureProvider devotion={devotion}>
+      <Card>{content}</Card>
+    </DevotionScriptureProvider>
+  );
 }
 
 export function DevotionPreview({ devotion }: { devotion: Devotion }) {
