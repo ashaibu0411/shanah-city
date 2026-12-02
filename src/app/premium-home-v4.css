@@ -456,7 +456,30 @@ body.premium-home-v3-active .ph4-event-row.ph4-event-row--flyer {
   object-fit: contain;
 }
 
-body.premium-home-v3-active .ph4-event-row--flyer .ph4-event-row__meta {
+.ph4-event-row__flyer--portrait {
+  aspect-ratio: 1121 / 1403;
+  background: #47120c;
+}
+
+a.ph4-event-row__flyer {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.ph4-event-row__continue {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+body.premium-home-v3-active .ph4-event-row--flyer .ph4-event-row__meta,
+.ph4-event-row--flyer .ph4-event-row__title,
+.ph4-event-row--flyer .ph4-event-row__meta {
   white-space: normal;
 }
 

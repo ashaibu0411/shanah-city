@@ -232,10 +232,15 @@ body:has(.church-mobile-menu[open]) { overflow: hidden; }
 .church-card-photo-flyer { aspect-ratio: 16 / 9; background: #061018; }
 .church-card-photo-flyer img { object-fit: contain; }
 .church-card-photo-flyer:hover img { transform: none; }
+.church-card-photo-flyer--portrait { aspect-ratio: 1121 / 1403; background: #47120c; }
+.church-card-photo > a.church-flyer-open { position: absolute; inset: 0; }
 .church-event-flyer { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #061018; object-fit: contain; }
+.church-event-flyer--portrait { aspect-ratio: 1121 / 1403; background: #47120c; }
+a.church-flyer-open { display: block; color: inherit; text-decoration: none; }
 .church-event-card-copy { padding: 18px 20px 22px; }
 .church-event-card h3, .church-resource h3 { font-size: clamp(1.15rem, 2vw, 1.55rem); font-weight: 800; line-height: 1.2; margin-block: 8px; }
 .church-event-card a { text-decoration: underline; text-underline-offset: 4px; }
+.church-event-card a.church-flyer-open { text-decoration: none; }
 .church-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(25px, 5vw, 78px); align-items: center; }
 .church-split-photo { min-height: 270px; aspect-ratio: 4 / 3; border-radius: var(--church-radius); }
 .church-split .church-actions { margin-top: 24px; }
