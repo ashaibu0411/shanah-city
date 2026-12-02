@@ -13,7 +13,8 @@ type PremiumHomeV4UpcomingEventsProps = {
 };
 
 export function PremiumHomeV4UpcomingEvents({ rows }: PremiumHomeV4UpcomingEventsProps) {
-  if (rows.length === 0) return null;
+  const visible = rows.slice(0, 3);
+  if (visible.length === 0) return null;
 
   return (
     <section className="ph4-section" aria-labelledby="ph4-events-heading">
@@ -26,7 +27,7 @@ export function PremiumHomeV4UpcomingEvents({ rows }: PremiumHomeV4UpcomingEvent
         </Link>
       </div>
       <ul className="ph4-events">
-        {rows.map(({ event, occurrenceDate }) => {
+        {visible.map(({ event, occurrenceDate }) => {
           const { day, meta } = formatHomeEventMeta(event, occurrenceDate);
           const month = day?.toLocaleDateString(undefined, { month: "short" }).toUpperCase() ?? "—";
           const dayNum = day?.getDate() ?? "·";
@@ -111,6 +112,9 @@ export function PremiumHomeV4UpcomingEvents({ rows }: PremiumHomeV4UpcomingEvent
           );
         })}
       </ul>
+      <Link href="/calendar" className="ph4-section__link ph4-events__all">
+        View All Events
+      </Link>
     </section>
   );
 }

@@ -14,7 +14,8 @@ type PremiumUpcomingEventsProps = {
 };
 
 export function PremiumUpcomingEvents({ rows, variant = "desktop" }: PremiumUpcomingEventsProps) {
-  if (rows.length === 0) return null;
+  const visible = rows.slice(0, 3);
+  if (visible.length === 0) return null;
 
   const mobile = variant === "mobile";
 
@@ -31,7 +32,7 @@ export function PremiumUpcomingEvents({ rows, variant = "desktop" }: PremiumUpco
 
       {mobile ? (
         <ul className="premium-events-mobile">
-          {rows.map(({ event, occurrenceDate }) => {
+          {visible.map(({ event, occurrenceDate }) => {
             const { day, meta } = formatHomeEventMeta(event, occurrenceDate);
             const month = day?.toLocaleDateString(undefined, { month: "short" }).toUpperCase();
             const dayNum = day?.getDate();
@@ -96,7 +97,7 @@ export function PremiumUpcomingEvents({ rows, variant = "desktop" }: PremiumUpco
         </ul>
       ) : (
         <div className="premium-events-desktop">
-          {rows.map(({ event, occurrenceDate }) => {
+          {visible.map(({ event, occurrenceDate }) => {
             const { day, meta } = formatHomeEventMeta(event, occurrenceDate);
             const month = day?.toLocaleDateString(undefined, { month: "short" }).toUpperCase();
             const dayNum = day?.getDate();
@@ -157,6 +158,9 @@ export function PremiumUpcomingEvents({ rows, variant = "desktop" }: PremiumUpco
           })}
         </div>
       )}
+      <Link href="/calendar" className="premium-section__link premium-events__all">
+        View All Events
+      </Link>
     </section>
   );
 }

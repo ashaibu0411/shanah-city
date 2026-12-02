@@ -59,6 +59,20 @@ html.dark .premium-section__link {
   opacity: 0.85;
 }
 
+.premium-events__all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: 1rem;
+}
+
+.premium-events__all:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
 .premium-btn {
   display: inline-flex;
   align-items: center;

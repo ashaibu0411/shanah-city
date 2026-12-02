@@ -483,6 +483,19 @@ body.premium-home-v3-active .ph4-event-row--flyer .ph4-event-row__meta,
   white-space: normal;
 }
 
+.ph4-events__all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  margin-top: 0.85rem;
+}
+
+.ph4-events__all:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
 .ph4-sermon {
   display: flex;
   align-items: stretch;

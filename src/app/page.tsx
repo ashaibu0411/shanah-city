@@ -7,7 +7,7 @@ import { HomeView } from "@/components/home/HomeView";
 import { getChurchSocialImages } from "@/lib/facebook-church-media";
 import { listUrgentAlertsForHomeCarousel } from "@/lib/urgent-alert-server";
 import { getEvents } from "@/lib/event-server";
-import { pickHomeEventRowsWithArtwork } from "@/lib/home-upcoming-events";
+import { pickAppHomeUpcomingEvents } from "@/lib/home-upcoming-events";
 import { mergeHomeSermonVideo } from "@/lib/home-sermon-display";
 import { getChannelSermons } from "@/lib/youtube-sermons-server";
 
@@ -31,7 +31,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     getGalleryPhotos().catch(() => []),
   ]);
   const publicPhotos = [...new Set(photos.filter(photo => getGalleryVisibility(photo) === "public" && photo.album === "Community" && !isExternalPhotoUrl(photo.url) && !isPrivatePhotoUrl(photo.url)).map(photo => getPhotoDisplayUrl(photo)).filter((url): url is string => Boolean(url)))].slice(0, 3);
-  const upcomingEventRows = pickHomeEventRowsWithArtwork(churchEvents);
+  const upcomingEventRows = pickAppHomeUpcomingEvents(churchEvents);
 
   return (
     <Suspense fallback={<p className="text-sm text-night-600">Loading…</p>}>
