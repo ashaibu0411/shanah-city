@@ -15,15 +15,28 @@ const footerLinks = [
   { label: "Giving", href: "/giving" },
 ];
 
-export function ChurchSiteFrame({ children, typography }: { children: ReactNode; typography: string }) {
+export function ChurchSiteFrame({
+  children,
+  typography,
+  headerClassName,
+}: {
+  children: ReactNode;
+  typography: string;
+  /** e.g. `church-header--dark` for dark-hero pages (Life.Church-style black bar). */
+  headerClassName?: string;
+}) {
+  const headerDark = headerClassName?.includes("church-header--dark");
+  const headerClasses = ["church-header", headerClassName].filter(Boolean).join(" ");
+
   return <div className={`church-website ${typography}`}>
     <a className="church-skip" href="#church-content">Skip to content</a>
-    <header className="church-header">
+    <header className={headerClasses}>
       <div className="church-header-inner">
         <a href="/" className="church-logo" aria-label="Shanah City Church home">
-          <Image src={brandLogos.default} alt="" width={144} height={52} priority />
+          <Image className="church-logo-light" src={brandLogos.default} alt="" width={92} height={72} priority />
+          <Image className="church-logo-on-dark" src={brandLogos.dark} alt="" width={92} height={72} priority />
         </a>
-        <ChurchNavigation />
+        <ChurchNavigation headerDark={headerDark} />
       </div>
     </header>
     <div id="church-content" tabIndex={-1}>{children}</div>

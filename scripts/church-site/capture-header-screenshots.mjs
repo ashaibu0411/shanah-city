@@ -31,7 +31,7 @@ const viewports = [
 ];
 
 async function capture(page, name, path) {
-  await page.goto(withBypassUrl(baseUrl, path), { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await page.goto(withBypassUrl(baseUrl, path), { waitUntil: "networkidle2", timeout: 60_000 });
   await page.waitForSelector(".church-header", { timeout: 15_000 });
   const header = await page.$(".church-header");
   if (!header) throw new Error("Missing .church-header");
