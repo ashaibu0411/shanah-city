@@ -17,7 +17,7 @@
 }
 
 .miracle-wall-public .miracle-hero {
-  min-height: calc(100dvh - 5.5rem);
+  min-height: auto;
 }
 
 .miracle-wall-app {
@@ -27,7 +27,7 @@
 .miracle-wall-app .miracle-hero {
   width: calc(100% + 2rem);
   margin-inline: -1rem;
-  min-height: calc(100dvh - 8.75rem - env(safe-area-inset-bottom, 0px));
+  min-height: auto;
 }
 
 @media (min-width: 1024px) {
@@ -38,7 +38,7 @@
   .miracle-wall-app .miracle-hero {
     width: calc(100% + 3rem);
     margin-inline: -1.5rem;
-    min-height: calc(100dvh - 6.5rem);
+    min-height: auto;
   }
 }
 
@@ -218,6 +218,90 @@ a.miracle-hero-read:hover {
 }
 
 #prayer-wall {
-  scroll-margin-top: 5.5rem;
+  scroll-margin-top: 7rem;
   scroll-margin-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+}
+
+.miracle-wall-public .miracle-btn-primary,
+.miracle-wall-app .miracle-btn-primary,
+.miracle-wall-subpage .miracle-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.1rem;
+  border-radius: 0.75rem;
+  background: #10264a;
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.miracle-wall-public .miracle-btn-primary:hover,
+.miracle-wall-app .miracle-btn-primary:hover,
+.miracle-wall-subpage .miracle-btn-primary:hover {
+  background: #0c1d38;
+  color: #ffffff;
+}
+
+.miracle-wall-public .miracle-btn-secondary,
+.miracle-wall-app .miracle-btn-secondary,
+.miracle-wall-subpage .miracle-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.1rem;
+  border-radius: 0.75rem;
+  border: 1px solid #10264a;
+  background: #ffffff;
+  color: #10264a;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.miracle-wall-public .miracle-tab,
+.miracle-wall-app .miracle-tab {
+  min-height: 2.75rem;
+  padding: 0.35rem 0.15rem;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #5c5348;
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.miracle-wall-public .miracle-tab[aria-selected="true"],
+.miracle-wall-app .miracle-tab[aria-selected="true"] {
+  border-bottom-color: #10264a;
+  color: #10264a;
+}
+
+.dark .miracle-wall-app .miracle-tab {
+  color: #d9d0c3;
+}
+
+.dark .miracle-wall-app .miracle-tab[aria-selected="true"] {
+  border-bottom-color: #f0e8db;
+  color: #f0e8db;
+}
+
+.miracle-wall-subpage {
+  color: #10264a;
+}
+
+.miracle-wall-subpage h1,
+.miracle-wall-subpage p,
+.miracle-wall-subpage a.miracle-text-link {
+  color: #10264a;
+}
+
+.miracle-wall-subpage input,
+.miracle-wall-subpage textarea {
+  background: #ffffff;
+  color: #10264a;
 }

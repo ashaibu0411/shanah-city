@@ -49,31 +49,39 @@ export function MiracleWallHero() {
 export function MiracleWallDestination({
   signedIn,
   surface,
+  canModerate = false,
 }: {
   signedIn: boolean;
   surface: "public" | "app";
+  canModerate?: boolean;
 }) {
   return (
     <div className={surface === "public" ? "miracle-wall-public" : "miracle-wall-app"}>
       <MiracleWallHero />
       <div
-        className={`mx-auto w-full max-w-3xl space-y-6 px-4 pt-10 sm:px-6 lg:max-w-4xl ${
+        id="prayer-wall"
+        className={`mx-auto w-full max-w-[1100px] space-y-6 px-4 pt-6 sm:px-6 ${
           surface === "app"
             ? "pb-[calc(8.5rem+env(safe-area-inset-bottom))] lg:pb-16"
-            : "pb-16"
+            : "pb-12"
         }`}
       >
-        <header className="space-y-2 border-b border-night-900/10 pb-4 dark:border-white/15">
-          <h2 className="font-display text-xl font-semibold text-night-900 dark:text-sand-50">
+        <header className="space-y-3 border-b border-[#10264a]/10 pb-5 dark:border-white/15">
+          <h2 className="font-display text-3xl font-semibold tracking-tight text-[#10264a] sm:text-4xl dark:text-[#f0e8db]">
             Evidence of His Faithfulness
           </h2>
-          <p className="text-sm text-night-600 dark:text-sand-300">
+          <p className="max-w-2xl text-base leading-relaxed text-[#10264a]/80 sm:text-lg dark:text-[#f0e8db]">
             Pray together. Believe together. Celebrate together.
           </p>
-          <p className="text-sm text-night-600 dark:text-sand-300">
+          <p className="max-w-2xl text-sm leading-relaxed text-[#5c5348] sm:text-base dark:text-[#d9d0c3]">
             New requests are reviewed by Prayer Warriors before anything appears on the public wall.
             Confidential sharing remains pastoral-only.
           </p>
+          {canModerate ? (
+            <a href="/admin/miracle-wall" className="miracle-btn-primary">
+              Review submissions
+            </a>
+          ) : null}
         </header>
         <MiracleWallPublicPanel signedIn={signedIn} />
       </div>

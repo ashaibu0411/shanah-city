@@ -6,7 +6,8 @@ import { usePathname } from "next/navigation";
 export function AdminSectionChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isPortalHome = pathname === "/admin";
-  const isStandaloneAdminTool = pathname === "/admin/devotions";
+  const isStandaloneAdminTool =
+    pathname === "/admin/devotions" || pathname.startsWith("/admin/miracle-wall");
 
   if (isPortalHome || isStandaloneAdminTool) {
     return <>{children}</>;

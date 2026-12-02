@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { AdminMiracleWallPanel } from "@/components/admin/AdminMiracleWallPanel";
 import { PageHeader } from "@/components/ui";
-import { canManageAsAdmin } from "@/lib/admin-access-server";
+import { canModerateMiracleWall } from "@/lib/miracle-wall-access-server";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { miracleWallPilotUiEnabled } from "@/lib/miracle-wall-feature";
 
@@ -16,7 +16,7 @@ export default async function AdminMiracleWallPage({ searchParams }: Props) {
   const user = await getUserFromSession(token);
 
   if (!user) redirect("/sign-in?next=/admin/miracle-wall");
-  if (!(await canManageAsAdmin(user))) redirect("/admin");
+  if (!(await canModerateMiracleWall(user))) redirect("/miracle-wall");
 
   const params = await searchParams;
 

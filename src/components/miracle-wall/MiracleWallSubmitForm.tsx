@@ -12,13 +12,17 @@ export function MiracleWallSubmitForm({
   signedIn,
   defaultName,
   defaultEmail,
+  mode = "prayer",
 }: {
   signedIn: boolean;
   defaultName?: string;
   defaultEmail?: string;
+  mode?: "prayer" | "testimony";
 }) {
   const [body, setBody] = useState("");
-  const [visibility, setVisibility] = useState<MiracleWallVisibility>("confidential");
+  const [visibility, setVisibility] = useState<MiracleWallVisibility>(
+    mode === "testimony" ? "anonymous" : "confidential",
+  );
   const [publicConsent, setPublicConsent] = useState(false);
   const [name, setName] = useState(defaultName ?? "");
   const [email, setEmail] = useState(defaultEmail ?? "");
@@ -41,6 +45,7 @@ export function MiracleWallSubmitForm({
         body: JSON.stringify({
           body,
           visibility,
+          kind: mode === "testimony" ? "testimony" : "prayer",
           publicConsent: visibility !== "confidential" && publicConsent,
           name: signedIn ? undefined : name,
           email: signedIn ? undefined : email,
@@ -58,10 +63,19 @@ export function MiracleWallSubmitForm({
 
   if (done) {
     return (
-      <div className="rounded-2xl border border-night-100 bg-white p-8 dark:border-night-800 dark:bg-night-900">
-        <p className="font-display text-xl">Request received</p>
-        <Link href="/miracle-wall" className="mt-4 inline-block font-semibold text-clay-700 underline">
-          Back to wall
+      <div className="rounded-2xl bg-[#f7f3ea] p-8">
+        <p className="font-display text-2xl text-[#10264a]">
+          {mode === "testimony" ? "Testimony received" : "Request received"}
+        </p>
+        <p className="mt-2 text-sm leading-relaxed text-[#5c5348]">
+          {mode === "testimony"
+            ? "Prayer Warriors will review this testimony before it can appear on the wall."
+            : visibility === "confidential"
+              ? "This stays with the pastoral team. It will not be published on the wall."
+              : "Prayer Warriors will review this before anything appears on the wall."}
+        </p>
+        <Link href="/miracle-wall" className="miracle-btn-primary mt-5">
+          Back to the wall
         </Link>
       </div>
     );
@@ -76,15 +90,20 @@ export function MiracleWallSubmitForm({
         value={body}
         onChange={(e) => setBody(e.target.value)}
         className="w-full rounded-xl border border-night-200 px-4 py-3"
-        placeholder="Share what you would like the church family to pray with you about."
+        placeholder={
+          mode === "testimony"
+            ? "Share what God has done. This is reviewed before it appears."
+            : "Share what you would like the church family to pray with you about."
+        }
       />
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium text-night-900 dark:text-sand-50">Sharing</legend>
-        <p className="text-sm text-night-600 dark:text-sand-300">
-          New requests default to confidential pastoral care. Choose public sharing only if you want the church family
-          to see your request after Prayer Warrior review.
+        <p className="text-sm text-[#5c5348]">
+          {mode === "testimony"
+            ? "A testimony for the wall is public or anonymous, and it stays hidden until Prayer Warriors approve it."
+            : "New requests default to confidential pastoral care. Choose public sharing only if you want the church family to see your request after Prayer Warrior review."}
         </p>
-        {MIRACLE_WALL_VISIBILITIES.map((option) => (
+        {MIRACLE_WALL_VISIBILITIES.filter((option) => mode !== "testimony" || option !== "confidential").map((option) => (
           <label
             key={option}
             className="flex gap-3 rounded-xl border border-night-200 p-3 dark:border-night-700"
@@ -111,7 +130,10 @@ export function MiracleWallSubmitForm({
             checked={publicConsent}
             onChange={(e) => setPublicConsent(e.target.checked)}
           />
-          <span>I consent to share this request publicly on the Miracle Wall after review.</span>
+          <span>
+            I consent to share this {mode === "testimony" ? "testimony" : "request"} publicly on the
+            Miracle Wall after review.
+          </span>
         </label>
       ) : null}
       {!signedIn && visibility === "public" ? (
@@ -136,9 +158,9 @@ export function MiracleWallSubmitForm({
       <button
         type="submit"
         disabled={busy}
-        className="min-h-11 rounded-xl bg-clay-600 px-6 py-2.5 font-semibold text-white max-lg:sticky max-lg:bottom-[calc(5.75rem+env(safe-area-inset-bottom))] max-lg:z-30"
+        className="miracle-btn-primary max-lg:sticky max-lg:bottom-[calc(5.75rem+env(safe-area-inset-bottom))] max-lg:z-30"
       >
-        {busy ? "Submitting…" : "Submit request"}
+        {busy ? "Submitting…" : mode === "testimony" ? "Submit testimony" : "Submit request"}
       </button>
     </form>
   );

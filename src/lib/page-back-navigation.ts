@@ -147,6 +147,10 @@ export function resolvePageBackLink(
     return { href: "/admin/guests/directory", label: "Back to guests" };
   }
 
+  if (path.startsWith("/miracle-wall/") || path.startsWith("/admin/miracle-wall")) {
+    return { href: "/miracle-wall", label: "Back to Miracle Wall" };
+  }
+
   if (path.startsWith("/follow-up/")) {
     return { href: "/follow-up", label: "Back" };
   }

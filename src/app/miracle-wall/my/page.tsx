@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { MiracleWallMyPrayersPanel } from "@/components/miracle-wall/MiracleWallMyPrayersPanel";
-import { PageHeader } from "@/components/ui";
+import { MiracleWallSubpage } from "@/components/miracle-wall/MiracleWallSubpage";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { miracleWallPilotUiEnabled } from "@/lib/miracle-wall-feature";
 
@@ -16,9 +16,11 @@ export default async function MiracleWallMyPage() {
   if (!user) redirect("/sign-in?next=/miracle-wall/my");
 
   return (
-    <>
-      <PageHeader eyebrow="Prayer" title="My prayers" description="Track status and share testimonies." sectionIndex={0} />
+    <MiracleWallSubpage
+      title="My prayers"
+      lede="See what you have shared, and add a testimony when a prayer is answered."
+    >
       <MiracleWallMyPrayersPanel />
-    </>
+    </MiracleWallSubpage>
   );
 }

@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { buildAppNavItems } from "../src/lib/use-app-nav-items";
+import { mobilePrimaryNavTabs } from "../src/lib/mobile-primary-nav-tabs";
 import {
   marriageCounselingNavItem,
   marriageCounselorAssignmentsNavItem,
   couplesNavItem,
   temperamentShepherdingNavItem,
+  miracleWallNavItem,
+  miracleWallModerationNavItem,
 } from "../src/lib/site";
 
 const basePerms = {
@@ -19,6 +22,7 @@ const basePerms = {
   canAccessMarriageCounselorAssignments: false,
   canAccessTemperamentShepherdingHub: false,
   canAccessAskShepherd: false,
+  canModerateMiracleWall: false,
 };
 
 const guestItems = buildAppNavItems(null, basePerms);
@@ -83,5 +87,25 @@ assert.ok(
   !guestItems.some((i) => i.href === temperamentShepherdingNavItem.href),
   "signed-out visitors do not see private temperament navigation",
 );
+
+process.env.NEXT_PUBLIC_MIRACLE_WALL_ENABLED = "1";
+const miracleNav = buildAppNavItems(
+  { id: "u1", name: "Test", email: "t@t.com", campusId: "colorado", role: "member" } as never,
+  { ...basePerms, canModerateMiracleWall: true },
+);
+const communityIdx = miracleNav.findIndex((item) => item.href === "/community");
+const wallIdx = miracleNav.findIndex((item) => item.href === miracleWallNavItem.href);
+const reviewIdx = miracleNav.findIndex((item) => item.href === miracleWallModerationNavItem.href);
+assert.equal(wallIdx, communityIdx + 1, "Miracle Wall follows Community in More");
+assert.equal(reviewIdx, wallIdx + 1, "Prayer Warriors follows Miracle Wall for moderators");
+assert.ok(
+  !mobilePrimaryNavTabs.some((tab) => tab.href === "/miracle-wall"),
+  "Miracle Wall is not a bottom-nav tab",
+);
+assert.equal(mobilePrimaryNavTabs.length, 3);
+
+delete process.env.NEXT_PUBLIC_MIRACLE_WALL_ENABLED;
+const hidden = buildAppNavItems(null, basePerms);
+assert.ok(!hidden.some((item) => item.href === "/miracle-wall"), "flag off hides Miracle Wall");
 
 console.log("app-nav-items.test.ts OK");

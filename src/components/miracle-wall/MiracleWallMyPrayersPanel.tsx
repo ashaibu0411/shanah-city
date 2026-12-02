@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   MIRACLE_WALL_MODERATION_LABELS,
@@ -44,11 +43,19 @@ export function MiracleWallMyPrayersPanel() {
 
   return (
     <section className="space-y-6">
-      <Link href="/miracle-wall" className="text-sm font-semibold text-clay-700 underline">
-        ← Miracle Wall
-      </Link>
       {message ? <p className="text-sm text-clay-700">{message}</p> : null}
-      {loading ? <p>Loading…</p> : null}
+      {loading ? <p className="text-[#5c5348]">Loading your prayers…</p> : null}
+      {!loading && requests.length === 0 ? (
+        <div className="rounded-2xl bg-[#f7f3ea] px-5 py-8">
+          <p className="font-display text-2xl text-[#10264a]">No prayers shared yet</p>
+          <p className="mt-2 text-sm leading-relaxed text-[#5c5348]">
+            Share a request with the pastoral team, or ask the church family to pray with you after review.
+          </p>
+          <a href="/miracle-wall/submit" className="miracle-btn-primary mt-5">
+            Share a prayer request
+          </a>
+        </div>
+      ) : null}
       <ul className="space-y-4">
         {requests.map((item) => (
           <li key={item.id} className="rounded-2xl border p-5">
@@ -70,7 +77,7 @@ export function MiracleWallMyPrayersPanel() {
                 />
                 <button
                   type="button"
-                  className="min-h-11 rounded-xl bg-premium-navy px-4 py-2 text-sm font-semibold text-white"
+                  className="miracle-btn-primary"
                   onClick={() => void markAnswered(item.id)}
                 >
                   Mark as answered
