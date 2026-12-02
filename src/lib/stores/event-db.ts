@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { withDefaultCommunionArtwork } from "@/lib/communion-artwork";
 import { upcomingEvents } from "@/lib/site";
 import type { ChurchEvent } from "@/lib/types";
 
@@ -32,7 +33,7 @@ type EventRecord = {
 };
 
 function mapEvent(record: EventRecord): ChurchEvent {
-  return {
+  return withDefaultCommunionArtwork({
     id: record.id,
     title: record.title,
     date: record.date,
@@ -59,7 +60,7 @@ function mapEvent(record: EventRecord): ChurchEvent {
     rsvpInstructions: record.rsvpInstructions ?? undefined,
     rsvpLastNotifiedAt: record.rsvpLastNotifiedAt?.toISOString() ?? undefined,
     rsvpCouplesMode: record.rsvpCouplesMode,
-  };
+  });
 }
 
 function rsvpDataFromInput(
@@ -179,6 +180,7 @@ export async function createEvent(
   const now = new Date();
   const events = await getEvents({ includeUnpublished: true });
   const rsvp = rsvpDataFromInput(input);
+  const artwork = withDefaultCommunionArtwork(input);
   const record = await prisma.churchEvent.create({
     data: {
       id: `event-${Date.now()}`,
@@ -186,6 +188,9 @@ export async function createEvent(
       date: input.date,
       time: input.time,
       location: input.location,
+      artworkSquareUrl: artwork.artworkSquareUrl ?? null,
+      artworkWideUrl: artwork.artworkWideUrl ?? null,
+      artworkBannerUrl: artwork.artworkBannerUrl ?? null,
       campusId: input.campusId ?? null,
       groupId: input.groupId ?? null,
       groupName: input.groupName ?? null,
@@ -261,6 +266,7 @@ export async function upsertEvent(event: ChurchEvent) {
   const now = new Date();
   const existing = await prisma.churchEvent.findUnique({ where: { id: event.id } });
   const rsvp = rsvpDataFromInput(event, existing);
+  const artwork = withDefaultCommunionArtwork(event);
   const record = await prisma.churchEvent.upsert({
     where: { id: event.id },
     create: {
@@ -276,9 +282,9 @@ export async function upsertEvent(event: ChurchEvent) {
       endsOn: event.endsOn ?? null,
       recurringWeekday: event.recurringWeekday ?? null,
       recurringMonthDay: event.recurringMonthDay ?? null,
-      artworkSquareUrl: event.artworkSquareUrl ?? null,
-      artworkWideUrl: event.artworkWideUrl ?? null,
-      artworkBannerUrl: event.artworkBannerUrl ?? null,
+      artworkSquareUrl: artwork.artworkSquareUrl ?? null,
+      artworkWideUrl: artwork.artworkWideUrl ?? null,
+      artworkBannerUrl: artwork.artworkBannerUrl ?? null,
       published: event.published ?? true,
       sortOrder: event.sortOrder ?? 0,
       ...rsvp,
@@ -297,9 +303,9 @@ export async function upsertEvent(event: ChurchEvent) {
       endsOn: event.endsOn ?? null,
       recurringWeekday: event.recurringWeekday ?? null,
       recurringMonthDay: event.recurringMonthDay ?? null,
-      artworkSquareUrl: event.artworkSquareUrl ?? null,
-      artworkWideUrl: event.artworkWideUrl ?? null,
-      artworkBannerUrl: event.artworkBannerUrl ?? null,
+      artworkSquareUrl: artwork.artworkSquareUrl ?? null,
+      artworkWideUrl: artwork.artworkWideUrl ?? null,
+      artworkBannerUrl: artwork.artworkBannerUrl ?? null,
       published: event.published ?? true,
       sortOrder: event.sortOrder,
       ...rsvp,
