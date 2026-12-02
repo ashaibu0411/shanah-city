@@ -46,7 +46,11 @@ html:not(.dark) body.premium-home-v3-active .mobile-app-header :is(button, a) {
 html:not(.dark) body.premium-home-v3-active.premium-home-v4-active .app-mobile-bottom-nav,
 html:not(.dark) body.premium-home-v3-active.premium-home-v4-active[data-shell="mobile"] .mobile-bottom-nav,
 html:not(.dark) body.premium-home-v3-active.premium-home-v4-active[data-shell="mobile"] .mobile-bottom-nav::after {
-  background: rgba(251,247,239,.98) !important;
+  background: #fbf7ef !important;
+  background-color: #fbf7ef !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border-color: #e2d5bf !important;
   box-shadow: 0 -5px 24px rgba(18,59,112,.07) !important;
 }
@@ -167,9 +171,15 @@ html.dark body.premium-home-v3-active.premium-home-v4-active .mobile-app-header,
 html.dark body.premium-home-v3-active.premium-home-v4-active[data-shell="mobile"] .mobile-app-header {
   background: #081c34ee !important; border-color: rgba(173,200,230,.22) !important;
 }
+html.dark body.premium-home-v3-active.premium-home-v4-active .app-mobile-bottom-nav,
 html.dark body.premium-home-v3-active.premium-home-v4-active[data-shell="mobile"] .mobile-bottom-nav,
 html.dark body.premium-home-v3-active.premium-home-v4-active[data-shell="mobile"] .mobile-bottom-nav::after {
-  background: #081c34fa !important; border-color: rgba(173,200,230,.22) !important;
+  background: #081c34 !important;
+  background-color: #081c34 !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: rgba(173,200,230,.22) !important;
 }
 html.dark body.premium-home-v3-active .ph4-hero--v3 .ph4-hero__glow--violet { background: #416d9b; opacity: .38; }
 html.dark body.premium-home-v3-active .ph4-hero--v3 .ph4-hero__scrim { background: linear-gradient(180deg,rgba(7,22,41,.08),rgba(16,46,81,.35),rgba(7,22,41,.95)); }
