@@ -1,6 +1,7 @@
 "use client";
 
 import { AppHomePromos } from "@/components/home/AppHomePromos";
+import { HomeQuickAccess } from "@/components/home/HomeQuickAccess";
 import { MiracleWallHomeSection } from "@/components/home/MiracleWallHomeSection";
 import { site } from "@/lib/site";
 import { homeTimeGreeting } from "@/lib/home-premium";
@@ -71,6 +72,9 @@ export function PremiumHomeDesktop({
             </div>
           </div>
         </section>
+        <div className="px-6 pt-6 lg:px-16">
+          <HomeQuickAccess />
+        </div>
         <AppHomePromos>
           {urgentAlerts.length > 0 ? <UrgentNewsHomeStrip alerts={urgentAlerts} highlightAlertId={highlightAlertId} variant="desktop" /> : null}
           <MiracleWallHomeSection className="px-6 lg:px-16" />
@@ -104,6 +108,7 @@ export function PremiumHomeDesktop({
     <div className="premium-home premium-home--desktop">
       <PremiumStoriesSection sectionTitle="Stories" />
       <PremiumHomeHero variant="desktop" firstName={firstName} />
+      <HomeQuickAccess />
       <AppHomePromos>
         <PrayerHomeBanner variant="desktop" />
         {urgentAlerts.length > 0 ? (
