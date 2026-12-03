@@ -11,14 +11,14 @@ import { useApp } from "@/components/app/AppProvider";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { UrgentNewsHomeStrip } from "@/components/home/UrgentNewsHomeStrip";
 import { PremiumStoriesSection } from "@/components/home/premium/PremiumStoriesSection";
-import { CheckInHomeBanner } from "@/components/home/DailyEngagementBanners";
+import { AuthorizedCheckInHomeShortcut } from "@/components/home/DailyEngagementBanners";
 import { PremiumHomeV3Chrome } from "@/components/home/premium/v3/PremiumHomeV3Chrome";
 import { PremiumHomeV4Hero } from "@/components/home/premium/v4/PremiumHomeV4Hero";
 import { PremiumHomeV3QuickTiles } from "@/components/home/premium/v3/PremiumHomeV3QuickTiles";
 import { PremiumHomeV4GiveBar } from "@/components/home/premium/v4/PremiumHomeV4GiveBar";
 import { PremiumHomeV4UpcomingEvents } from "@/components/home/premium/v4/PremiumHomeV4UpcomingEvents";
 import { PremiumHomeV4LatestSermon } from "@/components/home/premium/v4/PremiumHomeV4LatestSermon";
-import { getPublicDisplayFirstName } from "@/lib/member-display-name";
+import { greetingFirstName } from "@/lib/home-premium-v4";
 import type { ChurchSocialImages } from "@/lib/facebook-church-media";
 import type { HomeUpcomingEventRow } from "@/lib/home-upcoming-events";
 import type { SermonVideo } from "@/lib/youtube-sermons-server";
@@ -41,7 +41,7 @@ export function PremiumHomeMobile({
 }: PremiumHomeMobileProps) {
   const { campus } = useApp();
   const { user } = useAuth();
-  const firstName = user ? getPublicDisplayFirstName(user) : null;
+  const firstName = user ? greetingFirstName(user.displayName, user.name) : null;
 
   return (
     <>
@@ -80,9 +80,7 @@ export function PremiumHomeMobile({
 
         <AboutShanahHomeLink compact />
 
-        <div className="premium-home-v3__balance-lower mb-4 space-y-3 rounded-2xl border border-[#dfd0b6] bg-[#f8f3e9] p-3 shadow-[0_8px_18px_rgba(31,42,54,0.08)] dark:border-slate-600 dark:bg-[#14243c]">
-          <CheckInHomeBanner />
-        </div>
+        <AuthorizedCheckInHomeShortcut />
       </div>
     </>
   );

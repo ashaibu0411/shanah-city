@@ -8,6 +8,7 @@ import {
   homeHeroSupportLine,
   homeTimeGreeting,
 } from "@/lib/home-premium";
+import { greetingFirstName } from "@/lib/home-premium-v4";
 import { site } from "@/lib/site";
 import { homeMobileHeroImage } from "@/lib/home-explore-tile-images";
 import { ChurchFlyerImage } from "@/components/home/ChurchFlyerImage";
@@ -25,11 +26,10 @@ export function PremiumHomeHero({
   campusLabel,
   nextServiceLabel,
 }: PremiumHomeHeroProps) {
-  const greeting = firstName?.trim()
-    ? `${homeTimeGreeting()}, ${firstName.trim().split(/\s+/)[0]}`
-    : homeTimeGreeting();
-  const sub = homeHeroSubcopy(firstName);
-  const emoji = firstName ? homeGreetingEmoji() : "";
+  const name = greetingFirstName(firstName);
+  const greeting = name ? `${homeTimeGreeting()}, ${name}` : homeTimeGreeting();
+  const sub = homeHeroSubcopy(name);
+  const emoji = name ? homeGreetingEmoji() : "";
   const support =
     variant === "desktop"
       ? `${sub} A Jesus-centered community for real people, real life, and a greater purpose.`

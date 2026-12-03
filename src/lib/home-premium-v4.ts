@@ -12,7 +12,8 @@ export const premiumHomeV4Colors = {
   white: "#FFFFFF",
 } as const;
 
-export const premiumV4HeroMountainImage = "/home/premium-v4-mountain-hero.jpg";
+/** Original congregation photograph. Replaces the generic mountain welcome image. */
+export const premiumV4HeroMountainImage = "/home/home-gallery-20.jpg";
 
 /** Photo tiles only — no baked-in flyer graphics with embedded text. */
 export const premiumV4CommunityFeatureImage = "/home/home-gallery-15.jpg";
@@ -69,10 +70,50 @@ export function premiumV4ServiceChip(campusLabel?: string) {
   return `Sunday ${time} · ${campus}`;
 }
 
-export function premiumV4HomeGreeting(firstName?: string | null) {
+const GREETING_NAME_BLOCKLIST = new Set([
+  "admin",
+  "anonymous",
+  "apostle",
+  "brother",
+  "church",
+  "friend",
+  "guest",
+  "hello",
+  "hey",
+  "hi",
+  "man",
+  "member",
+  "men",
+  "n/a",
+  "na",
+  "none",
+  "pastor",
+  "shanah",
+  "sister",
+  "test",
+  "unknown",
+  "user",
+  "woman",
+]);
+
+/** A preferred or account first name that can stand in a greeting. */
+export function greetingFirstName(...values: Array<string | null | undefined>) {
+  for (const value of values) {
+    const token = value
+      ?.trim()
+      .split(/\s+/)[0]
+      ?.replace(/^[^\p{L}]+|[^\p{L}'’-]+$/gu, "");
+    if (!token || !/^[\p{L}][\p{L}'’-]{1,19}$/u.test(token)) continue;
+    if (GREETING_NAME_BLOCKLIST.has(token.toLocaleLowerCase())) continue;
+    return token.charAt(0).toLocaleUpperCase() + token.slice(1);
+  }
+  return null;
+}
+
+export function premiumV4HomeGreeting(firstName?: string | null, fallbackName?: string | null) {
   const hour = new Date().getHours();
   const time =
     hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const name = firstName?.trim().split(/\s+/)[0];
+  const name = greetingFirstName(firstName, fallbackName);
   return name ? `${time}, ${name}` : time;
 }

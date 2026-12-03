@@ -21,9 +21,9 @@ import { PremiumStoriesSection } from "@/components/home/premium/PremiumStoriesS
 import { PremiumSermonSection } from "@/components/home/premium/PremiumSermonSection";
 import { PremiumPrayerGive } from "@/components/home/premium/PremiumPrayerGive";
 import { PremiumCampusSection } from "@/components/home/premium/PremiumCampusSection";
-import { CheckInHomeBanner } from "@/components/home/DailyEngagementBanners";
+import { AuthorizedCheckInHomeShortcut } from "@/components/home/DailyEngagementBanners";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { getPublicDisplayFirstName } from "@/lib/member-display-name";
+import { greetingFirstName } from "@/lib/home-premium-v4";
 import type { ChurchSocialImages } from "@/lib/facebook-church-media";
 import type { HomeUpcomingEventRow } from "@/lib/home-upcoming-events";
 import type { SermonVideo } from "@/lib/youtube-sermons-server";
@@ -47,7 +47,7 @@ export function PremiumHomeDesktop({
   upcomingEventRows,
 }: PremiumHomeDesktopProps) {
   const { user, loading } = useAuth();
-  const firstName = user ? getPublicDisplayFirstName(user) : null;
+  const firstName = user ? greetingFirstName(user.displayName, user.name) : null;
   const [greeting, setGreeting] = useState("Good Morning");
   useEffect(() => {
     setGreeting(homeTimeGreeting());
@@ -149,9 +149,7 @@ export function PremiumHomeDesktop({
 
       <PremiumCampusSection />
 
-      <div className="premium-engagement-rail premium-engagement-rail--footer">
-        <CheckInHomeBanner />
-      </div>
+      <AuthorizedCheckInHomeShortcut />
     </div>
   );
 }

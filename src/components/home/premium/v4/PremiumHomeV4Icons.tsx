@@ -69,6 +69,16 @@ export function PremiumHomeV4Chevron({ className = "h-5 w-5" }: { className?: st
   );
 }
 
+export function PremiumHomeV4GiveIcon({ className = "h-6 w-6" }: { className?: string }) {
+  return (
+    <svg {...stroke} className={className} viewBox="0 0 24 24" aria-hidden>
+      <rect x="3" y="8" width="18" height="13" rx="1.5" />
+      <path d="M12 8v13M3 13h18" />
+      <path d="M12 8c-1.8-3.2-6-2.6-6-.8S10.2 8 12 8c1.8 0 6 .6 6-.8S13.8 4.8 12 8Z" />
+    </svg>
+  );
+}
+
 export function PremiumHomeV4Heart({ className = "h-7 w-7" }: { className?: string }) {
   return (
     <svg {...stroke} className={className} viewBox="0 0 24 24" aria-hidden>
