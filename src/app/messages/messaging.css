@@ -23,8 +23,8 @@ body:has(.messages-hub-root) .app-main:has(.messages-hub-root) {
   --messaging-line: #ded9cf;
   --messaging-hover: #f3f0e9;
   --messaging-selected: #e9eee5;
-  --messaging-out: #dce9db;
-  --messaging-green: #365e48;
+  --messaging-out: #e0ebdf;
+  --messaging-green: #426b55;
   --messaging-on-green: #fff;
   display: flex;
   width: 100%;
@@ -453,8 +453,8 @@ html.dark .messages-hub-root .messaging-v2-composer-field textarea { background:
   --messaging-line: #ded9cf;
   --messaging-hover: #f3f0e9;
   --messaging-selected: #e9eee5;
-  --messaging-out: #dce9db;
-  --messaging-green: #365e48;
+  --messaging-out: #e0ebdf;
+  --messaging-green: #426b55;
   --messaging-on-green: #fff;
   background: var(--messaging-paper);
   color: var(--messaging-ink);
@@ -494,4 +494,23 @@ html.dark .messaging-conversation {
   justify-content: center;
   width: 44px;
   height: 44px;
+}
+
+/* Compact conversation presentation, including embedded ministry chats. */
+:is(.messages-hub-root, .messaging-conversation) .messages-hub-date-stamp {
+  font-size: 11px;
+  line-height: 1.35;
+  padding: 3px 9px;
+  margin-block: 4px;
+}
+:is(.messages-hub-root, .messaging-conversation) .messaging-v2-bubble {
+  font-size: 15px;
+  line-height: 1.35;
+}
+:is(.messages-hub-root, .messaging-conversation) .messaging-v2-bubble a:not([class*="min-h-11"]) {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+body[data-messages-immersive="true"] :is(.messages-hub-root[data-immersive], [data-messaging-frame]) .messaging-v2-composer-bar:has(> .messaging-v2-composer-bar) {
+  padding-bottom: 0;
 }
