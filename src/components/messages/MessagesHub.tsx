@@ -2,7 +2,7 @@
 
 import { deleteChatMessage } from "@/lib/chat-message-mutation-client";
 import { uploadChatAttachment } from "@/lib/chat-attachment-client";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useOnAppRefresh } from "@/hooks/useOnAppRefresh";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -16,14 +16,16 @@ import { ChatComposer, type PendingAttachment } from "@/components/chat/ChatComp
 import { ChatMessageBubble } from "@/components/chat/ChatMessageBubble";
 import type { ChatTypingUser } from "@/lib/chat-utils";
 import {
-  chatDateSeparatorLabelInstagram,
+  chatDateSeparatorLabel,
   chatInitials,
-  chatSeenReceiptLabel,
   formatBubbleTime,
   messageGroupMeta,
   shouldShowDateSeparator,
 } from "@/lib/chat-ui-utils";
-import { notifyNotificationsChanged } from "@/lib/use-notifications";
+import { mergeChatMessagesById } from "@/lib/chat-utils";
+import { ChatHistorySearch } from "@/components/chat/ChatHistorySearch";
+import { MessagingRail } from "./MessagingRail";
+import { notifyNotificationsChanged, useNotifications } from "@/lib/use-notifications";
 import { chatPremium } from "@/components/chat/chat-premium";
 import { ChatPrivacySheet } from "@/components/chat/ChatPrivacySheet";
 import {
@@ -42,6 +44,7 @@ type ThreadSummary = {
   id: string;
   otherName: string;
   otherUserId?: string | null;
+  isGroup?: boolean;
   lastMessage: string;
   lastMessageAt: string;
 };
@@ -109,10 +112,12 @@ function MemberAvatar({
   name,
   size = "md",
   ring = false,
+  avatarUrl,
 }: {
   name: string;
   size?: "sm" | "md" | "lg";
   ring?: boolean;
+  avatarUrl?: string;
 }) {
   const sizeClass =
     size === "sm"
@@ -127,7 +132,10 @@ function MemberAvatar({
       }`}
       aria-hidden
     >
-      {initials(name)}
+      {avatarUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={avatarUrl} alt="" />
+      ) : initials(name)}
     </div>
   );
 }
@@ -205,6 +213,7 @@ export function MessagesHub() {
   const { user, loading, permissions } = useAuth();
   const { isMobileApp, setMessagesImmersive } = useAppShell();
   const router = useRouter();
+  const { chatUnread } = useNotifications();
   const searchParams = useSearchParams();
   const threadFromUrl = searchParams.get("thread");
   const groupFromUrl = searchParams.get("group");
@@ -238,10 +247,18 @@ export function MessagesHub() {
   const [privacyBusy, setPrivacyBusy] = useState(false);
   const [disappearingSeconds, setDisappearingSeconds] = useState(0);
   const [replyDraft, setReplyDraft] = useState<ChatReplyDraft | null>(null);
-  const [unreadByThread, setUnreadByThread] = useState<Record<string, number>>({});
+  const unreadByThread = useMemo(() => parseUnreadByThread(chatUnread), [chatUnread]);
+  const unreadSnapshot = useRef(unreadByThread);
+  unreadSnapshot.current = unreadByThread;
+  const [openingUnread, setOpeningUnread] = useState(0);
+  const [threadLoading, setThreadLoading] = useState(false);
+  const [historySearchOpen, setHistorySearchOpen] = useState(false);
+  const [pendingText, setPendingText] = useState<string | null>(null);
+  const stickToBottom = useRef(true);
+  const messageRequest = useRef(0);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const unreadBoundary = useRef<string | undefined>(undefined);
   const activeThreadIdRef = useRef<string | null>(null);
-  const activeGroupIdRef = useRef<string | null>(null);
   const sendInFlightRef = useRef(false);
 
   const chatMentionMembers = useMemo(
@@ -257,6 +274,7 @@ export function MessagesHub() {
   );
 
   const activeOtherUserId = activeThread?.otherUserId ?? null;
+  const memberAvatars = useMemo(() => new Map(members.map((member) => [member.id, member.avatarUrl])), [members]);
   const isActiveBlocked = useMemo(
     () => blocks.some((block) => block.blockedUserId === activeOtherUserId),
     [blocks, activeOtherUserId],
@@ -311,14 +329,6 @@ export function MessagesHub() {
     }
   }
 
-  async function loadUnreadCounts() {
-    const response = await fetch("/api/notifications");
-    const data = await response.json();
-    if (response.ok) {
-      setUnreadByThread(parseUnreadByThread(data.items ?? []));
-    }
-  }
-
   const loadInbox = useCallback(async () => {
     const response = await fetch("/api/messages");
     const data = await response.json();
@@ -329,148 +339,137 @@ export function MessagesHub() {
     setThreads(data.threads ?? []);
     setGroupChats(data.groupChats ?? []);
     setMembers(data.members ?? []);
-    setStatus("");
-    notifyNotificationsChanged();
-    void loadUnreadCounts();
+
   }, []);
 
-  async function loadThread(threadId: string, options?: { replace?: boolean }) {
-    setReplyDraft(null);
-    setActiveThreadId(threadId);
-    setActiveGroupId(null);
-    setGroupChatDetail(null);
-    setShowNew(false);
-    setShowReport(false);
-    setShowChatMenu(false);
-    const params = new URLSearchParams();
-    params.set("thread", threadId);
-    if (options?.replace) {
-      router.replace(`/messages?${params.toString()}`);
-    } else {
-      router.push(`/messages?${params.toString()}`);
-    }
-    const response = await fetch(`/api/messages?threadId=${encodeURIComponent(threadId)}`);
-    const data = await response.json();
-    if (response.ok) {
+  const refreshThread = useCallback(async (threadId: string, signal?: AbortSignal, quiet = false) => {
+    const request = ++messageRequest.current;
+    try {
+      const response = await fetch(`/api/messages?threadId=${encodeURIComponent(threadId)}`, { signal });
+      const data = await response.json();
+      if (signal?.aborted || request !== messageRequest.current || activeThreadIdRef.current !== threadId) return;
+      if (!response.ok) throw new Error(data.error ?? "Could not load conversation.");
       setMessages(data.messages ?? []);
       setTypingUsers(data.typingUsers ?? []);
       setDisappearingSeconds(data.thread?.disappearingSeconds ?? 0);
       notifyNotificationsChanged();
-    } else {
-      setStatus(data.error ?? "Could not load conversation.");
-      setMessages([]);
+    } catch (error) {
+      if (!quiet && !signal?.aborted && request === messageRequest.current) {
+        setStatus(error instanceof Error ? error.message : "Could not load conversation.");
+      }
+    } finally {
+      if (!signal?.aborted && request === messageRequest.current && activeThreadIdRef.current === threadId) {
+        setThreadLoading(false);
+      }
     }
-  }
+  }, []);
 
-  async function loadGroupChat(groupId: string, options?: { replace?: boolean }) {
-    setReplyDraft(null);
+  const newFromUrl = searchParams.get("new") === "1";
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    void loadInbox().catch(() => setStatus("Could not load messages."));
+    void loadBlocks().catch(() => {});
+    const refresh = () => {
+      if (document.visibilityState === "visible") void loadInbox().catch(() => {});
+    };
+    const timer = window.setInterval(refresh, 15000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [userId, loadInbox]);
+
+  useLayoutEffect(() => {
+    if (!userId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const groupId = threadFromUrl ? null : groupFromUrl;
+    activeThreadIdRef.current = threadFromUrl;
+    setActiveThreadId(threadFromUrl);
     setActiveGroupId(groupId);
-    setActiveThreadId(null);
+    setGroupChatDetail(null);
     setMessages([]);
-    setShowNew(false);
+    unreadBoundary.current = undefined;
+    setDraft("");
+    setPendingText(null);
+    setTypingUsers([]);
+    setDisappearingSeconds(0);
+    setReplyDraft(null);
     setShowReport(false);
     setShowChatMenu(false);
-    setGroupChatLoading(true);
-    setGroupChatDetail(null);
-
-    const params = new URLSearchParams();
-    params.set("group", groupId);
-    if (options?.replace) {
-      router.replace(`/messages?${params.toString()}`);
-    } else {
-      router.push(`/messages?${params.toString()}`);
+    setShowPrivacySheet(false);
+    setHistorySearchOpen(false);
+    setStatus("");
+    stickToBottom.current = true;
+    setShowNew(!threadFromUrl && !groupId && (newFromUrl || Boolean(memberFromUrl && memberFromUrl !== userId)));
+    setNewRecipientIds(memberFromUrl && memberFromUrl !== userId ? [memberFromUrl] : []);
+    setMemberSearch(memberNameFromUrl ?? "");
+    if (threadFromUrl) {
+      setOpeningUnread(unreadSnapshot.current[threadFromUrl] ?? 0);
+      setThreadLoading(true);
+      void refreshThread(threadFromUrl, signal);
+      const timer = window.setInterval(() => {
+        if (document.visibilityState === "visible" && !sendInFlightRef.current) void refreshThread(threadFromUrl, signal, true);
+      }, 5000);
+      return () => {
+        controller.abort();
+        window.clearInterval(timer);
+      };
     }
-
-    const response = await fetch(`/api/groups?id=${encodeURIComponent(groupId)}`);
-    const data = await response.json();
-    setGroupChatLoading(false);
-
-    if (!response.ok) {
-      setStatus(data.error ?? "Could not open group chat.");
-      setActiveGroupId(null);
-      router.replace("/messages", { scroll: false });
-      return;
+    if (groupId) {
+      setOpeningUnread(unreadSnapshot.current[groupInboxKey(groupId)] ?? 0);
+      setGroupChatLoading(true);
+      void (async () => {
+        try {
+          const response = await fetch(`/api/groups?id=${encodeURIComponent(groupId)}`, { signal });
+          const data = await response.json();
+          if (!response.ok || !data.group) throw new Error(data.error ?? "Could not open group chat.");
+          if (!signal.aborted) setGroupChatDetail(data.group);
+        } catch (error) {
+          if (!signal.aborted) setStatus(error instanceof Error ? error.message : "Could not open group chat.");
+        } finally {
+          if (!signal.aborted) setGroupChatLoading(false);
+        }
+      })();
     }
-
-    setGroupChatDetail(data.group ?? null);
-    notifyNotificationsChanged();
-    void loadInbox();
-  }
-
-  useEffect(() => {
-    activeThreadIdRef.current = activeThreadId;
-  }, [activeThreadId]);
-
-  useEffect(() => {
-    activeGroupIdRef.current = activeGroupId;
-  }, [activeGroupId]);
+    return () => controller.abort();
+  }, [userId, threadFromUrl, groupFromUrl, memberFromUrl, memberNameFromUrl, newFromUrl, refreshThread]);
 
   useOnAppRefresh(() => {
-    void (async () => {
-      await loadInbox();
-      const threadId = activeThreadIdRef.current;
-      const groupId = activeGroupIdRef.current;
-      if (groupId) {
-        void loadGroupChat(groupId, { replace: true });
-        return;
-      }
-      if (!threadId) return;
-      const response = await fetch(`/api/messages?threadId=${encodeURIComponent(threadId)}`);
-      const data = await response.json();
-      if (response.ok) {
-        setMessages(data.messages ?? []);
-        setTypingUsers(data.typingUsers ?? []);
-        setDisappearingSeconds(data.thread?.disappearingSeconds ?? 0);
-        notifyNotificationsChanged();
-      }
-    })();
+    void loadInbox().catch(() => {});
+    if (activeThreadIdRef.current) void refreshThread(activeThreadIdRef.current);
   });
 
-  useEffect(() => {
-    if (user) {
-      Promise.all([loadInbox(), loadBlocks()]).then(() => {
-        if (threadFromUrl) {
-          loadThread(threadFromUrl);
-          return;
-        }
-        if (groupFromUrl) {
-          loadGroupChat(groupFromUrl);
-          return;
-        }
-        if (memberFromUrl && memberFromUrl !== user.id) {
-          setNewRecipientIds([memberFromUrl]);
-          setShowNew(true);
-          setActiveThreadId(null);
-          setMessages([]);
-          if (memberNameFromUrl) {
-            setMemberSearch(decodeURIComponent(memberNameFromUrl));
-            setStatus(`Start a private message with ${decodeURIComponent(memberNameFromUrl)}.`);
-          }
-          return;
-        }
-        if (searchParams.get("new") === "1") {
-          setShowNew(true);
-          setActiveThreadId(null);
-          setMessages([]);
-        }
-      });
-    }
-  }, [user, threadFromUrl, groupFromUrl, memberFromUrl, memberNameFromUrl, searchParams]);
-
   const showInbox = !activeThreadId && !activeGroupId && !showNew;
-  const showChatPane = Boolean(activeThread || activeGroupId || showNew);
+  const showChatPane = !showInbox;
   const immersive = isMobileApp && showChatPane;
+  const rootRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setMessagesImmersive(immersive);
-    if (immersive) {
-      document.body.dataset.messagesImmersive = "true";
-    } else {
-      delete document.body.dataset.messagesImmersive;
+    if (!immersive) return;
+    document.body.dataset.messagesImmersive = "true";
+    const viewport = window.visualViewport;
+    const root = rootRef.current;
+    function syncViewport() {
+      if (!viewport || !root || viewport.scale !== 1) return;
+      root.style.setProperty("--messaging-viewport-height", `${viewport.height}px`);
+      root.style.setProperty("--messaging-viewport-top", `${viewport.offsetTop}px`);
+      root.toggleAttribute("data-keyboard", window.innerHeight - viewport.height > 100);
     }
+    syncViewport();
+    viewport?.addEventListener("resize", syncViewport);
+    viewport?.addEventListener("scroll", syncViewport);
     return () => {
       setMessagesImmersive(false);
       delete document.body.dataset.messagesImmersive;
+      viewport?.removeEventListener("resize", syncViewport);
+      viewport?.removeEventListener("scroll", syncViewport);
+      root?.style.removeProperty("--messaging-viewport-height");
+      root?.style.removeProperty("--messaging-viewport-top");
+      root?.removeAttribute("data-keyboard");
     };
   }, [immersive, setMessagesImmersive]);
 
@@ -495,11 +494,11 @@ export function MessagesHub() {
           return (unreadByThread[row.thread.id] ?? 0) > 0;
         }
         const unread =
-          unreadByThread[groupInboxKey(row.chat.groupId)] ?? row.chat.unreadCount ?? 0;
+          unreadByThread[groupInboxKey(row.chat.groupId)] ?? 0;
         return unread > 0;
       });
     } else if (inboxFilter === "groups") {
-      filtered = filtered.filter((row) => row.kind === "group");
+      filtered = filtered.filter((row) => row.kind === "group" || row.thread.isGroup);
     } else if (inboxFilter === "people") {
       filtered = filtered.filter((row) => row.kind === "direct");
     }
@@ -526,7 +525,7 @@ export function MessagesHub() {
       total += unreadByThread[thread.id] ?? 0;
     }
     for (const chat of groupChats) {
-      total += unreadByThread[groupInboxKey(chat.groupId)] ?? chat.unreadCount ?? 0;
+      total += unreadByThread[groupInboxKey(chat.groupId)] ?? 0;
     }
     return total;
   }, [threads, groupChats, unreadByThread]);
@@ -550,51 +549,29 @@ export function MessagesHub() {
 
   function startMessageWithMember(member: MemberDirectoryEntry) {
     setInboxSearch("");
-    setNewRecipientIds([member.id]);
-    setShowNew(true);
-    setActiveThreadId(null);
-    setActiveGroupId(null);
-    setGroupChatDetail(null);
-    setMessages([]);
-    router.push(`/messages?member=${encodeURIComponent(member.id)}&name=${encodeURIComponent(member.name)}`);
+    router.push(`/messages?member=${encodeURIComponent(member.id)}&name=${encodeURIComponent(member.name)}`, { scroll: false });
   }
 
-  const dmSeenReceipt = useMemo(() => {
-    if (!user) return null;
-    for (let i = messages.length - 1; i >= 0; i -= 1) {
-      const message = messages[i];
-      if (message.senderId !== user.id) continue;
-      if (message.readAt) {
-        return chatSeenReceiptLabel(message.readAt);
-      }
-      return null;
-    }
-    return null;
-  }, [messages, user]);
-
-  useEffect(() => {
-    if (!activeThreadId || showNew) return;
-    const timer = window.setInterval(async () => {
-      const response = await fetch(
-        `/api/messages?threadId=${encodeURIComponent(activeThreadId)}`,
-      );
-      const data = await response.json();
-      if (response.ok) {
-        setMessages(data.messages ?? []);
-        setTypingUsers(data.typingUsers ?? []);
-        setDisappearingSeconds(data.thread?.disappearingSeconds ?? 0);
-      }
-    }, 5000);
-    return () => window.clearInterval(timer);
-  }, [activeThreadId, showNew]);
-
-  useEffect(() => {
-    const end = messagesEndRef.current;
-    const scroller = end?.closest(".messaging-v2-message-scroll");
-    if (scroller && !document.querySelector('dialog[aria-label="Shared picture"][open]')) {
+  useLayoutEffect(() => {
+    const scroller = messagesEndRef.current?.closest(".messaging-v2-message-scroll");
+    if (scroller && stickToBottom.current && !document.querySelector('dialog[aria-label="Shared picture"][open]')) {
       scroller.scrollTop = scroller.scrollHeight;
     }
-  }, [activeThreadId, messages.at(-1)?.id]);
+  }, [activeThreadId, messages.at(-1)?.id, pendingText]);
+
+  useLayoutEffect(() => {
+    const history = messagesEndRef.current?.parentElement;
+    const scroller = history?.parentElement;
+    if (!history || !scroller) return;
+    const observer = new ResizeObserver(() => {
+      if (stickToBottom.current && !document.querySelector('dialog[aria-label="Shared picture"][open]')) {
+        scroller.scrollTop = scroller.scrollHeight;
+      }
+    });
+    observer.observe(history);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [activeThreadId, activeThread?.id]);
 
   async function uploadAttachment(
     file: File,
@@ -641,7 +618,7 @@ export function MessagesHub() {
     setStatus(`${userName} has been blocked.`);
     await loadInbox();
     if (activeThreadId) {
-      await loadThread(activeThreadId);
+      await refreshThread(activeThreadId);
     }
   }
 
@@ -702,20 +679,20 @@ export function MessagesHub() {
     await loadBlocks();
     await loadInbox();
     if (activeThreadId) {
-      await loadThread(activeThreadId);
+      await refreshThread(activeThreadId);
     }
   }
 
-  async function sendMessage(
-    options?: { recipientId?: string; recipientName?: string },
-    attachment?: PendingAttachment,
-  ) {
-    if (!draft.trim() && !attachment) return;
-    if (sendInFlightRef.current) return;
+  async function sendMessage(attachment?: PendingAttachment) {
+    if ((!draft.trim() && !attachment) || sendInFlightRef.current) return false;
     sendInFlightRef.current = true;
 
     const outgoingText = draft.trim();
-    setDraft("");
+    const sendLocation = window.location.search;
+    const stillHere = () => window.location.search === sendLocation;
+    messageRequest.current += 1;
+    stickToBottom.current = true;
+    setPendingText(outgoingText || attachment?.attachmentName || "Attachment");
     setBusy(true);
     setStatus("");
 
@@ -755,20 +732,28 @@ export function MessagesHub() {
       const data = await response.json();
 
       if (!response.ok) {
-        setDraft(outgoingText);
-        setStatus(data.error ?? "Could not send message.");
-        return;
+        if (stillHere()) setStatus(data.error ?? "Could not send message. Try sending again.");
+        return false;
       }
 
-      setReplyDraft(null);
-      setShowNew(false);
-      clearRecipients();
-      await loadInbox();
-      await loadThread(data.thread.id);
+      if (stillHere()) {
+        setDraft("");
+        setReplyDraft(null);
+        if (activeThreadId && data.message) {
+          setMessages((current) => mergeChatMessagesById(current, [data.message]));
+        } else {
+          router.replace(`/messages?thread=${encodeURIComponent(data.thread.id)}`, { scroll: false });
+        }
+      }
+      notifyNotificationsChanged();
+      void loadInbox().catch(() => {});
+      return true;
     } catch {
-      setDraft(outgoingText);
-      setStatus("Could not send message.");
+      if (stillHere()) setStatus("Send could not be confirmed. Check the conversation before retrying.");
+      if (activeThreadId && stillHere()) void refreshThread(activeThreadId, undefined, true);
+      return false;
     } finally {
+      setPendingText(null);
       setBusy(false);
       sendInFlightRef.current = false;
     }
@@ -794,9 +779,9 @@ export function MessagesHub() {
     }
   }
 
-  async function sendTyping(isTyping: boolean) {
+  const sendTyping = useCallback((isTyping: boolean) => {
     if (!activeThreadId) return;
-    await fetch("/api/messages", {
+    void fetch("/api/messages", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -804,8 +789,8 @@ export function MessagesHub() {
         threadId: activeThreadId,
         isTyping,
       }),
-    });
-  }
+    }).catch(() => {});
+  }, [activeThreadId]);
 
   async function editMessage(messageId: string, content: string) {
     if (!activeThreadId) return;
@@ -886,30 +871,24 @@ export function MessagesHub() {
   }
 
   function closeChatView() {
-    setActiveThreadId(null);
-    setActiveGroupId(null);
-    setGroupChatDetail(null);
-    setShowNew(false);
-    setShowReport(false);
-    setShowChatMenu(false);
-    setShowPrivacySheet(false);
-    setMessages([]);
-    clearRecipients();
-    router.push("/messages");
-    void loadInbox();
+    router.replace("/messages", { scroll: false });
   }
 
   function openNewMessage() {
-    setShowNew(true);
-    setActiveThreadId(null);
-    setActiveGroupId(null);
-    setGroupChatDetail(null);
-    setShowChatMenu(false);
-    setShowPrivacySheet(false);
-    setMessages([]);
-    clearRecipients();
-    router.push("/messages?new=1");
+    router.push("/messages?new=1", { scroll: false });
   }
+
+  const unreadStartId = unreadBoundary.current ?? (openingUnread > 0 && user
+    ? messages.filter((message) => message.senderId !== user.id).at(-openingUnread)?.id
+    : undefined);
+  useEffect(() => {
+    unreadBoundary.current = unreadStartId;
+  }, [unreadStartId]);
+  const lastOutgoingId = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].senderId === user?.id) return messages[i].id;
+    }
+  }, [messages, user?.id]);
 
   const statusTone =
     status.includes("blocked") ||
@@ -949,44 +928,33 @@ export function MessagesHub() {
 
   return (
     <div
+      ref={rootRef}
       data-no-pull-refresh
-      className={`${messagingUi.shell} messages-hub-root relative flex w-full max-w-full overflow-hidden ${
-        immersive
-          ? "h-[100dvh] max-lg:!fixed max-lg:!inset-0 max-lg:!z-[100] max-lg:!box-border max-lg:!pt-[env(safe-area-inset-top)] max-lg:!pb-[env(safe-area-inset-bottom)]"
-          : isMobileApp
-            ? "h-[calc(100dvh-3.5rem)]"
-            : "h-[calc(100dvh-5rem)] rounded-2xl border border-night-900/8 shadow-sm md:h-[calc(100dvh-11rem)] dark:border-white/10"
-      }`}
+      data-immersive={immersive || undefined}
+      className={`${messagingUi.shell} messages-hub-root`}
     >
+      <MessagingRail unread={totalInboxUnread} name={user.name} avatarUrl={user.avatarUrl} />
       <aside
-        className={`${messagingUi.inboxPane} messages-hub-inbox flex min-h-0 min-w-0 shrink-0 flex-col border-night-900/8 max-lg:w-full lg:w-[min(100%,420px)] lg:border-r dark:border-white/10 ${
+        aria-label="Conversation directory"
+        className={`${messagingUi.inboxPane} messages-hub-inbox min-h-0 min-w-0 shrink-0 flex-col ${
           showInbox ? "flex" : "hidden lg:flex"
         }`}
       >
         <ChatInboxChrome
-          totalUnread={totalInboxUnread}
           unreadCount={totalInboxUnread}
           search={inboxSearch}
           onSearchChange={setInboxSearch}
           filter={inboxFilter}
           onFilterChange={setInboxFilter}
           onNewMessage={openNewMessage}
+          onToggleOptions={() => setShowSafety((value) => !value)}
+          optionsOpen={showSafety}
         />
-        {!isMobileApp ? (
-          <div className="border-b border-[#E8E2DA] bg-[#251F1A] px-4 pb-2">
-            <button
-              type="button"
-              onClick={() => setShowSafety((value) => !value)}
-              className="text-xs font-semibold text-sand-200/90"
-            >
-              Safety & blocking
-            </button>
-          </div>
-        ) : null}
 
         {showSafety && (
-          <div className="border-b border-night-900/8 bg-sand-50/80 px-4 py-3 dark:border-white/10 dark:bg-[var(--color-bg-soft)]">
-            <p className="text-[11px] text-night-500">
+          <div className="messaging-safety-panel">
+            <h2 className="mb-1 text-sm font-semibold">Safety &amp; blocking</h2>
+            <p className="text-xs">
               Block someone to stop messages. Report harassment for church leaders to review.
             </p>
             {blocks.length === 0 ? (
@@ -1067,14 +1035,15 @@ export function MessagesHub() {
                   <button
                     key={`direct-${thread.id}`}
                     type="button"
-                    onClick={() => loadThread(thread.id)}
+                    aria-current={active || undefined}
+                    onClick={() => router.push(`/messages?thread=${encodeURIComponent(thread.id)}`, { scroll: false })}
                     className={active ? messagingUi.rowActive : messagingUi.row}
                   >
-                    <MemberAvatar name={thread.otherName} size="sm" />
+                    <MemberAvatar name={thread.otherName} size="sm" avatarUrl={memberAvatars.get(thread.otherUserId ?? "")} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <p
-                          className={`truncate text-[17px] text-night-900 dark:text-sand-100 ${
+                          className={`truncate text-[15px] text-night-900 dark:text-sand-100 ${
                             unread > 0 ? "font-semibold" : "font-medium"
                           }`}
                         >
@@ -1083,7 +1052,7 @@ export function MessagesHub() {
                         <span
                           className={`shrink-0 text-xs ${
                             unread > 0
-                              ? "font-semibold text-[#7462CF] dark:text-[#a898f0]"
+                              ? "font-semibold messaging-unread-time"
                               : "text-night-500 dark:text-sand-400"
                           }`}
                         >
@@ -1112,15 +1081,14 @@ export function MessagesHub() {
               const chat = row.chat;
               const active = activeGroupId === chat.groupId;
               const unread =
-                unreadByThread[groupInboxKey(chat.groupId)] ?? chat.unreadCount ?? 0;
+                unreadByThread[groupInboxKey(chat.groupId)] ?? 0;
               return (
                 <button
                   key={`group-${chat.groupId}`}
                   type="button"
-                  onClick={() => loadGroupChat(chat.groupId)}
-                  className={`messages-hub-thread flex w-full items-center gap-3 border-b px-4 py-3 text-left ${
-                    active ? "is-active" : ""
-                  }`}
+                  aria-current={active || undefined}
+                  onClick={() => router.push(`/messages?group=${encodeURIComponent(chat.groupId)}`, { scroll: false })}
+                  className={active ? messagingUi.rowActive : messagingUi.row}
                 >
                   <GroupInboxAvatar
                     name={chat.name}
@@ -1132,7 +1100,7 @@ export function MessagesHub() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <p
-                        className={`truncate text-[17px] text-night-900 dark:text-sand-100 ${
+                        className={`truncate text-[15px] text-night-900 dark:text-sand-100 ${
                           unread > 0 ? "font-semibold" : "font-medium"
                         }`}
                       >
@@ -1141,7 +1109,7 @@ export function MessagesHub() {
                       <span
                         className={`shrink-0 text-xs ${
                           unread > 0
-                            ? "font-semibold text-[#7462CF] dark:text-[#a898f0]"
+                            ? "font-semibold messaging-unread-time"
                             : "text-night-500 dark:text-sand-400"
                         }`}
                       >
@@ -1159,7 +1127,7 @@ export function MessagesHub() {
                         {chat.lastMessage}
                       </p>
                       {unread > 0 ? (
-                        <span className="messages-hub-unread-badge shrink-0">
+                        <span className={messagingUi.rowBadge}>
                           {unread > 9 ? "9+" : unread}
                         </span>
                       ) : null}
@@ -1202,7 +1170,7 @@ export function MessagesHub() {
       <section
         className={`${messagingUi.threadPane} messages-hub-chat-pane min-h-0 min-w-0 flex-1 flex-col overflow-hidden max-lg:max-w-full ${
           showChatPane
-            ? "flex max-lg:relative max-lg:z-20 max-lg:w-full max-lg:bg-[var(--chat-wallpaper,#f7f4ef)] dark:max-lg:bg-[var(--chat-wallpaper,#151210)]"
+            ? "flex"
             : "hidden lg:flex"
         }`}
       >
@@ -1297,7 +1265,7 @@ export function MessagesHub() {
               <ChatComposer
                 value={draft}
                 onChange={setDraft}
-                onSend={(attachment) => sendMessage(undefined, attachment)}
+                onSend={sendMessage}
                 busy={busy}
                 disabled={newRecipientIds.length === 0}
                 placeholder="Message"
@@ -1310,13 +1278,18 @@ export function MessagesHub() {
             </div>
           </>
         ) : activeGroupId && user ? (
-          groupChatLoading || !groupChatDetail ? (
+          !groupChatDetail ? (
             <div className="flex flex-1 items-center justify-center px-6">
-              <p className="text-sm text-night-500 dark:text-sand-400">Loading group chat…</p>
+              <div className="text-center">
+                <p className="text-sm">{groupChatLoading ? "Loading group chat…" : status || "Group chat is unavailable."}</p>
+                <button type="button" className="mt-3 text-sm underline" onClick={closeChatView}>Back to chats</button>
+              </div>
             </div>
           ) : (
             <div className="flex min-h-0 flex-1 flex-col">
               <GroupChatPanel
+                key={groupChatDetail.id}
+                openingUnread={openingUnread}
                 groupId={groupChatDetail.id}
                 groupName={groupChatDetail.name}
                 groupCategory={groupChatDetail.category}
@@ -1344,10 +1317,10 @@ export function MessagesHub() {
               title={activeThread.otherName}
               subtitle={
                 typingLabel(typingUsers) ||
-                (isActiveBlocked ? "Blocked" : "Private message")
+                (isActiveBlocked ? "Blocked" : activeThread.isGroup ? "Group message" : "Private message")
               }
               onBack={closeChatView}
-              avatar={<MemberAvatar name={activeThread.otherName} size="sm" />}
+              avatar={<MemberAvatar name={activeThread.otherName} size="sm" avatarUrl={memberAvatars.get(activeOtherUserId ?? "")} />}
               menu={
                 <div className="relative">
                   <button
@@ -1365,6 +1338,10 @@ export function MessagesHub() {
                   </button>
                   {showChatMenu && (
                     <div className={chatPremium.overflowMenu}>
+                      <button type="button" className={chatPremium.overflowMenuItem} onClick={() => {
+                        setShowChatMenu(false);
+                        setHistorySearchOpen(true);
+                      }}>Search conversation</button>
                       <button
                         type="button"
                         onClick={() => {
@@ -1422,6 +1399,7 @@ export function MessagesHub() {
               }
             />
 
+            {historySearchOpen ? <ChatHistorySearch messages={messages} onClose={() => setHistorySearchOpen(false)} /> : null}
             <div className={`${messagingUi.threadBody} !flex !min-h-0 !flex-1 !flex-col !overflow-hidden`}>
             {showReport && (
               <div className="shrink-0 border-b border-red-100 bg-red-50/70 px-4 py-3">
@@ -1471,8 +1449,12 @@ export function MessagesHub() {
               </p>
             ) : null}
 
-            <div className={`${messagingUi.messageScroll} !min-h-0 !flex-1 !overflow-y-auto overscroll-contain`}>
-              {messages.length === 0 ? (
+            <div className={messagingUi.messageScroll} onScroll={(event) => {
+              const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+              stickToBottom.current = scrollHeight - scrollTop - clientHeight < 80;
+            }}>
+              <div className="messaging-history-stack">
+              {threadLoading ? <p className="p-5 text-center text-sm" role="status">Loading messages…</p> : messages.length === 0 ? (
                 <div className="flex h-full min-h-[240px] flex-col items-center justify-center px-6 text-center">
                   <div className={chatPremium.emptyCard}>
                     <MemberAvatar name={activeThread.otherName} size="lg" ring />
@@ -1488,9 +1470,6 @@ export function MessagesHub() {
                 messages.map((message, index) => {
                   const group = messageGroupMeta(messages, index);
                   const mine = message.senderId === user.id;
-                  const lastOutgoing =
-                    mine &&
-                    !messages.slice(index + 1).some((item) => item.senderId === user.id);
                   const previous = messages[index - 1];
                   const showDate = shouldShowDateSeparator(previous?.createdAt, message.createdAt);
 
@@ -1499,16 +1478,18 @@ export function MessagesHub() {
                       {showDate ? (
                         <div className="my-4 flex justify-center px-4">
                           <span className="messages-hub-date-stamp">
-                            {chatDateSeparatorLabelInstagram(message.createdAt)}
+                            {chatDateSeparatorLabel(message.createdAt)}
                           </span>
                         </div>
                       ) : null}
-                      <div className={group.isFirst ? "pt-1" : "pt-0.5"}>
+                      {message.id === unreadStartId ? <p className="messaging-unread-divider">Unread messages</p> : null}
+                      <div className={group.isFirst ? "pt-1.5" : "pt-0.5"}>
                         <ChatMessageBubble
                           messageId={message.id}
                           messageSenderId={message.senderId}
                           messageSenderName={message.senderName}
                           mine={mine}
+                          senderName={activeThread.isGroup && !mine && group.isFirst ? message.senderName : undefined}
                           content={message.content}
                           createdAtLabel={formatBubbleTime(message.createdAt)}
                           createdAt={message.createdAt}
@@ -1523,8 +1504,8 @@ export function MessagesHub() {
                           editedAt={message.editedAt}
                           deletedAt={message.deletedAt}
                           readAt={message.readAt}
-                          showReadReceipt={lastOutgoing && group.isLast}
-                          showMeta={group.showMeta}
+                          showReadReceipt={!activeThread.isGroup && message.id === lastOutgoingId}
+                          showMeta={group.showMeta || message.id === lastOutgoingId}
                           density="messaging"
                           canEdit={message.senderId === user.id}
                           canDelete={message.senderId === user.id}
@@ -1545,19 +1526,22 @@ export function MessagesHub() {
                   );
                 })
               )}
-              {dmSeenReceipt ? (
-                <p className="messages-hub-seen-receipt">{dmSeenReceipt}</p>
+              {pendingText !== null ? (
+                <div className="messaging-pending" role="status">
+                  <p className="whitespace-pre-wrap break-words">{pendingText}</p>
+                  <p className="text-right text-xs">Sending…</p>
+                </div>
               ) : null}
               <div ref={messagesEndRef} />
+              </div>
             </div>
 
             <div className={`${messagingUi.composerBar} !shrink-0`}>
               <ChatComposer
                 value={draft}
                 onChange={setDraft}
-                onSend={(attachment) =>
-                  sendMessage({ recipientName: activeThread.otherName }, attachment)
-                }
+                key={activeThreadId}
+                onSend={sendMessage}
                 busy={busy}
                 disabled={isActiveBlocked}
                 placeholder={
@@ -1583,17 +1567,19 @@ export function MessagesHub() {
             </div>
             </div>
           </>
+        ) : activeThreadId ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-sm">
+            <p role="status">{status || "Loading conversation…"}</p>
+            <button type="button" className="underline" onClick={closeChatView}>Back to chats</button>
+          </div>
         ) : (
           <div className="messages-hub-empty flex flex-1 flex-col items-center justify-center px-8 text-center">
-            <div className="flex h-24 w-24 items-center justify-center rounded-full bg-amber-400/15 text-4xl ring-1 ring-amber-400/20">
-              💬
-            </div>
-            <p className="mt-4 font-display text-2xl font-light text-night-800 dark:text-sand-100">
-              Shanah City Messages
-            </p>
-            <p className="mt-2 max-w-sm text-sm text-night-500 dark:text-sand-400">
-              Send private messages and photos to other members. Select a chat or start a new one.
-            </p>
+            <svg className="mb-4 h-9 w-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+              <path d="M4 5h16v11H9l-5 4V5Z" strokeLinejoin="round" />
+              <path d="M8 10h8M8 13h5" strokeLinecap="round" />
+            </svg>
+            <p className="text-xl font-semibold">Shanah City chats</p>
+            <p className="mt-2 text-sm">Select a conversation or start a new chat.</p>
             <button
               type="button"
               onClick={openNewMessage}
@@ -1606,6 +1592,7 @@ export function MessagesHub() {
 
         {status && statusTone && (
           <div
+            role="status"
             className={`border-t px-4 py-2 text-center text-xs ${
               statusTone === "success"
                 ? "bg-emerald-50 text-emerald-800"

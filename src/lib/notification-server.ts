@@ -29,7 +29,7 @@ export async function getRawAppNotificationItems(userId: string): Promise<AppNot
     groupChatStore().getUnreadGroupChatSummary(userId, groups),
     getFeedNotificationItems(userId),
     getMinistryReportNotificationItems(userId),
-    getPushInboxItems(userId),
+    useDatabase() ? getPushInboxItems(userId) : [],
   ]);
 
   return [...directItems, ...groupItems, ...feedItems, ...ministryReportItems, ...pushItems].sort(
@@ -48,12 +48,11 @@ export async function getAppNotifications(userId: string): Promise<AppNotificati
     );
   });
 
-  const directMessagesUnread = allItems
-    .filter((item) => item.type === "direct_message")
-    .reduce((sum, item) => sum + item.count, 0);
-  const groupChatUnread = allItems
-    .filter((item) => item.type === "group_chat")
-    .reduce((sum, item) => sum + item.count, 0);
+  const chatUnread = allItems
+    .filter(({ type }) => type === "direct_message" || type === "group_chat")
+    .map(({ type, href, count, groupId }) => ({ type, href, count, groupId }));
+  const directMessagesUnread = chatUnread.reduce((sum, item) => sum + (item.type === "direct_message" ? item.count : 0), 0);
+  const groupChatUnread = chatUnread.reduce((sum, item) => sum + (item.type === "group_chat" ? item.count : 0), 0);
 
   const community = countByType(items, "community");
   const devotions = countByType(items, "devotion");
@@ -87,5 +86,6 @@ export async function getAppNotifications(userId: string): Promise<AppNotificati
     kids,
     vision,
     items,
+    chatUnread,
   };
 }

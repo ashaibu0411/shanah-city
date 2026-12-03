@@ -1,0 +1,38 @@
+# Messaging V4 review
+
+The desktop layout has a compact navigation rail, an independently scrolling chat directory, and one conversation panel. Mobile retains the app navigation in the directory and uses the visual viewport for the active conversation. The presentation uses Shanah City’s warm surfaces, sage outgoing bubbles, and light and dark themes.
+
+## Rendered screenshots
+
+The screenshots use synthetic conversations served through intercepted API responses in Chromium. The original attachment contained the brief only, so the desktop comparison uses the captured Shanah City baseline.
+
+![Shanah City desktop before and after](screenshots/desktop-before-after.png)
+
+| Viewport | Directory | Direct chat | Group chat |
+| --- | --- | --- | --- |
+| 1440 × 900 | [Directory](screenshots/1440-directory.png) | [Direct](screenshots/1440-direct.png) | [Group](screenshots/1440-group.png) |
+| 1280 × 800 | [Directory](screenshots/1280-directory.png) | [Direct](screenshots/1280-direct.png) | [Group](screenshots/1280-group.png) |
+| 768 × 900 | [Directory](screenshots/768-directory.png) | [Direct](screenshots/768-direct.png) | [Group](screenshots/768-group.png) |
+| 360 × 800 | [Directory](screenshots/360-directory.png) | [Direct](screenshots/360-direct.png) | [Group](screenshots/360-group.png) |
+| 390 × 844 | [Directory](screenshots/390-directory.png) | [Direct](screenshots/390-direct.png) | [Group](screenshots/390-group.png) |
+| 430 × 932 | [Directory](screenshots/430-directory.png) | [Direct](screenshots/430-direct.png) | [Group](screenshots/430-group.png) |
+
+- [Multiline and quoted reply](screenshots/1440-direct.png), [reply composer](screenshots/390-reply.png), [attachment viewer](screenshots/390-attachment.png), and [message actions](screenshots/390-actions.png)
+- [Voice recording](screenshots/390-voice-recording.png), [simulated keyboard viewport](screenshots/390-keyboard-viewport-simulation.png), and [dark theme](screenshots/1440-dark.png)
+- [Original desktop directory](screenshots/before-1440-directory.png), [original mobile directory](screenshots/before-390-directory.png), and [original mobile chat](screenshots/before-390-direct.png)
+
+## Audit
+
+- The main entry point is `/messages`. Group chat also appears on group detail, team connect, and ministry surfaces. The hub uses the existing chat bubble, composer, attachment viewer, message action sheet, participant list, and privacy controls. V4 styles apply inside the hub.
+- Direct and group data continue through `/api/messages`, `/api/groups/chat`, and the existing Prisma or local JSON stores. Attachment uploads and retrieval use `/api/chat/attachment` with the existing media validation and authorization. Existing block, report, membership, readiness, reaction, edit, and deletion authorization remains in those routes.
+- The current direct and group screens poll their respective APIs. V4 guards against stale conversation responses, avoids polling hidden tabs, preserves reading position, and updates the directory and badges from the existing notification summary. Inbox counts use raw messaging unread state even when a notification has been dismissed.
+- Search covers messages and attachment names loaded in the conversation. The current messaging backend supports photos and audio uploads. It has no general-purpose video or document uploads, persistent pinned messages, or forward action. Those controls require backend support.
+- Direct sends show a pending row and reconcile against the server response by message ID. A rejected send keeps the draft and attachment available. An unconfirmed response advises checking chat history before retrying. Direct read status uses the server timestamp. Group chat uses the server’s seen count where provided.
+
+## Reproduction
+
+Start the app on port 3100 and run `node scripts/messaging-v4-visual.cjs`. Set `CHAT_CHROMIUM_EXECUTABLE` to use a system Chromium installation. The script defaults to writing under `test-results/messaging-v4`. It also checks search, failed send and retry, a single visible sent message, voice controls, and restoration of primary navigation.
+
+Run `npx tsc --noEmit --incremental false`, `npm run test:design:skills`, `npm run test:chat:long-press`, and `npx tsx scripts/chat-attachment-storage.test.ts` for the local checks. The existing Chromium long-press integration suite also needs isolated sender, recipient, and outsider sessions and seeded direct and group conversations.
+
+Verify the actual native keyboard and safe-area behavior with iOS Safari or Capacitor and Android Chrome or Capacitor, including keyboard dismissal, opening an attachment, and recording and playing back a voice message. The keyboard screenshot simulates a visual viewport resize in Chromium.

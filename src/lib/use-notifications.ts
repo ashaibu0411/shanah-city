@@ -125,6 +125,7 @@ export function useNotifications() {
   return {
     total: summary.total,
     items: summary.items,
+    chatUnread: summary.chatUnread ?? summary.items,
     directMessages: summary.directMessages,
     groupChat: summary.groupChat,
     community: summary.community,

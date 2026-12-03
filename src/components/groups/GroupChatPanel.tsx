@@ -2,7 +2,7 @@
 
 import { deleteChatMessage } from "@/lib/chat-message-mutation-client";
 import { uploadChatAttachment } from "@/lib/chat-attachment-client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChatComposer, type PendingAttachment } from "@/components/chat/ChatComposer";
 import { ChatMessageBubble } from "@/components/chat/ChatMessageBubble";
@@ -15,7 +15,7 @@ import type { GroupCategory, GroupChatMessage } from "@/lib/group-types";
 import type { ChatReplyDraft } from "@/lib/chat-reply-types";
 import { mergeChatMessagesById, type ChatTypingUser } from "@/lib/chat-utils";
 import {
-  chatDateSeparatorLabelInstagram,
+  chatDateSeparatorLabel,
   formatBubbleTime,
   messageGroupMeta,
   senderAccentColor,
@@ -36,6 +36,7 @@ import {
   disappearingBannerText,
   type ChatDisappearingSeconds,
 } from "@/lib/chat-disappearing";
+import { ChatHistorySearch } from "@/components/chat/ChatHistorySearch";
 import { notifyNotificationsChanged } from "@/lib/use-notifications";
 
 function typingLabel(users: ChatTypingUser[]) {
@@ -77,6 +78,7 @@ type GroupChatPanelProps = {
   memberCount: number;
   participants: ChatParticipantEntry[];
   onBack?: () => void;
+  openingUnread?: number;
 };
 
 export function GroupChatPanel({
@@ -89,6 +91,7 @@ export function GroupChatPanel({
   memberCount,
   participants,
   onBack,
+  openingUnread,
 }: GroupChatPanelProps) {
   const router = useRouter();
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
@@ -120,6 +123,8 @@ export function GroupChatPanel({
   const [reportTarget, setReportTarget] = useState<GroupChatMessage | null>(null);
   const [reportReason, setReportReason] = useState("");
   const [showMenu, setShowMenu] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
+  const unreadStart = useRef<string | undefined>(undefined);
   const [showParticipants, setShowParticipants] = useState(false);
   const [showPrivacySheet, setShowPrivacySheet] = useState(false);
   const [privacyBusy, setPrivacyBusy] = useState(false);
@@ -129,6 +134,7 @@ export function GroupChatPanel({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const sendingRef = useRef(false);
+  const messageRequest = useRef(0);
   /** When false, the member is reading older messages — do not jump to the latest on poll/updates. */
   const stickToBottomRef = useRef(true);
 
@@ -183,8 +189,10 @@ export function GroupChatPanel({
     if (!options?.quiet) setLoading(true);
     const params = new URLSearchParams({ groupId });
     if (options?.after) params.set("after", options.after);
+    const request = ++messageRequest.current;
     const response = await fetch(`/api/groups/chat?${params.toString()}`);
     const data = await response.json();
+    if (request !== messageRequest.current) return;
     if (!options?.quiet) setLoading(false);
 
     if (!response.ok) {
@@ -192,6 +200,9 @@ export function GroupChatPanel({
       return;
     }
 
+    if (!options?.quiet && openingUnread) {
+      unreadStart.current = (data.messages as GroupChatMessage[]).filter((message) => message.senderId !== userId).at(-openingUnread)?.id;
+    }
     setTypingUsers(data.typingUsers ?? []);
     setDisappearingSeconds(data.disappearingSeconds ?? 0);
     setMessages((current) => {
@@ -201,14 +212,18 @@ export function GroupChatPanel({
       }
       return incoming;
     });
-    setStatus("");
+    if (!options?.quiet) setStatus("");
     notifyNotificationsChanged();
   }
 
   useEffect(() => {
     stickToBottomRef.current = true;
-    loadMessages();
-    loadBlocks();
+    void loadMessages().catch(() => {
+      setLoading(false);
+      setStatus("Could not load group chat.");
+    });
+    void loadBlocks().catch(() => {});
+    return () => { messageRequest.current += 1; };
   }, [groupId]);
 
   useEffect(() => {
@@ -218,7 +233,7 @@ export function GroupChatPanel({
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      void loadMessages({ quiet: true });
+      if (!sendingRef.current && document.visibilityState === "visible") void loadMessages({ quiet: true }).catch(() => {});
     }, 5000);
     return () => window.clearInterval(timer);
   }, [groupId]);
@@ -237,9 +252,10 @@ export function GroupChatPanel({
   }
 
   async function sendMessage(attachment?: PendingAttachment) {
-    if (sendingRef.current || busy) return;
-    if (!draft.trim() && !attachment) return;
+    if (sendingRef.current || busy) return false;
+    if (!draft.trim() && !attachment) return false;
     sendingRef.current = true;
+    messageRequest.current += 1;
     setBusy(true);
     setStatus("");
     try {
@@ -260,7 +276,7 @@ export function GroupChatPanel({
 
       if (!response.ok) {
         setStatus(data.error ?? "Could not send message.");
-        return;
+        return false;
       }
 
       setDraft("");
@@ -268,19 +284,23 @@ export function GroupChatPanel({
       stickToBottomRef.current = true;
       setMessages((current) => mergeChatMessagesById(current, [data.message]));
       notifyNotificationsChanged();
+      return true;
+    } catch {
+      setStatus("Send could not be confirmed. Check the conversation before retrying.");
+      return false;
     } finally {
       sendingRef.current = false;
       setBusy(false);
     }
   }
 
-  async function sendTyping(isTyping: boolean) {
-    await fetch("/api/groups/chat", {
+  const sendTyping = useCallback((isTyping: boolean) => {
+    void fetch("/api/groups/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "typing", groupId, isTyping }),
-    });
-  }
+    }).catch(() => {});
+  }, [groupId]);
 
   async function toggleReaction(messageId: string, emoji: string) {
     const response = await fetch("/api/groups/chat", {
@@ -449,6 +469,11 @@ export function GroupChatPanel({
             </button>
             {showMenu ? (
               <div className={`${groupsPremium.chatMenu} right-0 top-full mt-1`}>
+                {openingUnread !== undefined ? <button type="button" className={groupsPremium.chatMenuItem} onClick={() => {
+                  setShowMenu(false);
+                  setActiveTab("chat");
+                  setShowSearch(true);
+                }}>Search conversation</button> : null}
                 <button
                   type="button"
                   onClick={() => {
@@ -487,6 +512,7 @@ export function GroupChatPanel({
         }
       />
       <ChatGroupSubnav active={activeTab} onTabChange={setActiveTab} />
+      {showSearch && activeTab === "chat" ? <ChatHistorySearch messages={displayMessages} onClose={() => setShowSearch(false)} /> : null}
 
       <div className={messagingUi.threadBody}>
       {activeTab === "chat" && reportTarget ? (
@@ -556,6 +582,7 @@ export function GroupChatPanel({
         className={messagingUi.messageScroll}
         onScroll={syncStickToBottomFromScroll}
       >
+        <div className="messaging-history-stack">
         {loading ? (
           <p className="px-4 py-8 text-center text-sm text-night-500">Loading messages…</p>
         ) : displayMessages.length === 0 ? (
@@ -583,10 +610,11 @@ export function GroupChatPanel({
                 {showDate ? (
                   <div className="my-4 flex justify-center px-4">
                     <span className="messages-hub-date-stamp">
-                      {chatDateSeparatorLabelInstagram(message.createdAt)}
+                      {chatDateSeparatorLabel(message.createdAt)}
                     </span>
                   </div>
                 ) : null}
+                {message.id === unreadStart.current ? <p className="messaging-unread-divider">Unread messages</p> : null}
                 <div className={group.isFirst ? "pt-1" : "pt-0.5"}>
                   <ChatMessageBubble
                     messageId={message.id}
@@ -632,6 +660,7 @@ export function GroupChatPanel({
           })
         )}
         <div ref={bottomRef} />
+        </div>
       </div>
       ) : null}
 
