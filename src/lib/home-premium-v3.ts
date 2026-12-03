@@ -57,8 +57,8 @@ export const premiumHomeV3QuickTiles: PremiumHomeV3Tile[] = [
     id: "messages",
     label: "Messages",
     href: "/messages",
-    image: "/home/home-gallery-13.jpg",
-    imageClass: "object-[center_30%]",
+    image: "/home/home-gallery-21.jpg",
+    imageClass: "object-[center_42%]",
   },
   {
     id: "connected",
