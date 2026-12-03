@@ -110,12 +110,13 @@ export async function getMemberDirectory(currentUserId: string) {
     users
       .map((user) => toPublicMember(user))
       .filter((user) => user.id !== currentUserId)
-      .map(async (user) => {
+      .map(async (user): Promise<MemberDirectoryEntry | null> => {
         if (blockedIds.has(user.id)) return null;
         if (await hasMessagingBlock(currentUserId, user.id)) return null;
         return {
           id: user.id,
           name: getPublicDisplayName(user),
+          avatarUrl: user.avatarUrl,
           campusId: user.campusId,
         } satisfies MemberDirectoryEntry;
       }),

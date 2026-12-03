@@ -105,8 +105,8 @@ async function ensureChurchGroups() {
       continue;
     }
 
-    groups[index] = {
-      ...groups[index],
+    const group = groups[index];
+    const seedFields = {
       name: seed.name,
       description: seed.description,
       requiresApproval: seed.requiresApproval,
@@ -114,12 +114,27 @@ async function ensureChurchGroups() {
       signupVisible: seed.signupVisible,
       visibility: seed.visibility,
     };
-
-    if (seed.id === ADMIN_GROUP_ID && bootstrapIds.length > 0) {
-      groups[index].memberIds = [...new Set([...groups[index].memberIds, ...bootstrapIds])];
-      groups[index].adminIds = [...new Set([...groups[index].adminIds, ...bootstrapIds])];
+    if (
+      group.name !== seedFields.name ||
+      group.description !== seedFields.description ||
+      group.requiresApproval !== seedFields.requiresApproval ||
+      group.isSystem !== seedFields.isSystem ||
+      group.signupVisible !== seedFields.signupVisible ||
+      group.visibility !== seedFields.visibility
+    ) {
+      Object.assign(group, seedFields);
+      changed = true;
     }
-    changed = true;
+
+    if (seed.id === ADMIN_GROUP_ID) {
+      const memberIds = [...new Set([...group.memberIds, ...bootstrapIds])];
+      const adminIds = [...new Set([...group.adminIds, ...bootstrapIds])];
+      if (memberIds.length !== group.memberIds.length || adminIds.length !== group.adminIds.length) {
+        group.memberIds = memberIds;
+        group.adminIds = adminIds;
+        changed = true;
+      }
+    }
   }
 
   if (changed) {

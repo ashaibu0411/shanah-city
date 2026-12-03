@@ -3,43 +3,36 @@
 import { messagingUi, type InboxFilter } from "@/lib/messaging-ui";
 
 type ChatInboxChromeProps = {
-  totalUnread: number;
   search: string;
   onSearchChange: (value: string) => void;
   filter: InboxFilter;
   onFilterChange: (filter: InboxFilter) => void;
   unreadCount: number;
   onNewMessage: () => void;
-  onToggleSearchFocus?: () => void;
+  onToggleOptions: () => void;
+  optionsOpen: boolean;
 };
 
 const FILTERS: Array<{ id: InboxFilter; label: string; badge?: number }> = [
   { id: "all", label: "All" },
   { id: "unread", label: "Unread" },
   { id: "groups", label: "Groups" },
-  { id: "people", label: "People" },
 ];
 
 export function ChatInboxChrome({
-  totalUnread,
   search,
   onSearchChange,
   filter,
   onFilterChange,
   unreadCount,
   onNewMessage,
+  onToggleOptions,
+  optionsOpen,
 }: ChatInboxChromeProps) {
   return (
     <div className={messagingUi.inboxHeader}>
       <div className={messagingUi.inboxTitleRow}>
-        <h1 className={messagingUi.inboxTitle}>
-          Messages
-          {totalUnread > 0 ? (
-            <span className={messagingUi.inboxUnreadBadge} aria-label={`${totalUnread} unread`}>
-              {totalUnread > 99 ? "99+" : totalUnread}
-            </span>
-          ) : null}
-        </h1>
+        <h1 className={messagingUi.inboxTitle}>Chats</h1>
         <button type="button" className={messagingUi.inboxIconBtn} onClick={onNewMessage} aria-label="New message">
           <svg className={messagingUi.inboxIconGlyph} viewBox="0 0 24 24" fill="none" aria-hidden>
             <path
@@ -49,6 +42,11 @@ export function ChatInboxChrome({
               strokeLinejoin="round"
             />
             <path d="M12 8v8M8 12h8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+          </svg>
+        </button>
+        <button type="button" className={messagingUi.inboxIconBtn} onClick={onToggleOptions} aria-label="Chat directory options" aria-expanded={optionsOpen}>
+          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+            <circle cx="12" cy="5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="12" cy="19" r="1.5" />
           </svg>
         </button>
       </div>
@@ -65,8 +63,8 @@ export function ChatInboxChrome({
           type="search"
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Search messages or people..."
-          aria-label="Search messages or people"
+          placeholder="Search chats or people"
+          aria-label="Search chats or people"
           className={messagingUi.searchInput}
         />
         {search.trim() ? (
@@ -81,7 +79,7 @@ export function ChatInboxChrome({
         ) : null}
       </div>
 
-      <div className={messagingUi.filterTrack} role="tablist" aria-label="Inbox filters">
+      <div className={messagingUi.filterTrack} role="group" aria-label="Inbox filters">
         {FILTERS.map((item) => {
           const badge = item.id === "unread" && unreadCount > 0 ? unreadCount : undefined;
           const active = filter === item.id;
@@ -89,8 +87,7 @@ export function ChatInboxChrome({
             <button
               key={item.id}
               type="button"
-              role="tab"
-              aria-selected={active}
+              aria-pressed={active}
               className={active ? messagingUi.filterPillActive : messagingUi.filterPill}
               onClick={() => onFilterChange(item.id)}
             >

@@ -26,7 +26,7 @@ type PendingAttachment = {
 type ChatComposerProps = {
   value: string;
   onChange: (value: string) => void;
-  onSend: (attachment?: PendingAttachment) => void;
+  onSend: (attachment?: PendingAttachment) => void | boolean | Promise<void | boolean>;
   busy?: boolean;
   disabled?: boolean;
   placeholder?: string;
@@ -66,7 +66,10 @@ export function ChatComposer({
   const [pendingAttachment, setPendingAttachment] = useState<PendingAttachment | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const cameraRef = useRef<HTMLInputElement | null>(null);
+  const sending = useRef(false);
   const typingTimeoutRef = useRef<number | null>(null);
+  const lastTypingAt = useRef(0);
   const mentionCursorRef = useRef(0);
   const skipMicClickRef = useRef(false);
   const pointerDownAtRef = useRef(0);
@@ -132,7 +135,9 @@ export function ChatComposer({
       if (typingTimeoutRef.current) {
         window.clearTimeout(typingTimeoutRef.current);
       }
-      onTyping?.(false);
+      if (lastTypingAt.current) onTyping?.(false);
+      typingTimeoutRef.current = null;
+      lastTypingAt.current = 0;
     };
   }, [onTyping]);
 
@@ -151,11 +156,20 @@ export function ChatComposer({
 
   function notifyTyping(nextValue: string) {
     if (!onTyping) return;
-    onTyping(nextValue.trim().length > 0);
-    if (typingTimeoutRef.current) {
-      window.clearTimeout(typingTimeoutRef.current);
+    const now = Date.now();
+    const typing = nextValue.trim().length > 0;
+    if (typingTimeoutRef.current) window.clearTimeout(typingTimeoutRef.current);
+    if (!typing) {
+      if (lastTypingAt.current) onTyping(false);
+      lastTypingAt.current = 0;
+      return;
+    }
+    if (now - lastTypingAt.current >= 1800) {
+      lastTypingAt.current = now;
+      onTyping(true);
     }
     typingTimeoutRef.current = window.setTimeout(() => {
+      lastTypingAt.current = 0;
       onTyping(false);
     }, 2500);
   }
@@ -182,9 +196,8 @@ export function ChatComposer({
     if (attachment) {
       setPendingAttachment(attachment);
     }
-    if (fileRef.current) {
-      fileRef.current.value = "";
-    }
+    if (fileRef.current) fileRef.current.value = "";
+    if (cameraRef.current) cameraRef.current.value = "";
   }
 
   const canSend = Boolean(value.trim() || pendingAttachment);
@@ -199,7 +212,8 @@ export function ChatComposer({
 
   function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (onMentionKeyDown(event)) return;
-    if (event.key === "Enter" && !event.shiftKey && !disabled && canSend) {
+    if (messagingLayout && window.matchMedia("(pointer: coarse)").matches && !event.ctrlKey && !event.metaKey) return;
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && !disabled && canSend) {
       event.preventDefault();
       handleSend();
     }
@@ -214,12 +228,18 @@ export function ChatComposer({
     }
   }
 
-  function handleSend() {
-    if (busy || disabled || attachmentBusy || voiceBusy) return;
+  async function handleSend() {
+    if (busy || disabled || attachmentBusy || voiceBusy || sending.current) return;
     if (!value.trim() && !pendingAttachment) return;
-    onSend(pendingAttachment ?? undefined);
-    setPendingAttachment(null);
-    onTyping?.(false);
+    sending.current = true;
+    try {
+      if (await onSend(pendingAttachment ?? undefined) !== false) {
+        setPendingAttachment(null);
+        onTyping?.(false);
+      }
+    } finally {
+      sending.current = false;
+    }
   }
 
   async function uploadAndSendVoice() {
@@ -231,8 +251,12 @@ export function ChatComposer({
       const attachment = await onPickAttachment(file);
       if (attachment) {
         voice.clearCapture();
-        onSend(attachment);
-        onTyping?.(false);
+        if (messagingLayout) {
+          setPendingAttachment(attachment);
+        } else {
+          await onSend(attachment);
+          onTyping?.(false);
+        }
       }
     } finally {
       setVoiceBusy(false);
@@ -320,7 +344,7 @@ export function ChatComposer({
       (voiceBusy
         ? "Sending voice message…"
         : voice.recording
-          ? `Recording ${formatRecordingElapsed(voice.elapsed)} · release to send`
+          ? `Recording ${formatRecordingElapsed(voice.elapsed)}${messagingLayout ? "" : " · release to send"}`
           : dictation.listening
             ? "Listening… tap mic to stop · speech fills the text box"
             : null);
@@ -345,12 +369,20 @@ export function ChatComposer({
           className="hidden"
           onChange={(event) => handleAttachmentPick(event.target.files?.[0] ?? null)}
         />
+        <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden"
+          onChange={(event) => handleAttachmentPick(event.target.files?.[0] ?? null)} />
         {replyDraft && onClearReply ? (
           <ChatReplyComposerBanner reply={replyDraft} onClear={onClearReply} />
         ) : null}
         {renderVoiceStatusBanner()}
+        {voice.hasCapture ? (
+          <div className="mb-2 flex flex-wrap items-center justify-center gap-3 text-sm">
+            <button type="button" onClick={voice.clearCapture}>Discard recording</button>
+            <button type="button" disabled={voiceBusy} onClick={() => void uploadAndSendVoice()}>Attach recording</button>
+          </div>
+        ) : null}
         {renderPendingAttachmentPreview(
-          "mb-2 flex items-center gap-2 rounded-xl border border-[#E8E2DA] bg-[#F7F4EF] p-2",
+          "mb-2 flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-2",
         )}
         {showEmojiPicker ? (
           <div className={`${chatPremium.emojiTray} mb-2`}>
@@ -391,6 +423,8 @@ export function ChatComposer({
                 onKeyUp={syncMentionCursor}
                 placeholder={placeholder}
                 disabled={disabled}
+                readOnly={busy || voice.recording}
+                aria-label="Message"
                 className={`${chatPremium.composerInput} chat-premium-composer-textarea block min-h-[2.25rem] max-h-[280px] w-full resize-none py-1.5`}
                 onKeyDown={handleComposerKeyDown}
               />
@@ -418,18 +452,17 @@ export function ChatComposer({
                   <HubGalleryIcon />
                 </button>
               ) : null}
-              <button
-                type="button"
-                onPointerDown={handleMicPointerDown}
-                onPointerUp={() => void handleMicPointerUp()}
-                onPointerLeave={() => void handleMicPointerUp()}
-                onClick={handleMicClick}
-                disabled={!canUseVoice || voiceBusy}
-                className={`${messagingUi.composerVoice} ${micActive ? "messages-hub-composer-icon-recording" : ""}`}
-                aria-label="Voice message"
-              >
-                <HubMicIcon />
-              </button>
+              {onPickAttachment && !voice.hasCapture ? (
+                <button
+                  type="button"
+                  onClick={() => voice.recording ? voice.stop() : void voice.start()}
+                  disabled={!canUseVoice || voiceBusy}
+                  className={`${messagingUi.composerVoice} ${micActive ? "messages-hub-composer-icon-recording" : ""}`}
+                  aria-label={voice.recording ? "Stop recording" : "Voice message"}
+                >
+                  {voice.recording ? <span aria-hidden className="h-3 w-3 rounded-sm bg-current" /> : <HubMicIcon />}
+                </button>
+              ) : null}
             </>
           ) : (
             <button
@@ -447,12 +480,10 @@ export function ChatComposer({
           open={attachSheetOpen}
           onClose={() => setAttachSheetOpen(false)}
           allowPhoto={allowAttachment && Boolean(onPickAttachment)}
-          allowVoice={canUseVoice}
+          allowVoice={canUseVoice && !voice.recording && !voice.hasCapture}
           onPickPhoto={() => fileRef.current?.click()}
-          onPickCamera={() => fileRef.current?.click()}
-          onPickVoice={() => {
-            void handleMicPointerDown();
-          }}
+          onPickCamera={() => cameraRef.current?.click()}
+          onPickVoice={() => { void voice.start(); }}
         />
       </div>
     );
@@ -727,11 +758,7 @@ export function ChatComposer({
         />
         </div>
         <Button
-          onClick={() => {
-            onSend(pendingAttachment ?? undefined);
-            setPendingAttachment(null);
-            onTyping?.(false);
-          }}
+          onClick={() => void handleSend()}
           disabled={busy || disabled || !canSend}
           className="shrink-0"
         >

@@ -16,20 +16,25 @@ assert.ok(bodyStart >= 0, "premium home mobile shell missing");
 const body = mobile.slice(bodyStart);
 const storiesIdx = body.indexOf("PremiumStoriesSection");
 const heroIdx = body.indexOf("PremiumHomeV4Hero");
+const quickIdx = body.indexOf("HomeQuickAccess");
+const promosIdx = body.indexOf("AppHomePromos");
 const tilesIdx = body.indexOf("PremiumHomeV3QuickTiles");
 const giveIdx = body.indexOf("PremiumHomeV4GiveBar");
 const eventsIdx = body.indexOf("PremiumHomeV4UpcomingEvents");
 const sermonIdx = body.indexOf("PremiumHomeV4LatestSermon");
-const checkInIdx = body.indexOf("CheckInHomeBanner");
+const checkInIdx = body.indexOf("AuthorizedCheckInHomeShortcut");
 assert.ok(
   storiesIdx < heroIdx &&
-    heroIdx < tilesIdx &&
+    heroIdx < quickIdx &&
+    quickIdx < promosIdx &&
+    promosIdx < tilesIdx &&
     tilesIdx < giveIdx &&
     giveIdx < eventsIdx &&
     eventsIdx < sermonIdx &&
     sermonIdx < checkInIdx,
-  "mobile home must follow stories → hero → tiles → give → events → sermon → check-in",
+  "mobile home must follow stories → hero → quick access → promos → tiles → give → events → sermon → check-in",
 );
+assert.equal(body.indexOf("CheckInHomeBanner"), -1, "check-in uses AuthorizedCheckInHomeShortcut");
 assert.doesNotMatch(mobile, /PremiumHomeV4Community/);
 
 const css = readFileSync(path.join(process.cwd(), "src/app/premium-home-v4.css"), "utf8");
@@ -51,7 +56,8 @@ const tiles = readFileSync(
   "utf8",
 );
 assert.match(tiles, /Worship Live/);
-assert.match(tiles, /premium-v4-mountain-hero/);
+assert.match(tiles, /premiumV4HeroMountainImage/);
+assert.match(tiles, /\/home\/home-gallery-20\.jpg/);
 assert.match(tiles, /premium-v4-devotions-bible/);
 
 console.log("premium-home-v4-layout.test.ts OK");

@@ -48,6 +48,7 @@ export type AppNotificationsSummary = {
   kids: number;
   vision: number;
   items: AppNotificationItem[];
+  chatUnread?: Pick<AppNotificationItem, "type" | "href" | "groupId" | "count">[];
 };
 
 export const FEED_READ_KEYS: FeedReadKey[] = [

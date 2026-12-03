@@ -557,7 +557,7 @@ export function ChatMessageBubble({
       )}
       {actionError && <p role="status" className="text-xs text-clay-700 dark:text-clay-300">{actionError}</p>}
       <div
-        className={`min-w-0 ${compact || hub ? "max-w-[82%]" : "max-w-[85%]"} ${mine ? "items-end" : "items-start"} flex flex-col`}
+        className={`min-w-0 ${compact || hub ? "max-w-[78%]" : "max-w-[85%]"} ${mine ? "items-end" : "items-start"} flex flex-col`}
       >
         {compact && !mine && senderName && (
           <p
@@ -570,7 +570,7 @@ export function ChatMessageBubble({
 
         {hub && !mine && senderName && (
           <p
-            className="mb-0.5 px-1 text-[12.5px] font-semibold"
+            className="messaging-sender mb-0.5 px-1 text-[12.5px] font-semibold"
             style={{ color: senderAccent ?? "#1f7aec" }}
           >
             {senderName}
@@ -578,6 +578,7 @@ export function ChatMessageBubble({
         )}
 
         <div
+          data-chat-bubble-direction={mine ? "out" : "in"}
           className={`relative flex min-w-0 max-w-full items-end gap-0.5 ${mine ? "flex-row-reverse" : "flex-row"}`}
         >
           {hasActions && !editing && !unsent ? (
@@ -607,6 +608,7 @@ export function ChatMessageBubble({
 
         <div
           data-chat-bubble-surface
+          data-chat-media={(imageSrc || audioSrc || youtubeVideoIds.length > 0) && !unsent ? true : undefined}
           className={`relative min-w-0 max-w-full text-sm ${
             hub
               ? `${hubRadius} px-2.5 py-1.5 ${
@@ -726,9 +728,7 @@ export function ChatMessageBubble({
                   className="whitespace-pre-wrap break-words"
                   linkClassName={
                     hub
-                      ? mine
-                        ? "font-semibold text-white underline decoration-white/45 underline-offset-2"
-                        : "font-semibold text-[#0095f6] underline decoration-[#0095f6]/35 underline-offset-2"
+                      ? "font-semibold underline decoration-currentColor/40 underline-offset-2"
                       : mine && compact
                       ? "font-semibold text-[#027eb5] underline decoration-[#027eb5]/35 underline-offset-2 dark:text-[#53bdeb] dark:decoration-[#53bdeb]/40"
                       : compact
@@ -762,9 +762,7 @@ export function ChatMessageBubble({
           <div
             className={`mt-1 flex flex-wrap items-center gap-1.5 ${
               hub
-                ? `justify-end text-[11px] leading-none ${
-                    mine ? "text-white/75" : "text-night-500 dark:text-sand-400"
-                  }`
+                ? "messaging-bubble-meta justify-end text-[11px] leading-none"
                 : compact
                   ? `${chatPremium.bubbleMeta} ${mine ? "justify-end" : ""}`
                   : "text-[10px] opacity-60"
@@ -772,8 +770,8 @@ export function ChatMessageBubble({
           >
             <span>{createdAtLabel}</span>
             {editedAt && !unsent && <span>· edited</span>}
-            {showReadReceipt && mine && !unsent && !hub && (
-              <span>{readAt ? "· Seen" : "· Delivered"}</span>
+            {showReadReceipt && mine && !unsent && (
+              <span>{readAt ? "Read" : "Sent"}</span>
             )}
             {showSeenCount && mine && !unsent && typeof seenCount === "number" && seenCount > 0 && (
               <span>· Seen by {seenCount}</span>

@@ -197,6 +197,7 @@ export type DirectMessage = {
 };
 
 export type MemberDirectoryEntry = {
+  avatarUrl?: string;
   id: string;
   name: string;
   campusId: string;
