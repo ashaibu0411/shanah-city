@@ -144,11 +144,12 @@ export function ChatComposer({
   const resizeComposerField = useCallback(() => {
     const field = inputRef.current;
     if (!field) return;
+    const maxHeight = density === "messaging" ? 126 : COMPOSER_TEXTAREA_MAX_HEIGHT_PX;
     field.style.height = "0px";
-    const nextHeight = Math.min(field.scrollHeight, COMPOSER_TEXTAREA_MAX_HEIGHT_PX);
+    const nextHeight = Math.min(field.scrollHeight, maxHeight);
     field.style.height = `${nextHeight}px`;
-    field.style.overflowY = field.scrollHeight > COMPOSER_TEXTAREA_MAX_HEIGHT_PX ? "auto" : "hidden";
-  }, []);
+    field.style.overflowY = field.scrollHeight > maxHeight ? "auto" : "hidden";
+  }, [density]);
 
   useEffect(() => {
     resizeComposerField();
@@ -430,41 +431,18 @@ export function ChatComposer({
               />
             </div>
           </div>
-          {!showSend ? (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowEmojiPicker((current) => !current)}
-                disabled={disabled}
-                className={messagingUi.composerIcon}
-                aria-label="Emoji"
-              >
-                <HubStickerIcon />
-              </button>
-              {allowAttachment && onPickAttachment ? (
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  disabled={disabled || attachmentBusy}
-                  className={messagingUi.composerIcon}
-                  aria-label="Photos"
-                >
-                  <HubGalleryIcon />
-                </button>
-              ) : null}
-              {onPickAttachment && !voice.hasCapture ? (
-                <button
-                  type="button"
-                  onClick={() => voice.recording ? voice.stop() : void voice.start()}
-                  disabled={!canUseVoice || voiceBusy}
-                  className={`${messagingUi.composerVoice} ${micActive ? "messages-hub-composer-icon-recording" : ""}`}
-                  aria-label={voice.recording ? "Stop recording" : "Voice message"}
-                >
-                  {voice.recording ? <span aria-hidden className="h-3 w-3 rounded-sm bg-current" /> : <HubMicIcon />}
-                </button>
-              ) : null}
-            </>
-          ) : (
+          {allowAttachment && onPickAttachment ? (
+            <button
+              type="button"
+              onClick={() => cameraRef.current?.click()}
+              disabled={disabled || attachmentBusy}
+              className={messagingUi.composerIcon}
+              aria-label="Camera"
+            >
+              <HubCameraIcon />
+            </button>
+          ) : null}
+          {showSend ? (
             <button
               type="button"
               onClick={handleSend}
@@ -474,16 +452,24 @@ export function ChatComposer({
             >
               {busy ? "…" : <HubSendIcon />}
             </button>
-          )}
+          ) : onPickAttachment && !voice.hasCapture ? (
+            <button
+              type="button"
+              onClick={() => voice.recording ? voice.stop() : void voice.start()}
+              disabled={!canUseVoice || voiceBusy}
+              className={`${messagingUi.composerVoice} ${micActive ? "messages-hub-composer-icon-recording" : ""}`}
+              aria-label={voice.recording ? "Stop recording" : "Voice message"}
+            >
+              {voice.recording ? <span aria-hidden className="h-3 w-3 rounded-sm bg-current" /> : <HubMicIcon />}
+            </button>
+          ) : null}
         </div>
         <ChatAttachmentSheet
           open={attachSheetOpen}
           onClose={() => setAttachSheetOpen(false)}
           allowPhoto={allowAttachment && Boolean(onPickAttachment)}
-          allowVoice={canUseVoice && !voice.recording && !voice.hasCapture}
           onPickPhoto={() => fileRef.current?.click()}
-          onPickCamera={() => cameraRef.current?.click()}
-          onPickVoice={() => { void voice.start(); }}
+          onPickEmoji={() => setShowEmojiPicker(true)}
         />
       </div>
     );

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useAppShell } from "@/components/app/AppShellContext";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GroupChatPanel } from "@/components/groups/GroupChatPanel";
 import { PollsSection } from "@/components/polls/PollsSection";
@@ -46,6 +47,7 @@ function formatRelative(iso: string) {
 
 export function ChoirTeamConnectPage({ groupId }: ChoirTeamConnectPageProps) {
   const router = useRouter();
+  const { isMobileApp, setMessagesImmersive } = useAppShell();
   const searchParams = useSearchParams();
   const tab = parseTab(searchParams.get("tab"));
 
@@ -90,6 +92,17 @@ export function ChoirTeamConnectPage({ groupId }: ChoirTeamConnectPageProps) {
     if (tab === "announcements") loadAnnouncements();
     window.scrollTo(0, 0);
   }, [load, loadAnnouncements, tab]);
+
+  useEffect(() => {
+    const immersive = isMobileApp && tab === "chat";
+    setMessagesImmersive(immersive);
+    if (immersive) document.body.dataset.messagesImmersive = "true";
+    else delete document.body.dataset.messagesImmersive;
+    return () => {
+      setMessagesImmersive(false);
+      delete document.body.dataset.messagesImmersive;
+    };
+  }, [isMobileApp, tab, setMessagesImmersive]);
 
   const chatHref = payload?.groupChatHref ?? `/groups/${encodeURIComponent(groupId)}?chat=1`;
 

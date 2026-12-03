@@ -137,6 +137,29 @@ async function fixture(page, dark) {
       await page.getByText('I can prep the sign-in sheet before we start.',{exact:true}).waitFor();
       await page.getByRole('button',{name:'Open picture'}).getByRole('img').evaluate(image => image.decode());
       await shot('direct');
+      if (!before && [360, 390, 430].includes(width)) {
+        const backBox = await page.getByRole('button', { name: 'Back to chats' }).boundingBox();
+        assert(backBox && backBox.width >= 44 && backBox.height >= 44 && backBox.y >= 0);
+        await shot('keyboard-closed');
+        if (width !== 390) {
+          const field = page.getByRole('textbox', { name: 'Message', exact: true });
+          await field.focus();
+          const visibleBottom = await page.evaluate(() => {
+            const viewport = window.visualViewport;
+            const height = viewport.height - 300;
+            Object.defineProperty(viewport, 'height', { configurable: true, value: height });
+            viewport.dispatchEvent(new Event('resize'));
+            return height;
+          });
+          const composer = await field.boundingBox();
+          assert(composer && composer.y + composer.height <= visibleBottom);
+          await shot('keyboard-open');
+          await page.evaluate(() => {
+            Reflect.deleteProperty(window.visualViewport, 'height');
+            window.visualViewport.dispatchEvent(new Event('resize'));
+          });
+        }
+      }
       if (!before) {
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         if (width === 1440 || width === 390) {
@@ -187,6 +210,7 @@ async function fixture(page, dark) {
             const composer = await field.boundingBox();
             assert(composer && composer.y + composer.height <= visibleBottom);
             await shot('keyboard-viewport-simulation');
+            await shot('keyboard-open');
             await page.evaluate(() => {
               Reflect.deleteProperty(window.visualViewport,'height');
               window.visualViewport.dispatchEvent(new Event('resize'));

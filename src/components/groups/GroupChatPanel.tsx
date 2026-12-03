@@ -2,7 +2,7 @@
 
 import { deleteChatMessage } from "@/lib/chat-message-mutation-client";
 import { uploadChatAttachment } from "@/lib/chat-attachment-client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChatComposer, type PendingAttachment } from "@/components/chat/ChatComposer";
 import { ChatMessageBubble } from "@/components/chat/ChatMessageBubble";
@@ -24,7 +24,9 @@ import {
 import { getGroupArtwork } from "@/lib/group-artwork";
 import { chatPremium } from "@/components/chat/chat-premium";
 import { ChatThreadHeader } from "@/components/chat/ChatThreadHeader";
-import { ChatGroupSubnav, type ChatGroupSubnavTab } from "@/components/chat/ChatGroupSubnav";
+import { type ChatGroupSubnavTab } from "@/components/chat/ChatGroupSubnav";
+import { useMessagingViewport } from "@/lib/use-messaging-viewport";
+import { useAppShell } from "@/components/app/AppShellContext";
 import {
   ChatGroupEventsPanel,
   ChatGroupFilesPanel,
@@ -94,6 +96,13 @@ export function GroupChatPanel({
   openingUnread,
 }: GroupChatPanelProps) {
   const router = useRouter();
+  const { isMobileApp } = useAppShell();
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [standaloneConversation, setStandaloneConversation] = useState(false);
+  useLayoutEffect(() => {
+    setStandaloneConversation(isMobileApp && !frameRef.current?.closest(".messages-hub-root"));
+  }, [isMobileApp]);
+  useMessagingViewport(frameRef, standaloneConversation);
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
   // Collapse repeated, identical choir approval notifications in the view only.
   // Keep the underlying chat records untouched for audit/history and preserve any
@@ -443,8 +452,10 @@ export function GroupChatPanel({
 
   return (
     <div
+      ref={frameRef}
       data-no-pull-refresh
-      className={`${messagingUi.shell} ${groupsPremium.chatPanel} flex min-h-0 flex-1 flex-col overflow-hidden`}
+      data-messaging-frame={standaloneConversation || undefined}
+      className={`${messagingUi.shell} messaging-conversation ${groupsPremium.chatPanel} flex min-h-0 flex-1 flex-col overflow-hidden`}
     >
       <ChatThreadHeader
         title={groupName}
@@ -488,6 +499,36 @@ export function GroupChatPanel({
                   type="button"
                   onClick={() => {
                     setShowMenu(false);
+                    setActiveTab("files");
+                  }}
+                  className={groupsPremium.chatMenuItem}
+                >
+                  Files
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMenu(false);
+                    setActiveTab("events");
+                  }}
+                  className={groupsPremium.chatMenuItem}
+                >
+                  Events
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMenu(false);
+                    setActiveTab("members");
+                  }}
+                  className={groupsPremium.chatMenuItem}
+                >
+                  Members
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMenu(false);
                     setShowParticipants(true);
                   }}
                   className={groupsPremium.chatMenuItem}
@@ -511,7 +552,14 @@ export function GroupChatPanel({
           </div>
         }
       />
-      <ChatGroupSubnav active={activeTab} onTabChange={setActiveTab} />
+      {activeTab !== "chat" ? (
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--messaging-line,#ded9cf)] px-4 py-2">
+          <p className="text-sm font-semibold capitalize text-[var(--messaging-ink,#1c1917)]">{activeTab}</p>
+          <button type="button" className="min-h-11 px-2 text-sm font-semibold text-[var(--messaging-green,#365e48)]" onClick={() => setActiveTab("chat")}>
+            Back to chat
+          </button>
+        </div>
+      ) : null}
       {showSearch && activeTab === "chat" ? <ChatHistorySearch messages={displayMessages} onClose={() => setShowSearch(false)} /> : null}
 
       <div className={messagingUi.threadBody}>
@@ -608,7 +656,7 @@ export function GroupChatPanel({
             return (
               <div key={message.id}>
                 {showDate ? (
-                  <div className="my-4 flex justify-center px-4">
+                  <div className="my-1 flex justify-center px-4">
                     <span className="messages-hub-date-stamp">
                       {chatDateSeparatorLabel(message.createdAt)}
                     </span>
