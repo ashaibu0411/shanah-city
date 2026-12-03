@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AboutScriptureCite, AboutScriptureProvider } from "@/components/about/AboutScriptureCite";
 import { notFound } from "next/navigation";
 import { FastingShiftYourMorningZoomButton } from "@/components/fasting/FastingShiftYourMorningZoomButton";
 import { FASTING_PRAYER_CONTENT } from "@/lib/fasting-guide-content";
@@ -22,6 +23,7 @@ export default async function FastingPrayerDay({ params }: { params: Promise<{ d
   );
 
   return (
+    <AboutScriptureProvider>
     <main className="mx-auto max-w-2xl px-0 pb-8 pt-3 sm:px-4 sm:pt-6 text-night-900 dark:text-sand-100">
       <Link href="/fasting-prayer-2027" className="text-sm font-semibold underline">
         ← All 14 days
@@ -49,17 +51,16 @@ export default async function FastingPrayerDay({ params }: { params: Promise<{ d
       </section>
       <section className="mt-5 border-t border-night-900/10 pt-4 dark:border-white/10">
         <h2 className="text-lg font-semibold">Key scripture</h2>
-        <p className="mt-3 text-xl leading-relaxed">{scripture}</p>
+        <p className="mt-3 text-xl leading-relaxed"><AboutScriptureCite reference={scripture} /></p>
         <p className="mt-3 text-base leading-relaxed">{content.introduction}</p>
       </section>
       <section className="mt-5 border-t border-night-900/10 pt-4 dark:border-white/10">
         <h2 className="text-xl font-semibold">Scriptures</h2>
         <ol className="mt-3 list-decimal space-y-3 pl-5 text-base leading-relaxed">
-          {content.scriptures.map((item, i) => (
-            <li key={i} className="pl-1">
-              {item}
-            </li>
-          ))}
+          {content.scriptures.map((item, i) => {
+            const [reference, ...description] = item.split(" – ");
+            return <li key={i} className="pl-1"><AboutScriptureCite reference={reference} />{description.length ? " – " + description.join(" – ") : ""}</li>;
+          })}
         </ol>
       </section>
       <section className="mt-5 border-t border-night-900/10 pt-4 dark:border-white/10">
@@ -89,5 +90,6 @@ export default async function FastingPrayerDay({ params }: { params: Promise<{ d
         )}
       </nav>
     </main>
+    </AboutScriptureProvider>
   );
 }
