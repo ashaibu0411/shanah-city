@@ -6,6 +6,7 @@ import "./about-identity.css";
 import { splitBeliefReferences } from "@/lib/about-scripture";
 import { getGalleryPhotos } from "@/lib/gallery-server";
 import { getGalleryVisibility } from "@/lib/gallery-types";
+import { aboutHeroImage, aboutStoryImage } from "@/lib/church-section-artwork";
 import { getPhotoDisplayUrl, isExternalPhotoUrl, isPrivatePhotoUrl } from "@/lib/gallery-utils";
 import { leadership, site } from "@/lib/site";
 
@@ -108,7 +109,7 @@ export async function AboutPageView({ website = false }: { website?: boolean } =
   return (
     <main className="mx-auto w-full min-w-0 max-w-4xl px-2 pb-32 pt-3 sm:px-6 sm:pt-8" style={{ fontFamily: "var(--sc-brand-font, inherit)", color: "var(--sc-warm-ink, #2d2418)", background: "var(--sc-warm-bg, #f7f4ee)" }}>
       <header className="relative overflow-hidden pb-5 sm:pb-8">
-        <div className="relative mb-5 aspect-[16/10] overflow-hidden rounded-2xl sm:aspect-[16/7]">{hero ? <img src={getPhotoDisplayUrl(hero)} alt={hero.title} className="h-full w-full object-cover object-center" /> : <Image src="/home/home-gallery-06.jpg" alt="Shanah City gallery" fill priority sizes="(max-width: 768px) 100vw, 896px" className="object-cover object-center" />}</div>
+        <div className="relative mb-5 aspect-[16/10] overflow-hidden rounded-2xl sm:aspect-[16/7]">{hero ? <img src={getPhotoDisplayUrl(hero)} alt={hero.title} className="h-full w-full object-cover object-center" /> : <Image src={aboutHeroImage} alt="Shanah City congregation" fill priority sizes="(max-width: 768px) 100vw, 896px" className="object-cover object-[center_32%]" />}</div>
         <div className="relative max-w-3xl">
           <p className="text-xs font-extrabold uppercase tracking-[0.23em] text-[var(--sc-warm-action)]">Discover Shanah City</p>
           <h1 className="mt-3 break-words text-[clamp(2rem,8vw,3rem)] font-normal leading-[1.14] tracking-tight sm:mt-4 sm:text-5xl lg:text-6xl">Our Story. Our Faith. Our Purpose.</h1>
@@ -142,7 +143,7 @@ export async function AboutPageView({ website = false }: { website?: boolean } =
             </div>
           ) : (
             <div className="relative mx-auto aspect-[4/5] w-full max-w-xl overflow-hidden rounded-2xl">
-              <Image src="/home/about-worship-collage.jpg" alt="Worship at Shanah City" fill sizes="(max-width: 768px) 100vw, 576px" className="object-cover object-center" />
+              <Image src={aboutStoryImage} alt="Worship at Shanah City" fill sizes="(max-width: 768px) 100vw, 576px" className="object-cover object-center" />
             </div>
           )}
         </div>

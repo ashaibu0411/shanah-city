@@ -4,6 +4,7 @@ import { site } from "@/lib/site";
 import { getEvents } from "@/lib/event-server";
 import { pickHomeEventRowsWithArtwork, formatHomeEventMeta } from "@/lib/home-upcoming-events";
 import { isPortraitEventArtwork } from "@/lib/event-artwork-frame";
+import { churchPhotos, miracleWallFlyer } from "@/lib/church-section-artwork";
 import { listUrgentAlertsForHomeCarousel } from "@/lib/urgent-alert-server";
 
 export const metadata: Metadata = {
@@ -11,12 +12,16 @@ export const metadata: Metadata = {
   description: "Visit Shanah City Church in Aurora, Colorado. Join us for Sunday worship at 10 AM.",
   metadataBase: new URL(site.website),
   alternates: { canonical: "https://shanahcity.org" },
-  openGraph: { images: [{ url: "/home/home-gallery-36.jpg" }] },
+  openGraph: { images: [{ url: churchPhotos.welcome.src }] },
 };
 
 export const dynamic = "force-dynamic";
 
-const eventPhotos = ["/home/home-gallery-20.jpg", "/home/home-gallery-30.jpg", "/home/home-gallery-13.jpg"];
+const eventPhotos = [
+  churchPhotos.congregation.src,
+  churchPhotos.worship.src,
+  churchPhotos.connect.src,
+];
 
 const resources = [
   { title: "Ministries", href: "/ministries", description: "Meet the people who make Shanah City home." },
@@ -40,7 +45,7 @@ export default async function ChurchSitePage() {
       </p>)}
     </aside>}
     <section className="church-photo-panel church-home-hero">
-      <Image src="/home/home-gallery-36.jpg" alt="" fill priority sizes="100vw" style={{ objectPosition: "center 32%" }} />
+      <Image src={churchPhotos.welcome.src} alt="" fill priority sizes="100vw" style={{ objectPosition: churchPhotos.welcome.position }} />
       <div className="church-photo-copy">
         <p>Welcome to Shanah City Church</p>
         <h1>Changing lives<br />to higher levels in God.</h1>
@@ -58,7 +63,7 @@ export default async function ChurchSitePage() {
         {/* Approved artwork stays intact. The square card letterboxes it on the original blue. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/home/miracle-wall-flyer.jpg"
+          src={miracleWallFlyer}
           alt="Shanah City Miracle Wall. God Can Do Anything."
           width={1024}
           height={576}
@@ -70,8 +75,8 @@ export default async function ChurchSitePage() {
 
     <section className="church-section church-location">
       <div className="church-width church-split">
-        <div className="church-split-photo">
-          <Image src="/home/home-gallery-08.jpg" alt="The Shanah City church community gathered together" fill sizes="(max-width: 767px) 100vw, 50vw" />
+        <div className="church-split-photo church-split-photo--natural" style={{ aspectRatio: `${churchPhotos.congregation.width} / ${churchPhotos.congregation.height}` }}>
+          <Image src={churchPhotos.congregation.src} alt="The Shanah City church community gathered together" fill sizes="(max-width: 767px) 100vw, 50vw" style={{ objectPosition: churchPhotos.congregation.position }} />
         </div>
         <div>
           <p>Worship with us in Aurora</p>
@@ -126,16 +131,16 @@ export default async function ChurchSitePage() {
           <p>{site.description}</p>
           <div className="church-actions"><a className="church-button" href="/about">About Shanah City</a></div>
         </div>
-        <div className="church-split-photo">
-          <Image src="/home/home-gallery-01.jpg" alt="Shanah City church family" fill sizes="(max-width: 767px) 100vw, 50vw" />
+        <div className="church-split-photo church-split-photo--natural" style={{ aspectRatio: `${churchPhotos.story.width} / ${churchPhotos.story.height}` }}>
+          <Image src={churchPhotos.story.src} alt="Worship at Shanah City" fill sizes="(max-width: 767px) 100vw, 50vw" style={{ objectPosition: churchPhotos.story.position }} />
         </div>
       </div>
     </section>
 
     <section className="church-section church-soft church-media">
       <div className="church-width church-split">
-        <div className="church-split-photo">
-          <Image src="/home/home-gallery-12.jpg" alt="Worship at Shanah City Church" fill sizes="(max-width: 767px) 100vw, 50vw" />
+        <div className="church-split-photo church-split-photo--natural" style={{ aspectRatio: `${churchPhotos.worship.width} / ${churchPhotos.worship.height}` }}>
+          <Image src={churchPhotos.worship.src} alt="Worship at Shanah City Church" fill sizes="(max-width: 767px) 100vw, 50vw" style={{ objectPosition: churchPhotos.worship.position }} />
         </div>
         <div>
           <h2>Sermons &amp; worship</h2>
