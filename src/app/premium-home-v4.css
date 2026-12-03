@@ -312,11 +312,30 @@ body.premium-home-v4-active .premium-home-v4 > .urgent-news-home-strip--embedded
 .ph4-tile__label {
   position: relative;
   z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   margin-top: 0.25rem;
   font-size: 0.8125rem;
   font-weight: 700;
   color: #fff;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+}
+
+.ph4-tile__unread {
+  display: inline-flex;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #fffdfb;
+  padding: 0 0.28rem;
+  color: #a94b30;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: none;
 }
 
 .ph4-give {

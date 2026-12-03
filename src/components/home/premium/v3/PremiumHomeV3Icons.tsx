@@ -25,18 +25,19 @@ export function PremiumHomeV3TileIcon({
           <path d="m10 10 6 4-6 4v-8Z" fill="currentColor" stroke="none" />
         </svg>
       );
-    case "devotions":
+    case "groups":
       return (
         <svg {...props}>
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
+          <circle cx="8" cy="9" r="2" />
+          <circle cx="16" cy="9" r="2" />
+          <path d="M4.2 17.5c.5-2.2 2-3.4 3.8-3.4s3.3 1.2 3.8 3.4" />
+          <path d="M13 14.4c.6-1.5 1.8-2.4 3.2-2.4 1.6 0 2.9 1.1 3.4 3" />
         </svg>
       );
-    case "events":
+    case "messages":
       return (
         <svg {...props}>
-          <rect x="3" y="4" width="18" height="18" rx="2" />
-          <path d="M16 2v4M8 2v4M3 10h18" />
+          <path d="M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9l-4 3v-3H5A1.5 1.5 0 0 1 3.5 15V8A1.5 1.5 0 0 1 5 6.5Z" />
         </svg>
       );
     case "connected":
