@@ -42,7 +42,7 @@ export function PremiumHomeV4Hero({
           priority
           sizes="(max-width: 512px) 100vw, 768px"
           quality={95}
-          className="ph4-hero__image"
+          className="ph4-hero__image object-[center_42%]"
         />
         <div className="ph4-hero__glow ph4-hero__glow--violet" aria-hidden />
         <div className="ph4-hero__glow ph4-hero__glow--gold" aria-hidden />

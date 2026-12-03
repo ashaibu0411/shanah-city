@@ -123,6 +123,27 @@ export function DevotionBrowseNudge() {
   );
 }
 
+export function AuthorizedCheckInHomeShortcut() {
+  const { user, permissions } = useAuth();
+  const staff = Boolean(
+    user &&
+      (permissions.canAccessKidsMinistry ||
+        permissions.canManageKidsMinistry ||
+        permissions.canAccessFrontLiners ||
+        permissions.canManageFrontLiners ||
+        permissions.canManageAdmin ||
+        user.role === "leader"),
+  );
+  const parent = Boolean(user?.family?.some((member) => member.relationship === "child"));
+  if (!staff && !parent) return null;
+
+  return (
+    <div className="premium-home-v3__balance-lower">
+      <CheckInHomeBanner />
+    </div>
+  );
+}
+
 export function CheckInHomeBanner() {
   return (
     <Link

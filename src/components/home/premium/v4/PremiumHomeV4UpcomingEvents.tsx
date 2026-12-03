@@ -4,6 +4,7 @@ import { eventArtworkUrl } from "@/lib/home-premium";
 import { isPortraitEventArtwork } from "@/lib/event-artwork-frame";
 import type { HomeUpcomingEventRow } from "@/lib/home-upcoming-events";
 import { formatHomeEventMeta } from "@/lib/home-upcoming-events";
+import { PremiumHomeV4Chevron } from "@/components/home/premium/v4/PremiumHomeV4Icons";
 
 type PremiumHomeV4UpcomingEventsProps = {
   rows: HomeUpcomingEventRow[];
@@ -25,35 +26,44 @@ export function PremiumHomeV4UpcomingEvents({ rows }: PremiumHomeV4UpcomingEvent
       </div>
       <ul className="home-event-list">
         {visible.map(({ event, occurrenceDate }) => {
-          const { meta } = formatHomeEventMeta(event, occurrenceDate);
+          const { day, meta } = formatHomeEventMeta(event, occurrenceDate);
           const artwork = event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl;
           const image = artwork ? eventArtworkUrl(event) : "";
           const portrait = isPortraitEventArtwork(artwork);
+          const month = day?.toLocaleDateString(undefined, { month: "short" }).toUpperCase() ?? "TBA";
+          const dayNum = day?.getDate() ?? "·";
+          const doors = !event.rsvpEnabled && event.rsvpInstructions?.trim()
+            ? event.rsvpInstructions.trim()
+            : "";
           return (
             <li key={`${event.id}-${occurrenceDate}`}>
               <Link href={`/calendar?event=${encodeURIComponent(event.id)}`} className="home-event-card">
-                <span className="home-event-card__title">{event.title}</span>
-                <span className="home-event-card__when">{meta}</span>
                 {image ? (
-                  <span
-                    className={`home-event-card__flyer${portrait ? " home-event-card__flyer--portrait" : ""}`}
-                  >
+                  <span className={`home-event-card__thumb${portrait ? " home-event-card__thumb--portrait" : ""}`}>
                     <ChurchFlyerImage
                       src={image}
                       alt=""
-                      sizes="(max-width: 768px) 100vw, 720px"
+                      sizes="96px"
                       className="object-contain"
                     />
                   </span>
-                ) : null}
-                <span className="home-event-card__foot">
-                  <span className="home-event-card__place">
-                    {event.location?.trim() ? <span>{event.location}</span> : null}
-                    {!event.rsvpEnabled && event.rsvpInstructions ? (
-                      <span>{event.rsvpInstructions}</span>
-                    ) : null}
+                ) : (
+                  <span className="home-event-card__date" aria-hidden>
+                    <span>{month}</span>
+                    <strong>{dayNum}</strong>
                   </span>
-                  <span className="home-event-card__action">Event Details</span>
+                )}
+                <span className="home-event-card__body">
+                  <span className="home-event-card__title">{event.title}</span>
+                  <span className="home-event-card__when">{meta}</span>
+                  {event.location?.trim() ? (
+                    <span className="home-event-card__place">{event.location}</span>
+                  ) : null}
+                  {doors ? <span className="home-event-card__note">{doors}</span> : null}
+                </span>
+                <span className="home-event-card__details">
+                  Details
+                  <PremiumHomeV4Chevron className="h-4 w-4" />
                 </span>
               </Link>
             </li>
