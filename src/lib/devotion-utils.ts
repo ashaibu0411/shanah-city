@@ -221,6 +221,26 @@ export function devotionHasAudio(devotion: Devotion) {
   return Boolean(devotion.audioUrl?.trim());
 }
 
+const DEVICE_TTS_AUDIO_NAMES = new Set([
+  "device narration",
+  "device tts",
+  "text-to-speech",
+  "text to speech",
+]);
+
+/** A stored, published devotion recording. Device text-to-speech is not an archive entry. */
+export function isArchivedDevotionRecording(
+  devotion: Pick<Devotion, "published" | "publishAt" | "audioUrl" | "audioName">,
+  now = new Date(),
+) {
+  if (!isDevotionPubliclyVisible(devotion as Devotion, now)) return false;
+  const url = devotion.audioUrl?.trim() ?? "";
+  if (!url || url.startsWith("blob:") || url.startsWith("data:")) return false;
+  const name = devotion.audioName?.trim().toLowerCase() ?? "";
+  if (DEVICE_TTS_AUDIO_NAMES.has(name)) return false;
+  return true;
+}
+
 export function devotionEditorBody(
   devotion: Pick<Devotion, "verse" | "reference" | "content" | "prayer">,
 ) {
