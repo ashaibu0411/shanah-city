@@ -1,5 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
+import { AboutFlipCard, AboutFlipGrid } from "@/components/about/AboutFlipCard";
+import { AboutScriptureCite, AboutScriptureProvider } from "@/components/about/AboutScriptureCite";
+import { splitBeliefReferences } from "@/lib/about-scripture";
 import { getGalleryPhotos } from "@/lib/gallery-server";
 import { getGalleryVisibility } from "@/lib/gallery-types";
 import { getPhotoDisplayUrl, isExternalPhotoUrl, isPrivatePhotoUrl } from "@/lib/gallery-utils";
@@ -136,39 +139,54 @@ export async function AboutPageView({ website = false }: { website?: boolean } =
         <p className="text-sm font-extrabold uppercase tracking-[0.15em] text-[var(--sc-warm-action)]">The culture we cultivate</p>
         <h2 className="mt-2 text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 sm:text-4xl">Our creed & core values</h2>
         <p className="mt-3 text-[15px] leading-7 text-[var(--sc-warm-muted)] sm:mt-4 sm:text-base sm:leading-8">These ten convictions shape how we worship, lead, serve, relate to one another, and represent Christ wherever we go. Tap any value to explore its meaning.</p>
-        <div className="mt-5 grid gap-3 sm:mt-7 md:grid-cols-2">
+        <AboutFlipGrid>
           {values.map((value, index) => (
-            <details key={value.name} className="group min-w-0 rounded-xl border border-[var(--sc-warm-border)] bg-[var(--sc-warm-surface)] p-4">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 marker:hidden">
-                <span className="text-sm font-bold text-[var(--sc-warm-action)]">{String(index + 1).padStart(2, "0")}</span>
-                <span className="flex-1 font-bold">{value.name}</span>
-                <span aria-hidden className="text-xl text-[var(--sc-warm-action)] transition-transform motion-reduce:transition-none group-open:rotate-45">+</span>
-              </summary>
-              <div className="border-t border-[var(--sc-warm-border)] pt-3">
-                <p className="font-semibold leading-7">{value.statement}</p>
-                <p className="mt-2 leading-7 text-[var(--sc-warm-muted)]">{value.detail}</p>
-              </div>
-            </details>
+            <li key={value.name} className="min-w-0">
+              <AboutFlipCard
+                tone="values"
+                number={String(index + 1).padStart(2, "0")}
+                title={value.name}
+                explanation={
+                  <>
+                    <p className="font-semibold">{value.statement}</p>
+                    <p className="mt-2">{value.detail}</p>
+                  </>
+                }
+              />
+            </li>
           ))}
-        </div>
+        </AboutFlipGrid>
       </section>
 
       <section id="beliefs" className={sectionClass}>
         <p className="text-sm font-extrabold uppercase tracking-[0.15em] text-[var(--sc-warm-action)]">Rooted in the Word</p>
         <h2 className="mt-2 text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 sm:text-4xl">Our foundational beliefs</h2>
         <p className="mt-3 text-[15px] leading-7 text-[var(--sc-warm-muted)] sm:mt-4 sm:text-base sm:leading-8">We are a Bible-believing, Christ-centered, Spirit-empowered church. These eight foundations summarize central truths we teach and practice. Open any topic to explore the explanation and Scripture references.</p>
-        <div className="mt-5 space-y-2.5 sm:mt-7 sm:space-y-3">
-          {beliefs.map((belief, index) => (
-            <details key={belief.title} className="group min-w-0 rounded-xl border border-[var(--sc-warm-border)] bg-[var(--sc-warm-surface)] p-4 sm:rounded-2xl open:border-[var(--sc-warm-border)] open:bg-[var(--sc-warm-surface)] sm:p-6">
-              <summary className="flex min-h-11 cursor-pointer list-none items-start justify-between gap-2 text-[15px] sm:items-center sm:gap-4 sm:text-base font-extrabold leading-snug text-[var(--sc-warm-ink)] marker:hidden">
-                <span className="min-w-0 flex-1"><span className="mr-2 text-xs text-[var(--sc-warm-action)] sm:mr-3 sm:text-sm">{String(index + 1).padStart(2, "0")}</span>{belief.title}</span>
-                <span aria-hidden className="shrink-0 text-xl font-normal text-[var(--sc-warm-action)] group-open:rotate-45">+</span>
-              </summary>
-              <p className="mt-3 text-[15px] leading-7 text-[var(--sc-warm-muted)] sm:mt-4 sm:text-base sm:leading-8">{belief.description}</p>
-              <p className="mt-3 text-sm font-semibold leading-6 text-[var(--sc-warm-action)]">Explore in Scripture: {belief.reference}</p>
-            </details>
-          ))}
-        </div>
+        <AboutScriptureProvider>
+          <AboutFlipGrid>
+            {beliefs.map((belief, index) => (
+              <li key={belief.title} className="min-w-0">
+                <AboutFlipCard
+                  tone="beliefs"
+                  number={String(index + 1).padStart(2, "0")}
+                  title={belief.title}
+                  explanation={<p>{belief.description}</p>}
+                  footer={
+                    <p>
+                      Explore in Scripture:{" "}
+                      {splitBeliefReferences(belief.reference).map((reference, refIndex) => (
+                        <span key={reference}>
+                          {refIndex > 0 ? "; " : null}
+                          <AboutScriptureCite reference={reference} />
+                        </span>
+                      ))}
+                    </p>
+                  }
+                />
+              </li>
+            ))}
+          </AboutFlipGrid>
+        </AboutScriptureProvider>
       </section>
 
       <section id="leadership" className={sectionClass}>
