@@ -15,12 +15,12 @@ export const metadata = {
 export default function FastingPrayerGuidePage() {
   const current = fastingGuideDay();
   return (
-    <main className="mx-auto max-w-4xl px-4 pb-20 pt-8 text-night-900 dark:text-sand-100">
-      <div className="rounded-[2rem] bg-[#122c54] px-6 py-10 text-white shadow-xl sm:px-10">
+    <main className="mx-auto max-w-4xl px-0 pb-8 pt-3 sm:px-4 sm:pt-6 text-night-900 dark:text-sand-100">
+      <div className="rounded-2xl bg-[#122c54] px-4 py-6 text-white sm:px-8 sm:py-8">
         <p className="text-xs font-bold uppercase tracking-[.2em] text-amber-200">
           Shanah City · 14 days of fasting & prayers
         </p>
-        <h1 className="mt-4 font-display text-4xl font-semibold leading-tight sm:text-5xl">
+        <h1 className="mt-2 font-display text-3xl font-semibold leading-tight sm:text-5xl">
           Our Year of Expansion
         </h1>
         <p className="mt-4 text-lg text-slate-100">We Are Believing God to Carry Our Evidence!</p>
@@ -30,13 +30,13 @@ export default function FastingPrayerGuidePage() {
         </div>
       </div>
       <section className="mt-6 grid gap-3 sm:grid-cols-2" aria-label="Fasting and prayer schedule">
-        <div className="rounded-2xl border border-night-900/10 bg-white p-5 dark:border-white/10 dark:bg-white/5">
+        <div className="rounded-xl border border-night-900/10 bg-white p-3 sm:p-4 dark:border-white/10 dark:bg-white/5">
           <h2 className="font-semibold">Fasting</h2>
           <p className="mt-2 text-lg">6:00 PM – 6:00 AM MST</p>
         </div>
         <div
           id="prayer-times"
-          className="rounded-2xl border border-night-900/10 bg-white p-5 dark:border-white/10 dark:bg-white/5"
+          className="rounded-xl border border-night-900/10 bg-white p-3 sm:p-4 dark:border-white/10 dark:bg-white/5"
         >
           <h2 className="font-semibold">Daily prayer times (MST)</h2>
           <ul className="mt-2 list-none space-y-1 text-lg">
@@ -46,7 +46,7 @@ export default function FastingPrayerGuidePage() {
           </ul>
         </div>
       </section>
-      <section className="mt-8 rounded-2xl border border-night-900/10 bg-white p-6 dark:border-white/10 dark:bg-white/5">
+      <section className="mt-5 border-t border-night-900/10 pt-4 dark:border-white/10">
         <h2 className="text-xl font-semibold">Our declaration</h2>
         <p className="mt-3 text-lg leading-relaxed">
           God will carry our evidence! What He has promised, He will perform. What He has spoken, He
