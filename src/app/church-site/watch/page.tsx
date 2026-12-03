@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ChurchPageIntro } from "@/components/church-site/ChurchSiteFrame";
+import { churchPhotos } from "@/lib/church-section-artwork";
 import { liveStream, site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 export default function WatchChurchPage() {
   return <main>
     <ChurchPageIntro eyebrow="Shanah City online" title="Watch live"
-      description="Worship with Shanah City from wherever you are." image="/home/home-gallery-39.jpg" />
+      description="Worship with Shanah City from wherever you are." image={churchPhotos.worship.src} imagePosition={churchPhotos.worship.position} />
     <section className="church-section church-soft">
       <div className="church-width">
         <h2>Join us online</h2>

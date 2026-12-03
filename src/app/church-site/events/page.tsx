@@ -3,6 +3,7 @@ import { ChurchPageIntro, ChurchSectionHeading } from "@/components/church-site/
 import { getEvents } from "@/lib/event-server";
 import { pickUpcomingHomeEventRows, formatHomeEventMeta } from "@/lib/home-upcoming-events";
 import { isPortraitEventArtwork } from "@/lib/event-artwork-frame";
+import { churchPhotos } from "@/lib/church-section-artwork";
 import { site } from "@/lib/site";
 import { WeeklyAnnouncements } from "@/components/calendar/WeeklyAnnouncements";
 
@@ -21,7 +22,8 @@ export default async function EventsWebsite() {
         eyebrow="Gather with us"
         title="Life happens together."
         description="Worship, grow and build lasting connections through upcoming church gatherings and special events."
-        image="/home/home-gallery-26.jpg"
+        image={churchPhotos.congregation.src}
+        imagePosition={churchPhotos.congregation.position}
       />
       <section className="mx-auto max-w-[1210px] px-6 pt-16">
         <WeeklyAnnouncements website />
@@ -60,7 +62,7 @@ export default async function EventsWebsite() {
                     ) : (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={artwork || "/home/home-gallery-15.jpg"}
+                        src={artwork || churchPhotos.connect.src}
                         alt=""
                         width={1024}
                         height={576}
