@@ -136,7 +136,15 @@ export async function AboutPageView({ website = false }: { website?: boolean } =
             <p>During a worship service, the ministry received a defining prophetic word: <strong>“Out of you shall come a city.”</strong> That word enlarged the vision beyond a gathering or a building. It spoke of people being raised, families being strengthened, disciples being equipped, and a spiritual community whose influence would extend beyond its walls. In response, the ministry became known as <strong>Shanah City</strong>.</p>
             <p>What began as an act of faith continues as a commitment to introduce people to Jesus Christ, help believers mature in Him, cultivate authentic fellowship, and serve our neighbors with compassion. Shanah City is a diverse, family-oriented, non-denominational charismatic church rooted in the Word of God and dependent on the Holy Spirit.</p>
           </div>
-          <div className="relative aspect-[16/10] overflow-hidden rounded-2xl">{story ? <img src={getPhotoDisplayUrl(story)} alt={story.title} loading="lazy" className="h-full w-full object-cover object-center" /> : <Image src="/home/home-gallery-09.jpg" alt="Shanah City gallery" fill sizes="(max-width: 768px) 100vw, 896px" className="object-cover object-center" />}</div>
+          {story ? (
+            <div className="relative aspect-[16/10] overflow-hidden rounded-2xl">
+              <img src={getPhotoDisplayUrl(story)} alt={story.title} loading="lazy" className="h-full w-full object-cover object-center" />
+            </div>
+          ) : (
+            <div className="relative mx-auto aspect-[4/5] w-full max-w-xl overflow-hidden rounded-2xl">
+              <Image src="/home/about-worship-collage.jpg" alt="Worship at Shanah City" fill sizes="(max-width: 768px) 100vw, 576px" className="object-cover object-center" />
+            </div>
+          )}
         </div>
       </section>
 
