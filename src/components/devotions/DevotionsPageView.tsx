@@ -60,7 +60,7 @@ export function DevotionsPageView({ devotions }: DevotionsPageViewProps) {
         title="Devotions"
         description="Browse past devotions by title. Tap any message to read or listen in full."
       />
-      <div className="mb-4"><DevotionRecordingArchive devotions={devotions} /></div>
+      <DevotionRecordingArchive devotions={devotions} className="mb-4" />
       {devotions.length === 0 ? (
         <p className="rounded-2xl bg-white p-5 text-sm text-night-600 ring-1 ring-night-900/5">
           No published devotion yet. Check back soon.
