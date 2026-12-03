@@ -22,15 +22,15 @@ export default async function FastingPrayerDay({ params }: { params: Promise<{ d
   );
 
   return (
-    <main className="mx-auto max-w-2xl px-4 pb-20 pt-8 text-night-900 dark:text-sand-100">
+    <main className="mx-auto max-w-2xl px-0 pb-8 pt-3 sm:px-4 sm:pt-6 text-night-900 dark:text-sand-100">
       <Link href="/fasting-prayer-2027" className="text-sm font-semibold underline">
         ← All 14 days
       </Link>
-      <header className="mt-5 rounded-[2rem] bg-[#122c54] px-6 py-9 text-white shadow-xl">
+      <header className="mt-3 rounded-2xl bg-[#122c54] px-4 py-5 text-white sm:px-6 sm:py-7">
         <p className="text-xs font-bold uppercase tracking-[.2em] text-amber-200">
           Shanah City · Day {day} of 14
         </p>
-        <h1 className="mt-4 font-display text-3xl font-semibold leading-tight sm:text-4xl">{title}</h1>
+        <h1 className="mt-2 font-display text-2xl font-semibold leading-tight sm:text-4xl">{title}</h1>
         <p className="mt-3 text-sm text-slate-200">{date}</p>
         <div id="prayer-line" className="mt-5 scroll-mt-24">
           <FastingShiftYourMorningZoomButton />
@@ -38,7 +38,7 @@ export default async function FastingPrayerDay({ params }: { params: Promise<{ d
       </header>
       <section
         id="prayer-times"
-        className="mt-5 rounded-2xl border border-night-900/10 bg-white p-5 dark:border-white/10 dark:bg-white/5"
+        className="mt-3 rounded-xl border border-night-900/10 bg-white p-3 sm:p-4 dark:border-white/10 dark:bg-white/5"
       >
         <h2 className="text-lg font-semibold">Today&apos;s prayer times (MST)</h2>
         <ul className="mt-2 space-y-1 text-base">
@@ -47,14 +47,14 @@ export default async function FastingPrayerDay({ params }: { params: Promise<{ d
           ))}
         </ul>
       </section>
-      <section className="mt-6 rounded-2xl border border-night-900/10 bg-white p-6 dark:border-white/10 dark:bg-white/5">
+      <section className="mt-5 border-t border-night-900/10 pt-4 dark:border-white/10">
         <h2 className="text-lg font-semibold">Key scripture</h2>
         <p className="mt-3 text-xl leading-relaxed">{scripture}</p>
-        <p className="mt-5 text-base leading-7">{content.introduction}</p>
+        <p className="mt-3 text-base leading-relaxed">{content.introduction}</p>
       </section>
-      <section className="mt-5 rounded-2xl border border-night-900/10 bg-white p-6 dark:border-white/10 dark:bg-white/5">
+      <section className="mt-5 border-t border-night-900/10 pt-4 dark:border-white/10">
         <h2 className="text-xl font-semibold">Scriptures</h2>
-        <ol className="mt-4 list-decimal space-y-3 pl-6 text-base leading-7">
+        <ol className="mt-3 list-decimal space-y-3 pl-5 text-base leading-relaxed">
           {content.scriptures.map((item, i) => (
             <li key={i} className="pl-1">
               {item}
@@ -62,9 +62,9 @@ export default async function FastingPrayerDay({ params }: { params: Promise<{ d
           ))}
         </ol>
       </section>
-      <section className="mt-5 rounded-2xl border border-night-900/10 bg-white p-6 dark:border-white/10 dark:bg-white/5">
+      <section className="mt-5 border-t border-night-900/10 pt-4 dark:border-white/10">
         <h2 className="text-xl font-semibold">Prophetic Prayers</h2>
-        <ol className="mt-4 list-decimal space-y-4 pl-6 text-base leading-7">
+        <ol className="mt-3 list-decimal space-y-3 pl-5 text-base leading-relaxed">
           {content.prayers.map((item, i) => (
             <li key={i} className="pl-1">
               {item}
