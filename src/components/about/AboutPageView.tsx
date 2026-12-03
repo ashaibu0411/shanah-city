@@ -94,7 +94,6 @@ export async function AboutPageView({ website = false }: { website?: boolean } =
             <p>This conviction is anchored in <strong>2 Corinthians 3:18</strong>, which declares that we are being transformed into the image of Christ <em>“from glory to glory.”</em></p>
             <p className="font-semibold text-[var(--sc-warm-ink)]">At Shanah City, we do not merely count the years; we believe every season with God should count toward our transformation.</p>
           </div>
-          <p className="mt-6 border-t border-[var(--sc-warm-border)] pt-5 text-base font-extrabold leading-7 text-[var(--sc-warm-ink)]">Our vision: “Changing Lives to Higher Levels in God.”</p>
         </div>
       </section>
 
