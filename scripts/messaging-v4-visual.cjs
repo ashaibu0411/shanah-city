@@ -32,8 +32,26 @@ const direct = [
     reply: {messageId:'qa-message-2',senderName:names[0],excerpt:'Here’s the plan for Saturday.', kind:'text'}, readAt:date(25),
   }),
   message(4, '', false, {attachmentUrl, attachmentType:'image', attachmentName:'welcome-schedule.png'}),
-  message(5, 'I’ll bring the extra copies on Saturday.', false),
+  message(5, '', false, {attachmentUrl:'/api/chat/attachment?id=qa-voice', attachmentType:'audio/wav', attachmentName:'voice-message.wav'}),
+  message(6, 'I’ll bring the extra copies on Saturday.', false),
 ];
+function tinyWav() {
+  const wav = Buffer.alloc(44);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36, 4);
+  wav.write('WAVE', 8);
+  wav.write('fmt ', 12);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(8000, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(0, 40);
+  return wav;
+}
 const groupMessages = [
   message(0, 'Thanks for volunteering this Sunday! We’ll meet in the lobby at 9:30.', false),
   message(1, 'I’ll bring the printed welcome cards.', true, {seenCount:2}),
@@ -44,6 +62,7 @@ async function fixture(page, dark) {
   const unread = {dm0: 2, dm3: 1, group: 2};
   const messagesByThread = new Map();
   let counter = 20;
+  let attachmentAttempts = 0;
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     const json = (json, status = 200) => route.fulfill({json, status});
@@ -71,7 +90,16 @@ async function fixture(page, dark) {
       case '/api/groups': return json({group});
       case '/api/groups/thumbnail': return route.fulfill({body:groupIcon, contentType:'image/svg+xml'});
       case '/api/groups/chat': unread.group = 0; return json({messages:groupMessages,typingUsers:[]});
-      case '/api/chat/attachment': return route.fulfill({body:photo, contentType:'image/svg+xml'});
+      case '/api/chat/attachment':
+        if (route.request().method() === 'POST') {
+          attachmentAttempts += 1;
+          if (attachmentAttempts === 1) return json({ error: 'temporary' }, 503);
+          const body = route.request().postDataBuffer()?.toString('latin1') ?? '';
+          const attachmentName = body.match(/filename="([^"]+)"/)?.[1] || 'welcome-schedule.png';
+          return json({ attachmentUrl: 'chat:qa-image', attachmentType: 'image/png', attachmentName }, 201);
+        }
+        if (url.searchParams.get('id') === 'qa-voice') return route.fulfill({ body: tinyWav(), contentType: 'audio/wav' });
+        return route.fulfill({body:photo, contentType:'image/svg+xml'});
       case '/api/notifications': {
         const directItems = Object.entries(unread).filter(([id,n])=>id!=='group'&&n>0).map(([id,count])=>({type:'direct_message', href:'/messages?thread='+id, count}));
         return json({total:directItems.reduce((n,item)=>n+item.count,unread.group), directMessages:directItems.reduce((n,item)=>n+item.count,0), groupChat:unread.group,
@@ -98,6 +126,13 @@ async function fixture(page, dark) {
       await page.goto(origin + '/messages');
       await page.getByRole('button',{name:/Maya Bennett/}).waitFor();
       await shot('directory');
+      if (!before && width === 1440) {
+        const directorySearch = page.getByRole('searchbox', { name: 'Search chats or people' });
+        await directorySearch.fill('Jordan');
+        await page.getByRole('button', { name: /Jordan Ellis/ }).waitFor();
+        await shot('directory-search');
+        await directorySearch.fill('');
+      }
       await page.getByRole('button',{name:/Maya Bennett/}).click();
       await page.getByText('I can prep the sign-in sheet before we start.',{exact:true}).waitFor();
       await page.getByRole('button',{name:'Open picture'}).getByRole('img').evaluate(image => image.decode());
@@ -122,6 +157,18 @@ async function fixture(page, dark) {
           await shot('voice-recording');
           await page.getByRole('button',{name:'Stop recording'}).click();
           await page.getByRole('button',{name:'Discard recording'}).click();
+          const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j5eUAAAAASUVORK5CYII=', 'base64');
+          const photoInput = page.locator('input[type=file]').first();
+          await photoInput.setInputFiles({ name: 'welcome-schedule.png', mimeType: 'image/png', buffer: png });
+          await page.getByText('welcome-schedule.png', { exact: true }).waitFor();
+          await shot('composer-attachment');
+          if (width === 390) {
+            await page.locator('input[capture=environment]').setInputFiles({ name: 'camera-check.png', mimeType: 'image/png', buffer: png });
+            await page.getByText('camera-check.png', { exact: true }).waitFor();
+            await shot('camera-attachment');
+            await photoInput.setInputFiles({ name: 'welcome-schedule.png', mimeType: 'image/png', buffer: png });
+            await page.getByText('welcome-schedule.png', { exact: true }).waitFor();
+          }
           await page.getByRole('button',{name:'Conversation options'}).click();
           await page.getByRole('button',{name:'Search conversation'}).click();
           await page.getByRole('searchbox',{name:'Search this conversation'}).fill('copies');
@@ -149,6 +196,7 @@ async function fixture(page, dark) {
           await page.getByRole('button',{name:'Send',exact:true}).click();
           await page.getByText('Could not send sample.',{exact:true}).waitFor();
           assert.equal(await field.inputValue(), 'Reject sample');
+          await page.getByText('welcome-schedule.png', { exact: true }).waitFor();
           await field.fill('Synthetic retry succeeded');
           await page.getByRole('button',{name:'Send',exact:true}).click();
           await page.locator('[id^="chat-msg-"]').getByText('Synthetic retry succeeded', {exact:true}).waitFor();
@@ -170,6 +218,17 @@ async function fixture(page, dark) {
       await page.goto(origin + '/messages?thread=dm0');
       await page.getByText('I can prep the sign-in sheet before we start.',{exact:true}).waitFor();
       await page.screenshot({path:path.join(out,'1440-dark.png')});
+      await page.close();
+      const mobile = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+      await fixture(mobile, true);
+      await mobile.goto(origin + '/messages');
+      await mobile.getByRole('button',{name:/Maya Bennett/}).waitFor();
+      await mobile.screenshot({path:path.join(out,'390-dark-directory.png')});
+      await mobile.goto(origin + '/messages?thread=dm0');
+      await mobile.getByText('Private message', { exact: true }).waitFor();
+      await mobile.locator('.messages-hub-voice-attachment audio').waitFor();
+      await mobile.screenshot({path:path.join(out,'390-dark-direct.png')});
+      await mobile.close();
     }
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
