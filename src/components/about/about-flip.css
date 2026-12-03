@@ -1,0 +1,48 @@
+.about-flip-scene {
+  perspective: 1000px;
+}
+
+.about-flip-inner {
+  position: relative;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 480ms ease;
+}
+
+.about-flip.is-flipped .about-flip-inner {
+  transform: rotateY(180deg);
+}
+
+.about-flip-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  border-radius: inherit;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.about-flip-front {
+  transform: rotateY(0deg);
+}
+
+.about-flip-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about-flip-inner,
+  .about-flip.is-flipped .about-flip-inner,
+  .about-flip-front,
+  .about-flip-back {
+    transform: none;
+    transition: none;
+  }
+
+  .about-flip:not(.is-flipped) .about-flip-back,
+  .about-flip.is-flipped .about-flip-front {
+    visibility: hidden;
+  }
+}
