@@ -1,6 +1,5 @@
 import { site } from "@/lib/site";
 import {
-  premiumV4DevotionsBibleImage,
   premiumV4HeroMountainImage,
   premiumV4HomeGreeting,
   premiumV4ServiceChip,
@@ -28,7 +27,7 @@ export {
   premiumV4ServiceChip as premiumV3ServiceChip,
 };
 
-export type PremiumHomeV3TileId = "live" | "devotions" | "events" | "connected";
+export type PremiumHomeV3TileId = "live" | "groups" | "messages" | "connected";
 
 export type PremiumHomeV3Tile = {
   id: PremiumHomeV3TileId;
@@ -48,18 +47,18 @@ export const premiumHomeV3QuickTiles: PremiumHomeV3Tile[] = [
     imageClass: "object-[center_28%]",
   },
   {
-    id: "devotions",
-    label: "Daily Devotions",
-    href: "/devotions",
-    image: premiumV4DevotionsBibleImage,
-    imageClass: "object-center",
+    id: "groups",
+    label: "Groups",
+    href: "/groups",
+    image: "/home/home-gallery-08.jpg",
+    imageClass: "object-[center_28%]",
   },
   {
-    id: "events",
-    label: "Events",
-    href: "/calendar",
-    image: "/home/home-gallery-21.jpg",
-    imageClass: "object-center",
+    id: "messages",
+    label: "Messages",
+    href: "/messages",
+    image: "/home/home-gallery-01.jpg",
+    imageClass: "object-[center_35%]",
   },
   {
     id: "connected",
