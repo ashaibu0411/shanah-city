@@ -1,6 +1,7 @@
 "use client";
 
 import { AppHomePromos } from "@/components/home/AppHomePromos";
+import { HomeQuickAccess } from "@/components/home/HomeQuickAccess";
 import { MiracleWallHomeSection } from "@/components/home/MiracleWallHomeSection";
 import { PrayerHomeBanner } from "@/components/meetings/PrayerHomeBanner";
 import { AboutShanahHomeLink } from "@/components/home/premium/AboutShanahHomeLink";
@@ -52,6 +53,7 @@ export function PremiumHomeMobile({
           homeV3
         />
         <PremiumHomeV4Hero firstName={firstName} campusLabel={campus.city} editorial heroV3 />
+        <HomeQuickAccess />
         <AppHomePromos>
           <PrayerHomeBanner variant="mobile" />
           <Link href="/fasting-prayer-2027" className="home-fasting-banner">
@@ -80,11 +82,6 @@ export function PremiumHomeMobile({
 
         <div className="premium-home-v3__balance-lower mb-4 space-y-3 rounded-2xl border border-[#dfd0b6] bg-[#f8f3e9] p-3 shadow-[0_8px_18px_rgba(31,42,54,0.08)] dark:border-slate-600 dark:bg-[#14243c]">
           <CheckInHomeBanner />
-
-          <Link href="/guest" className="premium-guest-cta !min-h-[64px] !rounded-2xl !border !border-[#d7c3a4] !bg-white !px-4 !py-3 !text-[#17365a] shadow-sm dark:!border-slate-600 dark:!bg-[#203552] dark:!text-white">
-            <span className="font-semibold">First time here?</span>
-            <span className="premium-guest-cta__pill !bg-[#123d72] !px-5 !py-2 !text-white">Connect</span>
-          </Link>
         </div>
       </div>
     </>
