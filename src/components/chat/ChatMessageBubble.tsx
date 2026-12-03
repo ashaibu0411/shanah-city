@@ -728,9 +728,7 @@ export function ChatMessageBubble({
                   className="whitespace-pre-wrap break-words"
                   linkClassName={
                     hub
-                      ? mine
-                        ? "font-semibold text-white underline decoration-white/45 underline-offset-2"
-                        : "font-semibold text-[#0095f6] underline decoration-[#0095f6]/35 underline-offset-2"
+                      ? "font-semibold underline decoration-currentColor/40 underline-offset-2"
                       : mine && compact
                       ? "font-semibold text-[#027eb5] underline decoration-[#027eb5]/35 underline-offset-2 dark:text-[#53bdeb] dark:decoration-[#53bdeb]/40"
                       : compact
@@ -764,9 +762,7 @@ export function ChatMessageBubble({
           <div
             className={`mt-1 flex flex-wrap items-center gap-1.5 ${
               hub
-                ? `messaging-bubble-meta justify-end text-[11px] leading-none ${
-                    mine ? "text-white/75" : "text-night-500 dark:text-sand-400"
-                  }`
+                ? "messaging-bubble-meta justify-end text-[11px] leading-none"
                 : compact
                   ? `${chatPremium.bubbleMeta} ${mine ? "justify-end" : ""}`
                   : "text-[10px] opacity-60"

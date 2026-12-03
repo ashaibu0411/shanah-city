@@ -1476,7 +1476,7 @@ export function MessagesHub() {
                   return (
                     <div key={message.id}>
                       {showDate ? (
-                        <div className="my-4 flex justify-center px-4">
+                        <div className="my-2 flex justify-center px-4">
                           <span className="messages-hub-date-stamp">
                             {chatDateSeparatorLabel(message.createdAt)}
                           </span>

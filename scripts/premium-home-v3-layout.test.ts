@@ -22,17 +22,23 @@ assert.ok(bodyStart >= 0, "premium home v3 shell missing");
 const body = mobile.slice(bodyStart);
 const storiesIdx = body.indexOf("PremiumStoriesSection");
 const heroIdx = body.indexOf("PremiumHomeV4Hero");
+const quickIdx = body.indexOf("HomeQuickAccess");
+const promosIdx = body.indexOf("AppHomePromos");
 const tilesIdx = body.indexOf("PremiumHomeV3QuickTiles");
 const giveIdx = body.indexOf("PremiumHomeV4GiveBar");
+const eventsIdx = body.indexOf("PremiumHomeV4UpcomingEvents");
 const sermonIdx = body.indexOf("PremiumHomeV4LatestSermon");
-const checkInIdx = body.indexOf("CheckInHomeBanner");
+const checkInIdx = body.indexOf("AuthorizedCheckInHomeShortcut");
 assert.ok(
   storiesIdx < heroIdx &&
-    heroIdx < tilesIdx &&
+    heroIdx < quickIdx &&
+    quickIdx < promosIdx &&
+    promosIdx < tilesIdx &&
     tilesIdx < giveIdx &&
-    giveIdx < sermonIdx &&
+    giveIdx < eventsIdx &&
+    eventsIdx < sermonIdx &&
     sermonIdx < checkInIdx,
-  "V3 sections must follow stories → hero → tiles → give → events → sermon → check-in",
+  "V3 sections must follow stories → hero → quick access → promos → tiles → give → events → sermon → check-in",
 );
 
 const v3css = readFileSync(path.join(process.cwd(), "src/app/premium-home-v3.css"), "utf8");

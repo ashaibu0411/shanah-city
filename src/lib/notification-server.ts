@@ -16,6 +16,19 @@ import { useDatabase } from "@/lib/use-database";
 const messageStore = () => (useDatabase() ? messageDb : messageJson);
 const groupChatStore = () => (useDatabase() ? groupChatDb : groupChatJson);
 
+export function messagingUnreadFromItems(
+  allItems: Pick<AppNotificationItem, "type" | "href" | "count" | "groupId">[],
+) {
+  const chatUnread = allItems
+    .filter(({ type }) => type === "direct_message" || type === "group_chat")
+    .map(({ type, href, count, groupId }) => ({ type, href, count, groupId }));
+  return {
+    chatUnread,
+    directMessagesUnread: chatUnread.reduce((sum, item) => sum + (item.type === "direct_message" ? item.count ?? 0 : 0), 0),
+    groupChatUnread: chatUnread.reduce((sum, item) => sum + (item.type === "group_chat" ? item.count ?? 0 : 0), 0),
+  };
+}
+
 function countByType(items: AppNotificationItem[], type: AppNotificationItemType) {
   return items
     .filter((item) => item.type === type)
@@ -29,6 +42,8 @@ export async function getRawAppNotificationItems(userId: string): Promise<AppNot
     groupChatStore().getUnreadGroupChatSummary(userId, groups),
     getFeedNotificationItems(userId),
     getMinistryReportNotificationItems(userId),
+    // Push inbox rows live only in Prisma. Local and isolated JSON mode has no
+    // equivalent table, so skip that query instead of failing the whole summary.
     useDatabase() ? getPushInboxItems(userId) : [],
   ]);
 
@@ -48,11 +63,7 @@ export async function getAppNotifications(userId: string): Promise<AppNotificati
     );
   });
 
-  const chatUnread = allItems
-    .filter(({ type }) => type === "direct_message" || type === "group_chat")
-    .map(({ type, href, count, groupId }) => ({ type, href, count, groupId }));
-  const directMessagesUnread = chatUnread.reduce((sum, item) => sum + (item.type === "direct_message" ? item.count : 0), 0);
-  const groupChatUnread = chatUnread.reduce((sum, item) => sum + (item.type === "group_chat" ? item.count : 0), 0);
+  const { chatUnread, directMessagesUnread, groupChatUnread } = messagingUnreadFromItems(allItems);
 
   const community = countByType(items, "community");
   const devotions = countByType(items, "devotion");
