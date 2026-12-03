@@ -361,3 +361,20 @@ body[data-messages-immersive="true"] .messages-hub-root[data-immersive][data-key
   background: var(--messaging-selected);
   color: var(--messaging-green);
 }
+
+/* Keep inherited dark-mode utility styles within the messaging palette. */
+html.dark .messages-hub-root {
+  --color-surface: var(--messaging-surface);
+  --color-bg-soft: var(--messaging-hover);
+  --color-ink: var(--messaging-ink);
+  --color-ink-soft: var(--messaging-muted);
+  --color-ink-muted: var(--messaging-muted);
+  --color-border: var(--messaging-line);
+}
+html.dark .messages-hub-root .messaging-v2-row { background: transparent; }
+html.dark .messages-hub-root .messaging-v2-row:hover { background: var(--messaging-hover); }
+html.dark .messages-hub-root .messaging-v2-row-active,
+html.dark .messages-hub-root .messaging-v2-row-active:hover,
+html.dark .messages-hub-root .messages-hub-avatar { background: var(--messaging-selected); color: var(--messaging-green); }
+html.dark .messages-hub-root .messaging-v2-message-scroll { background: var(--messaging-paper); }
+html.dark .messages-hub-root :is(.messaging-v2-composer-field, .messaging-v2-composer-field textarea) { background: transparent; }

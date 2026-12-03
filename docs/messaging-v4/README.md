@@ -18,7 +18,7 @@ The screenshots use synthetic conversations served through intercepted API respo
 | 430 × 932 | [Directory](screenshots/430-directory.png) | [Direct](screenshots/430-direct.png) | [Group](screenshots/430-group.png) |
 
 - [Multiline and quoted reply](screenshots/1440-direct.png), [reply composer](screenshots/390-reply.png), [attachment viewer](screenshots/390-attachment.png), and [message actions](screenshots/390-actions.png)
-- [Voice recording](screenshots/390-voice-recording.png), [simulated keyboard viewport](screenshots/390-keyboard-viewport-simulation.png), and [dark theme](screenshots/1440-dark.png)
+- [Voice recording](screenshots/390-voice-recording.png), [simulated keyboard viewport](screenshots/390-keyboard-viewport-simulation.png), [desktop dark theme](screenshots/1440-dark.png), and [mobile dark theme](screenshots/390-dark.png)
 - [Original desktop directory](screenshots/before-1440-directory.png), [original mobile directory](screenshots/before-390-directory.png), and [original mobile chat](screenshots/before-390-direct.png)
 
 ## Audit
