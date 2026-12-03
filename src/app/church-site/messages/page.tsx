@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { ChurchPageIntro, ChurchSectionHeading } from "@/components/church-site/ChurchSiteFrame";
 import { SermonArtwork } from "@/components/church-site/SermonArtwork";
 import { getChannelSermons, type SermonVideo } from "@/lib/youtube-sermons-server";
+import { churchPhotos } from "@/lib/church-section-artwork";
 import { site } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +45,7 @@ async function RecentSermons() {
 export default function MessagesWebsite() {
   return <main className="church-interior">
     <ChurchPageIntro eyebrow="Shanah City media" title="Messages & sermons"
-      description="Watch recent messages and worship services from Shanah City Church." image="/home/home-gallery-12.jpg" />
+      description="Watch recent messages and worship services from Shanah City Church." image={churchPhotos.sermons.src} imagePosition={churchPhotos.sermons.position} />
     <section className="church-section">
       <div className="church-width">
         <ChurchSectionHeading eyebrow="Shanah City on demand" title="Recent sermons" />
