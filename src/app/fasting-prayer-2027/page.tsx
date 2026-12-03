@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AboutScriptureCite, AboutScriptureProvider } from "@/components/about/AboutScriptureCite";
 import { FastingShiftYourMorningZoomButton } from "@/components/fasting/FastingShiftYourMorningZoomButton";
 import {
   FASTING_GUIDE_DAYS,
@@ -15,6 +16,7 @@ export const metadata = {
 export default function FastingPrayerGuidePage() {
   const current = fastingGuideDay();
   return (
+    <AboutScriptureProvider>
     <main className="mx-auto max-w-4xl px-0 pb-8 pt-3 sm:px-4 sm:pt-6 text-night-900 dark:text-sand-100">
       <div className="rounded-2xl bg-[#122c54] px-4 py-6 text-white sm:px-8 sm:py-8">
         <p className="text-xs font-bold uppercase tracking-[.2em] text-amber-200">
@@ -53,7 +55,7 @@ export default function FastingPrayerGuidePage() {
           will establish. What He has started, He will complete!
         </p>
         <p className="mt-3 text-sm text-night-600 dark:text-sand-300">
-          Scriptural foundation: Isaiah 54:2–3 · Genesis 26:12–14 · Psalm 126:1–3 · Hebrews 11:1–2
+          Scriptural foundation: {["Isaiah 54:2–3", "Genesis 26:12–14", "Psalm 126:1–3", "Hebrews 11:1–2"].map((reference, i) => <span key={reference}>{i > 0 ? " · " : ""}<AboutScriptureCite reference={reference} /></span>)}
         </p>
       </section>
       <section className="mt-10">
@@ -87,7 +89,7 @@ export default function FastingPrayerGuidePage() {
                   {title} →
                 </Link>
               </h3>
-              <p className="mt-2 text-sm text-night-600 dark:text-sand-300">{scripture}</p>
+              <p className="mt-2 text-sm text-night-600 dark:text-sand-300"><AboutScriptureCite reference={scripture} /></p>
             </li>
           ))}
         </ol>
@@ -101,5 +103,6 @@ export default function FastingPrayerGuidePage() {
         Explore Shanah City devotions
       </Link>
     </main>
+    </AboutScriptureProvider>
   );
 }
