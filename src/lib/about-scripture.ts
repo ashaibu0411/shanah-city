@@ -18,8 +18,16 @@ export function splitBeliefReferences(reference: string) {
  * Open a single KJV passage in the scripture reader.
  * Citations the reader cannot cover in full use the existing Bible Gateway link.
  */
-export function planAboutScriptureLink(label: string): AboutScriptureLinkPlan {
+export function planAboutScriptureLink(label: string, version?: "AMPC"): AboutScriptureLinkPlan {
   const trimmed = label.trim();
+  if (version === "AMPC") {
+    const params = new URLSearchParams({ search: trimmed, version: "AMPC" });
+    return {
+      label: trimmed,
+      mode: "external",
+      href: `https://www.biblegateway.com/passage/?${params.toString()}`,
+    };
+  }
   const found = findScriptureReferencesInText(trimmed);
   const ref = found.length === 1 ? found[0] : null;
   if (ref && (compact(trimmed) === compact(ref.label) || compact(trimmed) === compact(ref.passageQuery))) {

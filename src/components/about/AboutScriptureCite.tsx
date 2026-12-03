@@ -31,12 +31,19 @@ const linkClass = "font-semibold underline decoration-current/40 underline-offse
 export function AboutScriptureCite({
   reference,
   className = "",
+  label,
+  version,
 }: {
   reference: string;
   className?: string;
+  /** Visible text when it includes a translation marker the reader should not parse. */
+  label?: string;
+  /** AMPC is not an in-app translation, so the citation opens Bible Gateway. */
+  version?: "AMPC";
 }) {
   const openScripture = useContext(AboutScriptureContext);
-  const plan = planAboutScriptureLink(reference);
+  const plan = planAboutScriptureLink(reference, version);
+  const visible = label ?? plan.label;
   const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
 
   if (plan.mode === "reader" && openScripture) {
@@ -50,7 +57,7 @@ export function AboutScriptureCite({
           openScripture(plan.ref);
         }}
       >
-        {plan.label}
+        {visible}
       </button>
     );
   }
@@ -65,7 +72,7 @@ export function AboutScriptureCite({
       onPointerDown={stop}
       onClick={stop}
     >
-      {plan.label}
+      {visible}
     </a>
   );
 }
