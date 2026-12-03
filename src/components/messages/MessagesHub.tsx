@@ -3,6 +3,7 @@
 import { deleteChatMessage } from "@/lib/chat-message-mutation-client";
 import { uploadChatAttachment } from "@/lib/chat-attachment-client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMessagingViewport } from "@/lib/use-messaging-viewport";
 import { useOnAppRefresh } from "@/hooks/useOnAppRefresh";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -446,32 +447,29 @@ export function MessagesHub() {
   const showChatPane = !showInbox;
   const immersive = isMobileApp && showChatPane;
   const rootRef = useRef<HTMLDivElement>(null);
+  const directoryScrollRef = useRef<HTMLDivElement>(null);
+  const directoryScrollTop = useRef(0);
+  useMessagingViewport(rootRef, immersive);
 
   useLayoutEffect(() => {
     setMessagesImmersive(immersive);
     if (!immersive) return;
     document.body.dataset.messagesImmersive = "true";
-    const viewport = window.visualViewport;
-    const root = rootRef.current;
-    function syncViewport() {
-      if (!viewport || !root || viewport.scale !== 1) return;
-      root.style.setProperty("--messaging-viewport-height", `${viewport.height}px`);
-      root.style.setProperty("--messaging-viewport-top", `${viewport.offsetTop}px`);
-      root.toggleAttribute("data-keyboard", window.innerHeight - viewport.height > 100);
-    }
-    syncViewport();
-    viewport?.addEventListener("resize", syncViewport);
-    viewport?.addEventListener("scroll", syncViewport);
     return () => {
       setMessagesImmersive(false);
       delete document.body.dataset.messagesImmersive;
-      viewport?.removeEventListener("resize", syncViewport);
-      viewport?.removeEventListener("scroll", syncViewport);
-      root?.style.removeProperty("--messaging-viewport-height");
-      root?.style.removeProperty("--messaging-viewport-top");
-      root?.removeAttribute("data-keyboard");
     };
   }, [immersive, setMessagesImmersive]);
+
+  useLayoutEffect(() => {
+    if (!showInbox) return;
+    const directory = directoryScrollRef.current;
+    if (directory) directory.scrollTop = directoryScrollTop.current;
+  }, [showInbox]);
+
+  function rememberDirectoryScroll() {
+    directoryScrollTop.current = directoryScrollRef.current?.scrollTop ?? directoryScrollTop.current;
+  }
 
   const filteredInbox = useMemo(() => {
     const rows: InboxRow[] = [
@@ -1006,7 +1004,11 @@ export function MessagesHub() {
           </div>
         )}
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+        <div
+          ref={directoryScrollRef}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+          onScroll={rememberDirectoryScroll}
+        >
           {filteredInbox.length === 0 && matchingDirectoryMembers.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center px-6 text-center">
               <p className="text-sm font-medium text-night-900 dark:text-sand-100">
@@ -1036,7 +1038,10 @@ export function MessagesHub() {
                     key={`direct-${thread.id}`}
                     type="button"
                     aria-current={active || undefined}
-                    onClick={() => router.push(`/messages?thread=${encodeURIComponent(thread.id)}`, { scroll: false })}
+                    onClick={() => {
+                      rememberDirectoryScroll();
+                      router.push(`/messages?thread=${encodeURIComponent(thread.id)}`, { scroll: false });
+                    }}
                     className={active ? messagingUi.rowActive : messagingUi.row}
                   >
                     <MemberAvatar name={thread.otherName} size="sm" avatarUrl={memberAvatars.get(thread.otherUserId ?? "")} />
@@ -1087,7 +1092,10 @@ export function MessagesHub() {
                   key={`group-${chat.groupId}`}
                   type="button"
                   aria-current={active || undefined}
-                  onClick={() => router.push(`/messages?group=${encodeURIComponent(chat.groupId)}`, { scroll: false })}
+                  onClick={() => {
+                    rememberDirectoryScroll();
+                    router.push(`/messages?group=${encodeURIComponent(chat.groupId)}`, { scroll: false });
+                  }}
                   className={active ? messagingUi.rowActive : messagingUi.row}
                 >
                   <GroupInboxAvatar
@@ -1476,7 +1484,7 @@ export function MessagesHub() {
                   return (
                     <div key={message.id}>
                       {showDate ? (
-                        <div className="my-2 flex justify-center px-4">
+                        <div className="my-1 flex justify-center px-4">
                           <span className="messages-hub-date-stamp">
                             {chatDateSeparatorLabel(message.createdAt)}
                           </span>

@@ -9,6 +9,7 @@ type ChatAttachmentSheetProps = {
   onPickPhoto: () => void;
   onPickCamera?: () => void;
   onPickVoice?: () => void;
+  onPickEmoji?: () => void;
   allowPhoto?: boolean;
   allowVoice?: boolean;
 };
@@ -47,6 +48,7 @@ export function ChatAttachmentSheet({
   onPickPhoto,
   onPickCamera,
   onPickVoice,
+  onPickEmoji,
   allowPhoto = true,
   allowVoice = true,
 }: ChatAttachmentSheetProps) {
@@ -105,6 +107,21 @@ export function ChatAttachmentSheet({
                 <AttachIconCamera />
               </span>
               <span>Camera</span>
+            </button>
+          ) : null}
+          {onPickEmoji ? (
+            <button
+              type="button"
+              className={messagingUi.attachTile}
+              onClick={() => {
+                onClose();
+                onPickEmoji();
+              }}
+            >
+              <span className="messaging-v2-attach-icon" aria-hidden>
+                <span className="text-lg leading-none">☺</span>
+              </span>
+              <span>Emoji</span>
             </button>
           ) : null}
           {allowVoice && onPickVoice ? (

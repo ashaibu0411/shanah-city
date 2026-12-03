@@ -109,7 +109,7 @@ export function GroupDetailView({
   }, [initialSection, initialGroup.id, rosterDate, rosterTime]);
 
   useEffect(() => {
-    const immersive = detailSection === "chat" && hasMemberAccess && Boolean(user);
+    const immersive = isMobileApp && detailSection === "chat" && hasMemberAccess && Boolean(user);
     setMessagesImmersive(immersive);
     if (immersive) {
       document.body.dataset.messagesImmersive = "true";
@@ -120,7 +120,7 @@ export function GroupDetailView({
       setMessagesImmersive(false);
       delete document.body.dataset.messagesImmersive;
     };
-  }, [detailSection, hasMemberAccess, user, setMessagesImmersive]);
+  }, [detailSection, hasMemberAccess, user, isMobileApp, setMessagesImmersive]);
 
   useEffect(() => {
     if (!user || (detail.isMember && !detail.trainingPending)) {
