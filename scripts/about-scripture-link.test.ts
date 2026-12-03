@@ -26,4 +26,15 @@ for (const line of beliefs) {
   }
 }
 
+const ampc = planAboutScriptureLink("Romans 12:2", "AMPC");
+assert.equal(ampc.mode, "external");
+if (ampc.mode === "external") {
+  assert.match(ampc.href, /version=AMPC/);
+  assert.match(ampc.href, /Romans\+12%3A2|Romans%2012%3A2/);
+}
+
+for (const passage of ["John 3:3", "2 Corinthians 5:17", "Ephesians 2:10", "1 Peter 2:9", "Joel 2:25", "3 John 1:2", "2 Corinthians 3:18", "Romans 12:2"]) {
+  assert.equal(planAboutScriptureLink(passage).mode, "reader", passage);
+}
+
 console.log("about scripture link checks passed");

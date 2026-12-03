@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { AboutFlipCard, AboutFlipGrid } from "@/components/about/AboutFlipCard";
 import { AboutScriptureCite, AboutScriptureProvider } from "@/components/about/AboutScriptureCite";
+import "./about-identity.css";
 import { splitBeliefReferences } from "@/lib/about-scripture";
 import { getGalleryPhotos } from "@/lib/gallery-server";
 import { getGalleryVisibility } from "@/lib/gallery-types";
@@ -32,6 +33,62 @@ const beliefs = [
   { title: "Sanctification", reference: "1 Thessalonians 4:3; 2 Corinthians 3:18", description: "Through the Word and the Holy Spirit, God continually transforms believers in character, holiness, love, and likeness to Jesus Christ." },
 ];
 
+const pillars = [
+  {
+    number: "01",
+    title: "ReBirthing",
+    subtitle: "New Life in Christ",
+    body: "Bringing people into a new relationship with God, discovering their spiritual identity and experiencing the transforming power of salvation.",
+    icon: "sprout" as const,
+    refs: ["John 3:3", "2 Corinthians 5:17"],
+  },
+  {
+    number: "02",
+    title: "ReClaiming",
+    subtitle: "Rediscovering Identity and Purpose",
+    body: "Empowering people to reclaim their God-given identity, walk in spiritual authority, overcome limitations and fulfill their divine purpose.",
+    icon: "shield" as const,
+    refs: ["Ephesians 2:10", "1 Peter 2:9"],
+  },
+  {
+    number: "03",
+    title: "ReStoring",
+    subtitle: "Wholeness and Restoration",
+    body: "Restoring lives, strengthening families and nurturing spiritual, physical and emotional well-being through the grace and power of God.",
+    icon: "heart" as const,
+    refs: ["Joel 2:25", "3 John 1:2"],
+  },
+];
+
+function AboutIdentityIcon({ name }: { name: (typeof pillars)[number]["icon"] }) {
+  const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  if (name === "sprout") {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true" className="about-identity-icon">
+        <path {...stroke} d="M12 21V10" />
+        <path {...stroke} d="M12 14c0-3.1 2.3-5.2 5.4-5.2-.3 3.1-2.3 5.2-5.4 5.2z" />
+        <path {...stroke} d="M12 16.4c0-2.5-2-4.3-4.7-4.3.3 2.6 1.9 4.3 4.7 4.3z" />
+      </svg>
+    );
+  }
+  if (name === "shield") {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true" className="about-identity-icon">
+        <path {...stroke} d="M12 3.4 19 6.1v5.3c0 4.1-2.7 7-7 8.5-4.3-1.5-7-4.4-7-8.5V6.1L12 3.4z" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="about-identity-icon">
+      <path {...stroke} d="M12 9.1c-.6-1.3-2.2-1.8-3.3-.8-.9.8-1 2.1-.3 3L12 15.2l3.6-3.9c.7-.9.6-2.2-.3-3-1.1-1-2.7-.5-3.3.8z" />
+      <path {...stroke} d="M3.8 14.2c1.1 1.2 2.2 2.1 3.4 2.6" />
+      <path {...stroke} d="M5.2 16.2c.5 1.5 1.6 2.6 3.2 3.2" />
+      <path {...stroke} d="M20.2 14.2c-1.1 1.2-2.2 2.1-3.4 2.6" />
+      <path {...stroke} d="M18.8 16.2c-.5 1.5-1.6 2.6-3.2 3.2" />
+    </svg>
+  );
+}
+
 const initiatives = [
   { title: "Children and youth", detail: "A long-term desire to support the next generation through discipleship, safe learning environments, and family-centered programs." },
   { title: "After-school support", detail: "Exploring opportunities for tutoring, mentoring, and enrichment in partnership with families and the wider community." },
@@ -61,6 +118,7 @@ export async function AboutPageView({ website = false }: { website?: boolean } =
             <a className={anchorClass} href="#our-story">Our story</a>
             <a className={anchorClass} href="#meaning-of-shanah">The word Shanah</a>
             <a className={anchorClass} href="#mission-vision">Mission & vision</a>
+            <a className={anchorClass} href="#pillars">Three pillars</a>
             <a className={anchorClass} href="#core-values">Core values</a>
             <a className={anchorClass} href="#beliefs">What we believe</a>
             <a className={anchorClass} href="#community">Community</a>
@@ -100,23 +158,55 @@ export async function AboutPageView({ website = false }: { website?: boolean } =
         </div>
       </section>
 
-      <section id="mission-vision" className={sectionClass}>
-        <p className="text-sm font-extrabold uppercase tracking-[0.15em] text-[var(--sc-warm-action)]">What guides us</p>
-        <h2 className="mt-2 text-[1.55rem] font-extrabold leading-tight tracking-tight sm:mt-3 sm:text-4xl">Our mission & vision</h2>
-        <div className="mt-5 grid gap-3 sm:mt-6 sm:gap-4 md:grid-cols-2">
-          <div className="rounded-xl border border-[var(--sc-warm-border)] bg-[var(--sc-warm-surface)] p-5 sm:rounded-2xl text-[var(--sc-warm-ink)] sm:p-8">
-            <h3 className="text-sm font-bold uppercase tracking-[0.15em] text-[var(--sc-warm-action)]">Our mission</h3>
-            <p className="mt-3 text-xl font-extrabold leading-snug sm:mt-4 sm:text-2xl">Changing lives to higher levels in God.</p>
-            <p className="mt-4 text-base leading-7 text-[var(--sc-warm-muted)]">We lead people into a growing relationship with Jesus Christ through biblical teaching, Spirit-led worship, prayer, discipleship, and authentic Christian community.</p>
-          </div>
-          <div className="rounded-xl border border-[var(--sc-warm-border)] bg-[var(--sc-warm-surface)] p-5 sm:rounded-2xl sm:p-8">
-            <h3 className="text-sm font-bold uppercase tracking-[0.15em] text-[var(--sc-warm-action)]">Our vision</h3>
-            <p className="mt-3 text-xl font-extrabold leading-snug sm:mt-4 sm:text-2xl text-[var(--sc-warm-ink)]">A transformed people who transform their world.</p>
-            <p className="mt-4 text-base leading-7 text-[var(--sc-warm-muted)]">We envision a thriving spiritual family that reveals the glory of Christ, equips disciples to live out their God-given purpose, strengthens families, and raises people who bring hope and positive influence to their communities and the nations.</p>
-          </div>
-        </div>
-        <p className="mt-4 text-[15px] leading-7 text-[var(--sc-warm-muted)] sm:mt-6 sm:text-base sm:leading-8">Our calling is both <strong>spiritual and practical</strong>: to proclaim the gospel faithfully, develop mature followers of Jesus, and express His love through genuine relationships, compassionate service, and responsible stewardship.</p>
+      <AboutScriptureProvider>
+      <section id="mission-vision" className={`${sectionClass} about-identity`}>
+        <h2 className="about-identity-kicker">Our mission</h2>
+        <p className="about-identity-headline">Changing lives to higher levels in God.</p>
+        <p className="about-identity-body">We lead people into a growing relationship with Jesus Christ through biblical teaching, Spirit-led worship, prayer, discipleship, and authentic Christian community.</p>
+        <p className="about-identity-body">Through ReBirthing, ReClaiming, and ReStoring, we progressively transform lives, empowering individuals to experience spiritual, physical, and emotional growth in God.</p>
+        <figure className="about-identity-quote">
+          <figcaption>
+            <AboutScriptureCite reference="Romans 12:2" version="AMPC" label="Romans 12:2 (AMPC)" />
+          </figcaption>
+          <blockquote>“But be transformed (changed) by the [entire] renewal of your mind…”</blockquote>
+        </figure>
+
+        <h2 className="about-identity-kicker about-identity-next">Our vision</h2>
+        <p className="about-identity-headline">A transformed people who transform their world.</p>
+        <p className="about-identity-body">We envision a thriving spiritual family that reveals the glory of Christ, equips disciples to live out their God-given purpose, strengthens families, and raises people who bring hope and positive influence to their communities and the nations.</p>
+        <figure className="about-identity-quote">
+          <figcaption>
+            <AboutScriptureCite reference="2 Corinthians 3:18" label="2 Corinthians 3:18 (KJV)" />
+          </figcaption>
+          <blockquote>“But we all, with open face beholding as in a glass the glory of the Lord, are changed into the same image from glory to glory, even as by the Spirit of the Lord.”</blockquote>
+        </figure>
       </section>
+
+      <section id="pillars" className={`${sectionClass} about-identity`}>
+        <h2 className="about-identity-kicker">Our three pillars of transformation</h2>
+        <ol className="about-pillars">
+          {pillars.map((pillar) => (
+            <li key={pillar.title} className="about-pillar">
+              <div className="about-pillar-mark">
+                <AboutIdentityIcon name={pillar.icon} />
+                <span className="about-pillar-number">{pillar.number}</span>
+              </div>
+              <h3>{pillar.title}</h3>
+              <p className="about-pillar-subtitle">{pillar.subtitle}</p>
+              <p>{pillar.body}</p>
+              <p className="about-pillar-refs">
+                {pillar.refs.map((reference, index) => (
+                  <span key={reference}>
+                    {index > 0 ? " · " : null}
+                    <AboutScriptureCite reference={reference} />
+                  </span>
+                ))}
+              </p>
+            </li>
+          ))}
+        </ol>
+      </section>
+      </AboutScriptureProvider>
 
       <section id="community" className={sectionClass}>
         {fellowship && <div className="mb-5 aspect-[16/10] overflow-hidden rounded-2xl"><img src={getPhotoDisplayUrl(fellowship)} alt={fellowship.title} loading="lazy" className="h-full w-full object-cover object-center" /></div>}
