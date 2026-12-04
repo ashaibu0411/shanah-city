@@ -687,5 +687,7 @@ export async function counselorApproveHomeworkSubmission(
     reviewStatus: "approved",
     reviewedAt: now,
   });
+  const { notifyMarriageHomeworkReviewAccepted } = await import("@/lib/marriage-counseling-notify");
+  void notifyMarriageHomeworkReviewAccepted(journey, partnerUserId, homeworkId);
   return { ok: true as const, reviewStatus: "approved" as const };
 }

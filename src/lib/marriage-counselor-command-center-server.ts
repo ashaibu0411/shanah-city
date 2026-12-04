@@ -19,13 +19,14 @@ import type {
 } from "@/lib/marriage-counselor-command-center-types";
 import { listCounselorHomeworkForJourney } from "@/lib/marriage-homework-server";
 import type { MarriageCounselorHomeworkListItem } from "@/lib/marriage-homework-types";
-import { PREMARITAL_PROGRAM_SESSIONS } from "@/lib/marriage-premarital-eight-session-program";
+import { getPremaritalSessionDefinition, PREMARITAL_PROGRAM_SESSIONS } from "@/lib/marriage-premarital-eight-session-program";
 import { listAllJourneySessions } from "@/lib/marriage-premarital-operations-server";
 import { buildModuleProgressOverview } from "@/lib/marriage-counselor-admin-overview";
 import {
   MARRIAGE_COUNSELING_SCHEDULING_TIMEZONE,
   marriageSessionInstantMs,
 } from "@/lib/marriage-session-scheduling";
+import { buildGuidedCounselingBoard, type GuidedReviewSnapshot } from "@/lib/marriage-guided-workflow";
 import { marriageStore } from "@/lib/stores/marriage-counseling-store";
 
 const store = () => marriageStore();
@@ -352,6 +353,24 @@ export async function buildMarriageCounselorCommandCenter(
 
   actions.sort((a, b) => a.priority - b.priority || a.title.localeCompare(b.title));
 
+  const reviews: GuidedReviewSnapshot[] = [];
+  const listReviews = marriageStore().listSelfPacedSessionReviewsForJourney;
+  if (typeof listReviews === "function") {
+    for (const journey of clinicalJourneys) {
+      const rows = await listReviews(journey.id);
+      for (const review of rows) {
+        reviews.push({
+          journeyId: journey.id,
+          sessionKey: review.sessionKey,
+          sessionTitle: getPremaritalSessionDefinition(review.sessionKey)?.title ?? review.sessionKey.replace(/-/g, " "),
+          workflowStatus: review.workflowStatus,
+          readyForReviewAt: review.readyForReviewAt,
+        });
+      }
+    }
+  }
+  const guided = buildGuidedCounselingBoard({ couples, actions, reviews });
+
   const overview = {
     activeAssignedCouples: couples.filter((c) => c.cardStatus === "active").length,
     upcomingAppointments: upcomingAppointments.length,
@@ -379,5 +398,6 @@ export async function buildMarriageCounselorCommandCenter(
       hasAssignedClinicalCouples: couples.length > 0,
       canOpenAssignmentAdmin,
     },
+    guided,
   };
 }

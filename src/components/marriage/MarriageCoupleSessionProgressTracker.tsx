@@ -31,6 +31,7 @@ export function MarriageCoupleSessionProgressTracker({ program }: Props) {
       <p className={`${marriagePremium.cardMuted} mt-1 text-sm`}>
         Your coursework submitted: {program.courseworkSubmittedCount}/{program.sessionsTotal} sessions.
         You can work at your own pace; counselor-led appointments are tracked separately when scheduled.
+        Submitting coursework does not automatically complete a session. Your counselor records the meeting separately.
       </p>
       <ul className="mt-4 space-y-3">
         {program.sessions.map((session) => (

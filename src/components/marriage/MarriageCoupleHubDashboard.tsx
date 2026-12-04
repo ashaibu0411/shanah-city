@@ -10,6 +10,7 @@ import { MarriageCouplePremaritalProgramSection } from "@/components/marriage/Ma
 import { MarriageCoupleProgramCompletionBanner } from "@/components/marriage/MarriageCoupleProgramCompletionBanner";
 import { MarriagePrepNotificationCenter } from "@/components/marriage/MarriagePrepNotificationCenter";
 import { marriagePremium } from "@/components/marriage/marriage-counseling-premium";
+import { buildCoupleNextStep } from "@/lib/marriage-guided-workflow";
 import { formatMarriageSessionScheduledAt } from "@/lib/marriage-session-scheduling";
 import { isLegacyAssignmentHomeworkId } from "@/lib/marriage-couple-homework-hub";
 
@@ -22,14 +23,98 @@ function homeworkNeedsAttention(hub: MarriageHubSummary) {
   return (hub.sessionHomework ?? []).filter((h) => !h.submitted && h.status !== "not_started");
 }
 
-function modulesNeedingWork(hub: MarriageHubSummary) {
-  return hub.modules.filter((m) => m.myStatus !== "submitted");
+function counselorStatusLabel(status: string | undefined) {
+  switch (status) {
+    case "ready_for_review":
+    case "feedback_draft":
+      return "Your counselor is reviewing";
+    case "feedback_published":
+      return "Feedback available";
+    case "homework_review":
+      return "Homework is with your counselor";
+    case "awaiting_partners":
+      return "Waiting for both submissions";
+    case "approved":
+      return "This session is complete";
+    case "clarification_open":
+      return "Your counselor asked for more conversation";
+    default:
+      return status ? "In progress" : "No review yet";
+  }
+}
+
+function CoupleNextStep({
+  hub,
+  continueModuleHref,
+  nextUpcoming,
+  attentionHomework,
+  feedbackHomeworkCount,
+}: {
+  hub: MarriageHubSummary;
+  continueModuleHref: string | null;
+  nextUpcoming: MarriageHubSummary["upcomingSessions"][number] | undefined;
+  attentionHomework: MarriageHubSummary["sessionHomework"];
+  feedbackHomeworkCount: number;
+}) {
+  const program = hub.premaritalProgram;
+  const current =
+    program?.sessions.find((session) => session.sessionKey === (program.currentCourseworkSessionKey ?? program.currentSessionKey)) ??
+    program?.sessions.find((session) => session.courseworkStatus !== "submitted");
+  const required = current?.linkedModules.filter((module) => module.recommendedForSession) ?? [];
+  const youSubmitted = required.length > 0 && required.every((module) => module.myStatus === "submitted");
+  const partnerSubmitted = required.length > 0 && required.every((module) => module.partnerStatus === "submitted");
+  const review = hub.counselingExperience?.selfPacedSessions.find((session) => session.sessionKey === current?.sessionKey);
+  const published = hub.counselingExperience?.selfPacedSessions.find((session) => session.feedbackPublishedAt);
+  const homework = attentionHomework[0];
+  const homeworkHref = homework
+    ? isLegacyAssignmentHomeworkId(homework.id)
+      ? `/marriage/module/${(homework.templateKey ?? "").replace(/^legacy-module:/, "")}`
+      : `/marriage/homework/${homework.id}`
+    : null;
+  const next = buildCoupleNextStep({
+    consented: hub.myConsent,
+    partnerJoined: hub.partnerJoined,
+    sessionTitle: current?.title ?? null,
+    yourStatus: !current ? null : youSubmitted ? "Submitted" : required.some((module) => module.myStatus !== "not_started") ? "In progress" : "Not started",
+    partnerStatus: partnerSubmitted ? "Submitted" : required.some((module) => module.partnerStatus === "draft" || module.partnerStatus === "submitted") ? "In progress" : "Not started",
+    counselorStatus: counselorStatusLabel(review?.workflowStatus),
+    homeworkTitle: homework?.title ?? null,
+    homeworkHref,
+    feedbackHref: published
+      ? `/marriage/feedback?sessionKey=${encodeURIComponent(published.sessionKey)}`
+      : feedbackHomeworkCount > 0
+        ? "/marriage/homework"
+        : null,
+    continueHref: continueModuleHref,
+  });
+
+  return (
+    <section className="reading-section mt-6" aria-labelledby="couple-next-step">
+      <h2 id="couple-next-step" className="text-lg font-semibold">What to do next</h2>
+      <p className="mt-2 text-xl font-semibold">{next.headline}</p>
+      <p className="mt-2 text-base leading-relaxed">{next.detail}</p>
+      <ul className="mt-3 space-y-1 text-base">
+        <li>You: {next.you}</li>
+        <li>Your partner: {next.partner}</li>
+        <li>Counselor: {next.counselor}</li>
+        <li>
+          {nextUpcoming
+            ? `Next meeting: ${nextUpcoming.premaritalSessionTitle ?? nextUpcoming.topic ?? "Counseling session"}, ${formatMarriageSessionScheduledAt(nextUpcoming.scheduledAt, nextUpcoming.schedulingTimeZone)}`
+            : "No meeting is scheduled yet."}
+        </li>
+      </ul>
+      {next.actionHref && next.actionLabel ? (
+        <Link href={next.actionHref} className={`${marriagePremium.primaryCta} mt-4 inline-flex`}>
+          {next.actionLabel}
+        </Link>
+      ) : null}
+    </section>
+  );
 }
 
 export function MarriageCoupleHubDashboard({ hub, continueModuleHref }: Props) {
   const attentionHomework = homeworkNeedsAttention(hub);
   const nextUpcoming = hub.upcomingSessions[0];
-  const pendingModules = modulesNeedingWork(hub);
   const feedbackHomework = (hub.sessionHomework ?? []).filter((h) => h.hasCounselorFeedback);
   const showProgramHomeworkList = Boolean(
     hub.premaritalProgram && hub.premaritalProgram.allReleasedHomework.length > 0,
@@ -38,6 +123,7 @@ export function MarriageCoupleHubDashboard({ hub, continueModuleHref }: Props) {
 
   return (
     <>
+      <CoupleNextStep hub={hub} continueModuleHref={continueModuleHref} nextUpcoming={nextUpcoming} attentionHomework={attentionHomework} feedbackHomeworkCount={feedbackHomework.length} />
       {hub.coupleOnboarding ? <MarriageCoupleOnboardingSteps onboarding={hub.coupleOnboarding} /> : null}
 
       <div className={`${marriagePremium.card} mt-6`}>
@@ -82,74 +168,6 @@ export function MarriageCoupleHubDashboard({ hub, continueModuleHref }: Props) {
             Counselor: {hub.counselorSummary.displayName}
           </p>
         ) : null}
-      </div>
-
-      <div className={`${marriagePremium.card} mt-4 border border-clay-200 dark:border-clay-800`}>
-        <p className={marriagePremium.sectionLabel}>What to do next</p>
-        <ul className="mt-2 space-y-2 text-sm">
-          {!hub.myConsent ? (
-            <li>
-              <Link href="/marriage/consent" className="font-semibold text-clay-800 underline dark:text-clay-300">
-                Record your Marriage Prep consent
-              </Link>
-            </li>
-          ) : null}
-          {!hub.partnerJoined && hub.pendingInviteCode ? (
-            <li>
-              <Link href="/marriage/join" className="font-semibold text-clay-800 underline dark:text-clay-300">
-                Partner: enter invitation code
-              </Link>
-            </li>
-          ) : null}
-          {nextUpcoming ? (
-            <li>
-              <span className="font-semibold">Next appointment: </span>
-              {nextUpcoming.premaritalSessionTitle ?? nextUpcoming.topic ?? "Counseling session"} —{" "}
-              {formatMarriageSessionScheduledAt(nextUpcoming.scheduledAt, nextUpcoming.schedulingTimeZone)}
-            </li>
-          ) : (
-            <li className={marriagePremium.cardMuted}>No upcoming appointments scheduled.</li>
-          )}
-          {continueModuleHref && pendingModules.length > 0 ? (
-            <li>
-              <Link href={continueModuleHref} className="font-semibold text-clay-800 underline dark:text-clay-300">
-                Continue your assessment
-              </Link>
-            </li>
-          ) : null}
-          {attentionHomework.slice(0, 3).map((hw) => (
-            <li key={hw.id}>
-              <Link
-                href={
-                  isLegacyAssignmentHomeworkId(hw.id)
-                    ? `/marriage/module/${(hw.templateKey ?? "").replace(/^legacy-module:/, "")}`
-                    : `/marriage/homework/${hw.id}`
-                }
-                className="font-semibold text-clay-800 underline dark:text-clay-300"
-              >
-                Homework: {hw.title}
-              </Link>
-              {hw.dueAt ? (
-                <span className="ml-1 text-xs text-night-500">
-                  (due {formatMarriageSessionScheduledAt(hw.dueAt, hw.dueAtTimeZone)})
-                </span>
-              ) : null}
-            </li>
-          ))}
-          {feedbackHomework.length > 0 ? (
-            <li>
-              <Link href="/marriage/homework" className="font-semibold text-clay-800 underline dark:text-clay-300">
-                View counselor feedback on submitted homework
-              </Link>
-            </li>
-          ) : null}
-          {(hub.prepNotificationUnreadCount ?? 0) > 0 ? (
-            <li className="text-clay-800 dark:text-clay-200">
-              You have {hub.prepNotificationUnreadCount} unread Marriage Prep update
-              {hub.prepNotificationUnreadCount === 1 ? "" : "s"} — open Updates above.
-            </li>
-          ) : null}
-        </ul>
       </div>
 
       {nextUpcoming ? (

@@ -29,6 +29,7 @@ export type MarriagePrepNotificationKind =
   | "counselor_homework_review_pending"
   | "counselor_homework_resubmitted"
   | "couple_homework_revision_requested"
+  | "couple_homework_accepted"
   | "counselor_eight_session_closeout"
   | "counselor_self_paced_ready"
   | "couple_self_paced_feedback"

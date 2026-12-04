@@ -53,6 +53,6 @@ const onboardingConsent = buildCoupleOnboardingView({
   partnerConsent: false,
   counselorSummary: null,
 });
-assert.equal(onboardingConsent.currentStepId, "consent", "waits on partner consent");
+assert.equal(onboardingConsent.currentStepId, "partner_consent", "waits on partner consent");
 
 console.log("marriage-couple-experience.test.ts: OK");

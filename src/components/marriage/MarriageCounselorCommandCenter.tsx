@@ -11,6 +11,7 @@ import type {
 } from "@/lib/marriage-counselor-command-center-types";
 import { formatMarriageSessionScheduledAt } from "@/lib/marriage-session-scheduling";
 import { MarriagePrepNotificationCenter } from "@/components/marriage/MarriagePrepNotificationCenter";
+import { MarriageCounselorGuidedBoard } from "@/components/marriage/MarriageCounselorGuidedBoard";
 import { MarriageCounselorReviewCenterPanel } from "@/components/marriage/MarriageCounselorReviewCenterPanel";
 import { MarriageCounselorSubmissionInbox } from "@/components/marriage/MarriageCounselorSubmissionInbox";
 import { readJsonResponse } from "@/lib/read-json-response";
@@ -189,9 +190,9 @@ export function MarriageCounselorCommandCenter() {
         </Link>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="marriage-c3m-title">Counselor command center</h1>
-            <p className="marriage-c3m-muted mt-1 text-sm">
-              Assigned couples only · Times shown in {data.schedulingTimeZone.replace(/_/g, " ")}
+            <h1 className="marriage-c3m-title">Your counseling tasks</h1>
+            <p className="marriage-c3m-muted mt-1 text-base leading-relaxed">
+              Assigned couples only. Each row has one next action. Times are shown in {data.schedulingTimeZone.replace(/_/g, " ")}.
             </p>
           </div>
           <MarriagePrepNotificationCenter
@@ -202,40 +203,41 @@ export function MarriageCounselorCommandCenter() {
         </div>
       </header>
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Command center sections">
-        {(
-          [
-            ["overview", "Overview"],
-            ["couples", "My couples"],
-            ["schedule", "Today & upcoming"],
-            ["actions", "Action center"],
-            ["alerts", "Submission alerts"],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={section === key}
-            className={`min-h-[44px] rounded-full px-4 py-2 text-sm font-semibold ${
-              section === key
-                ? "bg-[#292219] text-white dark:bg-clay-700"
-                : "border border-[#E8E2DA] bg-white dark:border-white/10 dark:bg-white/5"
-            }`}
-            onClick={() => setSection(key)}
-          >
-            {label}
-            {key === "actions" && data.actions.length > 0 ? (
-              <span className="ml-1.5 rounded-full bg-clay-600 px-1.5 text-xs text-white">{data.actions.length}</span>
-            ) : null}
-          </button>
-        ))}
-      </div>
+      {section === "overview" ? (
+        <MarriageCounselorGuidedBoard
+          board={data.guided ?? { queues: [] }}
+        />
+      ) : null}
 
-      {section === "alerts" && <MarriageCounselorSubmissionInbox />}
-
-      {section === "overview" && (
-        <div className="space-y-6">
+      <details className="reading-section">
+        <summary className="cursor-pointer text-base font-semibold">More tools</summary>
+        <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="More counseling tools">
+          {(
+            [
+              ["overview", "Tasks"],
+              ["couples", "My couples"],
+              ["schedule", "Appointments"],
+              ["actions", "All follow-ups"],
+              ["alerts", "Submission alerts"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={section === key}
+              className={`min-h-[44px] rounded-full px-4 py-2 text-sm font-semibold ${
+                section === key
+                  ? "bg-[#292219] text-white dark:bg-clay-700"
+                  : "border border-[#E8E2DA] bg-white dark:border-white/10 dark:bg-white/5"
+              }`}
+              onClick={() => setSection(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-6 space-y-4">
           <div className="marriage-c3m-summary-grid">
             <OverviewStat label="Active couples" value={o.activeAssignedCouples} />
             <OverviewStat label="Upcoming appointments" value={o.upcomingAppointments} />
@@ -245,34 +247,10 @@ export function MarriageCounselorCommandCenter() {
             <OverviewStat label="Paused journeys" value={o.pausedJourneys} />
           </div>
           <MarriageCounselorReviewCenterPanel />
-          <div className="rounded-2xl border border-blue-100 bg-blue-50 p-5 dark:border-blue-900 dark:bg-blue-950/20">
-            <h2 className="text-lg font-extrabold text-blue-950 dark:text-blue-100">Couple assignments submitted?</h2>
-            <p className="mt-2 text-sm leading-relaxed text-blue-900 dark:text-blue-200">Open your submission alerts to see recorded assessment and homework submissions, even when you missed a device notification.</p>
-            <button type="button" onClick={() => setSection("alerts")} className="mt-4 min-h-[44px] rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-bold text-white">View counselor submission inbox</button>
-          </div>
-          {data.actions.length > 0 && (
-            <div className="marriage-c3m-panel">
-              <h2 className="marriage-c3m-section-title">Priority actions</h2>
-              <ul className="mt-3 space-y-2">
-                {data.actions.slice(0, 5).map((action) => (
-                  <li key={action.id}>
-                    <Link href={action.href} className="flex flex-wrap items-baseline gap-2 rounded-xl border border-[#E8E2DA] p-3 text-sm hover:border-clay-500 dark:border-white/10">
-                      <span className="font-semibold">{action.coupleNames}</span>
-                      <span className="text-xs font-bold uppercase text-clay-700">{actionLabel(action)}</span>
-                      <span className="w-full text-night-600 dark:text-sand-300">{action.title}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              {data.actions.length > 5 ? (
-                <button type="button" className="mt-3 text-sm font-bold text-clay-800 underline" onClick={() => setSection("actions")}>
-                  View all {data.actions.length} actions
-                </button>
-              ) : null}
-            </div>
-          )}
         </div>
-      )}
+      </details>
+
+      {section === "alerts" && <MarriageCounselorSubmissionInbox />}
 
       {section === "couples" && (
         <div className="space-y-4">

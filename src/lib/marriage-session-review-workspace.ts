@@ -7,6 +7,7 @@ import { counselorComparisonDisclosureEnabled } from "@/lib/marriage-counselor-c
 import { buildCounselorAuthorizedAnswerViews } from "@/lib/marriage-counselor-clinical-detail";
 import { computeFinalCertificateBlockers } from "@/lib/marriage-certificate-eligibility";
 import { getPremaritalSessionDefinition } from "@/lib/marriage-premarital-eight-session-program";
+import { templateMeta } from "@/lib/marriage-homework-templates";
 import {
   isStage2EnrichmentSessionKey,
   moduleIdFromEnrichmentSessionKey,
@@ -53,44 +54,49 @@ export async function buildCounselorSessionReviewWorkspace(
       partnerADisplay: string;
       partnerBDisplay: string;
     }>;
+    comparisonWithheld: boolean;
   }> = [];
 
   const nameA = aId ? ((await getUserById(aId))?.name ?? "Partner A") : "Partner A";
   const nameB = bId ? ((await getUserById(bId))?.name ?? "Partner B") : "Partner B";
 
-  if (counselorComparisonDisclosureEnabled()) {
-    for (const moduleId of moduleIds) {
-      const responses = await store().listResponsesForJourneyModule(journeyId, moduleId);
-      const respA = responses.find((r) => r.userId === aId);
-      const respB = responses.find((r) => r.userId === bId);
-      const version =
-        respA?.contentVersion ?? respB?.contentVersion ?? (await getActiveContentVersionLabel());
-      const moduleDef = await getModuleForContentVersion(moduleId, version);
-      if (!moduleDef) continue;
-      let comparisons: typeof moduleBlocks[0]["comparisons"] = [];
-      if (respA?.status === "submitted" && respB?.status === "submitted") {
-        const unlock = await store().getUnlock(journeyId, moduleId, version);
-        if (unlock) {
-          comparisons = buildSharedComparisonItems(
-            moduleDef.questions,
-            respA.answers ?? {},
-            respB.answers ?? {},
-          ).map((i) => ({
-            prompt: i.prompt,
-            category: i.category,
-            partnerADisplay: i.myAnswerDisplay ?? "",
-            partnerBDisplay: i.partnerAnswerDisplay ?? "",
-          }));
-        }
+  const comparisonAllowed = counselorComparisonDisclosureEnabled();
+  for (const moduleId of moduleIds) {
+    const responses = await store().listResponsesForJourneyModule(journeyId, moduleId);
+    const respA = responses.find((r) => r.userId === aId);
+    const respB = responses.find((r) => r.userId === bId);
+    const version =
+      respA?.contentVersion ?? respB?.contentVersion ?? (await getActiveContentVersionLabel());
+    const moduleDef = await getModuleForContentVersion(moduleId, version);
+    if (!moduleDef) continue;
+    let comparisons: (typeof moduleBlocks)[0]["comparisons"] = [];
+    if (
+      comparisonAllowed &&
+      respA?.status === "submitted" &&
+      respB?.status === "submitted"
+    ) {
+      const unlock = await store().getUnlock(journeyId, moduleId, version);
+      if (unlock) {
+        comparisons = buildSharedComparisonItems(
+          moduleDef.questions,
+          respA.answers ?? {},
+          respB.answers ?? {},
+        ).map((i) => ({
+          prompt: i.prompt,
+          category: i.category,
+          partnerADisplay: i.myAnswerDisplay ?? "",
+          partnerBDisplay: i.partnerAnswerDisplay ?? "",
+        }));
       }
-      moduleBlocks.push({
-        moduleId,
-        title: moduleDef.title,
-        partnerA: { name: nameA, submitted: respA?.status === "submitted" },
-        partnerB: { name: nameB, submitted: respB?.status === "submitted" },
-        comparisons,
-      });
     }
+    moduleBlocks.push({
+      moduleId,
+      title: moduleDef.title,
+      partnerA: { name: nameA, submitted: respA?.status === "submitted" },
+      partnerB: { name: nameB, submitted: respB?.status === "submitted" },
+      comparisons,
+      comparisonWithheld: !comparisonAllowed,
+    });
   }
 
   const authorizedAnswers = (await buildCounselorAuthorizedAnswerViews(viewer, journey)).filter((a) =>
@@ -142,6 +148,22 @@ export async function buildCounselorSessionReviewWorkspace(
     };
   }
 
+  const definition = isStage2EnrichmentSessionKey(sessionKey) ? null : getPremaritalSessionDefinition(sessionKey);
+  const guidance = definition
+    ? {
+        purpose: definition.purpose,
+        discussionQuestions: definition.discussionQuestions,
+        scriptures: definition.scriptures.map((item) => item.reference),
+        homeworkTemplates: definition.homeworkTemplateKeys.map((key) => {
+          try {
+            return { key, title: templateMeta(key).title };
+          } catch {
+            return { key, title: key.replace(/-/g, " ") };
+          }
+        }),
+      }
+    : null;
+
   const sessionTitle = isStage2EnrichmentSessionKey(sessionKey)
     ? (await getModuleForContentVersion(
         moduleIdFromEnrichmentSessionKey(sessionKey) ?? "",
@@ -165,6 +187,12 @@ export async function buildCounselorSessionReviewWorkspace(
     premaritalProgress,
     certificateSummary,
     homeworkAssignPath: `/marriage/counselor/journey/${journeyId}/homework?sessionId=${encodeURIComponent(sessionKey)}`,
+    partners: [
+      aId ? { id: aId, name: nameA } : null,
+      bId ? { id: bId, name: nameB } : null,
+    ].filter((partner): partner is { id: string; name: string } => Boolean(partner)),
+    guidance,
+    meetingPath: `/marriage/counselor/journey/${journeyId}#premarital-ops-appointments`,
   };
 }
 
