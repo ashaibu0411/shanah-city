@@ -15,7 +15,7 @@ export default async function MarriageCertificateSettingsPage() {
   }
 
   return (
-    <div className={marriagePremium.page}>
+    <div className={marriagePremium.counselorDashboardPage}>
       <MarriageCertificateSettingsPanel />
     </div>
   );

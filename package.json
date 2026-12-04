@@ -65,7 +65,7 @@
     "test:marriage:hub-partner-gate": "tsx scripts/marriage-hub-partner-gate.test.ts",
     "test:marriage:hub-submission-status": "tsx scripts/marriage-hub-submission-status.test.ts",
     "test:marriage:counselor-layout": "node scripts/marriage-counselor-mobile-style.test.mjs",
-    "test:marriage:readability": "node scripts/marriage-prep-readability.test.mjs",
+    "test:marriage:readability": "node scripts/marriage-prep-readability.test.mjs && node scripts/marriage-reading-v6.test.mjs",
     "test:marriage:homework-waiting-partner": "tsx scripts/marriage-homework-waiting-partner.test.ts",
     "test:marriage:explicit-consent": "tsx scripts/marriage-explicit-consent.test.ts",
     "test:marriage:couple-homework-hub": "tsx scripts/marriage-couple-homework-hub.test.ts",

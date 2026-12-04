@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import { MarriageScriptureText } from "@/components/marriage/MarriageScriptureText";
 import type { MarriageCouplePremaritalProgramView } from "@/lib/marriage-counseling-types";
 import { MarriageHomeworkTimingLines } from "@/components/marriage/MarriageHomeworkTimingLines";
 import { marriagePremium } from "@/components/marriage/marriage-counseling-premium";
@@ -15,15 +17,25 @@ function statusLabel(status: string) {
 }
 
 export function MarriageCouplePremaritalProgramSection({ program }: Props) {
-  // Focus on the participant's next unfinished coursework, not the counselor's meeting marker.
+  const [selectedKey, setSelectedKey] = useState(
+    program.currentCourseworkSessionKey ?? program.sessions[0]?.sessionKey ?? "",
+  );
   const current =
+    program.sessions.find((s) => s.sessionKey === selectedKey) ??
     program.sessions.find((s) => s.sessionKey === program.currentCourseworkSessionKey) ??
     program.sessions[program.sessions.length - 1];
 
   if (!current) return null;
 
+  const sessionIndex = program.sessions.findIndex((session) => session.sessionKey === current.sessionKey);
+  const previousSession = sessionIndex > 0 ? program.sessions[sessionIndex - 1] : null;
+  const nextSession =
+    sessionIndex >= 0 && sessionIndex < program.sessions.length - 1
+      ? program.sessions[sessionIndex + 1]
+      : null;
+
   return (
-    <section className={`${marriagePremium.card} mt-6`} aria-labelledby="premarital-program-heading">
+    <section className="reading-section mt-6" aria-labelledby="premarital-program-heading">
       <h2 id="premarital-program-heading" className="text-base font-semibold">
         Session learning plan
       </h2>
@@ -33,14 +45,46 @@ export function MarriageCouplePremaritalProgramSection({ program }: Props) {
         {program.paused ? " Counselor-guided appointments are paused." : ""}
       </p>
 
-      <div className="mt-4 rounded-xl bg-clay-50/80 px-3 py-3 dark:bg-clay-950/30">
-        <p className="text-xs font-bold uppercase tracking-wide text-clay-800 dark:text-clay-200">
-          Current focus
-        </p>
-        <p className="mt-1 font-semibold">
+      <div className="reading-section mt-4">
+        <label htmlFor="couple-session-select" className="text-sm font-semibold text-clay-800 dark:text-clay-200">
+          Session {current.order} of {program.sessions.length}
+        </label>
+        <select
+          id="couple-session-select"
+          className="mt-2 w-full rounded-xl border border-night-900/15 bg-white px-3 text-base text-night-900 dark:border-white/15 dark:bg-[var(--color-bg-muted)] dark:text-sand-100"
+          value={current.sessionKey}
+          onChange={(event) => setSelectedKey(event.target.value)}
+        >
+          {program.sessions.map((session) => (
+            <option key={session.sessionKey} value={session.sessionKey}>
+              {session.order}. {session.title} — {statusLabel(session.courseworkStatus)}
+            </option>
+          ))}
+        </select>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            className="min-h-[44px] rounded-xl border border-night-900/15 bg-white px-3 text-sm font-semibold disabled:opacity-40 dark:border-white/15 dark:bg-white/10"
+            disabled={!previousSession}
+            onClick={() => previousSession && setSelectedKey(previousSession.sessionKey)}
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            className="min-h-[44px] rounded-xl border border-night-900/15 bg-white px-3 text-sm font-semibold disabled:opacity-40 dark:border-white/15 dark:bg-white/10"
+            disabled={!nextSession}
+            onClick={() => nextSession && setSelectedKey(nextSession.sessionKey)}
+          >
+            Next
+          </button>
+        </div>
+        <p className="mt-3 font-semibold">
           Session {current.order}: {current.title}
         </p>
-        <p className={`${marriagePremium.cardMuted} mt-1 text-sm`}>{current.purpose}</p>
+        <p className={`${marriagePremium.cardMuted} mt-1`}>
+          <MarriageScriptureText text={current.purpose} />
+        </p>
         <p className="mt-2 text-xs capitalize text-night-600 dark:text-sand-400">
           Your coursework: {current.courseworkStatus === "waiting_partner" ? "submitted · awaiting partner" : statusLabel(current.courseworkStatus)}
         </p>

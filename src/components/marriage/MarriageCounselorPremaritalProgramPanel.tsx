@@ -2,8 +2,15 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { MarriageScriptureText } from "@/components/marriage/MarriageScriptureText";
 import type { MarriageCounselorPremaritalProgramView } from "@/lib/marriage-premarital-program-server";
 import { readJsonResponse } from "@/lib/read-json-response";
+
+function sessionStatusPhrase(status: string) {
+  if (status === "completed") return "completed";
+  if (status === "in_progress") return "in progress";
+  return "not started";
+}
 
 type Props = {
   journeyId: string;
@@ -55,8 +62,20 @@ export function MarriageCounselorPremaritalProgramPanel({
 
   if (!active) return null;
 
+  const sessionIndex = program.sessions.findIndex((session) => session.sessionKey === active.sessionKey);
+  const previousSession = sessionIndex > 0 ? program.sessions[sessionIndex - 1] : null;
+  const nextSession =
+    sessionIndex >= 0 && sessionIndex < program.sessions.length - 1
+      ? program.sessions[sessionIndex + 1]
+      : null;
+
+  function selectSession(sessionKey: string) {
+    setActiveKey(sessionKey);
+    loadNotesForSession(sessionKey);
+  }
+
   return (
-    <section className="marriage-c3m-panel" data-testid="counselor-premarital-program">
+    <section className="marriage-c3m-panel marriage-reading-panel" data-testid="counselor-premarital-program">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="marriage-c3m-section-title">Eight-session counseling program</h2>
@@ -73,31 +92,48 @@ export function MarriageCounselorPremaritalProgramPanel({
         </Link>
       </div>
 
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
-        {program.sessions.map((session) => (
+      <div className="marriage-c3m-session-selector mt-4">
+        <label htmlFor="marriage-session-select" className="text-sm font-semibold">
+          Session {active.order} of {program.sessions.length}: {active.title}
+        </label>
+        <select
+          id="marriage-session-select"
+          className="mt-2 w-full rounded-xl border border-night-900/15 bg-white px-3 text-base text-night-900 dark:border-white/15 dark:bg-[var(--color-bg-muted)] dark:text-sand-100"
+          value={active.sessionKey}
+          onChange={(event) => selectSession(event.target.value)}
+        >
+          {program.sessions.map((session) => (
+            <option key={session.sessionKey} value={session.sessionKey}>
+              {session.order}. {session.title} — {sessionStatusPhrase(session.status)}
+            </option>
+          ))}
+        </select>
+        <div className="mt-3 grid grid-cols-2 gap-2">
           <button
-            key={session.sessionKey}
             type="button"
-            onClick={() => {
-              setActiveKey(session.sessionKey);
-              loadNotesForSession(session.sessionKey);
-            }}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${
-              session.sessionKey === activeKey
-                ? "bg-night-900 text-sand-50"
-                : "bg-[#F7F4EF] text-night-800 dark:bg-white/10 dark:text-sand-100"
-            }`}
+            className="min-h-[44px] rounded-xl border border-night-900/15 bg-white px-3 text-sm font-semibold disabled:opacity-40 dark:border-white/15 dark:bg-white/10"
+            disabled={!previousSession}
+            onClick={() => previousSession && selectSession(previousSession.sessionKey)}
           >
-            {session.order}. {session.status === "completed" ? "✓ " : ""}
-            {session.title.split(" ")[0]}
+            Previous
           </button>
-        ))}
+          <button
+            type="button"
+            className="min-h-[44px] rounded-xl border border-night-900/15 bg-white px-3 text-sm font-semibold disabled:opacity-40 dark:border-white/15 dark:bg-white/10"
+            disabled={!nextSession}
+            onClick={() => nextSession && selectSession(nextSession.sessionKey)}
+          >
+            Next
+          </button>
+        </div>
       </div>
 
       <div className="mt-4 space-y-4">
         <div>
           <h3 className="text-lg font-semibold text-[#292219] dark:text-sand-100">{active.title}</h3>
-          <p className="marriage-c3m-teaching-copy mt-2">{active.purpose}</p>
+          <p className="marriage-c3m-teaching-copy mt-2">
+            <MarriageScriptureText text={active.purpose} />
+          </p>
           <p className="mt-1 text-xs text-night-500">
             Recommended {active.recommendedMinutesMin}–{active.recommendedMinutesMax} minutes
           </p>
@@ -139,10 +175,12 @@ export function MarriageCounselorPremaritalProgramPanel({
 
         <div>
           <p className="text-sm font-semibold">Scriptures</p>
-          <ul className="mt-2 space-y-2 text-sm">
+          <ul className="marriage-c3m-reading-list mt-3 list-none space-y-4 pl-0">
             {active.scriptures.map((s) => (
-              <li key={s.reference} className="rounded-lg bg-[#F7F4EF] px-3 py-2 dark:bg-white/5">
-                <span className="font-semibold">{s.reference}</span> — {s.text}
+              <li key={s.reference} className="border-t border-[#E8E2DA] pt-3 dark:border-white/10">
+                <MarriageScriptureText text={s.reference} className="font-semibold" />
+                <span> — </span>
+                <MarriageScriptureText text={s.text} />
               </li>
             ))}
           </ul>
@@ -154,7 +192,7 @@ export function MarriageCounselorPremaritalProgramPanel({
             <div className="mt-3 space-y-4">
               {section.paragraphs.map((paragraph, i) => (
                 <p key={i} className="marriage-c3m-teaching-copy">
-                  {paragraph}
+                  <MarriageScriptureText text={paragraph} />
                 </p>
               ))}
             </div>
@@ -165,7 +203,9 @@ export function MarriageCounselorPremaritalProgramPanel({
           <p className="text-sm font-semibold">Discussion questions</p>
           <ul className="marriage-c3m-reading-list mt-3 list-disc space-y-3 pl-5">
             {active.discussionQuestions.map((q) => (
-              <li key={q}>{q}</li>
+              <li key={q}>
+                <MarriageScriptureText text={q} />
+              </li>
             ))}
           </ul>
         </div>
@@ -174,7 +214,9 @@ export function MarriageCounselorPremaritalProgramPanel({
           <p className="text-sm font-semibold">Individual reflection prompts (in session or homework)</p>
           <ul className="marriage-c3m-reading-list mt-3 list-disc space-y-3 pl-5">
             {active.reflectionPrompts.map((q) => (
-              <li key={q}>{q}</li>
+              <li key={q}>
+                <MarriageScriptureText text={q} />
+              </li>
             ))}
           </ul>
         </div>
@@ -264,7 +306,7 @@ export function MarriageCounselorPremaritalProgramPanel({
         <div>
           <label className="block text-sm font-semibold">Private session notes</label>
           <textarea
-            className="mt-2 w-full min-h-[100px] rounded-xl border border-night-900/12 bg-white px-3 py-2 text-sm dark:border-white/12 dark:bg-[var(--color-bg-muted)]"
+            className="mt-2 w-full min-h-[100px] rounded-xl border border-night-900/12 bg-white px-3 py-2 text-base leading-relaxed dark:border-white/12 dark:bg-[var(--color-bg-muted)]"
             value={notesDraft}
             onChange={(e) => setNotesDraft(e.target.value)}
             disabled={busy}

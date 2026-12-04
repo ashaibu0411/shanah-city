@@ -272,22 +272,25 @@
 }
 .marriage-c3m-dashboard :where(button:disabled) { cursor: not-allowed; opacity: 0.55; }
 
-/* A single scrollable line of section links is substantially more useful
-   on narrow phones than a sticky toolbar that takes half the viewport. */
+/* Journey sections wrap so Appointments, notes, and readiness stay visible. */
 .marriage-c3m-journey-nav {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 0.5rem;
   width: 100%;
   max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-inline: contain;
+  overflow-x: visible;
   padding-block: 0.4rem 0.8rem;
-  scrollbar-width: thin;
-  -webkit-overflow-scrolling: touch;
 }
-.marriage-c3m-journey-nav > a { flex-shrink: 0; white-space: nowrap; }
+.marriage-c3m-journey-nav > a {
+  flex: 1 1 9rem;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: normal;
+  text-align: center;
+}
 .marriage-c3m-dashboard :where([id^="premarital-ops-"], #journey-overview, #premarital-program, #journey-sessions, #journey-private-notes) {
   scroll-margin-top: 6.5rem;
 }
@@ -347,28 +350,63 @@ html.dark .marriage-c3m-inline-link { color: #e4b99c; }
 }
 .marriage-c3m-teaching-copy,
 .marriage-c3m-reading-list {
-  max-width: 70ch;
-  color: #645b52;
-  font-size: 0.975rem;
+  max-width: none;
+  color: #3a332c;
+  font-size: 1rem;
   line-height: 1.7;
   letter-spacing: normal;
   text-wrap: pretty;
   overflow-wrap: break-word;
 }
 .marriage-c3m-reading-list li { padding-inline-start: 0.1rem; }
+.marriage-reading-panel {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+.marriage-c3m-session-selector select {
+  width: 100%;
+  min-height: 44px;
+}
 .marriage-c3m-ops-nav {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 0.5rem;
   width: 100%;
   max-width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  -webkit-overflow-scrolling: touch;
+  overflow-x: visible;
   padding-bottom: 0.65rem;
 }
-.marriage-c3m-ops-nav > a { flex-shrink: 0; white-space: nowrap; }
+.marriage-c3m-ops-nav > a {
+  flex: 1 1 8.5rem;
+  white-space: normal;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
 html.dark .marriage-c3m-teaching-section { border-top-color: #493f33; }
 html.dark .marriage-c3m-teaching-heading { color: #f7eee3; }
 html.dark .marriage-c3m-teaching-copy,
-html.dark .marriage-c3m-reading-list { color: #d6cabc; }
+html.dark .marriage-c3m-reading-list { color: #f3ebe3; }
+
+.reading-page button.marriage-scripture-link,
+.directory-page button.marriage-scripture-link,
+button.marriage-scripture-link {
+  display: inline;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #8d4a32;
+  font: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+html.dark button.marriage-scripture-link { color: #e4b99c; }

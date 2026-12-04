@@ -32,8 +32,9 @@ for (const name of [
 assert.match(counselorPanel, /marriage-c3m-teaching-section/, "session teaching should be grouped in sections");
 assert.match(counselorPanel, /<h4 className="marriage-c3m-teaching-heading">/, "teaching section headings need hierarchy");
 assert.match(counselorPanel, /className="mt-3 space-y-4"/, "separate guide paragraphs with breathing room");
-assert.match(operationsPanel, /marriage-c3m-ops-nav/, "operations navigation must be a single scrollable row");
-assert.match(counselorCss, /\.marriage-c3m-ops-nav[^]*?overflow-x:\s*auto;/, "operations navigation must scroll");
+assert.match(operationsPanel, /marriage-c3m-ops-nav/, "operations navigation stays a named control");
+assert.match(counselorCss, /\.marriage-c3m-ops-nav[^]*?flex-wrap:\s*wrap;/, "operations sections wrap on a phone");
+assert.doesNotMatch(counselorCss, /\.marriage-c3m-ops-nav[^]*?overflow-x:\s*auto;/, "operations sections must not hide behind horizontal scrolling");
 assert.equal((guides.match(/heading: "Practical in-session exercise"/g) ?? []).length, 8, "keep all eight session exercises");
 assert.doesNotMatch(guides, /_{5,}/, "avoid unbroken long underscore blanks in spoken exercises");
 assert.match(guides, /\[name a commitment\]/, "spoken exercise includes a readable placeholder");

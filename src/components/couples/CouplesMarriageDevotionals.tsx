@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CouplesLinkGate } from "@/components/couples/CouplesLinkGate";
+import { MarriageScriptureShell } from "@/components/marriage/MarriageScriptureShell";
+import { MarriageScriptureText } from "@/components/marriage/MarriageScriptureText";
 import {
   CouplesLoadingSkeleton,
   CouplesPrimaryButton,
@@ -180,6 +182,7 @@ export function CouplesMarriageDevotionals() {
   const useExamplePreview = !loading && !todayDevotional;
 
   return (
+    <MarriageScriptureShell>
     <div className={`${couplesHubPremium.page} couples-hub-typography min-h-full`}>
       <div className="reading-page couples-reading w-full">
         <header
@@ -284,13 +287,13 @@ export function CouplesMarriageDevotionals() {
                           {todayDevotional.title}
                         </h3>
                         {dailyScripture?.reference ? (
-                          <p className="mt-2 text-sm font-medium text-[var(--couples-gold)]">
-                            {dailyScripture.reference}
+                          <p className="mt-2 text-base font-medium text-[var(--couples-gold)]">
+                            <MarriageScriptureText text={dailyScripture.reference} />
                           </p>
                         ) : null}
                         {dailyScripture?.body ? (
-                          <p className="mt-3 text-sm italic leading-relaxed text-[var(--couples-muted)] line-clamp-3">
-                            {dailyScripture.body}
+                          <p className="mt-3 text-base leading-relaxed text-[var(--couples-text)] line-clamp-3">
+                            <MarriageScriptureText text={dailyScripture.body} />
                           </p>
                         ) : null}
                         {todayDevotional.teaching ? (
@@ -476,42 +479,50 @@ export function CouplesMarriageDevotionals() {
             <span className="h-11 w-11" />
           </header>
 
-          <article className="reading-prose mx-auto w-full max-w-[760px] flex-1 overflow-y-auto px-4 py-6 pb-12">
+          <article className="reading-prose mx-auto w-full max-w-[760px] flex-1 overflow-y-auto px-4 py-5 pb-12 text-base leading-[1.7]">
             <p className="text-sm text-[var(--couples-muted)]">{formatDevotionalDate(readingDevotional.publishDate)}</p>
-            <h2
-              className="mt-2 font-[family-name:var(--font-couples-display)] text-3xl font-semibold leading-tight text-[var(--couples-text)]"
-            >
+            <h2 className="mt-2 text-[clamp(1.75rem,4vw,2.15rem)] font-semibold leading-tight text-[var(--couples-text)]">
               {readingDevotional.title}
             </h2>
 
             {readingDevotional.scripture ? (
               <ReadingSection title="Scripture">
-                <p className="whitespace-pre-wrap font-[family-name:var(--font-couples-display)] text-lg italic leading-relaxed text-[var(--couples-mocha)]">
-                  {readingDevotional.scripture}
+                <p className="whitespace-pre-wrap text-base leading-[1.7]">
+                  <MarriageScriptureText text={readingDevotional.scripture} />
                 </p>
               </ReadingSection>
             ) : null}
 
             {readingDevotional.teaching ? (
-              <ReadingSection title="Devotional">{readingDevotional.teaching}</ReadingSection>
+              <ReadingSection title="Devotional">
+                <MarriageScriptureText text={readingDevotional.teaching} />
+              </ReadingSection>
             ) : null}
 
             {readingDevotional.discussion ? (
-              <ReadingSection title="Discussion question">{readingDevotional.discussion}</ReadingSection>
+              <ReadingSection title="Discussion question">
+                <MarriageScriptureText text={readingDevotional.discussion} />
+              </ReadingSection>
             ) : null}
 
             {readingDevotional.assignment ? (
-              <ReadingSection title="Today's marriage assignment">{readingDevotional.assignment}</ReadingSection>
+              <ReadingSection title="Today's marriage assignment">
+                <MarriageScriptureText text={readingDevotional.assignment} />
+              </ReadingSection>
             ) : null}
 
             {readingDevotional.prayer ? (
               <ReadingSection title="Prayer">
-                <p className="whitespace-pre-wrap italic">{readingDevotional.prayer}</p>
+                <p className="whitespace-pre-wrap">
+                  <MarriageScriptureText text={readingDevotional.prayer} />
+                </p>
               </ReadingSection>
             ) : null}
 
             {readingDevotional.declaration ? (
-              <ReadingSection title="Declaration">{readingDevotional.declaration}</ReadingSection>
+              <ReadingSection title="Declaration">
+                <MarriageScriptureText text={readingDevotional.declaration} />
+              </ReadingSection>
             ) : null}
 
             {hub?.hasActiveLink && !readingDevotional.readByMe ? (
@@ -525,5 +536,6 @@ export function CouplesMarriageDevotionals() {
         </div>
       ) : null}
     </div>
+    </MarriageScriptureShell>
   );
 }

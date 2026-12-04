@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { MarriageScriptureText } from "@/components/marriage/MarriageScriptureText";
 import { marriagePremium } from "@/components/marriage/marriage-counseling-premium";
 import { MarriageQuestionInput } from "@/components/marriage/MarriageQuestionInput";
 import type {
@@ -244,29 +245,33 @@ export function MarriageStage2ModuleRunner({ moduleId }: { moduleId: string }) {
             const prog = lessonProgress(lesson, allQuestions, answers);
             return (
               <li key={lesson.id}>
-                <button
-                  type="button"
-                  data-testid={`lesson-${lesson.id}`}
-                  className={`${marriagePremium.card} w-full text-left`}
-                  onClick={() => {
-                    setActiveLessonId(lesson.id);
-                    setIndex(0);
-                    router.replace(`/marriage/module/${moduleId}?lesson=${encodeURIComponent(lesson.id)}`);
-                  }}
-                >
-                  <p className="text-xs font-bold uppercase text-clay-700">{STAGE_LABELS[lesson.journeyStage] ?? lesson.journeyStage}</p>
-                  <p className="mt-1 font-semibold">{lesson.title}</p>
-                  <p className={`${marriagePremium.cardMuted} mt-1 text-sm`}>{lesson.summary}</p>
-                  {lesson.learnContent && (
-                    <p className="mt-2 text-sm leading-relaxed text-night-700 dark:text-night-200">{lesson.learnContent}</p>
-                  )}
-                  <div className={`${marriagePremium.progressTrack} mt-3`}>
-                    <div className={marriagePremium.progressFill} style={{ width: `${prog.pct * 100}%` }} />
-                  </div>
-                  <p className="mt-1 text-xs text-night-500">
-                    {prog.done}/{prog.total} responses · ~{lesson.estimatedMinutes ?? 10} min
-                  </p>
-                </button>
+                <div className={`${marriagePremium.card} w-full text-left`}>
+                  <button
+                    type="button"
+                    data-testid={`lesson-${lesson.id}`}
+                    className="w-full text-left"
+                    onClick={() => {
+                      setActiveLessonId(lesson.id);
+                      setIndex(0);
+                      router.replace(`/marriage/module/${moduleId}?lesson=${encodeURIComponent(lesson.id)}`);
+                    }}
+                  >
+                    <p className="text-xs font-bold uppercase text-clay-700">{STAGE_LABELS[lesson.journeyStage] ?? lesson.journeyStage}</p>
+                    <p className="mt-1 font-semibold">{lesson.title}</p>
+                    <p className={`${marriagePremium.cardMuted} mt-1`}>{lesson.summary}</p>
+                    <div className={`${marriagePremium.progressTrack} mt-3`}>
+                      <div className={marriagePremium.progressFill} style={{ width: `${prog.pct * 100}%` }} />
+                    </div>
+                    <p className="mt-1 text-xs text-night-500">
+                      {prog.done}/{prog.total} responses · ~{lesson.estimatedMinutes ?? 10} min
+                    </p>
+                  </button>
+                  {lesson.learnContent ? (
+                    <p className="mt-3 border-t border-night-900/10 pt-3 text-base leading-relaxed text-night-800 dark:border-white/10 dark:text-sand-100">
+                      <MarriageScriptureText text={lesson.learnContent} />
+                    </p>
+                  ) : null}
+                </div>
               </li>
             );
           })}

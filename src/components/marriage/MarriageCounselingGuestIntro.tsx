@@ -15,7 +15,7 @@ export function MarriageCounselingGuestIntro() {
           </p>
         </div>
 
-        <div className={`${marriagePremium.card} mt-6 space-y-3 text-sm leading-relaxed`}>
+        <div className="reading-section mt-6 space-y-3 text-base leading-[1.65]">
           <p>
             Sign in to start or continue a premarital journey, accept a partner invitation, or meet
             with your counselor. Assessments, homework, and private notes require authentication — we

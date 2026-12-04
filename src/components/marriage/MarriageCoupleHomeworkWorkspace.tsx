@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MarriageScriptureText } from "@/components/marriage/MarriageScriptureText";
 import { MarriageWrittenQuestionGuidance } from "@/components/marriage/MarriageWrittenQuestionGuidance";
 import { MarriageHomeworkTimingLines } from "@/components/marriage/MarriageHomeworkTimingLines";
 import { marriagePremium } from "@/components/marriage/marriage-counseling-premium";
@@ -227,14 +228,26 @@ export function MarriageCoupleHomeworkWorkspace({ homeworkId }: { homeworkId: st
               Activity {step + 1} of {activities.length}
             </p>
             <h2 className="mt-1 text-lg font-semibold">{activity.title}</h2>
-            {activity.instructions ? <p className="mt-2 text-sm">{activity.instructions}</p> : null}
+            {activity.instructions ? (
+              <p className="mt-2 text-base leading-relaxed">
+                <MarriageScriptureText text={activity.instructions} />
+              </p>
+            ) : null}
             {activity.discussionPrompt ? (
               <p className="mt-3 rounded-xl bg-clay-50 px-3 py-2 text-sm italic dark:bg-white/5">
                 Together: {activity.discussionPrompt}
               </p>
             ) : null}
             {activity.scriptureRefs?.length ? (
-              <p className="mt-2 text-sm font-medium">Read: {activity.scriptureRefs.join(" · ")}</p>
+              <p className="mt-2 text-base leading-relaxed">
+                Read:{" "}
+                {activity.scriptureRefs.map((ref, index) => (
+                  <span key={ref}>
+                    {index > 0 ? " · " : null}
+                    <MarriageScriptureText text={ref} />
+                  </span>
+                ))}
+              </p>
             ) : null}
             {activity.kind === "curriculum_link" ? (
               <div className="mt-4 space-y-2">
