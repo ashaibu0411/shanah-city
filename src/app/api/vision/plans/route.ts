@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { VISION_2027_DRAFTS } from "@/lib/vision-2027-drafts";
-import { notifyVisionLeader, notifyVisionPastor } from "@/lib/vision-center-notify-server";
-import { sendPushToUsers } from "@/lib/push-server";
+import { notifyVisionLeader } from "@/lib/vision-center-notify-server";
+import { visionManualReminderSlot } from "@/lib/vision-review-notifications";
+import { notifyVisionFeedbackSubmitted, sendOutstandingVisionReviewReminder } from "@/lib/vision-review-notifications-server";
 import { getUserById } from "@/lib/auth-server";
 import { getGroups } from "@/lib/group-server";
 import { getVisionActor, canReadVision, safeVisionString, VISION_MINISTRIES } from "@/lib/vision-center-access-server";
@@ -91,7 +92,7 @@ export async function POST(request: Request) {
   if (!user) return deny(401);
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return invalid("Invalid request.");
-  const action = safeVisionString(body.action, 32);
+  const action = safeVisionString(body.action, 48);
   if (action === "comment") {
     const planId = safeVisionString(body.planId, 100);
     if (!(await canReadVision(planId, user.id, isOwner))) return deny();
@@ -110,9 +111,8 @@ export async function POST(request: Request) {
     if (isOwner) {
       const assigned = await prisma.visionAssignment.findMany({ where: { planId }, select: { userId: true } });
       await Promise.all(assigned.filter(a => a.userId !== user.id).map(a => notifyVisionLeader(a.userId, planId, "comment", comment.id)));
-    } else {
-      await notifyVisionPastor(planId, "comment", comment.id);
     }
+    await notifyVisionFeedbackSubmitted({ planId, authorId: user.id, authorName: user.name, commentId: comment.id });
     return NextResponse.json({ comment }, { status: 201 });
   }
   if (!isOwner) return deny();
@@ -143,42 +143,21 @@ export async function POST(request: Request) {
     await audit(plan.id, user.id, "created");
     return NextResponse.json({ plan }, { status: 201 });
   }
-  if (action === "resend-master-pastoral-notification") {
+  if (action === "remind-outstanding-reviewers" || action === "resend-master-pastoral-notification") {
     const planId = safeVisionString(body.planId, 100);
     const plan = await prisma.visionPlan.findUnique({ where: { id: planId }, select: { id: true, year: true, ministryKey: true } });
     if (!plan || plan.year !== 2027 || plan.ministryKey !== "churchwide") {
       return invalid("Only the 2027 Master Vision can be resent to pastors.");
     }
-    const recentlySent = await prisma.visionAuditEvent.findFirst({
-      where: { planId, action: "pastoral-notification-resent", createdAt: { gte: new Date(Date.now() - 15 * 60 * 1000) } },
-      select: { id: true },
+    const delivery = await sendOutstandingVisionReviewReminder({
+      planId,
+      actorId: user.id,
+      slot: visionManualReminderSlot(new Date()),
+      cooldownMs: 15 * 60 * 1000,
     });
-    if (recentlySent) return NextResponse.json({ error: "A reminder was already attempted recently. Try again in 15 minutes." }, { status: 429 });
-    const assignments = await prisma.visionAssignment.findMany({ where: { planId }, select: { userId: true } });
-    const recipients = [...new Set(assignments.map(item => item.userId).filter(id => id !== user.id))];
-    if (!recipients.length) return invalid("No other reviewers are assigned to the Master Vision yet.");
-    const delivery = await sendPushToUsers(recipients, {
-      title: "2027 Vision Center",
-      body: "Reminder: please review the private 2027 Master Vision and share your feedback.",
-      url: "/leadership/vision/" + encodeURIComponent(planId),
-    }, "announcements");
-    await audit(planId, user.id, "pastoral-notification-resent", JSON.stringify({
-      targeted: recipients.length, acceptedByPushProviders: delivery.sent,
-      deliveredUsers: delivery.deliveredUsers, skippedNoDeviceUsers: delivery.skippedNoDeviceUsers,
-      skippedPrefUsers: delivery.skippedPrefUsers, failedUsers: delivery.failedUsers,
-    }));
-    return NextResponse.json({
-      targeted: recipients.length,
-      acceptedByPushProviders: delivery.sent,
-      deliveredUsers: delivery.deliveredUsers,
-      nativeSent: delivery.nativeSent,
-      webSent: delivery.webSent,
-      skippedNoDeviceUsers: delivery.skippedNoDeviceUsers,
-      skippedPrefUsers: delivery.skippedPrefUsers,
-      failedUsers: delivery.failedUsers,
-      configured: delivery.configured,
-      errors: delivery.errors,
-    });
+    if (delivery.cooldown) return NextResponse.json({ error: "A reminder was already attempted recently. Try again in 15 minutes." }, { status: 429 });
+    if (!delivery.eligible) return NextResponse.json({ ...delivery, targeted: 0, message: "Every invited reviewer has already submitted feedback." });
+    return NextResponse.json({ ...delivery, targeted: delivery.eligible });
   }
   if (action === "set-review-deadline") {
     const planId = safeVisionString(body.planId, 100);
@@ -269,7 +248,14 @@ export async function PATCH(request: Request) {
     if (action === "submit" && !safeVisionString(body.proposal, 12000)) return invalid("Enter your proposed contribution before submitting.");
     const result = await prisma.visionAssignment.update({ where: { id: assignment.id }, data: update });
     await audit(planId, user.id, action);
-    if (action === "submit") await notifyVisionPastor(planId, "submitted");
+    if (action === "submit") {
+      await notifyVisionFeedbackSubmitted({
+        planId,
+        authorId: user.id,
+        authorName: user.name,
+        assignmentId: result.id,
+      });
+    }
     return NextResponse.json({ assignment: result });
   }
   if (!isOwner) return deny();
