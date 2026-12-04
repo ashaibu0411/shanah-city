@@ -10,16 +10,17 @@ import { MinistryGrowthScorecard } from "@/components/vision/MinistryGrowthScore
 import Link from "next/link";
 import { VisionShareButton } from "@/components/vision/VisionShareButton";
 import { VisionMinistryReporting } from "@/components/vision/VisionMinistryReporting";
+import { reviewerHasSubmitted } from "@/lib/vision-review-notifications";
 
 type Assignment = {
   id: string; userId: string; status: string; deadline?: string | null;
   acknowledgedAt?: string | null; capacity?: string | null;
   proposal?: string | null; supportNeeds?: string | null; submittedAt?: string | null;
 };
-type Comment = { id: string; authorName: string; kind: string; sectionKey: string; body: string; referenceUrl?: string | null; decision: string; decisionNote?: string | null; createdAt: string };
+type Comment = { id: string; authorId?: string; authorName: string; kind: string; sectionKey: string; body: string; referenceUrl?: string | null; decision: string; decisionNote?: string | null; createdAt: string };
 type InboxFeedback = Comment & { planId: string; plan: { title: string } };
 type AuditEvent = { id: string; actorId: string; action: string; detail?: string | null; createdAt: string };
-type Plan = { id: string; title: string; ministryKey: string; summary: string; content: string; status: string; version: number; assignments: Assignment[]; comments?: Comment[]; audits?: AuditEvent[]; _count?: { comments: number } };
+type Plan = { id: string; createdById?: string; title: string; ministryKey: string; summary: string; content: string; status: string; version: number; assignments: Assignment[]; comments?: Comment[]; audits?: AuditEvent[]; _count?: { comments: number } };
 type Ministry = { key: string; title: string };
 type Leader = { id: string; name: string };
 type SearchMember = Leader & { email: string };
@@ -140,12 +141,19 @@ export function VisionCenterHub({ owner, planId }: { owner: boolean; planId?: st
   }, [owner, planId]);
   useEffect(() => {
     if (!selected || selected.id !== planId) return;
-    const id = new URLSearchParams(window.location.search).get("comment");
-    if (!id) return;
-    setFocusedComment(id);
-    const target = document.getElementById("vision-comment-" + id);
-    (target || document.getElementById("vision-feedback"))?.scrollIntoView({ block: "start", behavior: "smooth" });
-  }, [selected?.id, planId]);
+    const params = new URLSearchParams(window.location.search);
+    const commentId = params.get("comment");
+    const assignmentId = params.get("assignment");
+    if (commentId) {
+      setFocusedComment(commentId);
+      const target = document.getElementById("vision-comment-" + commentId);
+      (target || document.getElementById("vision-feedback"))?.scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
+    if (assignmentId) {
+      document.getElementById("vision-assignment-" + assignmentId)?.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+  }, [selected?.id, selected?.comments?.length, selected?.assignments.length, planId]);
   useEffect(() => {
     if (!owner || !planId || memberQuery.trim().length < 2 || selectedMember) {
       setMemberResults([]);
@@ -193,6 +201,26 @@ export function VisionCenterHub({ owner, planId }: { owner: boolean; planId?: st
   const selectedSubmitted = selected?.assignments.filter(a => Boolean(a.submittedAt)).length ?? 0;
   const selectedPending = (selected?.assignments.length ?? 0) - selectedSubmitted;
   const selectedFeedback = selected?.comments?.filter(c => c.kind === "idea" && c.decision === "pending").length ?? 0;
+  const churchwideReview = selected?.ministryKey === "churchwide";
+  const feedbackAuthors = new Set((selected?.comments || []).map(comment => comment.authorId).filter((id): id is string => Boolean(id)));
+  const invitedReviewers = (selected?.assignments || []).filter(assignment => assignment.userId !== selected?.createdById);
+  const submittedReviewers = invitedReviewers.filter(assignment => reviewerHasSubmitted(assignment, feedbackAuthors));
+  const outstandingReviewers = invitedReviewers.filter(assignment => !reviewerHasSubmitted(assignment, feedbackAuthors));
+  const lastReminder = (selected?.audits || []).find(event => event.action === "vision-review-reminder" || event.action === "pastoral-notification-resent");
+  let reminderDelivery = "No delivery recorded";
+  if (lastReminder?.detail) {
+    try {
+      const detail = JSON.parse(lastReminder.detail) as Record<string, unknown>;
+      const targeted = Number(detail.eligible ?? detail.targeted ?? 0);
+      const accepted = Number(detail.acceptedByPushProviders ?? 0);
+      const failed = Number(detail.failedUsers ?? 0);
+      const noDevice = Number(detail.skippedNoDeviceUsers ?? 0);
+      const preferences = Number(detail.skippedPrefUsers ?? 0);
+      reminderDelivery = `Targeted ${targeted} · Push accepted ${accepted} · No device ${noDevice} · Notifications off ${preferences} · Failed ${failed}`;
+    } catch {
+      reminderDelivery = "Delivery recorded";
+    }
+  }
   const formatDeadline = (value?: string | null) => value
     ? new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
     : "Not set";
@@ -343,34 +371,41 @@ export function VisionCenterHub({ owner, planId }: { owner: boolean; planId?: st
                 <section id="vision-response" className={panel + " scroll-mt-24 space-y-4"}>
                   <h3 className="text-2xl font-extrabold text-slate-950 dark:text-white">{selected.ministryKey === "churchwide" ? "Pastoral review invitations" : selected.status === "approved" ? "Implementation leaders" : "Assigned leaders"}</h3>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-4"><p className="text-sm font-semibold text-slate-600 dark:text-slate-300">Assigned</p><p className="text-2xl font-extrabold text-slate-950 dark:text-white">{selected.assignments.length}</p></div>
-                    <div className="rounded-xl bg-emerald-50 p-4"><p className="text-sm font-semibold text-emerald-800">Responded</p><p className="text-2xl font-extrabold text-emerald-950">{selectedSubmitted}</p></div>
-                    <div className="rounded-xl bg-amber-50 p-4"><p className="text-sm font-semibold text-amber-900">{selected.status === "approved" ? "Awaiting acknowledgement" : "Awaiting response"}</p><p className="text-2xl font-extrabold text-amber-950">{selected.status === "approved" ? selected.assignments.filter(a => !a.acknowledgedAt).length : selectedPending}</p></div>
+                    <div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-4"><p className="text-sm font-semibold text-slate-600 dark:text-slate-300">{churchwideReview ? "Invited reviewers" : "Assigned"}</p><p className="text-2xl font-extrabold text-slate-950 dark:text-white">{churchwideReview ? invitedReviewers.length : selected.assignments.length}</p></div>
+                    <div className="rounded-xl bg-emerald-50 p-4"><p className="text-sm font-semibold text-emerald-800">{churchwideReview ? "Submitted feedback" : "Responded"}</p><p className="text-2xl font-extrabold text-emerald-950">{churchwideReview ? submittedReviewers.length : selectedSubmitted}</p></div>
+                    <div className="rounded-xl bg-amber-50 p-4"><p className="text-sm font-semibold text-amber-900">{churchwideReview ? "Outstanding reviews" : selected.status === "approved" ? "Awaiting acknowledgement" : "Awaiting response"}</p><p className="text-2xl font-extrabold text-amber-950">{churchwideReview ? outstandingReviewers.length : selected.status === "approved" ? selected.assignments.filter(a => !a.acknowledgedAt).length : selectedPending}</p></div>
                   </div>
+                  {churchwideReview && (
+                    <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-600 dark:bg-slate-800">
+                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Last reminder sent: {lastReminder ? new Date(lastReminder.createdAt).toLocaleString() : "No reminder sent yet"}</p>
+                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Notification delivery: {reminderDelivery}</p>
+                      <button type="button" className={button} disabled={busy || outstandingReviewers.length === 0} onClick={async () => {
+                        if (!window.confirm("Send the deadline reminder only to reviewers who have not submitted feedback?")) return;
+                        setBusy(true); setError(""); setNotice("");
+                        try {
+                          const result = await request("POST", { action: "remind-outstanding-reviewers", planId: selected.id }) as Result & {
+                            eligible?: number; sentInbox?: number; alreadySent?: number; acceptedByPushProviders?: number;
+                            skippedNoDeviceUsers?: number; skippedPrefUsers?: number; failedUsers?: number;
+                            configured?: boolean; errors?: string[];
+                          };
+                          const summary = `Outstanding reviewers ${result.eligible ?? 0} · Inbox ${result.sentInbox ?? 0} · Already sent ${result.alreadySent ?? 0} · Push accepted ${result.acceptedByPushProviders ?? 0} · No device ${result.skippedNoDeviceUsers ?? 0} · Notifications off ${result.skippedPrefUsers ?? 0} · Failed ${result.failedUsers ?? 0}.`;
+                          if ((result.sentInbox ?? 0) > 0 && (!result.configured || !(result.acceptedByPushProviders ?? 0))) {
+                            setError(summary + (result.errors?.length ? " " + result.errors.join(" · ") : " The in-app reminder is saved. Check Push notifications in each reviewer's Profile."));
+                          } else {
+                            setNotice(summary + " Provider acceptance does not guarantee a visible phone alert.");
+                          }
+                          await refresh(selected.id);
+                        } catch (e) { setError(e instanceof Error ? e.message : "Could not send reminders."); }
+                        finally { setBusy(false); }
+                      }}>Send Reminder</button>
+                    </div>
+                  )}
                   {selected.ministryKey === "churchwide" && selected.status !== "approved" && (
                     <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-5">
                       <p className="text-base leading-relaxed text-slate-800 dark:text-slate-100">Invite every pastor registered in Shanah City's pastoral-role directory to review this proposal privately, submit corrections and comment on specific calendar months. You can also assign additional pastors individually below if they aren't in that directory.</p>
                       <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Registered pastoral reviewers: {pastoralReviewers.length ? pastoralReviewers.map(p => p.name).join(", ") : "No additional pastoral reviewers found in the role directory."}</p>
                       <button type="button" className={button} disabled={busy || !pastoralReviewers.length} onClick={() => void run("POST", { action: "assign-pastoral-team", planId: selected.id, deadline: bulkDeadline || undefined }, selected.id)}>Share privately with registered pastoral team</button>
-                      <button type="button" className={secondary} disabled={busy || selected.assignments.length === 0} onClick={async () => {
-                        if (!window.confirm("Send another 2027 Master Vision push notification to all currently assigned reviewers?")) return;
-                        setBusy(true); setError(""); setNotice("");
-                        try {
-                          const result = await request("POST", { action: "resend-master-pastoral-notification", planId: selected.id }) as Result & {
-                            targeted?: number; acceptedByPushProviders?: number; deliveredUsers?: number;
-                            nativeSent?: number; webSent?: number; skippedNoDeviceUsers?: number;
-                            skippedPrefUsers?: number; failedUsers?: number; configured?: boolean; errors?: string[];
-                          };
-                          const summary = `Targeted ${result.targeted ?? 0} reviewers · Push-service accepted ${result.acceptedByPushProviders ?? 0} sends (${result.nativeSent ?? 0} phone, ${result.webSent ?? 0} browser) · No device: ${result.skippedNoDeviceUsers ?? 0} · Notifications off: ${result.skippedPrefUsers ?? 0} · Failed: ${result.failedUsers ?? 0}.`;
-                          if (!result.configured || !(result.acceptedByPushProviders ?? 0)) {
-                            setError(summary + (result.errors?.length ? " " + result.errors.join(" · ") : " Check Push notifications in each reviewer's Profile."));
-                          } else {
-                            setNotice(summary + " Provider acceptance does not guarantee a visible phone alert.");
-                          }
-                        } catch (e) { setError(e instanceof Error ? e.message : "Could not resend reminders."); }
-                        finally { setBusy(false); }
-                      }}>Resend Master Vision notification to pastors</button>
-                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Use <strong>Share Vision</strong> above to send the canonical review link after pastors are assigned.</p>
+                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Use <strong>Share Vision</strong> above to send the canonical review link after pastors are assigned. Send Reminder reaches only reviewers who have not submitted feedback.</p>
                     </div>
                   )}
                   {selected.status !== "approved" && (
@@ -389,7 +424,7 @@ export function VisionCenterHub({ owner, planId }: { owner: boolean; planId?: st
                   )}
                   {selected.assignments.length === 0 && <p className="text-base font-medium text-slate-600 dark:text-slate-300">No leaders assigned yet.</p>}
                   {selected.assignments.map(a => (
-                    <div key={a.id} className="min-w-0 space-y-3 break-words rounded-2xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 p-5 text-base leading-relaxed">
+                    <div key={a.id} id={"vision-assignment-" + a.userId} className="scroll-mt-28 min-w-0 space-y-3 break-words rounded-2xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 p-5 text-base leading-relaxed">
                       <p className="text-lg font-extrabold text-slate-950 dark:text-white">{leaders.find(l => l.id === a.userId)?.name || "Assigned member"}</p>
                       <p className="text-sm font-semibold capitalize text-slate-600 dark:text-slate-300">{a.status.replaceAll("_"," ")} · {a.deadline ? "Due " + formatDeadline(a.deadline) : "No deadline set"}</p>
                       <div className="flex flex-wrap gap-2">
