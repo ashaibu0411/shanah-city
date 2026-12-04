@@ -32,6 +32,7 @@ import {
   type PushDeliveryResult,
 } from "@/lib/push-delivery-utils";
 import { getAppNotifications } from "@/lib/notification-server";
+import { selectCurrentDeviceRegistrations } from "@/lib/push-device-selection";
 import { worshipMemberServicePath } from "@/lib/worship-plan-links";
 
 export type { PushDeliveryResult } from "@/lib/push-delivery-utils";
@@ -229,6 +230,7 @@ async function dispatchPushToUsers(
   devotionDedupe = false,
   independentInbox = false,
   deviceScope?: string,
+  options?: { recentDeviceWindowDays?: number },
 ): Promise<PushDeliveryResult> {
   const webConfigured = configureWebPush();
   const nativeConfigured = isNativePushConfigured();
@@ -271,6 +273,9 @@ async function dispatchPushToUsers(
 
     const userSubs = subscriptions.filter((item) => item.userId === userId);
     const userTokens = nativeTokens.filter((item) => item.userId === userId);
+    const recentWindow = options?.recentDeviceWindowDays;
+    const deliverySubs = recentWindow ? selectCurrentDeviceRegistrations(userSubs, recentWindow, new Date()) : userSubs;
+    const deliveryTokens = recentWindow ? selectCurrentDeviceRegistrations(userTokens, recentWindow, new Date()) : userTokens;
     if (userSubs.length === 0 && userTokens.length === 0) {
       result.skippedNoDeviceUsers += 1;
       result.skipped += 1;
@@ -306,7 +311,7 @@ async function dispatchPushToUsers(
     let userFailed = false;
     let sawPriorDelivery = false;
 
-    for (const record of (devotionDedupe && userTokens.length ? [] : userSubs)) {
+    for (const record of (devotionDedupe && deliveryTokens.length ? [] : deliverySubs)) {
       if (deviceScope && (await fastingDeviceWasDelivered(userId, deviceScope, record.endpoint))) {
         sawPriorDelivery = true;
         continue;
@@ -332,7 +337,7 @@ async function dispatchPushToUsers(
       }
     }
 
-    for (const record of userTokens) {
+    for (const record of deliveryTokens) {
       if (deviceScope && (await fastingDeviceWasDelivered(userId, deviceScope, record.token))) {
         sawPriorDelivery = true;
         result.priorNativeDeliveries += 1;
@@ -417,8 +422,9 @@ export async function sendPushToUsersWithAnyPreference(
 export async function sendPushToUsersWithPushEnabled(
   userIds: string[],
   payload: { title: string; body: string; url: string },
+  options?: { recentDeviceWindowDays?: number },
 ) {
-  return dispatchPushToUsers(userIds, payload, (prefs) => preferenceMatchesPushEnabled(prefs));
+  return dispatchPushToUsers(userIds, payload, (prefs) => preferenceMatchesPushEnabled(prefs), false, false, undefined, options);
 }
 
 export async function notifyNewDevotion(input: {

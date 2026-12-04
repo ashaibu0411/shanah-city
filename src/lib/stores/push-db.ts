@@ -11,6 +11,7 @@ function mapPushSubscription(record: {
   endpoint: string;
   subscription: unknown;
   createdAt: Date;
+  updatedAt?: Date;
 }): StoredPushSubscription {
   return {
     id: record.id,
@@ -18,6 +19,7 @@ function mapPushSubscription(record: {
     endpoint: record.endpoint,
     subscription: record.subscription as webpush.PushSubscription,
     createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt?.toISOString(),
   };
 }
 
@@ -72,6 +74,7 @@ function mapNativePushToken(record: {
   token: string;
   platform: string;
   createdAt: Date;
+  updatedAt?: Date;
 }): StoredNativePushToken {
   return {
     id: record.id,
@@ -79,6 +82,7 @@ function mapNativePushToken(record: {
     token: record.token,
     platform: record.platform === "ios" ? "ios" : "android",
     createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt?.toISOString(),
   };
 }
 

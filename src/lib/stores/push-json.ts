@@ -12,6 +12,7 @@ export type StoredPushSubscription = {
   endpoint: string;
   subscription: webpush.PushSubscription;
   createdAt: string;
+  updatedAt?: string;
 };
 
 export type StoredNativePushToken = {
@@ -20,6 +21,7 @@ export type StoredNativePushToken = {
   token: string;
   platform: "ios" | "android";
   createdAt: string;
+  updatedAt?: string;
 };
 
 async function readJson<T>(file: string, fallback: T): Promise<T> {
@@ -59,6 +61,7 @@ export async function savePushSubscription(
       existingIndex >= 0
         ? subscriptions[existingIndex].createdAt
         : new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
   };
 
   if (existingIndex >= 0) {
@@ -99,6 +102,7 @@ export async function saveNativePushToken(
     token,
     platform,
     createdAt: existingIndex >= 0 ? tokens[existingIndex].createdAt : now,
+    updatedAt: now,
   };
 
   if (existingIndex >= 0) {

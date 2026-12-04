@@ -11,13 +11,14 @@ import Link from "next/link";
 import { VisionShareButton } from "@/components/vision/VisionShareButton";
 import { VisionMinistryReporting } from "@/components/vision/VisionMinistryReporting";
 import { reviewerHasSubmitted } from "@/lib/vision-review-notifications";
+import { VisionApprovalHistory } from "@/components/vision/VisionApprovalHistory";
 
 type Assignment = {
   id: string; userId: string; status: string; deadline?: string | null;
   acknowledgedAt?: string | null; capacity?: string | null;
   proposal?: string | null; supportNeeds?: string | null; submittedAt?: string | null;
 };
-type Comment = { id: string; authorId?: string; authorName: string; kind: string; sectionKey: string; body: string; referenceUrl?: string | null; decision: string; decisionNote?: string | null; createdAt: string };
+type Comment = { id: string; authorId?: string; authorName: string; kind: string; sectionKey: string; body: string; referenceUrl?: string | null; decision: string; decisionNote?: string | null; decidedAt?: string | null; decidedById?: string | null; createdAt: string };
 type InboxFeedback = Comment & { planId: string; plan: { title: string } };
 type AuditEvent = { id: string; actorId: string; action: string; detail?: string | null; createdAt: string };
 type Plan = { id: string; createdById?: string; title: string; ministryKey: string; summary: string; content: string; status: string; version: number; assignments: Assignment[]; comments?: Comment[]; audits?: AuditEvent[]; _count?: { comments: number } };
@@ -41,24 +42,6 @@ const field = "w-full min-w-0 rounded-xl border border-slate-300 dark:border-sla
 const button = "rounded-xl bg-blue-700 px-5 py-3 text-base font-bold leading-snug text-white shadow-sm disabled:opacity-50";
 const secondary = "rounded-xl border border-slate-300 dark:border-slate-500 bg-white dark:bg-slate-800 px-5 py-3 text-base font-bold leading-snug text-slate-900 dark:text-slate-100 disabled:opacity-50";
 const panel = "min-w-0 rounded-2xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 p-5 shadow-sm sm:p-8 lg:p-10";
-
-function ApprovalHistoryPanel({ audits, leaders }: { audits: AuditEvent[]; leaders: Leader[] }) {
-  const labelFor = (actorId: string) => leaders.find(l => l.id === actorId)?.name ?? "Leadership";
-  return (
-    <div className="border-t border-slate-200 dark:border-slate-600 pt-7">
-      <h4 className="text-xl font-extrabold text-slate-950 dark:text-white">Approval & review history</h4>
-      <ul className="mt-5 space-y-4">
-        {audits.map(entry => (
-          <li key={entry.id} className="min-w-0 break-words rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 p-5 text-base leading-relaxed text-slate-800 dark:text-slate-100">
-            <p className="font-semibold capitalize text-slate-900 dark:text-slate-100">{entry.action.replaceAll("_", " ")}</p>
-            <p className="mt-2 text-sm font-medium text-slate-600 dark:text-slate-300">{labelFor(entry.actorId)} · {new Date(entry.createdAt).toLocaleString()}</p>
-            {entry.detail ? <p className="mt-3 break-words text-slate-800 dark:text-slate-100">{entry.detail}</p> : null}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 async function request(method: string, data: Record<string, unknown>): Promise<Result> {
   const response = await fetch("/api/vision/plans", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
@@ -476,7 +459,15 @@ export function VisionCenterHub({ owner, planId }: { owner: boolean; planId?: st
                     </div>}
                   </div>
                   {(selected.audits?.length ?? 0) > 0 && (
-                    <ApprovalHistoryPanel audits={selected.audits ?? []} leaders={leaders} />
+                    <VisionApprovalHistory
+                      audits={selected.audits ?? []}
+                      comments={selected.comments ?? []}
+                      people={leaders}
+                      onViewSuggestion={commentId => {
+                        setFocusedComment(commentId);
+                        document.getElementById("vision-comment-" + commentId)?.scrollIntoView({ block: "start", behavior: "smooth" });
+                      }}
+                    />
                   )}
                 </section>
               ) : myAssignment && selected.status === "approved" ? (
