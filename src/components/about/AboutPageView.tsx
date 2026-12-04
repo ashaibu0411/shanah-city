@@ -107,7 +107,7 @@ export async function AboutPageView({ website = false }: { website?: boolean } =
   const story = community[1];
   const fellowship = community[2];
   return (
-    <main className="mx-auto w-full min-w-0 max-w-4xl px-2 pb-32 pt-3 sm:px-6 sm:pt-8" style={{ fontFamily: "var(--sc-brand-font, inherit)", color: "var(--sc-warm-ink, #2d2418)", background: "var(--sc-warm-bg, #f7f4ee)" }}>
+    <main className="reading-page reading-prose min-w-0 pb-32 pt-3" style={{ fontFamily: "var(--sc-brand-font, inherit)", color: "var(--sc-warm-ink, #2d2418)", background: "var(--sc-warm-bg, #f7f4ee)" }}>
       <header className="relative overflow-hidden pb-5 sm:pb-8">
         <div className="relative mb-5 aspect-[16/10] overflow-hidden rounded-2xl sm:aspect-[16/7]">{hero ? <img src={getPhotoDisplayUrl(hero)} alt={hero.title} className="h-full w-full object-cover object-center" /> : <Image src={aboutHeroImage} alt="Shanah City congregation" fill priority sizes="(max-width: 768px) 100vw, 896px" className="object-cover object-[center_32%]" />}</div>
         <div className="relative max-w-3xl">

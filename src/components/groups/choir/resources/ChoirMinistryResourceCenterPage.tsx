@@ -170,7 +170,7 @@ export function ChoirMinistryResourceCenterPage({ groupId }: ChoirMinistryResour
   ];
 
   return (
-    <div className="choir-group-home choir-resources-page choir-calendar-page choir-page-shell space-y-[18px] pb-10">
+    <div className="directory-page choir-group-home choir-resources-page choir-calendar-page choir-page-shell space-y-[18px] pb-10">
       <ChoirSetlistHeader groupId={groupId} chatHref={payload.groupChatHref} />
       <div>
         <h1 className="font-display text-2xl font-bold text-[var(--choir-heading)]">Ministry resources</h1>

@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 const hub = readFileSync("src/components/vision/VisionCenterHub.tsx", "utf8");
 const reader = readFileSync("src/components/vision/VisionDocument.tsx", "utf8");
 
-assert.match(hub, /max-w-\[1440px\]/, "Vision Center should use wide reading canvas");
+assert.match(hub, /directory-page/, "Vision Center dashboard uses the shared directory width");
+assert.match(hub, /reading-page/, "Vision document uses the shared reading column");
 assert.match(hub, /grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3/, "Ministry cards should reflow responsively");
 assert.match(hub, /<VisionDocument content=\{selected\.content\}/, "Detailed vision must render as formatted reading content");
 assert.match(hub, /editingVision/, "Pastoral editing must be a deliberate action");

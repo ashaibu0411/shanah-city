@@ -106,8 +106,9 @@ export function ChoirAcademyLessonPage({ groupId, courseId, lessonId }: ChoirAca
       title={lesson.title}
       subtitle={payload.courseTitle}
       showTabs={false}
+      layout="reading"
     >
-      <div className="choir-card p-4 space-y-4">
+      <div className={lesson.type === "article" ? "reading-prose space-y-4" : "choir-card reading-keep p-4 space-y-4"}>
         {lesson.type === "video" && lesson.youtubeVideoId ? (
           <WorshipYouTubeReference videoId={lesson.youtubeVideoId} title={lesson.title} />
         ) : null}
@@ -119,7 +120,7 @@ export function ChoirAcademyLessonPage({ groupId, courseId, lessonId }: ChoirAca
         ) : null}
 
         {lesson.type === "article" && lesson.bodyMarkdown ? (
-          <div className="prose prose-sm max-w-none text-[var(--choir-body)] whitespace-pre-wrap">
+          <div className="reading-prose max-w-none whitespace-pre-wrap text-base leading-7 text-[var(--choir-body)]">
             {lesson.bodyMarkdown}
           </div>
         ) : null}

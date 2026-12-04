@@ -38,7 +38,7 @@ export function VisionDocument({ content, onSuggest }: { content: string; onSugg
   });
   const months = /^(January|February|March|April|May|June|July|August|September|October|November|December):/;
   return (
-    <article className="w-full min-w-0 space-y-5 font-sans text-[17px] font-normal leading-[1.72] tracking-normal text-slate-800 dark:text-slate-100 sm:text-[18px] sm:leading-[1.75]">
+    <article className="reading-prose w-full min-w-0 space-y-5 font-sans text-[17px] font-normal leading-[1.72] tracking-normal text-slate-800 dark:text-slate-100 sm:text-[18px] sm:leading-[1.75]">
       {sections.map((part, index) => {
         if (part.kind === "heading") {
           return <div key={index} className="!mt-8 min-w-0 space-y-3 border-b border-slate-200 dark:border-slate-600 pb-4 first:!mt-0">

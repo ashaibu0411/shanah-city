@@ -134,7 +134,7 @@ export function ChoirWorshipEventDetailPage({ groupId, eventId }: ChoirWorshipEv
   const showRegister = searchParams.get("register") === "1" || payload.canRegister;
 
   return (
-    <div className="choir-group-home choir-worship-events-page choir-page-shell space-y-[18px] pb-10">
+    <div className="reading-page choir-group-home choir-worship-events-page choir-page-shell space-y-[18px] pb-10">
       <ChoirSetlistHeader groupId={groupId} chatHref={`/groups/${encodeURIComponent(groupId)}?chat=1`} />
 
       <Link href={choirWorshipEventsHref(groupId)} className="text-sm font-semibold text-[var(--choir-gold-dark)]">
@@ -153,12 +153,12 @@ export function ChoirWorshipEventDetailPage({ groupId, eventId }: ChoirWorshipEv
         </div>
       </div>
 
-      <section className="choir-card space-y-3 p-4">
+      <section className="reading-section reading-prose space-y-3">
         <h2 className="font-display text-lg font-bold text-[var(--choir-heading)]">About the event</h2>
-        <p className="text-sm leading-relaxed whitespace-pre-wrap text-[var(--choir-body)]">{payload.description}</p>
+        <p className="whitespace-pre-wrap text-base leading-7 text-[var(--choir-body)]">{payload.description}</p>
       </section>
 
-      <section className="choir-card space-y-2 p-4 text-sm text-[var(--choir-body)]">
+      <section className="reading-section reading-prose space-y-2 text-base text-[var(--choir-body)]">
         <h2 className="font-display text-lg font-bold text-[var(--choir-heading)]">Event information</h2>
         <p>
           <span className="font-semibold">Organizer:</span> {payload.organizerLabel}
@@ -191,7 +191,7 @@ export function ChoirWorshipEventDetailPage({ groupId, eventId }: ChoirWorshipEv
       ) : null}
 
       {payload.teamVolunteerOpen ? (
-        <section className="choir-card space-y-3 p-4">
+        <section className="reading-keep form-page choir-card space-y-3 p-4">
           <h2 className="font-display text-lg font-bold text-[var(--choir-heading)]">Join event team</h2>
           <p className="text-sm text-[var(--choir-muted)]">
             Express interest to serve at this event. Leadership will review before any assignment is confirmed.
@@ -230,7 +230,7 @@ export function ChoirWorshipEventDetailPage({ groupId, eventId }: ChoirWorshipEv
       ) : null}
 
       {(payload.recapSummary || payload.recapPhotoUrls.length > 0 || payload.recapVideoUrls.length > 0) && (
-        <section className="choir-card space-y-3 p-4">
+        <section className="reading-section reading-prose space-y-3">
           <h2 className="font-display text-lg font-bold text-[var(--choir-heading)]">Event recap</h2>
           {payload.recapSummary ? (
             <p className="text-sm whitespace-pre-wrap text-[var(--choir-body)]">{payload.recapSummary}</p>

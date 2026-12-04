@@ -1,0 +1,133 @@
+/*
+  Reading layout V5.
+  The app shell already supplies the 16px mobile gutter (24px from lg).
+  Reading pages do not add a second horizontal padding.
+  Functional cards opt in with .reading-keep.
+*/
+
+.app-main .reading-page {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+  padding-inline: 0;
+  color: var(--color-ink);
+}
+
+.app-main .directory-page {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding-inline: 0;
+  color: var(--color-ink);
+}
+
+.reading-prose {
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.app-main .reading-prose :is(h1, h2, h3) {
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.app-main .reading-prose h1 {
+  font-size: clamp(1.75rem, 4vw, 2.35rem);
+  font-weight: 600;
+}
+
+.app-main .reading-prose h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.reading-prose :is(p, li) {
+  overflow-wrap: anywhere;
+}
+
+.reading-prose :is(ol, ul) {
+  margin-top: 0.75rem;
+  padding-left: 1.25rem;
+}
+
+.reading-prose li + li {
+  margin-top: 0.65rem;
+}
+
+.reading-section {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+
+.app-main .reading-page :is(
+  .editorial-section,
+  .editorial-card,
+  .editorial-quote,
+  .editorial-surface,
+  .editorial-lead-card,
+  .editorial-page-header:not(.editorial-page-header-flat),
+  .mobile-card
+) {
+  margin-top: 1.25rem;
+  padding: 1rem 0 0 !important;
+  border: 0 !important;
+  border-top: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.app-main .reading-page .reading-keep,
+.app-main .directory-page .reading-keep {
+  border: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent) !important;
+  border-radius: 0.75rem !important;
+  background: var(--color-surface) !important;
+  box-shadow: none !important;
+  padding: 0.75rem 1rem !important;
+}
+
+.reading-page :is(input, textarea, select),
+.directory-page :is(input, textarea, select),
+.form-page :is(input, textarea, select) {
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.reading-page :is(input, select),
+.directory-page :is(input, select),
+.form-page :is(input, select),
+.reading-page button,
+.directory-page button,
+.form-page button {
+  min-height: 44px;
+}
+
+.reading-page textarea:not([data-no-autogrow]),
+.directory-page textarea:not([data-no-autogrow]),
+.form-page textarea:not([data-no-autogrow]) {
+  width: 100%;
+  min-height: 7.5rem;
+  max-height: 40vh;
+  field-sizing: content;
+}
+
+body[data-mobile-keyboard-open] :is(.reading-page, .directory-page, .form-page) :is(button, [type="submit"]) {
+  scroll-margin-bottom: 1.5rem;
+}
+
+.app-main .reading-page.couples-reading {
+  --couples-page-padding: 0px;
+}
+
+.app-main :is(.reading-page, .directory-page).choir-page-shell {
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* Messaging keeps its own composer, keyboard, and safe-area rules. */
+.app-main :is(.messages-hub-root, .messaging-conversation) :is(input, textarea, select, button) {
+  field-sizing: auto;
+}

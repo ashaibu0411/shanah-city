@@ -6,7 +6,7 @@ import { MobilePremiumFrame } from "@/components/app/MobilePremiumFrame";
 import { useAppShell } from "@/components/app/AppShellContext";
 import { DevotionCoverArt } from "@/components/devotions/DevotionCoverArt";
 import type { Devotion } from "@/lib/types";
-import { Button, Card } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { DevotionBody } from "@/components/devotions/DevotionBody";
 import { DevotionScriptureProvider } from "@/components/devotions/DevotionScriptureContext";
 import { DevotionListenPlayer } from "@/components/devotions/DevotionListenPlayer";
@@ -158,17 +158,9 @@ export function DevotionDetail({
     </>
   );
 
-  if (isMobileApp) {
-    return (
-      <DevotionScriptureProvider devotion={devotion}>
-        <div className="mobile-card mobile-premium-surface p-4">{content}</div>
-      </DevotionScriptureProvider>
-    );
-  }
-
   return (
     <DevotionScriptureProvider devotion={devotion}>
-      <Card>{content}</Card>
+      <article className="reading-page reading-prose">{content}</article>
     </DevotionScriptureProvider>
   );
 }

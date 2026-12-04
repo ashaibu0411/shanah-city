@@ -181,7 +181,7 @@ export function CouplesMarriageDevotionals() {
 
   return (
     <div className={`${couplesHubPremium.page} couples-hub-typography min-h-full`}>
-      <div className="mx-auto w-full max-w-lg">
+      <div className="reading-page couples-reading w-full">
         <header
           className="sticky top-0 z-30 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] py-3 text-white safe-top"
         >
@@ -251,9 +251,7 @@ export function CouplesMarriageDevotionals() {
                     <CouplesLoadingSkeleton rows={3} />
                   </div>
                 ) : (
-                  <article
-                    className="mt-5 rounded-[var(--couples-radius-card)] bg-gradient-to-b from-[var(--couples-ivory)] to-white p-6 shadow-sm ring-1 ring-[var(--couples-border)]"
-                  >
+                  <article className="reading-section reading-prose mt-5">
                     {useExamplePreview ? (
                       <>
                         <p className="text-xs font-semibold uppercase tracking-wide text-[var(--couples-muted)]">
@@ -478,7 +476,7 @@ export function CouplesMarriageDevotionals() {
             <span className="h-11 w-11" />
           </header>
 
-          <article className="mx-auto w-full max-w-lg flex-1 overflow-y-auto px-[var(--couples-page-padding)] py-6 pb-12">
+          <article className="reading-prose mx-auto w-full max-w-[760px] flex-1 overflow-y-auto px-4 py-6 pb-12">
             <p className="text-sm text-[var(--couples-muted)]">{formatDevotionalDate(readingDevotional.publishDate)}</p>
             <h2
               className="mt-2 font-[family-name:var(--font-couples-display)] text-3xl font-semibold leading-tight text-[var(--couples-text)]"

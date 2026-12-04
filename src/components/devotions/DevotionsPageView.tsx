@@ -25,7 +25,7 @@ export function DevotionsPageView({ devotions }: DevotionsPageViewProps) {
 
   if (isMobileApp) {
     return (
-      <div className="mobile-devotions-page space-y-4">
+      <div className="directory-page mobile-devotions-page space-y-4">
         <MobileDevotionsPageHeader />
 
         {featured ? <MobileDevotionFeaturedHero devotion={featured} /> : null}
@@ -54,7 +54,7 @@ export function DevotionsPageView({ devotions }: DevotionsPageViewProps) {
   }
 
   return (
-    <>
+    <div className="directory-page">
       <PageHeader
         eyebrow="Daily"
         title="Devotions"
@@ -68,6 +68,6 @@ export function DevotionsPageView({ devotions }: DevotionsPageViewProps) {
       ) : (
         <DevotionsFeed devotions={devotions} />
       )}
-    </>
+    </div>
   );
 }

@@ -9,14 +9,14 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <>
+    <div className="reading-prose">
       <PageHeader
         eyebrow="Legal"
         title="Privacy Policy"
         description={`How ${site.name} collects, uses, and protects information in our app and website.`}
       />
 
-      <div className="mb-8 rounded-2xl bg-sand-100 px-5 py-4 text-sm text-night-700 ring-1 ring-night-900/5">
+      <div className="reading-keep mb-8 rounded-2xl bg-sand-100 px-5 py-4 text-sm text-night-700 ring-1 ring-night-900/5">
         <p>
           <span className="font-semibold text-night-900">Effective date:</span>{" "}
           {privacyPolicyMeta.effectiveDate}
@@ -56,6 +56,6 @@ export default function PrivacyPage() {
           </section>
         ))}
       </div>
-    </>
+    </div>
   );
 }

@@ -106,10 +106,10 @@ export function DevotionScriptureReader({
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 mt-auto flex max-h-[min(88dvh,720px)] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border-0 bg-[#f8f7f4] p-0 text-night-900 shadow-app-md backdrop:bg-night-900/45 dark:bg-night-950 dark:text-sand-100"
+      className="fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 mt-auto flex max-h-[min(88dvh,720px)] w-full max-w-[760px] flex-col overflow-hidden rounded-t-2xl border-0 bg-[#f8f7f4] p-0 text-night-900 shadow-app-md backdrop:bg-night-900/45 dark:bg-night-950 dark:text-sand-100"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <header className="shrink-0 border-b border-night-900/8 px-5 pb-3 pt-4 dark:border-white/15">
+      <header className="shrink-0 border-b border-night-900/8 px-4 pb-3 pt-4 dark:border-white/15">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="font-display text-lg font-semibold leading-snug text-night-900 dark:text-white">
@@ -131,7 +131,7 @@ export function DevotionScriptureReader({
           <select
             value={translation}
             onChange={(event) => setTranslation(event.target.value as BibleTranslationId)}
-            className="mt-1 w-full min-h-11 rounded-xl border border-night-900/12 bg-white px-3 text-sm text-night-900 dark:border-white/20 dark:bg-night-900 dark:text-sand-50"
+            className="mt-1 w-full min-h-11 rounded-xl border border-night-900/12 bg-white px-3 text-base text-night-900 dark:border-white/20 dark:bg-night-900 dark:text-sand-50"
           >
             {BIBLE_TRANSLATIONS.map((t) => (
               <option key={t.id} value={t.id}>
@@ -143,7 +143,7 @@ export function DevotionScriptureReader({
         </label>
       </header>
 
-      <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+      <div className="reading-prose flex-1 overflow-y-auto overscroll-contain px-4 py-4">
         {loading ? (
           <p className="text-sm text-night-500 dark:text-sand-300">Loading passage…</p>
         ) : passage?.kind === "inApp" ? (
