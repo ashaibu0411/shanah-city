@@ -34,7 +34,8 @@ assert.match(hub, /md:grid-cols-2 xl:grid-cols-3/, "responsive ministry cards");
 assert.match(hub, /directory-page/, "directory-width dashboard");
 assert.match(hub, /reading-page/, "reading column for the vision document");
 assert.match(hub, /VisionDocument/, "formatted vision reading view");
-assert.match(hub, /ApprovalHistoryPanel|Approval & review history/);
+assert.match(hub, /VisionApprovalHistory|Approval & review history/);
+assert.match(readFileSync(join(process.cwd(), "src/components/vision/VisionApprovalHistory.tsx"), "utf8"), /Approval & review history/);
 assert.match(hub, /noopener noreferrer/);
 
 assert.deepEqual(normalizeVisionReferenceUrl(""), { url: null });

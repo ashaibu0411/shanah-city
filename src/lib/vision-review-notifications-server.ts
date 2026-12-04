@@ -136,7 +136,7 @@ async function deliverOwnerPush(input: {
       title: input.title,
       body: input.body,
       url: input.href,
-    });
+    }, { recentDeviceWindowDays: 30 });
     await removeDailyPushDuplicate(input.userId, input.title, input.href);
   } catch (error) {
     console.warn("[vision] feedback push failed", error instanceof Error ? error.message : "unknown");
@@ -399,7 +399,7 @@ export async function sendOutstandingVisionReviewReminder(input: {
         title: VISION_REVIEW_REMINDER_TITLE,
         body: VISION_REVIEW_REMINDER_BODY,
         url: href,
-      });
+      }, { recentDeviceWindowDays: 30 });
       for (const userId of fresh) {
         await removeDailyPushDuplicate(userId, VISION_REVIEW_REMINDER_TITLE, href);
       }
