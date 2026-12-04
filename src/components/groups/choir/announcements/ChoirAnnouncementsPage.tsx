@@ -107,7 +107,7 @@ export function ChoirAnnouncementsPage({ groupId }: ChoirAnnouncementsPageProps)
   }
 
   return (
-    <div className="choir-group-home choir-announcements-page choir-page-shell space-y-5 pb-8">
+    <div className="reading-page choir-group-home choir-announcements-page choir-page-shell space-y-5 pb-8">
       <ChoirSetlistHeader groupId={groupId} chatHref={chatHref} />
 
       <div>
@@ -123,13 +123,11 @@ export function ChoirAnnouncementsPage({ groupId }: ChoirAnnouncementsPageProps)
 
       <section aria-label="Announcements">
         {payload.announcements.length === 0 ? (
-          <div className="choir-card p-4">
-            <p className="text-sm text-[var(--choir-muted)]">No announcements yet.</p>
-          </div>
+          <p className="text-base text-[var(--choir-muted)]">No announcements yet.</p>
         ) : (
           <ul className="space-y-3">
             {payload.announcements.map((item) => (
-              <li key={item.id} id={`announcement-${item.id}`} className="choir-card p-4 scroll-mt-24">
+              <li key={item.id} id={`announcement-${item.id}`} className="reading-section reading-prose scroll-mt-24">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-xs font-bold uppercase tracking-wide text-[var(--choir-gold-dark)]">
@@ -151,7 +149,7 @@ export function ChoirAnnouncementsPage({ groupId }: ChoirAnnouncementsPageProps)
                     </button>
                   ) : null}
                 </div>
-                <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-[var(--choir-body)]">
+                <p className="mt-3 whitespace-pre-wrap text-base leading-7 text-[var(--choir-body)]">
                   {item.body}
                 </p>
               </li>

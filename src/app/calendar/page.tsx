@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui";
 
 export default function CalendarPage() {
   return (
-    <>
+    <div className="directory-page">
       <PageHeader
         eyebrow="Schedule"
         title="Church calendar"
@@ -13,6 +13,6 @@ export default function CalendarPage() {
       <Suspense fallback={<p className="text-sm text-night-600">Loading calendar…</p>}>
         <CalendarHub />
       </Suspense>
-    </>
+    </div>
   );
 }

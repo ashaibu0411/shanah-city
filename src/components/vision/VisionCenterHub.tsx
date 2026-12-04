@@ -203,7 +203,7 @@ export function VisionCenterHub({ owner, planId }: { owner: boolean; planId?: st
     commentFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   return (
-    <div className="vision-center-readable mx-auto w-full font-sans max-w-[1440px] min-w-0 space-y-8 px-1 pb-24 text-slate-900 dark:text-slate-100 sm:px-3 lg:px-6">
+    <div className="directory-page vision-center-readable w-full min-w-0 space-y-8 pb-24 font-sans text-slate-900 dark:text-slate-100">
       <header className="rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 p-7 text-white shadow-lg sm:p-10 lg:p-12">
         <p className="text-sm font-extrabold uppercase tracking-[.1em] text-blue-100">Shanah City · Private leadership</p>
         <h1 className="mt-3 text-[30px] font-bold leading-[1.2] tracking-tight sm:text-[38px]">{planId ? "Ministry Vision" : "2027 Vision Center"}</h1>
@@ -331,7 +331,7 @@ export function VisionCenterHub({ owner, planId }: { owner: boolean; planId?: st
                     <label className="block text-base font-bold">Detailed direction<GrowingVisionTextarea className={field + " mt-2 font-normal leading-[1.8]"} value={content} onChange={e => setContent(e.target.value)} maxLength={20000}/></label>
                     <div className="flex flex-wrap gap-3"><button className={button} disabled={busy}>Save vision revision</button><button type="button" className={secondary} onClick={() => setEditingVision(false)}>Cancel editing</button></div>
                   </form>
-                ) : <div id="vision-direction" className="w-full min-w-0 scroll-mt-24 border-t border-slate-200 dark:border-slate-600 pt-8"><VisionDocument content={selected.content} onSuggest={suggestFor} /></div>}
+                ) : <div id="vision-direction" className="reading-page w-full min-w-0 scroll-mt-24 border-t border-slate-200 pt-8 dark:border-slate-600"><VisionDocument content={selected.content} onSuggest={suggestFor} /></div>}
                 <p className="border-t border-slate-100 pt-5 text-sm font-semibold text-slate-500 dark:text-slate-300">Version {selected.version} · Private leadership material</p>
               </section>
               {selected.ministryKey === "men" && <MenLegacyScorecard />}

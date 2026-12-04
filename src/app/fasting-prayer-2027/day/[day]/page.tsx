@@ -24,7 +24,7 @@ export default async function FastingPrayerDay({ params }: { params: Promise<{ d
 
   return (
     <AboutScriptureProvider>
-    <main className="mx-auto max-w-2xl px-0 pb-8 pt-3 sm:px-4 sm:pt-6 text-night-900 dark:text-sand-100">
+    <main className="reading-page reading-prose pb-8 pt-3 text-night-900 dark:text-sand-100">
       <Link href="/fasting-prayer-2027" className="text-sm font-semibold underline">
         ← All 14 days
       </Link>
@@ -40,7 +40,7 @@ export default async function FastingPrayerDay({ params }: { params: Promise<{ d
       </header>
       <section
         id="prayer-times"
-        className="mt-3 rounded-xl border border-night-900/10 bg-white p-3 sm:p-4 dark:border-white/10 dark:bg-white/5"
+        className="reading-keep mt-3 rounded-xl border border-night-900/10 bg-white p-3 sm:p-4 dark:border-white/10 dark:bg-white/5"
       >
         <h2 className="text-lg font-semibold">Today&apos;s prayer times (MST)</h2>
         <ul className="mt-2 space-y-1 text-base">
@@ -49,13 +49,13 @@ export default async function FastingPrayerDay({ params }: { params: Promise<{ d
           ))}
         </ul>
       </section>
-      <section className="mt-5 border-t border-night-900/10 pt-4 dark:border-white/10">
-        <h2 className="text-lg font-semibold">Key scripture</h2>
+      <section className="reading-section">
+        <h2>Key scripture</h2>
         <p className="mt-3 text-xl leading-relaxed"><AboutScriptureCite reference={scripture} /></p>
         <p className="mt-3 text-base leading-relaxed">{content.introduction}</p>
       </section>
-      <section className="mt-5 border-t border-night-900/10 pt-4 dark:border-white/10">
-        <h2 className="text-xl font-semibold">Scriptures</h2>
+      <section className="reading-section">
+        <h2>Scriptures</h2>
         <ol className="mt-3 list-decimal space-y-3 pl-5 text-base leading-relaxed">
           {content.scriptures.map((item, i) => {
             const [reference, ...description] = item.split(" – ");
@@ -63,8 +63,8 @@ export default async function FastingPrayerDay({ params }: { params: Promise<{ d
           })}
         </ol>
       </section>
-      <section className="mt-5 border-t border-night-900/10 pt-4 dark:border-white/10">
-        <h2 className="text-xl font-semibold">Prophetic Prayers</h2>
+      <section className="reading-section">
+        <h2>Prophetic Prayers</h2>
         <ol className="mt-3 list-decimal space-y-3 pl-5 text-base leading-relaxed">
           {content.prayers.map((item, i) => (
             <li key={i} className="pl-1">

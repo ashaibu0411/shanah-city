@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function SmsConsentPage() {
   return (
-    <main className="space-y-8">
+    <main className="form-page space-y-8">
       <header className="space-y-3">
         <p className="text-xs font-semibold uppercase tracking-widest text-[#10264a]">Shanah City · SMS program</p>
         <h1 className="text-3xl font-semibold tracking-tight text-[#17191c] sm:text-4xl">

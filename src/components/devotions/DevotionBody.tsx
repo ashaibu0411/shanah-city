@@ -12,7 +12,7 @@ export function DevotionBody({
 
   if (!legacy) {
     return (
-      <div className={`text-sm leading-relaxed text-night-600 dark:text-sand-200 ${className}`.trim()}>
+      <div className={`text-base leading-7 text-night-700 dark:text-sand-200 ${className}`.trim()}>
         <ScriptureAwareRichText text={devotion.content} />
       </div>
     );
@@ -38,7 +38,7 @@ export function DevotionBody({
       )}
 
       {devotion.content ? (
-        <div className="mt-4 text-sm leading-relaxed text-night-600">
+        <div className="mt-4 text-base leading-7 text-night-700 dark:text-sand-200">
           <ScriptureAwareRichText text={devotion.content} />
         </div>
       ) : null}

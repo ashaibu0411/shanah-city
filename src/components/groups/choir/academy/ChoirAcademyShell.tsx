@@ -11,6 +11,7 @@ type ChoirAcademyShellProps = {
   title?: string;
   subtitle?: string;
   showTabs?: boolean;
+  layout?: "reading" | "directory";
   children: React.ReactNode;
 };
 
@@ -20,10 +21,11 @@ export function ChoirAcademyShell({
   title = "Worship Academy",
   subtitle = "Grow your gift. Deepen your worship.",
   showTabs = true,
+  layout = "directory",
   children,
 }: ChoirAcademyShellProps) {
   return (
-    <div className="choir-group-home choir-academy-page choir-calendar-page choir-page-shell space-y-[18px] pb-10">
+    <div className={`${layout === "reading" ? "reading-page" : "directory-page"} choir-group-home choir-academy-page choir-calendar-page choir-page-shell space-y-[18px] pb-10`}>
       <ChoirSetlistHeader groupId={groupId} chatHref={groupChatHref} />
       <div>
         <h1 className="font-display text-2xl font-bold text-[var(--choir-heading)]">{title}</h1>

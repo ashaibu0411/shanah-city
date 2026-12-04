@@ -24,7 +24,7 @@ export default async function GroupAnnouncementsPage({ params }: AnnouncementsPa
   }
 
   return (
-    <div className="min-h-full bg-[#FAF7F1] px-4 pb-6 pt-2 dark:bg-[var(--color-bg)]">
+    <div className="min-h-full bg-[#FAF7F1] pb-6 pt-2 dark:bg-[var(--color-bg)]">
       <ChoirAnnouncementsPage groupId={id} />
     </div>
   );

@@ -9,8 +9,8 @@ export default async function MarriageModulePage({
 }) {
   const { moduleId } = await params;
   return (
-    <div className={marriagePremium.page}>
-      <div className={marriagePremium.inset}>
+    <div className="reading-page form-page pb-28 pt-2 text-night-900 dark:text-sand-100">
+      <div>
         <Suspense fallback={<p className={marriagePremium.cardMuted}>Loading module…</p>}>
           <MarriageModuleExperience moduleId={moduleId} />
         </Suspense>

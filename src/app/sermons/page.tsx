@@ -9,7 +9,7 @@ export default async function SermonsPage() {
   const videos = await getChannelSermons(50);
 
   return (
-    <div className="sc-v4-sermons media-v3">
+    <div className="directory-page sc-v4-sermons media-v3">
       <MediaCompactHeader title="Sermons" />
       <p className="mt-1 text-sm text-night-600 dark:text-sand-300">
         Faith begins, grows, and strengthens through hearing the Word of God.{" "}

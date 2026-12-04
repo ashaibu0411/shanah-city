@@ -1,15 +1,14 @@
 import Link from "next/link";
-import { marriagePremium } from "@/components/marriage/marriage-counseling-premium";
 
 export default function MarriageAboutPage() {
   return (
-    <div className={marriagePremium.page}>
-      <div className={marriagePremium.inset}>
+    <div className="reading-page reading-prose pb-8 pt-2">
+      <div>
         <Link href="/marriage" className="text-sm font-semibold text-clay-700">
           ← Hub
         </Link>
         <h1 className="mt-2 font-display text-2xl font-semibold">About this program</h1>
-        <div className={`${marriagePremium.card} mt-6 space-y-3 text-sm leading-relaxed`}>
+        <div className="reading-section space-y-3 text-base leading-7">
           <p>
             Shanah City&apos;s Marriage &amp; Relationships hub supports premarital preparation, marriage
             enrichment, and counselor-guided exercises. Each partner uses their own login; answers stay

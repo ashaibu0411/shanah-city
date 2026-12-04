@@ -6,6 +6,7 @@ import { PublicComplianceChrome } from "@/components/compliance/PublicCompliance
 import { APP_THEME_STORAGE_KEY } from "@/lib/theme";
 import { brandLogos, site } from "@/lib/site";
 import "./globals.css";
+import "./reading-layout.css";
 import "./marriage-counselor.css";
 
 const bootLogoSrc = `${brandLogos.light}?boot=2`;
