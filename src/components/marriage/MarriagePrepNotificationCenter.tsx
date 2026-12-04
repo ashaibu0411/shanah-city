@@ -127,9 +127,14 @@ export function MarriagePrepNotificationCenter({
               className="marriage-updates-sheet"
             >
               <div className="marriage-updates-header">
-                <h2 id={titleId} className="marriage-updates-title">
-                  {panelLabel}
-                </h2>
+                <div className="marriage-updates-heading">
+                  <h2 id={titleId} className="marriage-updates-title">
+                    {panelLabel}
+                  </h2>
+                  <p className="marriage-updates-count">
+                    {unread === 1 ? "1 unread" : `${unread} unread`}
+                  </p>
+                </div>
                 <div className="marriage-updates-header-actions">
                   <button
                     type="button"

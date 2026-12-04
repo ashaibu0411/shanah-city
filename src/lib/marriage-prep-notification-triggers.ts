@@ -39,10 +39,12 @@ export function marriageAssessmentReviewPath(journeyId: string, moduleId: string
   return `/marriage/counselor/review/${journeyId}/${encodeURIComponent(session.sessionKey)}#${anchor}`;
 }
 
+const ASSESSMENT_ALERT_TITLE = "New Assessment Submitted";
 const ASSESSMENT_ALERT_BODY =
-  "A partner submitted a module assessment for your review. Answers are not included in this alert.";
+  "A participant in one of your assigned counseling cases has submitted an assessment for review.";
+const JOINT_REVIEW_TITLE = "Assessment Ready for Review";
 const JOINT_REVIEW_BODY =
-  "Both partners submitted this module assessment. It is ready for joint review. Answers are not included in this alert.";
+  "Both partners have completed their assessment. You can now review their responses in the Marriage Counseling Hub.";
 const UNASSIGNED_BODY =
   "A Marriage Prep assessment was submitted and this couple has no assigned counselor. Pastoral assignment is needed. Answers are not included in this alert.";
 
@@ -359,11 +361,11 @@ export async function notifyCounselorAssessmentSubmitted(
     audience: "counselor",
     kind: "counselor_assessment_submitted",
     referenceKey: `${moduleId}:${submitterUserId}`,
-    title: "Assessment submitted",
+    title: ASSESSMENT_ALERT_TITLE,
     body: ASSESSMENT_ALERT_BODY,
     actionPath: marriageAssessmentReviewPath(journey.id, moduleId),
-    pushTitle: "Marriage Prep assessment",
-    pushBody: "A partner submitted an assessment for your review.",
+    pushTitle: ASSESSMENT_ALERT_TITLE,
+    pushBody: ASSESSMENT_ALERT_BODY,
   });
 }
 
@@ -380,11 +382,11 @@ export async function notifyCounselorAssessmentsReadyForJointReview(
     audience: "counselor",
     kind: "counselor_assessment_both_submitted",
     referenceKey: moduleId,
-    title: "Assessment ready for joint review",
+    title: JOINT_REVIEW_TITLE,
     body: JOINT_REVIEW_BODY,
     actionPath: marriageAssessmentReviewPath(journey.id, moduleId),
-    pushTitle: "Marriage Prep review",
-    pushBody: "Both partners submitted an assessment. It is ready for joint review.",
+    pushTitle: JOINT_REVIEW_TITLE,
+    pushBody: JOINT_REVIEW_BODY,
   });
 }
 
