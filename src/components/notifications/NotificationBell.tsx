@@ -51,6 +51,8 @@ function notificationIcon(type: AppNotificationItemType) {
       return "📋";
     case "vision":
       return "📜";
+    case "marriage":
+      return "✉";
     default:
       return "✉";
   }
@@ -109,6 +111,8 @@ function notificationTone(type: AppNotificationItemType) {
       return "bg-amber-500/15 text-amber-700";
     case "vision":
       return "bg-blue-500/15 text-blue-700";
+    case "marriage":
+      return "bg-clay-500/15 text-clay-700";
     default:
       return "bg-fuchsia-500/15 text-fuchsia-500";
   }

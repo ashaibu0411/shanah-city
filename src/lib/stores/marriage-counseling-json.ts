@@ -1626,6 +1626,15 @@ export async function listActivePremaritalJourneyIds() {
     .map((j) => j.id);
 }
 
+export async function hasPremaritalReminderDelivery(kind: string, referenceKey: string) {
+  const store = await readStore();
+  return Boolean(
+    store.premaritalReminderDeliveries?.some(
+      (delivery) => delivery.kind === kind && delivery.referenceKey === referenceKey,
+    ),
+  );
+}
+
 export async function tryRecordPremaritalReminderDelivery(input: {
   id: string;
   kind: string;

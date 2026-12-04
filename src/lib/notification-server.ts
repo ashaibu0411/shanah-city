@@ -1,3 +1,4 @@
+import { getMarriagePrepBellItems } from "@/lib/marriage-prep-notification-bell";
 import { getPushInboxItems } from "@/lib/push-inbox-server";
 import { getGroups } from "@/lib/group-server";
 import { getFeedNotificationItems } from "@/lib/feed-notification-items";
@@ -37,17 +38,26 @@ function countByType(items: AppNotificationItem[], type: AppNotificationItemType
 
 export async function getRawAppNotificationItems(userId: string): Promise<AppNotificationItem[]> {
   const groups = await getGroups();
-  const [directItems, groupItems, feedItems, ministryReportItems, pushItems] = await Promise.all([
-    messageStore().getUnreadDirectMessageSummary(userId),
-    groupChatStore().getUnreadGroupChatSummary(userId, groups),
-    getFeedNotificationItems(userId),
-    getMinistryReportNotificationItems(userId),
-    // Push inbox rows live only in Prisma. Local and isolated JSON mode has no
-    // equivalent table, so skip that query instead of failing the whole summary.
-    useDatabase() ? getPushInboxItems(userId) : [],
-  ]);
+  const [directItems, groupItems, feedItems, ministryReportItems, pushItems, marriageItems] =
+    await Promise.all([
+      messageStore().getUnreadDirectMessageSummary(userId),
+      groupChatStore().getUnreadGroupChatSummary(userId, groups),
+      getFeedNotificationItems(userId),
+      getMinistryReportNotificationItems(userId),
+      // Push inbox rows live only in Prisma. Local and isolated JSON mode has no
+      // equivalent table, so skip that query instead of failing the whole summary.
+      useDatabase() ? getPushInboxItems(userId) : [],
+      getMarriagePrepBellItems(userId),
+    ]);
 
-  return [...directItems, ...groupItems, ...feedItems, ...ministryReportItems, ...pushItems].sort(
+  return [
+    ...directItems,
+    ...groupItems,
+    ...feedItems,
+    ...ministryReportItems,
+    ...pushItems,
+    ...marriageItems,
+  ].sort(
     (a, b) => new Date(b.at).getTime() - new Date(a.at).getTime(),
   );
 }
@@ -84,9 +94,10 @@ export async function getAppNotifications(userId: string): Promise<AppNotificati
     .filter((item) => item.type === "group_chat")
     .reduce((sum, item) => sum + item.count, 0);
   const pushCount = items.filter((item) => item.type === "push").length;
+  const marriageCount = items.filter((item) => item.type === "marriage").length;
 
   return {
-    total: visibleDirect + visibleGroup + feedTotal + ministryReports + pushCount,
+    total: visibleDirect + visibleGroup + feedTotal + ministryReports + pushCount + marriageCount,
     directMessages: directMessagesUnread,
     groupChat: groupChatUnread,
     community,

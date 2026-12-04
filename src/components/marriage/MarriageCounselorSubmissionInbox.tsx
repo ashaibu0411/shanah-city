@@ -8,6 +8,7 @@ import { readJsonResponse } from "@/lib/read-json-response";
 type Category = "all" | "submissions" | "unread";
 const submissionKinds = new Set<string>([
   "counselor_assessment_submitted",
+  "counselor_assessment_both_submitted",
   "counselor_homework_submitted",
   "counselor_homework_both_submitted",
   "counselor_homework_review_pending",

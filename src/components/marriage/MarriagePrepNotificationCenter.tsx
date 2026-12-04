@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import type { MarriagePrepNotificationListView } from "@/lib/marriage-prep-notification-types";
-import { marriagePremium } from "@/components/marriage/marriage-counseling-premium";
 import { readJsonResponse } from "@/lib/read-json-response";
+import { notifyNotificationsChanged } from "@/lib/use-notifications";
 
 type Props = {
   initialUnreadCount?: number;
   panelLabel?: string;
   buttonLabel?: string;
+  defaultOpen?: boolean;
+  fixture?: MarriagePrepNotificationListView;
 };
 
 function formatWhen(iso: string) {
@@ -24,14 +27,23 @@ export function MarriagePrepNotificationCenter({
   initialUnreadCount = 0,
   panelLabel = "Your updates",
   buttonLabel = "Updates",
+  defaultOpen = false,
+  fixture,
 }: Props) {
-  const [open, setOpen] = useState(false);
-  const [data, setData] = useState<MarriagePrepNotificationListView | null>(null);
-  const [unread, setUnread] = useState(initialUnreadCount);
+  const titleId = useId();
+  const [open, setOpen] = useState(defaultOpen);
+  const [data, setData] = useState<MarriagePrepNotificationListView | null>(fixture ?? null);
+  const [unread, setUnread] = useState(fixture?.unreadCount ?? initialUnreadCount);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [mounted, setMounted] = useState(false);
 
   const load = useCallback(async () => {
+    if (fixture) {
+      setData(fixture);
+      setUnread(fixture.unreadCount);
+      return;
+    }
     setError("");
     const res = await fetch("/api/marriage/notifications", { cache: "no-store" });
     const body = await readJsonResponse<{ notifications?: MarriagePrepNotificationListView; error?: string }>(
@@ -43,19 +55,38 @@ export function MarriagePrepNotificationCenter({
     }
     setData(body.notifications ?? null);
     setUnread(body.notifications?.unreadCount ?? 0);
+    notifyNotificationsChanged();
+  }, [fixture]);
+
+  useEffect(() => {
+    setMounted(true);
   }, []);
 
   useEffect(() => {
-    setUnread(initialUnreadCount);
-  }, [initialUnreadCount]);
+    if (!fixture) setUnread(initialUnreadCount);
+  }, [fixture, initialUnreadCount]);
 
-  async function toggleOpen() {
-    const next = !open;
-    setOpen(next);
-    if (next) await load();
-  }
+  useEffect(() => {
+    if (!open) return;
+    void load();
+  }, [open, load]);
+
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   async function markRead(id: string) {
+    if (fixture) return;
     setBusy(true);
     const res = await fetch("/api/marriage/notifications", {
       method: "POST",
@@ -67,6 +98,7 @@ export function MarriagePrepNotificationCenter({
   }
 
   async function markAllRead() {
+    if (fixture) return;
     setBusy(true);
     const res = await fetch("/api/marriage/notifications", {
       method: "POST",
@@ -77,90 +109,109 @@ export function MarriagePrepNotificationCenter({
     if (res.ok) await load();
   }
 
+  const sheet =
+    open && mounted
+      ? createPortal(
+          <div className="marriage-updates-layer">
+            <button
+              type="button"
+              className="marriage-updates-backdrop"
+              aria-label="Close updates"
+              onClick={() => setOpen(false)}
+            />
+            <div
+              id="marriage-prep-notifications-panel"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={titleId}
+              className="marriage-updates-sheet"
+            >
+              <div className="marriage-updates-header">
+                <h2 id={titleId} className="marriage-updates-title">
+                  {panelLabel}
+                </h2>
+                <div className="marriage-updates-header-actions">
+                  <button
+                    type="button"
+                    disabled={busy || unread === 0}
+                    onClick={() => void markAllRead()}
+                    className="marriage-updates-text-action"
+                  >
+                    Mark all read
+                  </button>
+                  <button
+                    type="button"
+                    className="marriage-updates-close"
+                    onClick={() => setOpen(false)}
+                    autoFocus
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+              {error ? <p className="marriage-updates-error">{error}</p> : null}
+              <ul className="marriage-updates-list">
+                {(data?.items ?? []).length === 0 ? (
+                  <li className="marriage-updates-empty">No updates yet.</li>
+                ) : (
+                  data!.items.map((item) => (
+                    <li
+                      key={item.id}
+                      className={
+                        item.readAt ? "marriage-updates-row is-read" : "marriage-updates-row"
+                      }
+                    >
+                      <p className="marriage-updates-row-title">{item.title}</p>
+                      <p className="marriage-updates-row-body">{item.body}</p>
+                      <p className="marriage-updates-row-time">{formatWhen(item.createdAt)}</p>
+                      <div className="marriage-updates-row-actions">
+                        <Link
+                          href={item.actionPath}
+                          className="marriage-updates-action"
+                          onClick={() => {
+                            if (!item.readAt) void markRead(item.id);
+                            setOpen(false);
+                          }}
+                        >
+                          Open
+                        </Link>
+                        {!item.readAt ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void markRead(item.id)}
+                            className="marriage-updates-action"
+                          >
+                            Mark read
+                          </button>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
+
   return (
-    <div className="relative">
+    <div className="marriage-updates-anchor">
       <button
         type="button"
-        onClick={() => void toggleOpen()}
-        className="relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-stone-200 bg-white px-3 text-sm font-semibold text-clay-900 shadow-sm dark:border-white/10 dark:bg-night-900 dark:text-sand-100"
+        onClick={() => setOpen((current) => !current)}
+        className="marriage-updates-trigger"
         aria-expanded={open}
         aria-controls="marriage-prep-notifications-panel"
-        aria-label={
-          unread > 0
-            ? `${buttonLabel}, ${unread} unread`
-            : buttonLabel
-        }
+        aria-label={unread > 0 ? `${buttonLabel}, ${unread} unread` : buttonLabel}
       >
         {buttonLabel}
         {unread > 0 ? (
-          <span className="ml-2 rounded-full bg-clay-700 px-2 py-0.5 text-xs font-bold text-white dark:bg-clay-400 dark:text-night-950">
-            {unread > 9 ? "9+" : unread}
-          </span>
+          <span className="marriage-updates-badge">{unread > 9 ? "9+" : unread}</span>
         ) : null}
       </button>
-
-      {open ? (
-        <div
-          id="marriage-prep-notifications-panel"
-          role="region"
-          aria-label="Marriage Prep notification center"
-          className={`${marriagePremium.card} absolute right-0 z-30 mt-2 w-[min(100vw-2rem,22rem)] shadow-lg`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <p className={marriagePremium.sectionLabel}>{panelLabel}</p>
-            <button
-              type="button"
-              disabled={busy || unread === 0}
-              onClick={() => void markAllRead()}
-              className="min-h-[44px] text-xs font-bold text-clay-700 underline disabled:opacity-40 dark:text-clay-300"
-            >
-              Mark all read
-            </button>
-          </div>
-          {error ? <p className="mt-2 text-sm text-red-800">{error}</p> : null}
-          <ul className="mt-3 max-h-80 space-y-2 overflow-y-auto">
-            {(data?.items ?? []).length === 0 ? (
-              <li className={`${marriagePremium.cardMuted} text-sm`}>No updates yet.</li>
-            ) : (
-              data!.items.map((item) => (
-                <li
-                  key={item.id}
-                  className={`rounded-lg border px-3 py-2 text-sm ${
-                    item.readAt
-                      ? "border-stone-200 opacity-80 dark:border-white/10"
-                      : "border-clay-200 bg-clay-50/60 dark:border-clay-800 dark:bg-clay-950/30"
-                  }`}
-                >
-                  <p className="font-semibold">{item.title}</p>
-                  <p className="mt-1 text-xs text-night-600 dark:text-sand-400">{item.body}</p>
-                  <p className="mt-1 text-[11px] text-night-500">{formatWhen(item.createdAt)}</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <Link
-                      href={item.actionPath}
-                      className="min-h-[44px] text-xs font-bold text-clay-800 underline dark:text-clay-300"
-                      onClick={() => {
-                        if (!item.readAt) void markRead(item.id);
-                      }}
-                    >
-                      Open
-                    </Link>
-                    {!item.readAt ? (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void markRead(item.id)}
-                        className="min-h-[44px] text-xs font-bold text-night-600 underline dark:text-sand-400"
-                      >
-                        Mark read
-                      </button>
-                    ) : null}
-                  </div>
-                </li>
-              ))
-            )}
-          </ul>
-        </div>
-      ) : null}
+      {sheet}
     </div>
   );
 }

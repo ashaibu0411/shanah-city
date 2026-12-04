@@ -1,0 +1,116 @@
+[
+  {
+    "id": "light-360",
+    "within": true,
+    "overflow": false,
+    "panel": {
+      "left": 16,
+      "right": 344,
+      "top": 16,
+      "bottom": 752,
+      "width": 328
+    },
+    "listScrolls": true,
+    "close": true,
+    "open": 9,
+    "viewport": {
+      "width": 360,
+      "height": 844
+    }
+  },
+  {
+    "id": "light-390",
+    "within": true,
+    "overflow": false,
+    "panel": {
+      "left": 16,
+      "right": 374,
+      "top": 16,
+      "bottom": 752,
+      "width": 358
+    },
+    "listScrolls": true,
+    "close": true,
+    "open": 9,
+    "viewport": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  {
+    "id": "light-430",
+    "within": true,
+    "overflow": false,
+    "panel": {
+      "left": 16,
+      "right": 414,
+      "top": 16,
+      "bottom": 752,
+      "width": 398
+    },
+    "listScrolls": true,
+    "close": true,
+    "open": 9,
+    "viewport": {
+      "width": 430,
+      "height": 844
+    }
+  },
+  {
+    "id": "dark-360",
+    "within": true,
+    "overflow": false,
+    "panel": {
+      "left": 16,
+      "right": 344,
+      "top": 16,
+      "bottom": 752,
+      "width": 328
+    },
+    "listScrolls": true,
+    "close": true,
+    "open": 9,
+    "viewport": {
+      "width": 360,
+      "height": 844
+    }
+  },
+  {
+    "id": "dark-390",
+    "within": true,
+    "overflow": false,
+    "panel": {
+      "left": 16,
+      "right": 374,
+      "top": 16,
+      "bottom": 752,
+      "width": 358
+    },
+    "listScrolls": true,
+    "close": true,
+    "open": 9,
+    "viewport": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  {
+    "id": "dark-430",
+    "within": true,
+    "overflow": false,
+    "panel": {
+      "left": 16,
+      "right": 414,
+      "top": 16,
+      "bottom": 752,
+      "width": 398
+    },
+    "listScrolls": true,
+    "close": true,
+    "open": 9,
+    "viewport": {
+      "width": 430,
+      "height": 844
+    }
+  }
+]

@@ -18,6 +18,7 @@ export type MarriagePrepNotificationKind =
   | "counselor_new_assignment"
   | "counselor_partners_consent_ready"
   | "counselor_assessment_submitted"
+  | "counselor_assessment_both_submitted"
   | "counselor_homework_submitted"
   | "counselor_homework_both_submitted"
   | "counselor_appointment_scheduled"
@@ -39,8 +40,10 @@ export type MarriagePrepNotificationKind =
   | "sp_certificate_eligible"
   | "sp_certificate_revoked"
   | "sp_certificate_replaced"
+  | "sp_assessment_unassigned"
   | "admin_coordinator_assigned"
-  | "admin_assignment_pending_on_journey";
+  | "admin_assignment_pending_on_journey"
+  | "admin_assessment_unassigned";
 
 export type MarriagePrepUserNotificationRecord = {
   id: string;

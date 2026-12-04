@@ -2506,6 +2506,13 @@ export async function listActivePremaritalJourneyIds() {
   return rows.map((r) => r.id);
 }
 
+export async function hasPremaritalReminderDelivery(kind: string, referenceKey: string) {
+  const row = await prisma.marriagePremaritalReminderDelivery.findUnique({
+    where: { kind_referenceKey: { kind, referenceKey } },
+  });
+  return Boolean(row);
+}
+
 export async function tryRecordPremaritalReminderDelivery(input: {
   id: string;
   kind: string;
