@@ -146,8 +146,16 @@ export function setMarriagePrepPushSenderForTests(sender: PrepPushSender | null)
   testPushSender = sender;
 }
 
-function pushDeliveryNeedsRetry(delivery: PushDeliveryResult) {
-  return delivery.failedUsers > 0 && delivery.sent === 0 && delivery.deliveredUsers === 0;
+type PrepPushOutcome = "accepted" | "retry" | "no_device" | "preference" | "unconfigured";
+
+/** Provider acceptance is sent or delivered. Anything else is not a device receipt. */
+function classifyPushDelivery(delivery: PushDeliveryResult): PrepPushOutcome {
+  if (delivery.sent > 0 || delivery.deliveredUsers > 0) return "accepted";
+  if (delivery.failedUsers > 0 || delivery.errors.length > 0) return "retry";
+  if (!delivery.configured) return "unconfigured";
+  if (delivery.skippedPrefUsers > 0) return "preference";
+  if (delivery.skippedNoDeviceUsers > 0) return "no_device";
+  return "retry";
 }
 
 async function deliverPrepPush(input: {
@@ -184,12 +192,25 @@ async function deliverPrepPush(input: {
       body: input.pushBody ?? input.body,
       url: input.actionPath,
     });
-    if (pushDeliveryNeedsRetry(delivery)) {
-      console.warn("[marriage-prep] push temporary failure", {
+    const outcome = classifyPushDelivery(delivery);
+    await store().tryRecordPremaritalReminderDelivery({
+      id: randomUUID(),
+      kind: `push_outcome_${input.kind}`,
+      referenceKey: `${input.userId}:${input.referenceKey}:${outcome}:${new Date().toISOString()}`,
+      journeyId: input.journeyId,
+      sentAt: new Date().toISOString(),
+    });
+    if (outcome !== "accepted") {
+      console.warn("[marriage-prep] push not accepted by provider", {
         kind: input.kind,
         journeyId: input.journeyId,
         recipientId: input.userId,
+        outcome,
+        configured: delivery.configured,
+        sent: delivery.sent,
         failedUsers: delivery.failedUsers,
+        skippedNoDeviceUsers: delivery.skippedNoDeviceUsers,
+        skippedPrefUsers: delivery.skippedPrefUsers,
       });
       return;
     }

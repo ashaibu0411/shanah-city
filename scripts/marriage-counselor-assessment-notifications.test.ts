@@ -69,8 +69,13 @@ async function main() {
     marriageAssessmentReviewPath,
     notifyCounselorAssessmentSubmitted,
   } = await import("../src/lib/marriage-prep-notification-triggers");
-  const { setMarriagePrepPushSenderForTests, listMarriagePrepNotificationsForViewer, assertViewerCanAccessPrepNotification } =
-    await import("../src/lib/marriage-prep-notifications-server");
+  const {
+    setMarriagePrepPushSenderForTests,
+    listMarriagePrepNotificationsForViewer,
+    assertViewerCanAccessPrepNotification,
+    markMarriagePrepNotificationReadForViewer,
+    markAllMarriagePrepNotificationsReadForViewer,
+  } = await import("../src/lib/marriage-prep-notifications-server");
   const { getMarriagePrepBellItems } = await import("../src/lib/marriage-prep-notification-bell");
   const { getAppNotifications } = await import("../src/lib/notification-server");
   const { buildCounselorSessionReviewWorkspace } = await import(
@@ -135,6 +140,11 @@ async function main() {
     0,
     "joint review waits for both partners",
   );
+  assert.equal(individual[0]?.title, "New Assessment Submitted");
+  assert.equal(
+    individual[0]?.body,
+    "A participant in one of your assigned counseling cases has submitted an assessment for review.",
+  );
   assert.equal(individual[0]?.actionPath, marriageAssessmentReviewPath(journey.id, MODULE_ID));
   assert.match(individual[0]?.actionPath ?? "", /session-1-foundations#assessment-mod-06-faith/);
   assert.doesNotMatch(`${individual[0]?.title} ${individual[0]?.body}`, new RegExp(PRIVATE_ANSWER));
@@ -181,6 +191,11 @@ async function main() {
   const afterBoth = await notifyStore.listMarriagePrepNotificationsForUser(counselorId, 20);
   const joint = afterBoth.filter((item) => item.kind === "counselor_assessment_both_submitted");
   assert.equal(joint.length, 1, "both partners produce one joint-review alert");
+  assert.equal(joint[0]?.title, "Assessment Ready for Review");
+  assert.equal(
+    joint[0]?.body,
+    "Both partners have completed their assessment. You can now review their responses in the Marriage Counseling Hub.",
+  );
   assert.equal(joint[0]?.actionPath, marriageAssessmentReviewPath(journey.id, MODULE_ID));
   assert.doesNotMatch(JSON.stringify(afterBoth), new RegExp(PRIVATE_ANSWER));
   assert.equal(
@@ -196,14 +211,10 @@ async function main() {
   assert.ok(bell.every((item) => item.type === "marriage" && item.href.includes("#assessment-")));
   const summary = await getAppNotifications(counselorId);
   assert.ok(
-    summary.items.some((item) => item.type === "marriage" && item.title === "Assessment ready for joint review"),
+    summary.items.some((item) => item.type === "marriage" && item.title === "Assessment Ready for Review"),
     "app notification summary includes the joint review alert",
   );
   assert.ok(summary.total >= bell.length);
-
-  await notifyStore.markMarriagePrepNotificationRead(counselorId, joint[0]!.id);
-  const bellAfterRead = await getMarriagePrepBellItems(counselorId);
-  assert.equal(bellAfterRead.some((item) => item.id === `marriage-${joint[0]!.id}`), false);
 
   await assert.rejects(
     () => buildCounselorSessionReviewWorkspace(other, journey.id, "session-1-foundations"),
@@ -221,6 +232,62 @@ async function main() {
   );
   await assert.doesNotReject(
     () => buildCounselorSessionReviewWorkspace(counselor, journey.id, "session-1-foundations"),
+  );
+
+  const beforeMark = await listMarriagePrepNotificationsForViewer(counselor, 20);
+  await markMarriagePrepNotificationReadForViewer(counselor, joint[0]!.id);
+  const afterMark = await listMarriagePrepNotificationsForViewer(counselor, 20);
+  assert.equal(afterMark.unreadCount, beforeMark.unreadCount - 1, "Mark Read clears one alert");
+  await assert.rejects(
+    () => markMarriagePrepNotificationReadForViewer(stranger, joint[0]!.id),
+    /Notification not found/,
+    "another member cannot mark the counselor alert read",
+  );
+  await markAllMarriagePrepNotificationsReadForViewer(counselor);
+  const afterAll = await listMarriagePrepNotificationsForViewer(counselor, 20);
+  assert.equal(afterAll.unreadCount, 0, "Mark All Read clears the counseling hub badge");
+  assert.equal((await getMarriagePrepBellItems(counselorId)).length, 0, "main bell matches the cleared hub");
+
+  let noDeviceCalls = 0;
+  setMarriagePrepPushSenderForTests(async () => {
+    noDeviceCalls += 1;
+    if (noDeviceCalls === 1) {
+      return { ...emptyPushDeliveryResult(true), skippedNoDeviceUsers: 1, skipped: 1 };
+    }
+    return { ...emptyPushDeliveryResult(true), sent: 1, deliveredUsers: 1 };
+  });
+  await notifyCounselorAssessmentSubmitted(journey, "mod-01-knowing-yourself", partnerA.id);
+  const noDeviceKey = `${counselorId}:mod-01-knowing-yourself:${partnerA.id}`;
+  assert.equal(
+    deliveries().some(
+      (row) => row.kind === "push_counselor_assessment_submitted" && row.referenceKey === noDeviceKey,
+    ),
+    false,
+    "no registered device is not provider acceptance",
+  );
+  assert.ok(
+    deliveries().some(
+      (row) =>
+        row.kind === "push_outcome_counselor_assessment_submitted" &&
+        row.referenceKey.includes(`${noDeviceKey}:no_device:`),
+    ),
+    "no-device outcome is recorded",
+  );
+  await notifyCounselorAssessmentSubmitted(journey, "mod-01-knowing-yourself", partnerA.id);
+  assert.equal(noDeviceCalls, 2, "a later retry still asks the provider after a no-device skip");
+  assert.equal(
+    deliveries().filter(
+      (row) => row.kind === "push_counselor_assessment_submitted" && row.referenceKey === noDeviceKey,
+    ).length,
+    1,
+    "provider acceptance is recorded once",
+  );
+  assert.equal(
+    (await notifyStore.listMarriagePrepNotificationsForUser(counselorId, 20)).filter(
+      (item) => item.referenceKey === `mod-01-knowing-yourself:${partnerA.id}`,
+    ).length,
+    1,
+    "the retry does not duplicate the inbox alert",
   );
 
   const unassigned = await store.createJourney({
