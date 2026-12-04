@@ -875,6 +875,13 @@ export function CommunityStatusRow({
         {error ? <p className="community-stories-status text-xs text-rose-600">{error}</p> : null}
         {notice ? <p className="community-stories-status text-xs text-emerald-700">{notice}</p> : null}
         <div className="community-stories-row">
+          {!statusesLoaded && (presentation === "v6" || presentation === "portrait") ? (
+            <div className="community-v8-story-skeletons" aria-hidden>
+              <span />
+              <span />
+              <span />
+            </div>
+          ) : null}
           {presentation === "portrait" || presentation === "v6" ? (
             <>
               <CommunityPortraitStoryCard

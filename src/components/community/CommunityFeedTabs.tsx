@@ -74,16 +74,17 @@ export function CommunityFeedTabs({
   onChange: (filter: CommunityFeedFilter) => void;
   sticky?: boolean;
   ariaLabel?: string;
-  variant?: "default" | "v6";
+  variant?: "default" | "v6" | "v8";
 }) {
-  const isV6 = variant === "v6";
+  const isV6 = variant === "v6" || variant === "v8";
+  const isV8 = variant === "v8";
   return (
     <div
       className={sticky ? "community-feed-tabs-sticky" : undefined}
       data-sticky={sticky ? "true" : undefined}
     >
       <div
-        className={`community-feed-tabs${isV6 ? " community-feed-tabs--v6" : ""}`}
+        className={`community-feed-tabs${isV6 ? " community-feed-tabs--v6" : ""}${isV8 ? " community-feed-tabs--v8" : ""}`}
         role="tablist"
         aria-label={ariaLabel}
       >
@@ -99,9 +100,9 @@ export function CommunityFeedTabs({
               onClick={() => onChange(entry.id)}
               className={`community-feed-tab ${active ? "community-feed-tab-active" : ""}${
                 isV6 ? " community-feed-tab--v6" : ""
-              }`}
+              }${isV8 ? " community-feed-tab--v8" : ""}`}
             >
-              {isV6 ? <FilterIcon filter={entry.id} /> : null}
+              {isV6 && !isV8 ? <FilterIcon filter={entry.id} /> : null}
               {label}
             </button>
           );

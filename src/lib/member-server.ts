@@ -1,3 +1,4 @@
+import { isConfirmedCommunityQaContent } from "@/lib/community-qa-content";
 import type { Comment, CommunityPost, UnavailabilityRequest } from "@/lib/member-types";
 import { canManageAsAdmin } from "@/lib/admin-access-server";
 import { getMemberGroupIds } from "@/lib/admin-people-server";
@@ -10,8 +11,20 @@ const store = () => (useDatabase() ? memberDb : memberJson);
 
 export const getCommunityPosts = () => store().getCommunityPosts();
 
+function withoutConfirmedQaPosts(posts: CommunityPost[]) {
+  return posts.filter(
+    (post) =>
+      !isConfirmedCommunityQaContent({
+        author: post.author,
+        content: post.content,
+        mediaUrl: post.mediaUrl,
+        mediaItems: post.mediaItems,
+      }),
+  );
+}
+
 export async function getCommunityPostsForViewer(viewerId?: string | null) {
-  const posts = await getCommunityPosts();
+  const posts = withoutConfirmedQaPosts(await getCommunityPosts());
   if (!viewerId) {
     return posts.filter((post) => !post.targetGroupId);
   }

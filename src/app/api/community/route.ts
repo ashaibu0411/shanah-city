@@ -36,6 +36,7 @@ import {
 import { resolveMinistryHubCommunityTarget } from "@/lib/group-ministry-community-server";
 import { listCommunityPostsForApi } from "@/lib/community-posts-api-server";
 import { notifyCommunityPost } from "@/lib/push-server";
+import { isConfirmedCommunityQaAuthorEmail } from "@/lib/community-qa-content";
 import { notifyMemberMentions } from "@/lib/mention-notify-server";
 
 function parseMemberPostType(value: unknown): CommunityPost["type"] | null {
@@ -342,6 +343,13 @@ export async function POST(request: Request) {
 
   if (!user) {
     return NextResponse.json({ error: "Sign in to post." }, { status: 401 });
+  }
+
+  if (process.env.VERCEL_ENV === "production" && isConfirmedCommunityQaAuthorEmail(user.email)) {
+    return NextResponse.json(
+      { error: "This account cannot post on the live community." },
+      { status: 403 },
+    );
   }
 
   const rawType = body.type;

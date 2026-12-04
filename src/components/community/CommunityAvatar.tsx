@@ -29,6 +29,7 @@ export function CommunityAvatar({
   className = "",
 }: CommunityAvatarProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [photoReady, setPhotoReady] = useState(false);
   const avatarSrc =
     authorId && !imgFailed
       ? `/api/profile/avatar?userId=${encodeURIComponent(authorId)}`
@@ -40,17 +41,22 @@ export function CommunityAvatar({
         sizeClasses[size]
       } ${className}`}
     >
-      {avatarSrc ? (
+      {avatarSrc && photoReady ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={avatarSrc}
-          alt={name}
-          className="h-full w-full object-cover"
-          onError={() => setImgFailed(true)}
-        />
+        <img src={avatarSrc} alt="" className="h-full w-full object-cover" />
       ) : (
         authorInitial(name)
       )}
+      {avatarSrc && !photoReady ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={avatarSrc}
+          alt=""
+          className="hidden"
+          onLoad={() => setPhotoReady(true)}
+          onError={() => setImgFailed(true)}
+        />
+      ) : null}
     </div>
   );
 

@@ -146,7 +146,7 @@ export function CommunityCommentsSheet({
                 placeholder={
                   replyingTo
                     ? `Reply to ${replyingTo.author}… (@ to tag)`
-                    : `Add a comment for ${post.author}… (@ to tag)`
+                    : "Add a comment"
                 }
                 className="community-comments-sheet-input"
               />

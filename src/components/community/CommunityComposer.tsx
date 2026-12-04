@@ -25,10 +25,13 @@ type ComposerMode = "share" | "announcement";
 
 type PendingMedia = {
   id: string;
+  file?: File;
   mediaUrl?: string;
   mediaType: "image" | "video";
   previewUrl: string;
   uploading: boolean;
+  progress?: number;
+  error?: string;
 };
 
 type CommunityComposerProps = {
@@ -103,9 +106,31 @@ export function CommunityComposer({
   const [error, setError] = useState("");
   const [shareAsTestimony, setShareAsTestimony] = useState(false);
 
+  const draftReady = useRef(false);
   useEffect(() => {
     setMounted(true);
-  }, []);
+    if (composerPreset === "couples") {
+      draftReady.current = true;
+      return;
+    }
+    try {
+      const saved = sessionStorage.getItem("shanah-community-composer-draft");
+      if (saved) setDraft(saved);
+    } catch {
+      /* private mode */
+    }
+    draftReady.current = true;
+  }, [composerPreset]);
+
+  useEffect(() => {
+    if (!draftReady.current || composerPreset === "couples") return;
+    try {
+      if (draft) sessionStorage.setItem("shanah-community-composer-draft", draft);
+      else sessionStorage.removeItem("shanah-community-composer-draft");
+    } catch {
+      /* private mode */
+    }
+  }, [draft, composerPreset]);
 
   useEffect(() => {
     if (defaultTargetGroupId) {
@@ -150,7 +175,6 @@ export function CommunityComposer({
     setComposerOpen(false);
     setError("");
     setShareAsTestimony(false);
-    clearPendingMedia();
   }
 
   function openComposer() {
@@ -170,20 +194,34 @@ export function CommunityComposer({
   }
 
   async function uploadSinglePendingMedia(id: string, file: File) {
+    setPendingMedia((current) =>
+      current.map((item) => (item.id === id ? { ...item, uploading: true, error: undefined, progress: 0 } : item)),
+    );
     try {
-      const { mediaUrl, mediaType } = await uploadCommunityMediaClient(file);
+      const { mediaUrl, mediaType } = await uploadCommunityMediaClient(file, {
+        onProgress: (percent) => {
+          setPendingMedia((current) =>
+            current.map((item) => (item.id === id ? { ...item, progress: percent } : item)),
+          );
+        },
+      });
       if (mediaType !== "image" && mediaType !== "video") {
         throw new Error("For audio, use Moments (+ on Stories).");
       }
       const postMediaType = mediaType as "image" | "video";
       setPendingMedia((current) =>
         current.map((item) =>
-          item.id === id ? { ...item, mediaUrl, mediaType: postMediaType, uploading: false } : item,
+          item.id === id
+            ? { ...item, mediaUrl, mediaType: postMediaType, uploading: false, progress: 100, error: undefined }
+            : item,
         ),
       );
     } catch (uploadError) {
-      setPendingMedia((current) => current.filter((item) => item.id !== id));
-      setError(uploadError instanceof Error ? uploadError.message : "Could not upload media.");
+      const message = uploadError instanceof Error ? uploadError.message : "Could not upload media.";
+      setPendingMedia((current) =>
+        current.map((item) => (item.id === id ? { ...item, uploading: false, error: message } : item)),
+      );
+      setError(message);
     }
   }
 
@@ -217,8 +255,10 @@ export function CommunityComposer({
         {
           id,
           mediaType,
+          file,
           previewUrl: URL.createObjectURL(file),
           uploading: true,
+          progress: 0,
         },
       ]);
 
@@ -260,6 +300,7 @@ export function CommunityComposer({
     }
     onLocalPost(data.post);
     setDraft("");
+    clearPendingMedia();
     closeComposer();
   }
 
@@ -415,12 +456,31 @@ export function CommunityComposer({
                   }
                   rows={5}
                   autoFocus
-                  className="mt-3 w-full resize-none border-0 bg-transparent text-[24px] leading-snug text-night-900 outline-none placeholder:text-night-600"
+                  className="mt-3 w-full resize-none border-0 bg-transparent text-base leading-relaxed text-night-900 outline-none placeholder:text-night-600"
                 />
                 <CommunityMediaPreviewCarousel
                   items={pendingMedia}
                   onRemove={removePendingMedia}
                 />
+                {pendingMedia.some((item) => item.uploading) ? (
+                  <p className="mt-2 text-sm text-night-600">
+                    Uploading{" "}
+                    {Math.max(...pendingMedia.map((item) => item.progress ?? 0))}%
+                  </p>
+                ) : null}
+                {pendingMedia.some((item) => item.error && item.file) ? (
+                  <button
+                    type="button"
+                    className="mt-2 text-sm font-semibold text-clay-600"
+                    onClick={() => {
+                      for (const item of pendingMedia) {
+                        if (item.error && item.file) void uploadSinglePendingMedia(item.id, item.file);
+                      }
+                    }}
+                  >
+                    Try upload again
+                  </button>
+                ) : null}
               </>
             ) : (
               <>

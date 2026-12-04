@@ -494,7 +494,7 @@ export function CommunityPostCard({
   }, [campus.name, post.targetGroupName]);
 
   async function submitComment() {
-    if (!commentDraft.trim()) return;
+    if (loading || !commentDraft.trim()) return;
     setLoading(true);
     const isReply = Boolean(replyingTo?.id);
     const response = await fetch("/api/community", {

@@ -9,13 +9,25 @@ import {
   getActiveCommunityStatuses,
 } from "@/lib/community-status-server";
 import { resolveDisplayNamesForCommunityStatuses } from "@/lib/member-display-name-server";
+import { isConfirmedCommunityQaContent } from "@/lib/community-qa-content";
 import { notifyCommunityStory } from "@/lib/push-server";
+import { useDatabase } from "@/lib/use-database";
 
 export async function loadCommunityStatusesForViewer(viewerId?: string) {
+  if (!useDatabase()) {
+    return { statuses: [], priorityAuthorIds: [] as string[] };
+  }
   await deleteExpiredCommunityStatuses();
   const statuses = await getActiveCommunityStatuses();
   const enriched = await attachReactionsToStatuses(statuses, viewerId);
-  const withDisplayNames = await resolveDisplayNamesForCommunityStatuses(enriched);
+  const withDisplayNames = (await resolveDisplayNamesForCommunityStatuses(enriched)).filter(
+    (status) =>
+      !isConfirmedCommunityQaContent({
+        author: status.authorName,
+        caption: status.caption,
+        mediaUrl: status.mediaUrl,
+      }),
+  );
   const priorityAuthorIds = viewerId
     ? [
         ...new Set([

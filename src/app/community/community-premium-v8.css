@@ -1,0 +1,357 @@
+/* Community V8 — Shanah social feed. Scoped so home and couples stories stay as they are. */
+
+.community-premium-v8.sc-v6-social-feed.community-refresh {
+  --community-v6-story: 4rem;
+  --community-v6-pad: 1rem;
+  --community-v6-ink: #10264a;
+  --community-v6-muted: #6b6258;
+  --community-v6-border: #e6dfd4;
+  --community-v6-accent: #c45d3e;
+  --community-v6-surface: #f8f7f4;
+  --community-v6-surface-2: #fff;
+  background: var(--community-v6-surface);
+  color: var(--community-v6-ink);
+  font-family: inherit;
+}
+
+.community-premium-v8 .community-v8-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.35rem 1rem 0.15rem;
+}
+
+.community-premium-v8 .community-v8-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.community-premium-v8 .community-v8-search {
+  flex: 1;
+  min-width: 0;
+}
+
+.community-premium-v8 .community-v8-search input {
+  width: 100%;
+  height: 2.25rem;
+  border: 1px solid var(--community-v6-border);
+  border-radius: 999px;
+  background: #fff;
+  padding: 0 0.9rem;
+  font-size: 0.875rem;
+  color: var(--community-v6-ink);
+}
+
+.community-premium-v8 .community-v8-search input:focus-visible {
+  outline: 2px solid #c45d3e;
+  outline-offset: 2px;
+}
+
+.community-premium-v8 .community-v8-messages {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  color: #10264a;
+}
+
+.community-premium-v8 .community-v6-composer .h-10 {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.community-premium-v8 .community-v6-composer__icon-btn {
+  width: 2.75rem;
+  height: 2.75rem;
+  overflow: visible;
+  color: #10264a;
+}
+
+.community-premium-v8 .community-v6-composer__icon-btn svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.community-premium-v8 .community-stories-strip--v6 {
+  overflow: hidden;
+}
+
+.community-premium-v8 .community-stories-strip--v6 .community-stories-row {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.community-premium-v8 .community-stories-strip--v6 .community-stories-row::-webkit-scrollbar {
+  display: none;
+}
+
+.community-premium-v8 .community-stories-strip--v6 .community-portrait-story-card__name {
+  max-width: 4.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.community-premium-v8 .community-stories-strip--v6 .community-portrait-story-card__create-label {
+  max-width: 4.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.community-premium-v8 .community-stories-strip--v6 .community-portrait-story-card--create .community-portrait-story-card__create-icon {
+  top: 2.35rem;
+  right: 0;
+}
+
+.community-premium-v8 .community-stories-strip--v6 .community-portrait-story-card--story.community-portrait-story-card--unseen .community-portrait-story-card__media,
+.community-premium-v8 .community-stories-strip--v6 .community-portrait-story-card--story .community-portrait-story-card__media {
+  background: linear-gradient(135deg, #c45d3e, #c9a66b);
+}
+
+.community-premium-v8 .community-stories-strip--v6 .community-portrait-story-card--story.community-portrait-story-card--seen .community-portrait-story-card__media {
+  background: #d9d1c6;
+}
+
+.community-premium-v8 .community-stories-strip--v6 .community-portrait-story-card--create .community-portrait-story-card__create-icon {
+  background: #c45d3e;
+  color: #fff;
+  border-color: #f8f7f4;
+}
+
+.community-premium-v8 .community-v8-story-skeletons {
+  display: flex;
+  gap: 0.9rem;
+}
+
+.community-premium-v8 .community-v8-story-skeletons span {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 999px;
+  background: #efe8df;
+}
+
+.community-premium-v8 .community-feed-tabs-sticky {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--community-v6-border);
+  border-radius: 0;
+  background: var(--community-v6-surface);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.community-premium-v8 .community-feed-tabs--v8 {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.community-premium-v8 .community-feed-tabs--v8::-webkit-scrollbar {
+  display: none;
+}
+
+.community-premium-v8 .community-feed-tab--v8 {
+  min-height: 2.75rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #6b6258;
+}
+
+.community-premium-v8 .community-feed-tab--v8.community-feed-tab-active {
+  color: #10264a;
+  border-bottom-color: #c45d3e;
+}
+
+.community-premium-v8 .community-v6-reels__title {
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.community-premium-v8 .community-v6-reel-card {
+  position: relative;
+  flex: 0 0 6.75rem;
+  width: 6.75rem;
+  height: 9rem;
+  border-radius: 12px;
+  background: #1c1916;
+  overflow: hidden;
+}
+
+.community-premium-v8 .community-v6-reel-card::before {
+  content: "";
+  position: absolute;
+  left: 0.4rem;
+  bottom: 0.4rem;
+  z-index: 1;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.community-premium-v8 .community-v6-reel-card::after {
+  content: "";
+  position: absolute;
+  left: 0.88rem;
+  bottom: 0.72rem;
+  z-index: 2;
+  border-style: solid;
+  border-width: 0.26rem 0 0.26rem 0.4rem;
+  border-color: transparent transparent transparent #10264a;
+}
+
+.community-premium-v8 .community-v8-poster,
+.community-premium-v8 .community-v8-poster-fallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.community-premium-v8 .community-v8-poster-fallback {
+  background:
+    linear-gradient(160deg, rgba(196, 93, 62, 0.35), rgba(16, 38, 74, 0.72)),
+    #1c1916;
+}
+
+.community-premium-v8 .community-v8-poster-mark {
+  position: absolute;
+  left: 0.55rem;
+  bottom: 0.55rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.community-premium-v8 .community-v8-poster-mark::after {
+  content: "";
+  position: absolute;
+  left: 0.52rem;
+  top: 0.38rem;
+  border-style: solid;
+  border-width: 0.28rem 0 0.28rem 0.42rem;
+  border-color: transparent transparent transparent #10264a;
+}
+
+.community-premium-v8 .community-v5-highlight-card__play {
+  display: none;
+}
+
+.community-premium-v8 .community-post-card--social-feed {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--community-v6-border);
+  box-shadow: none;
+  background: transparent;
+}
+
+.community-premium-v8 .community-post-body,
+.community-premium-v8 .community-post-content {
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.community-comments-sheet-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.community-premium-v8 .community-v8-player {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  background: #14110e;
+}
+
+.community-premium-v8 .community-v8-player video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #14110e;
+}
+
+.community-premium-v8 .community-v8-player-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.65rem 0.55rem;
+  color: #f3ebe3;
+  font-size: 0.75rem;
+}
+
+.community-premium-v8 .community-v8-player-controls button {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+}
+
+.community-premium-v8 .community-v8-player-progress {
+  flex: 1;
+}
+
+.community-premium-v8 .community-v8-player-progress input {
+  width: 100%;
+}
+
+.community-comments-sheet-footer {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
+}
+
+html.dark .community-premium-v8.sc-v6-social-feed.community-refresh {
+  --community-v6-ink: #f3ebe3;
+  --community-v6-muted: #cbbbaa;
+  --community-v6-border: rgba(255, 255, 255, 0.1);
+  --community-v6-accent: #e08a6e;
+  --community-v6-surface: #14110e;
+  --community-v6-surface-2: #1c1916;
+  background: #14110e;
+  color: #f3ebe3;
+}
+
+html.dark .community-premium-v8 .community-v8-search input {
+  background: #1c1916;
+  color: #f3ebe3;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+html.dark .community-premium-v8 .community-v8-messages,
+html.dark .community-premium-v8 .community-v6-composer__icon-btn {
+  color: #f3ebe3;
+}
+
+html.dark .community-premium-v8 .community-v8-story-skeletons span {
+  background: #2a241f;
+}
+
+html.dark .community-premium-v8 .community-feed-tab--v8.community-feed-tab-active {
+  color: #f3ebe3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .community-premium-v8 .community-portrait-story-card__media,
+  .community-premium-v8 .community-v8-poster-fallback {
+    animation: none;
+  }
+}

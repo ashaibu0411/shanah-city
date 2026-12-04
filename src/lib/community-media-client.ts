@@ -85,7 +85,10 @@ function uploadFolder(mediaType: "image" | "video" | "audio") {
 /** Vercel serverless POST body limit — fallback `/api/community/media` cannot accept larger files. */
 const COMMUNITY_MEDIA_FALLBACK_MAX_BYTES = 4 * 1024 * 1024;
 
-export async function uploadCommunityMediaClient(file: File) {
+export async function uploadCommunityMediaClient(
+  file: File,
+  options?: { onProgress?: (percent: number) => void },
+) {
   const mediaType = inferCommunityMediaType(file);
   if (!mediaType) {
     throw new Error("Upload a photo, video, or audio file.");
@@ -112,6 +115,9 @@ export async function uploadCommunityMediaClient(file: File) {
       handleUploadUrl: uploadHandleUrl(),
       multipart: file.size > 8 * 1024 * 1024,
       contentType,
+      onUploadProgress: options?.onProgress
+        ? ({ percentage }) => options.onProgress?.(Math.round(percentage))
+        : undefined,
     });
     return {
       mediaUrl: normalizeCommunityUploadedMediaUrl(pathname, blob.url, access),

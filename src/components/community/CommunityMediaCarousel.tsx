@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { UrgentAlertFlyerImage } from "@/components/urgent-alert/UrgentAlertFlyerImage";
 import type { CommunityPostMediaItem } from "@/lib/member-types";
 import { inferCommunityVideoContentType } from "@/lib/community-media-shared";
+import { CommunityFeedVideo } from "@/components/community/CommunityFeedVideo";
 
 function resolveMediaUrl(url: string) {
   if (!url) return url;
@@ -42,26 +43,33 @@ function CarouselSlide({
   imageFit = "cover",
   videoFit = "contain",
   onVideoMetadata,
+  socialPlayer = false,
 }: {
   item: CommunityPostMediaItem;
   active: boolean;
   imageFit?: "cover" | "contain";
   videoFit?: "cover" | "contain";
   onVideoMetadata?: (ratio: number) => void;
+  socialPlayer?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mediaUrl = resolveMediaUrl(item.url);
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || item.type !== "video") return;
+    if (!video || item.type !== "video" || socialPlayer) return;
     if (active) {
+      video.muted = true;
       void video.play().catch(() => {});
     } else {
       video.pause();
       video.currentTime = 0;
     }
-  }, [active, item.type]);
+  }, [active, item.type, socialPlayer]);
+
+  if (item.type === "video" && socialPlayer) {
+    return <CommunityFeedVideo src={mediaUrl} onMetadata={onVideoMetadata} />;
+  }
 
   if (item.type === "video") {
     return (
@@ -69,6 +77,7 @@ function CarouselSlide({
         ref={videoRef}
         src={mediaUrl}
         controls
+        muted
         playsInline
         preload="metadata"
         onLoadedMetadata={(event) => {
@@ -197,6 +206,7 @@ export function CommunityMediaCarousel({
             active
             imageFit={imageFit}
             videoFit="contain"
+            socialPlayer={socialFeedMedia && item.type === "video"}
             onVideoMetadata={socialFeedMedia && item.type === "video"
               ? (ratio) => recordVideoRatio(0, ratio)
               : undefined}
@@ -228,6 +238,7 @@ export function CommunityMediaCarousel({
               active={index === activeIndex}
               imageFit={imageFit}
               videoFit="contain"
+              socialPlayer={socialFeedMedia && item.type === "video"}
               onVideoMetadata={socialFeedMedia && item.type === "video"
                 ? (ratio) => recordVideoRatio(index, ratio)
                 : undefined}
