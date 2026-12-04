@@ -1,0 +1,319 @@
+{
+  "inspected": [
+    {
+      "route": "/marriage/counselor",
+      "role": "counselor",
+      "theme": "light",
+      "width": 360,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 332,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor",
+      "role": "counselor",
+      "theme": "light",
+      "width": 390,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 362,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor",
+      "role": "counselor",
+      "theme": "light",
+      "width": 430,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 402,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor",
+      "role": "counselor",
+      "theme": "light",
+      "width": 768,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 682,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor",
+      "role": "counselor",
+      "theme": "light",
+      "width": 1440,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 984,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor",
+      "role": "counselor",
+      "theme": "dark",
+      "width": 360,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 332,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor",
+      "role": "counselor",
+      "theme": "dark",
+      "width": 390,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 362,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor",
+      "role": "counselor",
+      "theme": "dark",
+      "width": 430,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 402,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor",
+      "role": "counselor",
+      "theme": "dark",
+      "width": 768,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 682,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor",
+      "role": "counselor",
+      "theme": "dark",
+      "width": 1440,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 984,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor/review/mj-1796374461051-gm8sxx/session-1-foundations",
+      "role": "counselor",
+      "theme": "light",
+      "width": 360,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 332,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor/review/mj-1796374461051-gm8sxx/session-1-foundations",
+      "role": "counselor",
+      "theme": "light",
+      "width": 390,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 362,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor/review/mj-1796374461051-gm8sxx/session-1-foundations",
+      "role": "counselor",
+      "theme": "light",
+      "width": 430,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 402,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor/review/mj-1796374461051-gm8sxx/session-1-foundations",
+      "role": "counselor",
+      "theme": "light",
+      "width": 768,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 682,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor/review/mj-1796374461051-gm8sxx/session-1-foundations",
+      "role": "counselor",
+      "theme": "light",
+      "width": 1440,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 984,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor/review/mj-1796374461051-gm8sxx/session-1-foundations",
+      "role": "counselor",
+      "theme": "dark",
+      "width": 360,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 332,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor/review/mj-1796374461051-gm8sxx/session-1-foundations",
+      "role": "counselor",
+      "theme": "dark",
+      "width": 390,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 362,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor/review/mj-1796374461051-gm8sxx/session-1-foundations",
+      "role": "counselor",
+      "theme": "dark",
+      "width": 430,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 402,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor/review/mj-1796374461051-gm8sxx/session-1-foundations",
+      "role": "counselor",
+      "theme": "dark",
+      "width": 768,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 682,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage/counselor/review/mj-1796374461051-gm8sxx/session-1-foundations",
+      "role": "counselor",
+      "theme": "dark",
+      "width": 1440,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 984,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage",
+      "role": "alex",
+      "theme": "light",
+      "width": 360,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 332,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage",
+      "role": "alex",
+      "theme": "light",
+      "width": 390,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 362,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage",
+      "role": "alex",
+      "theme": "light",
+      "width": 430,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 402,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage",
+      "role": "alex",
+      "theme": "light",
+      "width": 768,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 682,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage",
+      "role": "alex",
+      "theme": "light",
+      "width": 1440,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 760,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage",
+      "role": "alex",
+      "theme": "dark",
+      "width": 360,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 332,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage",
+      "role": "alex",
+      "theme": "dark",
+      "width": 390,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 362,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage",
+      "role": "alex",
+      "theme": "dark",
+      "width": 430,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 402,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage",
+      "role": "alex",
+      "theme": "dark",
+      "width": 768,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 682,
+      "nestedPad": 0
+    },
+    {
+      "route": "/marriage",
+      "role": "alex",
+      "theme": "dark",
+      "width": 1440,
+      "status": 200,
+      "overflow": 0,
+      "columnWidth": 760,
+      "nestedPad": 0
+    }
+  ],
+  "access": [
+    {
+      "role": "coordinator",
+      "status": 403
+    },
+    {
+      "role": "outsider",
+      "status": 403
+    },
+    {
+      "role": "alex",
+      "status": 403
+    }
+  ],
+  "problems": []
+}

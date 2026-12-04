@@ -153,6 +153,24 @@ export async function notifyMarriageCounselorFeedbackAvailable(
   });
 }
 
+export async function notifyMarriageHomeworkReviewAccepted(
+  journey: MarriageCounselingJourneyRecord,
+  userId: string,
+  homeworkId: string,
+) {
+  return deliverMarriagePrepNotifications({
+    journey,
+    userIds: [userId],
+    kind: "couple_homework_accepted",
+    referenceKey: `${homeworkId}:${userId}:accepted`,
+    title: "Homework accepted",
+    body: "Your counselor accepted your homework. Open Marriage Prep to see what comes next.",
+    actionPath: `/marriage/homework/${homeworkId}`,
+    pushTitle: "Homework accepted",
+    pushBody: "Your counselor accepted your Marriage Prep homework.",
+  });
+}
+
 export async function notifyMarriageSessionCompleted(
   journey: MarriageCounselingJourneyRecord,
   sessionKey: string,

@@ -1,3 +1,4 @@
+import type { GuidedCounselingBoard } from "@/lib/marriage-guided-workflow";
 import type { MarriageMeetingMode } from "@/lib/marriage-counseling-types";
 
 export type MarriageCounselorCommandCenterOverview = {
@@ -78,4 +79,5 @@ export type MarriageCounselorCommandCenterView = {
     hasAssignedClinicalCouples: boolean;
     canOpenAssignmentAdmin: boolean;
   };
+  guided: GuidedCounselingBoard;
 };

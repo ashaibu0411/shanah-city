@@ -370,6 +370,7 @@ export async function publishCounselorSessionFeedback(
   const now = new Date().toISOString();
   const published = { ...review.feedbackDraft };
   delete published.counselorInternalNotes;
+  delete published.reviewedPrompts;
   const next: MarriageSelfPacedSessionReviewRecord = {
     ...review,
     feedbackPublished: published,
@@ -430,6 +431,9 @@ export async function approveSelfPacedSession(
   const { isStage2EnrichmentSessionKey } = await import("@/lib/marriage-enrichment-session-keys");
   if (!isStage2EnrichmentSessionKey(sessionKey)) {
     await updatePremaritalSessionStatus(viewer, journeyId, sessionKey, "completed");
+  } else {
+    const { notifyMarriageSessionCompleted } = await import("@/lib/marriage-counseling-notify");
+    void notifyMarriageSessionCompleted(journey, sessionKey);
   }
   return next;
 }

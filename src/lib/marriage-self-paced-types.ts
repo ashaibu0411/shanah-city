@@ -28,6 +28,8 @@ export type MarriageCounselorStructuredFeedback = {
   partnerSpecific?: Record<string, string>;
   /** Counselor-only internal notes — never published to couples. */
   counselorInternalNotes?: string;
+  /** Question prompts the counselor has marked reviewed. Never published. */
+  reviewedPrompts?: string[];
   optionalMeetingRecommended?: boolean;
 };
 

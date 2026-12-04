@@ -26,6 +26,7 @@ const COUPLE_KINDS = new Set<MarriagePrepNotificationKind>([
   "pastoral_readiness_ready",
   "couple_self_paced_feedback",
   "couple_homework_revision_requested",
+  "couple_homework_accepted",
 ]);
 
 const PENDING_INVITEE_KINDS = new Set<MarriagePrepNotificationKind>(["partner_invite_active"]);
