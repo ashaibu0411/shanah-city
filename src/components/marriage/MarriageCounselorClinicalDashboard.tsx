@@ -332,7 +332,11 @@ export function MarriageCounselorClinicalDashboard({
                 const label = moduleStatusLabel(module);
                 const comparison = comparisonByModule.get(module.moduleId);
                 return (
-                  <li key={module.moduleId} className="marriage-c3m-module-row">
+                  <li
+                    key={module.moduleId}
+                    id={`assessment-${module.moduleId}`}
+                    className="marriage-c3m-module-row scroll-mt-24"
+                  >
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-[#292219] dark:text-sand-100">{module.title}</p>
                       <p className="marriage-c3m-muted mt-0.5 text-xs">

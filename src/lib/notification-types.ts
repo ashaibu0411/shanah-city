@@ -20,7 +20,8 @@ export type AppNotificationItemType =
   | "meeting"
   | "kids"
   | "ministry_report"
-  | "vision";
+  | "vision"
+  | "marriage";
 
 export type AppNotificationItem = {
   id: string;

@@ -19,6 +19,7 @@ import type {
 } from "@/lib/marriage-prep-notification-types";
 import { getUserById } from "@/lib/auth-server";
 import { getPastoralRoleAssignments } from "@/lib/pastoral-roles-server";
+import type { PushDeliveryResult } from "@/lib/push-delivery-utils";
 import { sendPushToUsersWithPushEnabled } from "@/lib/push-server";
 import { marriageStore } from "@/lib/stores/marriage-counseling-store";
 import * as prepNotifyDb from "@/lib/stores/marriage-prep-notifications-db";
@@ -130,6 +131,85 @@ async function assertRecipientsForAudience(
   }
 }
 
+type PrepPushSender = (
+  userIds: string[],
+  payload: { title: string; body: string; url: string },
+) => Promise<PushDeliveryResult>;
+
+let testPushSender: PrepPushSender | null = null;
+
+/** Test-only. Enabled when MARRIAGE_PREP_PUSH_TEST=1 so acceptance tests can simulate provider failures. */
+export function setMarriagePrepPushSenderForTests(sender: PrepPushSender | null) {
+  if (process.env.MARRIAGE_PREP_PUSH_TEST !== "1") {
+    throw new Error("Marriage Prep push test hook is disabled.");
+  }
+  testPushSender = sender;
+}
+
+function pushDeliveryNeedsRetry(delivery: PushDeliveryResult) {
+  return delivery.failedUsers > 0 && delivery.sent === 0 && delivery.deliveredUsers === 0;
+}
+
+async function deliverPrepPush(input: {
+  userId: string;
+  journeyId: string;
+  kind: MarriagePrepNotificationKind;
+  referenceKey: string;
+  title: string;
+  body: string;
+  actionPath: string;
+  pushTitle?: string;
+  pushBody?: string;
+}) {
+  const successKind = `push_${input.kind}`;
+  const successKey = `${input.userId}:${input.referenceKey}`;
+  if (await store().hasPremaritalReminderDelivery(successKind, successKey)) return;
+
+  const attemptedAt = new Date().toISOString();
+  await store().tryRecordPremaritalReminderDelivery({
+    id: randomUUID(),
+    kind: `push_attempt_${input.kind}`,
+    referenceKey: `${input.userId}:${input.referenceKey}:${attemptedAt}`,
+    journeyId: input.journeyId,
+    sentAt: attemptedAt,
+  });
+
+  try {
+    const sender =
+      process.env.MARRIAGE_PREP_PUSH_TEST === "1" && testPushSender
+        ? testPushSender
+        : sendPushToUsersWithPushEnabled;
+    const delivery = await sender([input.userId], {
+      title: input.pushTitle ?? input.title,
+      body: input.pushBody ?? input.body,
+      url: input.actionPath,
+    });
+    if (pushDeliveryNeedsRetry(delivery)) {
+      console.warn("[marriage-prep] push temporary failure", {
+        kind: input.kind,
+        journeyId: input.journeyId,
+        recipientId: input.userId,
+        failedUsers: delivery.failedUsers,
+      });
+      return;
+    }
+    await store().tryRecordPremaritalReminderDelivery({
+      id: randomUUID(),
+      kind: successKind,
+      referenceKey: successKey,
+      journeyId: input.journeyId,
+      sentAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("[marriage-prep] push delivery error", {
+      kind: input.kind,
+      journeyId: input.journeyId,
+      recipientId: input.userId,
+      error,
+    });
+  }
+}
+
 /** Privacy-safe in-app + optional push delivery with per-user deduplication. */
 export async function deliverMarriagePrepNotifications(input: {
   journey: MarriageCounselingJourneyRecord;
@@ -164,45 +244,20 @@ export async function deliverMarriagePrepNotifications(input: {
       readAt: null,
       createdAt: now,
     });
-    if (!inserted) continue;
-    created += 1;
+    if (inserted) created += 1;
 
     if (input.sendPush !== false) {
-      const pushRecorded = await store().tryRecordPremaritalReminderDelivery({
-        id: randomUUID(),
-        kind: `push_${input.kind}`,
-        referenceKey: `${userId}:${input.referenceKey}`,
+      await deliverPrepPush({
+        userId,
         journeyId: input.journey.id,
-        sentAt: now,
+        kind: input.kind,
+        referenceKey: input.referenceKey,
+        title: input.title,
+        body: input.body,
+        actionPath: input.actionPath,
+        pushTitle: input.pushTitle,
+        pushBody: input.pushBody,
       });
-      if (pushRecorded) {
-        try {
-          // Await provider acceptance before the serverless request finishes.
-          // In-app notifications remain durable even if device delivery fails.
-          const delivery = await sendPushToUsersWithPushEnabled([userId], {
-            title: input.pushTitle ?? input.title,
-            body: input.pushBody ?? input.body,
-            url: input.actionPath,
-          });
-          if (delivery.sent === 0) {
-            console.warn("[marriage-prep] push not accepted", {
-              kind: input.kind,
-              journeyId: input.journey.id,
-              recipientId: userId,
-              configured: delivery.configured,
-              failedUsers: delivery.failedUsers,
-              skipped: delivery.skipped,
-            });
-          }
-        } catch (error) {
-          console.error("[marriage-prep] push delivery error", {
-            kind: input.kind,
-            journeyId: input.journey.id,
-            recipientId: userId,
-            error,
-          });
-        }
-      }
     }
   }
 

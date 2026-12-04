@@ -1,3 +1,4 @@
+import { isJourneyCounselorAccessRevoked } from "@/lib/marriage-counseling-access";
 import { MARRIAGE_CONSENT_VERSION } from "@/lib/marriage-counseling-curriculum";
 import type {
   MarriageCounselingJourneyRecord,
@@ -22,6 +23,33 @@ function otherPartnerUserId(journey: MarriageCounselingJourneyRecord, userId: st
 
 function counselorJourneyPath(journeyId: string) {
   return `/marriage/counselor/journey/${journeyId}`;
+}
+
+/** Assigned counselor review for one module. Comparison text stays on the authorized page. */
+export function marriageAssessmentReviewPath(journeyId: string, moduleId: string) {
+  const session =
+    PREMARITAL_PROGRAM_SESSIONS.find((item) =>
+      item.linkedModules.some((link) => link.moduleId === moduleId && link.recommendedForSession),
+    ) ??
+    PREMARITAL_PROGRAM_SESSIONS.find((item) =>
+      item.linkedModules.some((link) => link.moduleId === moduleId),
+    );
+  const anchor = `assessment-${moduleId}`;
+  if (!session) return `${counselorJourneyPath(journeyId)}#${anchor}`;
+  return `/marriage/counselor/review/${journeyId}/${encodeURIComponent(session.sessionKey)}#${anchor}`;
+}
+
+const ASSESSMENT_ALERT_BODY =
+  "A partner submitted a module assessment for your review. Answers are not included in this alert.";
+const JOINT_REVIEW_BODY =
+  "Both partners submitted this module assessment. It is ready for joint review. Answers are not included in this alert.";
+const UNASSIGNED_BODY =
+  "A Marriage Prep assessment was submitted and this couple has no assigned counselor. Pastoral assignment is needed. Answers are not included in this alert.";
+
+function activeCounselorId(journey: MarriageCounselingJourneyRecord) {
+  const counselorId = journey.counselorUserId?.trim();
+  if (!counselorId || isJourneyCounselorAccessRevoked(journey)) return null;
+  return counselorId;
 }
 
 export async function notifySeniorPastorAssignmentPending(
@@ -271,13 +299,59 @@ export async function notifyCouplePastoralReadinessReady(journey: MarriageCounse
   });
 }
 
+async function flagUnassignedAssessment(
+  journey: MarriageCounselingJourneyRecord,
+  moduleId: string,
+  submitterUserId: string,
+) {
+  let created = 0;
+  const referenceKey = `${moduleId}:${submitterUserId}`;
+  const pastorPath = `${counselorJourneyPath(journey.id)}#assessment-${moduleId}`;
+  const seniorPastorId = await getSeniorPastorUserId();
+  if (seniorPastorId) {
+    const result = await deliverMarriagePrepNotifications({
+      journey,
+      userIds: [seniorPastorId],
+      audience: "senior_pastor",
+      kind: "sp_assessment_unassigned",
+      referenceKey,
+      title: "Unassigned assessment",
+      body: UNASSIGNED_BODY,
+      actionPath: pastorPath,
+      pushTitle: "Marriage Prep assignment",
+      pushBody: "An assessment was submitted for a couple with no assigned counselor.",
+    });
+    created += result.created;
+  }
+
+  const coordinator = await store().getJourneyAdministrativeCoordinator(journey.id);
+  const coordinatorId = coordinator?.coordinatorUserId?.trim();
+  if (coordinatorId && coordinatorId !== seniorPastorId) {
+    const result = await deliverMarriagePrepNotifications({
+      journey,
+      userIds: [coordinatorId],
+      audience: "assignment_admin",
+      kind: "admin_assessment_unassigned",
+      referenceKey,
+      title: "Unassigned assessment",
+      body: UNASSIGNED_BODY,
+      actionPath: "/marriage/admin/counselor-assignments",
+      pushTitle: "Marriage Prep assignment",
+      pushBody: "An assessment was submitted for a couple with no assigned counselor.",
+    });
+    created += result.created;
+  }
+
+  return { created, unassigned: true as const };
+}
+
 export async function notifyCounselorAssessmentSubmitted(
   journey: MarriageCounselingJourneyRecord,
   moduleId: string,
   submitterUserId: string,
 ) {
-  const counselorId = journey.counselorUserId?.trim();
-  if (!counselorId) return { created: 0 };
+  const counselorId = activeCounselorId(journey);
+  if (!counselorId) return flagUnassignedAssessment(journey, moduleId, submitterUserId);
 
   return deliverMarriagePrepNotifications({
     journey,
@@ -286,10 +360,31 @@ export async function notifyCounselorAssessmentSubmitted(
     kind: "counselor_assessment_submitted",
     referenceKey: `${moduleId}:${submitterUserId}`,
     title: "Assessment submitted",
-    body: "A partner submitted a module assessment that may need your review. Private answers are not included in this alert.",
-    actionPath: counselorJourneyPath(journey.id),
+    body: ASSESSMENT_ALERT_BODY,
+    actionPath: marriageAssessmentReviewPath(journey.id, moduleId),
     pushTitle: "Marriage Prep assessment",
     pushBody: "A partner submitted an assessment for your review.",
+  });
+}
+
+export async function notifyCounselorAssessmentsReadyForJointReview(
+  journey: MarriageCounselingJourneyRecord,
+  moduleId: string,
+) {
+  const counselorId = activeCounselorId(journey);
+  if (!counselorId) return { created: 0 };
+
+  return deliverMarriagePrepNotifications({
+    journey,
+    userIds: [counselorId],
+    audience: "counselor",
+    kind: "counselor_assessment_both_submitted",
+    referenceKey: moduleId,
+    title: "Assessment ready for joint review",
+    body: JOINT_REVIEW_BODY,
+    actionPath: marriageAssessmentReviewPath(journey.id, moduleId),
+    pushTitle: "Marriage Prep review",
+    pushBody: "Both partners submitted an assessment. It is ready for joint review.",
   });
 }
 

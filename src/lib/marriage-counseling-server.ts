@@ -540,11 +540,44 @@ export async function saveAssessmentDraft(
   return { lastSavedAt: now };
 }
 
+async function reconcileAssessmentCounselorAlerts(
+  viewerId: string,
+  journeyId: string,
+  moduleId: string,
+) {
+  const journey = await store().getJourneyById(journeyId);
+  if (!journey) return;
+  const {
+    notifyCounselorAssessmentSubmitted,
+    notifyCounselorAssessmentsReadyForJointReview,
+  } = await import("@/lib/marriage-prep-notification-triggers");
+  await notifyCounselorAssessmentSubmitted(journey, moduleId, viewerId);
+  const partnerIds = [journey.participantAId, journey.participantBId].filter(Boolean) as string[];
+  if (partnerIds.length < 2) return;
+  const responses = await Promise.all(
+    partnerIds.map((partnerId) => store().getResponse(journeyId, moduleId, partnerId)),
+  );
+  if (responses.every((response) => isAssessmentSubmitted(response))) {
+    await notifyCounselorAssessmentsReadyForJointReview(journey, moduleId);
+  }
+}
+
 export async function submitAssessment(viewer: PublicMember, moduleId: string) {
   const assessment = await getAssessmentForViewer(viewer, moduleId);
   const existing = await store().getResponse(assessment.journeyId, moduleId, viewer.id);
   if (!existing) throw new Error("Save your answers before submitting.");
-  if (isAssessmentSubmitted(existing)) throw new Error("Already submitted.");
+  if (isAssessmentSubmitted(existing)) {
+    try {
+      await reconcileAssessmentCounselorAlerts(viewer.id, assessment.journeyId, moduleId);
+    } catch (error) {
+      console.error("[marriage-prep] counselor assessment alert failed", {
+        journeyId: assessment.journeyId,
+        moduleId,
+        error,
+      });
+    }
+    throw new Error("Already submitted.");
+  }
 
   assertIntimacyCanSubmit(moduleId, existing.answers);
   validateAnswers(assessment.module.questions, existing.answers, true);
@@ -563,19 +596,15 @@ export async function submitAssessment(viewer: PublicMember, moduleId: string) {
   );
   notifyMarriagePartnerSubmitted(partnerId);
 
-  const journeyForNotify = await store().getJourneyById(assessment.journeyId);
-  if (journeyForNotify) {
-    const { notifyCounselorAssessmentSubmitted } = await import(
-      "@/lib/marriage-prep-notification-triggers"
-    );
-    try {
-      await notifyCounselorAssessmentSubmitted(journeyForNotify, moduleId, viewer.id);
-    } catch (error) {
-      // Preserve the couple's committed submission; record notification failures for follow-up.
-      console.error("[marriage-prep] counselor assessment alert failed", {
-        journeyId: journeyForNotify.id, moduleId, error,
-      });
-    }
+  try {
+    await reconcileAssessmentCounselorAlerts(viewer.id, assessment.journeyId, moduleId);
+  } catch (error) {
+    // Preserve the couple's committed submission; record notification failures for follow-up.
+    console.error("[marriage-prep] counselor assessment alert failed", {
+      journeyId: assessment.journeyId,
+      moduleId,
+      error,
+    });
   }
 
   const partnerResponse = await store().getResponse(assessment.journeyId, moduleId, partnerId);

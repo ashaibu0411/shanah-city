@@ -160,7 +160,11 @@ export function MarriageCounselorSessionReviewClient({
           <section className={`${marriagePremium.card} mt-4`}>
             <h2 className={marriagePremium.sectionLabel}>Assessments & comparisons</h2>
             {workspace.moduleBlocks.map((mod) => (
-              <div key={mod.moduleId} className="mt-4 border-t border-stone-200 pt-4 dark:border-white/10">
+              <div
+                key={mod.moduleId}
+                id={`assessment-${mod.moduleId}`}
+                className="mt-4 scroll-mt-24 border-t border-stone-200 pt-4 dark:border-white/10"
+              >
                 <p className="font-semibold">{mod.title}</p>
                 <p className="text-xs text-night-500">
                   {mod.partnerA.name}: {mod.partnerA.submitted ? "submitted" : "pending"} · {mod.partnerB.name}:{" "}

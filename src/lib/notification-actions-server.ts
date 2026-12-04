@@ -3,6 +3,10 @@ import { advanceFeedReadWatermark, markFeedsRead } from "@/lib/feed-read-server"
 import { getAppNotifications, getRawAppNotificationItems } from "@/lib/notification-server";
 import { dismissNotificationItems } from "@/lib/notification-dismissal-server";
 import { FEED_READ_KEYS, type AppNotificationItem } from "@/lib/notification-types";
+import {
+  markAllMarriagePrepBellItemsRead,
+  markMarriagePrepBellItemRead,
+} from "@/lib/marriage-prep-notification-bell";
 import { markPushInboxRead } from "@/lib/push-inbox-server";
 import { syncNativeAppBadgeForUser } from "@/lib/native-push-server";
 
@@ -21,6 +25,9 @@ export async function dismissNotificationItem(userId: string, item: AppNotificat
       await markPushInboxRead(userId, [pushId]);
       return;
     }
+    case "marriage":
+      await markMarriagePrepBellItemRead(userId, item.id);
+      return;
     case "direct_message":
     case "group_chat":
     case "ministry_report":
@@ -39,6 +46,7 @@ export async function dismissNotificationItem(userId: string, item: AppNotificat
 export async function markAllMemberNotificationsRead(userId: string) {
   await markFeedsRead(userId, [...FEED_READ_KEYS]);
   await markPushInboxRead(userId);
+  await markAllMarriagePrepBellItemsRead(userId);
 }
 
 /** Dismisses all conversation rows from the bell without marking threads read. */

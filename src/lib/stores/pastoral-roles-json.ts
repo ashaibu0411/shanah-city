@@ -2,7 +2,9 @@ import { promises as fs } from "fs";
 import path from "path";
 import type { PastoralRole, PastoralRoleAssignments } from "@/lib/pastoral-roles-types";
 
-const FILE = path.join(process.cwd(), "data", "pastoral-roles.json");
+const FILE =
+  process.env.PASTORAL_ROLES_FILE?.trim() ||
+  path.join(process.cwd(), "data", "pastoral-roles.json");
 
 const EMPTY: PastoralRoleAssignments = {
   seniorPastorUserId: null,
