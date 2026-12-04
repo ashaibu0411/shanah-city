@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { MarriageCounselorSessionDateTimeField } from "@/components/marriage/MarriageCounselorSessionDateTimeField";
+import { MarriageScriptureText } from "@/components/marriage/MarriageScriptureText";
 import { MarriageHomeworkTimingLines } from "@/components/marriage/MarriageHomeworkTimingLines";
 import { marriagePremium } from "@/components/marriage/marriage-counseling-premium";
 import { isLegacyAssignmentHomeworkId } from "@/lib/marriage-couple-homework-hub";
@@ -380,12 +381,24 @@ export function MarriageCounselorHomeworkManager({
             {detail.homework.activities.map((act) => (
               <li key={act.id} className="rounded-xl border border-[#E8E2DA] p-3 dark:border-white/10">
                 <p className="font-semibold">{act.title}</p>
-                {act.instructions ? <p className="mt-1 text-xs">{act.instructions}</p> : null}
+                {act.instructions ? (
+                  <p className="mt-1 text-base leading-relaxed">
+                    <MarriageScriptureText text={act.instructions} />
+                  </p>
+                ) : null}
                 {act.discussionPrompt ? (
                   <p className="mt-2 text-xs italic">Discuss: {act.discussionPrompt}</p>
                 ) : null}
                 {act.scriptureRefs?.length ? (
-                  <p className="mt-1 text-xs">Read: {act.scriptureRefs.join("; ")}</p>
+                  <p className="mt-1 text-base leading-relaxed">
+                    Read:{" "}
+                    {act.scriptureRefs.map((ref, index) => (
+                      <span key={ref}>
+                        {index > 0 ? "; " : null}
+                        <MarriageScriptureText text={ref} />
+                      </span>
+                    ))}
+                  </p>
                 ) : null}
                 {act.moduleIds?.length ? (
                   <p className="mt-1 text-xs">

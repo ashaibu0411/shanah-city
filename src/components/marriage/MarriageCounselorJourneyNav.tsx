@@ -17,8 +17,8 @@ export function MarriageCounselorJourneyNav({ journeyId, programType, showReadin
 
   return (
     <nav
-      className="marriage-c3m-journey-nav mb-4 flex flex-nowrap gap-2 border-b border-[#E8E2DA] bg-transparent dark:border-white/10"
-      aria-label="Couple journey sections (scroll horizontally for more)"
+      className="marriage-c3m-journey-nav mb-4 flex flex-wrap gap-2 border-b border-[#E8E2DA] bg-transparent dark:border-white/10"
+      aria-label="Couple journey sections"
     >
       <a href={`${base}#journey-overview`} className={linkClass}>
         Overview

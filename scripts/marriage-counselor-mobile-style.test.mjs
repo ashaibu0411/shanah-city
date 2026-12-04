@@ -13,9 +13,10 @@ const nav = read("src/components/marriage/MarriageCounselorJourneyNav.tsx");
 const inset = read("src/components/marriage/marriage-counseling-premium.ts");
 
 assert.match(layout, /import\s+["']\.\/marriage-counselor\.css["']/, "root layout must load counselor CSS");
-assert.match(nav, /flex-nowrap/, "section tabs must not wrap into a tall mobile header");
+assert.match(nav, /flex-wrap/, "section links wrap so every section stays visible");
+assert.doesNotMatch(nav, /flex-nowrap/, "section links must not hide in a horizontal scroller");
 assert.doesNotMatch(nav, /\bsticky\s+top-0\b/, "mobile section tabs must not block couple details");
-assert.match(css, /overflow-x:\s*auto/, "section tabs need horizontal scrolling");
+assert.match(css, /\.marriage-c3m-journey-nav[^]*?flex-wrap:\s*wrap;/, "journey sections wrap on a phone");
 assert.match(inset, /counselorDashboardInset:.*pb-40/, "counselor pages need bottom navigation clearance");
 
 const sources = [

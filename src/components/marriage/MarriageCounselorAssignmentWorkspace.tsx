@@ -418,7 +418,7 @@ export function MarriageCounselorAssignmentWorkspace() {
 
   if (loading) {
     return (
-      <div className={marriagePremium.page}>
+      <div className={marriagePremium.counselorDashboardPage}>
         <div className={marriagePremium.inset}>
           <p className={marriagePremium.cardMuted} aria-busy="true">
             Loading counselor assignments…
@@ -430,7 +430,7 @@ export function MarriageCounselorAssignmentWorkspace() {
 
   if (!caps?.canAccessAdminPage) {
     return (
-      <div className={marriagePremium.page}>
+      <div className={marriagePremium.counselorDashboardPage}>
         <div className={marriagePremium.inset}>
           <div className={marriagePremium.card} role="alert">
             <p className="text-sm font-semibold text-red-900 dark:text-red-200">
@@ -461,7 +461,7 @@ export function MarriageCounselorAssignmentWorkspace() {
   }
 
   return (
-    <div className={marriagePremium.page}>
+    <div className={marriagePremium.counselorDashboardPage}>
       <div className={marriagePremium.inset}>
         <Link href="/marriage" className="text-sm font-semibold text-clay-700 dark:text-clay-300">
           ← Marriage hub

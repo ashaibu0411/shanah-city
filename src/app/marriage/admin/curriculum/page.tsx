@@ -3,7 +3,7 @@ import { marriagePremium } from "@/components/marriage/marriage-counseling-premi
 
 export default function MarriageCurriculumAdminPage() {
   return (
-    <div className={marriagePremium.page}>
+    <div className={marriagePremium.counselorDashboardPage}>
       <div className={marriagePremium.inset}>
         <MarriageCurriculumEditor />
       </div>

@@ -157,16 +157,16 @@ export function MarriageComparisonView({ moduleId }: { moduleId: string }) {
                   {new Date(item.discussion.markedAt).toLocaleString()}
                 </p>
               )}
-              <p className="mt-2 text-sm font-semibold">{item.prompt}</p>
-              <p className="mt-2 text-sm leading-relaxed text-night-600 dark:text-sand-300">Before discussing differences, check that you both understood the question in the same way. Ask what each person meant before deciding you disagree.</p>
+              <p className="mt-2 text-base font-semibold">{item.prompt}</p>
+              <p className="mt-2 text-base leading-relaxed text-night-800 dark:text-sand-200">Before discussing differences, check that you both understood the question in the same way. Ask what each person meant before deciding you disagree.</p>
               <div className="mt-4 grid gap-4 lg:grid-cols-2">
-                <div className="min-w-0 rounded-2xl border border-night-900/10 bg-stone-50/90 p-4 text-sm dark:border-white/10 dark:bg-white/[0.04]">
+                <div className="min-w-0 rounded-2xl border border-night-900/10 bg-stone-50/90 p-4 text-base dark:border-white/10 dark:bg-white/[0.04]">
                   <p className="text-xs font-bold uppercase tracking-[0.14em] text-night-500">You</p>
                   <p className="mt-2 whitespace-pre-wrap break-words leading-relaxed">
                     {item.myAnswerDisplay ?? formatAnswer(item.myAnswer)}
                   </p>
                 </div>
-                <div className="min-w-0 rounded-2xl border border-night-900/10 bg-stone-50/90 p-4 text-sm dark:border-white/10 dark:bg-white/[0.04]">
+                <div className="min-w-0 rounded-2xl border border-night-900/10 bg-stone-50/90 p-4 text-base dark:border-white/10 dark:bg-white/[0.04]">
                   <p className="text-xs font-bold uppercase tracking-[0.14em] text-night-500">Partner</p>
                   <p className="mt-2 whitespace-pre-wrap break-words leading-relaxed">
                     {item.partnerAnswerDisplay ?? formatAnswer(item.partnerAnswer)}
