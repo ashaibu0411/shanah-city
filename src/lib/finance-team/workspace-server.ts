@@ -1,0 +1,809 @@
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { createGivingRecord } from "@/lib/giving-server";
+import { recordPushInboxItem } from "@/lib/push-inbox-server";
+import { sendPushToUsers } from "@/lib/push-server";
+import { canSendSms, normalizeUsPhone } from "@/lib/sms-server";
+import {
+  acknowledgmentBody,
+  acknowledgmentKey,
+  chooseAcknowledgment,
+  financeAckDedupeKey,
+  shouldAttemptAcknowledgment,
+  smsThankYouBody,
+  type AckPreference,
+} from "@/lib/finance-team/acknowledgments";
+import { planCorrection } from "@/lib/finance-team/corrections";
+import {
+  classifySubmission,
+  initialEntryStatus,
+  memberReceiptIdentity,
+  reportedIntentError,
+  validateContributionDraft,
+  type ContributionDraft,
+  type EntryStatus,
+} from "@/lib/finance-team/entry";
+import { canonicalFundKey, SYSTEM_FUNDS, validateCustomFund, type FinanceFundDefinition } from "@/lib/finance-team/funds";
+import { centsFromLegacyFloat, dollarsFromCents } from "@/lib/finance-team/money";
+import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, legacySheetsAsBatches, normalizeProcessorAmounts } from "@/lib/finance-team/history";
+import { denverIsoDate, denverWeek, formatWeekLabel } from "@/lib/finance-team/periods";
+import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
+import { buildContributionReport, type ProcessorEntry, type ReportBatch, type ReportGift } from "@/lib/finance-team/reports";
+import { cashDenominationCheck, reconcileBatch, validateCountLines } from "@/lib/finance-team/reconciliation";
+import { canIndependentlyApprove, FINANCE_ROLE_PERMISSION, type FinanceRole } from "@/lib/finance-team/roles";
+import { buildDonorStatement, DEFAULT_STATEMENT_LANGUAGE } from "@/lib/finance-team/statements";
+import { assertFinanceAction, type FinanceActor } from "@/lib/finance-team/access-server";
+import type { GivingFund, GivingMethod } from "@/lib/giving-types";
+
+export class FinanceInputError extends Error {}
+
+function id(prefix: string) {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function assertWritesAllowed() {
+  if (financePreviewWritesBlocked()) {
+    throw new FinanceInputError("Preview deployments cannot change finance records or contact donors.");
+  }
+}
+
+async function audit(actor: FinanceActor, action: string, entityType: string, entityId: string, summary: string, before?: unknown, after?: unknown) {
+  await prisma.financeAuditEvent.create({
+    data: {
+      id: id("faudit"),
+      actorId: actor.user.id,
+      actorName: actor.user.name,
+      action,
+      entityType,
+      entityId,
+      summary,
+      before: before === undefined ? undefined : (before as Prisma.InputJsonValue),
+      after: after === undefined ? undefined : (after as Prisma.InputJsonValue),
+    },
+  });
+}
+
+async function customFunds(): Promise<FinanceFundDefinition[]> {
+  const rows = await prisma.financeFund.findMany({ orderBy: { sortOrder: "asc" } });
+  return rows.map((row) => ({
+    key: row.key,
+    label: row.label,
+    restricted: row.restricted,
+    aliases: [row.key],
+    system: row.system,
+  }));
+}
+
+function effectiveCents(amountCents: number, deltas: number[]) {
+  return amountCents + deltas.reduce((total, delta) => total + delta, 0);
+}
+
+export async function recordContribution(
+  actor: FinanceActor,
+  draft: ContributionDraft,
+  options: { requestedStatus?: EntryStatus; confirmDuplicate?: boolean; confirmSplit?: boolean; offPlatformIntentId?: string | null; serviceCountId?: string | null },
+) {
+  assertFinanceAction(actor, "record");
+  assertWritesAllowed();
+  const funds = await customFunds();
+  if (draft.donorKind === "member") {
+    const member = await prisma.user.findUnique({
+      where: { id: draft.userId ?? "" },
+      select: { name: true, displayName: true, email: true, phone: true },
+    });
+    if (!member) throw new FinanceInputError("Choose a member.");
+    const identity = memberReceiptIdentity(member);
+    if ("error" in identity) throw new FinanceInputError(identity.error);
+    draft = { ...draft, donorName: identity.donorName, donorEmail: identity.donorEmail, donorPhone: draft.donorPhone || identity.donorPhone };
+  }
+  const error = validateContributionDraft(draft, funds);
+  if (error) throw new FinanceInputError(error);
+  const existing = await prisma.financeContribution.findMany({
+    where: {
+      OR: [
+        { idempotencyKey: draft.idempotencyKey },
+        draft.reference ? { method: draft.method, reference: draft.reference, givenOn: draft.givenOn } : { id: "__none__" },
+      ],
+    },
+    select: { id: true, idempotencyKey: true, method: true, reference: true, amountCents: true, givenOn: true },
+  });
+  const classification = classifySubmission(existing, draft);
+  if (classification.kind === "replay") {
+    return prisma.financeContribution.findUnique({ where: { id: classification.id }, include: { allocations: true, acknowledgments: true } });
+  }
+  if (classification.kind === "duplicate_reference" && !options.confirmDuplicate) {
+    throw new FinanceInputError("A gift with this reference, method, amount, and date is already recorded.");
+  }
+
+  let intent: { id: string; userId: string; amount: number; methodKey: string; fund: string; matchedRecordId: string | null; status: string } | null = null;
+  if (options.offPlatformIntentId) {
+    intent = await prisma.givingHubOffPlatformIntent.findUnique({ where: { id: options.offPlatformIntentId } });
+    if (!intent) throw new FinanceInputError("That reported payment was not found.");
+    const intentError = reportedIntentError({ intent, draft, confirmSplit: options.confirmSplit });
+    if (intentError) throw new FinanceInputError(intentError);
+  }
+
+  const status = initialEntryStatus(actor.roles.includes("director"), options.requestedStatus ?? "pending");
+  const contributionId = id("fcon");
+  const donorName = draft.donorKind === "anonymous" ? "Anonymous" : draft.donorName.trim();
+
+  const created = await prisma.$transaction(async (tx) => {
+    const contribution = await tx.financeContribution.create({
+      data: {
+        id: contributionId,
+        idempotencyKey: draft.idempotencyKey,
+        donorKind: draft.donorKind,
+        userId: draft.donorKind === "member" ? draft.userId : null,
+        donorName,
+        donorEmail: draft.donorKind === "anonymous" ? null : draft.donorEmail || null,
+        donorPhone: draft.donorKind === "anonymous" ? null : draft.donorPhone || null,
+        amountCents: draft.amountCents,
+        method: draft.method,
+        reference: draft.reference?.trim() || null,
+        givenOn: draft.givenOn,
+        status,
+        source: intent ? "off_platform" : "manual",
+        offPlatformIntentId: intent?.id ?? null,
+        acknowledgmentPreference: draft.acknowledgmentPreference ?? "auto",
+        notes: draft.notes || null,
+        serviceCountId: options.serviceCountId || null,
+        recordedBy: actor.user.id,
+        recordedByName: actor.user.name,
+        allocations: {
+          create: draft.allocations.map((line) => ({
+            id: id("falloc"),
+            fundKey: canonicalFundKey(line.fundKey, funds) ?? line.fundKey,
+            amountCents: line.amountCents,
+          })),
+        },
+      },
+      include: { allocations: true },
+    });
+    if (intent) {
+      const claimed = await tx.givingHubOffPlatformIntent.updateMany({
+        where: { id: intent.id, status: "pending_finance", matchedRecordId: null },
+        data: {
+          status: status === "verified" ? "matched" : "pending_finance",
+          reviewedByUserId: actor.user.id,
+          reviewedAt: new Date(),
+          financeNote: `Linked ${contributionId}`,
+        },
+      });
+      if (claimed.count !== 1) throw new FinanceInputError("That reported payment was already verified.");
+    }
+    return contribution;
+  });
+
+  await audit(actor, "record", "contribution", created.id, `Recorded ${donorName} ${draft.method}`, undefined, { status, amountCents: draft.amountCents });
+  if (status === "verified") {
+    await publishVerifiedContribution(actor, created.id);
+  }
+  return prisma.financeContribution.findUnique({ where: { id: created.id }, include: { allocations: true, acknowledgments: true } });
+}
+
+async function publishVerifiedContribution(actor: FinanceActor, contributionId: string) {
+  const contribution = await prisma.financeContribution.findUnique({
+    where: { id: contributionId },
+    include: { allocations: true, adjustments: true },
+  });
+  if (!contribution || contribution.status !== "verified") return contribution;
+  const intentRecordId = contribution.offPlatformIntentId
+    ? (await prisma.givingHubOffPlatformIntent.findUnique({ where: { id: contribution.offPlatformIntentId } }))?.matchedRecordId
+    : null;
+  for (const allocation of contribution.allocations) {
+    if (allocation.givingRecordId) continue;
+    if (intentRecordId && contribution.allocations.length === 1) {
+      await prisma.financeContributionAllocation.update({ where: { id: allocation.id }, data: { givingRecordId: intentRecordId } });
+      await prisma.givingHubOffPlatformIntent.update({
+        where: { id: contribution.offPlatformIntentId! },
+        data: { status: "matched", reviewedByUserId: actor.user.id, reviewedAt: new Date() },
+      });
+      continue;
+    }
+    const record = await createGivingRecord({
+      userId: contribution.userId ?? undefined,
+      donorName: contribution.donorName,
+      donorEmail: contribution.donorEmail ?? undefined,
+      amount: dollarsFromCents(allocation.amountCents),
+      fund: allocation.fundKey as GivingFund,
+      method: contribution.method as GivingMethod,
+      givenOn: contribution.givenOn,
+      notes: contribution.notes ?? undefined,
+      source: "manual",
+      recordedBy: actor.user.id,
+      recordedByName: actor.user.name,
+    });
+    await prisma.givingRecord.update({ where: { id: record.id }, data: { amountCents: allocation.amountCents } });
+    await prisma.financeContributionAllocation.update({ where: { id: allocation.id }, data: { givingRecordId: record.id } });
+    if (contribution.offPlatformIntentId) {
+      await prisma.givingHubOffPlatformIntent.update({
+        where: { id: contribution.offPlatformIntentId },
+        data: { status: "matched", matchedRecordId: record.id, reviewedByUserId: actor.user.id, reviewedAt: new Date() },
+      });
+    }
+  }
+  await deliverAcknowledgment(contribution.id, 0);
+  await import("@/lib/covenant-partners/server")
+    .then((covenant) => covenant.syncVerifiedContribution(contribution.id))
+    .catch((error) => console.error("[covenant] sync skipped", error));
+  return contribution;
+}
+
+export async function verifyContribution(actor: FinanceActor, contributionId: string) {
+  assertFinanceAction(actor, "verify");
+  assertWritesAllowed();
+  const current = await prisma.financeContribution.findUnique({ where: { id: contributionId } });
+  if (!current) throw new FinanceInputError("Contribution not found.");
+  if (current.status === "reversed") throw new FinanceInputError("A reversed contribution cannot be verified.");
+  if (current.status !== "verified") {
+    await prisma.financeContribution.update({ where: { id: contributionId }, data: { status: "verified" } });
+    await audit(actor, "verify", "contribution", contributionId, "Verified contribution");
+  }
+  await publishVerifiedContribution(actor, contributionId);
+  return prisma.financeContribution.findUnique({ where: { id: contributionId }, include: { allocations: true, acknowledgments: true } });
+}
+
+async function deliverAcknowledgment(contributionId: string, resend: number) {
+  const contribution = await prisma.financeContribution.findUnique({ where: { id: contributionId } });
+  if (!contribution || contribution.status !== "verified") return null;
+  const phone = contribution.donorPhone ? normalizeUsPhone(contribution.donorPhone) : null;
+  const smsAllowed = Boolean(phone && (await canSendSms(phone, "marketing")) && process.env.FINANCE_SMS_ACK_APPROVED === "true");
+  const choice = chooseAcknowledgment({
+    donorKind: contribution.donorKind as "member" | "non_app" | "anonymous",
+    preference: (contribution.acknowledgmentPreference as AckPreference) || "auto",
+    hasEmail: Boolean(contribution.donorEmail),
+    smsAllowed,
+  });
+  if (choice.channel === "none") return null;
+  const key = acknowledgmentKey(contribution.id, choice.channel, resend);
+  const existing = await prisma.financeAcknowledgment.findUnique({ where: { idempotencyKey: key } });
+  if (existing && !shouldAttemptAcknowledgment(existing.status, resend)) return existing;
+  const row = existing ?? await prisma.financeAcknowledgment.create({
+    data: {
+      id: id("fack"),
+      contributionId: contribution.id,
+      channel: choice.channel,
+      status: "queued",
+      idempotencyKey: key,
+      recipient: choice.channel === "email" ? contribution.donorEmail : choice.channel === "sms" ? phone : contribution.userId,
+    },
+  });
+  if (financePreviewWritesBlocked()) {
+    return prisma.financeAcknowledgment.update({ where: { id: row.id }, data: { status: "skipped_preview", error: choice.reason } });
+  }
+  try {
+    await prisma.financeAcknowledgment.update({ where: { id: row.id }, data: { status: "attempted" } });
+    if (choice.channel === "in_app" && contribution.userId) {
+      const payload = { title: "Thank you from Shanah City", body: acknowledgmentBody(), url: `/give?ack=${contribution.id}` };
+      const dedupeKey = financeAckDedupeKey(contribution.id);
+      await recordPushInboxItem(contribution.userId, payload, dedupeKey);
+      const push = await sendPushToUsers([contribution.userId], payload, "announcements", { inboxDedupeKey: dedupeKey });
+      return prisma.financeAcknowledgment.update({
+        where: { id: row.id },
+        data: { status: "delivered", pushStatus: push.sent > 0 ? "accepted" : "no_device", sentAt: new Date() },
+      });
+    }
+    if (choice.channel === "email" && contribution.donorEmail) {
+      const sent = await sendThankYouEmail(contribution.donorEmail, contribution.donorName, key);
+      return prisma.financeAcknowledgment.update({
+        where: { id: row.id },
+        data: { status: sent ? "accepted" : "failed", error: sent ? null : "email_not_delivered", sentAt: sent ? new Date() : null },
+      });
+    }
+    if (choice.channel === "sms" && phone) {
+      if (process.env.FINANCE_SMS_ACK_APPROVED !== "true" || !(await canSendSms(phone, "marketing"))) {
+        return prisma.financeAcknowledgment.update({ where: { id: row.id }, data: { status: "skipped_no_consent" } });
+      }
+      const sent = await sendThankYouSms(phone);
+      return prisma.financeAcknowledgment.update({
+        where: { id: row.id },
+        data: { status: sent ? "accepted" : "failed", error: sent ? null : "sms_not_delivered", sentAt: sent ? new Date() : null },
+      });
+    }
+    return prisma.financeAcknowledgment.update({ where: { id: row.id }, data: { status: "skipped", error: choice.reason } });
+  } catch (error) {
+    return prisma.financeAcknowledgment.update({
+      where: { id: row.id },
+      data: { status: "failed", error: error instanceof Error ? error.message : "delivery_failed" },
+    });
+  }
+}
+
+async function sendThankYouEmail(to: string, name: string, idempotencyKey: string) {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.RESEND_FROM_EMAIL?.trim() || process.env.GIVING_REPORT_FROM_EMAIL?.trim();
+  if (!apiKey || !from) return false;
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify({
+      from,
+      to: [to],
+      subject: "Thank you from Shanah City",
+      text: `Hello ${name},\n\n${acknowledgmentBody()}`,
+    }),
+  });
+  return response.ok;
+}
+
+async function sendThankYouSms(phone: string) {
+  const sid = process.env.TWILIO_ACCOUNT_SID;
+  const token = process.env.TWILIO_AUTH_TOKEN;
+  const service = process.env.TWILIO_MESSAGING_SERVICE_SID;
+  if (!sid || !token || !service || process.env.SMS_SENDING_ENABLED !== "true") return false;
+  const body = new URLSearchParams({ To: phone, MessagingServiceSid: service, Body: smsThankYouBody() });
+  const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+    method: "POST",
+    headers: { Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  return response.ok;
+}
+
+export async function resendAcknowledgment(actor: FinanceActor, contributionId: string) {
+  assertFinanceAction(actor, "resend");
+  assertWritesAllowed();
+  const count = await prisma.financeAcknowledgment.count({ where: { contributionId } });
+  const row = await deliverAcknowledgment(contributionId, count);
+  await audit(actor, "resend", "contribution", contributionId, "Resent acknowledgment");
+  return row;
+}
+
+type CountLineInput = { fundKey: string; method: string; amountCents: number };
+
+async function ensureWeekSheet(actor: FinanceActor, serviceDate: string) {
+  const week = denverWeek(serviceDate);
+  const existing = await prisma.financeWeeklySheet.findUnique({ where: { weekEnding: week.endSunday } });
+  if (existing) return existing;
+  return prisma.financeWeeklySheet.create({
+    data: {
+      id: id("fsheet"),
+      weekEnding: week.endSunday,
+      lines: [],
+      totalAmount: 0,
+      status: "draft",
+      createdBy: actor.user.id,
+      createdByName: actor.user.name,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  });
+}
+
+export async function saveServiceCount(
+  actor: FinanceActor,
+  input: {
+    serviceDate: string;
+    serviceKey: string;
+    lines: CountLineInput[];
+    denominations?: Record<string, number>;
+    notes?: string;
+    discrepancyNotes?: string;
+    submit?: boolean;
+  },
+) {
+  assertFinanceAction(actor, input.submit ? "submit_count" : "count");
+  assertWritesAllowed();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.serviceDate)) throw new FinanceInputError("Enter the service date.");
+  if (!["friday_glory", "sunday_celebration", "other"].includes(input.serviceKey)) throw new FinanceInputError("Choose a service.");
+  const fundKeys = new Set([...(await customFunds()).map((fund) => fund.key), ...SYSTEM_FUNDS.map((fund) => fund.key)]);
+  const lineError = validateCountLines(input.lines, fundKeys);
+  if (lineError) throw new FinanceInputError(lineError);
+  const cashCheck = cashDenominationCheck({ lines: input.lines, denominations: input.denominations });
+  if (input.submit && !cashCheck.ok && !input.discrepancyNotes?.trim()) {
+    throw new FinanceInputError("Cash bills do not match the cash total. Add a variance note before submitting.");
+  }
+  const sheet = await ensureWeekSheet(actor, input.serviceDate);
+  const current = await prisma.financeServiceCount.findUnique({
+    where: { sheetId_serviceDate_serviceKey: { sheetId: sheet.id, serviceDate: input.serviceDate, serviceKey: input.serviceKey } },
+  });
+  if (current && current.status === "approved") throw new FinanceInputError("Reopen this count before editing it.");
+  const data = {
+    lines: input.lines as unknown as Prisma.InputJsonValue,
+    denominations: input.denominations as Prisma.InputJsonValue | undefined,
+    notes: input.notes || null,
+    discrepancyNotes: input.discrepancyNotes || null,
+    countedByUserId: actor.user.id,
+    countedByName: actor.user.name,
+    status: input.submit ? "submitted" : "draft",
+    submittedAt: input.submit ? new Date() : null,
+  };
+  const saved = current
+    ? await prisma.financeServiceCount.update({ where: { id: current.id }, data })
+    : await prisma.financeServiceCount.create({
+        data: { id: id("fcount"), sheetId: sheet.id, serviceDate: input.serviceDate, serviceKey: input.serviceKey, ...data },
+      });
+  await audit(actor, input.submit ? "submit_count" : "save_count", "service_count", saved.id, input.submit ? "Submitted count" : "Saved count draft");
+  return saved;
+}
+
+export async function approveServiceCount(actor: FinanceActor, countId: string) {
+  assertFinanceAction(actor, "approve");
+  assertWritesAllowed();
+  const count = await prisma.financeServiceCount.findUnique({ where: { id: countId } });
+  if (!count || count.status !== "submitted") throw new FinanceInputError("Only a submitted count can be approved.");
+  if (!canIndependentlyApprove(actor.user.id, count.countedByUserId)) {
+    throw new FinanceInputError("Someone other than the counter must approve this count.");
+  }
+  const gifts = await giftsForReport();
+  const matched = gifts.filter((gift) => gift.serviceCountId === count.id);
+  const lines = (Array.isArray(count.lines) ? count.lines : []) as CountLineInput[];
+  const denominations = count.denominations && typeof count.denominations === "object" ? count.denominations as Record<string, number> : undefined;
+  const cashCheck = cashDenominationCheck({
+    lines,
+    denominations,
+    varianceApproved: Boolean(count.discrepancyNotes?.trim()),
+  });
+  if (!cashCheck.ok) throw new FinanceInputError("Cash bills do not match the cash total. A variance note is required before approval.");
+  const result = reconcileBatch(lines, matched.map((gift) => ({
+    id: gift.id,
+    method: gift.method,
+    fundKey: gift.fundKey,
+    amountCents: gift.amountCents,
+    status: gift.status === "reversed" ? "reversed" : gift.status,
+  })));
+  if (!result.canFinalize) throw new FinanceInputError("Resolve discrepancies and pending gifts before approval.");
+  const saved = await prisma.financeServiceCount.update({
+    where: { id: count.id },
+    data: { status: "approved", approvedAt: new Date(), approvedBy: actor.user.id, verifiedByUserId: actor.user.id, verifiedByName: actor.user.name },
+  });
+  await prisma.financeWeeklySheet.update({
+    where: { id: count.sheetId },
+    data: { approvedAt: new Date(), approvedBy: actor.user.id, approvedByName: actor.user.name, verifiedByUserId: actor.user.id, verifiedByName: actor.user.name },
+  });
+  await audit(actor, "approve_count", "service_count", count.id, "Approved service count");
+  await notifyReportReady();
+  return saved;
+}
+
+async function notifyReportReady() {
+  const grants = await prisma.delegatedPermission.findMany({
+    where: { permission: { in: ["finance.director", "finance.reviewer"] } },
+    select: { userId: true },
+  });
+  const userIds = [...new Set(grants.map((grant) => grant.userId))];
+  if (!userIds.length || financePreviewWritesBlocked()) return;
+  const payload = { title: "Finance report ready", body: "A weekly contribution count has been approved and is ready for review.", url: "/finance/reports" };
+  const dedupeKey = `finance-report:${new Date().toISOString().slice(0, 10)}`;
+  for (const userId of userIds) {
+    await recordPushInboxItem(userId, payload, dedupeKey).catch(() => undefined);
+  }
+  await sendPushToUsers(userIds, payload, "announcements", { inboxDedupeKey: dedupeKey }).catch(() => undefined);
+}
+
+export async function reopenServiceCount(actor: FinanceActor, countId: string, reason: string) {
+  assertFinanceAction(actor, "reopen");
+  assertWritesAllowed();
+  if (!reason.trim()) throw new FinanceInputError("A reason is required to reopen a count.");
+  const count = await prisma.financeServiceCount.findUnique({ where: { id: countId } });
+  if (!count) throw new FinanceInputError("Count not found.");
+  const saved = await prisma.financeServiceCount.update({
+    where: { id: countId },
+    data: { status: "draft", approvedAt: null, approvedBy: null, verifiedByUserId: null, verifiedByName: null, discrepancyNotes: reason.trim() },
+  });
+  await prisma.financeWeeklySheet.update({ where: { id: count.sheetId }, data: { reopenedAt: new Date(), discrepancyNotes: reason.trim() } });
+  await audit(actor, "reopen_count", "service_count", countId, reason.trim(), { status: count.status }, { status: "draft" });
+  return saved;
+}
+
+export async function correctContribution(actor: FinanceActor, contributionId: string, input: { kind: "reversal" | "adjustment"; nextAmountCents?: number; reason: string }) {
+  assertFinanceAction(actor, "correct");
+  assertWritesAllowed();
+  if (!input.reason.trim()) throw new FinanceInputError("A reason is required.");
+  const contribution = await prisma.financeContribution.findUnique({ where: { id: contributionId }, include: { adjustments: true, allocations: true } });
+  if (!contribution) throw new FinanceInputError("Contribution not found.");
+  const plan = planCorrection({
+    originalCents: contribution.amountCents,
+    priorDeltaCents: contribution.adjustments.reduce((total, row) => total + row.deltaCents, 0),
+    kind: input.kind,
+    nextAmountCents: input.nextAmountCents,
+  });
+  if ("error" in plan) throw new FinanceInputError(plan.error);
+  await prisma.financeAdjustment.create({
+    data: { id: id("fadj"), contributionId, deltaCents: plan.deltaCents, reason: input.reason.trim(), actorId: actor.user.id, actorName: actor.user.name },
+  });
+  await prisma.financeContribution.update({ where: { id: contributionId }, data: { status: plan.nextStatus } });
+  for (const allocation of contribution.allocations) {
+    if (!allocation.givingRecordId) continue;
+    const share = contribution.amountCents === 0 ? 0 : Math.round((allocation.amountCents / contribution.amountCents) * plan.effectiveCents);
+    await prisma.givingRecord.update({
+      where: { id: allocation.givingRecordId },
+      data: { effectiveAmount: dollarsFromCents(share), amountCents: share, anedotReversalStatus: plan.nextStatus === "reversed" ? "full" : "partial" },
+    });
+  }
+  await audit(actor, input.kind, "contribution", contributionId, input.reason.trim(), { amountCents: contribution.amountCents }, plan);
+  return { effectiveCents: plan.effectiveCents, status: plan.nextStatus };
+}
+
+async function giftsForReport(): Promise<ReportGift[]> {
+  const rows = await prisma.financeContribution.findMany({ include: { allocations: true, adjustments: true } });
+  const gifts: ReportGift[] = [];
+  for (const row of rows) {
+    const factorBase = row.amountCents || 1;
+    const effective = effectiveCents(row.amountCents, row.adjustments.map((item) => item.deltaCents));
+    for (const allocation of row.allocations) {
+      const amount = row.amountCents === 0 ? 0 : Math.round((allocation.amountCents / factorBase) * effective);
+      gifts.push({
+        id: `${row.id}:${allocation.id}`,
+        givenOn: row.givenOn,
+        method: row.method,
+        fundKey: allocation.fundKey,
+        amountCents: amount,
+        donorKind: row.donorKind as ReportGift["donorKind"],
+        serviceCountId: row.serviceCountId,
+        status: row.status === "reversed" || amount <= 0 ? "reversed" : (row.status as "pending" | "verified"),
+      });
+    }
+  }
+  return gifts;
+}
+
+async function processorEntries(start: string, end: string): Promise<ProcessorEntry[]> {
+  const records = await prisma.givingRecord.findMany({
+    where: { givenOn: { gte: start, lte: end }, source: { in: ["stripe", "anedot"] } },
+  });
+  const linked = new Set(
+    (await prisma.financeContributionAllocation.findMany({ where: { givingRecordId: { not: null } }, select: { givingRecordId: true } }))
+      .map((row) => row.givingRecordId),
+  );
+  const anedot = await prisma.givingAnedotDonationLedger.findMany({
+    where: { givingRecordId: { in: records.map((record) => record.id) } },
+  });
+  const fees = new Map(anedot.map((row) => [row.givingRecordId, centsFromLegacyFloat(row.feeAmount ?? 0)]));
+  return records
+    .filter((record) => !linked.has(record.id))
+    .map((record) => ({
+      givenOn: record.givenOn,
+      fundKey: record.fund,
+      method: record.source === "anedot" ? "anedot" as const : "stripe" as const,
+      ...normalizeProcessorAmounts({
+        amount: record.amount,
+        effectiveAmount: record.effectiveAmount,
+        feeCents: fees.get(record.id) ?? 0,
+      }),
+    }));
+}
+
+export async function contributionReport(actor: FinanceActor, start: string, end: string, previousGross?: number | null) {
+  assertFinanceAction(actor, "read");
+  const [ledgerGifts, counts, processors, funds, sheets, manualRecords, links] = await Promise.all([
+    giftsForReport(),
+    prisma.financeServiceCount.findMany(),
+    processorEntries(start, end),
+    customFunds(),
+    prisma.financeWeeklySheet.findMany({ where: { weekEnding: { gte: start, lte: end } } }),
+    prisma.givingRecord.findMany({ where: { givenOn: { gte: start, lte: end }, NOT: { source: { in: ["stripe", "anedot"] } } } }),
+    prisma.financeContributionAllocation.findMany({ where: { givingRecordId: { not: null } }, select: { givingRecordId: true } }),
+  ]);
+  const serviceBatches: ReportBatch[] = counts.map((count) => ({
+    id: count.id,
+    serviceDate: count.serviceDate,
+    serviceKey: count.serviceKey,
+    status: count.status as ReportBatch["status"],
+    lines: Array.isArray(count.lines) ? (count.lines as CountLineInput[]) : [],
+  }));
+  const legacyBatches = legacySheetsAsBatches(sheets.map((sheet) => ({
+    id: sheet.id,
+    weekEnding: sheet.weekEnding,
+    status: sheet.status,
+    lines: Array.isArray(sheet.lines) ? sheet.lines as { fund?: string; method?: string; amount?: number }[] : [],
+  })), serviceBatches);
+  const linked = new Set(links.map((link) => link.givingRecordId).filter((value): value is string => Boolean(value)));
+  const history = attachGiftsToLegacyBatches(historicalManualGifts(manualRecords, linked), [...serviceBatches, ...legacyBatches]);
+  const gifts = [...ledgerGifts, ...history];
+  const batches = [...serviceBatches, ...legacyBatches];
+  const restricted = [...SYSTEM_FUNDS, ...funds].filter((fund) => fund.restricted).map((fund) => fund.key);
+  return buildContributionReport({ start, end, gifts, batches, processors, restrictedFunds: restricted, previousGrossCents: previousGross });
+}
+
+export async function searchMembers(actor: FinanceActor, query: string) {
+  assertFinanceAction(actor, "record");
+  const q = query.trim();
+  if (q.length < 2) return [];
+  return prisma.user.findMany({
+    where: { OR: [{ name: { contains: q, mode: "insensitive" } }, { displayName: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }] },
+    select: { id: true, name: true, displayName: true, email: true, phone: true },
+    take: 8,
+  });
+}
+
+export async function financeDashboard(actor: FinanceActor) {
+  assertFinanceAction(actor, "read");
+  const week = denverWeek(denverIsoDate());
+  const report = await contributionReport(actor, week.startMonday, week.endSunday);
+  const [pending, counts, recent] = await Promise.all([
+    prisma.financeContribution.count({ where: { status: "pending" } }),
+    prisma.financeServiceCount.findMany({ orderBy: { serviceDate: "desc" }, take: 12 }),
+    prisma.financeContribution.findMany({
+      where: { givenOn: { gte: week.startMonday, lte: week.endSunday } },
+      orderBy: { createdAt: "desc" },
+      take: 8,
+      include: { allocations: true },
+    }),
+  ]);
+  return {
+    pending,
+    counts,
+    recent: recent.map((row) => ({
+      id: row.id,
+      donorName: row.donorName,
+      method: row.method,
+      fundKey: row.allocations[0]?.fundKey ?? "",
+      amountCents: row.amountCents,
+      givenOn: row.givenOn,
+    })),
+    weekGrossCents: report.grossCents,
+    weekStart: week.startMonday,
+    weekEnd: week.endSunday,
+    weekLabel: formatWeekLabel(week.startMonday, week.endSunday),
+    roles: actor.roles,
+    isAdmin: actor.isAdmin,
+  };
+}
+
+export async function listPending(actor: FinanceActor) {
+  assertFinanceAction(actor, "read");
+  const [contributions, intents] = await Promise.all([
+    prisma.financeContribution.findMany({ where: { status: "pending" }, orderBy: { createdAt: "desc" }, include: { allocations: true } }),
+    prisma.givingHubOffPlatformIntent.findMany({ where: { status: "pending_finance" }, orderBy: { createdAt: "desc" }, take: 50 }),
+  ]);
+  const members = await prisma.user.findMany({
+    where: { id: { in: intents.map((intent) => intent.userId) } },
+    select: { id: true, name: true, displayName: true, email: true, phone: true },
+  });
+  const memberById = new Map(members.map((member) => [member.id, member]));
+  return {
+    contributions,
+    intents: intents.map((intent) => ({ ...intent, member: memberById.get(intent.userId) ?? null })),
+  };
+}
+
+export async function listDonors(actor: FinanceActor) {
+  assertFinanceAction(actor, "read");
+  const rows = await prisma.financeContribution.findMany({
+    where: { donorKind: { not: "anonymous" } },
+    orderBy: { donorName: "asc" },
+    select: { id: true, donorKind: true, donorName: true, donorEmail: true, donorPhone: true, userId: true, amountCents: true, status: true, givenOn: true },
+  });
+  return rows;
+}
+
+export async function listAcknowledgments(actor: FinanceActor) {
+  assertFinanceAction(actor, "read");
+  return prisma.financeAcknowledgment.findMany({ orderBy: { createdAt: "desc" }, take: 50, include: { contribution: { select: { donorName: true, givenOn: true } } } });
+}
+
+export async function saveFund(actor: FinanceActor, input: { key: string; label: string; restricted: boolean }) {
+  assertFinanceAction(actor, "manage_funds");
+  assertWritesAllowed();
+  const error = validateCustomFund(input);
+  if (error) throw new FinanceInputError(error);
+  const key = input.key.trim().toLowerCase().replace(/\s+/g, "_");
+  const saved = await prisma.financeFund.upsert({
+    where: { key },
+    create: { key, label: input.label.trim(), restricted: input.restricted, system: false, sortOrder: 100 },
+    update: { label: input.label.trim(), restricted: input.restricted, active: true },
+  });
+  await audit(actor, "save_fund", "fund", key, `Saved fund ${saved.label}`);
+  return saved;
+}
+
+export async function grantFinanceRole(actor: FinanceActor, userId: string, role: string, enabled: boolean) {
+  assertFinanceAction(actor, "manage_team");
+  assertWritesAllowed();
+  const permission = FINANCE_ROLE_PERMISSION[role as FinanceRole];
+  if (!permission) throw new FinanceInputError("Choose a finance role.");
+  if (enabled) {
+    await prisma.delegatedPermission.upsert({
+      where: { userId_permission: { userId, permission } },
+      create: { userId, permission, grantedBy: actor.user.id },
+      update: { grantedBy: actor.user.id },
+    });
+  } else {
+    await prisma.delegatedPermission.deleteMany({ where: { userId, permission } });
+  }
+  await audit(actor, "grant_role", "member", userId, `${enabled ? "Granted" : "Removed"} ${role}`);
+}
+
+export async function draftStatement(actor: FinanceActor, input: { donorName: string; userId?: string; email?: string; start: string; end: string }) {
+  assertFinanceAction(actor, "statement");
+  const donorKey = donorIdentityKey({ userId: input.userId, email: input.email });
+  if (!donorKey) throw new FinanceInputError("Choose the member or enter the donor email. Statements are not matched by name alone.");
+  const setting = await prisma.financeSetting.findUnique({ where: { key: "statement_language" } });
+  const rows = await prisma.financeContribution.findMany({
+    where: {
+      status: "verified",
+      givenOn: { gte: input.start, lte: input.end },
+      ...(input.userId ? { userId: input.userId } : { donorEmail: input.email!.trim().toLowerCase() }),
+    },
+    include: { allocations: true, adjustments: true },
+  });
+  const linked = new Set(rows.flatMap((row) => row.allocations.map((allocation) => allocation.givingRecordId).filter((value): value is string => Boolean(value))));
+  const history = await prisma.givingRecord.findMany({
+    where: {
+      givenOn: { gte: input.start, lte: input.end },
+      ...(input.userId ? { userId: input.userId } : { donorEmail: input.email!.trim().toLowerCase() }),
+      ...(linked.size ? { id: { notIn: [...linked] } } : {}),
+    },
+  });
+  const lines = rows.flatMap((row) => {
+    const effective = effectiveCents(row.amountCents, row.adjustments.map((item) => item.deltaCents));
+    return row.allocations.map((allocation) => ({
+      givenOn: row.givenOn,
+      fundKey: allocation.fundKey,
+      method: row.method,
+      amountCents: row.amountCents === 0 ? 0 : Math.round((allocation.amountCents / row.amountCents) * effective),
+    }));
+  }).filter((line) => line.amountCents > 0);
+  const historyLines = history.map((record) => {
+    const amounts = record.source === "stripe" || record.source === "anedot"
+      ? normalizeProcessorAmounts({ amount: record.amount, effectiveAmount: record.effectiveAmount })
+      : { netCents: centsFromLegacyFloat(record.effectiveAmount ?? record.amount) };
+    return { givenOn: record.givenOn, fundKey: record.fund, method: record.method, amountCents: amounts.netCents };
+  }).filter((line) => line.amountCents > 0);
+  const statement = buildDonorStatement({
+    donorName: input.donorName,
+    start: input.start,
+    end: input.end,
+    lines: [...lines, ...historyLines],
+    addendum: setting?.value || DEFAULT_STATEMENT_LANGUAGE,
+  });
+  const issue = await prisma.financeStatementIssue.create({
+    data: {
+      id: id("fstmt"),
+      donorKey,
+      donorName: input.donorName,
+      rangeStart: input.start,
+      rangeEnd: input.end,
+      totalCents: statement.totalCents,
+      status: "draft",
+      createdBy: actor.user.id,
+    },
+  });
+  await audit(actor, "draft_statement", "statement", issue.id, `Draft statement for ${input.donorName}`);
+  return { statement, issue };
+}
+
+export async function issueStatement(actor: FinanceActor, issueId: string) {
+  assertFinanceAction(actor, "statement");
+  assertWritesAllowed();
+  const current = await prisma.financeStatementIssue.findUnique({ where: { id: issueId } });
+  if (!current || current.status !== "draft") throw new FinanceInputError("Only a reviewed draft can be issued.");
+  const issue = await prisma.financeStatementIssue.update({
+    where: { id: issueId },
+    data: { status: "issued", issuedBy: actor.user.id, issuedAt: new Date() },
+  });
+  await audit(actor, "issue_statement", "statement", issueId, `Issued statement for ${issue.donorName}`);
+  return issue;
+}
+
+export async function logExport(actor: FinanceActor, reportKind: string, format: string, start: string, end: string) {
+  assertFinanceAction(actor, "export");
+  assertWritesAllowed();
+  await prisma.financeExportLog.create({
+    data: { id: id("fexp"), actorId: actor.user.id, reportKind, format, rangeStart: start, rangeEnd: end },
+  });
+}
+
+export async function listFunds(actor: FinanceActor) {
+  assertFinanceAction(actor, "read");
+  const extra = await prisma.financeFund.findMany({ orderBy: { sortOrder: "asc" } });
+  return { system: SYSTEM_FUNDS, custom: extra };
+}
+
+export async function listTeam(actor: FinanceActor) {
+  assertFinanceAction(actor, "manage_team");
+  return prisma.delegatedPermission.findMany({
+    where: { permission: { startsWith: "finance." } },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export async function listSheets(actor: FinanceActor) {
+  assertFinanceAction(actor, "read");
+  const [sheets, counts] = await Promise.all([
+    prisma.financeWeeklySheet.findMany({ orderBy: { weekEnding: "desc" }, take: 26 }),
+    prisma.financeServiceCount.findMany({ orderBy: { serviceDate: "desc" }, take: 40 }),
+  ]);
+  return { sheets, counts };
+}

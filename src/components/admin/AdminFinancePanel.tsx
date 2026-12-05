@@ -184,6 +184,9 @@ export function AdminFinancePanel() {
           Use the same grid every week: enter totals only (not individual donor names). Tab
           across cells, then submit when the count is complete.
         </p>
+        <p className="mt-3 text-sm text-night-700">
+          <a className="font-semibold text-clay-700 underline-offset-2 hover:underline" href="/finance">Open the Finance Team workspace</a>
+        </p>
 
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <label className="text-sm text-night-700">

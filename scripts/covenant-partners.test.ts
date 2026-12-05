@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import { buildContributionReport } from "../src/lib/finance-team/reports";
+import { allowsFinanceAction } from "../src/lib/finance-team/roles";
+import {
+  appreciationKind,
+  approvedTemplateBody,
+  canAutoAllocate,
+  canChooseAllocationMonth,
+  commitmentOn,
+  csvCell,
+  duplicateActivePartnership,
+  fulfillmentOf,
+  inQuietHours,
+  messageOmitsAmount,
+  monthBounds,
+  partnerCreditCents,
+  receivedCents,
+  remainingCents,
+  renderTemplate,
+  scheduledKind,
+  shouldRetryDelivery,
+  shouldSendReminder,
+  summarizeMonth,
+  templateLanguageError,
+} from "../src/lib/covenant-partners/logic";
+import { pushBody, templateFor } from "../src/lib/covenant-partners/templates";
+
+const december = [
+  { periodKey: "2026-12", amountCents: 10000, status: "applied" as const },
+  { periodKey: "2026-12", amountCents: 15000, status: "applied" as const },
+];
+assert.equal(receivedCents(december, "2026-12"), 25000);
+assert.equal(remainingCents(25000, 25000, "active"), 0);
+assert.equal(fulfillmentOf(25000, 25000, "active"), "fulfilled");
+assert.equal(receivedCents(december, "2027-01"), 0);
+
+const partials = summarizeMonth([
+  { status: "active", commitmentCents: 25000, receivedCents: 25000, followUp: false },
+  { status: "active", commitmentCents: 25000, receivedCents: 10000, followUp: false },
+  { status: "active", commitmentCents: 25000, receivedCents: 0, followUp: true },
+  { status: "paused", commitmentCents: 25000, receivedCents: 0, followUp: false },
+]);
+assert.equal(partials.expectedCents, 75000);
+assert.equal(partials.actualCents, 35000);
+assert.equal(partials.remainingCents, 40000);
+assert.equal(partials.fulfilled, 1);
+assert.equal(partials.partial, 1);
+assert.equal(partials.pending, 1);
+assert.equal(partials.paused, 1);
+assert.equal(partials.fulfillmentPercent, 46.7);
+
+assert.equal(appreciationKind(0, 10000, 25000), "partial");
+assert.equal(appreciationKind(10000, 25000, 25000), "fulfilled");
+assert.equal(appreciationKind(0, 25000, 25000), "fulfilled");
+assert.equal(appreciationKind(25000, 30000, 25000), null);
+assert.equal(partnerCreditCents({ amount: 40, verified: false }), 0);
+assert.equal(partnerCreditCents({ amount: 100, effectiveAmount: 50, verified: true }), 5000);
+assert.equal(partnerCreditCents({ amount: 100, amountCents: 10000, effectiveAmount: 100, verified: true }), 10000);
+
+assert.equal(commitmentOn([{ amountCents: 25000, effectiveOn: "2026-01-01" }, { amountCents: 30000, effectiveOn: "2026-06-15" }], "2026-05-31"), 25000);
+assert.equal(commitmentOn([{ amountCents: 25000, effectiveOn: "2026-01-01" }, { amountCents: 30000, effectiveOn: "2026-06-15" }], "2026-06-30"), 30000);
+
+assert.equal(canAutoAllocate({ partnerStatus: "active", donorUserId: "u", partnerUserId: "u", fund: "tithe", verified: true, creditCents: 25000, alreadyAllocated: false }).ok, true);
+assert.equal(canAutoAllocate({ partnerStatus: "active", donorUserId: "u", partnerUserId: "u", fund: "offering", verified: true, creditCents: 25000, alreadyAllocated: false }).reason, "not_tithe");
+assert.equal(canAutoAllocate({ partnerStatus: "active", donorUserId: null, partnerUserId: "u", fund: "tithe", verified: true, creditCents: 25000, alreadyAllocated: false }).reason, "not_linked");
+assert.equal(canAutoAllocate({ partnerStatus: "active", donorUserId: "u", partnerUserId: "u", fund: "tithe", verified: true, creditCents: 25000, alreadyAllocated: true }).reason, "already_allocated");
+assert.equal(canChooseAllocationMonth({ giftPeriod: "2026-12", requestedPeriod: "2027-01", canChooseMonth: false }).ok, false);
+assert.equal(duplicateActivePartnership([{ userId: "u", email: "a@example.com", status: "active" }], { userId: "u", email: null }), true);
+assert.equal(duplicateActivePartnership([{ userId: "u", email: "a@example.com", status: "ended" }], { userId: "u", email: null }), false);
+
+const baseReminder = { kind: "gentle" as const, status: "active" as const, fulfilled: false, remindersPaused: false, automationEnabled: true, channelAllowed: true, unresolvedReport: false, alreadySent: false, cooldown: false, quietHours: false, reversalReview: false };
+assert.equal(shouldSendReminder(baseReminder).send, true);
+assert.equal(shouldSendReminder({ ...baseReminder, automationEnabled: false }).reason, "automation_off");
+assert.equal(shouldSendReminder({ ...baseReminder, fulfilled: true }).reason, "fulfilled");
+assert.equal(shouldSendReminder({ ...baseReminder, alreadySent: true }).reason, "already_sent");
+assert.equal(shouldSendReminder({ ...baseReminder, unresolvedReport: true }).reason, "unresolved_report");
+assert.equal(shouldSendReminder({ ...baseReminder, reversalReview: true }).reason, "reversal_review");
+assert.equal(shouldSendReminder({ ...baseReminder, quietHours: true }).reason, "quiet_hours");
+assert.equal(shouldSendReminder({ ...baseReminder, kind: "month_open", fulfilled: true }).send, true);
+assert.equal(shouldRetryDelivery("failed", 2), true);
+assert.equal(shouldRetryDelivery("failed", 3), false);
+assert.equal(inQuietHours(22), true);
+assert.equal(inQuietHours(10), false);
+assert.equal(scheduledKind({ day: 1, month: 12, periodKey: "2026-12" }, 5), "month_open");
+assert.equal(scheduledKind({ day: 10, month: 12, periodKey: "2026-12" }, 5), "gentle");
+assert.equal(scheduledKind({ day: 5, month: 12, periodKey: "2026-12" }, 5), "preferred");
+assert.equal(scheduledKind({ day: monthBounds("2026-12").last, month: 12, periodKey: "2026-12" }, 5), "team_followup");
+
+assert.equal(renderTemplate(templateFor("fulfilled"), { firstName: "Ada", month: "December 2026" }).includes("Ada"), true);
+assert.equal(renderTemplate(templateFor("fulfilled"), { firstName: "Ada", month: "December 2026" }).includes("December 2026"), true);
+assert.equal(templateLanguageError("God will not bless you if you wait"), "Use language that thanks and encourages. Do not threaten or suggest a gift purchases a blessing.");
+assert.equal(approvedTemplateBody({ body: "Approved copy", draftBody: "Draft copy", approved: false }, "fallback"), "Approved copy");
+assert.equal(messageOmitsAmount(pushBody("gentle")), true);
+assert.equal(csvCell("=HYPERLINK()").startsWith("\"'"), true);
+
+const report = buildContributionReport({
+  start: "2026-12-01",
+  end: "2026-12-31",
+  gifts: [{ id: "gift", givenOn: "2026-12-18", method: "cash", fundKey: "tithe", amountCents: 25000, donorKind: "member", status: "verified" }],
+  batches: [],
+  processors: [],
+});
+assert.equal(report.grossCents, 25000);
+assert.equal(report.grossCents + receivedCents(december, "2026-12") === 50000, true);
+assert.equal(report.grossCents, 25000);
+
+assert.equal(allowsFinanceAction({ roles: ["viewer"], isAdmin: false, action: "covenant_read" }), true);
+assert.equal(allowsFinanceAction({ roles: ["viewer"], isAdmin: false, action: "covenant_manage" }), false);
+assert.equal(allowsFinanceAction({ roles: ["entry"], isAdmin: false, action: "covenant_allocate" }), true);
+assert.equal(allowsFinanceAction({ roles: ["entry"], isAdmin: false, action: "covenant_message" }), false);
+assert.equal(allowsFinanceAction({ roles: ["director"], isAdmin: false, action: "covenant_manage" }), true);
+assert.equal(remainingCents(10000, 25000, "paused"), 0);
+
+console.log("covenant-partners.test.ts OK");

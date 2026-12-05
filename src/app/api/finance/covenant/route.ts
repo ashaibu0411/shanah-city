@@ -1,0 +1,75 @@
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
+import { FinanceAuthError, getFinanceActor } from "@/lib/finance-team/access-server";
+import { denverClock } from "@/lib/covenant-partners/logic";
+import { CovenantInputError } from "@/lib/covenant-partners/server";
+import * as covenant from "@/lib/covenant-partners/server";
+
+async function actorFromRequest() {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const user = await getUserFromSession(token);
+  if (!user) return { error: NextResponse.json({ error: "Sign in required." }, { status: 401 }) };
+  const actor = await getFinanceActor(user);
+  if (!actor) return { error: NextResponse.json({ error: "Sign in required." }, { status: 401 }) };
+  return { actor };
+}
+
+function denied(error: unknown) {
+  if (error instanceof FinanceAuthError) return NextResponse.json({ error: error.message }, { status: 403 });
+  if (error instanceof CovenantInputError) return NextResponse.json({ error: error.message }, { status: 400 });
+  console.error("[covenant]", error);
+  return NextResponse.json({ error: "Covenant request failed." }, { status: 500 });
+}
+
+export async function GET(request: Request) {
+  const auth = await actorFromRequest();
+  if (auth.error) return auth.error;
+  const url = new URL(request.url);
+  const period = url.searchParams.get("period") || denverClock().periodKey;
+  const view = url.searchParams.get("view") ?? "overview";
+  try {
+    if (url.searchParams.get("format") === "csv" || url.searchParams.get("format") === "pdf") {
+      const report = await covenant.covenantReport(auth.actor, period);
+      if (url.searchParams.get("format") === "csv") {
+        return new NextResponse(covenant.covenantCsv(report), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="covenant-${period}.csv"` } });
+      }
+      const pdf = covenant.covenantPdf(report);
+      return new NextResponse(Buffer.from(pdf), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="covenant-${period}.pdf"` } });
+    }
+    if (view === "overview") return NextResponse.json({ overview: await covenant.covenantOverview(auth.actor, period), settings: await covenant.covenantSettings() });
+    if (view === "partners" || view === "followup") return NextResponse.json({ partners: await covenant.listCovenantPartners(auth.actor, period) });
+    if (view === "partner") return NextResponse.json({ partner: await covenant.getCovenantPartner(auth.actor, url.searchParams.get("id") ?? "", period) });
+    if (view === "queue") return NextResponse.json(await covenant.covenantQueue(auth.actor));
+    if (view === "messages") return NextResponse.json({ messages: await covenant.listCovenantMessages(auth.actor) });
+    if (view === "report") return NextResponse.json({ report: await covenant.covenantReport(auth.actor, period) });
+    if (view === "settings") return NextResponse.json({ settings: await covenant.covenantSettings(), templates: await covenant.listCovenantTemplates(auth.actor) });
+    return NextResponse.json({ error: "Unknown covenant view." }, { status: 404 });
+  } catch (error) {
+    return denied(error);
+  }
+}
+
+export async function POST(request: Request) {
+  const auth = await actorFromRequest();
+  if (auth.error) return auth.error;
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  const action = String(body.action ?? "");
+  try {
+    if (action === "enroll") return NextResponse.json(await covenant.enrollCovenantPartner(auth.actor, body));
+    if (action === "update") return NextResponse.json({ partner: await covenant.updateCovenantPartner(auth.actor, String(body.partnershipId ?? ""), body) });
+    if (action === "status") return NextResponse.json({ partner: await covenant.setCovenantStatus(auth.actor, String(body.partnershipId ?? ""), body.status) });
+    if (action === "commitment") return NextResponse.json({ commitment: await covenant.addCovenantCommitment(auth.actor, String(body.partnershipId ?? ""), Number(body.amountCents), String(body.effectiveOn ?? ""), body.note ? String(body.note) : undefined) });
+    if (action === "allocate") return NextResponse.json({ allocation: await covenant.allocateCovenantGift(auth.actor, body) });
+    if (action === "match") return NextResponse.json(await covenant.matchPartnerGifts(auth.actor, String(body.partnershipId ?? "")));
+    if (action === "test") return NextResponse.json(await covenant.sendCovenantTest(auth.actor, String(body.kind ?? "gentle")));
+    if (action === "note") return NextResponse.json(await covenant.sendCovenantPersonal(auth.actor, String(body.partnershipId ?? ""), String(body.note ?? "")));
+    if (action === "family") return NextResponse.json(await covenant.openCovenantFamily(auth.actor));
+    if (action === "template") return NextResponse.json({ template: await covenant.saveCovenantTemplate(auth.actor, String(body.key ?? ""), String(body.draftBody ?? ""), Boolean(body.approve)) });
+    if (action === "settings") return NextResponse.json({ settings: await covenant.saveCovenantSettings(auth.actor, body.values ?? {}) });
+    return NextResponse.json({ error: "Unknown covenant action." }, { status: 404 });
+  } catch (error) {
+    return denied(error);
+  }
+}

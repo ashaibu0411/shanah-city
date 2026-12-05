@@ -33,8 +33,8 @@ import {
   parseAnedotWebhookJson,
   type AnedotWebhookEnvelope,
 } from "@/lib/anedot-payload";
+import { queueAnedotThankYou } from "@/lib/anedot-thank-you-server";
 import {
-  queueAnedotThankYou,
   txApplyAnedotFullReversal,
   txApplyAnedotPartialReversal,
   txCreateAnedotGivingRecord,

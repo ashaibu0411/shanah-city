@@ -18,6 +18,7 @@ const basePerms = {
   canManageAdmin: false,
   canReviewMinistryReports: false,
   canAccessFinance: false,
+  canAccessFinanceTeam: false,
   canAccessCouplesHub: false,
   canAccessMarriageCounselorAssignments: false,
   canAccessTemperamentShepherdingHub: false,

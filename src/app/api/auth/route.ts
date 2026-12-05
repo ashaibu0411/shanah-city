@@ -59,6 +59,7 @@ const unauthenticatedPermissions = {
   canWriteDevotions: false,
   canManageAdmin: false,
   canAccessFinance: false,
+  canAccessFinanceTeam: false,
   canAccessWorshipPlanner: false,
   canManageWorshipPlan: false,
   canAccessFrontLiners: false,
