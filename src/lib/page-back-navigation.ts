@@ -176,11 +176,11 @@ export function resolvePageBackLink(
   }
 
   if (path.startsWith("/finance/")) {
-    return { href: "/finance", label: "Back to Finance" };
+    return null;
   }
 
   if (path === "/covenant") {
-    return { href: "/give", label: "Back to giving" };
+    return null;
   }
 
   if (path.startsWith("/shop/")) {

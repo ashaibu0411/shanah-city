@@ -1,11 +1,22 @@
 import assert from "node:assert/strict";
 import { resolvePageBackLink } from "../src/lib/page-back-navigation";
+import { financeHref, financeParent, safeFinanceFrom } from "../src/lib/finance-team/navigation";
 
 assert.equal(resolvePageBackLink("/finance"), null);
-assert.deepEqual(resolvePageBackLink("/finance/record"), { href: "/finance", label: "Back to Finance" });
-assert.deepEqual(resolvePageBackLink("/finance/covenant"), { href: "/finance", label: "Back to Finance" });
-assert.deepEqual(resolvePageBackLink("/finance/donors"), { href: "/finance", label: "Back to Finance" });
-assert.deepEqual(resolvePageBackLink("/covenant"), { href: "/give", label: "Back to giving" });
+assert.equal(resolvePageBackLink("/finance/record"), null);
+assert.equal(resolvePageBackLink("/finance/count"), null);
+assert.equal(resolvePageBackLink("/covenant"), null);
 assert.notEqual(resolvePageBackLink("/finance/record")?.href, "/");
+
+assert.deepEqual(financeParent("record"), { href: "/finance", label: "Finance" });
+assert.deepEqual(financeParent("count"), { href: "/finance/sheets", label: "Service counts" });
+assert.deepEqual(financeParent("categories"), { href: "/finance/settings", label: "Finance settings" });
+assert.deepEqual(financeParent("settings"), { href: "/finance?more=1", label: "More" });
+assert.deepEqual(financeParent("reconcile"), { href: "/finance/reports", label: "Reports" });
+assert.deepEqual(financeParent("donors", { memberId: "member-1" }), { href: "/finance/donors", label: "Donors" });
+assert.deepEqual(financeParent("record", { from: "pending" }), { href: "/finance/pending", label: "Pending review" });
+assert.equal(safeFinanceFrom("https://evil.example"), "");
+assert.equal(financeHref("record", true, { from: "pending" }), "/finance/record?sample=1&from=pending");
+assert.equal(financeHref("../admin"), "/finance");
 
 console.log("finance-navigation.test.ts OK");

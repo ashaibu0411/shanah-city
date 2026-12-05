@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { FinanceNavHeader } from "@/components/finance-team/FinanceNavHeader";
 import { formatCents } from "@/lib/finance-team/money";
 import "@/components/finance-team/finance-workspace.css";
 
@@ -45,9 +45,7 @@ const SAMPLE: Partnership = {
 export function CovenantUnavailable() {
   return (
     <div className="finance-shell">
-      <div className="fin-back-bar">
-        <Link href="/give">Back to giving</Link>
-      </div>
+      <FinanceNavHeader href="/give" label="Giving" />
       <header className="fin-page-title">
         <p className="fin-kicker">My Covenant Partnership</p>
         <h1>For enrolled partners</h1>
@@ -91,9 +89,7 @@ export function CovenantMember({ sample }: { sample: boolean }) {
   return (
     <div className="finance-shell">
       {message ? <p className={`fin-status${tone === "ok" ? " ok" : ""}`} role="status">{message}</p> : null}
-      <div className="fin-back-bar">
-        <Link href="/give">Back to giving</Link>
-      </div>
+      <FinanceNavHeader href="/give" label="Giving" />
       <header className="fin-page-title">
         <p className="fin-kicker">My Covenant Partnership</p>
         <h1>{partnership ? `Hello, ${partnership.name}` : "Your partnership"}</h1>

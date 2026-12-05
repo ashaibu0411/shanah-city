@@ -110,7 +110,7 @@ const SAMPLE_PARTNERS: PartnerRow[] = [
   { id: "ada", name: "Ada Mensah", status: "active", commitmentCents: 25000, receivedCents: 25000, remainingCents: 0, fulfillment: "fulfilled" },
 ];
 
-export function CovenantPartners({ sample, initialTab = "overview", initialStep = 0 }: { sample: boolean; initialTab?: string; initialStep?: number }) {
+export function CovenantPartners({ sample, initialTab = "overview", initialStep = 0, onNav }: { sample: boolean; initialTab?: string; initialStep?: number; onNav?: (nav: { label: string; onBack: () => void } | null) => void }) {
   const [tab, setTab] = useState(initialTab);
   const [step, setStep] = useState(initialStep);
   const [overview, setOverview] = useState<Overview | null>(sample ? SAMPLE_OVERVIEW : null);
@@ -132,6 +132,36 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
   const [ready, setReady] = useState(sample);
   const [period, setPeriod] = useState(sample ? "2026-12" : "");
   const [profile, setProfile] = useState<PartnerDetail | null>(null);
+  const [enrolledName, setEnrolledName] = useState<string | null>(null);
+  const enrollDirty = tab === "enroll" && !enrolledName && (step > 0 || Boolean(selected) || inviteEmail.trim() !== "" || notes.trim() !== "" || amount.trim() !== "250.00");
+  useEffect(() => {
+    if (!onNav) return;
+    if (profile) {
+      onNav({ label: "Covenant Partners", onBack: () => setProfile(null) });
+      return () => onNav(null);
+    }
+    if (tab === "enroll" && enrolledName) {
+      onNav({ label: "Covenant Partners", onBack: () => { setEnrolledName(null); setTab("partners"); } });
+      return () => onNav(null);
+    }
+    if (tab === "enroll" && step > 0) {
+      onNav({ label: "Previous step", onBack: () => setStep((value) => Math.max(0, value - 1)) });
+      return () => onNav(null);
+    }
+    if (tab === "enroll") {
+      onNav({
+        label: "Covenant Partners",
+        onBack: () => {
+          if (enrollDirty && !window.confirm("This enrollment has not been saved. Leave without saving?")) return;
+          setTab("partners");
+          setStep(0);
+        },
+      });
+      return () => onNav(null);
+    }
+    onNav(null);
+    return () => onNav(null);
+  }, [onNav, profile, tab, step, enrollDirty, enrolledName]);
   const [messages, setMessages] = useState<MessageRow[]>([]);
   const [intents, setIntents] = useState<QueueIntent[]>([]);
   const [nextAmount, setNextAmount] = useState("250.00");
@@ -222,7 +252,14 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
     const body = await response.json();
     setTone(response.ok ? "ok" : "error");
     setMessage(response.ok ? "Partnership active. The welcome is saved on their private page." : body.error || "Could not enroll.");
-    if (response.ok) setStep(0);
+    if (response.ok) {
+      setEnrolledName(selected?.name || inviteEmail || "This partner");
+      setSelected(null);
+      setInviteEmail("");
+      setNotes("");
+      setAmount("250.00");
+      setStep(0);
+    }
   }
 
   async function saveAutomation(event: React.FormEvent) {
@@ -347,7 +384,14 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
         </>
       ) : null}
 
-      {tab === "enroll" ? (
+      {tab === "enroll" && enrolledName ? (
+        <section className="fin-panel">
+          <h2>Partnership active</h2>
+          <p>{enrolledName} is enrolled. The welcome stays on their private page. Automatic reminders and partnership texts stay off.</p>
+          <button className="fin-primary" type="button" onClick={() => { setEnrolledName(null); setTab("partners"); }}>View Covenant Partners</button>
+        </section>
+      ) : null}
+      {tab === "enroll" && !enrolledName ? (
         <form className="fin-panel" onSubmit={enroll}>
           <p className="fin-meta">Step {step + 1} of 4</p>
           {step === 0 ? (
@@ -408,7 +452,6 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
             </>
           ) : null}
           <button className="fin-primary" type="submit">{step < 3 ? "Continue" : "Activate partnership"}</button>
-          {step > 0 ? <button className="fin-secondary" type="button" onClick={() => setStep(step - 1)}>Back</button> : null}
         </form>
       ) : null}
 
@@ -416,7 +459,6 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
         <section className="fin-panel">
           {profile ? (
             <>
-              <button className="fin-secondary" type="button" onClick={() => setProfile(null)}>All partners</button>
               <h2>{profile.inviteName}</h2>
               <p className="fin-meta">Started {profile.startDate}. Preferred day {profile.preferredDay}. Anniversary {profile.anniversary}.</p>
               <p className="fin-amount" style={{ color: "var(--fin-ink)" }}>{formatCents(profile.month.receivedCents)}</p>

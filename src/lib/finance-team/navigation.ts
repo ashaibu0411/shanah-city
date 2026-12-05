@@ -1,0 +1,87 @@
+const SECTIONS = new Set([
+  "",
+  "record",
+  "count",
+  "sheets",
+  "pending",
+  "reports",
+  "reconcile",
+  "donors",
+  "thanks",
+  "statements",
+  "settings",
+  "categories",
+  "covenant",
+  "more",
+]);
+
+const LABELS: Record<string, string> = {
+  "": "Finance",
+  more: "More",
+  record: "Record a gift",
+  count: "Sunday count",
+  sheets: "Service counts",
+  pending: "Pending review",
+  reports: "Reports",
+  reconcile: "Reconciliation",
+  donors: "Donors",
+  thanks: "Thank-you",
+  statements: "Statements",
+  settings: "Finance settings",
+  categories: "Offering categories",
+  covenant: "Covenant Partners",
+};
+
+const PARENTS: Record<string, string> = {
+  record: "",
+  count: "sheets",
+  sheets: "",
+  pending: "",
+  reports: "",
+  reconcile: "reports",
+  donors: "",
+  thanks: "",
+  statements: "",
+  settings: "more",
+  categories: "settings",
+  covenant: "",
+};
+
+export function financeLabel(section: string) {
+  return LABELS[section] ?? "Finance";
+}
+
+export function financeHref(section: string, sample = false, query: Record<string, string> = {}) {
+  const safe = SECTIONS.has(section) ? section : "";
+  const path = safe === "more" || safe === "" ? "/finance" : `/finance/${safe}`;
+  const params = new URLSearchParams();
+  if (sample) params.set("sample", "1");
+  if (safe === "more") params.set("more", "1");
+  for (const [key, value] of Object.entries(query)) {
+    if (key === "sample" || !value) continue;
+    if (!/^[a-z]+$/.test(key)) continue;
+    if (key === "from" && !SECTIONS.has(value)) continue;
+    params.set(key, value.slice(0, 80));
+  }
+  const text = params.toString();
+  return text ? `${path}?${text}` : path;
+}
+
+export function safeFinanceFrom(value: string | null | undefined) {
+  const from = (value ?? "").trim();
+  return SECTIONS.has(from) ? from : "";
+}
+
+/** Parent for a Finance screen. Never returns a route outside Finance. */
+export function financeParent(section: string, options: { sample?: boolean; from?: string; memberId?: string } = {}) {
+  const sample = Boolean(options.sample);
+  if (section === "donors" && options.memberId) {
+    return { href: financeHref("donors", sample), label: "Donors" };
+  }
+  const from = safeFinanceFrom(options.from);
+  if (section === "record" && from && from !== "record") {
+    return { href: financeHref(from, sample), label: financeLabel(from) };
+  }
+  const parent = PARENTS[section] ?? "";
+  return { href: financeHref(parent, sample), label: financeLabel(parent) };
+}
