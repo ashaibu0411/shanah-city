@@ -50,6 +50,38 @@ export function isFastingDeviceReceiptKey(dedupeKey: string) {
   return dedupeKey.startsWith("fasting-device:");
 }
 
+/** One delivery claim per member, devotion, and notification type. */
+export function devotionReadyDedupeKey(devotionId: string) {
+  return `devotion:${devotionId}:ready`;
+}
+
+export function legacyDevotionDeliveryKey(url: string) {
+  return `devotion-delivery:${url}`;
+}
+
+export function devotionIdFromReadyUrl(url: string) {
+  const match = /^\/devotions\/([^/?#]+)$/.exec(url);
+  if (!match?.[1]) return null;
+  try {
+    const id = decodeURIComponent(match[1]);
+    return id && !id.includes("/") ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Hidden delivery claims and the visible inbox copy of the devotion feed item. */
+export function isDevotionInAppDuplicate(record: {
+  dedupeKey?: string | null;
+  title?: string | null;
+  href?: string | null;
+}) {
+  const key = record.dedupeKey ?? "";
+  if (key.startsWith("devotion:") && key.endsWith(":ready")) return true;
+  if (key.startsWith("devotion-delivery:")) return true;
+  return record.title === "New devotion ready" && (record.href ?? "").startsWith("/devotions/");
+}
+
 export function resolveNotificationPrefs(
   prefs?: Partial<NotificationPrefs> | null,
 ): NotificationPrefs {

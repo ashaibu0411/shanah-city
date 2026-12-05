@@ -1,5 +1,10 @@
 import webpush from "web-push";
 import { prisma } from "@/lib/db";
+import {
+  devotionIdFromReadyUrl,
+  devotionReadyDedupeKey,
+  legacyDevotionDeliveryKey,
+} from "@/lib/push-delivery-utils";
 import { recordPushInboxItem } from "@/lib/push-inbox-server";
 import { getUsers } from "@/lib/auth-server";
 import type { NotificationPrefs, NotificationTopic } from "@/lib/auth-types";
@@ -293,10 +298,24 @@ async function dispatchPushToUsers(
         console.error("[push-inbox] record failed", error);
       }
     }
-    const dedupeKey = `devotion-delivery:${payload.url}`;
+    const devotionId = devotionDedupe ? devotionIdFromReadyUrl(payload.url) : null;
+    const dedupeKey = devotionId
+      ? devotionReadyDedupeKey(devotionId)
+      : legacyDevotionDeliveryKey(payload.url);
     let claimed = false;
     if (devotionDedupe && useDatabase()) {
-      // Atomic unique insert prevents concurrent cron runs from claiming the same recipient.
+      const priorClaim = await prisma.pushInboxItem.findFirst({
+        where: {
+          userId,
+          dedupeKey: { in: [dedupeKey, legacyDevotionDeliveryKey(payload.url)] },
+        },
+        select: { id: true },
+      });
+      if (priorClaim) {
+        result.deliveredUsers += 1;
+        continue;
+      }
+      // One claim per member, devotion, and type. A later cron run cannot send again.
       const claim = await prisma.pushInboxItem.createMany({
         data: [{ userId, dedupeKey, title: payload.title, body: payload.body, href: payload.url, readAt: new Date() }],
         skipDuplicates: true,
@@ -385,7 +404,8 @@ async function dispatchPushToUsers(
       await prisma.pushInboxItem.deleteMany({ where: { userId, dedupeKey } });
     }
     if (userDelivered || sawPriorDelivery) {
-      if (!independentInbox) {
+      // The devotion feed item is the in-app notice. A second inbox row shows up as a bell.
+      if (!independentInbox && !devotionDedupe) {
         try { await recordPushInboxItem(userId, payload); } catch (error) { console.error("[push-inbox] record failed", error); }
       }
       result.deliveredUsers += 1;
