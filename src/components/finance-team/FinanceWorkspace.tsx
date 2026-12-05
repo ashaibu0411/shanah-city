@@ -1,64 +1,83 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui";
-import { SYSTEM_FUNDS } from "@/lib/finance-team/funds";
-import { CASH_DENOMINATIONS, denominationTotal } from "@/lib/finance-team/reconciliation";
+import { SYSTEM_FUNDS, fundLabel } from "@/lib/finance-team/funds";
+import { CASH_DENOMINATIONS, cashDenominationCheck, denominationTotal } from "@/lib/finance-team/reconciliation";
 import { centsFromInput, formatCents, sumCents } from "@/lib/finance-team/money";
 import { FINANCE_THANK_YOU } from "@/lib/finance-team/acknowledgments";
+import "./finance-workspace.css";
 
-const SECTIONS = [
-  ["", "Dashboard"],
-  ["record", "Record donation"],
-  ["count", "Sunday count"],
-  ["sheets", "Weekly sheets"],
+const PRIMARY = [
+  ["record", "Record"],
+  ["count", "Count"],
   ["pending", "Pending"],
+  ["reports", "Reports"],
+] as const;
+
+const MORE = [
+  ["sheets", "Weekly sheets"],
   ["reconcile", "Reconciliation"],
   ["donors", "Donors"],
   ["thanks", "Thank-you"],
-  ["reports", "Reports"],
   ["statements", "Statements"],
   ["settings", "Settings"],
 ] as const;
 
 const METHODS = ["cash", "cashapp", "zelle", "check", "other"] as const;
 const COUNT_METHODS = ["cash", "cashapp", "zelle", "check"] as const;
-const METHOD_LABELS: Record<string, string> = { cash: "Cash", cashapp: "Cash App", zelle: "Zelle", check: "Check", other: "Other" };
+const METHOD_LABELS: Record<string, string> = { cash: "Cash", cashapp: "Cash App", zelle: "Zelle", check: "Check", other: "Other", stripe: "Card", anedot: "Anedot" };
 const SERVICE_LABELS: Record<string, string> = { sunday_celebration: "Sunday Celebration", friday_glory: "Friday Glory Encounter", other: "Other service" };
-const field = "mt-1 w-full min-h-12 rounded-lg border border-night-900/15 bg-white px-3 text-base text-night-900 outline-none focus:border-clay-500 dark:border-white/15 dark:bg-night-950 dark:text-sand-50";
-const labelClass = "block text-sm font-medium text-night-800 dark:text-sand-100";
+const COLORS = ["blue", "teal", "amber", "violet", "rose"] as const;
 
-export function FinanceWorkspace({ section = "", sample = false }: { section?: string; sample?: boolean }) {
+function hrefFor(section: string, sample: boolean) {
+  const path = section ? `/finance/${section}` : "/finance";
+  return sample ? `${path}?sample=1` : path;
+}
+
+export function FinanceWorkspace({ section = "", sample = false, initialStep = 0 }: { section?: string; sample?: boolean; initialStep?: number }) {
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(sample ? "Sample records only. Nothing here is a real gift." : null);
   const [data, setData] = useState<Record<string, unknown>>(sample ? sampleData(section) : {});
+  const [more, setMore] = useState(false);
+  const [step, setStep] = useState(initialStep);
   const [amount, setAmount] = useState(sample ? "150.00" : "");
   const [fundAmount, setFundAmount] = useState(sample ? "100.00" : "");
-  const [secondFund, setSecondFund] = useState(sample ? "50.00" : "");
-  const [donorKind, setDonorKind] = useState(sample ? "member" : "member");
+  const [secondFund, setSecondFund] = useState("");
+  const [fundKey, setFundKey] = useState("tithe");
+  const [secondFundKey, setSecondFundKey] = useState("");
+  const [method, setMethod] = useState("cash");
+  const [givenOn, setGivenOn] = useState("2026-12-06");
+  const [reference, setReference] = useState("");
+  const [verification, setVerification] = useState("pending");
+  const [ack, setAck] = useState("auto");
+  const [notes, setNotes] = useState("");
+  const [confirmSplit, setConfirmSplit] = useState(false);
+  const [confirmDuplicate, setConfirmDuplicate] = useState(false);
+  const [donorKind, setDonorKind] = useState("member");
   const [query, setQuery] = useState(sample ? "Ada" : "");
+  const [selectedMember, setSelectedMember] = useState(sample ? "sample-member" : "");
+  const [donorName, setDonorName] = useState(sample ? "Ada Mensah" : "");
+  const [donorEmail, setDonorEmail] = useState(sample ? "ada@example.com" : "");
+  const [donorPhone, setDonorPhone] = useState("");
   const [members, setMembers] = useState<{ id: string; name: string; email: string }[]>(sample ? [{ id: "sample-member", name: "Ada Mensah", email: "ada@example.com" }] : []);
-  const [denoms, setDenoms] = useState<Record<string, number>>(sample ? { "2000": 10, "1000": 4 } : {});
+  const [denoms, setDenoms] = useState<Record<string, number>>(sample ? { "10000": 2, "2000": 2 } : {});
+  const [showBills, setShowBills] = useState(sample);
+  const [fundIndex, setFundIndex] = useState(0);
   const [cells, setCells] = useState<Record<string, string>>(sample ? { "offering:cash": "800.00" } : {});
   const [entryKey, setEntryKey] = useState(() => (sample ? "sample-key" : `entry-${Date.now()}`));
-  const countForm = useRef<HTMLFormElement>(null);
-
-  function submitCount(submit: boolean) {
-    if (!countForm.current) return;
-    const form = new FormData(countForm.current);
-    const lines = Object.entries(cells).map(([key, amountValue]) => {
-      const [fundKey, method] = key.split(":");
-      return { fundKey, method, amount: amountValue };
-    });
-    void post({ action: submit ? "submit-count" : "save-count", serviceDate: form.get("serviceDate"), serviceKey: form.get("serviceKey"), notes: form.get("notes"), discrepancyNotes: form.get("discrepancyNotes"), denominations: denoms, lines });
-  }
+  const [serviceDate, setServiceDate] = useState("2026-12-06");
+  const [serviceKey, setServiceKey] = useState("sunday_celebration");
+  const [varianceNote, setVarianceNote] = useState("");
 
   useEffect(() => {
     if (sample) return;
-    const view = section === "reconcile" || section === "" ? "dashboard" : section === "reports" || section === "statements" ? "report" : section === "settings" ? "funds" : section;
-    const path = section === "reports" || section === "statements" ? "report" : view === "count" ? "sheets" : view;
+    const path = section === "reports" || section === "statements" || section === "reconcile" || section === ""
+      ? (section === "" || section === "reconcile" ? "dashboard" : "report")
+      : section === "count" ? "sheets"
+      : section === "settings" ? "funds"
+      : section;
     void fetch(`/api/finance/team?view=${path}`, { cache: "no-store" })
       .then(async (response) => {
         const body = await response.json();
@@ -78,7 +97,14 @@ export function FinanceWorkspace({ section = "", sample = false }: { section?: s
     return () => clearTimeout(handle);
   }, [query, sample]);
 
-  const denomTotal = useMemo(() => denominationTotal(denoms), [denoms]);
+  const lines = useMemo(() => Object.entries(cells).map(([key, value]) => {
+    const [fundKey, method] = key.split(":");
+    return { fundKey, method, amountCents: centsFromInput(value) ?? 0 };
+  }).filter((line) => line.amountCents > 0), [cells]);
+  const countTotal = sumCents(lines.map((line) => line.amountCents));
+  const cashCheck = cashDenominationCheck({ lines, denominations: denoms, varianceApproved: Boolean(varianceNote.trim()) });
+  const fund = SYSTEM_FUNDS[fundIndex] ?? SYSTEM_FUNDS[0];
+  const report = (data.report as ReportShape | undefined) ?? (section === "" ? undefined : undefined);
 
   async function post(body: Record<string, unknown>) {
     if (sample) {
@@ -96,6 +122,7 @@ export function FinanceWorkspace({ section = "", sample = false }: { section?: s
       setAmount("");
       setFundAmount("");
       setSecondFund("");
+      setStep(0);
       setMessage("Saved. Enter the next gift.");
       return;
     }
@@ -103,278 +130,505 @@ export function FinanceWorkspace({ section = "", sample = false }: { section?: s
     router.refresh();
   }
 
-  function fundCountCents(fundKey: string) {
-    return sumCents(COUNT_METHODS.map((method) => centsFromInput(cells[`${fundKey}:${method}`] ?? "") ?? 0));
-  }
-
-  function methodCountCents(method: string) {
-    return sumCents(SYSTEM_FUNDS.map((fund) => centsFromInput(cells[`${fund.key}:${method}`] ?? "") ?? 0));
+  function submitCount(submit: boolean) {
+    void post({
+      action: submit ? "submit-count" : "save-count",
+      serviceDate,
+      serviceKey,
+      discrepancyNotes: varianceNote,
+      denominations: denoms,
+      lines: lines.map((line) => ({ ...line, amount: (line.amountCents / 100).toFixed(2) })),
+    });
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl text-night-900 dark:text-sand-50">
-      <p className="font-display text-2xl text-night-950 dark:text-sand-50">Finance team</p>
-      <p className="mt-1 text-sm text-night-600 dark:text-sand-300">Contributions, counts, and statements for authorized finance roles.</p>
-      <nav className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Finance sections">
-        {SECTIONS.map(([href, name]) => {
-          const active = section === href;
-          return (
-            <Link key={href || "home"} href={sample ? `/finance/samples#${href || "dashboard"}` : `/finance/${href}`} className={`rounded-lg px-3 py-2 text-sm font-medium ${active ? "bg-night-900 text-sand-50 dark:bg-sand-100 dark:text-night-900" : "bg-sand-100 text-night-800 dark:bg-night-900 dark:text-sand-100"}`}>
-              {name}
-            </Link>
-          );
-        })}
-      </nav>
-      {message ? <p className="mt-4 text-sm text-night-700 dark:text-sand-200" role="status">{message}</p> : null}
+    <div className="finance-shell">
+      {message ? <p className="fin-status" role="status">{message}</p> : null}
+      {section === "" ? (
+        <Home
+          sample={sample}
+          more={more}
+          onMore={() => setMore((open) => !open)}
+          pending={Number(data.pending ?? 2)}
+          recent={(data.recent as GiftRow[] | undefined) ?? sampleGifts()}
+        />
+      ) : (
+        <header className="fin-page-title">
+          <Link className="fin-back" href={hrefFor("", sample)} aria-label="Back to finance">‹</Link>
+          <h1>{titleFor(section)}</h1>
+          <p>{subtitleFor(section)}</p>
+        </header>
+      )}
 
-      {section === "" ? <Dashboard data={data} /> : null}
       {section === "record" ? (
-        <form className="mt-6 space-y-4" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); void post({ action: "record", idempotencyKey: String(form.get("idempotencyKey")), donorKind, userId: form.get("userId"), donorName: form.get("donorName"), donorEmail: form.get("donorEmail"), donorPhone: form.get("donorPhone"), amount, method: form.get("method"), reference: form.get("reference"), givenOn: form.get("givenOn"), verificationStatus: form.get("verificationStatus"), acknowledgmentPreference: form.get("ack"), notes: form.get("notes"), serviceCountId: form.get("serviceCountId"), offPlatformIntentId: form.get("intentId"), confirmDuplicate: form.get("confirmDuplicate") === "on", allocations: [{ fundKey: form.get("fund"), amount: fundAmount || amount }, ...(secondFund ? [{ fundKey: form.get("fund2"), amount: secondFund }] : [])] }); }}>
-          <input type="hidden" name="idempotencyKey" value={entryKey} readOnly />
-          <Field label="Donor">
-            <select name="donorKind" className={field} value={donorKind} onChange={(event) => setDonorKind(event.target.value)}>
-              <option value="member">Member</option>
-              <option value="non_app">Non-app donor</option>
-              <option value="anonymous">Anonymous</option>
-            </select>
-          </Field>
-          {donorKind === "member" ? (
-            <Field label="Find member">
-              <input className={field} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or email" autoComplete="off" />
-              <div className="mt-2 space-y-1">
-                {members.map((member) => (
-                  <label key={member.id} className="flex min-h-11 items-center gap-2 text-sm">
-                    <input type="radio" name="userId" value={member.id} defaultChecked={sample} />
-                    <span>{member.name}</span>
-                  </label>
-                ))}
-              </div>
-            </Field>
-          ) : null}
-          {donorKind !== "anonymous" ? (
+        <form className="fin-page" onSubmit={(event) => {
+          event.preventDefault();
+          if (step < 2) {
+            setStep(step + 1);
+            return;
+          }
+          void post({
+            action: "record",
+            idempotencyKey: entryKey,
+            donorKind,
+            userId: selectedMember,
+            donorName,
+            donorEmail,
+            donorPhone,
+            amount,
+            method,
+            reference,
+            givenOn,
+            verificationStatus: verification,
+            acknowledgmentPreference: ack,
+            notes,
+            confirmSplit,
+            confirmDuplicate,
+            allocations: [
+              { fundKey, amount: fundAmount || amount },
+              ...(secondFund ? [{ fundKey: secondFundKey, amount: secondFund }] : []),
+            ],
+          });
+        }}>
+          {step === 0 ? (
             <>
-              <Field label="Donor name"><input name="donorName" className={field} defaultValue={sample ? "Ada Mensah" : ""} /></Field>
-              <Field label="Email"><input name="donorEmail" type="email" className={field} defaultValue={sample ? "ada@example.com" : ""} /></Field>
-              <Field label="Phone"><input name="donorPhone" inputMode="tel" className={field} /></Field>
+              <label>Who gave
+                <select value={donorKind} onChange={(event) => setDonorKind(event.target.value)}>
+                  <option value="member">Member</option>
+                  <option value="non_app">Someone not in the app</option>
+                  <option value="anonymous">Anonymous</option>
+                </select>
+              </label>
+              {donorKind === "member" ? (
+                <label>Find member
+                  <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or email" autoComplete="off" />
+                </label>
+              ) : null}
+              <div className="fin-list">
+                {donorKind === "member" ? members.map((member) => (
+                  <button type="button" key={member.id} className="fin-row" onClick={() => setSelectedMember(member.id)}>
+                    <span className="fin-avatar">{initials(member.name)}</span>
+                    <span><strong>{member.name}</strong><br /><span className="fin-meta">{member.email}</span></span>
+                    <span>{selectedMember === member.id ? "Selected" : ""}</span>
+                  </button>
+                )) : null}
+              </div>
+              {donorKind !== "anonymous" ? (
+                <>
+                  <label>Donor name<input value={donorName} onChange={(event) => setDonorName(event.target.value)} /></label>
+                  <label>E-mail<input type="email" value={donorEmail} onChange={(event) => setDonorEmail(event.target.value)} /></label>
+                  <label>Phone<input inputMode="tel" value={donorPhone} onChange={(event) => setDonorPhone(event.target.value)} /></label>
+                </>
+              ) : null}
             </>
           ) : null}
-          <Field label="Amount">
-            <input className={field} inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} aria-label="Amount" />
-          </Field>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Fund"><select name="fund" className={field}>{SYSTEM_FUNDS.map((fund) => <option key={fund.key} value={fund.key}>{fund.label}</option>)}</select></Field>
-            <Field label="Fund amount"><input className={field} inputMode="decimal" value={fundAmount} onChange={(event) => setFundAmount(event.target.value)} /></Field>
-            <Field label="Second fund"><select name="fund2" className={field}><option value="">None</option>{SYSTEM_FUNDS.map((fund) => <option key={fund.key} value={fund.key}>{fund.label}</option>)}</select></Field>
-            <Field label="Second amount"><input className={field} inputMode="decimal" value={secondFund} onChange={(event) => setSecondFund(event.target.value)} /></Field>
-          </div>
-          <Field label="Date received"><input name="givenOn" type="date" className={field} defaultValue="2026-12-06" /></Field>
-          <Field label="Payment method"><select name="method" className={field}>{METHODS.map((method) => <option key={method} value={method}>{METHOD_LABELS[method]}</option>)}</select></Field>
-          <Field label="Transaction reference"><input name="reference" className={field} defaultValue={sample ? "ZELLE-1001" : ""} /></Field>
-          <Field label="Verification"><select name="verificationStatus" className={field}><option value="pending">Pending review</option><option value="verified">Verified</option></select></Field>
-          <Field label="Acknowledgment"><select name="ack" className={field}><option value="auto">One suitable channel</option><option value="in_app">In-app</option><option value="email">Email</option><option value="sms">Text, if allowed</option><option value="none">None</option></select></Field>
-          <Field label="Count batch"><input name="serviceCountId" className={field} placeholder="Optional count id" /></Field>
-          <Field label="Reported payment id"><input name="intentId" className={field} placeholder="Optional Zelle or Cash App report" /></Field>
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="confirmDuplicate" /> Confirm this reference is a separate gift</label>
-          <Field label="Notes"><textarea name="notes" className={field} rows={3} /></Field>
-          <Button type="submit" className="w-full min-h-12">Save and enter another</Button>
+          {step === 1 ? (
+            <>
+              <label>Amount
+                <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} aria-label="Amount" />
+              </label>
+              <p className="fin-amount" style={{ color: "var(--fin-ink)", marginTop: 18 }}>{formatCents(centsFromInput(amount) ?? 0)}</p>
+              <label>Fund
+                <select value={fundKey} onChange={(event) => setFundKey(event.target.value)}>{SYSTEM_FUNDS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
+              </label>
+              <label>Amount for this fund<input inputMode="decimal" value={fundAmount} onChange={(event) => setFundAmount(event.target.value)} /></label>
+            </>
+          ) : null}
+          {step === 2 ? (
+            <>
+              <label>Date received<input type="date" value={givenOn} onChange={(event) => setGivenOn(event.target.value)} /></label>
+              <label>Payment method
+                <select value={method} onChange={(event) => setMethod(event.target.value)}>{METHODS.map((item) => <option key={item} value={item}>{METHOD_LABELS[item]}</option>)}</select>
+              </label>
+              <label>Reference<input value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Check number or Zelle name" /></label>
+              <label>Second fund
+                <select value={secondFundKey} onChange={(event) => setSecondFundKey(event.target.value)}><option value="">None</option>{SYSTEM_FUNDS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
+              </label>
+              <label>Second amount<input inputMode="decimal" value={secondFund} onChange={(event) => setSecondFund(event.target.value)} /></label>
+              {secondFund ? <label className="fin-check"><input type="checkbox" checked={confirmSplit} onChange={(event) => setConfirmSplit(event.target.checked)} /> This one gift is split across two funds</label> : null}
+              <label>Verification
+                <select value={verification} onChange={(event) => setVerification(event.target.value)}><option value="pending">Pending review</option><option value="verified">Verified</option></select>
+              </label>
+              <label>Thank-you
+                <select value={ack} onChange={(event) => setAck(event.target.value)}><option value="auto">One suitable channel</option><option value="in_app">In the app</option><option value="email">Email</option><option value="sms">Text, if allowed</option><option value="none">None</option></select>
+              </label>
+              <label className="fin-check"><input type="checkbox" checked={confirmDuplicate} onChange={(event) => setConfirmDuplicate(event.target.checked)} /> This reference is a separate gift</label>
+              <label>Notes<textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} /></label>
+            </>
+          ) : null}
+          <button className="fin-primary" type="submit">{step < 2 ? "Continue" : "Save gift"}</button>
+          {step > 0 ? <button className="fin-secondary" type="button" onClick={() => setStep(step - 1)}>Back</button> : null}
         </form>
       ) : null}
 
       {section === "count" ? (
-        <form ref={countForm} className="mt-6 space-y-4" onSubmit={(event) => event.preventDefault()}>
-          <Field label="Service date"><input name="serviceDate" type="date" className={field} defaultValue="2026-12-06" /></Field>
-          <Field label="Service"><select name="serviceKey" className={field}><option value="sunday_celebration">Sunday Celebration</option><option value="friday_glory">Friday Glory Encounter</option><option value="other">Other service</option></select></Field>
-          {SYSTEM_FUNDS.map((fund) => (
-            <fieldset key={fund.key} className="space-y-2">
-              <legend className="text-sm font-semibold">{fund.label}{fund.restricted ? " · restricted" : ""}</legend>
-              <div className="grid grid-cols-2 gap-2">
-                {COUNT_METHODS.map((method) => (
-                  <label key={method} className={labelClass}>{METHOD_LABELS[method]}
-                    <input inputMode="decimal" className={field} value={cells[`${fund.key}:${method}`] ?? ""} onChange={(event) => setCells((current) => ({ ...current, [`${fund.key}:${method}`]: event.target.value }))} />
-                  </label>
-                ))}
-              </div>
-              <p className="text-sm">Category total {formatCents(fundCountCents(fund.key))}</p>
-            </fieldset>
-          ))}
-          <div className="space-y-1 text-sm">
-            {COUNT_METHODS.map((method) => <p key={method}>{METHOD_LABELS[method]} total {formatCents(methodCountCents(method))}</p>)}
-            <p className="font-semibold">Count total {formatCents(sumCents(SYSTEM_FUNDS.map((fund) => fundCountCents(fund.key))))}</p>
+        <div className="fin-page">
+          <label>Service date<input type="date" value={serviceDate} onChange={(event) => setServiceDate(event.target.value)} /></label>
+          <label>Service
+            <select value={serviceKey} onChange={(event) => setServiceKey(event.target.value)}>
+              {Object.entries(SERVICE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+          <div className="fin-panel">
+            <div className="fin-panel-head">
+              <button type="button" className="fin-link" onClick={() => setFundIndex((index) => (index + SYSTEM_FUNDS.length - 1) % SYSTEM_FUNDS.length)}>Previous</button>
+              <h2>{fund.label}</h2>
+              <button type="button" className="fin-link" onClick={() => setFundIndex((index) => (index + 1) % SYSTEM_FUNDS.length)}>Next</button>
+            </div>
+            {COUNT_METHODS.map((method) => (
+              <label key={method}>{METHOD_LABELS[method]}
+                <input inputMode="decimal" value={cells[`${fund.key}:${method}`] ?? ""} onChange={(event) => setCells((current) => ({ ...current, [`${fund.key}:${method}`]: event.target.value }))} />
+              </label>
+            ))}
+            <div className="fin-sticky"><span>{fund.label}</span><strong>{formatCents(sumCents(COUNT_METHODS.map((item) => centsFromInput(cells[`${fund.key}:${item}`] ?? "") ?? 0)))}</strong></div>
           </div>
-          <fieldset>
-            <legend className="text-sm font-semibold">Cash denominations</legend>
-            <div className="mt-2 grid grid-cols-2 gap-2">
+          <div className="fin-sticky"><span>Count total</span><strong>{formatCents(countTotal)}</strong></div>
+          <button type="button" className="fin-secondary" onClick={() => setShowBills((open) => !open)}>{showBills ? "Hide bills and coins" : "Count bills and coins"}</button>
+          {showBills ? (
+            <div className="fin-panel">
               {CASH_DENOMINATIONS.map((cents) => (
-                <label key={cents} className={labelClass}>{formatCents(cents)}
-                  <input inputMode="numeric" className={field} value={denoms[String(cents)] ?? ""} onChange={(event) => setDenoms((current) => ({ ...current, [String(cents)]: Number(event.target.value || 0) }))} />
+                <label key={cents}>{formatCents(cents)}
+                  <input inputMode="numeric" value={denoms[String(cents)] ?? ""} onChange={(event) => setDenoms((current) => ({ ...current, [String(cents)]: Number(event.target.value || 0) }))} />
                 </label>
               ))}
+              <p className="fin-meta">Bills and coins {formatCents(denominationTotal(denoms))}</p>
             </div>
-            <p className="mt-2 text-sm">Denomination total {formatCents(denomTotal)}</p>
-          </fieldset>
-          <Field label="Notes"><textarea name="notes" className={field} rows={2} /></Field>
-          <Field label="Discrepancies"><textarea name="discrepancyNotes" className={field} rows={2} /></Field>
-          <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant="secondary" className="min-h-12" onClick={() => submitCount(false)}>Save draft</Button>
-            <Button type="button" className="min-h-12" onClick={() => submitCount(true)}>Submit for review</Button>
+          ) : null}
+          {cashCheck.used && !cashCheck.ok ? (
+            <p className="fin-status">Cash lines are {formatCents(cashCheck.cashCents)}. Bills and coins total {formatCents(cashCheck.denominationCents)}. Add a variance note before submit.</p>
+          ) : null}
+          <label>Variance note<textarea value={varianceNote} onChange={(event) => setVarianceNote(event.target.value)} rows={2} /></label>
+          <div className="fin-actions-row">
+            <button type="button" className="fin-secondary" onClick={() => submitCount(false)}>Save draft</button>
+            <button type="button" className="fin-primary" onClick={() => submitCount(true)} disabled={cashCheck.used && !cashCheck.ok}>Submit count</button>
           </div>
-        </form>
+        </div>
       ) : null}
 
       {section === "sheets" ? <SheetList data={data} onApprove={(countId) => void post({ action: "approve-count", countId })} onReopen={(countId) => void post({ action: "reopen-count", countId, reason: "Correction after review" })} /> : null}
       {section === "pending" ? <PendingList data={data} onVerify={(contributionId) => void post({ action: "verify", contributionId })} /> : null}
       {section === "reconcile" ? <Reconcile data={data} /> : null}
       {section === "donors" ? <DonorList data={data} /> : null}
-      {section === "thanks" ? (
-        <section className="mt-6 space-y-3">
-          <p className="text-sm leading-6">{FINANCE_THANK_YOU}</p>
-          <AckList data={data} onResend={(contributionId) => void post({ action: "resend", contributionId })} />
-        </section>
-      ) : null}
-      {section === "reports" ? <ReportView data={data} sample={sample} /> : null}
-      {section === "statements" ? (
-        <form className="mt-6 space-y-4" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); void post({ action: "draft-statement", donorName: form.get("donorName"), start: form.get("start"), end: form.get("end") }); }}>
-          <Field label="Donor name"><input name="donorName" className={field} defaultValue={sample ? "Ada Mensah" : ""} /></Field>
-          <Field label="From"><input name="start" type="date" className={field} defaultValue="2026-01-01" /></Field>
-          <Field label="Through"><input name="end" type="date" className={field} defaultValue="2026-12-31" /></Field>
-          <Button type="submit" className="min-h-12">Draft statement for review</Button>
-          {sample ? <p className="text-sm leading-6">No goods or services were provided in return, other than intangible religious benefits. Review before issuance.</p> : null}
-        </form>
-      ) : null}
+      {section === "thanks" ? <Thanks data={data} onResend={(contributionId) => void post({ action: "resend", contributionId })} /> : null}
+      {section === "reports" ? <ReportView data={data} sample={sample} report={report} /> : null}
+      {section === "statements" ? <StatementForm sample={sample} onDraft={(body) => void post(body)} /> : null}
       {section === "settings" ? (
-        <div className="mt-6 space-y-6">
-          <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); void post({ action: "save-fund", key: form.get("key"), label: form.get("label"), restricted: form.get("restricted") === "on" }); }}>
-            <Field label="Additional fund key"><input name="key" className={field} placeholder="youth_outreach" /></Field>
-            <Field label="Name"><input name="label" className={field} /></Field>
-            <label className="flex min-h-11 items-center gap-2 text-sm"><input name="restricted" type="checkbox" /> Restricted designation</label>
-            <Button type="submit" className="min-h-12">Save fund</Button>
-          </form>
-          <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); void post({ action: "grant-role", userId: form.get("userId"), role: form.get("role"), enabled: true }); }}>
-            <Field label="Member id"><input name="userId" className={field} /></Field>
-            <Field label="Role"><select name="role" className={field}><option value="director">Finance Director</option><option value="entry">Entry Clerk</option><option value="counter">Counter</option><option value="reviewer">Reviewer</option><option value="viewer">Read-only Viewer</option></select></Field>
-            <Button type="submit" variant="secondary" className="min-h-12">Grant role</Button>
-          </form>
-        </div>
+        <Settings
+          query={query}
+          members={members}
+          selectedMember={selectedMember}
+          onQuery={setQuery}
+          onSelect={setSelectedMember}
+          onSave={(body) => void post(body)}
+        />
       ) : null}
     </div>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className={labelClass}>{label}{children}</label>;
+function Home({ sample, more, onMore, pending, recent }: { sample: boolean; more: boolean; onMore: () => void; pending: number; recent: GiftRow[] }) {
+  const total = sumCents(recent.map((row) => row.amountCents));
+  return (
+    <div className="fin-home">
+      <section className="fin-hero">
+        <div className="fin-hero-top">
+          <p className="fin-kicker">Shanah City</p>
+          <span className="fin-chip">This week</span>
+        </div>
+        <p className="fin-amount">{formatCents(total)}</p>
+        <p className="fin-sub">{pending} waiting · week of Nov 30 – Dec 6</p>
+        <div className="fin-actions">
+          {PRIMARY.map(([key, label]) => (
+            <Link key={key} className="fin-action" href={hrefFor(key, sample)}>
+              <span className="fin-orb"><Icon name={key} /></span>
+              <span>{label}</span>
+            </Link>
+          ))}
+          <button type="button" className="fin-action" onClick={onMore} aria-expanded={more}>
+            <span className="fin-orb"><Icon name="more" /></span>
+            <span>More</span>
+          </button>
+        </div>
+        {more ? (
+          <nav className="fin-menu" aria-label="More finance tools">
+            {MORE.map(([key, label]) => <Link key={key} href={hrefFor(key, sample)}>{label}</Link>)}
+          </nav>
+        ) : null}
+      </section>
+      <div>
+        <section className="fin-panel">
+          <div className="fin-panel-head"><h2>Recent donors</h2><Link className="fin-link" href={hrefFor("donors", sample)}>See all</Link></div>
+          <div className="fin-people">
+            {recent.slice(0, 4).map((row) => (
+              <Link key={row.id} className="fin-person" href={hrefFor("donors", sample)}>
+                <span className="fin-avatar">{initials(row.donorName)}</span>
+                {row.donorName.split(" ")[0]}
+              </Link>
+            ))}
+          </div>
+        </section>
+        <section className="fin-panel">
+          <div className="fin-panel-head"><h2>Recent gifts</h2><Link className="fin-link" href={hrefFor("pending", sample)}>See all</Link></div>
+          <GiftRows rows={recent} />
+        </section>
+      </div>
+    </div>
+  );
 }
 
-function Dashboard({ data }: { data: Record<string, unknown> }) {
-  const pending = Number(data.pending ?? 2);
-  const counts = (data.counts as { serviceDate?: string; serviceKey?: string; status?: string }[]) ?? [{ serviceDate: "2026-12-06", serviceKey: "sunday_celebration", status: "submitted" }];
+function GiftRows({ rows }: { rows: GiftRow[] }) {
   return (
-    <section className="mt-6 space-y-3">
-      <p className="text-sm">Pending verification: {pending}</p>
-      <ul className="space-y-2 text-sm">
-        {counts.map((count, index) => <li key={index}>{count.serviceDate} · {SERVICE_LABELS[count.serviceKey ?? ""] ?? count.serviceKey} · {count.status}</li>)}
-      </ul>
-    </section>
+    <div className="fin-list">
+      {rows.map((row, index) => (
+        <div className="fin-row" key={row.id}>
+          <span className={`fin-icon ${COLORS[index % COLORS.length]}`}><Icon name="gift" /></span>
+          <span>
+            <p>{row.donorName}</p>
+            <p className="fin-meta">{METHOD_LABELS[row.method] ?? row.method} · {fundLabel(row.fundKey || "offering")}</p>
+          </span>
+          <span className="fin-amount-sm">{formatCents(row.amountCents)}</span>
+        </div>
+      ))}
+    </div>
   );
 }
 
 function SheetList({ data, onApprove, onReopen }: { data: Record<string, unknown>; onApprove: (id: string) => void; onReopen: (id: string) => void }) {
   const counts = (data.counts as { id: string; serviceDate: string; serviceKey: string; status: string; countedByName?: string }[]) ?? [];
   return (
-    <ul className="mt-6 space-y-3">
+    <div className="fin-page">
       {counts.map((count) => (
-        <li key={count.id} className="border-b border-night-900/10 pb-3 dark:border-white/10">
-          <p className="text-sm font-medium">{count.serviceDate} · {count.serviceKey} · {count.status}</p>
-          <p className="text-sm text-night-600 dark:text-sand-300">Counted by {count.countedByName || "—"}</p>
-          <div className="mt-2 flex gap-2">
-            <Button type="button" className="min-h-11" onClick={() => onApprove(count.id)}>Approve</Button>
-            <Button type="button" variant="secondary" className="min-h-11" onClick={() => onReopen(count.id)}>Reopen</Button>
+        <article className="fin-panel" key={count.id}>
+          <h2>{SERVICE_LABELS[count.serviceKey] ?? count.serviceKey}</h2>
+          <p className="fin-meta">{count.serviceDate} · {count.status} · {count.countedByName || "Counter"}</p>
+          <div className="fin-actions-row">
+            <button type="button" className="fin-secondary" onClick={() => onReopen(count.id)}>Reopen</button>
+            <button type="button" className="fin-primary" onClick={() => onApprove(count.id)}>Approve</button>
           </div>
-        </li>
+        </article>
       ))}
-    </ul>
+    </div>
   );
 }
 
 function PendingList({ data, onVerify }: { data: Record<string, unknown>; onVerify: (id: string) => void }) {
-  const contributions = (data.contributions as { id: string; donorName: string; amountCents: number; method: string }[]) ?? [];
+  const contributions = (data.contributions as GiftRow[]) ?? [];
   const intents = (data.intents as { id: string; amount: number; methodKey: string }[]) ?? [];
   return (
-    <div className="mt-6 space-y-4">
-      <ul className="space-y-3">
-        {contributions.map((row) => (
-          <li key={row.id} className="flex items-center justify-between gap-3 border-b border-night-900/10 pb-3 dark:border-white/10">
-            <span className="text-sm">{row.donorName} · {row.method} · {formatCents(row.amountCents)}</span>
-            <Button type="button" className="min-h-11" onClick={() => onVerify(row.id)}>Verify</Button>
-          </li>
-        ))}
-      </ul>
-      <div>
-        <p className="text-sm font-medium">Reported Zelle and Cash App</p>
-        <ul className="mt-2 space-y-1 text-sm">{intents.map((intent) => <li key={intent.id}>{intent.methodKey} · ${Number(intent.amount).toFixed(2)}</li>)}</ul>
-      </div>
+    <div className="fin-page">
+      <div className="fin-panel"><GiftRows rows={contributions} /></div>
+      {contributions.map((row) => (
+        <button key={row.id} type="button" className="fin-primary" onClick={() => onVerify(row.id)}>Verify {row.donorName}</button>
+      ))}
+      <section className="fin-panel">
+        <h2>Reported Zelle and Cash App</h2>
+        {intents.map((intent) => <p key={intent.id} className="fin-meta">{METHOD_LABELS[intent.methodKey] ?? intent.methodKey} · ${Number(intent.amount).toFixed(2)}</p>)}
+      </section>
     </div>
   );
 }
 
 function Reconcile({ data }: { data: Record<string, unknown> }) {
-  const report = data.report as { grossCents?: number; namedCents?: number; anonymousCents?: number; statementNote?: string } | undefined;
+  const report = (data.report as ReportShape | undefined) ?? { grossCents: 80000, namedCents: 50000, anonymousCents: 30000, statementNote: "Named gifts inside a count stay inside that count." };
   return (
-    <section className="mt-6 space-y-2 text-sm leading-6">
-      <p>Named gifts inside a count stay inside that count. They are not added a second time.</p>
-      <p>Gross {formatCents(report?.grossCents ?? 80000)}</p>
-      <p>Named {formatCents(report?.namedCents ?? 50000)}</p>
-      <p>Anonymous and unallocated {formatCents(report?.anonymousCents ?? 30000)}</p>
-      <p>{report?.statementNote || "These totals are contributions, not a complete accounting statement."}</p>
-    </section>
+    <div className="fin-scores">
+      <Score label="Count income" value={formatCents(report.grossCents ?? 0)} />
+      <Score label="Named" value={formatCents(report.namedCents ?? 0)} />
+      <Score label="Anonymous" value={formatCents(report.anonymousCents ?? 0)} />
+      <p className="fin-panel">{report.statementNote}</p>
+    </div>
   );
 }
 
 function DonorList({ data }: { data: Record<string, unknown> }) {
-  const donors = (data.donors as { id: string; donorName: string; donorKind: string; amountCents: number }[]) ?? [];
-  return <ul className="mt-6 space-y-2 text-sm">{donors.map((donor) => <li key={donor.id}>{donor.donorName} · {donor.donorKind} · {formatCents(donor.amountCents)}</li>)}</ul>;
+  const donors = (data.donors as GiftRow[]) ?? [];
+  return <div className="fin-page"><div className="fin-panel"><GiftRows rows={donors} /></div></div>;
 }
 
-function AckList({ data, onResend }: { data: Record<string, unknown>; onResend: (id: string) => void }) {
+function Thanks({ data, onResend }: { data: Record<string, unknown>; onResend: (id: string) => void }) {
   const rows = (data.acknowledgments as { id: string; channel: string; status: string; contribution?: { donorName: string }; contributionId?: string }[]) ?? [];
   return (
-    <ul className="space-y-3">
+    <div className="fin-page">
+      <p className="fin-panel">{FINANCE_THANK_YOU}</p>
       {rows.map((row) => (
-        <li key={row.id} className="flex items-center justify-between gap-3 text-sm">
-          <span>{row.contribution?.donorName} · {row.channel} · {row.status}</span>
-          <Button type="button" variant="secondary" className="min-h-11" onClick={() => onResend(row.contributionId || row.id)}>Resend</Button>
-        </li>
+        <article className="fin-panel" key={row.id}>
+          <div className="fin-row">
+            <span><strong>{row.contribution?.donorName}</strong><br /><span className="fin-meta">{row.channel} · {row.status}</span></span>
+          </div>
+          <button type="button" className="fin-secondary" onClick={() => onResend(row.contributionId || row.id)}>Send again if it failed</button>
+        </article>
       ))}
-    </ul>
+    </div>
   );
 }
 
-function ReportView({ data, sample }: { data: Record<string, unknown>; sample: boolean }) {
-  const report = (data.report as { start?: string; end?: string; grossCents?: number; feeCents?: number; refundCents?: number; netCents?: number; statementNote?: string }) ?? {};
-  const start = report.start || "2026-12-01";
-  const end = report.end || "2026-12-07";
+function ReportView({ data, sample, report }: { data: Record<string, unknown>; sample: boolean; report?: ReportShape }) {
+  const current = (data.report as ReportShape | undefined) ?? report ?? sampleReport();
+  const funds = Object.entries(current.byFund ?? { offering: 50000, tithe: 22000, missions: 8000 });
+  const max = Math.max(...funds.map(([, value]) => value), 1);
+  const start = current.start || "2026-11-30";
+  const end = current.end || "2026-12-06";
   return (
-    <section className="mt-6 space-y-2 text-sm leading-6">
-      <p>{start} to {end}</p>
-      <p>Gross {formatCents(report.grossCents ?? 0)}</p>
-      <p>Fees {formatCents(report.feeCents ?? 0)}</p>
-      <p>Refunds {formatCents(report.refundCents ?? 0)}</p>
-      <p>Net {formatCents(report.netCents ?? 0)}</p>
-      <p>{report.statementNote}</p>
-      {sample ? null : (
-        <div className="flex flex-wrap gap-2 pt-2">
-          <Button href={`/api/finance/team/export?format=pdf&period=custom&start=${start}&end=${end}`}>Download PDF</Button>
-          <Button href={`/api/finance/team/export?format=xlsx&period=custom&start=${start}&end=${end}`} variant="secondary">Download Excel</Button>
+    <div className="fin-report-layout">
+      <section className="fin-hero">
+        <div className="fin-hero-top">
+          <p className="fin-kicker">Giving</p>
+          <span className="fin-chip">{start.slice(5)} – {end.slice(5)}</span>
         </div>
-      )}
-    </section>
+        <p className="fin-amount">{formatCents(current.grossCents ?? 0)}</p>
+        <p className="fin-sub">Net {formatCents(current.netCents ?? 0)} after fees and refunds</p>
+        <div className="fin-bars" aria-hidden="true">
+          {funds.map(([key, value]) => (
+            <div key={key} style={{ flex: 1 }}>
+              <div className="fin-bar" style={{ height: `${Math.max(12, (value / max) * 120)}px` }} />
+              <div className="fin-bar-label">{fundLabel(key).split(" ")[0]}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+      <div>
+        <div className="fin-scores">
+          <Score label="Gross" value={formatCents(current.grossCents ?? 0)} />
+          <Score label="Fees" value={formatCents(current.feeCents ?? 0)} />
+          <Score label="Refunds" value={formatCents(current.refundCents ?? 0)} />
+          <Score label="Status" value={current.reconciliation || "approved"} />
+        </div>
+        <section className="fin-panel">
+          <h2>By fund</h2>
+          <div className="fin-progress">{funds.map(([key, value], index) => <i key={key} style={{ width: `${(value / max) * 100}%`, background: ["#2f6fed", "#1aa6a6", "#e0a23a", "#7a5af8"][index % 4] }} />)}</div>
+          <div className="fin-list">
+            {funds.map(([key, value], index) => (
+              <div className="fin-row" key={key}>
+                <span className={`fin-icon ${COLORS[index % COLORS.length]}`}><Icon name="gift" /></span>
+                <span><p>{fundLabel(key)}</p><p className="fin-meta">This week</p></span>
+                <span className="fin-amount-sm">{formatCents(value)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+        {sample ? null : (
+          <div className="fin-actions-row" style={{ margin: "0 12px" }}>
+            <a className="fin-secondary" href={`/api/finance/team/export?format=pdf&period=custom&start=${start}&end=${end}`}>PDF</a>
+            <a className="fin-primary" href={`/api/finance/team/export?format=xlsx&period=custom&start=${start}&end=${end}`}>Excel</a>
+          </div>
+        )}
+      </div>
+    </div>
   );
+}
+
+function StatementForm({ sample, onDraft }: { sample: boolean; onDraft: (body: Record<string, unknown>) => void }) {
+  return (
+    <form className="fin-page" onSubmit={(event) => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      onDraft({ action: "draft-statement", donorName: form.get("donorName"), email: form.get("email"), start: form.get("start"), end: form.get("end") });
+    }}>
+      <label>Donor name<input name="donorName" defaultValue={sample ? "Ada Mensah" : ""} /></label>
+      <label>E-mail<input name="email" type="email" defaultValue={sample ? "ada@example.com" : ""} /></label>
+      <label>From<input name="start" type="date" defaultValue="2026-01-01" /></label>
+      <label>Through<input name="end" type="date" defaultValue="2026-12-31" /></label>
+      <button className="fin-primary" type="submit">Draft statement for review</button>
+      <p className="fin-meta">Drafts stay unissued until a finance reviewer approves them. Match the member or email, not the name alone.</p>
+    </form>
+  );
+}
+
+function Settings({ query, members, selectedMember, onQuery, onSelect, onSave }: {
+  query: string;
+  members: { id: string; name: string; email: string }[];
+  selectedMember: string;
+  onQuery: (value: string) => void;
+  onSelect: (id: string) => void;
+  onSave: (body: Record<string, unknown>) => void;
+}) {
+  return (
+    <div className="fin-page">
+      <form onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); onSave({ action: "save-fund", key: form.get("key"), label: form.get("label"), restricted: form.get("restricted") === "on" }); }}>
+        <label>Additional fund<input name="label" placeholder="Youth outreach" /></label>
+        <label>Key<input name="key" placeholder="youth_outreach" /></label>
+        <label className="fin-check"><input name="restricted" type="checkbox" /> Restricted designation</label>
+        <button className="fin-primary" type="submit">Save fund</button>
+      </form>
+      <form onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); onSave({ action: "grant-role", userId: selectedMember, role: form.get("role"), enabled: true }); }}>
+        <label>Find member<input value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Name or email" /></label>
+        <div className="fin-list">
+          {members.map((member) => (
+            <button type="button" className="fin-row" key={member.id} onClick={() => onSelect(member.id)}>
+              <span className="fin-avatar">{initials(member.name)}</span>
+              <span>{member.name}</span>
+              <span className="fin-meta">{selectedMember === member.id ? "Selected" : ""}</span>
+            </button>
+          ))}
+        </div>
+        <label>Role
+          <select name="role"><option value="director">Finance Director</option><option value="entry">Entry Clerk</option><option value="counter">Counter</option><option value="reviewer">Reviewer</option><option value="viewer">Read-only Viewer</option></select>
+        </label>
+        <button className="fin-secondary" type="submit">Grant role</button>
+      </form>
+    </div>
+  );
+}
+
+function Score({ label, value }: { label: string; value: string }) {
+  return <article className="fin-panel fin-score"><span className="fin-meta">{label}</span><strong>{value}</strong></article>;
+}
+
+function Icon({ name }: { name: string }) {
+  const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  if (name === "record") return <svg viewBox="0 0 24 24" {...common}><path d="M12 5v14M5 12h14" /></svg>;
+  if (name === "count") return <svg viewBox="0 0 24 24" {...common}><path d="M7 7h10v10H7zM9 3v4M15 3v4M9 17v4M15 17v4" /></svg>;
+  if (name === "pending") return <svg viewBox="0 0 24 24" {...common}><circle cx="12" cy="12" r="8" /><path d="M12 8v5l3 2" /></svg>;
+  if (name === "reports") return <svg viewBox="0 0 24 24" {...common}><path d="M4 19V9M10 19V5M16 19v-7M22 19H2" /></svg>;
+  if (name === "more") return <svg viewBox="0 0 24 24" {...common}><circle cx="6" cy="12" r="1.2" fill="currentColor" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /><circle cx="18" cy="12" r="1.2" fill="currentColor" /></svg>;
+  return <svg viewBox="0 0 24 24" {...common}><path d="M12 3v18M7 8h8a3 3 0 0 1 0 6H8" /></svg>;
+}
+
+function initials(name: string) {
+  return name.split(" ").slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase();
+}
+
+function titleFor(section: string) {
+  return ({ record: "Record a gift", count: "Sunday count", sheets: "Weekly sheets", pending: "Pending review", reconcile: "Reconciliation", donors: "Donors", thanks: "Thank-you", reports: "Giving", statements: "Statements", settings: "Finance settings" } as Record<string, string>)[section] ?? "Finance";
+}
+
+function subtitleFor(section: string) {
+  return ({ record: "One gift at a time", count: "Two counters, one fund at a time", reports: "Week of Nov 30 – Dec 6", statements: "Draft until a reviewer issues it" } as Record<string, string>)[section] ?? "Finance team";
+}
+
+type GiftRow = { id: string; donorName: string; method: string; fundKey?: string; amountCents: number };
+type ReportShape = { start?: string; end?: string; grossCents?: number; feeCents?: number; refundCents?: number; netCents?: number; namedCents?: number; anonymousCents?: number; statementNote?: string; reconciliation?: string; byFund?: Record<string, number> };
+
+function sampleGifts(): GiftRow[] {
+  return [
+    { id: "g1", donorName: "Ada Mensah", method: "cash", fundKey: "tithe", amountCents: 15000 },
+    { id: "g2", donorName: "Jordan Cole", method: "zelle", fundKey: "offering", amountCents: 7500 },
+    { id: "g3", donorName: "Anonymous", method: "cash", fundKey: "offering", amountCents: 30000 },
+    { id: "g4", donorName: "Ruth Boateng", method: "check", fundKey: "missions", amountCents: 20000 },
+  ];
+}
+
+function sampleReport(): ReportShape {
+  return {
+    start: "2026-11-30",
+    end: "2026-12-06",
+    grossCents: 80000,
+    namedCents: 50000,
+    anonymousCents: 30000,
+    feeCents: 120,
+    refundCents: 0,
+    netCents: 79880,
+    reconciliation: "approved",
+    byFund: { offering: 50000, tithe: 22000, missions: 8000 },
+    statementNote: "These totals are contributions and processor adjustments. They are not a complete accounting statement.",
+  };
 }
 
 function sampleData(section: string): Record<string, unknown> {
-  if (section === "pending") return { contributions: [{ id: "sample-1", donorName: "Ada Mensah", amountCents: 15000, method: "cash" }], intents: [{ id: "intent-1", amount: 40, methodKey: "zelle" }] };
-  if (section === "donors") return { donors: [{ id: "sample-1", donorName: "Ada Mensah", donorKind: "member", amountCents: 15000 }] };
-  if (section === "thanks") return { acknowledgments: [{ id: "ack-1", contributionId: "sample-1", channel: "in_app", status: "sent", contribution: { donorName: "Ada Mensah" } }] };
+  if (section === "pending") return { contributions: sampleGifts().slice(0, 2), intents: [{ id: "intent-1", amount: 40, methodKey: "zelle" }] };
+  if (section === "donors") return { donors: sampleGifts() };
+  if (section === "thanks") return { acknowledgments: [{ id: "ack-1", contributionId: "g1", channel: "in_app", status: "delivered", contribution: { donorName: "Ada Mensah" } }] };
   if (section === "sheets") return { counts: [{ id: "count-1", serviceDate: "2026-12-06", serviceKey: "sunday_celebration", status: "submitted", countedByName: "Jordan Cole" }] };
-  if (section === "reports" || section === "reconcile") return { report: { start: "2026-12-01", end: "2026-12-07", grossCents: 80000, namedCents: 50000, anonymousCents: 30000, feeCents: 120, refundCents: 0, netCents: 79880, statementNote: "These totals are contributions and processor adjustments. They are not a complete accounting statement." } };
-  return { pending: 2, counts: [{ serviceDate: "2026-12-06", serviceKey: "sunday_celebration", status: "submitted" }] };
+  if (section === "reports" || section === "reconcile" || section === "") return { pending: 2, recent: sampleGifts(), report: sampleReport(), counts: [{ serviceDate: "2026-12-06", serviceKey: "sunday_celebration", status: "submitted" }] };
+  return { pending: 2, recent: sampleGifts() };
 }

@@ -90,6 +90,7 @@ export async function POST(request: Request) {
       const saved = await finance.recordContribution(auth.actor, draft, {
         requestedStatus: body.verificationStatus === "verified" ? "verified" : "pending",
         confirmDuplicate: Boolean(body.confirmDuplicate),
+        confirmSplit: Boolean(body.confirmSplit),
         offPlatformIntentId: body.offPlatformIntentId ? String(body.offPlatformIntentId) : null,
         serviceCountId: body.serviceCountId ? String(body.serviceCountId) : null,
       });
@@ -136,6 +137,7 @@ export async function POST(request: Request) {
       return NextResponse.json(await finance.draftStatement(auth.actor, {
         donorName: String(body.donorName ?? ""),
         userId: body.userId ? String(body.userId) : undefined,
+        email: body.email ? String(body.email) : undefined,
         start: String(body.start ?? ""),
         end: String(body.end ?? ""),
       }));

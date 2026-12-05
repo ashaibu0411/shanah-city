@@ -46,3 +46,15 @@ export function acknowledgmentKey(contributionId: string, channel: AckChannel, r
 export function smsThankYouBody(): string {
   return `${FINANCE_THANK_YOU} Reply STOP to opt out or HELP for help.`;
 }
+
+export function financeAckDedupeKey(contributionId: string) {
+  return `finance-ack:${contributionId}`;
+}
+
+/** A failed or unfinished delivery can be claimed again. A delivered gift is not sent twice. */
+export function shouldAttemptAcknowledgment(status: string | null, resend: number) {
+  if (!status) return true;
+  if (status === "skipped_preview" || status === "skipped_no_consent") return false;
+  if (resend > 0) return status === "failed" || status === "attempted" || status === "queued";
+  return status === "queued" || status === "failed" || status === "attempted";
+}

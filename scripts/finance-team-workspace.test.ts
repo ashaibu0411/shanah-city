@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { acknowledgmentBody, chooseAcknowledgment, smsThankYouBody } from "../src/lib/finance-team/acknowledgments";
+import { acknowledgmentBody, chooseAcknowledgment, financeAckDedupeKey, shouldAttemptAcknowledgment, smsThankYouBody } from "../src/lib/finance-team/acknowledgments";
 import { planCorrection } from "../src/lib/finance-team/corrections";
-import { classifySubmission, initialEntryStatus, validateContributionDraft } from "../src/lib/finance-team/entry";
+import { classifySubmission, initialEntryStatus, reportedIntentError, validateContributionDraft } from "../src/lib/finance-team/entry";
+import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, legacySheetsAsBatches, normalizeProcessorAmounts } from "../src/lib/finance-team/history";
 import { buildReportPdf, buildReportSpreadsheet } from "../src/lib/finance-team/exports";
 import { canonicalFundKey, fundLabel, validateCustomFund } from "../src/lib/finance-team/funds";
 import { centsFromInput, centsFromLegacyFloat, formatCents } from "../src/lib/finance-team/money";
 import { denverWeek, periodRange } from "../src/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "../src/lib/finance-team/preview";
-import { reconcileBatch } from "../src/lib/finance-team/reconciliation";
+import { cashDenominationCheck, reconcileBatch } from "../src/lib/finance-team/reconciliation";
 import { buildContributionReport } from "../src/lib/finance-team/reports";
 import { allowsFinanceAction, canIndependentlyApprove } from "../src/lib/finance-team/roles";
 import { buildDonorStatement } from "../src/lib/finance-team/statements";
@@ -152,7 +153,7 @@ test("corrections reverse instead of deleting and statements stay drafts", () =>
   });
   assert.equal(statement.totalCents, 15000);
   assert.equal(statement.status, "draft");
-  assert.match(statement.language, /Review this draft/);
+  assert.match(statement.language, /approved before it is issued/);
 });
 
 test("split gifts must balance and anonymous gifts cannot carry contact details", () => {
@@ -218,6 +219,92 @@ test("finance navigation is separate from admin and the bottom tabs", () => {
   assert.equal(items.some((item) => item.href === "/finance"), true);
   assert.equal(items.some((item) => item.href === "/admin"), false);
   assert.equal(mobilePrimaryNavTabs.some((tab) => tab.href === "/finance"), false);
+});
+
+test("processor refunds use the original amount as gross", () => {
+  const partial = normalizeProcessorAmounts({ amount: 100, effectiveAmount: 50, feeCents: 290 });
+  assert.equal(partial.grossCents, 10000);
+  assert.equal(partial.refundCents, 5000);
+  assert.equal(partial.netCents, 4710);
+  const full = normalizeProcessorAmounts({ amount: 100, effectiveAmount: 0, feeCents: 0 });
+  assert.equal(full.grossCents, 10000);
+  assert.equal(full.refundCents, 10000);
+  assert.equal(full.netCents, 0);
+  const untouched = normalizeProcessorAmounts({ amount: 40, effectiveAmount: null, feeCents: 120 });
+  assert.equal(untouched.grossCents, 4000);
+  assert.equal(untouched.refundCents, 0);
+  assert.equal(untouched.netCents, 3880);
+});
+
+test("legacy weekly sheets stay in reports without counting the same cash twice", () => {
+  const batches = legacySheetsAsBatches(
+    [{ id: "sheet-1", weekEnding: "2026-12-06", status: "submitted", lines: [{ fund: "offering", method: "cash", amount: 800 }] }],
+    [],
+  );
+  assert.equal(batches[0]?.lines[0]?.amountCents, 80000);
+  const covered = legacySheetsAsBatches(
+    [{ id: "sheet-1", weekEnding: "2026-12-06", status: "submitted", lines: [{ fund: "offering", method: "cash", amount: 800 }] }],
+    [{ serviceDate: "2026-12-06", status: "approved" }],
+  );
+  assert.equal(covered.length, 0);
+  const gifts = historicalManualGifts(
+    [{ id: "old-1", userId: "member-1", donorName: "Ada Mensah", amount: 500, fund: "offering", method: "cash", givenOn: "2026-12-06", source: "manual" }],
+    new Set(),
+  );
+  const attached = attachGiftsToLegacyBatches(gifts, batches);
+  assert.equal(attached[0]?.serviceCountId, "sheet:sheet-1");
+  const report = buildContributionReport({
+    start: "2026-11-30",
+    end: "2026-12-06",
+    gifts: attached,
+    batches,
+    processors: [],
+  });
+  assert.equal(report.grossCents, 80000);
+});
+
+test("cash denominations must match the cash lines unless a variance is approved", () => {
+  const mismatch = cashDenominationCheck({
+    lines: [{ fundKey: "offering", method: "cash", amountCents: 80000 }],
+    denominations: { "10000": 2, "2000": 2 },
+  });
+  assert.equal(mismatch.ok, false);
+  assert.equal(mismatch.cashCents, 80000);
+  assert.equal(mismatch.denominationCents, 24000);
+  const approved = cashDenominationCheck({
+    lines: [{ fundKey: "offering", method: "cash", amountCents: 80000 }],
+    denominations: { "10000": 2, "2000": 2 },
+    varianceApproved: true,
+  });
+  assert.equal(approved.ok, true);
+});
+
+test("a reported payment must match the member, method, amount, and fund", () => {
+  const intent = { userId: "member-1", amount: 40, methodKey: "zelle", fund: "tithe", status: "pending_finance", matchedRecordId: null };
+  const draft = {
+    idempotencyKey: "intent-1",
+    donorKind: "member" as const,
+    userId: "member-1",
+    donorName: "Ada Mensah",
+    amountCents: 4000,
+    method: "zelle",
+    givenOn: "2026-12-06",
+    allocations: [{ fundKey: "tithe", amountCents: 4000 }],
+  };
+  assert.equal(reportedIntentError({ intent, draft }), null);
+  assert.match(reportedIntentError({ intent, draft: { ...draft, method: "cash" } }) ?? "", /method/);
+  assert.match(reportedIntentError({ intent: { ...intent, status: "matched", matchedRecordId: "rec-1" }, draft }) ?? "", /already verified/);
+});
+
+test("acknowledgments retry a failed delivery and keep one inbox row per gift", () => {
+  assert.equal(shouldAttemptAcknowledgment("failed", 0), true);
+  assert.equal(shouldAttemptAcknowledgment("queued", 0), true);
+  assert.equal(shouldAttemptAcknowledgment("delivered", 0), false);
+  assert.equal(shouldAttemptAcknowledgment("delivered", 1), false);
+  assert.equal(financeAckDedupeKey("gift-1"), "finance-ack:gift-1");
+  assert.equal(donorIdentityKey({ userId: "member-1", email: "ada@example.com" }), "member:member-1");
+  assert.equal(donorIdentityKey({ email: "Ada@Example.com" }), "email:ada@example.com");
+  assert.equal(donorIdentityKey({}), null);
 });
 
 test("the migration only adds finance storage", () => {

@@ -1,13 +1,13 @@
 import { prisma } from "@/lib/db";
 import { isDevotionInAppDuplicate, isFastingDeviceReceiptKey } from "@/lib/push-delivery-utils";
 import type { AppNotificationItem } from "@/lib/notification-types";
-export async function recordPushInboxItem(userId: string, payload: {title:string;body:string;url:string}) {
+export async function recordPushInboxItem(userId: string, payload: {title:string;body:string;url:string}, dedupeKey?: string) {
   const date = new Date().toISOString().slice(0,10);
-  const dedupeKey = `${date}:${payload.url}:${payload.title}`;
+  const key = dedupeKey || `${date}:${payload.url}:${payload.title}`;
   await prisma.pushInboxItem.upsert({
-    where: {userId_dedupeKey:{userId,dedupeKey}},
+    where: {userId_dedupeKey:{userId,dedupeKey:key}},
     update: {},
-    create: {userId,title:payload.title,body:payload.body,href:payload.url,dedupeKey},
+    create: {userId,title:payload.title,body:payload.body,href:payload.url,dedupeKey:key},
   });
 }
 export async function getPushInboxItems(userId: string): Promise<AppNotificationItem[]> {

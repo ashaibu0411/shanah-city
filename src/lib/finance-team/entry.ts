@@ -1,5 +1,5 @@
 import { canonicalFundKey, type FinanceFundDefinition } from "@/lib/finance-team/funds";
-import { sumCents } from "@/lib/finance-team/money";
+import { centsFromLegacyFloat, sumCents } from "@/lib/finance-team/money";
 
 export type DonorKind = "member" | "non_app" | "anonymous";
 export type EntryStatus = "pending" | "verified";
@@ -73,6 +73,29 @@ export function classifySubmission(
       row.givenOn === draft.givenOn,
   );
   return duplicate ? { kind: "duplicate_reference" } : { kind: "new" };
+}
+
+export function reportedIntentError(input: {
+  intent: { userId: string; amount: number; methodKey: string; fund: string; status: string; matchedRecordId?: string | null };
+  draft: ContributionDraft;
+  confirmSplit?: boolean;
+}): string | null {
+  if (input.intent.matchedRecordId || input.intent.status === "matched") return "That reported payment is already verified.";
+  if (input.intent.status !== "pending_finance") return "That reported payment is not awaiting verification.";
+  if (centsFromLegacyFloat(input.intent.amount) !== input.draft.amountCents) return "The amount does not match the reported payment.";
+  if (input.intent.userId !== input.draft.userId) return "The member does not match the reported payment.";
+  const method = input.intent.methodKey.toLowerCase().replace(/[\s_-]/g, "");
+  const draftMethod = input.draft.method.toLowerCase().replace(/[\s_-]/g, "");
+  if (method !== draftMethod) return "The payment method does not match the reported payment.";
+  if (input.draft.allocations.length > 1 && !input.confirmSplit) {
+    return "Confirm the split before applying one reported payment to more than one fund.";
+  }
+  if (input.draft.allocations.length === 1) {
+    const intentFund = canonicalFundKey(input.intent.fund) ?? input.intent.fund;
+    const draftFund = canonicalFundKey(input.draft.allocations[0].fundKey) ?? input.draft.allocations[0].fundKey;
+    if (intentFund !== draftFund) return "The fund does not match the reported payment.";
+  }
+  return null;
 }
 
 export function initialEntryStatus(canVerifyImmediately: boolean, requested: EntryStatus): EntryStatus {

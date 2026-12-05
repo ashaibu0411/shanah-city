@@ -55,3 +55,28 @@ export const CASH_DENOMINATIONS = [10000, 5000, 2000, 1000, 500, 100, 25, 10, 5,
 export function denominationTotal(counts: Record<string, number>): number {
   return CASH_DENOMINATIONS.reduce((total, cents) => total + cents * (counts[String(cents)] ?? 0), 0);
 }
+
+export function cashDenominationCheck(input: {
+  lines: CountLine[];
+  denominations?: Record<string, number> | null;
+  varianceApproved?: boolean;
+}) {
+  const cashCents = sumCents(input.lines.filter((line) => line.method === "cash").map((line) => line.amountCents));
+  const counts = input.denominations ?? {};
+  const used = Object.values(counts).some((count) => count > 0);
+  const denominationCents = used ? denominationTotal(counts) : cashCents;
+  const varianceCents = cashCents - denominationCents;
+  const ok = !used || varianceCents === 0 || Boolean(input.varianceApproved);
+  return { cashCents, denominationCents, varianceCents, used, ok };
+}
+
+const COUNT_METHODS = new Set(["cash", "cashapp", "zelle", "check", "other"]);
+
+export function validateCountLines(lines: CountLine[], knownFunds: Set<string>): string | null {
+  for (const line of lines) {
+    if (!knownFunds.has(line.fundKey)) return "Choose a known fund.";
+    if (!COUNT_METHODS.has(line.method)) return "Choose a known payment method.";
+    if (!Number.isInteger(line.amountCents) || line.amountCents < 0) return "Amounts cannot be negative.";
+  }
+  return null;
+}

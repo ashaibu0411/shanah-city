@@ -235,7 +235,7 @@ async function dispatchPushToUsers(
   devotionDedupe = false,
   independentInbox = false,
   deviceScope?: string,
-  options?: { recentDeviceWindowDays?: number },
+  options?: { recentDeviceWindowDays?: number; inboxDedupeKey?: string },
 ): Promise<PushDeliveryResult> {
   const webConfigured = configureWebPush();
   const nativeConfigured = isNativePushConfigured();
@@ -292,7 +292,7 @@ async function dispatchPushToUsers(
     if (requireNative) result.nativeEligibleUsers += 1;
     if (independentInbox) {
       try {
-        await recordPushInboxItem(userId, payload);
+        await recordPushInboxItem(userId, payload, options?.inboxDedupeKey);
         result.inboxRecorded += 1;
       } catch (error) {
         console.error("[push-inbox] record failed", error);
@@ -406,7 +406,7 @@ async function dispatchPushToUsers(
     if (userDelivered || sawPriorDelivery) {
       // The devotion feed item is the in-app notice. A second inbox row shows up as a bell.
       if (!independentInbox && !devotionDedupe) {
-        try { await recordPushInboxItem(userId, payload); } catch (error) { console.error("[push-inbox] record failed", error); }
+        try { await recordPushInboxItem(userId, payload, options?.inboxDedupeKey); } catch (error) { console.error("[push-inbox] record failed", error); }
       }
       result.deliveredUsers += 1;
       if (deviceScope && userFailed) result.failedUsers += 1;
@@ -423,10 +423,11 @@ export async function sendPushToUsers(
   userIds: string[],
   payload: { title: string; body: string; url: string },
   preferenceKey: NotificationTopic,
+  options?: { inboxDedupeKey?: string },
 ) {
   return dispatchPushToUsers(userIds, payload, (prefs) =>
     preferenceMatchesTopic(prefs, preferenceKey),
-  );
+  false, false, undefined, options);
 }
 
 export async function sendPushToUsersWithAnyPreference(

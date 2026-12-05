@@ -1,4 +1,4 @@
-import { Prisma, type PrismaClient } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { normalizeGivingEmail, type GivingFund } from "@/lib/giving-types";
 import { signAnedotIntentPayload } from "@/lib/anedot-intent-token";
 import { anedotIntentSigningSecret } from "@/lib/anedot-env";
@@ -259,21 +259,4 @@ export async function txUpsertAnedotLedger(
       lastEventAt: input.lastEventAt,
     },
   });
-}
-
-/** After-commit side effect only. */
-export async function queueAnedotThankYou(
-  prisma: PrismaClient | AnedotTx,
-  givingRecordId: string,
-) {
-  const { sendGivingThankYou } = await import("@/lib/giving-notify-server");
-  const { markThankYouSent } = await import("@/lib/giving-server");
-  const { getGivingRecordById } = await import("@/lib/giving-server");
-  const record = await getGivingRecordById(givingRecordId);
-  if (!record) return;
-  void sendGivingThankYou(record)
-    .then(async (result) => {
-      if (result.sent) await markThankYouSent(record.id);
-    })
-    .catch((error) => console.error("Anedot giving thank-you failed:", error));
 }
