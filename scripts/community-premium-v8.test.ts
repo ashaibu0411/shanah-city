@@ -136,6 +136,8 @@ const posterRoute = readFileSync(
   "utf8",
 );
 assert(!posterRoute.includes("NextResponse.redirect"), "poster route must not redirect to storage");
+const communityRoute = readFileSync(path.join(process.cwd(), "src/app/api/community/route.ts"), "utf8");
+assert(communityRoute.includes("communityPreviewWritesBlocked"), "preview cannot write community records");
 assert(posterRoute.includes("openCommunityPoster"), "poster route streams the image");
 const avatarSource = readFileSync(
   path.join(process.cwd(), "src/components/community/CommunityAvatar.tsx"),

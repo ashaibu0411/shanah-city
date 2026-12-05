@@ -16,9 +16,13 @@ export function communityPosterAccess(input: {
   return 200;
 }
 
-/** Preview deployments read production data, so they must not write poster records. */
+/** Preview deployments read production data, so they must not write community records. */
+export function communityPreviewWritesBlocked() {
+  return process.env.VERCEL_ENV === "preview";
+}
+
 export function communityPosterWritesAllowed() {
-  return process.env.VERCEL_ENV !== "preview";
+  return !communityPreviewWritesBlocked();
 }
 
 export function presentCommunityPostForViewer<T extends Pick<CommunityPost, "id" | "mediaItems">>(

@@ -1,9 +1,16 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
+import { communityPreviewWritesBlocked } from "@/lib/community-poster";
 import { saveCommunityMedia, saveCommunityPoster } from "@/lib/community-media-server";
 
 export async function POST(request: Request) {
+  if (communityPreviewWritesBlocked()) {
+    return NextResponse.json(
+      { error: "This preview cannot change community records." },
+      { status: 403 },
+    );
+  }
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   const user = await getUserFromSession(token);

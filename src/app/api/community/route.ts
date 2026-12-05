@@ -37,7 +37,7 @@ import {
 import { resolveMinistryHubCommunityTarget } from "@/lib/group-ministry-community-server";
 import { listCommunityPostsForApi } from "@/lib/community-posts-api-server";
 import { notifyCommunityPost } from "@/lib/push-server";
-import { presentCommunityPostForViewer } from "@/lib/community-poster";
+import { communityPreviewWritesBlocked, presentCommunityPostForViewer } from "@/lib/community-poster";
 import { isConfirmedCommunityQaAuthorEmail, isConfirmedCommunityQaContent } from "@/lib/community-qa-content";
 import { notifyMemberMentions } from "@/lib/mention-notify-server";
 
@@ -130,6 +130,12 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (communityPreviewWritesBlocked()) {
+    return NextResponse.json(
+      { error: "This preview cannot change community records." },
+      { status: 403 },
+    );
+  }
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   const user = await getUserFromSession(token);
