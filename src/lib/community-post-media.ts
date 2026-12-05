@@ -1,21 +1,29 @@
-import { isAllowedCommunityMediaUrl } from "@/lib/community-media-shared";
+import { isAllowedCommunityMediaUrl, isAllowedCommunityPosterUrl } from "@/lib/community-media-shared";
 import type { CommunityPost, CommunityPostMediaItem } from "@/lib/member-types";
 
 export const COMMUNITY_POST_MAX_MEDIA = 10;
 
-function isMediaItem(value: unknown): value is CommunityPostMediaItem {
-  if (!value || typeof value !== "object") return false;
-  const item = value as Record<string, unknown>;
-  return (
-    typeof item.url === "string" &&
-    (item.type === "image" || item.type === "video") &&
-    isAllowedCommunityMediaUrl(item.url)
-  );
-}
-
 export function parseCommunityPostMediaItems(raw: unknown): CommunityPostMediaItem[] {
   if (!Array.isArray(raw)) return [];
-  return raw.filter(isMediaItem).slice(0, COMMUNITY_POST_MAX_MEDIA);
+  const items: CommunityPostMediaItem[] = [];
+  for (const value of raw) {
+    if (!value || typeof value !== "object") continue;
+    const item = value as Record<string, unknown>;
+    if (typeof item.url !== "string") continue;
+    if (item.type !== "image" && item.type !== "video") continue;
+    if (!isAllowedCommunityMediaUrl(item.url)) continue;
+    const posterUrl =
+      typeof item.posterUrl === "string" && isAllowedCommunityPosterUrl(item.posterUrl)
+        ? item.posterUrl
+        : undefined;
+    items.push({
+      url: item.url,
+      type: item.type,
+      ...(posterUrl ? { posterUrl } : {}),
+    });
+    if (items.length >= COMMUNITY_POST_MAX_MEDIA) break;
+  }
+  return items;
 }
 
 export function communityPostMediaItems(post: {

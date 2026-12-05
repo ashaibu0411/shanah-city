@@ -9,11 +9,13 @@ import type {
 } from "@/lib/member-types";
 import { collectCommentSubtreeIds } from "@/lib/community-comments";
 
-const DATA_DIR = path.join(process.cwd(), "data");
+function dataDir() {
+  return process.env.COMMUNITY_JSON_DIR?.trim() || path.join(process.cwd(), "data");
+}
 
 async function readJson<T>(file: string, fallback: T): Promise<T> {
   try {
-    const raw = await fs.readFile(path.join(DATA_DIR, file), "utf-8");
+    const raw = await fs.readFile(path.join(dataDir(), file), "utf-8");
     return JSON.parse(raw) as T;
   } catch {
     return fallback;
@@ -21,8 +23,8 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
 }
 
 async function writeJson<T>(file: string, data: T) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(path.join(DATA_DIR, file), JSON.stringify(data, null, 2));
+  await fs.mkdir(dataDir(), { recursive: true });
+  await fs.writeFile(path.join(dataDir(), file), JSON.stringify(data, null, 2));
 }
 
 export async function getCommunityPosts() {

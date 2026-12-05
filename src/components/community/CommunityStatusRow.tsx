@@ -586,6 +586,7 @@ export function CommunityStatusRow({
       : "community-stories-strip",
     presentation === "portrait" ? "community-stories-strip--portrait" : "",
     presentation === "v6" ? "community-stories-strip--v6" : "",
+    statusesLoaded && statuses.length === 0 ? "community-stories-strip--quiet" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -875,6 +876,13 @@ export function CommunityStatusRow({
         {error ? <p className="community-stories-status text-xs text-rose-600">{error}</p> : null}
         {notice ? <p className="community-stories-status text-xs text-emerald-700">{notice}</p> : null}
         <div className="community-stories-row">
+          {!statusesLoaded && (presentation === "v6" || presentation === "portrait") ? (
+            <div className="community-v8-story-skeletons" aria-hidden>
+              <span />
+              <span />
+              <span />
+            </div>
+          ) : null}
           {presentation === "portrait" || presentation === "v6" ? (
             <>
               <CommunityPortraitStoryCard

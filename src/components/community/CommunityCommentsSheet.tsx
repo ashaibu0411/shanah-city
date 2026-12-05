@@ -61,6 +61,23 @@ export function CommunityCommentsSheet({
   }, [open]);
 
   useEffect(() => {
+    if (!open || typeof window === "undefined" || !window.visualViewport) return;
+    const viewport = window.visualViewport;
+    const syncInset = () => {
+      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      document.documentElement.style.setProperty("--community-keyboard-inset", `${Math.round(inset)}px`);
+    };
+    syncInset();
+    viewport.addEventListener("resize", syncInset);
+    viewport.addEventListener("scroll", syncInset);
+    return () => {
+      viewport.removeEventListener("resize", syncInset);
+      viewport.removeEventListener("scroll", syncInset);
+      document.documentElement.style.removeProperty("--community-keyboard-inset");
+    };
+  }, [open]);
+
+  useEffect(() => {
     if (open) {
       window.setTimeout(() => inputRef.current?.focus(), 120);
     }
@@ -146,7 +163,7 @@ export function CommunityCommentsSheet({
                 placeholder={
                   replyingTo
                     ? `Reply to ${replyingTo.author}… (@ to tag)`
-                    : `Add a comment for ${post.author}… (@ to tag)`
+                    : "Add a comment"
                 }
                 className="community-comments-sheet-input"
               />

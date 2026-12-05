@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { authorInitial } from "@/lib/community-ui-utils";
 
@@ -20,6 +20,14 @@ const sizeClasses = {
   story: "h-[4.5rem] w-[4.5rem] text-base",
 };
 
+const avatarCache = new Map<string, string>();
+
+type AvatarPhoto = {
+  authorId?: string;
+  url: string | null;
+  broken: boolean;
+};
+
 export function CommunityAvatar({
   name,
   authorId,
@@ -28,28 +36,64 @@ export function CommunityAvatar({
   ring = false,
   className = "",
 }: CommunityAvatarProps) {
-  const [imgFailed, setImgFailed] = useState(false);
-  const avatarSrc =
-    authorId && !imgFailed
-      ? `/api/profile/avatar?userId=${encodeURIComponent(authorId)}`
-      : null;
+  const [photo, setPhoto] = useState<AvatarPhoto>({ authorId, url: null, broken: false });
+  if (photo.authorId !== authorId) {
+    setPhoto({
+      authorId,
+      url: authorId ? avatarCache.get(authorId) ?? null : null,
+      broken: false,
+    });
+  }
+
+  useEffect(() => {
+    if (!authorId) return;
+    if (avatarCache.has(authorId)) return;
+    const controller = new AbortController();
+    let cancelled = false;
+    void fetch(`/api/profile/avatar?userId=${encodeURIComponent(authorId)}`, {
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const type = response.headers.get("content-type") ?? "";
+        if (!response.ok || !type.startsWith("image/")) throw new Error("No profile photo.");
+        return response.blob();
+      })
+      .then((blob) => {
+        if (cancelled || !blob.type.startsWith("image/") || blob.size < 32) return;
+        const objectUrl = URL.createObjectURL(blob);
+        avatarCache.set(authorId, objectUrl);
+        setPhoto({ authorId, url: objectUrl, broken: false });
+      })
+      .catch(() => {
+        if (!cancelled) setPhoto({ authorId, url: null, broken: false });
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [authorId]);
+
+  const photoUrl = photo.authorId === authorId && !photo.broken ? photo.url : null;
 
   const inner = (
     <div
-      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-sand-200 font-bold text-night-900 ${
+      className={`community-avatar flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-sand-200 font-bold text-night-900 ${
         sizeClasses[size]
       } ${className}`}
     >
-      {avatarSrc ? (
+      {photoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={avatarSrc}
-          alt={name}
+          src={photoUrl}
+          alt=""
           className="h-full w-full object-cover"
-          onError={() => setImgFailed(true)}
+          onError={() => {
+            if (authorId) avatarCache.delete(authorId);
+            setPhoto({ authorId, url: null, broken: true });
+          }}
         />
       ) : (
-        authorInitial(name)
+        <span aria-hidden>{authorInitial(name)}</span>
       )}
     </div>
   );

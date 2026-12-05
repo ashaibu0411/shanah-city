@@ -85,7 +85,10 @@ function uploadFolder(mediaType: "image" | "video" | "audio") {
 /** Vercel serverless POST body limit — fallback `/api/community/media` cannot accept larger files. */
 const COMMUNITY_MEDIA_FALLBACK_MAX_BYTES = 4 * 1024 * 1024;
 
-export async function uploadCommunityMediaClient(file: File) {
+export async function uploadCommunityMediaClient(
+  file: File,
+  options?: { onProgress?: (percent: number) => void; purpose?: "media" | "poster" },
+) {
   const mediaType = inferCommunityMediaType(file);
   if (!mediaType) {
     throw new Error("Upload a photo, video, or audio file.");
@@ -100,10 +103,11 @@ export async function uploadCommunityMediaClient(file: File) {
     throw new Error("Audio must be under 15 MB.");
   }
 
-  const folder = uploadFolder(mediaType);
+  const posterUpload = options?.purpose === "poster";
+  const folder = posterUpload ? "posters" : uploadFolder(mediaType);
   const pathname = `community/${folder}/${Date.now()}-${safeFileName(file.name)}`;
 
-  const preferredAccess = communityBlobAccessMode();
+  const preferredAccess = posterUpload ? "private" : communityBlobAccessMode();
   const contentType = uploadContentType(file, mediaType);
 
   async function tryDirectUpload(access: "public" | "private") {
@@ -112,6 +116,9 @@ export async function uploadCommunityMediaClient(file: File) {
       handleUploadUrl: uploadHandleUrl(),
       multipart: file.size > 8 * 1024 * 1024,
       contentType,
+      onUploadProgress: options?.onProgress
+        ? ({ percentage }) => options.onProgress?.(Math.round(percentage))
+        : undefined,
     });
     return {
       mediaUrl: normalizeCommunityUploadedMediaUrl(pathname, blob.url, access),
@@ -138,7 +145,7 @@ export async function uploadCommunityMediaClient(file: File) {
       throw new Error(friendlyCommunityUploadError(blobMessage, file.size, mediaType));
     }
     try {
-      return await uploadCommunityMediaFallback(file, mediaType);
+      return await uploadCommunityMediaFallback(file, mediaType, posterUpload ? "poster" : undefined);
     } catch (fallbackError) {
       const fallbackMessage =
         fallbackError instanceof Error ? fallbackError.message : "Upload failed.";
@@ -152,9 +159,11 @@ export async function uploadCommunityMediaClient(file: File) {
 async function uploadCommunityMediaFallback(
   file: File,
   mediaType: "image" | "video" | "audio",
+  purpose?: "poster",
 ) {
   const formData = new FormData();
   formData.append("file", file);
+  if (purpose === "poster") formData.append("purpose", "poster");
   const response = await fetch("/api/community/media", { method: "POST", body: formData });
   const data = await readJsonResponse<{ mediaUrl?: string; mediaType?: string; error?: string }>(
     response,

@@ -92,6 +92,42 @@ async function savePublicFile(
   return `/uploads/community/${folder}/${fileName}`;
 }
 
+export async function saveCommunityPoster(file: File) {
+  if (!isCommunityImageFile(file)) {
+    throw new Error("Poster must be an image.");
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    throw new Error("Poster must be under 2 MB.");
+  }
+  const posterName = `${Date.now()}-${safeFileName(file.name || "poster.jpg")}`;
+  const bytes = Buffer.from(await file.arrayBuffer());
+  if (useBlobStorage()) {
+    try {
+      const opts = communityBlobRequestOptions();
+      if (!opts) throw new Error("Community media storage is not configured.");
+      const pathname = `community/posters/${posterName}`;
+      const blob = await put(pathname, bytes, {
+        access: "private",
+        contentType: inferCommunityImageContentType(file.name, file.type),
+        token: opts.token,
+        addRandomSuffix: false,
+        ...(opts.storeId ? { storeId: opts.storeId } : {}),
+      });
+      return normalizeCommunityUploadedMediaUrl(pathname, blob.url, "private");
+    } catch {
+      // A failed private upload must not fall back to a public blob URL.
+    }
+  }
+  const dir = path.join(
+    process.env.COMMUNITY_JSON_DIR?.trim() || path.join(process.cwd(), "data"),
+    "community-posters",
+  );
+  await fs.mkdir(dir, { recursive: true });
+  const storedName = posterName.replace(/[^a-z0-9._-]/gi, "").slice(0, 160) || "poster.jpg";
+  await fs.writeFile(path.join(dir, storedName), bytes);
+  return `poster-file:${storedName}`;
+}
+
 export async function saveCommunityImage(file: File) {
   if (!isCommunityImageFile(file)) {
     throw new Error("Upload a JPG, PNG, WEBP, or GIF image.");

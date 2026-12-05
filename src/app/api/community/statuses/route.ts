@@ -9,6 +9,7 @@ import {
   loadCommunityStatusesForViewer,
   notifyStoryPosted,
 } from "@/lib/community-status-viewer-server";
+import { communityPreviewWritesBlocked } from "@/lib/community-poster";
 import { addCommunityStatus } from "@/lib/community-status-server";
 import { assertTrackAttachable } from "@/lib/story-music/story-music-service";
 import { defaultServiceInviteCaption } from "@/lib/community-worship-service";
@@ -43,6 +44,12 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (communityPreviewWritesBlocked()) {
+    return NextResponse.json(
+      { error: "This preview cannot change community records." },
+      { status: 403 },
+    );
+  }
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   const user = await getUserFromSession(token);

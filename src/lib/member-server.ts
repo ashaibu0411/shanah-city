@@ -1,3 +1,5 @@
+import { presentCommunityPostForViewer } from "@/lib/community-poster";
+import { isConfirmedCommunityQaContent } from "@/lib/community-qa-content";
 import type { Comment, CommunityPost, UnavailabilityRequest } from "@/lib/member-types";
 import { canManageAsAdmin } from "@/lib/admin-access-server";
 import { getMemberGroupIds } from "@/lib/admin-people-server";
@@ -10,8 +12,22 @@ const store = () => (useDatabase() ? memberDb : memberJson);
 
 export const getCommunityPosts = () => store().getCommunityPosts();
 
-export async function getCommunityPostsForViewer(viewerId?: string | null) {
-  const posts = await getCommunityPosts();
+function withoutConfirmedQaPosts(posts: CommunityPost[]) {
+  return posts.filter(
+    (post) =>
+      !isConfirmedCommunityQaContent({
+        authorId: post.authorId,
+        author: post.author,
+        content: post.content,
+        mediaUrl: post.mediaUrl,
+        mediaItems: post.mediaItems,
+      }),
+  );
+}
+
+/** Posts this viewer may see, with storage poster URLs still attached. */
+export async function listVisibleCommunityPosts(viewerId?: string | null) {
+  const posts = withoutConfirmedQaPosts(await getCommunityPosts());
   if (!viewerId) {
     return posts.filter((post) => !post.targetGroupId);
   }
@@ -26,6 +42,11 @@ export async function getCommunityPostsForViewer(viewerId?: string | null) {
     if (!post.targetGroupId) return true;
     return groupIds.includes(post.targetGroupId);
   });
+}
+
+export async function getCommunityPostsForViewer(viewerId?: string | null) {
+  const posts = await listVisibleCommunityPosts(viewerId);
+  return posts.map(presentCommunityPostForViewer);
 }
 export const saveCommunityPosts = (posts: CommunityPost[]) => store().saveCommunityPosts(posts);
 export const addCommunityPost = (post: CommunityPost) => store().addCommunityPost(post);

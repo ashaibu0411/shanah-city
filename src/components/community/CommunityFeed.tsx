@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useOnAppRefresh } from "@/hooks/useOnAppRefresh";
 import { readJsonResponse } from "@/lib/read-json-response";
 import type { CommunityPost } from "@/lib/member-types";
@@ -9,6 +9,7 @@ import {
   filterCommunityPosts,
   type CommunityFeedFilter,
 } from "@/lib/community-ui-utils";
+import { isConfirmedCommunityQaContent } from "@/lib/community-qa-content";
 import { isUrgentAlertCommunityPostId } from "@/lib/urgent-alert-utils";
 import { useMentionMembers } from "@/components/mentions/useMentionAutocomplete";
 import { CommunityComposer } from "@/components/community/CommunityComposer";
@@ -16,6 +17,7 @@ import { CommunityFeedTabs } from "@/components/community/CommunityFeedTabs";
 import { CommunityPostCard } from "@/components/community/CommunityPostCard";
 import { CommunityStatusRow } from "@/components/community/CommunityStatusRow";
 import { CommunityVideoHighlights } from "@/components/community/CommunityVideoHighlights";
+import { CommunityV8Header } from "@/components/community/CommunityV8Header";
 import { SectionTitle } from "@/components/ui";
 
 export function CommunityFeed({
@@ -40,7 +42,7 @@ export function CommunityFeed({
   hideFilterTabs?: boolean;
   hideComposer?: boolean;
   /** Mobile social feed: composer → portrait stories → highlights → posts */
-  stackedLayout?: "v5" | "v6";
+  stackedLayout?: "v5" | "v6" | "v8";
   /** When set, feed tabs are hidden and this filter is always applied. */
   lockedFilter?: CommunityFeedFilter;
   excludePostTypes?: CommunityPost["type"][];
@@ -49,7 +51,13 @@ export function CommunityFeed({
   bookmarkedIds?: Set<string>;
   onToggleBookmark?: (postId: string) => void;
 }) {
-  const [posts, setPosts] = useState(initialPosts);
+  const premium = stackedLayout === "v8";
+  const social = stackedLayout === "v6" || premium;
+  const [posts, setPosts] = useState(() =>
+    initialPosts.filter((post) => !isConfirmedCommunityQaContent(post)),
+  );
+  const [query, setQuery] = useState("");
+  const refreshInFlight = useRef(false);
   const { members: mentionMembers } = useMentionMembers();
   const [filter, setFilter] = useState<CommunityFeedFilter>(() => {
     if (lockedFilter) return lockedFilter;
@@ -63,22 +71,56 @@ export function CommunityFeed({
   const groupId = initialGroupId?.trim() || "";
 
   useEffect(() => {
-    setPosts(initialPosts);
+    setPosts(initialPosts.filter((post) => !isConfirmedCommunityQaContent(post)));
   }, [initialPosts]);
 
   useOnAppRefresh(() => {
-    const query = groupId
+    if (refreshInFlight.current) return;
+    refreshInFlight.current = true;
+    const refreshQuery = groupId
       ? `?groupId=${encodeURIComponent(groupId)}&types=prayer,praise,general,announcement`
       : "";
-    void fetch(`/api/community${query}`, { cache: "no-store" })
+    void fetch(`/api/community${refreshQuery}`, { cache: "no-store" })
       .then(async (response) => {
         const data = await readJsonResponse<{ posts?: CommunityPost[] }>(response);
         if (response.ok && data.posts) {
-          setPosts(data.posts);
+          setPosts(data.posts.filter((post) => !isConfirmedCommunityQaContent(post)));
         }
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        refreshInFlight.current = false;
+      });
   });
+
+  useEffect(() => {
+    if (!premium || lockedFilter || initialFilter) return;
+    try {
+      const saved = sessionStorage.getItem("community-feed-filter");
+      if (saved && COMMUNITY_FEED_FILTERS.some((entry) => entry.id === saved)) {
+        setFilter(saved as CommunityFeedFilter);
+      }
+      const y = Number(sessionStorage.getItem("community-feed-scroll"));
+      if (Number.isFinite(y) && y > 0) {
+        window.requestAnimationFrame(() => window.scrollTo(0, y));
+      }
+    } catch {
+      /* private mode */
+    }
+  }, [premium, lockedFilter, initialFilter]);
+
+  useEffect(() => {
+    if (!premium) return;
+    const onScroll = () => {
+      try {
+        sessionStorage.setItem("community-feed-scroll", String(window.scrollY));
+      } catch {
+        /* private mode */
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [premium]);
 
   const activeFilter = lockedFilter ?? filter;
 
@@ -95,8 +137,12 @@ export function CommunityFeed({
       const included = new Set(includePostTypes);
       list = list.filter((post) => included.has(post.type));
     }
+    const needle = query.trim().toLowerCase();
+    if (needle) {
+      list = list.filter((post) => `${post.author} ${post.content}`.toLowerCase().includes(needle));
+    }
     return list;
-  }, [posts, activeFilter, groupId, excludePostTypes, includePostTypes]);
+  }, [posts, activeFilter, groupId, excludePostTypes, includePostTypes, query]);
 
   function updatePost(updated: CommunityPost) {
     setPosts((current) =>
@@ -148,7 +194,9 @@ export function CommunityFeed({
           <p className="mt-1 text-sm text-night-600">
             {activeFilter === "all"
               ? "Be the first to share a prayer, praise, or update with the community."
-              : `No ${entryLabel(activeFilter)} posts yet.`}
+              : premium && activeFilter === "announcement"
+                ? "No testimonies yet."
+                : `No ${entryLabel(activeFilter)} posts yet.`}
           </p>
         </div>
       ) : (
@@ -160,7 +208,7 @@ export function CommunityFeed({
             onDelete={removePost}
             mentionMembers={mentionMembers}
             variant={postCardVariant}
-            feedLayout={stackedLayout === "v5" || stackedLayout === "v6" ? "social" : "default"}
+            feedLayout={stackedLayout === "v5" || social ? "social" : "default"}
             bookmarked={bookmarkedIds?.has(post.id)}
             onToggleBookmark={
               onToggleBookmark ? () => onToggleBookmark(post.id) : undefined
@@ -174,7 +222,7 @@ export function CommunityFeed({
   return (
     <div
       className={`community-feed community-feed-solid min-w-0 max-w-full${
-        stackedLayout === "v6" ? " community-feed-v6" : stackedLayout === "v5" ? " community-feed-v5" : ""
+        social ? " community-feed-v6" : stackedLayout === "v5" ? " community-feed-v5" : ""
       }`}
     >
       {groupFilterLabel && groupId && !hideFilterTabs ? (
@@ -183,6 +231,7 @@ export function CommunityFeed({
           of this group can see these posts.
         </p>
       ) : null}
+      {premium ? <CommunityV8Header query={query} onQueryChange={setQuery} /> : null}
       <div className="community-feed-header">
         {!hideComposer ? (
           <CommunityComposer
@@ -190,13 +239,13 @@ export function CommunityFeed({
             mentionMembers={mentionMembers}
             defaultTargetGroupId={groupId}
             defaultTargetGroupName={groupFilterLabel}
-            barVariant={stackedLayout === "v6" ? "v6" : "default"}
+            barVariant={social ? "v6" : "default"}
           />
         ) : null}
 
       </div>
 
-      {stackedLayout === "v6" ? (
+      {social ? (
         <CommunityStatusRow variant="feed" presentation="v6" />
       ) : stackedLayout === "v5" ? (
         <>
@@ -208,13 +257,26 @@ export function CommunityFeed({
       {!hideFilterTabs ? (
         <CommunityFeedTabs
           activeFilter={activeFilter}
-          onChange={setFilter}
           sticky
-          variant={stackedLayout === "v6" ? "v6" : "default"}
+          variant={premium ? "v8" : stackedLayout === "v6" ? "v6" : "default"}
+          onChange={(next) => {
+            setFilter(next);
+            if (premium) {
+              try {
+                sessionStorage.setItem("community-feed-filter", next);
+              } catch {
+                /* private mode */
+              }
+            }
+          }}
         />
       ) : null}
 
-      {stackedLayout === "v6" ? <CommunityVideoHighlights posts={posts} layout="v6" /> : null}
+      {premium ? (
+        <CommunityVideoHighlights posts={posts} layout="v8" />
+      ) : stackedLayout === "v6" ? (
+        <CommunityVideoHighlights posts={posts} layout="v6" />
+      ) : null}
 
       <div className="community-feed-posts">
         {postCards}

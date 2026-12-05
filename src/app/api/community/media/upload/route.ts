@@ -10,6 +10,7 @@ import {
   COMMUNITY_VIDEO_CONTENT_TYPES,
   COMMUNITY_VIDEO_MAX_BYTES,
 } from "@/lib/community-media-shared";
+import { communityPreviewWritesBlocked } from "@/lib/community-poster";
 import {
   communityBlobAccessMode,
   isPrivateStorePublicAccessError,
@@ -39,15 +40,16 @@ async function handleCommunityBlobUpload(request: Request, body: HandleUploadBod
         throw new Error("Sign in to upload media.");
       }
 
+      const isPosterPath = pathname.startsWith("community/posters/");
       const isImagePath = pathname.startsWith("community/images/");
       const isVideoPath = pathname.startsWith("community/videos/");
       const isAudioPath = pathname.startsWith("community/audio/");
-      if (!isImagePath && !isVideoPath && !isAudioPath) {
+      if (!isPosterPath && !isImagePath && !isVideoPath && !isAudioPath) {
         throw new Error("Invalid upload path.");
       }
 
       return {
-        access,
+        access: isPosterPath ? "private" : access,
         allowedContentTypes: isVideoPath
           ? [...COMMUNITY_VIDEO_CONTENT_TYPES]
           : isAudioPath
@@ -73,6 +75,12 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (communityPreviewWritesBlocked()) {
+    return NextResponse.json(
+      { error: "This preview cannot change community records." },
+      { status: 403 },
+    );
+  }
   if (!isBlobConfigured()) {
     return NextResponse.json(
       {

@@ -15,6 +15,8 @@ export type Comment = {
 export type CommunityPostMediaItem = {
   url: string;
   type: "image" | "video";
+  /** Stored frame for a video. Private media stays on an authorized URL. */
+  posterUrl?: string;
 };
 
 export type CommunityPost = {

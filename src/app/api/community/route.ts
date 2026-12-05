@@ -30,12 +30,15 @@ import {
   getCommentOnPost,
   getCommunityPostById,
   getCommunityPostsForViewer,
+  listVisibleCommunityPosts,
   updateCommentOnPost,
   updateCommunityPost,
 } from "@/lib/member-server";
 import { resolveMinistryHubCommunityTarget } from "@/lib/group-ministry-community-server";
 import { listCommunityPostsForApi } from "@/lib/community-posts-api-server";
 import { notifyCommunityPost } from "@/lib/push-server";
+import { communityPreviewWritesBlocked, presentCommunityPostForViewer } from "@/lib/community-poster";
+import { isConfirmedCommunityQaAuthorEmail, isConfirmedCommunityQaContent } from "@/lib/community-qa-content";
 import { notifyMemberMentions } from "@/lib/mention-notify-server";
 
 function parseMemberPostType(value: unknown): CommunityPost["type"] | null {
@@ -104,7 +107,14 @@ async function finalizeCommunityPostForViewer(
   const isAdmin = user ? await canManageAsAdmin(user) : false;
   const [enriched] = await enrichCommunityPostsForViewer([post], user?.id);
   const withPostAccess = attachCanManageToPosts([enriched], user, isAdmin)[0];
-  return attachCanManageToPostComments([withPostAccess], user, isAdmin)[0];
+  return presentCommunityPostForViewer(
+    attachCanManageToPostComments([withPostAccess], user, isAdmin)[0],
+  );
+}
+
+async function viewerCanSeePost(postId: string, userId?: string | null) {
+  const posts = await listVisibleCommunityPosts(userId);
+  return posts.some((post) => post.id === postId);
 }
 
 export async function GET(request: Request) {
@@ -120,6 +130,12 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (communityPreviewWritesBlocked()) {
+    return NextResponse.json(
+      { error: "This preview cannot change community records." },
+      { status: 403 },
+    );
+  }
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   const user = await getUserFromSession(token);
@@ -127,6 +143,10 @@ export async function POST(request: Request) {
   const authorName = user ? getPublicDisplayName(user) : body.author ?? "Member";
 
   if (body.action === "comment" || body.action === "reply") {
+    const targetPost = await getCommunityPostById(String(body.postId ?? ""));
+    if (!targetPost || isConfirmedCommunityQaContent(targetPost) || !(await viewerCanSeePost(targetPost.id, user?.id))) {
+      return NextResponse.json({ error: "Post not found." }, { status: 404 });
+    }
     const parentCommentId =
       body.action === "reply" ? String(body.parentCommentId ?? body.commentId ?? "").trim() : "";
     if (body.action === "reply" && !parentCommentId) {
@@ -246,6 +266,10 @@ export async function POST(request: Request) {
 
   if (body.action === "react") {
     const postId = String(body.postId ?? "").trim();
+    const targetPost = postId ? await getCommunityPostById(postId) : null;
+    if (!targetPost || isConfirmedCommunityQaContent(targetPost) || !(await viewerCanSeePost(targetPost.id, user?.id))) {
+      return NextResponse.json({ error: "Post not found." }, { status: 404 });
+    }
     const kind = String(body.kind ?? "").trim();
 
     if (!user) {
@@ -320,7 +344,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Post not found." }, { status: 404 });
     }
 
-    return NextResponse.json({ post: { ...updated, canManage: true } });
+    return NextResponse.json({
+      post: presentCommunityPostForViewer({ ...updated, canManage: true }),
+    });
   }
 
   const content = String(body.content ?? "").trim();
@@ -342,6 +368,13 @@ export async function POST(request: Request) {
 
   if (!user) {
     return NextResponse.json({ error: "Sign in to post." }, { status: 401 });
+  }
+
+  if (process.env.VERCEL_ENV === "production" && isConfirmedCommunityQaAuthorEmail(user.email)) {
+    return NextResponse.json(
+      { error: "This account cannot post on the live community." },
+      { status: 403 },
+    );
   }
 
   const rawType = body.type;
@@ -425,5 +458,5 @@ export async function POST(request: Request) {
     });
   }
 
-  return NextResponse.json({ post }, { status: 201 });
+  return NextResponse.json({ post: presentCommunityPostForViewer(post) }, { status: 201 });
 }

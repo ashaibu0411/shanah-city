@@ -204,3 +204,18 @@ export function isAllowedCommunityMediaUrl(url: string) {
     return false;
   }
 }
+
+/** Poster storage may be a private poster object. Playback URLs stay on the media allowlist. */
+export function isAllowedCommunityPosterUrl(url: string) {
+  const trimmed = url.trim();
+  if (isAllowedCommunityMediaUrl(trimmed)) return true;
+  if (/^poster-file:[A-Za-z0-9][A-Za-z0-9._-]{0,180}$/.test(trimmed)) return true;
+  if (!trimmed.includes("/api/community/media/stream")) return false;
+  try {
+    const parsed = new URL(trimmed, "https://local.invalid");
+    const pathname = decodeURIComponent(parsed.searchParams.get("pathname") ?? "").replace(/^\/+/, "");
+    return pathname.startsWith("community/posters/") && !pathname.includes("..");
+  } catch {
+    return false;
+  }
+}

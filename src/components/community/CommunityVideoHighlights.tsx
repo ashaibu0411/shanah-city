@@ -3,10 +3,12 @@
 import { useMemo } from "react";
 import type { CommunityPost } from "@/lib/member-types";
 import { communityPostMediaItems } from "@/lib/community-post-media";
+import { CommunityVideoPoster } from "@/components/community/CommunityVideoPoster";
 type HighlightClip = {
   postId: string;
   author: string;
   url: string;
+  posterUrl?: string;
   caption: string;
 };
 
@@ -30,8 +32,9 @@ export function CommunityVideoHighlights({
   layout = "default",
 }: {
   posts: CommunityPost[];
-  layout?: "default" | "v6";
+  layout?: "default" | "v6" | "v8";
 }) {
+  const compact = layout === "v6" || layout === "v8";
   const clips = useMemo(() => {
     const list: HighlightClip[] = [];
     for (const post of posts) {
@@ -41,6 +44,7 @@ export function CommunityVideoHighlights({
           postId: post.id,
           author: post.author,
           url: item.url,
+          posterUrl: item.posterUrl,
           caption: post.content.trim().slice(0, 64) || "Community highlight",
         });
         if (list.length >= 12) return list;
@@ -50,23 +54,23 @@ export function CommunityVideoHighlights({
   }, [posts]);
 
   if (clips.length === 0) return null;
-  if (layout === "v6" && clips.length < 2) return null;
+  if (compact && clips.length < 2) return null;
 
   return (
     <section
-      className={layout === "v6" ? "community-v6-reels" : "community-v5-highlights"}
-      aria-labelledby={layout === "v6" ? "community-v6-reels-title" : "community-v5-highlights-title"}
+      className={compact ? "community-v6-reels" : "community-v5-highlights"}
+      aria-labelledby={compact ? "community-v6-reels-title" : "community-v5-highlights-title"}
     >
-      <div className={layout === "v6" ? "community-v6-reels__head" : "community-v5-highlights__head"}>
+      <div className={compact ? "community-v6-reels__head" : "community-v5-highlights__head"}>
         <h2
-          id={layout === "v6" ? "community-v6-reels-title" : "community-v5-highlights-title"}
-          className={layout === "v6" ? "community-v6-reels__title" : "community-v5-highlights__title"}
+          id={compact ? "community-v6-reels-title" : "community-v5-highlights-title"}
+          className={compact ? "community-v6-reels__title" : "community-v5-highlights__title"}
         >
-          {layout === "v6" ? "Reels" : "Community highlights"}
+          {layout === "v8" ? "Highlights" : layout === "v6" ? "Reels" : "Community highlights"}
         </h2>
       </div>
       <div
-        className={layout === "v6" ? "community-v6-reels__track" : "community-v5-highlights__track"}
+        className={compact ? "community-v6-reels__track" : "community-v5-highlights__track"}
         role="list"
       >
         {clips.map((clip) => (
@@ -74,15 +78,22 @@ export function CommunityVideoHighlights({
             key={`${clip.postId}-${clip.url}`}
             href={`#post-${clip.postId}`}
             className={
-              layout === "v6" ? "community-v6-reel-card community-v5-highlight-card" : "community-v5-highlight-card"
+              compact ? "community-v6-reel-card community-v5-highlight-card" : "community-v5-highlight-card"
             }
             role="listitem"
           >
-            <HighlightVideoThumb url={clip.url} />
+            {layout === "v8" ? (
+              <CommunityVideoPoster
+                posterUrl={clip.posterUrl ? resolveMediaUrl(clip.posterUrl) : undefined}
+                label={clip.caption}
+              />
+            ) : (
+              <HighlightVideoThumb url={clip.url} />
+            )}
             <span className="community-v5-highlight-card__play" aria-hidden>
               ▶
             </span>
-            {layout === "v6" ? null : (
+            {compact ? null : (
               <div className="community-v5-highlight-card__meta">
                 <p className="community-v5-highlight-card__caption">{clip.caption}</p>
                 <p className="community-v5-highlight-card__author">{clip.author}</p>
