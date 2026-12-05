@@ -18,6 +18,7 @@ type AuthPermissions = {
   canWriteDevotions: boolean;
   canManageAdmin: boolean;
   canAccessFinance: boolean;
+  canAccessFinanceTeam: boolean;
   canAccessWorshipPlanner: boolean;
   canManageWorshipPlan: boolean;
   canAccessFrontLiners: boolean;
@@ -54,6 +55,7 @@ const defaultPermissions: AuthPermissions = {
   canWriteDevotions: false,
   canManageAdmin: false,
   canAccessFinance: false,
+  canAccessFinanceTeam: false,
   canAccessWorshipPlanner: false,
   canManageWorshipPlan: false,
   canAccessFrontLiners: false,

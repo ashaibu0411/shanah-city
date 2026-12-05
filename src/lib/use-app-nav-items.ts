@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
   adminNavItem,
+  financeTeamNavItem,
   askShepherdNavItem,
   couplesNavItem,
   marriageCounselingNavItem,
@@ -30,6 +31,7 @@ type NavPermissions = {
   canManageAdmin: boolean;
   canReviewMinistryReports: boolean;
   canAccessFinance: boolean;
+  canAccessFinanceTeam: boolean;
   canAccessCouplesHub: boolean;
   canAccessMarriageCounselorAssignments: boolean;
   canAccessTemperamentShepherdingHub: boolean;
@@ -163,6 +165,12 @@ export function buildAppNavItems(
     }
   }
 
+  if (user && permissions.canAccessFinanceTeam) {
+    const profileIndex = items.findIndex((item) => item.href === "/profile");
+    if (profileIndex === -1) items = [...items, financeTeamNavItem];
+    else items = [...items.slice(0, profileIndex), financeTeamNavItem, ...items.slice(profileIndex)];
+  }
+
   if (
     canAccessAdminPortal({
       canManageAdmin: permissions.canManageAdmin,
@@ -195,6 +203,7 @@ export function useAppNavItems(): AppNavItem[] {
       permissions.canManageAdmin,
       permissions.canReviewMinistryReports,
       permissions.canAccessFinance,
+      permissions.canAccessFinanceTeam,
       permissions.canAccessCouplesHub,
       permissions.canAccessMarriageCounselorAssignments,
       permissions.canAccessTemperamentShepherdingHub,

@@ -7,6 +7,7 @@ export type GivingFund =
   | "building"
   | "special"
   | "covenant_seed"
+  | "thanksgiving"
   | "pastor_appreciation"
   | "other";
 
@@ -58,12 +59,13 @@ export type GivingReportSummary = {
 };
 
 export const GIVING_FUND_OPTIONS: { value: GivingFund; label: string }[] = [
-  { value: "tithe", label: "Tithe" },
+  { value: "tithe", label: "Tithes" },
   { value: "offering", label: "Offering" },
-  { value: "missions", label: "Missions" },
-  { value: "building", label: "Building" },
-  { value: "special", label: "Special project" },
+  { value: "missions", label: "Missions & Outreach" },
+  { value: "building", label: "Building Fund" },
+  { value: "special", label: "Special Seed" },
   { value: "covenant_seed", label: "Covenant Seed" },
+  { value: "thanksgiving", label: "Thanksgiving Offering" },
   { value: "pastor_appreciation", label: "Pastor Appreciation" },
   { value: "other", label: "Other" },
 ];

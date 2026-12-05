@@ -677,6 +677,8 @@ model GivingRecord {
   donorName      String
   donorEmail     String?
   amount         Float
+  /// Exact cents when the gift was recorded by the finance ledger. Historical rows stay on amount until backfilled.
+  amountCents    Int?
   currency       String   @default("USD")
   fund           String
   method         String
@@ -890,6 +892,15 @@ model FinanceWeeklySheet {
   submittedAt     DateTime?
   submittedBy     String?
   submittedByName String?
+  countedByUserId String?
+  countedByName   String?
+  verifiedByUserId String?
+  verifiedByName  String?
+  approvedAt      DateTime?
+  approvedBy      String?
+  approvedByName  String?
+  discrepancyNotes String?
+  reopenedAt      DateTime?
   createdBy       String
   createdByName   String
   createdAt       DateTime
@@ -3068,4 +3079,170 @@ model UserDuplicateDismissal {
   dismissedAt DateTime @default(now())
 
   @@id([userIdA, userIdB])
+}
+
+/// Leadership-managed funds. System funds also exist in code so historical keys resolve before any row is added.
+model FinanceFund {
+  key         String   @id
+  label       String
+  restricted  Boolean  @default(false)
+  active      Boolean  @default(true)
+  system      Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model FinanceSetting {
+  key       String   @id
+  value     String
+  updatedBy String
+  updatedAt DateTime @updatedAt
+}
+
+/// One payment. Allocations hold the fund split. GivingRecord rows are member history, not a second income total.
+model FinanceContribution {
+  id                        String   @id
+  idempotencyKey            String   @unique
+  donorKind                 String
+  userId                    String?
+  donorName                 String
+  donorEmail                String?
+  donorPhone                String?
+  amountCents               Int
+  currency                  String   @default("USD")
+  method                    String
+  reference                 String?
+  givenOn                   String
+  status                    String   @default("pending")
+  source                    String   @default("manual")
+  offPlatformIntentId       String?  @unique
+  sheetId                   String?
+  serviceCountId            String?
+  acknowledgmentPreference  String   @default("auto")
+  notes                     String?
+  recordedBy                String
+  recordedByName            String
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+  allocations               FinanceContributionAllocation[]
+  adjustments               FinanceAdjustment[]
+  acknowledgments           FinanceAcknowledgment[]
+
+  @@index([givenOn])
+  @@index([userId])
+  @@index([status])
+  @@index([method, reference])
+  @@index([serviceCountId])
+}
+
+model FinanceContributionAllocation {
+  id               String   @id
+  contributionId   String
+  fundKey          String
+  amountCents      Int
+  givingRecordId   String?  @unique
+  contribution     FinanceContribution @relation(fields: [contributionId], references: [id], onDelete: Restrict)
+
+  @@index([contributionId])
+  @@index([fundKey])
+}
+
+model FinanceAdjustment {
+  id             String   @id
+  contributionId String
+  deltaCents     Int
+  reason         String
+  actorId        String
+  actorName      String
+  createdAt      DateTime @default(now())
+  contribution   FinanceContribution @relation(fields: [contributionId], references: [id], onDelete: Restrict)
+
+  @@index([contributionId, createdAt])
+}
+
+model FinanceServiceCount {
+  id                String    @id
+  sheetId           String
+  serviceDate       String
+  serviceKey        String
+  lines             Json
+  denominations     Json?
+  countedByUserId   String?
+  countedByName     String?
+  verifiedByUserId  String?
+  verifiedByName    String?
+  notes             String?
+  discrepancyNotes  String?
+  status            String    @default("draft")
+  submittedAt       DateTime?
+  approvedAt        DateTime?
+  approvedBy        String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([sheetId, serviceDate, serviceKey])
+  @@index([serviceDate])
+  @@index([status])
+}
+
+model FinanceAcknowledgment {
+  id              String    @id
+  contributionId  String
+  channel         String
+  status          String
+  idempotencyKey  String    @unique
+  recipient       String?
+  pushStatus      String?
+  error           String?
+  sentAt          DateTime?
+  createdAt       DateTime  @default(now())
+  contribution    FinanceContribution @relation(fields: [contributionId], references: [id], onDelete: Restrict)
+
+  @@index([contributionId])
+  @@index([status])
+}
+
+model FinanceAuditEvent {
+  id         String   @id
+  actorId    String
+  actorName  String
+  action     String
+  entityType String
+  entityId   String
+  summary    String
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model FinanceExportLog {
+  id         String   @id
+  actorId    String
+  reportKind String
+  format     String
+  rangeStart String?
+  rangeEnd   String?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+}
+
+model FinanceStatementIssue {
+  id          String   @id
+  donorKey    String
+  donorName   String
+  rangeStart  String
+  rangeEnd    String
+  totalCents  Int
+  status      String   @default("draft")
+  issuedBy    String?
+  issuedAt    DateTime?
+  createdBy   String
+  createdAt   DateTime @default(now())
+
+  @@index([donorKey, rangeStart])
 }

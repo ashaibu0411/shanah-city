@@ -218,6 +218,12 @@ export const adminNavItem = {
   icon: "⚙",
 } as const;
 
+export const financeTeamNavItem = {
+  label: "Finance",
+  href: "/finance",
+  icon: "◈",
+} as const;
+
 export const askShepherdNavItem = {
   label: "Ask Shepherd",
   href: "/leadership/ask-shepherd",

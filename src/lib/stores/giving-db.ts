@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { GivingFund, GivingMethod, GivingRecord } from "@/lib/giving-types";
 import { normalizeGivingEmail } from "@/lib/giving-types";
+import { centsFromLegacyFloat } from "@/lib/finance-team/money";
 
 function mapRecord(record: {
   id: string;
@@ -127,6 +128,7 @@ export async function createGivingRecord(input: {
         donorName: input.donorName,
         donorEmail: normalizeGivingEmail(input.donorEmail) ?? null,
         amount: input.amount,
+        amountCents: centsFromLegacyFloat(input.amount),
         currency: input.currency ?? "USD",
         fund: input.fund,
         method: input.method,

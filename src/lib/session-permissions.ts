@@ -1,6 +1,7 @@
 import { getAdminPermissions } from "@/lib/admin-access-server";
 import { getDevotionWritePermissions } from "@/lib/devotion-access-server";
 import { getFinancePermissions } from "@/lib/finance-access-server";
+import { userCanOpenFinanceWorkspace } from "@/lib/finance-team/access-server";
 import { getFollowUpPermissions } from "@/lib/follow-up-access-server";
 import {
   canManageGuestSubmissions,
@@ -23,6 +24,7 @@ const defaultPermissions = {
   canWriteDevotions: false,
   canManageAdmin: false,
   canAccessFinance: false,
+  canAccessFinanceTeam: false,
   canAccessWorshipPlanner: false,
   canManageWorshipPlan: false,
   canAccessFrontLiners: false,
@@ -53,6 +55,7 @@ export async function getSessionPermissions(user: PublicMember | null) {
     devotion,
     admin,
     finance,
+    financeTeam,
     worship,
     frontliners,
     followUp,
@@ -69,6 +72,7 @@ export async function getSessionPermissions(user: PublicMember | null) {
     getDevotionWritePermissions(user),
     getAdminPermissions(user),
     getFinancePermissions(user),
+    userCanOpenFinanceWorkspace(user),
     getWorshipPermissions(user),
     getFrontLinersPermissions(user),
     getFollowUpPermissions(user),
@@ -87,6 +91,7 @@ export async function getSessionPermissions(user: PublicMember | null) {
     ...devotion,
     ...admin,
     ...finance,
+    canAccessFinanceTeam: financeTeam,
     ...worship,
     ...frontliners,
     ...followUp,
