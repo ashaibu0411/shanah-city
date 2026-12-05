@@ -278,7 +278,9 @@ html.dark .fin-primary { background: #f4f6fb; color: #12182c; }
   color: #8a5a12;
   font-size: 14px;
 }
+.fin-status.ok { background: #e7f6ee; color: #146c43; }
 html.dark .fin-status { background: #3a2d16; color: #f3d7a1; }
+html.dark .fin-status.ok { background: #143326; color: #b7ebc9; }
 
 .fin-sticky {
   display: flex;

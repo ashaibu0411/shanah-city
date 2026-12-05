@@ -44,8 +44,18 @@ ALTER TABLE "GivingRecord" DROP COLUMN IF EXISTS "amountCents";
 
 Historical giving rows and weekly sheets remain after this rollback. Confirm the exact column names in the migration file before running it.
 
+## Isolated branch check
+
+On December 5, 2026 the additive migration was applied only to Neon branch `br-round-unit-au8k3b7r` (`finance-review-241-isolated`), a copy of the parent data. It is not the default branch and it is not production.
+
+- Production branch does not contain migration `20261205160000_finance_team_workspace_v1`.
+- The isolated branch applied that migration and no older pending migrations.
+- Submitted week ending 2026-08-16: weekly sheet $650.00, finance report gross $650.00, refunds $0.00.
+- Synthetic week ending 2099-06-07: sheet offering cash $1,000 and tithe check $100, approved Sunday count offering cash $800, named cash gift $500 linked to that count, and a $100 Stripe gift later reduced to $50. Report gross $1,200.00, named $500.00, refund $50.00. The $500 stayed inside the $800 count. The uncovered $200 cash and $100 check remained. The statement stayed a $500.00 draft.
+- A read-only viewer was rejected when recording. A count draft reloaded at $25.00. The typed member name was replaced with the member record.
+- Synthetic rows were removed after the run. The branch itself remains for inspection and can be deleted by the owner. Do not promote it to production.
+
 ## Not done
 
 - Production migration: not applied.
 - Production deploy: not requested and not performed.
-- Live staging database apply: not run in this pass. Compatibility is covered by the pure report tests and this checklist.

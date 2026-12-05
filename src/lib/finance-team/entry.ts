@@ -75,6 +75,16 @@ export function classifySubmission(
   return duplicate ? { kind: "duplicate_reference" } : { kind: "new" };
 }
 
+export function memberReceiptIdentity(member: { name: string; displayName?: string | null; email?: string | null; phone?: string | null }) {
+  const donorName = (member.displayName || member.name || "").trim();
+  if (!donorName) return { error: "That member has no name on file." as const };
+  return {
+    donorName,
+    donorEmail: member.email?.trim().toLowerCase() || null,
+    donorPhone: member.phone?.trim() || null,
+  };
+}
+
 export function reportedIntentError(input: {
   intent: { userId: string; amount: number; methodKey: string; fund: string; status: string; matchedRecordId?: string | null };
   draft: ContributionDraft;

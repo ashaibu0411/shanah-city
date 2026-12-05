@@ -24,28 +24,52 @@ export type LegacySheet = {
   lines: { fund?: string; method?: string; amount?: number }[];
 };
 
-/** Submitted weekly sheets remain the income for weeks that have no approved service count. */
-export function legacySheetsAsBatches(sheets: LegacySheet[], serviceCounts: { serviceDate: string; status: string }[]): ReportBatch[] {
-  const covered = new Set(
-    serviceCounts
-      .filter((count) => count.status === "approved")
-      .map((count) => denverWeek(count.serviceDate).endSunday),
-  );
+export type ServiceCoverage = {
+  serviceDate: string;
+  status: string;
+  lines?: { fundKey: string; method: string; amountCents: number }[];
+};
+
+function cellKey(fundKey: string, method: string) {
+  return `${canonicalFundKey(fundKey) ?? fundKey}:${method}`;
+}
+
+/**
+ * A submitted weekly sheet and approved service counts share a week by fund and method.
+ * The count replaces the overlapping part of the sheet. Any remainder stays, so a Sunday
+ * count does not erase the rest of that week's sheet. The two sources are not added together.
+ */
+export function legacySheetsAsBatches(sheets: LegacySheet[], serviceCounts: ServiceCoverage[]): ReportBatch[] {
   return sheets
-    .filter((sheet) => sheet.status === "submitted" && !covered.has(sheet.weekEnding))
-    .map((sheet) => ({
-      id: `sheet:${sheet.id}`,
-      serviceDate: sheet.weekEnding,
-      serviceKey: "legacy_week",
-      status: "approved" as const,
-      lines: (sheet.lines ?? [])
+    .filter((sheet) => sheet.status === "submitted")
+    .flatMap((sheet) => {
+      const covered = new Map<string, number>();
+      for (const count of serviceCounts) {
+        if (count.status !== "approved") continue;
+        if (denverWeek(count.serviceDate).endSunday !== sheet.weekEnding) continue;
+        for (const line of count.lines ?? []) {
+          const key = cellKey(line.fundKey, line.method);
+          covered.set(key, (covered.get(key) ?? 0) + line.amountCents);
+        }
+      }
+      const lines = (sheet.lines ?? [])
         .filter((line) => line.fund && line.method && typeof line.amount === "number" && line.amount > 0)
-        .map((line) => ({
-          fundKey: canonicalFundKey(line.fund!) ?? line.fund!,
-          method: line.method!,
-          amountCents: centsFromLegacyFloat(line.amount!),
-        })),
-    }));
+        .map((line) => {
+          const fundKey = canonicalFundKey(line.fund!) ?? line.fund!;
+          const amountCents = centsFromLegacyFloat(line.amount!);
+          const overlap = covered.get(cellKey(fundKey, line.method!)) ?? 0;
+          return { fundKey, method: line.method!, amountCents: Math.max(0, amountCents - overlap) };
+        })
+        .filter((line) => line.amountCents > 0);
+      if (!lines.length) return [];
+      return [{
+        id: `sheet:${sheet.id}`,
+        serviceDate: sheet.weekEnding,
+        serviceKey: "legacy_week",
+        status: "approved" as const,
+        lines,
+      }];
+    });
 }
 
 export type HistoricalRecord = {
@@ -83,16 +107,25 @@ export function historicalManualGifts(records: HistoricalRecord[], linkedGivingR
     .filter((gift) => gift.status === "verified");
 }
 
-/** Named history inside a legacy count week is classified, not added on top of the sheet. */
+function batchHolds(batch: ReportBatch, gift: ReportGift) {
+  return batch.lines.some((line) => line.fundKey === gift.fundKey && line.method === gift.method);
+}
+
+/** Named history is classified inside the count or the uncovered sheet remainder, not added again. */
 export function attachGiftsToLegacyBatches(gifts: ReportGift[], batches: ReportBatch[]): ReportGift[] {
-  const legacy = batches.filter((batch) => batch.id.startsWith("sheet:"));
+  const approved = batches.filter((batch) => batch.status === "approved");
   return gifts.map((gift) => {
     if (gift.serviceCountId || !COUNTED_METHODS.has(gift.method)) return gift;
-    const batch = legacy.find((item) => {
-      const week = denverWeek(item.serviceDate);
-      return gift.givenOn >= week.startMonday && gift.givenOn <= week.endSunday;
-    });
-    return batch ? { ...gift, serviceCountId: batch.id } : gift;
+    const weekEnd = denverWeek(gift.givenOn).endSunday;
+    const inWeek = approved.filter((batch) => denverWeek(batch.serviceDate).endSunday === weekEnd);
+    const sameDay = inWeek.find((batch) => !batch.id.startsWith("sheet:") && batch.serviceDate === gift.givenOn && batchHolds(batch, gift));
+    if (sameDay) return { ...gift, serviceCountId: sameDay.id };
+    const legacy = inWeek.find((batch) => batch.id.startsWith("sheet:") && batchHolds(batch, gift));
+    const counted = inWeek.find((batch) => !batch.id.startsWith("sheet:") && batchHolds(batch, gift));
+    if (legacy && gift.givenOn !== counted?.serviceDate) return { ...gift, serviceCountId: legacy.id };
+    if (counted) return { ...gift, serviceCountId: counted.id };
+    if (legacy) return { ...gift, serviceCountId: legacy.id };
+    return gift;
   });
 }
 

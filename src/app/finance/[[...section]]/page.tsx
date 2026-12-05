@@ -5,11 +5,11 @@ export default async function FinanceTeamPage({
   searchParams,
 }: {
   params: Promise<{ section?: string[] }>;
-  searchParams: Promise<{ sample?: string; step?: string }>;
+  searchParams: Promise<{ sample?: string; step?: string; intent?: string }>;
 }) {
   const { section } = await params;
   const query = await searchParams;
   const sample = process.env.VERCEL_ENV !== "production" && query.sample === "1";
   const step = Number(query.step ?? 0);
-  return <FinanceWorkspace section={section?.[0] ?? ""} sample={sample} initialStep={Number.isFinite(step) ? step : 0} />;
+  return <FinanceWorkspace section={section?.[0] ?? ""} sample={sample} initialStep={Number.isFinite(step) ? step : 0} initialIntent={query.intent ?? ""} />;
 }

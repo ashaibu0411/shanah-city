@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SYSTEM_FUNDS, fundLabel } from "@/lib/finance-team/funds";
 import { CASH_DENOMINATIONS, cashDenominationCheck, denominationTotal } from "@/lib/finance-team/reconciliation";
@@ -36,9 +36,11 @@ function hrefFor(section: string, sample: boolean) {
   return sample ? `${path}?sample=1` : path;
 }
 
-export function FinanceWorkspace({ section = "", sample = false, initialStep = 0 }: { section?: string; sample?: boolean; initialStep?: number }) {
+export function FinanceWorkspace({ section = "", sample = false, initialStep = 0, initialIntent = "" }: { section?: string; sample?: boolean; initialStep?: number; initialIntent?: string }) {
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(sample ? "Sample records only. Nothing here is a real gift." : null);
+  const [noticeTone, setNoticeTone] = useState<"ok" | "error">(sample ? "ok" : "error");
+  const [ready, setReady] = useState(sample);
   const [data, setData] = useState<Record<string, unknown>>(sample ? sampleData(section) : {});
   const [more, setMore] = useState(false);
   const [step, setStep] = useState(initialStep);
@@ -67,6 +69,8 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   const [fundIndex, setFundIndex] = useState(0);
   const [cells, setCells] = useState<Record<string, string>>(sample ? { "offering:cash": "800.00" } : {});
   const [entryKey, setEntryKey] = useState(() => (sample ? "sample-key" : `entry-${Date.now()}`));
+  const [serviceCountId, setServiceCountId] = useState(sample ? "count-1" : "");
+  const [intentId, setIntentId] = useState(initialIntent || (sample ? "" : ""));
   const [serviceDate, setServiceDate] = useState("2026-12-06");
   const [serviceKey, setServiceKey] = useState("sunday_celebration");
   const [varianceNote, setVarianceNote] = useState("");
@@ -75,16 +79,23 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
     if (sample) return;
     const path = section === "reports" || section === "statements" || section === "reconcile" || section === ""
       ? (section === "" || section === "reconcile" ? "dashboard" : "report")
-      : section === "count" ? "sheets"
+      : section === "count" || section === "record" ? "sheets"
       : section === "settings" ? "funds"
       : section;
-    void fetch(`/api/finance/team?view=${path}`, { cache: "no-store" })
-      .then(async (response) => {
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error || "Unable to load finance.");
-        setData(body);
+    const requests = [fetch(`/api/finance/team?view=${path}`, { cache: "no-store" })];
+    if (section === "record") requests.push(fetch("/api/finance/team?view=pending", { cache: "no-store" }));
+    void Promise.all(requests)
+      .then(async (responses) => {
+        const bodies = await Promise.all(responses.map((response) => response.json()));
+        if (responses.some((response) => !response.ok)) throw new Error(bodies.find((body) => body.error)?.error || "Unable to load finance.");
+        setData(section === "record" ? { ...bodies[0], ...bodies[1] } : bodies[0]);
+        setReady(true);
       })
-      .catch((error: Error) => setMessage(error.message));
+      .catch((error: Error) => {
+        setNoticeTone("error");
+        setMessage(error.message);
+        setReady(true);
+      });
   }, [sample, section]);
 
   useEffect(() => {
@@ -104,31 +115,81 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   const countTotal = sumCents(lines.map((line) => line.amountCents));
   const cashCheck = cashDenominationCheck({ lines, denominations: denoms, varianceApproved: Boolean(varianceNote.trim()) });
   const fund = SYSTEM_FUNDS[fundIndex] ?? SYSTEM_FUNDS[0];
+  const counts = (data.counts as CountChoice[]) ?? [];
+  const intents = (data.intents as IntentChoice[]) ?? [];
+  const hydratedCount = useRef("");
+
+  useEffect(() => {
+    if (sample || section !== "count" || !ready) return;
+    const key = `${serviceDate}:${serviceKey}`;
+    if (hydratedCount.current === key) return;
+    hydratedCount.current = key;
+    const match = counts.find((count) => count.serviceDate === serviceDate && count.serviceKey === serviceKey && count.status !== "approved");
+    if (!match || !Array.isArray(match.lines)) return;
+    const next: Record<string, string> = {};
+    for (const line of match.lines) next[`${line.fundKey}:${line.method}`] = (line.amountCents / 100).toFixed(2);
+    setCells(next);
+    if (match.discrepancyNotes) setVarianceNote(match.discrepancyNotes);
+  }, [sample, section, ready, serviceDate, serviceKey, counts]);
   const report = (data.report as ReportShape | undefined) ?? (section === "" ? undefined : undefined);
 
   async function post(body: Record<string, unknown>) {
     if (sample) {
+      setNoticeTone("ok");
       setMessage("Sample mode does not save.");
       return;
     }
     const response = await fetch("/api/finance/team", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const payload = await response.json();
     if (!response.ok) {
+      setNoticeTone("error");
       setMessage(payload.error || "Request failed.");
       return;
     }
+    setNoticeTone("ok");
     if (body.action === "record") {
       setEntryKey(`entry-${Date.now()}`);
       setAmount("");
       setFundAmount("");
       setSecondFund("");
       setStep(0);
+      setIntentId("");
       setMessage("Saved. Enter the next gift.");
+      return;
+    }
+    if (body.action === "save-count") {
+      hydratedCount.current = "";
+      setMessage("Draft saved on this service.");
       return;
     }
     setMessage("Saved.");
     router.refresh();
   }
+
+  function applyIntent(id: string) {
+    setIntentId(id);
+    const intent = intents.find((item) => item.id === id);
+    if (!intent) return;
+    const dollars = Number(intent.amount).toFixed(2);
+    setAmount(dollars);
+    setFundAmount(dollars);
+    const methodKey = intent.methodKey.toLowerCase().replace(/[\s_-]/g, "");
+    setMethod(methodKey);
+    if (intent.fund) setFundKey(intent.fund);
+    setDonorKind("member");
+    setSelectedMember(intent.userId);
+    if (intent.member) {
+      setDonorName(intent.member.displayName || intent.member.name);
+      setDonorEmail(intent.member.email);
+      if (intent.member.phone) setDonorPhone(intent.member.phone);
+    }
+  }
+
+  useEffect(() => {
+    if (!initialIntent || !intents.some((intent) => intent.id === initialIntent)) return;
+    if (intentId === initialIntent) return;
+    applyIntent(initialIntent);
+  }, [initialIntent, intents, intentId]);
 
   function submitCount(submit: boolean) {
     void post({
@@ -143,14 +204,17 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
 
   return (
     <div className="finance-shell">
-      {message ? <p className="fin-status" role="status">{message}</p> : null}
+      {message ? <p className={`fin-status${noticeTone === "ok" ? " ok" : ""}`} role="status">{message}</p> : null}
       {section === "" ? (
         <Home
           sample={sample}
           more={more}
           onMore={() => setMore((open) => !open)}
-          pending={Number(data.pending ?? 2)}
-          recent={(data.recent as GiftRow[] | undefined) ?? sampleGifts()}
+          pending={sample ? Number(data.pending ?? 0) : ready ? Number(data.pending ?? 0) : 0}
+          recent={sample ? ((data.recent as GiftRow[] | undefined) ?? []) : ready ? ((data.recent as GiftRow[] | undefined) ?? []) : []}
+          grossCents={sample ? Number((data.report as ReportShape | undefined)?.grossCents ?? 0) : ready ? Number(data.weekGrossCents ?? 0) : 0}
+          weekLabel={sample ? "Nov 30 – Dec 6" : ready ? String(data.weekLabel ?? "") : "Loading this week"}
+          ready={sample || ready}
         />
       ) : (
         <header className="fin-page-title">
@@ -184,6 +248,8 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
             notes,
             confirmSplit,
             confirmDuplicate,
+            serviceCountId: serviceCountId || null,
+            offPlatformIntentId: intentId || null,
             allocations: [
               { fundKey, amount: fundAmount || amount },
               ...(secondFund ? [{ fundKey: secondFundKey, amount: secondFund }] : []),
@@ -206,7 +272,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
               ) : null}
               <div className="fin-list">
                 {donorKind === "member" ? members.map((member) => (
-                  <button type="button" key={member.id} className="fin-row" onClick={() => setSelectedMember(member.id)}>
+                  <button type="button" key={member.id} className="fin-row" onClick={() => { setSelectedMember(member.id); setDonorName(member.name); setDonorEmail(member.email); }}>
                     <span className="fin-avatar">{initials(member.name)}</span>
                     <span><strong>{member.name}</strong><br /><span className="fin-meta">{member.email}</span></span>
                     <span>{selectedMember === member.id ? "Selected" : ""}</span>
@@ -251,6 +317,18 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
               </label>
               <label>Thank-you
                 <select value={ack} onChange={(event) => setAck(event.target.value)}><option value="auto">One suitable channel</option><option value="in_app">In the app</option><option value="email">Email</option><option value="sms">Text, if allowed</option><option value="none">None</option></select>
+              </label>
+              <label>Count this gift with
+                <select value={serviceCountId} onChange={(event) => setServiceCountId(event.target.value)}>
+                  <option value="">Not part of a service count</option>
+                  {counts.map((count) => <option key={count.id} value={count.id}>{count.serviceDate} · {SERVICE_LABELS[count.serviceKey] ?? count.serviceKey} · {count.status}</option>)}
+                </select>
+              </label>
+              <label>Reported Zelle or Cash App
+                <select value={intentId} onChange={(event) => applyIntent(event.target.value)}>
+                  <option value="">None</option>
+                  {intents.map((intent) => <option key={intent.id} value={intent.id}>{intent.member?.name || "Member"} · {METHOD_LABELS[intent.methodKey] ?? intent.methodKey} · ${Number(intent.amount).toFixed(2)}</option>)}
+                </select>
               </label>
               <label className="fin-check"><input type="checkbox" checked={confirmDuplicate} onChange={(event) => setConfirmDuplicate(event.target.checked)} /> This reference is a separate gift</label>
               <label>Notes<textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} /></label>
@@ -306,7 +384,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
       ) : null}
 
       {section === "sheets" ? <SheetList data={data} onApprove={(countId) => void post({ action: "approve-count", countId })} onReopen={(countId) => void post({ action: "reopen-count", countId, reason: "Correction after review" })} /> : null}
-      {section === "pending" ? <PendingList data={data} onVerify={(contributionId) => void post({ action: "verify", contributionId })} /> : null}
+      {section === "pending" ? <PendingList data={data} sample={sample} onVerify={(contributionId) => void post({ action: "verify", contributionId })} /> : null}
       {section === "reconcile" ? <Reconcile data={data} /> : null}
       {section === "donors" ? <DonorList data={data} /> : null}
       {section === "thanks" ? <Thanks data={data} onResend={(contributionId) => void post({ action: "resend", contributionId })} /> : null}
@@ -326,8 +404,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   );
 }
 
-function Home({ sample, more, onMore, pending, recent }: { sample: boolean; more: boolean; onMore: () => void; pending: number; recent: GiftRow[] }) {
-  const total = sumCents(recent.map((row) => row.amountCents));
+function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, ready }: { sample: boolean; more: boolean; onMore: () => void; pending: number; recent: GiftRow[]; grossCents: number; weekLabel: string; ready: boolean }) {
   return (
     <div className="fin-home">
       <section className="fin-hero">
@@ -335,8 +412,8 @@ function Home({ sample, more, onMore, pending, recent }: { sample: boolean; more
           <p className="fin-kicker">Shanah City</p>
           <span className="fin-chip">This week</span>
         </div>
-        <p className="fin-amount">{formatCents(total)}</p>
-        <p className="fin-sub">{pending} waiting · week of Nov 30 – Dec 6</p>
+        <p className="fin-amount">{ready ? formatCents(grossCents) : "—"}</p>
+        <p className="fin-sub">{ready ? `${pending} waiting · ${weekLabel}` : weekLabel}</p>
         <div className="fin-actions">
           {PRIMARY.map(([key, label]) => (
             <Link key={key} className="fin-action" href={hrefFor(key, sample)}>
@@ -369,7 +446,7 @@ function Home({ sample, more, onMore, pending, recent }: { sample: boolean; more
         </section>
         <section className="fin-panel">
           <div className="fin-panel-head"><h2>Recent gifts</h2><Link className="fin-link" href={hrefFor("pending", sample)}>See all</Link></div>
-          <GiftRows rows={recent} />
+          {recent.length ? <GiftRows rows={recent} /> : <p className="fin-meta">{ready ? "No gifts recorded this week." : "Loading gifts."}</p>}
         </section>
       </div>
     </div>
@@ -411,7 +488,7 @@ function SheetList({ data, onApprove, onReopen }: { data: Record<string, unknown
   );
 }
 
-function PendingList({ data, onVerify }: { data: Record<string, unknown>; onVerify: (id: string) => void }) {
+function PendingList({ data, sample, onVerify }: { data: Record<string, unknown>; sample: boolean; onVerify: (id: string) => void }) {
   const contributions = (data.contributions as GiftRow[]) ?? [];
   const intents = (data.intents as { id: string; amount: number; methodKey: string }[]) ?? [];
   return (
@@ -419,6 +496,9 @@ function PendingList({ data, onVerify }: { data: Record<string, unknown>; onVeri
       <div className="fin-panel"><GiftRows rows={contributions} /></div>
       {contributions.map((row) => (
         <button key={row.id} type="button" className="fin-primary" onClick={() => onVerify(row.id)}>Verify {row.donorName}</button>
+      ))}
+      {intents.map((intent) => (
+        <Link key={intent.id} className="fin-secondary" href={`${hrefFor("record", sample)}${sample ? "&" : "?"}intent=${intent.id}`}>Match {METHOD_LABELS[intent.methodKey] ?? intent.methodKey}</Link>
       ))}
       <section className="fin-panel">
         <h2>Reported Zelle and Cash App</h2>
@@ -596,6 +676,23 @@ function subtitleFor(section: string) {
   return ({ record: "One gift at a time", count: "Two counters, one fund at a time", reports: "Week of Nov 30 – Dec 6", statements: "Draft until a reviewer issues it" } as Record<string, string>)[section] ?? "Finance team";
 }
 
+type CountChoice = {
+  id: string;
+  serviceDate: string;
+  serviceKey: string;
+  status: string;
+  countedByName?: string;
+  discrepancyNotes?: string | null;
+  lines?: { fundKey: string; method: string; amountCents: number }[];
+};
+type IntentChoice = {
+  id: string;
+  amount: number;
+  methodKey: string;
+  fund?: string;
+  userId: string;
+  member?: { name: string; displayName?: string | null; email: string; phone?: string | null } | null;
+};
 type GiftRow = { id: string; donorName: string; method: string; fundKey?: string; amountCents: number };
 type ReportShape = { start?: string; end?: string; grossCents?: number; feeCents?: number; refundCents?: number; netCents?: number; namedCents?: number; anonymousCents?: number; statementNote?: string; reconciliation?: string; byFund?: Record<string, number> };
 
@@ -630,5 +727,10 @@ function sampleData(section: string): Record<string, unknown> {
   if (section === "thanks") return { acknowledgments: [{ id: "ack-1", contributionId: "g1", channel: "in_app", status: "delivered", contribution: { donorName: "Ada Mensah" } }] };
   if (section === "sheets") return { counts: [{ id: "count-1", serviceDate: "2026-12-06", serviceKey: "sunday_celebration", status: "submitted", countedByName: "Jordan Cole" }] };
   if (section === "reports" || section === "reconcile" || section === "") return { pending: 2, recent: sampleGifts(), report: sampleReport(), counts: [{ serviceDate: "2026-12-06", serviceKey: "sunday_celebration", status: "submitted" }] };
-  return { pending: 2, recent: sampleGifts() };
+  return {
+    pending: 2,
+    recent: sampleGifts(),
+    counts: [{ id: "count-1", serviceDate: "2026-12-06", serviceKey: "sunday_celebration", status: "submitted", countedByName: "Jordan Cole", lines: [{ fundKey: "offering", method: "cash", amountCents: 80000 }] }],
+    intents: [{ id: "intent-1", amount: 40, methodKey: "zelle", fund: "tithe", userId: "sample-member", member: { name: "Ada Mensah", email: "ada@example.com" } }],
+  };
 }

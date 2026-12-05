@@ -5,6 +5,7 @@ const base = process.env.FINANCE_PREVIEW_URL ?? "http://127.0.0.1:3456";
 const shots = [
   ["dashboard", "/finance?sample=1"],
   ["record", "/finance/record?sample=1"],
+  ["record-link", "/finance/record?sample=1&step=2"],
   ["count", "/finance/count?sample=1"],
   ["sheets", "/finance/sheets?sample=1"],
   ["pending", "/finance/pending?sample=1"],

@@ -3,12 +3,12 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { acknowledgmentBody, chooseAcknowledgment, financeAckDedupeKey, shouldAttemptAcknowledgment, smsThankYouBody } from "../src/lib/finance-team/acknowledgments";
 import { planCorrection } from "../src/lib/finance-team/corrections";
-import { classifySubmission, initialEntryStatus, reportedIntentError, validateContributionDraft } from "../src/lib/finance-team/entry";
+import { classifySubmission, initialEntryStatus, memberReceiptIdentity, reportedIntentError, validateContributionDraft } from "../src/lib/finance-team/entry";
 import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, legacySheetsAsBatches, normalizeProcessorAmounts } from "../src/lib/finance-team/history";
 import { buildReportPdf, buildReportSpreadsheet } from "../src/lib/finance-team/exports";
 import { canonicalFundKey, fundLabel, validateCustomFund } from "../src/lib/finance-team/funds";
 import { centsFromInput, centsFromLegacyFloat, formatCents } from "../src/lib/finance-team/money";
-import { denverWeek, periodRange } from "../src/lib/finance-team/periods";
+import { denverWeek, formatWeekLabel, periodRange } from "../src/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "../src/lib/finance-team/preview";
 import { cashDenominationCheck, reconcileBatch } from "../src/lib/finance-team/reconciliation";
 import { buildContributionReport } from "../src/lib/finance-team/reports";
@@ -244,7 +244,7 @@ test("legacy weekly sheets stay in reports without counting the same cash twice"
   assert.equal(batches[0]?.lines[0]?.amountCents, 80000);
   const covered = legacySheetsAsBatches(
     [{ id: "sheet-1", weekEnding: "2026-12-06", status: "submitted", lines: [{ fund: "offering", method: "cash", amount: 800 }] }],
-    [{ serviceDate: "2026-12-06", status: "approved" }],
+    [{ serviceDate: "2026-12-06", status: "approved", lines: [{ fundKey: "offering", method: "cash", amountCents: 80000 }] }],
   );
   assert.equal(covered.length, 0);
   const gifts = historicalManualGifts(
@@ -261,6 +261,83 @@ test("legacy weekly sheets stay in reports without counting the same cash twice"
     processors: [],
   });
   assert.equal(report.grossCents, 80000);
+});
+
+test("a Sunday count keeps the rest of the historical week and does not add the same gift twice", () => {
+  const service = {
+    id: "count-sun",
+    serviceDate: "2026-12-06",
+    serviceKey: "sunday_celebration",
+    status: "approved" as const,
+    lines: [{ fundKey: "offering", method: "cash", amountCents: 80000 }],
+  };
+  const remainder = legacySheetsAsBatches(
+    [{
+      id: "sheet-1",
+      weekEnding: "2026-12-06",
+      status: "submitted",
+      lines: [
+        { fund: "offering", method: "cash", amount: 1000 },
+        { fund: "tithe", method: "check", amount: 100 },
+      ],
+    }],
+    [service],
+  );
+  assert.equal(remainder[0]?.lines.find((line) => line.fundKey === "offering")?.amountCents, 20000);
+  assert.equal(remainder[0]?.lines.find((line) => line.method === "check")?.amountCents, 10000);
+  const gifts = historicalManualGifts(
+    [
+      { id: "sun", userId: "member-1", donorName: "Ada Mensah", amount: 500, fund: "offering", method: "cash", givenOn: "2026-12-06", source: "manual" },
+      { id: "fri", userId: "member-2", donorName: "Ruth Boateng", amount: 40, fund: "tithe", method: "check", givenOn: "2026-12-04", source: "manual" },
+    ],
+    new Set(),
+  );
+  const attached = attachGiftsToLegacyBatches(gifts, [service, ...remainder]);
+  assert.equal(attached.find((gift) => gift.id === "history:sun")?.serviceCountId, "count-sun");
+  assert.equal(attached.find((gift) => gift.id === "history:fri")?.serviceCountId, "sheet:sheet-1");
+  const report = buildContributionReport({
+    start: "2026-11-30",
+    end: "2026-12-06",
+    gifts: attached,
+    batches: [service, ...remainder],
+    processors: [],
+  });
+  assert.equal(report.grossCents, 110000);
+  const nextWeek = buildContributionReport({
+    start: "2026-12-07",
+    end: "2026-12-13",
+    gifts: attached,
+    batches: [service, ...remainder],
+    processors: [],
+  });
+  assert.equal(nextWeek.grossCents, 0);
+});
+
+test("the week total uses the full report, not the eight most recent gifts", () => {
+  const gifts = Array.from({ length: 12 }, (_, index) => ({
+    id: `gift-${index}`,
+    givenOn: "2026-12-06",
+    method: "cash",
+    fundKey: "offering",
+    amountCents: 1000,
+    donorKind: "member" as const,
+    status: "verified" as const,
+  }));
+  const report = buildContributionReport({ start: "2026-11-30", end: "2026-12-06", gifts, batches: [], processors: [] });
+  const recentEight = gifts.slice(0, 8).reduce((total, gift) => total + gift.amountCents, 0);
+  assert.equal(report.grossCents, 12000);
+  assert.notEqual(report.grossCents, recentEight);
+  assert.equal(formatWeekLabel("2026-11-30", "2026-12-06"), "Nov 30 – Dec 6");
+  assert.notEqual(formatWeekLabel("2026-12-07", "2026-12-13"), formatWeekLabel("2026-11-30", "2026-12-06"));
+});
+
+test("a selected member's receipt name comes from the member record", () => {
+  const identity = memberReceiptIdentity({ name: "Ada Mensah", displayName: "Ada M.", email: "Ada@Example.com", phone: "3035550100" });
+  assert.equal("error" in identity, false);
+  if (!("error" in identity)) {
+    assert.equal(identity.donorName, "Ada M.");
+    assert.equal(identity.donorEmail, "ada@example.com");
+  }
 });
 
 test("cash denominations must match the cash lines unless a variance is approved", () => {

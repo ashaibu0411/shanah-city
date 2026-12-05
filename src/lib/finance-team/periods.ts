@@ -58,6 +58,12 @@ export function periodRange(period: ReportPeriod, anchor: string, custom?: { sta
   return { start: `${year}-01-01`, end: `${year}-12-31` };
 }
 
+export function formatWeekLabel(start: string, end: string) {
+  const startText = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${start}T12:00:00Z`));
+  const endText = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${end}T12:00:00Z`));
+  return `${startText} – ${endText}`;
+}
+
 export function previousRange(start: string, end: string) {
   const startDate = civilUtc(start);
   const endDate = civilUtc(end);

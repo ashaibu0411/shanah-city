@@ -17,6 +17,7 @@ import { planCorrection } from "@/lib/finance-team/corrections";
 import {
   classifySubmission,
   initialEntryStatus,
+  memberReceiptIdentity,
   reportedIntentError,
   validateContributionDraft,
   type ContributionDraft,
@@ -25,7 +26,7 @@ import {
 import { canonicalFundKey, SYSTEM_FUNDS, validateCustomFund, type FinanceFundDefinition } from "@/lib/finance-team/funds";
 import { centsFromLegacyFloat, dollarsFromCents } from "@/lib/finance-team/money";
 import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, legacySheetsAsBatches, normalizeProcessorAmounts } from "@/lib/finance-team/history";
-import { denverWeek } from "@/lib/finance-team/periods";
+import { denverIsoDate, denverWeek, formatWeekLabel } from "@/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
 import { buildContributionReport, type ProcessorEntry, type ReportBatch, type ReportGift } from "@/lib/finance-team/reports";
 import { cashDenominationCheck, reconcileBatch, validateCountLines } from "@/lib/finance-team/reconciliation";
@@ -85,6 +86,16 @@ export async function recordContribution(
   assertFinanceAction(actor, "record");
   assertWritesAllowed();
   const funds = await customFunds();
+  if (draft.donorKind === "member") {
+    const member = await prisma.user.findUnique({
+      where: { id: draft.userId ?? "" },
+      select: { name: true, displayName: true, email: true, phone: true },
+    });
+    if (!member) throw new FinanceInputError("Choose a member.");
+    const identity = memberReceiptIdentity(member);
+    if ("error" in identity) throw new FinanceInputError(identity.error);
+    draft = { ...draft, donorName: identity.donorName, donorEmail: identity.donorEmail, donorPhone: draft.donorPhone || identity.donorPhone };
+  }
   const error = validateContributionDraft(draft, funds);
   if (error) throw new FinanceInputError(error);
   const existing = await prisma.financeContribution.findMany({
@@ -575,7 +586,7 @@ export async function contributionReport(actor: FinanceActor, start: string, end
     lines: Array.isArray(sheet.lines) ? sheet.lines as { fund?: string; method?: string; amount?: number }[] : [],
   })), serviceBatches);
   const linked = new Set(links.map((link) => link.givingRecordId).filter((value): value is string => Boolean(value)));
-  const history = attachGiftsToLegacyBatches(historicalManualGifts(manualRecords, linked), legacyBatches);
+  const history = attachGiftsToLegacyBatches(historicalManualGifts(manualRecords, linked), [...serviceBatches, ...legacyBatches]);
   const gifts = [...ledgerGifts, ...history];
   const batches = [...serviceBatches, ...legacyBatches];
   const restricted = [...SYSTEM_FUNDS, ...funds].filter((fund) => fund.restricted).map((fund) => fund.key);
@@ -595,12 +606,36 @@ export async function searchMembers(actor: FinanceActor, query: string) {
 
 export async function financeDashboard(actor: FinanceActor) {
   assertFinanceAction(actor, "read");
+  const week = denverWeek(denverIsoDate());
+  const report = await contributionReport(actor, week.startMonday, week.endSunday);
   const [pending, counts, recent] = await Promise.all([
     prisma.financeContribution.count({ where: { status: "pending" } }),
-    prisma.financeServiceCount.findMany({ orderBy: { serviceDate: "desc" }, take: 6 }),
-    prisma.financeContribution.findMany({ orderBy: { createdAt: "desc" }, take: 8, include: { allocations: true } }),
+    prisma.financeServiceCount.findMany({ orderBy: { serviceDate: "desc" }, take: 12 }),
+    prisma.financeContribution.findMany({
+      where: { givenOn: { gte: week.startMonday, lte: week.endSunday } },
+      orderBy: { createdAt: "desc" },
+      take: 8,
+      include: { allocations: true },
+    }),
   ]);
-  return { pending, counts, recent, roles: actor.roles, isAdmin: actor.isAdmin };
+  return {
+    pending,
+    counts,
+    recent: recent.map((row) => ({
+      id: row.id,
+      donorName: row.donorName,
+      method: row.method,
+      fundKey: row.allocations[0]?.fundKey ?? "",
+      amountCents: row.amountCents,
+      givenOn: row.givenOn,
+    })),
+    weekGrossCents: report.grossCents,
+    weekStart: week.startMonday,
+    weekEnd: week.endSunday,
+    weekLabel: formatWeekLabel(week.startMonday, week.endSunday),
+    roles: actor.roles,
+    isAdmin: actor.isAdmin,
+  };
 }
 
 export async function listPending(actor: FinanceActor) {
@@ -609,7 +644,15 @@ export async function listPending(actor: FinanceActor) {
     prisma.financeContribution.findMany({ where: { status: "pending" }, orderBy: { createdAt: "desc" }, include: { allocations: true } }),
     prisma.givingHubOffPlatformIntent.findMany({ where: { status: "pending_finance" }, orderBy: { createdAt: "desc" }, take: 50 }),
   ]);
-  return { contributions, intents };
+  const members = await prisma.user.findMany({
+    where: { id: { in: intents.map((intent) => intent.userId) } },
+    select: { id: true, name: true, displayName: true, email: true, phone: true },
+  });
+  const memberById = new Map(members.map((member) => [member.id, member]));
+  return {
+    contributions,
+    intents: intents.map((intent) => ({ ...intent, member: memberById.get(intent.userId) ?? null })),
+  };
 }
 
 export async function listDonors(actor: FinanceActor) {
