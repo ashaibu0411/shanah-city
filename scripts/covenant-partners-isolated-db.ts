@@ -35,6 +35,8 @@ async function main() {
     covenantOverview,
     covenantSettings,
     enrollCovenantPartner,
+    processCovenantReminders,
+    sendCovenantTest,
     getCovenantPartner,
     memberCovenant,
   } = await import("../src/lib/covenant-partners/server");
@@ -135,6 +137,15 @@ async function main() {
 
   const settings = await covenantSettings();
   assert.equal(settings.automation, false);
+  const reminderRun = await processCovenantReminders(new Date("2099-08-10T16:00:00Z"));
+  assert.equal(reminderRun.automation, false);
+  const sentAfterCron = await prisma.covenantMessage.count({ where: { partnershipId: enrolled.id, status: "sent" } });
+  assert.equal(sentAfterCron, 0);
+  const testMessage = await sendCovenantTest(director, "gentle");
+  assert.equal(testMessage.ok, true);
+  assert.equal(/\$\s*\d/.test(testMessage.body), false);
+  const inbox = await prisma.pushInboxItem.findFirst({ where: { userId: director.user.id, title: "Covenant message preview" } });
+  assert.ok(inbox);
   const afterReport = await contributionReport(director, "2099-08-01", "2099-08-31");
   assert.equal(afterReport.grossCents, 10000);
 
@@ -145,6 +156,8 @@ async function main() {
     receivedAfterRefundCents: afterRefund.month.receivedCents,
     churchGrossAfterRefundCents: afterReport.grossCents,
     remindersSent: reminders,
+    cronSent: reminderRun.sent,
+    testRecipient: director.user.id,
     automation: settings.automation,
   }));
 }
@@ -200,6 +213,7 @@ main().catch((error) => {
     await prisma.covenantPartnership.deleteMany({ where: { id: { in: ids } } });
   }
   await prisma.givingRecord.deleteMany({ where: { id: { startsWith: `${prefix}-gift-` } } });
+  await prisma.pushInboxItem.deleteMany({ where: { userId: { startsWith: prefix } } });
   await prisma.delegatedPermission.deleteMany({ where: { userId: { startsWith: prefix } } });
   await prisma.user.deleteMany({ where: { id: { startsWith: prefix } } });
   const left = await prisma.user.count({ where: { id: { startsWith: prefix } } });

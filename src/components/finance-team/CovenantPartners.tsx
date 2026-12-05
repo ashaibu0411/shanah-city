@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatCents } from "@/lib/finance-team/money";
+import { denverIsoDate } from "@/lib/finance-team/periods";
 
 const TABS = [
   ["overview", "Overview"],
@@ -44,6 +45,16 @@ type PartnerDetail = {
 
 type QueueIntent = { id: string; name: string; methodKey: string; amount: number; fund: string };
 type MessageRow = { id: string; name: string; kind: string; channel: string; status: string; periodKey: string; error: string | null };
+type TemplateRow = { key: string; body: string; draftBody: string; approved: boolean };
+
+function monthStart(iso = denverIsoDate()) {
+  return `${iso.slice(0, 7)}-01`;
+}
+
+function nextMonthStart(iso = denverIsoDate()) {
+  const [year, month] = iso.split("-").map(Number);
+  return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+}
 
 type Overview = {
   label: string;
@@ -110,7 +121,8 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
   const [selected, setSelected] = useState<{ id: string; name: string; email: string } | null>(sample ? { id: "sample-member", name: "Ada Mensah", email: "ada@example.com" } : null);
   const [inviteEmail, setInviteEmail] = useState("");
   const [amount, setAmount] = useState("250.00");
-  const [startDate, setStartDate] = useState("2026-12-01");
+  const [notes, setNotes] = useState("");
+  const [startDate, setStartDate] = useState(() => (sample ? "2026-12-01" : monthStart()));
   const [preferredDay, setPreferredDay] = useState("5");
   const [kind, setKind] = useState("individual");
   const [channel, setChannel] = useState("push");
@@ -123,8 +135,18 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
   const [messages, setMessages] = useState<MessageRow[]>([]);
   const [intents, setIntents] = useState<QueueIntent[]>([]);
   const [nextAmount, setNextAmount] = useState("250.00");
-  const [nextDate, setNextDate] = useState("2027-01-01");
+  const [nextDate, setNextDate] = useState(() => (sample ? "2027-01-01" : nextMonthStart()));
   const [reloadKey, setReloadKey] = useState(0);
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [personalNote, setPersonalNote] = useState("");
+  const [defaultAmount, setDefaultAmount] = useState("250.00");
+  const [quietStart, setQuietStart] = useState("21");
+  const [quietEnd, setQuietEnd] = useState("8");
+  const [cooldown, setCooldown] = useState("72");
+  const [smsApproved, setSmsApproved] = useState(false);
+  const [templates, setTemplates] = useState<TemplateRow[]>([]);
+  const [templateKey, setTemplateKey] = useState("gentle");
+  const [draft, setDraft] = useState("");
 
   useEffect(() => {
     if (sample || tab === "enroll") return;
@@ -144,7 +166,19 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
           setQueueNote(body.intents.length ? `${body.intents.length} reported payments are waiting for a match.` : "No reported Zelle or Cash App payments are waiting.");
         }
         if (body.messages) setMessages(body.messages);
-        if (body.settings) setAutomation(Boolean(body.settings.automation));
+        if (body.settings) {
+          setAutomation(Boolean(body.settings.automation));
+          setDefaultAmount((Number(body.settings.defaultCents) / 100).toFixed(2));
+          setQuietStart(String(body.settings.quietStart));
+          setQuietEnd(String(body.settings.quietEnd));
+          setCooldown(String(body.settings.cooldownHours));
+          setSmsApproved(Boolean(body.settings.smsApproved));
+        }
+        if (body.templates) {
+          setTemplates(body.templates);
+          const selectedTemplate = body.templates.find((item: TemplateRow) => item.key === "gentle") ?? body.templates[0];
+          if (selectedTemplate) setDraft(selectedTemplate.draftBody || selectedTemplate.body);
+        }
         setReady(true);
       })
       .catch((error: Error) => {
@@ -189,6 +223,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
         preferredChannel: channel,
         smsConsent: sms,
         communityOptIn: community,
+        notes,
         pushEnabled: channel !== "none",
         emailEnabled: true,
       }),
@@ -205,7 +240,17 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
     const response = await fetch("/api/finance/covenant", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "settings", values: { "covenant.automation": automation ? "on" : "off" } }),
+      body: JSON.stringify({
+        action: "settings",
+        values: {
+          "covenant.automation": automation ? "on" : "off",
+          "covenant.defaultCents": String(Math.round(Number(defaultAmount) * 100)),
+          "covenant.quietStart": quietStart,
+          "covenant.quietEnd": quietEnd,
+          "covenant.cooldownHours": cooldown,
+          "covenant.smsApproved": smsApproved ? "on" : "off",
+        },
+      }),
     });
     const body = await response.json();
     setTone(response.ok ? "ok" : "error");
@@ -332,6 +377,9 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
                   <input type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} />
                 </label>
               )}
+              <label>Private note for Finance
+                <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
+              </label>
             </>
           ) : null}
           {step === 1 ? (
@@ -406,12 +454,25 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
                 <input type="date" value={nextDate} onChange={(event) => setNextDate(event.target.value)} />
               </label>
               <button className="fin-primary" type="button" onClick={() => void partnerAction("commitment", { amountCents: Math.round(Number(nextAmount) * 100), effectiveOn: nextDate })}>Save future commitment</button>
+              <label>Personal note
+                <textarea value={personalNote} onChange={(event) => setPersonalNote(event.target.value)} rows={4} />
+              </label>
+              <button className="fin-secondary" type="button" onClick={() => void partnerAction("note", { note: personalNote })}>Send this note</button>
               <button className="fin-secondary" type="button" onClick={() => { if (sample || window.confirm("End this partnership? Past gifts stay in the books.")) void partnerAction("status", { status: "ended" }); }}>End partnership</button>
             </>
           ) : (
             <>
               <h2>Partners</h2>
-              {partners.length ? partners.map((row) => (
+              <label>Show
+                <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                  <option value="all">All partnerships</option>
+                  <option value="active">Active</option>
+                  <option value="paused">Paused</option>
+                  <option value="ended">Ended</option>
+                  <option value="followup">Needs a call</option>
+                </select>
+              </label>
+              {partners.filter((row) => statusFilter === "all" || (statusFilter === "followup" ? row.followUp : row.status === statusFilter)).length ? partners.filter((row) => statusFilter === "all" || (statusFilter === "followup" ? row.followUp : row.status === statusFilter)).map((row) => (
                 <button type="button" key={row.id} className="fin-row" onClick={() => void openPartner(row.id)}>
                   <span>
                     <strong>{row.name}</strong>
@@ -455,8 +516,8 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
           <p>Received {data ? formatCents(data.actualCents) : "—"}</p>
           <p className="fin-meta">Expected {data ? formatCents(data.expectedCents) : "—"} · Year pace {data ? formatCents(data.projectedAnnualCents) : "—"} · Year received {data ? formatCents(data.actualAnnualCents) : "—"}</p>
           <div className="fin-actions-row">
-            <a className="fin-secondary" href="/api/finance/covenant?format=csv">Download CSV</a>
-            <a className="fin-secondary" href="/api/finance/covenant?format=pdf">Download PDF</a>
+            <a className="fin-secondary" href={`/api/finance/covenant?format=csv${period ? `&period=${encodeURIComponent(period)}` : ""}`}>Download CSV</a>
+            <a className="fin-secondary" href={`/api/finance/covenant?format=pdf${period ? `&period=${encodeURIComponent(period)}` : ""}`}>Download PDF</a>
           </div>
         </section>
       ) : null}
@@ -464,9 +525,40 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
       {tab === "settings" ? (
         <form className="fin-panel" onSubmit={saveAutomation}>
           <h2>Settings</h2>
-          <p className="fin-meta">New partnerships default to $250. Quiet hours are 9pm to 8am Denver time. Pastor-signed templates send only after approval.</p>
+          <p className="fin-meta">New partnerships default to $250 unless you change it here. Automatic reminders stay off until you turn them on. Texts stay off until SMS is approved and the partner has consented.</p>
+          <label>Default monthly commitment
+            <input inputMode="decimal" value={defaultAmount} onChange={(event) => setDefaultAmount(event.target.value)} />
+          </label>
+          <label>Quiet hours begin
+            <input inputMode="numeric" value={quietStart} onChange={(event) => setQuietStart(event.target.value)} />
+          </label>
+          <label>Quiet hours end
+            <input inputMode="numeric" value={quietEnd} onChange={(event) => setQuietEnd(event.target.value)} />
+          </label>
+          <label>Hours between reminders
+            <input inputMode="numeric" value={cooldown} onChange={(event) => setCooldown(event.target.value)} />
+          </label>
+          <label className="fin-check"><input type="checkbox" checked={smsApproved} onChange={(event) => setSmsApproved(event.target.checked)} /> Allow partnership texts</label>
           <label className="fin-check"><input type="checkbox" checked={automation} onChange={(event) => setAutomation(event.target.checked)} /> Send automatic reminders</label>
-          <button className="fin-primary" type="submit" disabled={sample}>Save</button>
+          <button className="fin-primary" type="submit" disabled={sample}>Save settings</button>
+          <h2>Message templates</h2>
+          <label>Template
+            <select value={templateKey} onChange={(event) => {
+              const key = event.target.value;
+              setTemplateKey(key);
+              const row = templates.find((item) => item.key === key);
+              setDraft(row?.draftBody || row?.body || "");
+            }}>
+              {["welcome", "month_open", "gentle", "partial", "fulfilled", "anniversary", "quarterly", "annual"].map((key) => <option key={key} value={key}>{key}</option>)}
+            </select>
+          </label>
+          <label>Message
+            <textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={8} />
+          </label>
+          <p className="fin-meta">Use [First Name] and [Month]. Approving a template is what gets sent. A draft is not sent.</p>
+          <button className="fin-secondary" type="button" disabled={sample} onClick={() => void fetch("/api/finance/covenant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "template", key: templateKey, draftBody: draft, approve: false }) }).then(async (response) => { const body = await response.json(); setTone(response.ok ? "ok" : "error"); setMessage(response.ok ? "Draft saved." : body.error || "Could not save the draft."); })}>Save draft</button>
+          <button className="fin-secondary" type="button" disabled={sample} onClick={() => void fetch("/api/finance/covenant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "template", key: templateKey, draftBody: draft, approve: true }) }).then(async (response) => { const body = await response.json(); setTone(response.ok ? "ok" : "error"); setMessage(response.ok ? "Template approved." : body.error || "Could not approve the template."); })}>Approve template</button>
+          <button className="fin-secondary" type="button" disabled={sample} onClick={() => void fetch("/api/finance/covenant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "family" }) }).then(async (response) => { const body = await response.json(); setTone(response.ok ? "ok" : "error"); setMessage(response.ok ? "The private Covenant Partners family is ready." : body.error || "Could not prepare the family."); })}>Prepare the family group</button>
         </form>
       ) : null}
 

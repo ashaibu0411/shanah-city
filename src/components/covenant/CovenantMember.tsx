@@ -41,6 +41,18 @@ const SAMPLE: Partnership = {
   preferredChannel: "push",
 };
 
+export function CovenantUnavailable() {
+  return (
+    <div className="finance-shell">
+      <header className="fin-page-title">
+        <p className="fin-kicker">My Covenant Partnership</p>
+        <h1>For enrolled partners</h1>
+        <p>The Finance Team enrolls Covenant Partners. This page shows only your own partnership.</p>
+      </header>
+    </div>
+  );
+}
+
 export function CovenantMember({ sample }: { sample: boolean }) {
   const [partnership, setPartnership] = useState<Partnership | null>(sample ? SAMPLE : null);
   const [message, setMessage] = useState<string | null>(sample ? "Sample preview for one partner. Other partners are not shown." : null);
@@ -106,6 +118,14 @@ export function CovenantMember({ sample }: { sample: boolean }) {
         {partnership?.groupId ? <a className="fin-secondary" href={`/groups/${partnership.groupId}`}>Open the family</a> : null}
         <a className="fin-secondary" href="mailto:finance@shanahcity.org">Contact the Finance Team</a>
         <button className="fin-secondary" type="button" onClick={() => void post("correction", { note: "Please review my latest contribution." })}>Request a correction</button>
+        <label>How we reach you
+          <select value={partnership?.preferredChannel ?? "push"} onChange={(event) => void post("preferences", { preferredChannel: event.target.value })}>
+            <option value="push">App notification</option>
+            <option value="email">Email</option>
+            <option value="sms">Text, only with consent</option>
+            <option value="none">No reminders</option>
+          </select>
+        </label>
         <button className="fin-secondary" type="button" onClick={() => void post("preferences", { remindersPaused: !partnership?.remindersPaused })}>{partnership?.remindersPaused ? "Resume reminders" : "Pause reminders"}</button>
       </section>
     </div>

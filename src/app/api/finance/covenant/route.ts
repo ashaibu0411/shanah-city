@@ -64,6 +64,8 @@ export async function POST(request: Request) {
     if (action === "allocate") return NextResponse.json({ allocation: await covenant.allocateCovenantGift(auth.actor, body) });
     if (action === "match") return NextResponse.json(await covenant.matchPartnerGifts(auth.actor, String(body.partnershipId ?? "")));
     if (action === "test") return NextResponse.json(await covenant.sendCovenantTest(auth.actor, String(body.kind ?? "gentle")));
+    if (action === "note") return NextResponse.json(await covenant.sendCovenantPersonal(auth.actor, String(body.partnershipId ?? ""), String(body.note ?? "")));
+    if (action === "family") return NextResponse.json(await covenant.openCovenantFamily(auth.actor));
     if (action === "template") return NextResponse.json({ template: await covenant.saveCovenantTemplate(auth.actor, String(body.key ?? ""), String(body.draftBody ?? ""), Boolean(body.approve)) });
     if (action === "settings") return NextResponse.json({ settings: await covenant.saveCovenantSettings(auth.actor, body.values ?? {}) });
     return NextResponse.json({ error: "Unknown covenant action." }, { status: 404 });

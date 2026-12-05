@@ -263,44 +263,56 @@ export async function enrollCovenantPartner(actor: FinanceActor, input: {
   return { id: partnershipId };
 }
 
+async function ensureCovenantGroup(actor: FinanceActor) {
+  const existing = await prisma.group.findUnique({ where: { id: COVENANT_GROUP_ID } });
+  if (existing) return existing;
+  await prisma.group.create({
+    data: {
+      id: COVENANT_GROUP_ID,
+      name: "Covenant Partners",
+      description: "A private family for Covenant Partners. Contribution amounts are never posted here.",
+      category: "ministry",
+      campusId: "colorado",
+      createdBy: actor.user.id,
+      creatorName: actor.user.name,
+      visibility: "private",
+      memberIds: [],
+      adminIds: allows(actor, "covenant_manage") ? [actor.user.id] : [],
+      requiresApproval: true,
+      isSystem: true,
+      signupVisible: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  });
+  await prisma.communityPost.create({
+    data: {
+      id: id("cpost"),
+      author: "Shanah City",
+      authorId: actor.user.id,
+      campusId: "colorado",
+      content: "Welcome to Covenant Partners. This is a private place for encouragement, prayer, testimonies, and the vision of Shanah City. Contribution amounts and balances are never shared here.",
+      timeAgo: "Just now",
+      type: "announcement",
+      targetGroupId: COVENANT_GROUP_ID,
+      targetGroupName: "Covenant Partners",
+    },
+  });
+  return prisma.group.findUnique({ where: { id: COVENANT_GROUP_ID } });
+}
+
+export async function openCovenantFamily(actor: FinanceActor) {
+  assertCovenant(actor, "covenant_manage");
+  assertWrites();
+  await ensureCovenantGroup(actor);
+  await audit(actor, "covenant_community", COVENANT_GROUP_ID, "Prepared the private Covenant Partners family");
+  return { groupId: COVENANT_GROUP_ID };
+}
+
 async function joinCovenantCommunity(actor: FinanceActor, partnershipId: string) {
   const partner = await prisma.covenantPartnership.findUnique({ where: { id: partnershipId } });
   if (!partner?.userId) return { joined: false };
-  const existing = await prisma.group.findUnique({ where: { id: COVENANT_GROUP_ID } });
-  if (!existing) {
-    await prisma.group.create({
-      data: {
-        id: COVENANT_GROUP_ID,
-        name: "Covenant Partners",
-        description: "A private family for Covenant Partners. Contribution amounts are never posted here.",
-        category: "ministry",
-        campusId: "colorado",
-        createdBy: actor.user.id,
-        creatorName: actor.user.name,
-        visibility: "private",
-        memberIds: [],
-        adminIds: allows(actor, "covenant_manage") ? [actor.user.id] : [],
-        requiresApproval: true,
-        isSystem: true,
-        signupVisible: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      },
-    });
-    await prisma.communityPost.create({
-      data: {
-        id: id("cpost"),
-        author: "Shanah City",
-        authorId: actor.user.id,
-        campusId: "colorado",
-        content: "Welcome to Covenant Partners. This is a private place for encouragement, prayer, testimonies, and the vision of Shanah City. Contribution amounts and balances are never shared here.",
-        timeAgo: "Just now",
-        type: "announcement",
-        targetGroupId: COVENANT_GROUP_ID,
-        targetGroupName: "Covenant Partners",
-      },
-    });
-  }
+  await ensureCovenantGroup(actor);
   const group = await prisma.group.findUnique({ where: { id: COVENANT_GROUP_ID } });
   const members = asIds(group?.memberIds);
   if (group && !members.includes(partner.userId)) {
@@ -793,6 +805,33 @@ export async function sendCovenantTest(actor: FinanceActor, kind: string) {
   await prisma.covenantMessage.create({ data: { id: id("cmsg"), kind: safeKind, channel: "push", status: financePreviewWritesBlocked() ? "skipped" : "sent", idempotencyKey: key, body, recipient: actor.user.id, sentAt: new Date() } });
   await audit(actor, "covenant_test", actor.user.id, `Sent a test ${safeKind} message to self`);
   return { ok: true, body };
+}
+
+export async function sendCovenantPersonal(actor: FinanceActor, partnershipId: string, note: string) {
+  assertCovenant(actor, "covenant_message");
+  assertWrites();
+  const text = note.trim();
+  if (text.length < 20 || text.length > 1000) throw new CovenantInputError("Write a short personal note.");
+  const language = templateLanguageError(text);
+  if (language) throw new CovenantInputError(language);
+  const partner = await prisma.covenantPartnership.findUnique({ where: { id: partnershipId } });
+  if (!partner || partner.status === "ended") throw new CovenantInputError("Choose an open partnership.");
+  const channel = partner.preferredChannel === "email" || partner.preferredChannel === "sms" || partner.preferredChannel === "none" ? partner.preferredChannel : "push";
+  const key = `covenant:personal:${partnershipId}:${Date.now()}`;
+  const row = await prisma.covenantMessage.create({
+    data: { id: id("cmsg"), partnershipId, kind: "personal", channel, periodKey: denverClock().periodKey, status: "held", idempotencyKey: key, body: text, recipient: partner.userId || partner.inviteEmail },
+  });
+  await deliverMessage(row.id, {
+    userId: partner.userId,
+    email: partner.inviteEmail,
+    phone: partner.invitePhone,
+    pushEnabled: partner.pushEnabled,
+    emailEnabled: partner.emailEnabled,
+    smsConsent: partner.smsConsent,
+    force: true,
+  });
+  await audit(actor, "covenant_personal", partnershipId, "Sent a personal note");
+  return { ok: true };
 }
 
 function COVENANT_TEMPLATES_KIND(kind: string) {

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { SYSTEM_FUNDS, fundLabel } from "@/lib/finance-team/funds";
 import { CASH_DENOMINATIONS, cashDenominationCheck, denominationTotal } from "@/lib/finance-team/reconciliation";
 import { centsFromInput, formatCents, sumCents } from "@/lib/finance-team/money";
+import { denverIsoDate } from "@/lib/finance-team/periods";
 import { FINANCE_THANK_YOU } from "@/lib/finance-team/acknowledgments";
 import { CovenantPartners } from "@/components/finance-team/CovenantPartners";
 import "./finance-workspace.css";
@@ -52,7 +53,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   const [fundKey, setFundKey] = useState("tithe");
   const [secondFundKey, setSecondFundKey] = useState("");
   const [method, setMethod] = useState("cash");
-  const [givenOn, setGivenOn] = useState("2026-12-06");
+  const [givenOn, setGivenOn] = useState(() => (sample ? "2026-12-06" : denverIsoDate()));
   const [reference, setReference] = useState("");
   const [verification, setVerification] = useState("pending");
   const [ack, setAck] = useState("auto");
@@ -73,7 +74,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   const [entryKey, setEntryKey] = useState(() => (sample ? "sample-key" : `entry-${Date.now()}`));
   const [serviceCountId, setServiceCountId] = useState(sample ? "count-1" : "");
   const [intentId, setIntentId] = useState(initialIntent || (sample ? "" : ""));
-  const [serviceDate, setServiceDate] = useState("2026-12-06");
+  const [serviceDate, setServiceDate] = useState(() => (sample ? "2026-12-06" : denverIsoDate()));
   const [serviceKey, setServiceKey] = useState("sunday_celebration");
   const [varianceNote, setVarianceNote] = useState("");
 
@@ -547,11 +548,13 @@ function Thanks({ data, onResend }: { data: Record<string, unknown>; onResend: (
 }
 
 function ReportView({ data, sample, report }: { data: Record<string, unknown>; sample: boolean; report?: ReportShape }) {
-  const current = (data.report as ReportShape | undefined) ?? report ?? sampleReport();
-  const funds = Object.entries(current.byFund ?? { offering: 50000, tithe: 22000, missions: 8000 });
+  const loaded = (data.report as ReportShape | undefined) ?? report;
+  if (!sample && !loaded) return <p className="fin-page fin-meta">Loading this week's giving.</p>;
+  const current = loaded ?? sampleReport();
+  const funds = Object.entries(current.byFund ?? {});
   const max = Math.max(...funds.map(([, value]) => value), 1);
-  const start = current.start || "2026-11-30";
-  const end = current.end || "2026-12-06";
+  const start = current.start || (sample ? "2026-11-30" : "");
+  const end = current.end || (sample ? "2026-12-06" : "");
   return (
     <div className="fin-report-layout">
       <section className="fin-hero">
@@ -610,8 +613,8 @@ function StatementForm({ sample, onDraft }: { sample: boolean; onDraft: (body: R
     }}>
       <label>Donor name<input name="donorName" defaultValue={sample ? "Ada Mensah" : ""} /></label>
       <label>E-mail<input name="email" type="email" defaultValue={sample ? "ada@example.com" : ""} /></label>
-      <label>From<input name="start" type="date" defaultValue="2026-01-01" /></label>
-      <label>Through<input name="end" type="date" defaultValue="2026-12-31" /></label>
+      <label>From<input name="start" type="date" defaultValue={sample ? "2026-01-01" : `${denverIsoDate().slice(0, 4)}-01-01`} /></label>
+      <label>Through<input name="end" type="date" defaultValue={sample ? "2026-12-31" : denverIsoDate()} /></label>
       <button className="fin-primary" type="submit">Draft statement for review</button>
       <p className="fin-meta">Drafts stay unissued until a finance reviewer approves them. Match the member or email, not the name alone.</p>
     </form>
