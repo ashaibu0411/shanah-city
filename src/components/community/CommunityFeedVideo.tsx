@@ -5,14 +5,17 @@ import { claimCommunityFeedVideo, subscribeCommunityFeedVideo } from "@/lib/comm
 
 export function CommunityFeedVideo({
   src,
+  poster,
   onMetadata,
 }: {
   src: string;
+  poster?: string;
   onMetadata?: (ratio: number) => void;
 }) {
   const id = useId();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [ended, setEnded] = useState(false);
   const [muted, setMuted] = useState(true);
   const [progress, setProgress] = useState(0);
 
@@ -40,10 +43,30 @@ export function CommunityFeedVideo({
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => {
+    const pause = () => {
+      videoRef.current?.pause();
+      setPlaying(false);
+    };
+    const onHide = () => {
+      if (document.hidden) pause();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", pause);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", pause);
+    };
+  }, []);
+
   function togglePlay() {
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) {
+      if (ended) {
+        video.currentTime = 0;
+        setEnded(false);
+      }
       claimCommunityFeedVideo(id);
       void video.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
     } else {
@@ -57,6 +80,7 @@ export function CommunityFeedVideo({
       <video
         ref={videoRef}
         src={src}
+        poster={poster}
         playsInline
         muted={muted}
         preload="metadata"
@@ -70,9 +94,17 @@ export function CommunityFeedVideo({
           const video = event.currentTarget;
           if (video.duration > 0) setProgress(video.currentTime / video.duration);
         }}
-        onEnded={() => setPlaying(false)}
+        onEnded={() => {
+          setPlaying(false);
+          setEnded(true);
+        }}
         className="h-full w-full object-contain"
       />
+      {!playing ? (
+        <button type="button" className="community-v8-player-play" onClick={togglePlay} aria-label={ended ? "Replay video" : "Play video"}>
+          <span aria-hidden />
+        </button>
+      ) : null}
       <div className="community-v8-player-controls">
         <button type="button" onClick={togglePlay} aria-label={playing ? "Pause video" : "Play video"}>
           {playing ? "Pause" : "Play"}
@@ -105,7 +137,9 @@ export function CommunityFeedVideo({
           onClick={() => {
             const video = videoRef.current;
             if (!video) return;
+            const fullscreenVideo = video as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
             if (document.fullscreenElement) void document.exitFullscreen();
+            else if (fullscreenVideo.webkitEnterFullscreen) fullscreenVideo.webkitEnterFullscreen();
             else void video.requestFullscreen?.();
           }}
         >

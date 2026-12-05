@@ -36,7 +36,7 @@ for (const theme of themes) {
       document.querySelectorAll("nextjs-portal").forEach((node) => node.remove());
     }, theme);
     await page.getByRole("heading", { name: "Community" }).waitFor({ timeout: 20000 });
-    await page.locator(".community-v8-poster, .community-v8-poster-fallback").first().waitFor({ timeout: 8000 }).catch(() => undefined);
+    await page.locator(".community-v8-poster").first().waitFor({ timeout: 8000 });
     await page.waitForTimeout(600);
     const bodyText = await page.locator("body").innerText();
     if (bodyText.includes("Synthetic testimony")) {
@@ -82,7 +82,17 @@ if (await comments.count()) {
   await comments.click();
   await page.locator(".community-comments-sheet").waitFor({ timeout: 8000 });
   await page.screenshot({ path: path.join(outDir, "community-v8-comments-390.png") });
+  await page.getByRole("button", { name: "Close comments" }).click();
 }
+await page.getByRole("button", { name: "Amina" }).click();
+await page.locator(".community-story-viewer").waitFor({ timeout: 8000 });
+await page.waitForTimeout(500);
+await page.screenshot({ path: path.join(outDir, "community-v8-story-390.png") });
+await page.keyboard.press("Escape").catch(() => undefined);
+await page.goto(`${base}/community`, { waitUntil: "networkidle", timeout: 90000 });
+await page.getByRole("tab", { name: "Testimonies" }).click();
+await page.getByText("No testimonies yet.").waitFor({ timeout: 8000 });
+await page.screenshot({ path: path.join(outDir, "community-v8-empty-390.png") });
 await detail.close();
 await browser.close();
 

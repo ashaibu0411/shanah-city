@@ -11,6 +11,7 @@ import {
   uploadCommunityMediaClient,
   validateCommunityPostMediaFile,
 } from "@/lib/community-media-client";
+import { captureCommunityVideoPosterFile } from "@/lib/community-video-poster-client";
 import { COMMUNITY_POST_MAX_MEDIA } from "@/lib/community-post-media";
 import {
   COMMUNITY_SHARE_POST_TYPES,
@@ -27,6 +28,7 @@ type PendingMedia = {
   id: string;
   file?: File;
   mediaUrl?: string;
+  posterUrl?: string;
   mediaType: "image" | "video";
   previewUrl: string;
   uploading: boolean;
@@ -209,10 +211,30 @@ export function CommunityComposer({
         throw new Error("For audio, use Moments (+ on Stories).");
       }
       const postMediaType = mediaType as "image" | "video";
+      let posterUrl: string | undefined;
+      if (postMediaType === "video") {
+        const poster = await captureCommunityVideoPosterFile(file);
+        if (poster) {
+          try {
+            const uploaded = await uploadCommunityMediaClient(poster);
+            if (uploaded.mediaType === "image") posterUrl = uploaded.mediaUrl;
+          } catch {
+            posterUrl = undefined;
+          }
+        }
+      }
       setPendingMedia((current) =>
         current.map((item) =>
           item.id === id
-            ? { ...item, mediaUrl, mediaType: postMediaType, uploading: false, progress: 100, error: undefined }
+            ? {
+                ...item,
+                mediaUrl,
+                posterUrl,
+                mediaType: postMediaType,
+                uploading: false,
+                progress: 100,
+                error: undefined,
+              }
             : item,
         ),
       );
@@ -289,6 +311,7 @@ export function CommunityComposer({
         mediaItems: uploadedMedia.map((item) => ({
           url: item.mediaUrl,
           type: item.mediaType,
+          ...(item.posterUrl ? { posterUrl: item.posterUrl } : {}),
         })),
       }),
     });

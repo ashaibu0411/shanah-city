@@ -9,13 +9,43 @@ import {
   getActiveCommunityStatuses,
 } from "@/lib/community-status-server";
 import { resolveDisplayNamesForCommunityStatuses } from "@/lib/member-display-name-server";
+import { promises as fs } from "fs";
+import path from "path";
 import { isConfirmedCommunityQaContent } from "@/lib/community-qa-content";
+import type { CommunityStatus } from "@/lib/member-types";
 import { notifyCommunityStory } from "@/lib/push-server";
 import { useDatabase } from "@/lib/use-database";
 
+function visibleStatuses<T extends { authorId?: string | null; authorName?: string | null; caption?: string | null; mediaUrl?: string | null }>(
+  statuses: T[],
+) {
+  return statuses.filter(
+    (status) =>
+      !isConfirmedCommunityQaContent({
+        authorId: status.authorId,
+        author: status.authorName,
+        caption: status.caption,
+        mediaUrl: status.mediaUrl,
+      }),
+  );
+}
+
+async function readIsolatedStatuses(): Promise<CommunityStatus[]> {
+  const dir = process.env.COMMUNITY_JSON_DIR?.trim() || path.join(process.cwd(), "data");
+  try {
+    const raw = await fs.readFile(path.join(dir, "statuses.json"), "utf8");
+    const parsed = JSON.parse(raw) as CommunityStatus[];
+    if (!Array.isArray(parsed)) return [];
+    const now = Date.now();
+    return parsed.filter((status) => new Date(status.expiresAt).getTime() > now);
+  } catch {
+    return [];
+  }
+}
+
 export async function loadCommunityStatusesForViewer(viewerId?: string) {
   if (!useDatabase()) {
-    return { statuses: [], priorityAuthorIds: [] as string[] };
+    return { statuses: visibleStatuses(await readIsolatedStatuses()), priorityAuthorIds: [] as string[] };
   }
   await deleteExpiredCommunityStatuses();
   const statuses = await getActiveCommunityStatuses();
@@ -23,6 +53,7 @@ export async function loadCommunityStatusesForViewer(viewerId?: string) {
   const withDisplayNames = (await resolveDisplayNamesForCommunityStatuses(enriched)).filter(
     (status) =>
       !isConfirmedCommunityQaContent({
+        authorId: status.authorId,
         author: status.authorName,
         caption: status.caption,
         mediaUrl: status.mediaUrl,

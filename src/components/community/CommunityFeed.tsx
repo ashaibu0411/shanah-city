@@ -9,6 +9,7 @@ import {
   filterCommunityPosts,
   type CommunityFeedFilter,
 } from "@/lib/community-ui-utils";
+import { isConfirmedCommunityQaContent } from "@/lib/community-qa-content";
 import { isUrgentAlertCommunityPostId } from "@/lib/urgent-alert-utils";
 import { useMentionMembers } from "@/components/mentions/useMentionAutocomplete";
 import { CommunityComposer } from "@/components/community/CommunityComposer";
@@ -52,7 +53,9 @@ export function CommunityFeed({
 }) {
   const premium = stackedLayout === "v8";
   const social = stackedLayout === "v6" || premium;
-  const [posts, setPosts] = useState(initialPosts);
+  const [posts, setPosts] = useState(() =>
+    initialPosts.filter((post) => !isConfirmedCommunityQaContent(post)),
+  );
   const [query, setQuery] = useState("");
   const refreshInFlight = useRef(false);
   const { members: mentionMembers } = useMentionMembers();
@@ -68,7 +71,7 @@ export function CommunityFeed({
   const groupId = initialGroupId?.trim() || "";
 
   useEffect(() => {
-    setPosts(initialPosts);
+    setPosts(initialPosts.filter((post) => !isConfirmedCommunityQaContent(post)));
   }, [initialPosts]);
 
   useOnAppRefresh(() => {
@@ -81,7 +84,7 @@ export function CommunityFeed({
       .then(async (response) => {
         const data = await readJsonResponse<{ posts?: CommunityPost[] }>(response);
         if (response.ok && data.posts) {
-          setPosts(data.posts);
+          setPosts(data.posts.filter((post) => !isConfirmedCommunityQaContent(post)));
         }
       })
       .catch(() => undefined)
@@ -191,7 +194,9 @@ export function CommunityFeed({
           <p className="mt-1 text-sm text-night-600">
             {activeFilter === "all"
               ? "Be the first to share a prayer, praise, or update with the community."
-              : `No ${entryLabel(activeFilter)} posts yet.`}
+              : premium && activeFilter === "announcement"
+                ? "No testimonies yet."
+                : `No ${entryLabel(activeFilter)} posts yet.`}
           </p>
         </div>
       ) : (

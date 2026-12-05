@@ -8,6 +8,7 @@ type HighlightClip = {
   postId: string;
   author: string;
   url: string;
+  posterUrl?: string;
   caption: string;
 };
 
@@ -43,6 +44,7 @@ export function CommunityVideoHighlights({
           postId: post.id,
           author: post.author,
           url: item.url,
+          posterUrl: item.posterUrl,
           caption: post.content.trim().slice(0, 64) || "Community highlight",
         });
         if (list.length >= 12) return list;
@@ -81,7 +83,10 @@ export function CommunityVideoHighlights({
             role="listitem"
           >
             {layout === "v8" ? (
-              <CommunityVideoPoster url={resolveMediaUrl(clip.url)} label={clip.caption} />
+              <CommunityVideoPoster
+                posterUrl={clip.posterUrl ? resolveMediaUrl(clip.posterUrl) : undefined}
+                label={clip.caption}
+              />
             ) : (
               <HighlightVideoThumb url={clip.url} />
             )}

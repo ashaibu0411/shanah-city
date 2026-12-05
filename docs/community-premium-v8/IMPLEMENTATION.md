@@ -8,8 +8,9 @@ Premium social layout for `/community`, scoped with `.community-premium-v8`. Fac
 - Composer keeps its draft and attached files when the sheet closes. Upload progress and retry stay with the file. The sheet body is 16px. Avatars in the bar are 36px and the photo, video, and story controls stay at 44px.
 - Stories stay on the existing music, video, and photo flow. Unseen rings use clay and gold. Seen rings are sand. The rail is 64px and scrolls inside itself.
 - Filters are an underline rail: All, Prayer, Praise, Updates, and Testimonies. The selected filter and scroll position are restored for this page.
-- Highlights use one captured video frame, or a small branded tile if the frame cannot be read. The row hides when fewer than two clips are available.
-- Social videos start muted, play only after a tap, and pause when another video starts or the clip leaves the screen.
-- Confirmed synthetic fixture posts and stories are omitted from the member feed. They are not deleted.
+- New videos store a poster captured from the local file at upload. Highlights and the player use that stored image. Existing videos can be requested through the signed-in poster route, which only redirects to a poster already on a post the viewer can see. There is no public thumbnail of protected media. A clay and navy tile is used when no poster exists. The row hides when fewer than two clips are available.
+- Social videos show the poster and a play button, start muted, and allow mute, seek, replay, and fullscreen. Only one feed video plays. Playback pauses offscreen and when the page is hidden.
+- Profile photos load only when the avatar response is an image. Otherwise the card shows the author's initial.
+- Confirmed synthetic fixture posts and stories are omitted from member feeds, search, and direct comment or reaction targets. Matching uses known fixture authors and media, not ordinary sentences. The rows are not deleted.
 
 Marriage Counseling, messaging, fasting, Vision 2027, devotions, scripture, kids, follow-up, and the public site were not changed.

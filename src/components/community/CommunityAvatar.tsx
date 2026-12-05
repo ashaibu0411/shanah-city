@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { authorInitial } from "@/lib/community-ui-utils";
 
@@ -28,35 +28,47 @@ export function CommunityAvatar({
   ring = false,
   className = "",
 }: CommunityAvatarProps) {
-  const [imgFailed, setImgFailed] = useState(false);
-  const [photoReady, setPhotoReady] = useState(false);
-  const avatarSrc =
-    authorId && !imgFailed
-      ? `/api/profile/avatar?userId=${encodeURIComponent(authorId)}`
-      : null;
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authorId) {
+      setPhotoUrl(null);
+      return;
+    }
+    let cancelled = false;
+    let objectUrl = "";
+    void fetch(`/api/profile/avatar?userId=${encodeURIComponent(authorId)}`)
+      .then(async (response) => {
+        const type = response.headers.get("content-type") ?? "";
+        if (!response.ok || !type.startsWith("image/")) throw new Error("No profile photo.");
+        return response.blob();
+      })
+      .then((blob) => {
+        if (cancelled || !blob.type.startsWith("image/")) return;
+        objectUrl = URL.createObjectURL(blob);
+        setPhotoUrl(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setPhotoUrl(null);
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [authorId]);
 
   const inner = (
     <div
-      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-sand-200 font-bold text-night-900 ${
+      className={`community-avatar flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-sand-200 font-bold text-night-900 ${
         sizeClasses[size]
       } ${className}`}
     >
-      {avatarSrc && photoReady ? (
+      {photoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={avatarSrc} alt="" className="h-full w-full object-cover" />
+        <img src={photoUrl} alt="" className="h-full w-full object-cover" />
       ) : (
-        authorInitial(name)
+        <span aria-hidden>{authorInitial(name)}</span>
       )}
-      {avatarSrc && !photoReady ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={avatarSrc}
-          alt=""
-          className="hidden"
-          onLoad={() => setPhotoReady(true)}
-          onError={() => setImgFailed(true)}
-        />
-      ) : null}
     </div>
   );
 

@@ -586,6 +586,7 @@ export function CommunityStatusRow({
       : "community-stories-strip",
     presentation === "portrait" ? "community-stories-strip--portrait" : "",
     presentation === "v6" ? "community-stories-strip--v6" : "",
+    statusesLoaded && statuses.length === 0 ? "community-stories-strip--quiet" : "",
   ]
     .filter(Boolean)
     .join(" ");

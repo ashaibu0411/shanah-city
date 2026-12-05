@@ -36,7 +36,7 @@ import {
 import { resolveMinistryHubCommunityTarget } from "@/lib/group-ministry-community-server";
 import { listCommunityPostsForApi } from "@/lib/community-posts-api-server";
 import { notifyCommunityPost } from "@/lib/push-server";
-import { isConfirmedCommunityQaAuthorEmail } from "@/lib/community-qa-content";
+import { isConfirmedCommunityQaAuthorEmail, isConfirmedCommunityQaContent } from "@/lib/community-qa-content";
 import { notifyMemberMentions } from "@/lib/mention-notify-server";
 
 function parseMemberPostType(value: unknown): CommunityPost["type"] | null {
@@ -128,6 +128,10 @@ export async function POST(request: Request) {
   const authorName = user ? getPublicDisplayName(user) : body.author ?? "Member";
 
   if (body.action === "comment" || body.action === "reply") {
+    const targetPost = await getCommunityPostById(String(body.postId ?? ""));
+    if (!targetPost || isConfirmedCommunityQaContent(targetPost)) {
+      return NextResponse.json({ error: "Post not found." }, { status: 404 });
+    }
     const parentCommentId =
       body.action === "reply" ? String(body.parentCommentId ?? body.commentId ?? "").trim() : "";
     if (body.action === "reply" && !parentCommentId) {
@@ -247,6 +251,10 @@ export async function POST(request: Request) {
 
   if (body.action === "react") {
     const postId = String(body.postId ?? "").trim();
+    const targetPost = postId ? await getCommunityPostById(postId) : null;
+    if (!targetPost || isConfirmedCommunityQaContent(targetPost)) {
+      return NextResponse.json({ error: "Post not found." }, { status: 404 });
+    }
     const kind = String(body.kind ?? "").trim();
 
     if (!user) {

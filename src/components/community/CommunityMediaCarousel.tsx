@@ -68,7 +68,7 @@ function CarouselSlide({
   }, [active, item.type, socialPlayer]);
 
   if (item.type === "video" && socialPlayer) {
-    return <CommunityFeedVideo src={mediaUrl} onMetadata={onVideoMetadata} />;
+    return <CommunityFeedVideo src={mediaUrl} poster={item.posterUrl ? resolveMediaUrl(item.posterUrl) : undefined} onMetadata={onVideoMetadata} />;
   }
 
   if (item.type === "video") {
