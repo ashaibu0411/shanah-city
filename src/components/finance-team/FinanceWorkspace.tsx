@@ -13,6 +13,7 @@ import { FinanceEmailSuggest, FinanceGuestFields, FinanceMemberSearch } from "@/
 import { FinanceNavHeader } from "@/components/finance-team/FinanceNavHeader";
 import type { FinanceMemberMatch } from "@/lib/finance-team/member-search";
 import { financeHref, financeParent, safeFinanceFrom } from "@/lib/finance-team/navigation";
+import { financeLoadIsCurrent, serviceCountStatusLabel, serviceCountView } from "@/lib/finance-team/service-counts";
 import "./finance-workspace.css";
 
 const PRIMARY = [
@@ -50,7 +51,10 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   const [message, setMessage] = useState<string | null>(sample ? "Sample records only. Nothing here is a real gift." : null);
   const [noticeTone, setNoticeTone] = useState<"ok" | "error">(sample ? "ok" : "error");
   const [ready, setReady] = useState(sample);
+  const [sectionLoading, setSectionLoading] = useState(!sample);
+  const [sectionError, setSectionError] = useState<string | null>(null);
   const [data, setData] = useState<Record<string, unknown>>(sample ? sampleData(section) : {});
+  const loadRequest = useRef(0);
   const [more, setMore] = useState(initialMore);
   const [step, setStep] = useState(initialStep);
   const [amount, setAmount] = useState(sample ? "150.00" : "");
@@ -91,29 +95,45 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   const [newCategory, setNewCategory] = useState("");
 
   useEffect(() => {
-    if (sample || section === "covenant") return;
+    if (sample) {
+      setData(sampleData(section));
+      setReady(true);
+      setSectionLoading(false);
+      setSectionError(null);
+      return;
+    }
+    if (section === "covenant") return;
+    const requestId = ++loadRequest.current;
+    const controller = new AbortController();
+    setSectionLoading(true);
+    setSectionError(null);
     const path = section === "reports" || section === "statements" || section === "reconcile" || section === ""
       ? (section === "" || section === "reconcile" ? "dashboard" : "report")
       : section === "count" || section === "record" ? "sheets"
       : section === "settings" || section === "categories" ? "funds"
       : section;
-    const requests = [fetch(`/api/finance/team?view=${path}`, { cache: "no-store" })];
-    if (section === "record") requests.push(fetch("/api/finance/team?view=pending", { cache: "no-store" }));
+    const requests = [fetch(`/api/finance/team?view=${path}`, { cache: "no-store", signal: controller.signal })];
+    if (section === "record") requests.push(fetch("/api/finance/team?view=pending", { cache: "no-store", signal: controller.signal }));
     if (section === "record" || section === "count" || section === "reports" || section === "reconcile") {
-      requests.push(fetch("/api/finance/team?view=funds", { cache: "no-store" }));
+      requests.push(fetch("/api/finance/team?view=funds", { cache: "no-store", signal: controller.signal }));
     }
     void Promise.all(requests)
       .then(async (responses) => {
         const bodies = await Promise.all(responses.map((response) => response.json()));
+        if (!financeLoadIsCurrent(requestId, loadRequest.current)) return;
         if (responses.some((response) => !response.ok)) throw new Error(bodies.find((body) => body.error)?.error || "Unable to load finance.");
         setData(Object.assign({}, ...bodies));
         setReady(true);
+        setSectionLoading(false);
       })
       .catch((error: Error) => {
+        if (!financeLoadIsCurrent(requestId, loadRequest.current) || error.name === "AbortError") return;
         setNoticeTone("error");
-        setMessage(error.message);
+        setSectionError(error.message || "Unable to load finance.");
         setReady(true);
+        setSectionLoading(false);
       });
+    return () => controller.abort();
   }, [sample, section, reloadTick]);
 
   const lines = useMemo(() => Object.entries(cells).map(([key, value]) => {
@@ -123,13 +143,18 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   const countTotal = sumCents(lines.map((line) => line.amountCents));
   const cashCheck = cashDenominationCheck({ lines, denominations: denoms, varianceApproved: Boolean(varianceNote.trim()) });
   const catalog = useMemo(
-    () => countableFunds([...((data.custom as FinanceFundDefinition[] | undefined) ?? []), ...addedFunds]),
+    () => countableFunds([...(Array.isArray(data.custom) ? data.custom as FinanceFundDefinition[] : []), ...addedFunds]),
     [data, addedFunds],
   );
   const fund = catalog[fundIndex] ?? catalog.find((item) => item.key === "building") ?? catalog[0];
   const counts = (data.counts as CountChoice[]) ?? [];
   const intents = (data.intents as IntentChoice[]) ?? [];
   const hydratedCount = useRef("");
+
+  useEffect(() => {
+    if (section !== "count") return;
+    setServiceDate(initialDate || (sample ? "2026-12-06" : denverIsoDate()));
+  }, [section, initialDate, sample]);
 
   useEffect(() => {
     if (sample || section !== "count" || !ready) return;
@@ -298,9 +323,12 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
     if (body.action === "save-count") {
       hydratedCount.current = "";
       setMessage("Draft saved on this service.");
+      setReloadTick((value) => value + 1);
+      router.refresh();
       return payload;
     }
     setMessage("Saved.");
+    setReloadTick((value) => value + 1);
     router.refresh();
     return payload;
   }
@@ -616,11 +644,17 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
         </div>
       ) : null}
 
-      {section === "sheets" ? <SheetList sample={sample} data={data} onApprove={(countId) => void post({ action: "approve-count", countId })} onReopen={(countId) => void post({ action: "reopen-count", countId, reason: "Correction after review" })} /> : null}
-      {section === "pending" ? <PendingList data={data} sample={sample} onNav={rememberNav} onVerify={(contributionId) => void post({ action: "verify", contributionId })} /> : null}
-      {section === "reconcile" ? <Reconcile data={data} sample={sample} /> : null}
-      {section === "donors" ? <DonorList sample={sample} data={data} initialMemberId={donorFocus} onFocus={setDonorFocus} /> : null}
-      {section === "thanks" ? <Thanks data={data} onResend={(contributionId) => void post({ action: "resend", contributionId })} /> : null}
+      {sectionError && section !== "" && section !== "sheets" ? (
+        <div className="fin-page">
+          <p className="fin-status" role="alert">{sectionError}</p>
+          <button className="fin-secondary" type="button" onClick={() => setReloadTick((value) => value + 1)}>Try again</button>
+        </div>
+      ) : null}
+      {section === "sheets" ? <SheetList sample={sample} data={data} loading={sectionLoading} error={sectionError} onRetry={() => setReloadTick((value) => value + 1)} onApprove={(countId) => void post({ action: "approve-count", countId })} onReopen={(countId) => void post({ action: "reopen-count", countId, reason: "Correction after review" })} /> : null}
+      {section === "pending" ? <PendingList data={data} sample={sample} loading={sectionLoading} onNav={rememberNav} onVerify={(contributionId) => void post({ action: "verify", contributionId })} /> : null}
+      {section === "reconcile" ? <Reconcile data={data} sample={sample} loading={sectionLoading} /> : null}
+      {section === "donors" ? <DonorList sample={sample} data={data} loading={sectionLoading} initialMemberId={donorFocus} onFocus={setDonorFocus} /> : null}
+      {section === "thanks" ? <Thanks data={data} loading={sectionLoading} onResend={(contributionId) => void post({ action: "resend", contributionId })} /> : null}
       {section === "reports" ? <ReportView data={data} sample={sample} report={report} /> : null}
       {section === "statements" ? <StatementForm sample={sample} onNav={rememberNav} onDraft={post} /> : null}
       {section === "categories" ? <CategoryList sample={sample} data={data} onSave={post} /> : null}
@@ -697,14 +731,30 @@ function GiftRows({ rows }: { rows: GiftRow[] }) {
   );
 }
 
-function SheetList({ sample, data, onApprove, onReopen }: { sample: boolean; data: Record<string, unknown>; onApprove: (id: string) => void; onReopen: (id: string) => void }) {
-  const counts = (data.counts as { id: string; serviceDate: string; serviceKey: string; status: string; countedByName?: string }[]) ?? [];
+function SheetList({ sample, data, loading, error, onRetry, onApprove, onReopen }: { sample: boolean; data: Record<string, unknown>; loading: boolean; error: string | null; onRetry: () => void; onApprove: (id: string) => void; onReopen: (id: string) => void }) {
+  const view = serviceCountView({ counts: data.counts, sheets: data.sheets, loading, error });
   return (
     <div className="fin-page">
-      {counts.map((count) => (
+      <Link className="fin-primary" href={hrefFor("count", sample, { from: "sheets" })}>New service count</Link>
+      {view.kind === "loading" ? <p className="fin-meta">Loading service counts</p> : null}
+      {error ? (
+        <section className="fin-panel">
+          <h2>Service counts could not be loaded</h2>
+          <p>{error}</p>
+          <button className="fin-secondary" type="button" onClick={onRetry}>Try again</button>
+        </section>
+      ) : null}
+      {view.kind === "empty" ? (
+        <section className="fin-panel">
+          <h2>No Sunday counts yet</h2>
+          <p>Start a count for this service. Building Fund is already included. Drafts and submitted counts stay in this list.</p>
+        </section>
+      ) : null}
+      {view.counts.map((count) => (
         <article className="fin-panel" key={count.id}>
-          <h2>{SERVICE_LABELS[count.serviceKey] ?? count.serviceKey}</h2>
-          <p className="fin-meta">{count.serviceDate} · {count.status} · {count.countedByName || "Counter"}</p>
+          <h2>{count.serviceDate}</h2>
+          <p>{SERVICE_LABELS[count.serviceKey] ?? count.serviceKey}</p>
+          <p className="fin-meta">{serviceCountStatusLabel(count.status)} · {count.countedByName || "Counter"}</p>
           <Link className="fin-secondary" href={hrefFor("count", sample, { from: "sheets", date: count.serviceDate })}>Open this count</Link>
           <div className="fin-actions-row">
             <button type="button" className="fin-secondary" onClick={() => onReopen(count.id)}>Reopen</button>
@@ -712,11 +762,19 @@ function SheetList({ sample, data, onApprove, onReopen }: { sample: boolean; dat
           </div>
         </article>
       ))}
+      {view.sheets.length ? (
+        <section className="fin-panel">
+          <h2>Earlier weekly sheets</h2>
+          {view.sheets.map((sheet) => (
+            <p key={sheet.id}>{sheet.weekEnding} · {serviceCountStatusLabel(sheet.status)}</p>
+          ))}
+        </section>
+      ) : null}
     </div>
   );
 }
 
-function PendingList({ data, sample, onVerify, onNav }: { data: Record<string, unknown>; sample: boolean; onVerify: (id: string) => void; onNav: (nav: NavOverride) => void }) {
+function PendingList({ data, sample, loading, onVerify, onNav }: { data: Record<string, unknown>; sample: boolean; loading: boolean; onVerify: (id: string) => void; onNav: (nav: NavOverride) => void }) {
   const contributions = (data.contributions as GiftRow[]) ?? [];
   const [selected, setSelected] = useState<GiftRow | null>(null);
   useEffect(() => {
@@ -749,7 +807,7 @@ function PendingList({ data, sample, onVerify, onNav }: { data: Record<string, u
             <span><strong>{row.donorName}</strong><br /><span className="fin-meta">{METHOD_LABELS[row.method] ?? row.method} · {formatCents(row.amountCents)}</span></span>
           </button>
         ))}
-        {!contributions.length ? <p className="fin-meta">No gifts are waiting.</p> : null}
+        {!contributions.length ? <p className="fin-meta">{loading ? "Loading pending gifts" : "No gifts are waiting."}</p> : null}
       </div>
       {intents.map((intent) => (
         <Link key={intent.id} className="fin-secondary" href={hrefFor("record", sample, { from: "pending", intent: intent.id })}>Match {METHOD_LABELS[intent.methodKey] ?? intent.methodKey}</Link>
@@ -762,8 +820,10 @@ function PendingList({ data, sample, onVerify, onNav }: { data: Record<string, u
   );
 }
 
-function Reconcile({ data, sample }: { data: Record<string, unknown>; sample: boolean }) {
-  const report = (data.report as ReportShape | undefined) ?? (sample
+function Reconcile({ data, sample, loading }: { data: Record<string, unknown>; sample: boolean; loading: boolean }) {
+  const loaded = data.report as ReportShape | undefined;
+  if (!sample && !loaded && loading) return <p className="fin-page fin-meta">Loading reconciliation</p>;
+  const report = loaded ?? (sample
     ? { grossCents: 80000, namedCents: 50000, anonymousCents: 30000, statementNote: "Named gifts inside a count stay inside that count." }
     : { grossCents: 0, namedCents: 0, anonymousCents: 0, statementNote: "The count total appears after this sheet is saved." });
   return (
@@ -776,7 +836,7 @@ function Reconcile({ data, sample }: { data: Record<string, unknown>; sample: bo
   );
 }
 
-function DonorList({ sample, data, initialMemberId = "", onFocus }: { sample: boolean; data: Record<string, unknown>; initialMemberId?: string; onFocus: (id: string) => void }) {
+function DonorList({ sample, data, loading, initialMemberId = "", onFocus }: { sample: boolean; data: Record<string, unknown>; loading: boolean; initialMemberId?: string; onFocus: (id: string) => void }) {
   const [person, setPerson] = useState<FinanceMemberMatch | null>(null);
   const [memberId, setMemberId] = useState(initialMemberId);
   useEffect(() => {
@@ -796,17 +856,21 @@ function DonorList({ sample, data, initialMemberId = "", onFocus }: { sample: bo
     <div className="fin-page">
       <FinanceMemberSearch sample={sample} label="Show one member's gifts" selected={person} onSelect={choose} onClear={() => choose(null)} />
       {memberId && !person ? <button type="button" className="fin-secondary" onClick={() => choose(null)}>Show every donor</button> : null}
-      <div className="fin-panel"><GiftRows rows={donors} /></div>
-      {person && !donors.length ? <p className="fin-meta">No gifts are linked to this member.</p> : null}
+      <div className="fin-panel">
+        {loading && !donors.length ? <p className="fin-meta">Loading donors</p> : null}
+        {!loading && !donors.length ? <p className="fin-meta">{person ? "No gifts are linked to this member." : "No gifts are recorded yet."}</p> : <GiftRows rows={donors} />}
+      </div>
     </div>
   );
 }
 
-function Thanks({ data, onResend }: { data: Record<string, unknown>; onResend: (id: string) => void }) {
+function Thanks({ data, loading, onResend }: { data: Record<string, unknown>; loading: boolean; onResend: (id: string) => void }) {
   const rows = (data.acknowledgments as { id: string; channel: string; status: string; contribution?: { donorName: string }; contributionId?: string }[]) ?? [];
   return (
     <div className="fin-page">
       <p className="fin-panel">{FINANCE_THANK_YOU}</p>
+      {loading && !rows.length ? <p className="fin-meta">Loading thank-you notes</p> : null}
+      {!loading && !rows.length ? <p className="fin-meta">No thank-you notes yet.</p> : null}
       {rows.map((row) => (
         <article className="fin-panel" key={row.id}>
           <div className="fin-row">
@@ -1162,7 +1226,13 @@ function sampleData(section: string): Record<string, unknown> {
   if (section === "pending") return { contributions: sampleGifts().slice(0, 2), intents: [{ id: "intent-1", amount: 40, methodKey: "zelle" }] };
   if (section === "donors") return { donors: sampleGifts() };
   if (section === "thanks") return { acknowledgments: [{ id: "ack-1", contributionId: "g1", channel: "in_app", status: "delivered", contribution: { donorName: "Ada Mensah" } }] };
-  if (section === "sheets") return { counts: [{ id: "count-1", serviceDate: "2026-12-06", serviceKey: "sunday_celebration", status: "submitted", countedByName: "Jordan Cole" }] };
+  if (section === "sheets") return {
+    counts: [
+      { id: "count-draft", serviceDate: "2026-12-06", serviceKey: "sunday_celebration", status: "draft", countedByName: "Jordan Cole" },
+      { id: "count-submitted", serviceDate: "2026-11-29", serviceKey: "sunday_celebration", status: "submitted", countedByName: "Ada Mensah" },
+      { id: "count-approved", serviceDate: "2026-11-22", serviceKey: "sunday_celebration", status: "approved", countedByName: "Ruth Boateng" },
+    ],
+  };
   if (section === "reports" || section === "reconcile" || section === "") return { pending: 2, recent: sampleGifts(), report: sampleReport(), counts: [{ serviceDate: "2026-12-06", serviceKey: "sunday_celebration", status: "submitted" }] };
   return {
     pending: 2,

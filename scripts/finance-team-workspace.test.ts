@@ -12,6 +12,7 @@ import { denverWeek, formatWeekLabel, periodRange } from "../src/lib/finance-tea
 import { financePreviewWritesBlocked } from "../src/lib/finance-team/preview";
 import { cashDenominationCheck, reconcileBatch } from "../src/lib/finance-team/reconciliation";
 import { buildContributionReport } from "../src/lib/finance-team/reports";
+import { financeLoadIsCurrent, readServiceCounts, serviceCountStatusLabel, serviceCountView } from "../src/lib/finance-team/service-counts";
 import { allowsFinanceAction, canIndependentlyApprove } from "../src/lib/finance-team/roles";
 import { buildDonorStatement } from "../src/lib/finance-team/statements";
 import { buildAppNavItems } from "../src/lib/use-app-nav-items";
@@ -426,6 +427,30 @@ test("acknowledgments retry a failed delivery and keep one inbox row per gift", 
   assert.equal(donorIdentityKey({ userId: "member-1", email: "ada@example.com" }), "member:member-1");
   assert.equal(donorIdentityKey({ email: "Ada@Example.com" }), "email:ada@example.com");
   assert.equal(donorIdentityKey({}), null);
+});
+
+test("an empty service-count payload stays a visible page state", () => {
+  assert.deepEqual(readServiceCounts(undefined), []);
+  assert.deepEqual(readServiceCounts({ counts: [] }), []);
+  assert.equal(serviceCountView({ counts: undefined, loading: true, error: null }).kind, "loading");
+  assert.equal(serviceCountView({ counts: [], loading: false, error: null }).kind, "empty");
+  assert.equal(serviceCountView({ counts: [], sheets: [{ id: "sheet-1", weekEnding: "2026-08-16", status: "submitted" }], loading: false, error: null }).kind, "empty");
+  assert.equal(serviceCountView({ counts: [], loading: false, error: "Unable to load finance." }).kind, "error");
+  const listed = serviceCountView({
+    counts: [
+      { id: "draft-1", serviceDate: "2026-12-06", serviceKey: "sunday_celebration", status: "draft", countedByName: "Jordan Cole" },
+      { id: "done-1", serviceDate: "2026-11-22", serviceKey: "sunday_celebration", status: "approved" },
+    ],
+    loading: false,
+    error: null,
+  });
+  assert.equal(listed.kind, "list");
+  assert.equal(listed.counts[0]?.serviceDate, "2026-12-06");
+  assert.equal(serviceCountStatusLabel(listed.counts[0]?.status ?? ""), "Draft");
+  assert.equal(serviceCountStatusLabel("approved"), "Approved");
+  assert.equal(serviceCountStatusLabel("submitted"), "Submitted");
+  assert.equal(financeLoadIsCurrent(2, 4), false);
+  assert.equal(financeLoadIsCurrent(4, 4), true);
 });
 
 test("the migration only adds finance storage", () => {
