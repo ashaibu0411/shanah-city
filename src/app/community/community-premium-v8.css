@@ -461,7 +461,8 @@
 
 .community-premium-v8 .community-page-solid,
 .community-premium-v8 .community-v6-shell {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6.25rem);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8.75rem);
+  scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8.75rem);
 }
 
 body:has(.community-premium-v8) .app-mobile-bottom-nav,

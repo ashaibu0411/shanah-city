@@ -216,7 +216,7 @@ export function CommunityComposer({
         const poster = await captureCommunityVideoPosterFile(file);
         if (poster) {
           try {
-            const uploaded = await uploadCommunityMediaClient(poster);
+            const uploaded = await uploadCommunityMediaClient(poster, { purpose: "poster" });
             if (uploaded.mediaType === "image") posterUrl = uploaded.mediaUrl;
           } catch {
             posterUrl = undefined;

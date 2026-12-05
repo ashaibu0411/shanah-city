@@ -39,15 +39,16 @@ async function handleCommunityBlobUpload(request: Request, body: HandleUploadBod
         throw new Error("Sign in to upload media.");
       }
 
+      const isPosterPath = pathname.startsWith("community/posters/");
       const isImagePath = pathname.startsWith("community/images/");
       const isVideoPath = pathname.startsWith("community/videos/");
       const isAudioPath = pathname.startsWith("community/audio/");
-      if (!isImagePath && !isVideoPath && !isAudioPath) {
+      if (!isPosterPath && !isImagePath && !isVideoPath && !isAudioPath) {
         throw new Error("Invalid upload path.");
       }
 
       return {
-        access,
+        access: isPosterPath ? "private" : access,
         allowedContentTypes: isVideoPath
           ? [...COMMUNITY_VIDEO_CONTENT_TYPES]
           : isAudioPath

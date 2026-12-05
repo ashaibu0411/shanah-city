@@ -20,6 +20,14 @@ const sizeClasses = {
   story: "h-[4.5rem] w-[4.5rem] text-base",
 };
 
+const avatarCache = new Map<string, string>();
+
+type AvatarPhoto = {
+  authorId?: string;
+  url: string | null;
+  broken: boolean;
+};
+
 export function CommunityAvatar({
   name,
   authorId,
@@ -28,34 +36,44 @@ export function CommunityAvatar({
   ring = false,
   className = "",
 }: CommunityAvatarProps) {
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<AvatarPhoto>({ authorId, url: null, broken: false });
+  if (photo.authorId !== authorId) {
+    setPhoto({
+      authorId,
+      url: authorId ? avatarCache.get(authorId) ?? null : null,
+      broken: false,
+    });
+  }
 
   useEffect(() => {
-    if (!authorId) {
-      setPhotoUrl(null);
-      return;
-    }
+    if (!authorId) return;
+    if (avatarCache.has(authorId)) return;
+    const controller = new AbortController();
     let cancelled = false;
-    let objectUrl = "";
-    void fetch(`/api/profile/avatar?userId=${encodeURIComponent(authorId)}`)
+    void fetch(`/api/profile/avatar?userId=${encodeURIComponent(authorId)}`, {
+      signal: controller.signal,
+    })
       .then(async (response) => {
         const type = response.headers.get("content-type") ?? "";
         if (!response.ok || !type.startsWith("image/")) throw new Error("No profile photo.");
         return response.blob();
       })
       .then((blob) => {
-        if (cancelled || !blob.type.startsWith("image/")) return;
-        objectUrl = URL.createObjectURL(blob);
-        setPhotoUrl(objectUrl);
+        if (cancelled || !blob.type.startsWith("image/") || blob.size < 32) return;
+        const objectUrl = URL.createObjectURL(blob);
+        avatarCache.set(authorId, objectUrl);
+        setPhoto({ authorId, url: objectUrl, broken: false });
       })
       .catch(() => {
-        if (!cancelled) setPhotoUrl(null);
+        if (!cancelled) setPhoto({ authorId, url: null, broken: false });
       });
     return () => {
       cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      controller.abort();
     };
   }, [authorId]);
+
+  const photoUrl = photo.authorId === authorId && !photo.broken ? photo.url : null;
 
   const inner = (
     <div
@@ -65,7 +83,15 @@ export function CommunityAvatar({
     >
       {photoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={photoUrl} alt="" className="h-full w-full object-cover" />
+        <img
+          src={photoUrl}
+          alt=""
+          className="h-full w-full object-cover"
+          onError={() => {
+            if (authorId) avatarCache.delete(authorId);
+            setPhoto({ authorId, url: null, broken: true });
+          }}
+        />
       ) : (
         <span aria-hidden>{authorInitial(name)}</span>
       )}

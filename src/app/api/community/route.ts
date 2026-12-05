@@ -30,12 +30,14 @@ import {
   getCommentOnPost,
   getCommunityPostById,
   getCommunityPostsForViewer,
+  listVisibleCommunityPosts,
   updateCommentOnPost,
   updateCommunityPost,
 } from "@/lib/member-server";
 import { resolveMinistryHubCommunityTarget } from "@/lib/group-ministry-community-server";
 import { listCommunityPostsForApi } from "@/lib/community-posts-api-server";
 import { notifyCommunityPost } from "@/lib/push-server";
+import { presentCommunityPostForViewer } from "@/lib/community-poster";
 import { isConfirmedCommunityQaAuthorEmail, isConfirmedCommunityQaContent } from "@/lib/community-qa-content";
 import { notifyMemberMentions } from "@/lib/mention-notify-server";
 
@@ -105,7 +107,14 @@ async function finalizeCommunityPostForViewer(
   const isAdmin = user ? await canManageAsAdmin(user) : false;
   const [enriched] = await enrichCommunityPostsForViewer([post], user?.id);
   const withPostAccess = attachCanManageToPosts([enriched], user, isAdmin)[0];
-  return attachCanManageToPostComments([withPostAccess], user, isAdmin)[0];
+  return presentCommunityPostForViewer(
+    attachCanManageToPostComments([withPostAccess], user, isAdmin)[0],
+  );
+}
+
+async function viewerCanSeePost(postId: string, userId?: string | null) {
+  const posts = await listVisibleCommunityPosts(userId);
+  return posts.some((post) => post.id === postId);
 }
 
 export async function GET(request: Request) {
@@ -129,7 +138,7 @@ export async function POST(request: Request) {
 
   if (body.action === "comment" || body.action === "reply") {
     const targetPost = await getCommunityPostById(String(body.postId ?? ""));
-    if (!targetPost || isConfirmedCommunityQaContent(targetPost)) {
+    if (!targetPost || isConfirmedCommunityQaContent(targetPost) || !(await viewerCanSeePost(targetPost.id, user?.id))) {
       return NextResponse.json({ error: "Post not found." }, { status: 404 });
     }
     const parentCommentId =
@@ -252,7 +261,7 @@ export async function POST(request: Request) {
   if (body.action === "react") {
     const postId = String(body.postId ?? "").trim();
     const targetPost = postId ? await getCommunityPostById(postId) : null;
-    if (!targetPost || isConfirmedCommunityQaContent(targetPost)) {
+    if (!targetPost || isConfirmedCommunityQaContent(targetPost) || !(await viewerCanSeePost(targetPost.id, user?.id))) {
       return NextResponse.json({ error: "Post not found." }, { status: 404 });
     }
     const kind = String(body.kind ?? "").trim();
@@ -329,7 +338,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Post not found." }, { status: 404 });
     }
 
-    return NextResponse.json({ post: { ...updated, canManage: true } });
+    return NextResponse.json({
+      post: presentCommunityPostForViewer({ ...updated, canManage: true }),
+    });
   }
 
   const content = String(body.content ?? "").trim();
@@ -441,5 +452,5 @@ export async function POST(request: Request) {
     });
   }
 
-  return NextResponse.json({ post }, { status: 201 });
+  return NextResponse.json({ post: presentCommunityPostForViewer(post) }, { status: 201 });
 }

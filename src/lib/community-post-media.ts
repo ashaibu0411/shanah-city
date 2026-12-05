@@ -1,4 +1,4 @@
-import { isAllowedCommunityMediaUrl } from "@/lib/community-media-shared";
+import { isAllowedCommunityMediaUrl, isAllowedCommunityPosterUrl } from "@/lib/community-media-shared";
 import type { CommunityPost, CommunityPostMediaItem } from "@/lib/member-types";
 
 export const COMMUNITY_POST_MAX_MEDIA = 10;
@@ -13,7 +13,7 @@ export function parseCommunityPostMediaItems(raw: unknown): CommunityPostMediaIt
     if (item.type !== "image" && item.type !== "video") continue;
     if (!isAllowedCommunityMediaUrl(item.url)) continue;
     const posterUrl =
-      typeof item.posterUrl === "string" && isAllowedCommunityMediaUrl(item.posterUrl)
+      typeof item.posterUrl === "string" && isAllowedCommunityPosterUrl(item.posterUrl)
         ? item.posterUrl
         : undefined;
     items.push({

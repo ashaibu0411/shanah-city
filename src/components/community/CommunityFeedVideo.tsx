@@ -44,6 +44,33 @@ export function CommunityFeedVideo({
   }, []);
 
   useEffect(() => {
+    const video = videoRef.current;
+    if (!video || poster) return;
+    const capture = () => {
+      if (video.videoWidth < 2 || video.videoHeight < 2) return;
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.min(video.videoWidth, 480);
+        canvas.height = Math.round(canvas.width * (video.videoHeight / video.videoWidth));
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) return;
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const sample = context.getImageData(0, 0, Math.min(canvas.width, 16), Math.min(canvas.height, 16));
+        let bright = 0;
+        for (let index = 0; index < sample.data.length; index += 4) {
+          bright += sample.data[index] + sample.data[index + 1] + sample.data[index + 2];
+        }
+        if (bright / (sample.data.length / 4) < 24) return;
+        video.poster = canvas.toDataURL("image/jpeg", 0.8);
+      } catch {
+        // Cross-origin or undecodable frames keep the play button and branded highlight tile.
+      }
+    };
+    video.addEventListener("loadeddata", capture);
+    return () => video.removeEventListener("loadeddata", capture);
+  }, [poster]);
+
+  useEffect(() => {
     const pause = () => {
       videoRef.current?.pause();
       setPlaying(false);

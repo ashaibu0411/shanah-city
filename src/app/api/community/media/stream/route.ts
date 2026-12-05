@@ -26,6 +26,9 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const pathname = (searchParams.get("pathname") ?? "").trim().replace(/^\/+/, "");
+  if (pathname.startsWith("community/posters/")) {
+    return NextResponse.json({ error: "Thumbnails use the poster route." }, { status: 403 });
+  }
   if (!isAllowedCommunityStreamPathname(pathname)) {
     return NextResponse.json({ error: "Invalid media path." }, { status: 403 });
   }

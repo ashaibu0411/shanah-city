@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
-import { saveCommunityMedia } from "@/lib/community-media-server";
+import { saveCommunityMedia, saveCommunityPoster } from "@/lib/community-media-server";
 
 export async function POST(request: Request) {
   const cookieStore = await cookies();
@@ -20,6 +20,10 @@ export async function POST(request: Request) {
   }
 
   try {
+    if (String(formData.get("purpose") ?? "") === "poster") {
+      const mediaUrl = await saveCommunityPoster(file);
+      return NextResponse.json({ mediaUrl, mediaType: "image" });
+    }
     const { mediaUrl, mediaType } = await saveCommunityMedia(file);
     return NextResponse.json({ mediaUrl, mediaType });
   } catch (error) {

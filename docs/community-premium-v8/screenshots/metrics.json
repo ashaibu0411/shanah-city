@@ -8,11 +8,11 @@
       "overflow": 0
     },
     "nav": {
-      "domContentLoadedMs": 1284,
-      "loadMs": 2068,
-      "transferBytes": 30379
+      "domContentLoadedMs": 478,
+      "loadMs": 1453,
+      "transferBytes": 33069
     },
-    "elapsedMs": 6403,
+    "elapsedMs": 4563,
     "file": "community-v8-light-320.png"
   },
   {
@@ -24,11 +24,11 @@
       "overflow": 0
     },
     "nav": {
-      "domContentLoadedMs": 488,
-      "loadMs": 1245,
-      "transferBytes": 30374
+      "domContentLoadedMs": 400,
+      "loadMs": 1229,
+      "transferBytes": 33079
     },
-    "elapsedMs": 5684,
+    "elapsedMs": 4206,
     "file": "community-v8-light-360.png"
   },
   {
@@ -40,11 +40,11 @@
       "overflow": 0
     },
     "nav": {
-      "domContentLoadedMs": 516,
-      "loadMs": 1264,
-      "transferBytes": 30384
+      "domContentLoadedMs": 504,
+      "loadMs": 1518,
+      "transferBytes": 33077
     },
-    "elapsedMs": 5200,
+    "elapsedMs": 5285,
     "file": "community-v8-light-390.png"
   },
   {
@@ -56,11 +56,11 @@
       "overflow": 0
     },
     "nav": {
-      "domContentLoadedMs": 513,
-      "loadMs": 1258,
-      "transferBytes": 30384
+      "domContentLoadedMs": 387,
+      "loadMs": 1794,
+      "transferBytes": 33083
     },
-    "elapsedMs": 5844,
+    "elapsedMs": 5031,
     "file": "community-v8-light-430.png"
   },
   {
@@ -72,11 +72,11 @@
       "overflow": 0
     },
     "nav": {
-      "domContentLoadedMs": 534,
-      "loadMs": 1217,
-      "transferBytes": 30373
+      "domContentLoadedMs": 342,
+      "loadMs": 1154,
+      "transferBytes": 33084
     },
-    "elapsedMs": 5206,
+    "elapsedMs": 4716,
     "file": "community-v8-light-768.png"
   },
   {
@@ -88,11 +88,11 @@
       "overflow": 0
     },
     "nav": {
-      "domContentLoadedMs": 383,
-      "loadMs": 1106,
-      "transferBytes": 30368
+      "domContentLoadedMs": 593,
+      "loadMs": 1699,
+      "transferBytes": 33086
     },
-    "elapsedMs": 5589,
+    "elapsedMs": 5321,
     "file": "community-v8-light-1440.png"
   },
   {
@@ -104,11 +104,11 @@
       "overflow": 0
     },
     "nav": {
-      "domContentLoadedMs": 433,
-      "loadMs": 1142,
-      "transferBytes": 30375
+      "domContentLoadedMs": 505,
+      "loadMs": 1466,
+      "transferBytes": 33084
     },
-    "elapsedMs": 5033,
+    "elapsedMs": 5197,
     "file": "community-v8-dark-320.png"
   },
   {
@@ -120,11 +120,11 @@
       "overflow": 0
     },
     "nav": {
-      "domContentLoadedMs": 472,
-      "loadMs": 1255,
-      "transferBytes": 30368
+      "domContentLoadedMs": 464,
+      "loadMs": 1488,
+      "transferBytes": 33090
     },
-    "elapsedMs": 5292,
+    "elapsedMs": 5131,
     "file": "community-v8-dark-360.png"
   },
   {
@@ -136,11 +136,11 @@
       "overflow": 0
     },
     "nav": {
-      "domContentLoadedMs": 533,
-      "loadMs": 1280,
-      "transferBytes": 30381
+      "domContentLoadedMs": 532,
+      "loadMs": 1572,
+      "transferBytes": 33088
     },
-    "elapsedMs": 5229,
+    "elapsedMs": 5626,
     "file": "community-v8-dark-390.png"
   },
   {
@@ -152,11 +152,11 @@
       "overflow": 0
     },
     "nav": {
-      "domContentLoadedMs": 509,
-      "loadMs": 1372,
-      "transferBytes": 30370
+      "domContentLoadedMs": 497,
+      "loadMs": 1543,
+      "transferBytes": 33091
     },
-    "elapsedMs": 5790,
+    "elapsedMs": 5100,
     "file": "community-v8-dark-430.png"
   },
   {
@@ -168,11 +168,11 @@
       "overflow": 0
     },
     "nav": {
-      "domContentLoadedMs": 590,
-      "loadMs": 1263,
-      "transferBytes": 30377
+      "domContentLoadedMs": 539,
+      "loadMs": 1624,
+      "transferBytes": 33091
     },
-    "elapsedMs": 5152,
+    "elapsedMs": 5189,
     "file": "community-v8-dark-768.png"
   },
   {
@@ -184,11 +184,11 @@
       "overflow": 0
     },
     "nav": {
-      "domContentLoadedMs": 536,
-      "loadMs": 1256,
-      "transferBytes": 30380
+      "domContentLoadedMs": 1705,
+      "loadMs": 2457,
+      "transferBytes": 33087
     },
-    "elapsedMs": 5229,
+    "elapsedMs": 6143,
     "file": "community-v8-dark-1440.png"
   }
 ]
