@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatCents } from "@/lib/finance-team/money";
 import { denverIsoDate } from "@/lib/finance-team/periods";
+import { FinanceEmailSuggest, FinanceMemberSearch } from "@/components/finance-team/FinanceMemberSearch";
+import type { FinanceMemberMatch } from "@/lib/finance-team/member-search";
 
 const TABS = [
   ["overview", "Overview"],
@@ -116,9 +118,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
   const [queueNote, setQueueNote] = useState(sample ? "Ada Mensah reported a Zelle gift. It stays in review until Finance matches it." : "");
   const [message, setMessage] = useState<string | null>(sample ? "Sample preview. Nothing here is a real partnership." : null);
   const [tone, setTone] = useState<"ok" | "error">(sample ? "ok" : "error");
-  const [query, setQuery] = useState(sample ? "Ada" : "");
-  const [members, setMembers] = useState<{ id: string; name: string; email: string }[]>(sample ? [{ id: "sample-member", name: "Ada Mensah", email: "ada@example.com" }] : []);
-  const [selected, setSelected] = useState<{ id: string; name: string; email: string } | null>(sample ? { id: "sample-member", name: "Ada Mensah", email: "ada@example.com" } : null);
+  const [selected, setSelected] = useState<FinanceMemberMatch | null>(sample ? { id: "sample-member", name: "Ada Mensah", firstName: "Ada", lastName: "Mensah", email: "ada@example.com", phone: "3035550100", avatarUrl: null } : null);
   const [inviteEmail, setInviteEmail] = useState("");
   const [amount, setAmount] = useState("250.00");
   const [notes, setNotes] = useState("");
@@ -188,16 +188,6 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
       });
   }, [sample, tab, period, reloadKey]);
 
-  useEffect(() => {
-    if (sample || query.trim().length < 2) return;
-    const handle = setTimeout(() => {
-      void fetch(`/api/finance/team?view=members&q=${encodeURIComponent(query)}`)
-        .then((response) => response.json())
-        .then((body) => setMembers(body.members ?? []));
-    }, 200);
-    return () => clearTimeout(handle);
-  }, [query, sample]);
-
   async function enroll(event: React.FormEvent) {
     event.preventDefault();
     if (sample) {
@@ -214,8 +204,9 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
       body: JSON.stringify({
         action: "enroll",
         userId: selected?.id ?? null,
-        inviteName: selected?.name ?? query,
+        inviteName: selected?.name ?? inviteEmail,
         inviteEmail: selected?.email ?? inviteEmail,
+        invitePhone: selected?.phone ?? null,
         amountCents: Math.round(Number(amount) * 100),
         startDate,
         preferredDay: Number(preferredDay),
@@ -361,21 +352,14 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
           <p className="fin-meta">Step {step + 1} of 4</p>
           {step === 0 ? (
             <>
-              <label>Find a member
-                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, email, or phone" autoComplete="off" />
-              </label>
-              <div className="fin-list">
-                {members.map((member) => (
-                  <button type="button" key={member.id} className="fin-row" onClick={() => { setSelected(member); setQuery(member.name); }}>
-                    <span><strong>{member.name}</strong><br /><span className="fin-meta">{member.email}</span></span>
-                    <span>{selected?.id === member.id ? "Selected" : ""}</span>
-                  </button>
-                ))}
-              </div>
-              {selected ? <p className="fin-meta">{selected.name} is filled from the member record. {selected.email}</p> : (
-                <label>Email for someone not in the app yet
-                  <input type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} />
-                </label>
+              <FinanceMemberSearch sample={sample} label="Find a member" selected={selected} onSelect={setSelected} onClear={() => setSelected(null)} />
+              {selected ? null : (
+                <>
+                  <label>Email for someone not in the app yet
+                    <input type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} autoComplete="off" />
+                  </label>
+                  <FinanceEmailSuggest sample={sample} email={inviteEmail} onUseMember={setSelected} />
+                </>
               )}
               <label>Private note for Finance
                 <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
@@ -418,7 +402,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
           {step === 3 ? (
             <>
               <h2>Review</h2>
-              <p>{selected?.name || query || "New invite"}</p>
+              <p>{selected?.name || inviteEmail || "New invite"}</p>
               <p className="fin-meta">{formatCents(Math.round(Number(amount || 0) * 100))} each month from {startDate}. Preferred day {preferredDay}. {kind}. {channel}.</p>
               <p className="fin-meta">Activating creates the partnership and their private page. It does not create a second tithe entry.</p>
             </>

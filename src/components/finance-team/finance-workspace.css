@@ -211,7 +211,24 @@ button.fin-row { width: 100%; border: 0; background: transparent; color: inherit
 .fin-up { color: #1f9d6a; font-size: 12px; }
 
 .fin-page { padding: 8px 16px 0; }
-.fin-page-title { text-align: center; padding: 8px 36px 0; }
+.fin-page-title { text-align: center; padding: 8px 16px 0; }
+.fin-back-bar { display: flex; padding: 8px 16px 0; }
+.fin-back-bar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--fin-line);
+  border-radius: 999px;
+  background: var(--fin-card);
+  color: var(--fin-ink);
+  font-size: 15px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.fin-success-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.fin-success-actions .fin-primary,
+.fin-success-actions .fin-secondary { width: 100%; text-align: center; }
 .fin-page-title h1 { font-size: 22px; color: #1d3d73; }
 html.dark .fin-page-title h1 { color: #f5f7fb; }
 .fin-page-title p { margin: 4px 0 0; color: var(--fin-muted); font-size: 14px; }
@@ -337,6 +354,11 @@ html.dark .fin-sticky { background: #f4f6fb; color: #12182c; }
 
 .fin-progress { display: flex; height: 8px; overflow: hidden; border-radius: 999px; background: #eceff5; margin-top: 12px; }
 .fin-progress i { display: block; height: 100%; }
+.fin-member-results { display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; margin-top: 8px; }
+.fin-member-results .fin-row { justify-content: flex-start; }
+.fin-member-card { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 64px; }
+.fin-member-card .fin-link { margin-left: auto; }
+.fin-member-card img.fin-avatar { object-fit: cover; }
 .fin-covenant-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
 .fin-covenant-nav button {
   min-height: 44px;

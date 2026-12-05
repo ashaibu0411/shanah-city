@@ -9,6 +9,8 @@ import { centsFromInput, formatCents, sumCents } from "@/lib/finance-team/money"
 import { denverIsoDate } from "@/lib/finance-team/periods";
 import { FINANCE_THANK_YOU } from "@/lib/finance-team/acknowledgments";
 import { CovenantPartners } from "@/components/finance-team/CovenantPartners";
+import { FinanceEmailSuggest, FinanceGuestFields, FinanceMemberSearch } from "@/components/finance-team/FinanceMemberSearch";
+import type { FinanceMemberMatch } from "@/lib/finance-team/member-search";
 import "./finance-workspace.css";
 
 const PRIMARY = [
@@ -39,7 +41,7 @@ function hrefFor(section: string, sample: boolean) {
   return sample ? `${path}?sample=1` : path;
 }
 
-export function FinanceWorkspace({ section = "", sample = false, initialStep = 0, initialIntent = "", initialTab = "overview" }: { section?: string; sample?: boolean; initialStep?: number; initialIntent?: string; initialTab?: string }) {
+export function FinanceWorkspace({ section = "", sample = false, initialStep = 0, initialIntent = "", initialTab = "overview", initialMemberId = "" }: { section?: string; sample?: boolean; initialStep?: number; initialIntent?: string; initialTab?: string; initialMemberId?: string }) {
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(sample ? "Sample records only. Nothing here is a real gift." : null);
   const [noticeTone, setNoticeTone] = useState<"ok" | "error">(sample ? "ok" : "error");
@@ -61,19 +63,21 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   const [confirmSplit, setConfirmSplit] = useState(false);
   const [confirmDuplicate, setConfirmDuplicate] = useState(false);
   const [donorKind, setDonorKind] = useState("member");
-  const [query, setQuery] = useState(sample ? "Ada" : "");
-  const [selectedMember, setSelectedMember] = useState(sample ? "sample-member" : "");
+  const [selectedPerson, setSelectedPerson] = useState<FinanceMemberMatch | null>(sample ? { id: "sample-member", name: "Ada Mensah", firstName: "Ada", lastName: "Mensah", email: "ada@example.com", phone: "3035550100", avatarUrl: null } : null);
   const [donorName, setDonorName] = useState(sample ? "Ada Mensah" : "");
   const [donorEmail, setDonorEmail] = useState(sample ? "ada@example.com" : "");
   const [donorPhone, setDonorPhone] = useState("");
-  const [members, setMembers] = useState<{ id: string; name: string; email: string }[]>(sample ? [{ id: "sample-member", name: "Ada Mensah", email: "ada@example.com" }] : []);
   const [denoms, setDenoms] = useState<Record<string, number>>(sample ? { "10000": 2, "2000": 2 } : {});
   const [showBills, setShowBills] = useState(sample);
   const [fundIndex, setFundIndex] = useState(0);
   const [cells, setCells] = useState<Record<string, string>>(sample ? { "offering:cash": "800.00" } : {});
   const [entryKey, setEntryKey] = useState(() => (sample ? "sample-key" : `entry-${Date.now()}`));
   const [serviceCountId, setServiceCountId] = useState(sample ? "count-1" : "");
-  const [intentId, setIntentId] = useState(initialIntent || (sample ? "" : ""));
+  const [intentId, setIntentId] = useState("");
+  const [savedGift, setSavedGift] = useState<SavedGift | null>(null);
+  const [showGiftDetails, setShowGiftDetails] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
+  const appliedIntent = useRef("");
   const [serviceDate, setServiceDate] = useState(() => (sample ? "2026-12-06" : denverIsoDate()));
   const [serviceKey, setServiceKey] = useState("sunday_celebration");
   const [varianceNote, setVarianceNote] = useState("");
@@ -99,17 +103,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
         setMessage(error.message);
         setReady(true);
       });
-  }, [sample, section]);
-
-  useEffect(() => {
-    if (sample || query.trim().length < 2) return;
-    const handle = setTimeout(() => {
-      void fetch(`/api/finance/team?view=members&q=${encodeURIComponent(query)}`)
-        .then((response) => response.json())
-        .then((body) => setMembers(body.members ?? []));
-    }, 200);
-    return () => clearTimeout(handle);
-  }, [query, sample]);
+  }, [sample, section, reloadTick]);
 
   const lines = useMemo(() => Object.entries(cells).map(([key, value]) => {
     const [fundKey, method] = key.split(":");
@@ -136,8 +130,99 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   }, [sample, section, ready, serviceDate, serviceKey, counts]);
   const report = (data.report as ReportShape | undefined) ?? (section === "" ? undefined : undefined);
 
+  const giftDirty = section === "record" && !savedGift && (
+    step > 0
+    || amount.trim() !== (sample ? "150.00" : "")
+    || (sample ? selectedPerson?.id !== "sample-member" : selectedPerson !== null)
+    || donorName.trim() !== (sample ? "Ada Mensah" : "")
+    || donorEmail.trim() !== (sample ? "ada@example.com" : "")
+    || donorPhone.trim() !== ""
+    || reference.trim() !== ""
+    || notes.trim() !== ""
+    || secondFund.trim() !== ""
+    || intentId !== ""
+  );
+
+  useEffect(() => {
+    if (!giftDirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    const intercept = (event: MouseEvent) => {
+      const anchor = (event.target as Element | null)?.closest("a");
+      if (!anchor) return;
+      const href = anchor.getAttribute("href");
+      if (!href || href.startsWith("#")) return;
+      const next = new URL(href, window.location.href);
+      if (next.pathname === window.location.pathname && next.search === window.location.search) return;
+      if (!window.confirm("This gift has not been saved. Leave without saving?")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    document.addEventListener("click", intercept, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", intercept, true);
+    };
+  }, [giftDirty]);
+
+  function startAnotherGift() {
+    setSavedGift(null);
+    setShowGiftDetails(false);
+    setEntryKey(`entry-${Date.now()}`);
+    setAmount("");
+    setFundAmount("");
+    setSecondFund("");
+    setSecondFundKey("");
+    setReference("");
+    setNotes("");
+    setConfirmSplit(false);
+    setConfirmDuplicate(false);
+    setIntentId("");
+    setSelectedPerson(null);
+    setDonorName("");
+    setDonorEmail("");
+    setDonorPhone("");
+    setDonorKind("member");
+    setMethod("cash");
+    setFundKey("tithe");
+    setVerification("pending");
+    setAck("auto");
+    setStep(0);
+    setMessage(null);
+    setReloadTick((value) => value + 1);
+    router.refresh();
+  }
+
+  function rememberGift(contribution: SavedGift) {
+    setSavedGift(contribution);
+    setShowGiftDetails(false);
+    setNoticeTone("ok");
+    setMessage(sample ? "Sample mode does not save this gift." : "Gift recorded.");
+    setReloadTick((value) => value + 1);
+    router.refresh();
+  }
+
   async function post(body: Record<string, unknown>) {
     if (sample) {
+      if (body.action === "record") {
+        rememberGift({
+          id: "sample-gift",
+          donorName: donorKind === "anonymous" ? "Anonymous" : donorKind === "member" ? selectedPerson?.name || "Name unavailable" : donorName,
+          donorEmail: donorKind === "member" ? selectedPerson?.email ?? null : donorKind === "anonymous" ? null : donorEmail || null,
+          donorPhone: donorKind === "member" ? selectedPerson?.phone ?? null : donorKind === "anonymous" ? null : donorPhone || null,
+          userId: donorKind === "member" ? selectedPerson?.id ?? null : null,
+          amountCents: centsFromInput(amount) ?? 0,
+          method,
+          givenOn,
+          status: verification,
+          fundKey,
+        });
+        return;
+      }
       setNoticeTone("ok");
       setMessage("Sample mode does not save.");
       return;
@@ -151,13 +236,19 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
     }
     setNoticeTone("ok");
     if (body.action === "record") {
-      setEntryKey(`entry-${Date.now()}`);
-      setAmount("");
-      setFundAmount("");
-      setSecondFund("");
-      setStep(0);
-      setIntentId("");
-      setMessage("Saved. Enter the next gift.");
+      const contribution = payload.contribution as SavedGift & { allocations?: { fundKey: string }[] };
+      rememberGift({
+        id: contribution.id,
+        donorName: contribution.donorName,
+        donorEmail: contribution.donorEmail,
+        donorPhone: contribution.donorPhone,
+        userId: contribution.userId,
+        amountCents: contribution.amountCents,
+        method: contribution.method,
+        givenOn: contribution.givenOn,
+        status: contribution.status,
+        fundKey: contribution.allocations?.[0]?.fundKey || fundKey,
+      });
       return;
     }
     if (body.action === "save-count") {
@@ -180,19 +271,36 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
     setMethod(methodKey);
     if (intent.fund) setFundKey(intent.fund);
     setDonorKind("member");
-    setSelectedMember(intent.userId);
-    if (intent.member) {
-      setDonorName(intent.member.displayName || intent.member.name);
-      setDonorEmail(intent.member.email);
-      if (intent.member.phone) setDonorPhone(intent.member.phone);
-    }
+    const name = intent.member?.displayName || intent.member?.name || "";
+    const [firstName, ...rest] = name.split(" ");
+    setSelectedPerson({
+      id: intent.userId,
+      name,
+      firstName: firstName || null,
+      lastName: rest.join(" ") || null,
+      email: intent.member?.email || null,
+      phone: intent.member?.phone || null,
+      avatarUrl: null,
+    });
+    setDonorName("");
+    setDonorEmail("");
+    setDonorPhone("");
+  }
+
+  function chooseDonorKind(next: string) {
+    setDonorKind(next);
+    setSelectedPerson(null);
+    setDonorName("");
+    setDonorEmail("");
+    setDonorPhone("");
   }
 
   useEffect(() => {
-    if (!initialIntent || !intents.some((intent) => intent.id === initialIntent)) return;
-    if (intentId === initialIntent) return;
+    if (!initialIntent || appliedIntent.current === initialIntent) return;
+    if (!intents.some((intent) => intent.id === initialIntent)) return;
+    appliedIntent.current = initialIntent;
     applyIntent(initialIntent);
-  }, [initialIntent, intents, intentId]);
+  }, [initialIntent, intents]);
 
   function submitCount(submit: boolean) {
     void post({
@@ -220,14 +328,43 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
           ready={sample || ready}
         />
       ) : (
-        <header className="fin-page-title">
-          <Link className="fin-back" href={hrefFor("", sample)} aria-label="Back to finance">‹</Link>
-          <h1>{titleFor(section)}</h1>
-          <p>{subtitleFor(section)}</p>
-        </header>
+        <>
+          <div className="fin-back-bar">
+            <Link href={hrefFor("", sample)}>Back to Finance</Link>
+          </div>
+          <header className="fin-page-title">
+            <h1>{titleFor(section)}</h1>
+            <p>{subtitleFor(section)}</p>
+          </header>
+        </>
       )}
 
-      {section === "record" ? (
+      {section === "record" && savedGift ? (
+        <div className="fin-page">
+          <section className="fin-panel">
+            <h2>Gift recorded</h2>
+            <p>{savedGift.donorName} · {formatCents(savedGift.amountCents)}</p>
+            <p className="fin-meta">{METHOD_LABELS[savedGift.method] ?? savedGift.method} · {fundLabel(savedGift.fundKey)} · {savedGift.givenOn}</p>
+            <div className="fin-success-actions">
+              <button className="fin-primary" type="button" onClick={startAnotherGift}>Record another gift</button>
+              <Link className="fin-secondary" href={hrefFor("", sample)}>Return to Finance Dashboard</Link>
+              <button className="fin-secondary" type="button" onClick={() => setShowGiftDetails((open) => !open)}>{showGiftDetails ? "Hide contribution details" : "View contribution details"}</button>
+            </div>
+            {showGiftDetails ? (
+              <div>
+                <p className="fin-meta">Donor: {savedGift.donorName}</p>
+                <p className="fin-meta">Email: {savedGift.donorEmail || "Email unavailable"}</p>
+                <p className="fin-meta">Phone: {savedGift.donorPhone || "Phone unavailable"}</p>
+                <p className="fin-meta">Member ID: {savedGift.userId || "Not a member gift"}</p>
+                <p className="fin-meta">Status: {savedGift.status}</p>
+                <p className="fin-meta">Record: {savedGift.id}</p>
+              </div>
+            ) : null}
+          </section>
+        </div>
+      ) : null}
+
+      {section === "record" && !savedGift ? (
         <form className="fin-page" onSubmit={(event) => {
           event.preventDefault();
           if (step < 2) {
@@ -238,10 +375,10 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
             action: "record",
             idempotencyKey: entryKey,
             donorKind,
-            userId: selectedMember,
-            donorName,
-            donorEmail,
-            donorPhone,
+            userId: donorKind === "member" ? selectedPerson?.id ?? "" : null,
+            donorName: donorKind === "member" ? selectedPerson?.name ?? "" : donorName,
+            donorEmail: donorKind === "anonymous" ? "" : donorKind === "member" ? selectedPerson?.email ?? "" : donorEmail,
+            donorPhone: donorKind === "anonymous" ? "" : donorKind === "member" ? selectedPerson?.phone ?? "" : donorPhone,
             amount,
             method,
             reference,
@@ -259,36 +396,32 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
             ],
           });
         }}>
+          <p className="fin-meta">Step {step + 1} of 3</p>
           {step === 0 ? (
             <>
               <label>Who gave
-                <select value={donorKind} onChange={(event) => setDonorKind(event.target.value)}>
-                  <option value="member">Member</option>
-                  <option value="non_app">Someone not in the app</option>
-                  <option value="anonymous">Anonymous</option>
+                <select value={donorKind} onChange={(event) => chooseDonorKind(event.target.value)}>
+                  <option value="member">Existing church member</option>
+                  <option value="non_app">Guest or external donor</option>
+                  <option value="anonymous">Anonymous donor</option>
                 </select>
               </label>
               {donorKind === "member" ? (
-                <label>Find member
-                  <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or email" autoComplete="off" />
-                </label>
+                <FinanceMemberSearch sample={sample} selected={selectedPerson} onSelect={setSelectedPerson} onClear={() => setSelectedPerson(null)} />
               ) : null}
-              <div className="fin-list">
-                {donorKind === "member" ? members.map((member) => (
-                  <button type="button" key={member.id} className="fin-row" onClick={() => { setSelectedMember(member.id); setDonorName(member.name); setDonorEmail(member.email); }}>
-                    <span className="fin-avatar">{initials(member.name)}</span>
-                    <span><strong>{member.name}</strong><br /><span className="fin-meta">{member.email}</span></span>
-                    <span>{selectedMember === member.id ? "Selected" : ""}</span>
-                  </button>
-                )) : null}
-              </div>
-              {donorKind !== "anonymous" ? (
-                <>
-                  <label>Donor name<input value={donorName} onChange={(event) => setDonorName(event.target.value)} /></label>
-                  <label>E-mail<input type="email" value={donorEmail} onChange={(event) => setDonorEmail(event.target.value)} /></label>
-                  <label>Phone<input inputMode="tel" value={donorPhone} onChange={(event) => setDonorPhone(event.target.value)} /></label>
-                </>
+              {donorKind === "non_app" ? (
+                <FinanceGuestFields
+                  sample={sample}
+                  name={donorName}
+                  email={donorEmail}
+                  phone={donorPhone}
+                  onName={setDonorName}
+                  onEmail={setDonorEmail}
+                  onPhone={setDonorPhone}
+                  onUseMember={(member) => { chooseDonorKind("member"); setSelectedPerson(member); }}
+                />
               ) : null}
+              {donorKind === "anonymous" ? <p className="fin-meta">No name, email, or phone is stored for an anonymous gift.</p> : null}
             </>
           ) : null}
           {step === 1 ? (
@@ -338,7 +471,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
             </>
           ) : null}
           <button className="fin-primary" type="submit">{step < 2 ? "Continue" : "Save gift"}</button>
-          {step > 0 ? <button className="fin-secondary" type="button" onClick={() => setStep(step - 1)}>Back</button> : null}
+          {step > 0 ? <button className="fin-secondary" type="button" onClick={() => setStep(step - 1)}>Previous step</button> : null}
         </form>
       ) : null}
 
@@ -388,23 +521,14 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
 
       {section === "sheets" ? <SheetList data={data} onApprove={(countId) => void post({ action: "approve-count", countId })} onReopen={(countId) => void post({ action: "reopen-count", countId, reason: "Correction after review" })} /> : null}
       {section === "pending" ? <PendingList data={data} sample={sample} onVerify={(contributionId) => void post({ action: "verify", contributionId })} /> : null}
-      {section === "reconcile" ? <Reconcile data={data} /> : null}
-      {section === "donors" ? <DonorList data={data} /> : null}
+      {section === "reconcile" ? <Reconcile data={data} sample={sample} /> : null}
+      {section === "donors" ? <DonorList sample={sample} data={data} initialMemberId={initialMemberId} /> : null}
       {section === "thanks" ? <Thanks data={data} onResend={(contributionId) => void post({ action: "resend", contributionId })} /> : null}
       {section === "reports" ? <ReportView data={data} sample={sample} report={report} /> : null}
       {section === "statements" ? <StatementForm sample={sample} onDraft={(body) => void post(body)} /> : null}
       {section === "covenant" ? <CovenantPartners sample={sample} initialTab={initialTab} initialStep={initialStep} /> : null}
 
-      {section === "settings" ? (
-        <Settings
-          query={query}
-          members={members}
-          selectedMember={selectedMember}
-          onQuery={setQuery}
-          onSelect={setSelectedMember}
-          onSave={(body) => void post(body)}
-        />
-      ) : null}
+      {section === "settings" ? <Settings sample={sample} onSave={(body) => void post(body)} /> : null}
     </div>
   );
 }
@@ -513,8 +637,10 @@ function PendingList({ data, sample, onVerify }: { data: Record<string, unknown>
   );
 }
 
-function Reconcile({ data }: { data: Record<string, unknown> }) {
-  const report = (data.report as ReportShape | undefined) ?? { grossCents: 80000, namedCents: 50000, anonymousCents: 30000, statementNote: "Named gifts inside a count stay inside that count." };
+function Reconcile({ data, sample }: { data: Record<string, unknown>; sample: boolean }) {
+  const report = (data.report as ReportShape | undefined) ?? (sample
+    ? { grossCents: 80000, namedCents: 50000, anonymousCents: 30000, statementNote: "Named gifts inside a count stay inside that count." }
+    : { grossCents: 0, namedCents: 0, anonymousCents: 0, statementNote: "The count total appears after this sheet is saved." });
   return (
     <div className="fin-scores">
       <Score label="Count income" value={formatCents(report.grossCents ?? 0)} />
@@ -525,9 +651,19 @@ function Reconcile({ data }: { data: Record<string, unknown> }) {
   );
 }
 
-function DonorList({ data }: { data: Record<string, unknown> }) {
-  const donors = (data.donors as GiftRow[]) ?? [];
-  return <div className="fin-page"><div className="fin-panel"><GiftRows rows={donors} /></div></div>;
+function DonorList({ sample, data, initialMemberId = "" }: { sample: boolean; data: Record<string, unknown>; initialMemberId?: string }) {
+  const [person, setPerson] = useState<FinanceMemberMatch | null>(null);
+  const [memberId, setMemberId] = useState(initialMemberId);
+  const activeId = person?.id || memberId;
+  const donors = ((data.donors as GiftRow[]) ?? []).filter((row) => !activeId || row.userId === activeId);
+  return (
+    <div className="fin-page">
+      <FinanceMemberSearch sample={sample} label="Show one member's gifts" selected={person} onSelect={(member) => { setPerson(member); setMemberId(member.id); }} onClear={() => { setPerson(null); setMemberId(""); }} />
+      {memberId && !person ? <button type="button" className="fin-secondary" onClick={() => setMemberId("")}>Show every donor</button> : null}
+      <div className="fin-panel"><GiftRows rows={donors} /></div>
+      {person && !donors.length ? <p className="fin-meta">No gifts are linked to this member.</p> : null}
+    </div>
+  );
 }
 
 function Thanks({ data, onResend }: { data: Record<string, unknown>; onResend: (id: string) => void }) {
@@ -593,6 +729,11 @@ function ReportView({ data, sample, report }: { data: Record<string, unknown>; s
             ))}
           </div>
         </section>
+        <section className="fin-panel">
+          <h2>One person's gifts</h2>
+          <p className="fin-meta">The totals above stay the church-wide giving for this week.</p>
+          <ReportPerson sample={sample} />
+        </section>
         {sample ? null : (
           <div className="fin-actions-row" style={{ margin: "0 12px" }}>
             <a className="fin-secondary" href={`/api/finance/team/export?format=pdf&period=custom&start=${start}&end=${end}`}>PDF</a>
@@ -604,31 +745,52 @@ function ReportView({ data, sample, report }: { data: Record<string, unknown>; s
   );
 }
 
+function ReportPerson({ sample }: { sample: boolean }) {
+  const [person, setPerson] = useState<FinanceMemberMatch | null>(null);
+  return (
+    <>
+      <FinanceMemberSearch sample={sample} label="Find a member" selected={person} onSelect={setPerson} onClear={() => setPerson(null)} />
+      {person ? <a className="fin-secondary" href={sample ? `/finance/donors?sample=1&member=${person.id}` : `/finance/donors?member=${person.id}`}>Open {person.name || "this member"}'s gifts</a> : null}
+    </>
+  );
+}
+
 function StatementForm({ sample, onDraft }: { sample: boolean; onDraft: (body: Record<string, unknown>) => void }) {
+  const [person, setPerson] = useState<FinanceMemberMatch | null>(sample ? { id: "sample-member", name: "Ada Mensah", firstName: "Ada", lastName: "Mensah", email: "ada@example.com", phone: null, avatarUrl: null } : null);
+  const [guestEmail, setGuestEmail] = useState("");
+  const [start, setStart] = useState(sample ? "2026-01-01" : `${denverIsoDate().slice(0, 4)}-01-01`);
+  const [end, setEnd] = useState(sample ? "2026-12-31" : denverIsoDate());
   return (
     <form className="fin-page" onSubmit={(event) => {
       event.preventDefault();
-      const form = new FormData(event.currentTarget);
-      onDraft({ action: "draft-statement", donorName: form.get("donorName"), email: form.get("email"), start: form.get("start"), end: form.get("end") });
+      onDraft({
+        action: "draft-statement",
+        userId: person?.id,
+        donorName: person?.name || guestEmail,
+        email: person?.email || guestEmail,
+        start,
+        end,
+      });
     }}>
-      <label>Donor name<input name="donorName" defaultValue={sample ? "Ada Mensah" : ""} /></label>
-      <label>E-mail<input name="email" type="email" defaultValue={sample ? "ada@example.com" : ""} /></label>
-      <label>From<input name="start" type="date" defaultValue={sample ? "2026-01-01" : `${denverIsoDate().slice(0, 4)}-01-01`} /></label>
-      <label>Through<input name="end" type="date" defaultValue={sample ? "2026-12-31" : denverIsoDate()} /></label>
+      <FinanceMemberSearch sample={sample} label="Member for this statement" selected={person} onSelect={(member) => { setPerson(member); setGuestEmail(""); }} onClear={() => setPerson(null)} />
+      {person ? null : (
+        <>
+          <label>Or an earlier guest email
+            <input type="email" value={guestEmail} onChange={(event) => setGuestEmail(event.target.value)} placeholder="name@email.com" autoComplete="off" />
+          </label>
+          <FinanceEmailSuggest sample={sample} email={guestEmail} onUseMember={(member) => { setPerson(member); setGuestEmail(""); }} />
+        </>
+      )}
+      <label>From<input type="date" value={start} onChange={(event) => setStart(event.target.value)} /></label>
+      <label>Through<input type="date" value={end} onChange={(event) => setEnd(event.target.value)} /></label>
       <button className="fin-primary" type="submit">Draft statement for review</button>
-      <p className="fin-meta">Drafts stay unissued until a finance reviewer approves them. Match the member or email, not the name alone.</p>
+      <p className="fin-meta">Drafts stay unissued until a finance reviewer approves them. The statement follows the member or the guest email, not a typed name alone. Nothing is emailed from this screen.</p>
     </form>
   );
 }
 
-function Settings({ query, members, selectedMember, onQuery, onSelect, onSave }: {
-  query: string;
-  members: { id: string; name: string; email: string }[];
-  selectedMember: string;
-  onQuery: (value: string) => void;
-  onSelect: (id: string) => void;
-  onSave: (body: Record<string, unknown>) => void;
-}) {
+function Settings({ sample, onSave }: { sample: boolean; onSave: (body: Record<string, unknown>) => void }) {
+  const [person, setPerson] = useState<FinanceMemberMatch | null>(null);
   return (
     <div className="fin-page">
       <form onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); onSave({ action: "save-fund", key: form.get("key"), label: form.get("label"), restricted: form.get("restricted") === "on" }); }}>
@@ -637,17 +799,8 @@ function Settings({ query, members, selectedMember, onQuery, onSelect, onSave }:
         <label className="fin-check"><input name="restricted" type="checkbox" /> Restricted designation</label>
         <button className="fin-primary" type="submit">Save fund</button>
       </form>
-      <form onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); onSave({ action: "grant-role", userId: selectedMember, role: form.get("role"), enabled: true }); }}>
-        <label>Find member<input value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Name or email" /></label>
-        <div className="fin-list">
-          {members.map((member) => (
-            <button type="button" className="fin-row" key={member.id} onClick={() => onSelect(member.id)}>
-              <span className="fin-avatar">{initials(member.name)}</span>
-              <span>{member.name}</span>
-              <span className="fin-meta">{selectedMember === member.id ? "Selected" : ""}</span>
-            </button>
-          ))}
-        </div>
+      <form onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); onSave({ action: "grant-role", userId: person?.id, role: form.get("role"), enabled: true }); }}>
+        <FinanceMemberSearch sample={sample} label="Finance team member" selected={person} onSelect={setPerson} onClear={() => setPerson(null)} />
         <label>Role
           <select name="role"><option value="director">Finance Director</option><option value="entry">Entry Clerk</option><option value="counter">Counter</option><option value="reviewer">Reviewer</option><option value="viewer">Read-only Viewer</option></select>
         </label>
@@ -700,13 +853,25 @@ type IntentChoice = {
   userId: string;
   member?: { name: string; displayName?: string | null; email: string; phone?: string | null } | null;
 };
-type GiftRow = { id: string; donorName: string; method: string; fundKey?: string; amountCents: number };
+type GiftRow = { id: string; donorName: string; method: string; fundKey?: string; amountCents: number; userId?: string | null };
+type SavedGift = {
+  id: string;
+  donorName: string;
+  donorEmail: string | null;
+  donorPhone: string | null;
+  userId: string | null;
+  amountCents: number;
+  method: string;
+  givenOn: string;
+  status: string;
+  fundKey: string;
+};
 type ReportShape = { start?: string; end?: string; grossCents?: number; feeCents?: number; refundCents?: number; netCents?: number; namedCents?: number; anonymousCents?: number; statementNote?: string; reconciliation?: string; byFund?: Record<string, number> };
 
 function sampleGifts(): GiftRow[] {
   return [
-    { id: "g1", donorName: "Ada Mensah", method: "cash", fundKey: "tithe", amountCents: 15000 },
-    { id: "g2", donorName: "Jordan Cole", method: "zelle", fundKey: "offering", amountCents: 7500 },
+    { id: "g1", donorName: "Ada Mensah", method: "cash", fundKey: "tithe", amountCents: 15000, userId: "sample-member" },
+    { id: "g2", donorName: "Jordan Cole", method: "zelle", fundKey: "offering", amountCents: 7500, userId: "sample-jordan" },
     { id: "g3", donorName: "Anonymous", method: "cash", fundKey: "offering", amountCents: 30000 },
     { id: "g4", donorName: "Ruth Boateng", method: "check", fundKey: "missions", amountCents: 20000 },
   ];
