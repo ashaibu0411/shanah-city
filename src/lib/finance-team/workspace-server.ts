@@ -26,6 +26,7 @@ import {
 import { canonicalFundKey, SYSTEM_FUNDS, validateCustomFund, type FinanceFundDefinition } from "@/lib/finance-team/funds";
 import { centsFromLegacyFloat, dollarsFromCents } from "@/lib/finance-team/money";
 import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, legacySheetsAsBatches, normalizeProcessorAmounts } from "@/lib/finance-team/history";
+import { presentMember, rankMemberMatches } from "@/lib/finance-team/member-search";
 import { denverIsoDate, denverWeek, formatWeekLabel } from "@/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
 import { buildContributionReport, type ProcessorEntry, type ReportBatch, type ReportGift } from "@/lib/finance-team/reports";
@@ -86,6 +87,13 @@ export async function recordContribution(
   assertFinanceAction(actor, "record");
   assertWritesAllowed();
   const funds = await customFunds();
+  if (draft.donorKind === "non_app" && draft.donorEmail) {
+    const existingMember = await prisma.user.findFirst({
+      where: { email: { equals: draft.donorEmail.trim(), mode: "insensitive" } },
+      select: { id: true },
+    });
+    if (existingMember) throw new FinanceInputError("That email belongs to a church member. Select the member instead of entering a guest.");
+  }
   if (draft.donorKind === "member") {
     const member = await prisma.user.findUnique({
       where: { id: draft.userId ?? "" },
@@ -94,7 +102,7 @@ export async function recordContribution(
     if (!member) throw new FinanceInputError("Choose a member.");
     const identity = memberReceiptIdentity(member);
     if ("error" in identity) throw new FinanceInputError(identity.error);
-    draft = { ...draft, donorName: identity.donorName, donorEmail: identity.donorEmail, donorPhone: draft.donorPhone || identity.donorPhone };
+    draft = { ...draft, donorName: identity.donorName, donorEmail: identity.donorEmail, donorPhone: identity.donorPhone };
   }
   const error = validateContributionDraft(draft, funds);
   if (error) throw new FinanceInputError(error);
@@ -596,15 +604,85 @@ export async function contributionReport(actor: FinanceActor, start: string, end
   return buildContributionReport({ start, end, gifts, batches, processors, restrictedFunds: restricted, previousGrossCents: previousGross });
 }
 
-export async function searchMembers(actor: FinanceActor, query: string) {
-  assertFinanceAction(actor, "record");
-  const q = query.trim();
-  if (q.length < 2) return [];
-  return prisma.user.findMany({
-    where: { OR: [{ name: { contains: q, mode: "insensitive" } }, { displayName: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }] },
-    select: { id: true, name: true, displayName: true, email: true, phone: true },
-    take: 8,
-  });
+const memberSelect = { id: true, name: true, displayName: true, email: true, phone: true, avatarUrl: true } as const;
+
+async function userIdsByPhoneDigits(digits: string) {
+  if (digits.length < 3) return [] as string[];
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "User"
+    WHERE phone IS NOT NULL
+      AND regexp_replace(phone, '[^0-9]', '', 'g') LIKE ${`%${digits}%`}
+    LIMIT 40
+  `;
+  return rows.map((row) => row.id);
+}
+
+export async function searchMembers(actor: FinanceActor, query: string, offset = 0) {
+  assertFinanceAction(actor, "read");
+  const q = query.trim().slice(0, 80);
+  const start = Number.isInteger(offset) && offset >= 0 && offset <= 72 ? offset : 0;
+  if (q.length < 1) return { members: [], hasMore: false };
+  const digits = q.replace(/\D/g, "");
+  const textWhere = {
+    OR: [
+      { name: { contains: q, mode: "insensitive" as const } },
+      { displayName: { contains: q, mode: "insensitive" as const } },
+      { email: { contains: q, mode: "insensitive" as const } },
+      ...(q.length >= 3 ? [{ phone: { contains: q } }] : []),
+    ],
+  };
+  const [named, phoneIds] = await Promise.all([
+    prisma.user.findMany({ where: textWhere, select: memberSelect, take: 40 }),
+    userIdsByPhoneDigits(digits),
+  ]);
+  const missing = phoneIds.filter((id) => !named.some((row) => row.id === id));
+  const extra = missing.length ? await prisma.user.findMany({ where: { id: { in: missing } }, select: memberSelect }) : [];
+  const ranked = rankMemberMatches(q, [...named, ...extra]);
+  return { members: ranked.slice(start, start + 8).map(presentMember), hasMore: start + 8 < ranked.length };
+}
+
+export async function searchGuestDonors(actor: FinanceActor, query: string) {
+  assertFinanceAction(actor, "read");
+  const q = query.trim().slice(0, 80);
+  if (q.length < 2) return { guests: [] };
+  const digits = q.replace(/\D/g, "");
+  const [rows, phoneRows] = await Promise.all([
+    prisma.financeContribution.findMany({
+      where: {
+        donorKind: "non_app",
+        OR: [
+          { donorName: { contains: q, mode: "insensitive" } },
+          { donorEmail: { contains: q, mode: "insensitive" } },
+          { donorPhone: { contains: q } },
+        ],
+      },
+      select: { donorName: true, donorEmail: true, donorPhone: true },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+    }),
+    digits.length >= 3
+      ? prisma.$queryRaw<{ donorName: string; donorEmail: string | null; donorPhone: string | null }[]>`
+          SELECT "donorName", "donorEmail", "donorPhone"
+          FROM "FinanceContribution"
+          WHERE "donorKind" = 'non_app'
+            AND "donorPhone" IS NOT NULL
+            AND regexp_replace("donorPhone", '[^0-9]', '', 'g') LIKE ${`%${digits}%`}
+          ORDER BY "createdAt" DESC
+          LIMIT 20
+        `
+      : Promise.resolve([]),
+  ]);
+  const combined = [...rows, ...phoneRows];
+  const seen = new Set<string>();
+  const guests: { donorName: string; donorEmail: string | null; donorPhone: string | null }[] = [];
+  for (const row of combined) {
+    const key = `${(row.donorEmail || "").toLowerCase()}|${row.donorName.trim().toLowerCase()}|${row.donorPhone || ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    guests.push({ donorName: row.donorName, donorEmail: row.donorEmail, donorPhone: row.donorPhone });
+    if (guests.length === 8) break;
+  }
+  return { guests };
 }
 
 export async function financeDashboard(actor: FinanceActor) {

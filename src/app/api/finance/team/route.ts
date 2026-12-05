@@ -38,7 +38,8 @@ export async function GET(request: Request) {
     if (view === "sheets") return NextResponse.json(await finance.listSheets(auth.actor));
     if (view === "funds") return NextResponse.json(await finance.listFunds(auth.actor));
     if (view === "team") return NextResponse.json({ grants: await finance.listTeam(auth.actor) });
-    if (view === "members") return NextResponse.json({ members: await finance.searchMembers(auth.actor, url.searchParams.get("q") ?? "") });
+    if (view === "members") return NextResponse.json(await finance.searchMembers(auth.actor, url.searchParams.get("q") ?? "", Number(url.searchParams.get("offset") ?? 0)));
+    if (view === "guests") return NextResponse.json(await finance.searchGuestDonors(auth.actor, url.searchParams.get("q") ?? ""));
     if (view === "report" || view === "statement") {
       const anchor = url.searchParams.get("anchor") || new Date().toISOString().slice(0, 10);
       const period = (url.searchParams.get("period") ?? "week") as "week" | "month" | "quarter" | "year" | "custom";

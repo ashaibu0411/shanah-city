@@ -171,6 +171,18 @@ export function resolvePageBackLink(
     return { href: "/give", label: "Back to giving" };
   }
 
+  if (path === "/finance") {
+    return null;
+  }
+
+  if (path.startsWith("/finance/")) {
+    return { href: "/finance", label: "Back to Finance" };
+  }
+
+  if (path === "/covenant") {
+    return { href: "/give", label: "Back to giving" };
+  }
+
   if (path.startsWith("/shop/")) {
     return { href: "/shop", label: "Back to shop" };
   }
