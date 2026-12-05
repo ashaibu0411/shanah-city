@@ -4,6 +4,8 @@ export type FinanceFundDefinition = {
   restricted: boolean;
   aliases: string[];
   system: boolean;
+  active?: boolean;
+  sortOrder?: number;
 };
 
 /** Existing GivingRecord keys stay valid. Labels match the finance catalog. */
@@ -43,4 +45,37 @@ export function validateCustomFund(input: { key: string; label: string }): strin
   }
   if (!input.label.trim()) return "A fund name is required.";
   return null;
+}
+
+export function fundKeyFromLabel(label: string): string | null {
+  let key = label.trim().toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  if (!key) return null;
+  if (!/^[a-z]/.test(key)) key = `fund_${key}`;
+  key = key.slice(0, 40).replace(/_+$/g, "");
+  return /^[a-z][a-z0-9_]{1,40}$/.test(key) ? key : null;
+}
+
+export function findCatalogFund(label: string, extra: FinanceFundDefinition[] = []): FinanceFundDefinition | null {
+  const token = label.trim().toLowerCase();
+  const key = fundKeyFromLabel(label);
+  return [...SYSTEM_FUNDS, ...extra].find((fund) => fund.label.toLowerCase() === token || fund.key === key || fund.aliases.includes(token.replace(/\s+/g, "_"))) ?? null;
+}
+
+/** System categories, including Building Fund, then active custom categories. */
+export function countableFunds(extra: FinanceFundDefinition[] = []): FinanceFundDefinition[] {
+  const systemKeys = new Set(SYSTEM_FUNDS.flatMap((fund) => [fund.key, ...fund.aliases]));
+  const custom = extra
+    .filter((fund) => fund.active !== false && !fund.system && !systemKeys.has(fund.key))
+    .sort((left, right) => (left.sortOrder ?? 0) - (right.sortOrder ?? 0) || left.label.localeCompare(right.label));
+  return [...SYSTEM_FUNDS, ...custom];
+}
+
+export function reorderCustomKeys(keys: string[], key: string, direction: -1 | 1): string[] | null {
+  const index = keys.indexOf(key);
+  const next = index + direction;
+  if (index < 0 || next < 0 || next >= keys.length) return null;
+  const copy = [...keys];
+  const [moved] = copy.splice(index, 1);
+  copy.splice(next, 0, moved);
+  return copy;
 }

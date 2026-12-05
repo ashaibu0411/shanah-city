@@ -130,6 +130,10 @@ export async function POST(request: Request) {
     if (action === "save-fund") {
       return NextResponse.json({ fund: await finance.saveFund(auth.actor, { key: String(body.key ?? ""), label: String(body.label ?? ""), restricted: Boolean(body.restricted) }) });
     }
+    if (action === "add-count-fund") return NextResponse.json({ fund: await finance.addCountCategory(auth.actor, String(body.label ?? "")) });
+    if (action === "rename-fund") return NextResponse.json({ fund: await finance.renameFund(auth.actor, String(body.key ?? ""), String(body.label ?? "")) });
+    if (action === "archive-fund") return NextResponse.json({ fund: await finance.archiveFund(auth.actor, String(body.key ?? ""), body.active !== false) });
+    if (action === "reorder-funds") return NextResponse.json(await finance.reorderFunds(auth.actor, Array.isArray(body.keys) ? body.keys.map(String) : []));
     if (action === "grant-role") {
       await finance.grantFinanceRole(auth.actor, String(body.userId ?? ""), String(body.role ?? ""), Boolean(body.enabled));
       return NextResponse.json({ ok: true });

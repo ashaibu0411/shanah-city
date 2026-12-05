@@ -220,6 +220,19 @@ button.fin-row { width: 100%; border: 0; background: transparent; color: inherit
 
 .fin-meta, .fin-muted { color: var(--fin-muted); font-size: 14px; line-height: 1.45; }
 .fin-fund { margin: 8px 0; font-size: 16px; line-height: 1.4; }
+.fin-category { padding: 16px 0 4px; border-top: 1px solid var(--fin-line); }
+.fin-fund-tools { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.fin-fund-tools button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--fin-line);
+  background: var(--fin-card);
+  color: var(--fin-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+}
 
 .fin-icon {
   display: grid;

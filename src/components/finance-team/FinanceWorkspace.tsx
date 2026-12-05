@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { SYSTEM_FUNDS, fundLabel } from "@/lib/finance-team/funds";
+import { countableFunds, findCatalogFund, fundKeyFromLabel, fundLabel, reorderCustomKeys, SYSTEM_FUNDS, type FinanceFundDefinition } from "@/lib/finance-team/funds";
 import { CASH_DENOMINATIONS, cashDenominationCheck, denominationTotal } from "@/lib/finance-team/reconciliation";
 import { centsFromInput, formatCents, sumCents } from "@/lib/finance-team/money";
 import { denverIsoDate } from "@/lib/finance-team/periods";
@@ -87,6 +87,8 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   const [navOverride, setNavOverride] = useState<NavOverride>(null);
   const [serviceKey, setServiceKey] = useState("sunday_celebration");
   const [varianceNote, setVarianceNote] = useState("");
+  const [addedFunds, setAddedFunds] = useState<FinanceFundDefinition[]>([]);
+  const [newCategory, setNewCategory] = useState("");
 
   useEffect(() => {
     if (sample || section === "covenant") return;
@@ -97,11 +99,14 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
       : section;
     const requests = [fetch(`/api/finance/team?view=${path}`, { cache: "no-store" })];
     if (section === "record") requests.push(fetch("/api/finance/team?view=pending", { cache: "no-store" }));
+    if (section === "record" || section === "count" || section === "reports" || section === "reconcile") {
+      requests.push(fetch("/api/finance/team?view=funds", { cache: "no-store" }));
+    }
     void Promise.all(requests)
       .then(async (responses) => {
         const bodies = await Promise.all(responses.map((response) => response.json()));
         if (responses.some((response) => !response.ok)) throw new Error(bodies.find((body) => body.error)?.error || "Unable to load finance.");
-        setData(section === "record" ? { ...bodies[0], ...bodies[1] } : bodies[0]);
+        setData(Object.assign({}, ...bodies));
         setReady(true);
       })
       .catch((error: Error) => {
@@ -117,7 +122,11 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   }).filter((line) => line.amountCents > 0), [cells]);
   const countTotal = sumCents(lines.map((line) => line.amountCents));
   const cashCheck = cashDenominationCheck({ lines, denominations: denoms, varianceApproved: Boolean(varianceNote.trim()) });
-  const fund = SYSTEM_FUNDS[fundIndex] ?? SYSTEM_FUNDS[0];
+  const catalog = useMemo(
+    () => countableFunds([...((data.custom as FinanceFundDefinition[] | undefined) ?? []), ...addedFunds]),
+    [data, addedFunds],
+  );
+  const fund = catalog[fundIndex] ?? catalog.find((item) => item.key === "building") ?? catalog[0];
   const counts = (data.counts as CountChoice[]) ?? [];
   const intents = (data.intents as IntentChoice[]) ?? [];
   const hydratedCount = useRef("");
@@ -323,6 +332,43 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
     setDonorPhone("");
   }
 
+  async function addCountCategory() {
+    const name = newCategory.trim();
+    if (!name) return;
+    const existing = findCatalogFund(name, catalog);
+    if (existing) {
+      setFundIndex(Math.max(0, catalog.findIndex((item) => item.key === existing.key)));
+      setNewCategory("");
+      setNoticeTone("ok");
+      setMessage(`${existing.label} is already on this count.`);
+      return;
+    }
+    if (sample) {
+      const key = fundKeyFromLabel(name);
+      if (!key) {
+        setNoticeTone("error");
+        setMessage("Use a category name with letters.");
+        return;
+      }
+      const created: FinanceFundDefinition = { key, label: name, restricted: false, aliases: [key], system: false, active: true };
+      const next = countableFunds([...catalog, created]);
+      setAddedFunds((current) => [...current, created]);
+      setFundIndex(Math.max(0, next.findIndex((item) => item.key === key)));
+      setNewCategory("");
+      setNoticeTone("ok");
+      setMessage("Sample mode does not save.");
+      return;
+    }
+    const payload = await post({ action: "add-count-fund", label: name });
+    const created = payload?.fund as FinanceFundDefinition | undefined;
+    if (!created?.key) return;
+    const next = countableFunds([...catalog, created]);
+    setAddedFunds((current) => current.some((item) => item.key === created.key) ? current : [...current, created]);
+    setFundIndex(Math.max(0, next.findIndex((item) => item.key === created.key)));
+    setNewCategory("");
+    setReloadTick((value) => value + 1);
+  }
+
   function chooseDonorKind(next: string) {
     setDonorKind(next);
     setSelectedPerson(null);
@@ -473,7 +519,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
               </label>
               <p className="fin-amount" style={{ color: "var(--fin-ink)", marginTop: 18 }}>{formatCents(centsFromInput(amount) ?? 0)}</p>
               <label>Fund
-                <select value={fundKey} onChange={(event) => setFundKey(event.target.value)}>{SYSTEM_FUNDS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
+                <select value={fundKey} onChange={(event) => setFundKey(event.target.value)}>{catalog.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
               </label>
               <label>Amount for this fund<input inputMode="decimal" value={fundAmount} onChange={(event) => setFundAmount(event.target.value)} /></label>
             </>
@@ -486,7 +532,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
               </label>
               <label>Reference<input value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Check number or Zelle name" /></label>
               <label>Second fund
-                <select value={secondFundKey} onChange={(event) => setSecondFundKey(event.target.value)}><option value="">None</option>{SYSTEM_FUNDS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
+                <select value={secondFundKey} onChange={(event) => setSecondFundKey(event.target.value)}><option value="">None</option>{catalog.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
               </label>
               <label>Second amount<input inputMode="decimal" value={secondFund} onChange={(event) => setSecondFund(event.target.value)} /></label>
               {secondFund ? <label className="fin-check"><input type="checkbox" checked={confirmSplit} onChange={(event) => setConfirmSplit(event.target.checked)} /> This one gift is split across two funds</label> : null}
@@ -524,11 +570,17 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
               {Object.entries(SERVICE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
           </label>
+          <p className="fin-meta">Building Fund is included on every count.</p>
+          <label>Offering category
+            <select value={fund.key} onChange={(event) => setFundIndex(Math.max(0, catalog.findIndex((item) => item.key === event.target.value)))}>
+              {catalog.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+            </select>
+          </label>
           <div className="fin-panel">
             <div className="fin-panel-head">
-              <button type="button" className="fin-link" onClick={() => setFundIndex((index) => (index + SYSTEM_FUNDS.length - 1) % SYSTEM_FUNDS.length)}>Previous</button>
+              <button type="button" className="fin-link" onClick={() => setFundIndex((index) => (index + catalog.length - 1) % catalog.length)}>Previous</button>
               <h2>{fund.label}</h2>
-              <button type="button" className="fin-link" onClick={() => setFundIndex((index) => (index + 1) % SYSTEM_FUNDS.length)}>Next</button>
+              <button type="button" className="fin-link" onClick={() => setFundIndex((index) => (index + 1) % catalog.length)}>Next</button>
             </div>
             {COUNT_METHODS.map((method) => (
               <label key={method}>{METHOD_LABELS[method]}
@@ -537,6 +589,10 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
             ))}
             <div className="fin-sticky"><span>{fund.label}</span><strong>{formatCents(sumCents(COUNT_METHODS.map((item) => centsFromInput(cells[`${fund.key}:${item}`] ?? "") ?? 0)))}</strong></div>
           </div>
+          <label>Add a category for this service
+            <input value={newCategory} onChange={(event) => setNewCategory(event.target.value)} placeholder="Youth outreach" />
+          </label>
+          <button type="button" className="fin-secondary" onClick={() => void addCountCategory()}>Add category</button>
           <div className="fin-sticky"><span>Count total</span><strong>{formatCents(countTotal)}</strong></div>
           <button type="button" className="fin-secondary" onClick={() => setShowBills((open) => !open)}>{showBills ? "Hide bills and coins" : "Count bills and coins"}</button>
           {showBills ? (
@@ -567,7 +623,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
       {section === "thanks" ? <Thanks data={data} onResend={(contributionId) => void post({ action: "resend", contributionId })} /> : null}
       {section === "reports" ? <ReportView data={data} sample={sample} report={report} /> : null}
       {section === "statements" ? <StatementForm sample={sample} onNav={rememberNav} onDraft={post} /> : null}
-      {section === "categories" ? <CategoryList sample={sample} data={data} onSave={(body) => void post(body)} /> : null}
+      {section === "categories" ? <CategoryList sample={sample} data={data} onSave={post} /> : null}
       {section === "covenant" ? <CovenantPartners sample={sample} initialTab={initialTab} initialStep={initialStep} onNav={rememberNav} /> : null}
 
       {section === "settings" ? <Settings sample={sample} onSave={(body) => void post(body)} /> : null}
@@ -767,6 +823,7 @@ function ReportView({ data, sample, report }: { data: Record<string, unknown>; s
   const loaded = (data.report as ReportShape | undefined) ?? report;
   if (!sample && !loaded) return <p className="fin-page fin-meta">Loading this week's giving.</p>;
   const current = loaded ?? sampleReport();
+  const labels = countableFunds((data.custom as FinanceFundDefinition[] | undefined) ?? []);
   const funds = Object.entries(current.byFund ?? {});
   const max = Math.max(...funds.map(([, value]) => value), 1);
   const start = current.start || (sample ? "2026-11-30" : "");
@@ -784,7 +841,7 @@ function ReportView({ data, sample, report }: { data: Record<string, unknown>; s
           {funds.map(([key, value]) => (
             <div key={key} style={{ flex: 1 }}>
               <div className="fin-bar" style={{ height: `${Math.max(12, (value / max) * 120)}px` }} />
-              <div className="fin-bar-label">{fundLabel(key).split(" ")[0]}</div>
+              <div className="fin-bar-label">{fundLabel(key, labels).split(" ")[0]}</div>
             </div>
           ))}
         </div>
@@ -803,7 +860,7 @@ function ReportView({ data, sample, report }: { data: Record<string, unknown>; s
             {funds.map(([key, value], index) => (
               <div className="fin-row" key={key}>
                 <span className={`fin-icon ${COLORS[index % COLORS.length]}`}><Icon name="gift" /></span>
-                <span><p>{fundLabel(key)}</p><p className="fin-meta">This week</p></span>
+                <span><p>{fundLabel(key, labels)}</p><p className="fin-meta">This week</p></span>
                 <span className="fin-amount-sm">{formatCents(value)}</span>
               </div>
             ))}
@@ -896,20 +953,104 @@ function StatementForm({ sample, onDraft, onNav }: { sample: boolean; onDraft: (
   );
 }
 
-function CategoryList({ sample, data, onSave }: { sample: boolean; data: Record<string, unknown>; onSave: (body: Record<string, unknown>) => void }) {
-  const custom = (data.custom as { key: string; label: string; restricted: boolean }[] | undefined) ?? [];
-  const funds = [...SYSTEM_FUNDS, ...custom];
+function CategoryList({ sample, data, onSave }: { sample: boolean; data: Record<string, unknown>; onSave: (body: Record<string, unknown>) => Promise<Record<string, unknown> | null> | void }) {
+  const incoming = (data.custom as FinanceFundDefinition[] | undefined) ?? [];
+  const archivedIncoming = (data.archived as FinanceFundDefinition[] | undefined) ?? [];
+  const [custom, setCustom] = useState<FinanceFundDefinition[]>(incoming);
+  const [archived, setArchived] = useState<FinanceFundDefinition[]>(archivedIncoming);
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    setCustom(incoming);
+    setArchived(archivedIncoming);
+  }, [data]);
+  function remember(next: FinanceFundDefinition[], nextArchived = archived) {
+    setCustom(next);
+    setArchived(nextArchived);
+  }
+  async function rename(fund: FinanceFundDefinition) {
+    const label = (names[fund.key] ?? fund.label).trim();
+    if (!label || label === fund.label) return;
+    if (sample) {
+      remember(custom.map((item) => item.key === fund.key ? { ...item, label } : item));
+      return;
+    }
+    const payload = await onSave({ action: "rename-fund", key: fund.key, label });
+    const saved = payload?.fund as FinanceFundDefinition | undefined;
+    if (saved) remember(custom.map((item) => item.key === fund.key ? { ...item, label: saved.label } : item));
+  }
+  async function move(fund: FinanceFundDefinition, direction: -1 | 1) {
+    const keys = custom.map((item) => item.key);
+    const nextKeys = reorderCustomKeys(keys, fund.key, direction);
+    if (!nextKeys) return;
+    const next = nextKeys.map((key) => custom.find((item) => item.key === key)).filter((item): item is FinanceFundDefinition => Boolean(item));
+    remember(next);
+    if (!sample) await onSave({ action: "reorder-funds", keys: nextKeys });
+  }
+  async function setActive(fund: FinanceFundDefinition, active: boolean) {
+    if (!active && !window.confirm(`Archive ${fund.label}? Gifts already recorded stay on the reports.`)) return;
+    if (sample) {
+      remember(
+        active ? [...custom, { ...fund, active: true }] : custom.filter((item) => item.key !== fund.key),
+        active ? archived.filter((item) => item.key !== fund.key) : [...archived, { ...fund, active: false }],
+      );
+      return;
+    }
+    const payload = await onSave({ action: "archive-fund", key: fund.key, active });
+    if (!payload?.fund) return;
+    remember(
+      active ? [...custom, { ...fund, active: true }] : custom.filter((item) => item.key !== fund.key),
+      active ? archived.filter((item) => item.key !== fund.key) : [...archived, { ...fund, active: false }],
+    );
+  }
   return (
     <div className="fin-page">
       <section className="fin-panel">
-        <h2>Offering categories</h2>
-        <p className="fin-meta">Building Fund is one of the church categories. A new category is added here and does not change gifts already recorded.</p>
-        {funds.map((fund) => (
+        <h2>Church categories</h2>
+        <p className="fin-meta">Building Fund is included on every Sunday count. Church categories stay in place. Gifts already recorded keep their original category.</p>
+        {SYSTEM_FUNDS.map((fund) => (
           <p className="fin-fund" key={fund.key}>{fund.label}{fund.restricted ? " · Restricted" : ""}</p>
         ))}
       </section>
-      <form onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); onSave({ action: "save-fund", key: form.get("key"), label: form.get("label"), restricted: form.get("restricted") === "on" }); }}>
-        <label>New category<input name="label" placeholder="Youth outreach" /></label>
+      <section className="fin-panel">
+        <h2>Custom categories</h2>
+        {custom.length ? custom.map((fund) => (
+          <div className="fin-category" key={fund.key}>
+            <label>Name
+              <input value={names[fund.key] ?? fund.label} onChange={(event) => setNames((current) => ({ ...current, [fund.key]: event.target.value }))} />
+            </label>
+            <div className="fin-fund-tools">
+              <button type="button" onClick={() => void rename(fund)}>Save name</button>
+              <button type="button" onClick={() => void move(fund, -1)}>Move earlier</button>
+              <button type="button" onClick={() => void move(fund, 1)}>Move later</button>
+              <button type="button" onClick={() => void setActive(fund, false)}>Archive</button>
+            </div>
+          </div>
+        )) : <p className="fin-meta">No custom categories yet.</p>}
+        {archived.length ? <h2>Archived</h2> : null}
+        {archived.map((fund) => (
+          <div className="fin-category" key={fund.key}>
+            <p className="fin-fund">{fund.label}</p>
+            <div className="fin-fund-tools">
+              <button type="button" onClick={() => void setActive(fund, true)}>Restore</button>
+            </div>
+          </div>
+        ))}
+      </section>
+      <form className="fin-panel" onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const label = String(form.get("label") ?? "").trim();
+        const key = String(form.get("key") ?? "").trim().toLowerCase().replace(/\s+/g, "_");
+        if (sample) {
+          if (!label || !key) return;
+          setCustom((current) => [...current, { key, label, restricted: form.get("restricted") === "on", aliases: [key], system: false, active: true }]);
+          event.currentTarget.reset();
+          return;
+        }
+        void onSave({ action: "save-fund", key, label, restricted: form.get("restricted") === "on" });
+      }}>
+        <h2>New category</h2>
+        <label>Name<input name="label" placeholder="Youth outreach" /></label>
         <label>Key<input name="key" placeholder="youth_outreach" /></label>
         <label className="fin-check"><input name="restricted" type="checkbox" /> Restricted designation</label>
         <button className="fin-primary" type="submit">{sample ? "Preview only" : "Save category"}</button>

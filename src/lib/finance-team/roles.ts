@@ -76,7 +76,7 @@ export function allowsFinanceAction(input: {
   isAdmin: boolean;
   action: FinanceAction;
 }): boolean {
-  if (input.action === "manage_team") return input.isAdmin || input.roles.includes("director");
+  if (input.action === "manage_team" || input.action === "manage_funds") return input.isAdmin || input.roles.includes("director");
   if (input.action === "read") return input.isAdmin || input.roles.length > 0;
   return rolesAllow(input.roles, input.action);
 }
