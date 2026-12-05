@@ -1,0 +1,936 @@
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { FinanceAuthError, type FinanceActor } from "@/lib/finance-team/access-server";
+import { allowsFinanceAction, type FinanceAction } from "@/lib/finance-team/roles";
+import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
+import { recordPushInboxItem } from "@/lib/push-inbox-server";
+import { sendPushToUsers } from "@/lib/push-server";
+import { canSendSms, normalizeUsPhone } from "@/lib/sms-server";
+import {
+  anniversaryDue,
+  appreciationKind,
+  approvedTemplateBody,
+  canAutoAllocate,
+  canChooseAllocationMonth,
+  COVENANT_GROUP_ID,
+  commitmentOn,
+  csvCell,
+  DEFAULT_COMMITMENT_CENTS,
+  denverClock,
+  duplicateActivePartnership,
+  firstName,
+  fulfillmentOf,
+  inQuietHours,
+  isTitheFund,
+  messageOmitsAmount,
+  monthBounds,
+  monthLabel,
+  partnerCreditCents,
+  periodKeyFromDate,
+  projectedAnnualCents,
+  receivedCents,
+  remainingCents,
+  renderTemplate,
+  scheduledKind,
+  shiftPeriod,
+  shouldRetryDelivery,
+  shouldSendReminder,
+  summarizeMonth,
+  templateLanguageError,
+  withinCooldown,
+  type PartnershipStatus,
+  type ReminderKind,
+} from "@/lib/covenant-partners/logic";
+import { pushBody, PUSH_TITLES, templateFor } from "@/lib/covenant-partners/templates";
+import { textPdf } from "@/lib/covenant-partners/pdf";
+
+export class CovenantInputError extends Error {}
+
+type PartnerStatus = PartnershipStatus;
+
+function id(prefix: string) {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function assertWrites() {
+  if (financePreviewWritesBlocked()) throw new CovenantInputError("Preview deployments cannot change partnerships or contact partners.");
+}
+
+function allows(actor: FinanceActor, action: FinanceAction) {
+  if (actor.isAdmin) return true;
+  return allowsFinanceAction({ roles: actor.roles, isAdmin: false, action });
+}
+
+function assertCovenant(actor: FinanceActor, action: FinanceAction) {
+  if (!allows(actor, action)) throw new FinanceAuthError();
+}
+
+function uniqueConflict(error: unknown) {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
+
+function asIds(value: unknown) {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+async function audit(actor: FinanceActor, action: string, entityId: string, summary: string) {
+  await prisma.financeAuditEvent.create({
+    data: { id: id("faudit"), actorId: actor.user.id, actorName: actor.user.name, action, entityType: "covenant_partnership", entityId, summary },
+  });
+}
+
+export async function covenantSettings() {
+  const rows = await prisma.financeSetting.findMany({ where: { key: { startsWith: "covenant." } } });
+  const map = new Map(rows.map((row) => [row.key, row.value]));
+  const defaultCents = Number(map.get("covenant.defaultCents") ?? DEFAULT_COMMITMENT_CENTS);
+  return {
+    automation: map.get("covenant.automation") === "on",
+    defaultCents: Number.isFinite(defaultCents) && defaultCents > 0 ? defaultCents : DEFAULT_COMMITMENT_CENTS,
+    quietStart: Number(map.get("covenant.quietStart") ?? 21),
+    quietEnd: Number(map.get("covenant.quietEnd") ?? 8),
+    cooldownHours: Number(map.get("covenant.cooldownHours") ?? 72),
+    smsApproved: map.get("covenant.smsApproved") === "on",
+  };
+}
+
+async function approvedBody(kind: string) {
+  const row = await prisma.covenantTemplate.findUnique({ where: { key: kind } });
+  return approvedTemplateBody(row, templateFor(kind));
+}
+
+function partnerPeriods(partner: {
+  status: string;
+  startDate: string;
+  commitments: { amountCents: number; effectiveOn: string }[];
+  allocations: { periodKey: string; amountCents: number; status: string }[];
+  followUp: boolean;
+}, periodKey: string) {
+  const bounds = monthBounds(periodKey);
+  const status = (partner.status === "paused" || partner.status === "ended" ? partner.status : "active") as PartnerStatus;
+  const commitmentCents = commitmentOn(partner.commitments, bounds.end);
+  const got = receivedCents(partner.allocations.map((row) => ({ ...row, status: row.status as "applied" | "review" | "void" })), periodKey);
+  return {
+    status,
+    commitmentCents,
+    receivedCents: got,
+    remainingCents: remainingCents(got, commitmentCents, status),
+    fulfillment: fulfillmentOf(got, commitmentCents, status),
+    followUp: partner.followUp,
+    started: partner.startDate <= bounds.end,
+  };
+}
+
+export async function covenantOverview(actor: FinanceActor, periodKey: string) {
+  assertCovenant(actor, "covenant_read");
+  const partners = await prisma.covenantPartnership.findMany({ include: { commitments: true, allocations: true } });
+  const rows = partners.filter((partner) => partner.startDate <= monthBounds(periodKey).end).map((partner) => partnerPeriods(partner, periodKey));
+  const summary = summarizeMonth(rows.map((row) => ({ status: row.status, commitmentCents: row.commitmentCents, receivedCents: row.receivedCents, followUp: row.followUp })));
+  const year = periodKey.slice(0, 4);
+  const actualAnnualCents = partners.reduce((sum, partner) => sum + partner.allocations.filter((row) => row.periodKey.startsWith(year) && row.status === "applied").reduce((inner, row) => inner + row.amountCents, 0), 0);
+  const previous = shiftPeriod(periodKey, -1);
+  const priorRows = partners.map((partner) => partnerPeriods(partner, previous));
+  const prior = summarizeMonth(priorRows.map((row) => ({ status: row.status, commitmentCents: row.commitmentCents, receivedCents: row.receivedCents, followUp: false })));
+  const trend = Array.from({ length: 6 }, (_, index) => shiftPeriod(periodKey, index - 5)).map((key) => ({
+    periodKey: key,
+    actualCents: summarizeMonth(partners.map((partner) => {
+      const month = partnerPeriods(partner, key);
+      return { status: month.status, commitmentCents: month.commitmentCents, receivedCents: month.receivedCents, followUp: false };
+    })).actualCents,
+  }));
+  const recent = await prisma.covenantAllocation.findMany({
+    where: { status: "applied" },
+    orderBy: { createdAt: "desc" },
+    take: 6,
+    include: { partnership: { select: { inviteName: true } } },
+  });
+  const clock = denverClock();
+  return {
+    periodKey,
+    label: monthLabel(periodKey),
+    ...summary,
+    projectedAnnualCents: projectedAnnualCents(summary.expectedCents),
+    actualAnnualCents,
+    comparisonCents: summary.actualCents - prior.actualCents,
+    trend,
+    recent: recent.map((row) => ({ id: row.id, name: row.partnership.inviteName, amountCents: row.amountCents, periodKey: row.periodKey, source: row.source })),
+    nextReminder: scheduledKind({ day: clock.day, month: clock.month, periodKey: clock.periodKey }, 1),
+    incomeNote: "Partnership totals classify tithe that is already in the church books. They are not additional income.",
+  };
+}
+
+export async function listCovenantPartners(actor: FinanceActor, periodKey: string) {
+  assertCovenant(actor, "covenant_read");
+  const partners = await prisma.covenantPartnership.findMany({ orderBy: { inviteName: "asc" }, include: { commitments: true, allocations: true } });
+  return partners.map((partner) => {
+    const month = partnerPeriods(partner, periodKey);
+    return {
+      id: partner.id,
+      name: partner.inviteName,
+      email: partner.inviteEmail,
+      userId: partner.userId,
+      kind: partner.kind,
+      startDate: partner.startDate,
+      preferredDay: partner.preferredDay,
+      ...month,
+    };
+  });
+}
+
+export async function getCovenantPartner(actor: FinanceActor, partnershipId: string, periodKey: string) {
+  assertCovenant(actor, "covenant_read");
+  const partner = await prisma.covenantPartnership.findUnique({
+    where: { id: partnershipId },
+    include: { commitments: { orderBy: { effectiveOn: "asc" } }, allocations: { orderBy: { createdAt: "desc" } }, messages: { orderBy: { createdAt: "desc" }, take: 30 } },
+  });
+  if (!partner) throw new CovenantInputError("Partnership not found.");
+  const month = partnerPeriods(partner, periodKey);
+  const year = periodKey.slice(0, 4);
+  const annualCents = partner.allocations.filter((row) => row.periodKey.startsWith(year) && row.status === "applied").reduce((sum, row) => sum + row.amountCents, 0);
+  return { ...partner, month, annualCents, anniversary: `${monthLabel(partner.startDate.slice(0, 7)).split(" ")[0]} ${partner.startDate.slice(0, 4)}` };
+}
+
+function cleanName(value: string) {
+  const name = value.trim().replace(/\s+/g, " ");
+  if (name.length < 2 || name.length > 120) throw new CovenantInputError("Enter the partner's name.");
+  return name;
+}
+
+export async function enrollCovenantPartner(actor: FinanceActor, input: {
+  userId?: string | null;
+  inviteName: string;
+  inviteEmail?: string | null;
+  invitePhone?: string | null;
+  householdLabel?: string | null;
+  kind?: string;
+  startDate: string;
+  preferredDay?: number;
+  amountCents?: number;
+  notes?: string | null;
+  pushEnabled?: boolean;
+  emailEnabled?: boolean;
+  smsConsent?: boolean;
+  preferredChannel?: string;
+  communityOptIn?: boolean;
+}) {
+  assertCovenant(actor, "covenant_manage");
+  assertWrites();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.startDate)) throw new CovenantInputError("Choose a start date.");
+  const preferredDay = Math.min(28, Math.max(1, Number(input.preferredDay ?? 1)));
+  const amountCents = Number(input.amountCents ?? DEFAULT_COMMITMENT_CENTS);
+  if (!Number.isInteger(amountCents) || amountCents < 100 || amountCents > 10_000_000) throw new CovenantInputError("Enter a monthly commitment.");
+  const user = input.userId ? await prisma.user.findUnique({ where: { id: input.userId } }) : null;
+  if (input.userId && !user) throw new CovenantInputError("That member was not found.");
+  const inviteName = user ? (user.displayName || user.name) : cleanName(input.inviteName);
+  const inviteEmail = (user?.email || input.inviteEmail || "").trim().toLowerCase() || null;
+  const invitePhone = user?.phone || input.invitePhone || null;
+  if (!user && !inviteEmail && !invitePhone) throw new CovenantInputError("An invite needs an email or phone number.");
+  if (input.smsConsent && !invitePhone) throw new CovenantInputError("SMS consent needs a phone number.");
+  const active = await prisma.covenantPartnership.findMany({ where: { status: "active" }, select: { userId: true, inviteEmail: true, status: true } });
+  if (duplicateActivePartnership(active.map((row) => ({ userId: row.userId, email: row.inviteEmail, status: row.status })), { userId: user?.id ?? null, email: inviteEmail })) {
+    throw new CovenantInputError("This person already has an active Covenant Partnership.");
+  }
+  const partnershipId = id("cov");
+  try {
+    await prisma.covenantPartnership.create({
+      data: {
+        id: partnershipId,
+        userId: user?.id ?? null,
+        inviteName,
+        inviteEmail,
+        invitePhone,
+        householdLabel: input.householdLabel?.trim() || null,
+        kind: input.kind === "household" ? "household" : "individual",
+        startDate: input.startDate,
+        preferredDay,
+        notes: input.notes?.trim() || null,
+        pushEnabled: input.pushEnabled !== false,
+        emailEnabled: input.emailEnabled !== false,
+        smsConsent: Boolean(input.smsConsent),
+        preferredChannel: ["push", "email", "sms", "none"].includes(String(input.preferredChannel)) ? String(input.preferredChannel) : "push",
+        communityOptIn: Boolean(input.communityOptIn),
+        createdBy: actor.user.id,
+        commitments: { create: { id: id("ccom"), amountCents, effectiveOn: input.startDate, createdBy: actor.user.id } },
+      },
+    });
+  } catch (error) {
+    if (uniqueConflict(error)) throw new CovenantInputError("This person already has an active Covenant Partnership.");
+    throw error;
+  }
+  if (input.communityOptIn && user) await joinCovenantCommunity(actor, partnershipId);
+  await rememberMessage({ partnershipId, kind: "welcome", periodKey: periodKeyFromDate(input.startDate), automation: (await covenantSettings()).automation, name: inviteName, userId: user?.id ?? null, email: inviteEmail, phone: invitePhone, channel: String(input.preferredChannel || "push"), pushEnabled: input.pushEnabled !== false, emailEnabled: input.emailEnabled !== false, smsConsent: Boolean(input.smsConsent) });
+  if (user) await matchPartnerGifts(actor, partnershipId);
+  await audit(actor, "covenant_enroll", partnershipId, `Enrolled ${inviteName}`);
+  return { id: partnershipId };
+}
+
+async function joinCovenantCommunity(actor: FinanceActor, partnershipId: string) {
+  const partner = await prisma.covenantPartnership.findUnique({ where: { id: partnershipId } });
+  if (!partner?.userId) return { joined: false };
+  const existing = await prisma.group.findUnique({ where: { id: COVENANT_GROUP_ID } });
+  if (!existing) {
+    await prisma.group.create({
+      data: {
+        id: COVENANT_GROUP_ID,
+        name: "Covenant Partners",
+        description: "A private family for Covenant Partners. Contribution amounts are never posted here.",
+        category: "ministry",
+        campusId: "colorado",
+        createdBy: actor.user.id,
+        creatorName: actor.user.name,
+        visibility: "private",
+        memberIds: [],
+        adminIds: allows(actor, "covenant_manage") ? [actor.user.id] : [],
+        requiresApproval: true,
+        isSystem: true,
+        signupVisible: false,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+    await prisma.communityPost.create({
+      data: {
+        id: id("cpost"),
+        author: "Shanah City",
+        authorId: actor.user.id,
+        campusId: "colorado",
+        content: "Welcome to Covenant Partners. This is a private place for encouragement, prayer, testimonies, and the vision of Shanah City. Contribution amounts and balances are never shared here.",
+        timeAgo: "Just now",
+        type: "announcement",
+        targetGroupId: COVENANT_GROUP_ID,
+        targetGroupName: "Covenant Partners",
+      },
+    });
+  }
+  const group = await prisma.group.findUnique({ where: { id: COVENANT_GROUP_ID } });
+  const members = asIds(group?.memberIds);
+  if (group && !members.includes(partner.userId)) {
+    await prisma.group.update({ where: { id: COVENANT_GROUP_ID }, data: { memberIds: [...members, partner.userId], updatedAt: new Date() } });
+  }
+  await prisma.covenantPartnership.update({ where: { id: partnershipId }, data: { communityOptIn: true } });
+  return { joined: true, groupId: COVENANT_GROUP_ID };
+}
+
+export async function updateCovenantPartner(actor: FinanceActor, partnershipId: string, input: Record<string, unknown>) {
+  assertCovenant(actor, "covenant_manage");
+  assertWrites();
+  const current = await prisma.covenantPartnership.findUnique({ where: { id: partnershipId } });
+  if (!current) throw new CovenantInputError("Partnership not found.");
+  const preferredDay = input.preferredDay == null ? undefined : Math.min(28, Math.max(1, Number(input.preferredDay)));
+  const smsConsent = input.smsConsent == null ? undefined : Boolean(input.smsConsent);
+  if (smsConsent && !current.invitePhone) throw new CovenantInputError("SMS consent needs a phone number.");
+  const updated = await prisma.covenantPartnership.update({
+    where: { id: partnershipId },
+    data: {
+      preferredDay,
+      notes: input.notes == null ? undefined : String(input.notes).slice(0, 2000),
+      householdLabel: input.householdLabel == null ? undefined : String(input.householdLabel).slice(0, 120),
+      kind: input.kind === "household" || input.kind === "individual" ? input.kind : undefined,
+      remindersPaused: input.remindersPaused == null ? undefined : Boolean(input.remindersPaused),
+      followUp: input.followUp == null ? undefined : Boolean(input.followUp),
+      followUpNote: input.followUpNote == null ? undefined : String(input.followUpNote).slice(0, 500),
+      pushEnabled: input.pushEnabled == null ? undefined : Boolean(input.pushEnabled),
+      emailEnabled: input.emailEnabled == null ? undefined : Boolean(input.emailEnabled),
+      smsConsent,
+      preferredChannel: typeof input.preferredChannel === "string" && ["push", "email", "sms", "none"].includes(input.preferredChannel) ? input.preferredChannel : undefined,
+    },
+  });
+  await audit(actor, "covenant_update", partnershipId, "Updated partnership details");
+  return updated;
+}
+
+export async function setCovenantStatus(actor: FinanceActor, partnershipId: string, status: PartnerStatus) {
+  assertCovenant(actor, "covenant_manage");
+  assertWrites();
+  if (!["active", "paused", "ended"].includes(status)) throw new CovenantInputError("Choose a partnership status.");
+  const current = await prisma.covenantPartnership.findUnique({ where: { id: partnershipId } });
+  if (!current) throw new CovenantInputError("Partnership not found.");
+  if (status === "active") {
+    const active = await prisma.covenantPartnership.findMany({ where: { status: "active", NOT: { id: partnershipId } }, select: { userId: true, inviteEmail: true, status: true } });
+    if (duplicateActivePartnership(active.map((row) => ({ userId: row.userId, email: row.inviteEmail, status: row.status })), { userId: current.userId, email: current.inviteEmail })) {
+      throw new CovenantInputError("Another active partnership already uses this member.");
+    }
+  }
+  try {
+    const updated = await prisma.covenantPartnership.update({
+      where: { id: partnershipId },
+      data: { status, endedAt: status === "ended" ? new Date() : null, remindersPaused: status === "ended" ? true : undefined },
+    });
+    await audit(actor, "covenant_status", partnershipId, `Status ${status}`);
+    return updated;
+  } catch (error) {
+    if (uniqueConflict(error)) throw new CovenantInputError("Another active partnership already uses this member.");
+    throw error;
+  }
+}
+
+export async function addCovenantCommitment(actor: FinanceActor, partnershipId: string, amountCents: number, effectiveOn: string, note?: string) {
+  assertCovenant(actor, "covenant_manage");
+  assertWrites();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveOn)) throw new CovenantInputError("Choose the date this commitment begins.");
+  if (!Number.isInteger(amountCents) || amountCents < 100 || amountCents > 10_000_000) throw new CovenantInputError("Enter the new monthly commitment.");
+  const row = await prisma.covenantCommitment.create({
+    data: { id: id("ccom"), partnershipId, amountCents, effectiveOn, note: note?.slice(0, 300) || null, createdBy: actor.user.id },
+  });
+  await audit(actor, "covenant_commitment", partnershipId, `Commitment ${(amountCents / 100).toFixed(2)} from ${effectiveOn}`);
+  return row;
+}
+
+export async function allocateCovenantGift(actor: FinanceActor, input: { partnershipId: string; givingRecordId?: string | null; contributionId?: string | null; periodKey?: string | null }) {
+  assertCovenant(actor, "covenant_allocate");
+  assertWrites();
+  const partner = await prisma.covenantPartnership.findUnique({ where: { id: input.partnershipId }, include: { commitments: true, allocations: true } });
+  if (!partner) throw new CovenantInputError("Partnership not found.");
+  const gift = await loadGift(input);
+  const existing = gift.givingRecordId
+    ? await prisma.covenantAllocation.findUnique({ where: { givingRecordId: gift.givingRecordId } })
+    : gift.contributionId
+      ? await prisma.covenantAllocation.findUnique({ where: { contributionId: gift.contributionId } })
+      : null;
+  const creditCents = partnerCreditCents({
+    amount: gift.amount,
+    amountCents: gift.amountCents,
+    effectiveAmount: gift.effectiveAmount,
+    verified: gift.verified || Boolean(existing),
+  });
+  if (!existing) {
+    const decision = canAutoAllocate({
+      partnerStatus: partner.status === "paused" || partner.status === "ended" ? partner.status : "active",
+      donorUserId: gift.userId,
+      partnerUserId: partner.userId,
+      fund: gift.fund,
+      verified: gift.verified,
+      creditCents,
+      alreadyAllocated: false,
+    });
+    if (!decision.ok) throw new CovenantInputError(allocationMessage(decision.reason));
+  }
+  const giftPeriod = periodKeyFromDate(gift.givenOn);
+  const requested = input.periodKey || giftPeriod;
+  const month = canChooseAllocationMonth({ giftPeriod, requestedPeriod: requested, canChooseMonth: allows(actor, "covenant_manage") });
+  if (!month.ok) throw new CovenantInputError("Only a finance administrator can apply a gift to a different month.");
+  return applyAllocation(actor, partner, { ...gift, creditCents, periodKey: requested });
+}
+
+async function loadGift(input: { givingRecordId?: string | null; contributionId?: string | null }) {
+  if (input.givingRecordId) {
+    const record = await prisma.givingRecord.findUnique({ where: { id: input.givingRecordId } });
+    if (!record) throw new CovenantInputError("Gift not found.");
+    const amount = Number(record.amount);
+    const effectiveAmount = record.effectiveAmount == null ? null : Number(record.effectiveAmount);
+    return {
+      givingRecordId: record.id,
+      contributionId: null as string | null,
+      userId: record.userId,
+      amount,
+      amountCents: record.amountCents == null ? null : Number(record.amountCents),
+      effectiveAmount,
+      fund: record.fund,
+      source: record.source,
+      givenOn: record.givenOn,
+      notes: record.notes,
+      verified: (effectiveAmount ?? amount) > 0,
+    };
+  }
+  if (!input.contributionId) throw new CovenantInputError("Choose a gift to allocate.");
+  const contribution = await prisma.financeContribution.findUnique({ where: { id: input.contributionId }, include: { allocations: true } });
+  if (!contribution) throw new CovenantInputError("Gift not found.");
+  const tithe = contribution.allocations.find((row) => isTitheFund(row.fundKey));
+  return {
+    givingRecordId: tithe?.givingRecordId ?? null,
+    contributionId: tithe?.givingRecordId ? null : contribution.id,
+    userId: contribution.userId,
+    amount: (tithe?.amountCents ?? contribution.amountCents) / 100,
+    amountCents: tithe?.amountCents ?? contribution.amountCents,
+    effectiveAmount: null as number | null,
+    fund: tithe?.fundKey ?? "",
+    source: contribution.method,
+    givenOn: contribution.givenOn,
+    notes: contribution.notes,
+    verified: contribution.status === "verified",
+  };
+}
+
+function allocationMessage(reason: string) {
+  if (reason === "already_allocated") return "That gift is already allocated to a partnership.";
+  if (reason === "not_linked") return "The gift is not linked to this partner.";
+  if (reason === "not_tithe") return "Only tithe can fulfill a Covenant Partnership.";
+  if (reason === "not_verified") return "Pending or failed payments are not counted.";
+  if (reason === "inactive") return "Paused or ended partnerships do not receive new allocations.";
+  return "This gift cannot be allocated.";
+}
+
+async function applyAllocation(actor: FinanceActor, partner: { id: string; userId: string | null; inviteName: string; inviteEmail: string | null; invitePhone: string | null; preferredChannel: string; pushEnabled: boolean; emailEnabled: boolean; smsConsent: boolean; commitments: { amountCents: number; effectiveOn: string }[]; allocations: { periodKey: string; amountCents: number; status: string }[] }, gift: { givingRecordId: string | null; contributionId: string | null; creditCents: number; periodKey: string; source: string; notes?: string | null }) {
+  const bounds = monthBounds(gift.periodKey);
+  const before = receivedCents(partner.allocations.map((row) => ({ ...row, status: row.status as "applied" | "review" | "void" })), gift.periodKey);
+  const existing = gift.givingRecordId
+    ? await prisma.covenantAllocation.findUnique({ where: { givingRecordId: gift.givingRecordId } })
+    : gift.contributionId
+      ? await prisma.covenantAllocation.findUnique({ where: { contributionId: gift.contributionId } })
+      : null;
+  if (existing) {
+    if (existing.amountCents !== gift.creditCents) {
+      await prisma.covenantAllocation.update({ where: { id: existing.id }, data: { amountCents: gift.creditCents, status: gift.creditCents > 0 ? "applied" : "void" } });
+      if (gift.creditCents < existing.amountCents) {
+        await prisma.covenantPartnership.update({ where: { id: partner.id }, data: { reversalReview: true, followUp: true, followUpNote: "A refund or reversal reduced a partnership gift. Review before any new reminder." } });
+      }
+    }
+    return existing;
+  }
+  let created;
+  try {
+    created = await prisma.covenantAllocation.create({
+      data: {
+        id: id("calloc"),
+        partnershipId: partner.id,
+        periodKey: gift.periodKey,
+        givingRecordId: gift.givingRecordId,
+        contributionId: gift.contributionId,
+        amountCents: gift.creditCents,
+        source: gift.source,
+        status: "applied",
+        allocatedBy: actor.user.id,
+      },
+    });
+  } catch (error) {
+    if (uniqueConflict(error)) throw new CovenantInputError("That gift is already allocated to a partnership.");
+    throw error;
+  }
+  const commitment = commitmentOn(partner.commitments, bounds.end);
+  const after = before + gift.creditCents;
+  const kind = appreciationKind(before, after, commitment);
+  if (after >= commitment) {
+    await prisma.covenantMessage.updateMany({
+      where: { partnershipId: partner.id, periodKey: gift.periodKey, kind: { in: ["gentle", "personalized", "month_end", "preferred"] }, status: { in: ["queued", "held"] } },
+      data: { status: "cancelled" },
+    });
+  }
+  if (kind) {
+    const settings = await covenantSettings();
+    await rememberMessage({
+      partnershipId: partner.id,
+      kind,
+      periodKey: gift.periodKey,
+      automation: settings.automation,
+      name: partner.inviteName,
+      userId: partner.userId,
+      email: partner.inviteEmail,
+      phone: partner.invitePhone,
+      channel: partner.preferredChannel,
+      pushEnabled: partner.pushEnabled,
+      emailEnabled: partner.emailEnabled,
+      smsConsent: partner.smsConsent,
+    });
+  }
+  if (gift.notes && /monthly recurring/i.test(gift.notes) && (gift.source === "stripe" || gift.source === "anedot")) {
+    await prisma.covenantPartnership.update({ where: { id: partner.id }, data: { recurringStatus: "active", recurringProvider: gift.source } });
+  }
+  await audit(actor, "covenant_allocate", partner.id, `Allocated ${(gift.creditCents / 100).toFixed(2)} to ${gift.periodKey}`);
+  return created;
+}
+
+export async function matchPartnerGifts(actor: FinanceActor, partnershipId: string) {
+  assertCovenant(actor, "covenant_allocate");
+  const partner = await prisma.covenantPartnership.findUnique({ where: { id: partnershipId } });
+  if (!partner?.userId || partner.status !== "active") return { matched: 0 };
+  const end = monthBounds(denverClock().periodKey).end;
+  const records = await prisma.givingRecord.findMany({
+    where: { userId: partner.userId, fund: { in: ["tithe", "tithes"] }, givenOn: { gte: partner.startDate, lte: end } },
+  });
+  let matched = 0;
+  for (const record of records) {
+    const before = await prisma.covenantAllocation.findUnique({ where: { givingRecordId: record.id } });
+    if (before) continue;
+    try {
+      await allocateCovenantGift(actor, { partnershipId, givingRecordId: record.id });
+      matched += 1;
+    } catch {
+      matched += 0;
+    }
+  }
+  return { matched };
+}
+
+export async function syncVerifiedContribution(contributionId: string) {
+  try {
+    const contribution = await prisma.financeContribution.findUnique({ where: { id: contributionId }, include: { allocations: true } });
+    if (!contribution || contribution.status !== "verified" || !contribution.userId) return;
+    const partner = await prisma.covenantPartnership.findFirst({ where: { userId: contribution.userId, status: "active" } });
+    if (!partner) return;
+    const actor = { user: { id: contribution.recordedBy, name: contribution.recordedByName }, isAdmin: true, roles: [] } as unknown as FinanceActor;
+    for (const line of contribution.allocations) {
+      if (!isTitheFund(line.fundKey)) continue;
+      if (line.givingRecordId) await allocateCovenantGift(actor, { partnershipId: partner.id, givingRecordId: line.givingRecordId });
+      else await allocateCovenantGift(actor, { partnershipId: partner.id, contributionId: contribution.id });
+    }
+  } catch (error) {
+    console.error("[covenant] sync skipped", error instanceof Error ? error.message : error);
+  }
+}
+
+export async function covenantQueue(actor: FinanceActor) {
+  assertCovenant(actor, "covenant_read");
+  const partners = await prisma.covenantPartnership.findMany({ where: { status: "active", userId: { not: null } }, select: { id: true, userId: true, inviteName: true } });
+  const userIds = partners.map((partner) => partner.userId).filter((value): value is string => Boolean(value));
+  const intents = userIds.length
+    ? await prisma.givingHubOffPlatformIntent.findMany({ where: { userId: { in: userIds }, status: "pending_finance" }, orderBy: { createdAt: "desc" }, take: 40 })
+    : [];
+  const review = await prisma.covenantAllocation.findMany({ where: { status: "review" }, include: { partnership: { select: { inviteName: true } } }, take: 40 });
+  return {
+    intents: intents.map((intent) => ({
+      id: intent.id,
+      userId: intent.userId,
+      name: partners.find((partner) => partner.userId === intent.userId)?.inviteName ?? "Partner",
+      partnershipId: partners.find((partner) => partner.userId === intent.userId)?.id ?? "",
+      amount: intent.amount,
+      methodKey: intent.methodKey,
+      fund: intent.fund,
+    })),
+    review: review.map((row) => ({ id: row.id, name: row.partnership.inviteName, amountCents: row.amountCents, periodKey: row.periodKey })),
+  };
+}
+
+async function rememberMessage(input: {
+  partnershipId: string;
+  kind: string;
+  periodKey: string;
+  automation: boolean;
+  name: string;
+  userId: string | null;
+  email: string | null;
+  phone: string | null;
+  channel: string;
+  pushEnabled: boolean;
+  emailEnabled: boolean;
+  smsConsent: boolean;
+}) {
+  const key = `covenant:${input.partnershipId}:${input.periodKey}:${input.kind}`;
+  const labelKey = input.periodKey.length === 4 ? `${input.periodKey}-12` : input.periodKey;
+  const body = renderTemplate(await approvedBody(input.kind), { firstName: firstName(input.name), month: monthLabel(labelKey) });
+  const existing = await prisma.covenantMessage.findUnique({ where: { idempotencyKey: key } });
+  if (existing && !shouldRetryDelivery(existing.status, existing.attempts)) return existing;
+  const channel = input.channel === "email" || input.channel === "sms" || input.channel === "none" ? input.channel : "push";
+  const row = existing ?? await prisma.covenantMessage.create({
+    data: { id: id("cmsg"), partnershipId: input.partnershipId, kind: input.kind, channel, periodKey: input.periodKey, status: "held", idempotencyKey: key, body, recipient: input.userId || input.email },
+  });
+  if (!input.automation || channel === "none") return prisma.covenantMessage.update({ where: { id: row.id }, data: { status: "held" } });
+  return deliverMessage(row.id, { userId: input.userId, email: input.email, phone: input.phone, pushEnabled: input.pushEnabled, emailEnabled: input.emailEnabled, smsConsent: input.smsConsent, force: false });
+}
+
+async function deliverMessage(messageId: string, target: { userId: string | null; email: string | null; phone: string | null; pushEnabled: boolean; emailEnabled: boolean; smsConsent: boolean; force: boolean }) {
+  const message = await prisma.covenantMessage.findUnique({ where: { id: messageId } });
+  if (!message) return null;
+  if (financePreviewWritesBlocked()) return prisma.covenantMessage.update({ where: { id: messageId }, data: { status: "skipped", error: "preview" } });
+  const settings = await covenantSettings();
+  const clock = denverClock();
+  if (!target.force && inQuietHours(clock.hour, settings.quietStart, settings.quietEnd)) {
+    return prisma.covenantMessage.update({ where: { id: messageId }, data: { status: "queued" } });
+  }
+  const pushText = pushBody(message.kind);
+  try {
+    if ((message.channel === "push" || target.force) && target.userId && target.pushEnabled) {
+      const payload = { title: PUSH_TITLES[message.kind] ?? "Covenant Partnership", body: messageOmitsAmount(pushText) ? pushText : "A private note is waiting in the app.", url: "/covenant" };
+      await recordPushInboxItem(target.userId, payload, message.idempotencyKey);
+      await sendPushToUsers([target.userId], payload, "announcements", { inboxDedupeKey: message.idempotencyKey });
+      return prisma.covenantMessage.update({ where: { id: messageId }, data: { status: "sent", sentAt: new Date(), attempts: { increment: 1 }, error: null } });
+    }
+    if (message.channel === "email" && target.email && target.emailEnabled) {
+      const sent = await sendCovenantEmail(target.email, message.body, message.idempotencyKey);
+      return prisma.covenantMessage.update({ where: { id: messageId }, data: { status: sent ? "sent" : "failed", sentAt: sent ? new Date() : null, attempts: { increment: 1 }, error: sent ? null : "email_not_delivered" } });
+    }
+    if (message.channel === "sms" && target.phone && target.smsConsent && settings.smsApproved) {
+      const phone = normalizeUsPhone(target.phone);
+      if (!phone || !(await canSendSms(phone, "marketing")) || process.env.SMS_SENDING_ENABLED !== "true") {
+        return prisma.covenantMessage.update({ where: { id: messageId }, data: { status: "skipped", error: "sms_not_allowed" } });
+      }
+      const sent = await sendCovenantSms(phone, pushBody(message.kind));
+      return prisma.covenantMessage.update({ where: { id: messageId }, data: { status: sent ? "sent" : "failed", sentAt: sent ? new Date() : null, attempts: { increment: 1 }, error: sent ? null : "sms_not_delivered" } });
+    }
+    return prisma.covenantMessage.update({ where: { id: messageId }, data: { status: "held" } });
+  } catch (error) {
+    return prisma.covenantMessage.update({ where: { id: messageId }, data: { status: "failed", attempts: { increment: 1 }, error: error instanceof Error ? error.message : "delivery_failed" } });
+  }
+}
+
+async function sendCovenantEmail(to: string, text: string, idempotencyKey: string) {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.RESEND_FROM_EMAIL?.trim() || process.env.GIVING_REPORT_FROM_EMAIL?.trim();
+  if (!apiKey || !from) return false;
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify({ from, to: [to], subject: "Covenant Partnership", text }),
+  });
+  return response.ok;
+}
+
+async function sendCovenantSms(phone: string, body: string) {
+  const sid = process.env.TWILIO_ACCOUNT_SID;
+  const token = process.env.TWILIO_AUTH_TOKEN;
+  const service = process.env.TWILIO_MESSAGING_SERVICE_SID;
+  if (!sid || !token || !service) return false;
+  const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+    method: "POST",
+    headers: { Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ To: phone, MessagingServiceSid: service, Body: `${body} Reply STOP to opt out.` }),
+  });
+  return response.ok;
+}
+
+export async function processCovenantReminders(now = new Date()) {
+  const settings = await covenantSettings();
+  const clock = denverClock(now);
+  const kind = scheduledKind({ day: clock.day, month: clock.month, periodKey: clock.periodKey }, 1);
+  const partners = await prisma.covenantPartnership.findMany({ where: { status: { in: ["active", "paused"] } }, include: { commitments: true, allocations: true } });
+  const userIds = partners.map((partner) => partner.userId).filter((value): value is string => Boolean(value));
+  const pending = userIds.length
+    ? await prisma.givingHubOffPlatformIntent.findMany({ where: { userId: { in: userIds }, status: "pending_finance" }, select: { userId: true } })
+    : [];
+  const pendingUsers = new Set(pending.map((row) => row.userId));
+  let sent = 0;
+  let skipped = 0;
+  if (!inQuietHours(clock.hour, settings.quietStart, settings.quietEnd)) {
+    const queued = await prisma.covenantMessage.findMany({ where: { status: "queued" }, include: { partnership: true }, take: 50 });
+    for (const message of queued) {
+      if (!message.partnership || !settings.automation) continue;
+      await deliverMessage(message.id, {
+        userId: message.partnership.userId,
+        email: message.partnership.inviteEmail,
+        phone: message.partnership.invitePhone,
+        pushEnabled: message.partnership.pushEnabled,
+        emailEnabled: message.partnership.emailEnabled,
+        smsConsent: message.partnership.smsConsent,
+        force: false,
+      });
+      sent += 1;
+    }
+  }
+  for (const partner of partners) {
+    const month = partnerPeriods(partner, clock.periodKey);
+    const kinds: ReminderKind[] = [];
+    const preferred = scheduledKind({ day: clock.day, month: clock.month, periodKey: clock.periodKey }, partner.preferredDay);
+    if (preferred) kinds.push(preferred);
+    if (anniversaryDue(partner.startDate, clock.isoDate)) kinds.push("anniversary");
+    const last = await prisma.covenantMessage.findFirst({ where: { partnershipId: partner.id, status: "sent" }, orderBy: { sentAt: "desc" } });
+    for (const item of kinds) {
+      if (item === "team_followup") continue;
+      const decision = shouldSendReminder({
+        kind: item,
+        status: month.status,
+        fulfilled: month.fulfillment === "fulfilled",
+        remindersPaused: partner.remindersPaused,
+        automationEnabled: settings.automation,
+        channelAllowed: partner.preferredChannel !== "none",
+        unresolvedReport: partner.userId ? pendingUsers.has(partner.userId) : false,
+        alreadySent: Boolean(await prisma.covenantMessage.findUnique({ where: { idempotencyKey: `covenant:${partner.id}:${clock.periodKey}:${item}` } })),
+        cooldown: withinCooldown(last?.sentAt ?? null, now, settings.cooldownHours),
+        quietHours: inQuietHours(clock.hour, settings.quietStart, settings.quietEnd),
+        reversalReview: partner.reversalReview,
+      });
+      if (!decision.send && decision.reason !== "quiet_hours") {
+        skipped += 1;
+        continue;
+      }
+      await rememberMessage({
+        partnershipId: partner.id,
+        kind: item,
+        periodKey: item === "anniversary" ? clock.isoDate.slice(0, 4) : clock.periodKey,
+        automation: decision.reason === "quiet_hours" ? true : decision.send,
+        name: partner.inviteName,
+        userId: partner.userId,
+        email: partner.inviteEmail,
+        phone: partner.invitePhone,
+        channel: partner.preferredChannel,
+        pushEnabled: partner.pushEnabled,
+        emailEnabled: partner.emailEnabled,
+        smsConsent: partner.smsConsent,
+      });
+      if (decision.send) sent += 1;
+      else skipped += 1;
+    }
+  }
+  if (kind === "team_followup") {
+    const needing = partners.filter((partner) => partner.status === "active" && partnerPeriods(partner, clock.periodKey).fulfillment !== "fulfilled").length;
+    const key = `covenant:team:${clock.periodKey}:followup`;
+    const existing = await prisma.covenantMessage.findUnique({ where: { idempotencyKey: key } });
+    if (!existing && needing > 0 && settings.automation) {
+      const directors = await prisma.delegatedPermission.findMany({ where: { permission: "finance.director" }, select: { userId: true } });
+      const body = `${needing} Covenant Partners still need a personal follow-up for ${monthLabel(clock.periodKey)}. Open Finance to review. Amounts stay in the finance workspace.`;
+      await prisma.covenantMessage.create({ data: { id: id("cmsg"), kind: "team_followup", channel: "push", periodKey: clock.periodKey, status: "sent", idempotencyKey: key, body, sentAt: new Date() } });
+      const payload = { title: PUSH_TITLES.team_followup, body: pushBody("team_followup"), url: "/finance/covenant?tab=followup" };
+      for (const director of directors) {
+        await recordPushInboxItem(director.userId, payload, key);
+      }
+      if (directors.length) await sendPushToUsers(directors.map((director) => director.userId), payload, "announcements", { inboxDedupeKey: key });
+      sent += 1;
+    }
+  }
+  return { examined: partners.length, sent, skipped, automation: settings.automation, periodKey: clock.periodKey };
+}
+
+export async function listCovenantMessages(actor: FinanceActor) {
+  assertCovenant(actor, "covenant_read");
+  const messages = await prisma.covenantMessage.findMany({ orderBy: { createdAt: "desc" }, take: 40, include: { partnership: { select: { inviteName: true } } } });
+  return messages.map((message) => ({
+    id: message.id,
+    name: message.partnership?.inviteName ?? "Finance team",
+    kind: message.kind,
+    channel: message.channel,
+    status: message.status,
+    periodKey: message.periodKey,
+    error: message.error,
+  }));
+}
+
+export async function sendCovenantTest(actor: FinanceActor, kind: string) {
+  assertCovenant(actor, "covenant_message");
+  assertWrites();
+  const safeKind = COVENANT_TEMPLATES_KIND(kind);
+  const body = renderTemplate(await approvedBody(safeKind), { firstName: firstName(actor.user.name), month: monthLabel(denverClock().periodKey) });
+  const key = `covenant:test:${actor.user.id}:${Date.now()}`;
+  const payload = { title: "Covenant message preview", body: pushBody(safeKind), url: "/finance/covenant?tab=reminders" };
+  await recordPushInboxItem(actor.user.id, payload, key);
+  if (!financePreviewWritesBlocked()) await sendPushToUsers([actor.user.id], payload, "announcements", { inboxDedupeKey: key });
+  await prisma.covenantMessage.create({ data: { id: id("cmsg"), kind: safeKind, channel: "push", status: financePreviewWritesBlocked() ? "skipped" : "sent", idempotencyKey: key, body, recipient: actor.user.id, sentAt: new Date() } });
+  await audit(actor, "covenant_test", actor.user.id, `Sent a test ${safeKind} message to self`);
+  return { ok: true, body };
+}
+
+function COVENANT_TEMPLATES_KIND(kind: string) {
+  return ["welcome", "gentle", "partial", "fulfilled", "month_open", "anniversary"].includes(kind) ? kind : "gentle";
+}
+
+export async function saveCovenantTemplate(actor: FinanceActor, key: string, draftBody: string, approve: boolean) {
+  assertCovenant(actor, "covenant_message");
+  assertWrites();
+  const language = templateLanguageError(draftBody);
+  if (language) throw new CovenantInputError(language);
+  if (draftBody.trim().length < 20) throw new CovenantInputError("Write the full message before saving.");
+  const current = await prisma.covenantTemplate.findUnique({ where: { key } });
+  const body = approve ? draftBody.trim() : (current?.body || templateFor(key));
+  const saved = await prisma.covenantTemplate.upsert({
+    where: { key },
+    update: { body, draftBody: approve ? null : draftBody.trim(), approved: approve, updatedBy: actor.user.id },
+    create: { key, body, draftBody: approve ? null : draftBody.trim(), approved: approve, updatedBy: actor.user.id },
+  });
+  await audit(actor, "covenant_template", key, approve ? "Approved template" : "Saved template draft");
+  return saved;
+}
+
+export async function listCovenantTemplates(actor: FinanceActor) {
+  assertCovenant(actor, "covenant_read");
+  const rows = await prisma.covenantTemplate.findMany();
+  const keys = ["welcome", "month_open", "gentle", "partial", "fulfilled", "anniversary", "quarterly", "annual"];
+  return keys.map((key) => {
+    const row = rows.find((item) => item.key === key);
+    return { key, body: row?.body || templateFor(key), draftBody: row?.draftBody ?? "", approved: row?.approved !== false };
+  });
+}
+
+export async function saveCovenantSettings(actor: FinanceActor, input: Record<string, string>) {
+  assertCovenant(actor, "covenant_manage");
+  assertWrites();
+  const allowed = ["covenant.automation", "covenant.defaultCents", "covenant.quietStart", "covenant.quietEnd", "covenant.cooldownHours", "covenant.smsApproved"] as const;
+  for (const key of allowed) {
+    if (input[key] == null) continue;
+    await prisma.financeSetting.upsert({
+      where: { key },
+      update: { value: String(input[key]), updatedBy: actor.user.id },
+      create: { key, value: String(input[key]), updatedBy: actor.user.id },
+    });
+  }
+  await audit(actor, "covenant_settings", "settings", "Updated Covenant Partner settings");
+  return covenantSettings();
+}
+
+export async function covenantReport(actor: FinanceActor, periodKey: string) {
+  const overview = await covenantOverview(actor, periodKey);
+  const partners = await listCovenantPartners(actor, periodKey);
+  return { overview, partners };
+}
+
+export function covenantCsv(report: Awaited<ReturnType<typeof covenantReport>>) {
+  const lines = [[
+    "Name", "Status", "Commitment", "Received", "Remaining", "Fulfillment",
+  ].map(csvCell).join(",")];
+  for (const partner of report.partners) {
+    lines.push([partner.name, partner.status, (partner.commitmentCents / 100).toFixed(2), (partner.receivedCents / 100).toFixed(2), (partner.remainingCents / 100).toFixed(2), partner.fulfillment].map(csvCell).join(","));
+  }
+  lines.push(["Expected", "Actual", "Projected annual", "Actual annual"].map(csvCell).join(","));
+  lines.push([report.overview.expectedCents / 100, report.overview.actualCents / 100, report.overview.projectedAnnualCents / 100, report.overview.actualAnnualCents / 100].map((value) => csvCell(value)).join(","));
+  return lines.join("\n");
+}
+
+export function covenantPdf(report: Awaited<ReturnType<typeof covenantReport>>) {
+  const overview = report.overview;
+  return textPdf([
+    `Covenant Partners ${overview.label}`,
+    "Classification of tithe. Not additional church income.",
+    `Active ${overview.active}  Paused ${overview.paused}  Ended ${overview.ended}`,
+    `Expected $${(overview.expectedCents / 100).toFixed(2)}`,
+    `Received $${(overview.actualCents / 100).toFixed(2)}`,
+    `Remaining $${(overview.remainingCents / 100).toFixed(2)}`,
+    `Fulfillment ${overview.fulfillmentPercent}%`,
+    `Projected annual $${(overview.projectedAnnualCents / 100).toFixed(2)}`,
+    `Actual annual $${(overview.actualAnnualCents / 100).toFixed(2)}`,
+  ]);
+}
+
+export async function memberCovenant(userId: string) {
+  const partner = await prisma.covenantPartnership.findFirst({
+    where: { userId },
+    orderBy: { createdAt: "desc" },
+    include: { commitments: { orderBy: { effectiveOn: "asc" } }, allocations: { where: { status: "applied" }, orderBy: { createdAt: "desc" } }, messages: { orderBy: { createdAt: "desc" }, take: 12 } },
+  });
+  if (!partner) return null;
+  const clock = denverClock();
+  const month = partnerPeriods(partner, clock.periodKey);
+  const year = clock.periodKey.slice(0, 4);
+  const annualCents = partner.allocations.filter((row) => row.periodKey.startsWith(year)).reduce((sum, row) => sum + row.amountCents, 0);
+  return {
+    id: partner.id,
+    name: firstName(partner.inviteName),
+    fullName: partner.inviteName,
+    status: partner.status,
+    startDate: partner.startDate,
+    preferredDay: partner.preferredDay,
+    kind: partner.kind,
+    month,
+    annualCents,
+    recurringStatus: partner.recurringStatus,
+    recurringProvider: partner.recurringProvider,
+    communityOptIn: partner.communityOptIn,
+    groupId: partner.communityOptIn ? COVENANT_GROUP_ID : null,
+    pushEnabled: partner.pushEnabled,
+    emailEnabled: partner.emailEnabled,
+    smsConsent: partner.smsConsent,
+    preferredChannel: partner.preferredChannel,
+    remindersPaused: partner.remindersPaused,
+    history: partner.allocations.map((row) => ({ id: row.id, periodKey: row.periodKey, amountCents: row.amountCents, source: row.source })),
+    messages: partner.messages.map((row) => ({ id: row.id, kind: row.kind, body: row.body, createdAt: row.createdAt })),
+  };
+}
+
+export async function updateOwnCovenant(userId: string, input: Record<string, unknown>) {
+  const partner = await prisma.covenantPartnership.findFirst({ where: { userId, status: { in: ["active", "paused"] } } });
+  if (!partner) throw new CovenantInputError("No covenant partnership.");
+  if (input.action === "correction") {
+    return prisma.covenantPartnership.update({ where: { id: partner.id }, data: { followUp: true, followUpNote: String(input.note ?? "Partner requested a correction.").slice(0, 500) } });
+  }
+  if (input.action === "community") return joinCovenantCommunity({ user: { id: userId, name: partner.inviteName }, isAdmin: false, roles: [] } as unknown as FinanceActor, partner.id);
+  if (input.action === "recurring") {
+    return prisma.covenantPartnership.update({ where: { id: partner.id }, data: { recurringStatus: "requested" } });
+  }
+  const smsConsent = input.smsConsent == null ? undefined : Boolean(input.smsConsent);
+  if (smsConsent && !partner.invitePhone) throw new CovenantInputError("SMS consent needs a phone number on your profile.");
+  return prisma.covenantPartnership.update({
+    where: { id: partner.id },
+    data: {
+      pushEnabled: input.pushEnabled == null ? undefined : Boolean(input.pushEnabled),
+      emailEnabled: input.emailEnabled == null ? undefined : Boolean(input.emailEnabled),
+      smsConsent,
+      remindersPaused: input.remindersPaused == null ? undefined : Boolean(input.remindersPaused),
+      preferredChannel: typeof input.preferredChannel === "string" && ["push", "email", "sms", "none"].includes(input.preferredChannel) ? input.preferredChannel : undefined,
+      preferredDay: input.preferredDay == null ? undefined : Math.min(28, Math.max(1, Number(input.preferredDay))),
+    },
+  });
+}

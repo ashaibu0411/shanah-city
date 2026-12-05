@@ -1,0 +1,282 @@
+import { normalizeProcessorAmounts } from "@/lib/finance-team/history";
+
+export const DEFAULT_COMMITMENT_CENTS = 25000;
+export const COVENANT_GROUP_ID = "group-covenant-partners";
+export const TITHE_FUNDS = new Set(["tithe", "tithes"]);
+
+export type PartnershipStatus = "active" | "paused" | "ended";
+export type AllocationStatus = "applied" | "review" | "void";
+export type ReminderKind =
+  | "month_open"
+  | "gentle"
+  | "personalized"
+  | "month_end"
+  | "preferred"
+  | "team_followup"
+  | "quarterly"
+  | "annual"
+  | "anniversary"
+  | "welcome"
+  | "fulfilled"
+  | "partial";
+
+export type CommitmentRow = { amountCents: number; effectiveOn: string };
+export type AllocationRow = { periodKey: string; amountCents: number; status: AllocationStatus };
+
+const REMINDER_KINDS = new Set<ReminderKind>(["gentle", "personalized", "month_end", "preferred"]);
+const ENCOURAGEMENT_KINDS = new Set<ReminderKind>(["month_open", "quarterly", "annual", "anniversary"]);
+
+export function isTitheFund(fund: string) {
+  return TITHE_FUNDS.has(fund.trim().toLowerCase());
+}
+
+export function periodKeyFromDate(isoDate: string) {
+  return isoDate.slice(0, 7);
+}
+
+export function monthBounds(periodKey: string) {
+  const [year, month] = periodKey.split("-").map(Number);
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return { start: `${periodKey}-01`, end: `${periodKey}-${String(last).padStart(2, "0")}`, last };
+}
+
+export function shiftPeriod(periodKey: string, delta: number) {
+  const [year, month] = periodKey.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1 + delta, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+export function denverClock(reference = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Denver",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(reference);
+  const read = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  const hour = Number(read("hour"));
+  const isoDate = `${read("year")}-${read("month")}-${read("day")}`;
+  return {
+    isoDate,
+    periodKey: isoDate.slice(0, 7),
+    day: Number(read("day")),
+    month: Number(read("month")),
+    year: Number(read("year")),
+    hour: hour === 24 ? 0 : hour,
+  };
+}
+
+export function monthLabel(periodKey: string) {
+  const [year, month] = periodKey.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, 1)));
+}
+
+export function firstName(name: string) {
+  const token = name.trim().split(/\s+/)[0];
+  return token || "Friend";
+}
+
+export function commitmentOn(rows: CommitmentRow[], isoDate: string) {
+  const eligible = rows.filter((row) => row.effectiveOn <= isoDate).sort((a, b) => a.effectiveOn.localeCompare(b.effectiveOn));
+  return eligible.at(-1)?.amountCents ?? 0;
+}
+
+export function receivedCents(rows: AllocationRow[], periodKey: string) {
+  return rows.reduce((sum, row) => (row.periodKey === periodKey && row.status === "applied" ? sum + row.amountCents : sum), 0);
+}
+
+export function fulfillmentOf(received: number, commitment: number, status: PartnershipStatus) {
+  if (status === "paused") return "paused" as const;
+  if (status === "ended") return "ended" as const;
+  if (commitment > 0 && received >= commitment) return "fulfilled" as const;
+  if (received > 0) return "partial" as const;
+  return "pending" as const;
+}
+
+export function remainingCents(received: number, commitment: number, status: PartnershipStatus) {
+  if (status !== "active") return 0;
+  return Math.max(0, commitment - received);
+}
+
+export type PartnerMonth = {
+  status: PartnershipStatus;
+  commitmentCents: number;
+  receivedCents: number;
+  followUp: boolean;
+};
+
+export function summarizeMonth(rows: PartnerMonth[]) {
+  const active = rows.filter((row) => row.status === "active");
+  const expectedCents = active.reduce((sum, row) => sum + row.commitmentCents, 0);
+  const actualCents = rows.reduce((sum, row) => sum + row.receivedCents, 0);
+  const creditedCents = active.reduce((sum, row) => sum + Math.min(row.receivedCents, row.commitmentCents), 0);
+  const remaining = active.reduce((sum, row) => sum + Math.max(0, row.commitmentCents - row.receivedCents), 0);
+  return {
+    active: active.length,
+    paused: rows.filter((row) => row.status === "paused").length,
+    ended: rows.filter((row) => row.status === "ended").length,
+    expectedCents,
+    actualCents,
+    remainingCents: remaining,
+    fulfillmentPercent: expectedCents === 0 ? 0 : Math.round((creditedCents / expectedCents) * 1000) / 10,
+    fulfilled: active.filter((row) => row.commitmentCents > 0 && row.receivedCents >= row.commitmentCents).length,
+    partial: active.filter((row) => row.receivedCents > 0 && row.receivedCents < row.commitmentCents).length,
+    pending: active.filter((row) => row.receivedCents <= 0).length,
+    followUp: rows.filter((row) => row.followUp && row.status === "active").length,
+    creditedCents,
+  };
+}
+
+export function projectedAnnualCents(currentExpectedCents: number) {
+  return currentExpectedCents * 12;
+}
+
+export function partnerCreditCents(input: { amount: number; amountCents?: number | null; effectiveAmount?: number | null; verified: boolean }) {
+  if (!input.verified) return 0;
+  const normalized = normalizeProcessorAmounts({
+    amount: input.amountCents != null ? input.amountCents / 100 : input.amount,
+    effectiveAmount: input.effectiveAmount,
+  });
+  const gross = input.amountCents ?? normalized.grossCents;
+  const refund = input.amountCents != null && input.effectiveAmount != null
+    ? Math.max(0, input.amountCents - Math.round(input.effectiveAmount * 100))
+    : normalized.refundCents;
+  return Math.max(0, gross - refund);
+}
+
+export function canAutoAllocate(input: {
+  partnerStatus: PartnershipStatus;
+  donorUserId: string | null;
+  partnerUserId: string | null;
+  fund: string;
+  verified: boolean;
+  creditCents: number;
+  alreadyAllocated: boolean;
+}) {
+  if (input.alreadyAllocated) return { ok: false as const, reason: "already_allocated" };
+  if (input.partnerStatus !== "active") return { ok: false as const, reason: "inactive" };
+  if (!input.partnerUserId || input.donorUserId !== input.partnerUserId) return { ok: false as const, reason: "not_linked" };
+  if (!isTitheFund(input.fund)) return { ok: false as const, reason: "not_tithe" };
+  if (!input.verified || input.creditCents <= 0) return { ok: false as const, reason: "not_verified" };
+  return { ok: true as const, reason: "matched" };
+}
+
+export function canChooseAllocationMonth(input: { giftPeriod: string; requestedPeriod: string; canChooseMonth: boolean }) {
+  if (input.requestedPeriod === input.giftPeriod) return { ok: true as const, reason: "same_month" };
+  if (!input.canChooseMonth) return { ok: false as const, reason: "month_locked" };
+  return { ok: true as const, reason: "authorized_month" };
+}
+
+export function appreciationKind(beforeCents: number, afterCents: number, commitmentCents: number): "fulfilled" | "partial" | null {
+  if (afterCents <= beforeCents || commitmentCents <= 0) return null;
+  if (beforeCents >= commitmentCents) return null;
+  if (afterCents >= commitmentCents) return "fulfilled";
+  return "partial";
+}
+
+export function scheduledKind(clock: { day: number; month: number; periodKey: string }, preferredDay: number): ReminderKind | null {
+  const last = monthBounds(clock.periodKey).last;
+  if (clock.day === last) return "team_followup";
+  if (clock.day === 1) return "month_open";
+  if (clock.month === 12 && clock.day === 28) return "annual";
+  if ([1, 4, 7, 10].includes(clock.month) && clock.day === 15) return "quarterly";
+  const preferred = Math.min(28, Math.max(1, preferredDay));
+  if (clock.day === preferred && ![1, 10, 20, 27].includes(preferred)) return "preferred";
+  if (clock.day === 10) return "gentle";
+  if (clock.day === 20) return "personalized";
+  if (clock.day === 27) return "month_end";
+  return null;
+}
+
+export function anniversaryDue(startDate: string, isoDate: string) {
+  if (startDate.slice(5) !== isoDate.slice(5)) return false;
+  return startDate.slice(0, 4) < isoDate.slice(0, 4);
+}
+
+export function inQuietHours(hour: number, quietStart = 21, quietEnd = 8) {
+  if (quietStart === quietEnd) return false;
+  if (quietStart < quietEnd) return hour >= quietStart && hour < quietEnd;
+  return hour >= quietStart || hour < quietEnd;
+}
+
+export function withinCooldown(lastSentAt: Date | null, now: Date, hours: number) {
+  if (!lastSentAt || hours <= 0) return false;
+  return now.getTime() - lastSentAt.getTime() < hours * 60 * 60 * 1000;
+}
+
+export function shouldSendReminder(input: {
+  kind: ReminderKind;
+  status: PartnershipStatus;
+  fulfilled: boolean;
+  remindersPaused: boolean;
+  automationEnabled: boolean;
+  channelAllowed: boolean;
+  unresolvedReport: boolean;
+  alreadySent: boolean;
+  cooldown: boolean;
+  quietHours: boolean;
+  reversalReview: boolean;
+}) {
+  if (!input.automationEnabled) return { send: false, reason: "automation_off" };
+  if (input.alreadySent) return { send: false, reason: "already_sent" };
+  if (input.kind === "team_followup") return { send: true, reason: "team_report" };
+  if (input.status !== "active") return { send: false, reason: "inactive" };
+  if (input.remindersPaused) return { send: false, reason: "reminders_paused" };
+  if (input.reversalReview) return { send: false, reason: "reversal_review" };
+  if (input.fulfilled && REMINDER_KINDS.has(input.kind)) return { send: false, reason: "fulfilled" };
+  if (input.unresolvedReport && REMINDER_KINDS.has(input.kind)) return { send: false, reason: "unresolved_report" };
+  if (!input.channelAllowed) return { send: false, reason: "no_channel" };
+  if (input.cooldown && (REMINDER_KINDS.has(input.kind) || ENCOURAGEMENT_KINDS.has(input.kind))) return { send: false, reason: "cooldown" };
+  if (input.quietHours) return { send: false, reason: "quiet_hours" };
+  return { send: true, reason: "due" };
+}
+
+export function shouldRetryDelivery(status: string, attempts: number) {
+  return status === "failed" && attempts < 3;
+}
+
+export function duplicateActivePartnership(
+  existing: { userId: string | null; email: string | null; status: string }[],
+  next: { userId: string | null; email: string | null },
+) {
+  const email = next.email?.trim().toLowerCase() || null;
+  return existing.some((row) => {
+    if (row.status !== "active") return false;
+    if (next.userId && row.userId === next.userId) return true;
+    return Boolean(email && row.email && row.email.toLowerCase() === email);
+  });
+}
+
+export function renderTemplate(body: string, values: { firstName: string; month: string }) {
+  return body.replaceAll("[First Name]", values.firstName).replaceAll("[Month]", values.month);
+}
+
+const BLOCKED_TEMPLATE = [/curse/i, /punish/i, /god will not bless/i, /withhold(?:ing)? (?:his |god's )?bless/i, /buy (?:a |the )?blessing/i];
+
+export function templateLanguageError(body: string) {
+  if (BLOCKED_TEMPLATE.some((pattern) => pattern.test(body))) {
+    return "Use language that thanks and encourages. Do not threaten or suggest a gift purchases a blessing.";
+  }
+  return null;
+}
+
+export function approvedTemplateBody(row: { body: string; draftBody?: string | null; approved: boolean } | null, fallback: string) {
+  if (!row?.body.trim()) return fallback;
+  return row.body;
+}
+
+export function messageOmitsAmount(body: string) {
+  return !/\$\s*\d/.test(body);
+}
+
+export function churchGrossUnchanged(churchGrossCents: number) {
+  return churchGrossCents;
+}
+
+export function csvCell(value: string | number) {
+  const text = String(value);
+  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${safe.replaceAll("\"", "\"\"")}"`;
+}

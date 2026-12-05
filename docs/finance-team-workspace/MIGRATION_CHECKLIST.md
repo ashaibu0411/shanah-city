@@ -55,7 +55,26 @@ On December 5, 2026 the additive migration was applied only to Neon branch `br-r
 - A read-only viewer was rejected when recording. A count draft reloaded at $25.00. The typed member name was replaced with the member record.
 - Synthetic rows were removed after the run. The branch itself remains for inspection and can be deleted by the owner. Do not promote it to production.
 
+## Covenant Partners
+
+`prisma/migrations/20261205200000_covenant_partners/migration.sql` adds partnership, commitment, allocation, message, and template tables. It does not copy or rewrite `GivingRecord`. Allocations point at an existing gift and cannot point at the same gift twice.
+
+Automatic reminders and SMS stay off until a finance administrator turns them on. The production database has not received this migration.
+
+On December 5, 2026 this migration was applied only to `br-round-unit-au8k3b7r`. A synthetic August 2099 partnership received $100 on the 5th and $150 on the 18th. The partnership showed $250.00 received and the church report gross stayed $250.00. Setting the $150 gift's remaining amount to $0 reduced both figures to $100.00, flagged the partnership for review, and sent no reminder. A viewer could not enroll. The typed name was replaced by the member record. A second active partnership was rejected. Those rows were deleted. Production was not migrated.
+
+Rollback, only on a database where the covenant tables were applied and their rows can be discarded:
+
+```sql
+DROP TABLE IF EXISTS "CovenantMessage";
+DROP TABLE IF EXISTS "CovenantAllocation";
+DROP TABLE IF EXISTS "CovenantCommitment";
+DROP TABLE IF EXISTS "CovenantTemplate";
+DROP TABLE IF EXISTS "CovenantPartnership";
+DELETE FROM "FinanceSetting" WHERE "key" LIKE 'covenant.%';
+```
+
 ## Not done
 
 - Production migration: not applied.
-- Production deploy: not requested and not performed.
+- Production deploy of Finance and Covenant Partners: not performed. Merging PR #241 and applying both migrations to the production Neon branch is the remaining release step.

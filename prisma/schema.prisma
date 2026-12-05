@@ -3246,3 +3246,102 @@ model FinanceStatementIssue {
 
   @@index([donorKey, rangeStart])
 }
+
+/// A voluntary monthly tithe commitment. Allocations point at existing gifts and are not a second income ledger.
+model CovenantPartnership {
+  id               String   @id
+  userId           String?
+  inviteName       String
+  inviteEmail      String?
+  invitePhone      String?
+  householdLabel   String?
+  kind             String   @default("individual")
+  status           String   @default("active")
+  startDate        String
+  preferredDay     Int      @default(1)
+  notes            String?
+  remindersPaused  Boolean  @default(false)
+  followUp         Boolean  @default(false)
+  followUpNote     String?
+  communityOptIn   Boolean  @default(false)
+  pushEnabled      Boolean  @default(true)
+  emailEnabled     Boolean  @default(true)
+  smsConsent       Boolean  @default(false)
+  preferredChannel String   @default("push")
+  recurringStatus  String   @default("none")
+  recurringProvider String?
+  reversalReview   Boolean  @default(false)
+  createdBy        String
+  endedAt          DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  commitments      CovenantCommitment[]
+  allocations      CovenantAllocation[]
+  messages         CovenantMessage[]
+
+  @@index([userId, status])
+  @@index([status])
+  @@index([inviteEmail])
+}
+
+model CovenantCommitment {
+  id            String   @id
+  partnershipId String
+  amountCents   Int
+  effectiveOn   String
+  note          String?
+  createdBy     String
+  createdAt     DateTime @default(now())
+  partnership   CovenantPartnership @relation(fields: [partnershipId], references: [id], onDelete: Restrict)
+
+  @@index([partnershipId, effectiveOn])
+}
+
+model CovenantAllocation {
+  id             String   @id
+  partnershipId  String
+  periodKey      String
+  givingRecordId String?  @unique
+  contributionId String?  @unique
+  amountCents    Int
+  source         String
+  status         String   @default("applied")
+  allocatedBy    String
+  note           String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  partnership    CovenantPartnership @relation(fields: [partnershipId], references: [id], onDelete: Restrict)
+
+  @@index([partnershipId, periodKey])
+  @@index([status])
+}
+
+model CovenantMessage {
+  id             String    @id
+  partnershipId  String?
+  kind           String
+  channel        String
+  periodKey      String?
+  status         String
+  idempotencyKey String    @unique
+  body           String
+  recipient      String?
+  error          String?
+  attempts       Int       @default(0)
+  scheduledFor   DateTime?
+  sentAt         DateTime?
+  createdAt      DateTime  @default(now())
+  partnership    CovenantPartnership? @relation(fields: [partnershipId], references: [id], onDelete: Restrict)
+
+  @@index([partnershipId, periodKey, kind])
+  @@index([status])
+}
+
+model CovenantTemplate {
+  key        String   @id
+  body       String
+  draftBody  String?
+  approved   Boolean  @default(true)
+  updatedBy  String
+  updatedAt  DateTime @updatedAt
+}

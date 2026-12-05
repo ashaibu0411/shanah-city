@@ -5,6 +5,7 @@
   --fin-muted: #6d7892;
   --fin-line: #e4e8f2;
   --fin-label: #24365c;
+  --fin-navy: #1a2240;
   --fin-hero-top: #1a2240;
   --fin-hero-bottom: #10162b;
   --fin-glow: rgba(92, 124, 214, 0.35);
@@ -26,6 +27,7 @@ html.dark .finance-shell {
   --fin-muted: #a7b0c6;
   --fin-line: rgba(255, 255, 255, 0.1);
   --fin-label: #d7deee;
+  --fin-navy: #d7b56d;
 }
 
 .finance-shell * { box-sizing: border-box; }
@@ -183,6 +185,7 @@ html.dark .fin-avatar { background: #243049; color: #f5f7fb; }
 .fin-list { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
 
 .fin-row { min-height: 52px; }
+button.fin-row { width: 100%; border: 0; background: transparent; color: inherit; text-align: left; padding: 0; cursor: pointer; }
 
 .fin-row p, .fin-meta { margin: 0; }
 
@@ -334,6 +337,20 @@ html.dark .fin-sticky { background: #f4f6fb; color: #12182c; }
 
 .fin-progress { display: flex; height: 8px; overflow: hidden; border-radius: 999px; background: #eceff5; margin-top: 12px; }
 .fin-progress i { display: block; height: 100%; }
+.fin-covenant-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
+.fin-covenant-nav button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fin-muted);
+  font: inherit;
+  font-weight: 650;
+}
+.fin-covenant-nav button.is-current { background: var(--fin-navy); color: #fff; }
+html.dark .fin-covenant-nav button.is-current { color: #172033; }
+html.dark .fin-progress { background: #2a3148; }
 
 @media (min-width: 960px) {
   .finance-shell { max-width: 1080px; margin-left: auto; margin-right: auto; border-radius: 28px; }

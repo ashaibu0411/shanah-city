@@ -41,6 +41,9 @@ export function GivePageView({
       </blockquote>
 
       <DonorRecurringGivingGuide />
+      <p className="mb-6 text-sm leading-relaxed text-night-600 dark:text-sand-300">
+        <a className="font-semibold text-night-800 underline dark:text-sand-100" href="/covenant">My Covenant Partnership</a>
+      </p>
 
       {anedotCheckoutAvailable ? <GiveAnedotPanel /> : null}
 

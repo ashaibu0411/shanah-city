@@ -223,6 +223,9 @@ async function publishVerifiedContribution(actor: FinanceActor, contributionId: 
     }
   }
   await deliverAcknowledgment(contribution.id, 0);
+  await import("@/lib/covenant-partners/server")
+    .then((covenant) => covenant.syncVerifiedContribution(contribution.id))
+    .catch((error) => console.error("[covenant] sync skipped", error));
   return contribution;
 }
 

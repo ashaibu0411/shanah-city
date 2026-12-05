@@ -24,14 +24,18 @@ export const FINANCE_ACTIONS = [
   "resend",
   "manage_funds",
   "manage_team",
+  "covenant_read",
+  "covenant_manage",
+  "covenant_allocate",
+  "covenant_message",
 ] as const;
 export type FinanceAction = (typeof FINANCE_ACTIONS)[number];
 
 const ROLE_ACTIONS: Record<FinanceRole, readonly FinanceAction[]> = {
-  viewer: ["read"],
-  entry: ["read", "record"],
-  counter: ["read", "count", "submit_count"],
-  reviewer: ["read", "verify", "approve", "export", "statement", "resend"],
+  viewer: ["read", "covenant_read"],
+  entry: ["read", "record", "covenant_read", "covenant_allocate"],
+  counter: ["read", "count", "submit_count", "covenant_read"],
+  reviewer: ["read", "verify", "approve", "export", "statement", "resend", "covenant_read"],
   director: [
     "read",
     "record",
@@ -47,6 +51,10 @@ const ROLE_ACTIONS: Record<FinanceRole, readonly FinanceAction[]> = {
     "resend",
     "manage_funds",
     "manage_team",
+    "covenant_read",
+    "covenant_manage",
+    "covenant_allocate",
+    "covenant_message",
   ],
 };
 

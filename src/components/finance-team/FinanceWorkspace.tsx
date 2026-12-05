@@ -7,6 +7,7 @@ import { SYSTEM_FUNDS, fundLabel } from "@/lib/finance-team/funds";
 import { CASH_DENOMINATIONS, cashDenominationCheck, denominationTotal } from "@/lib/finance-team/reconciliation";
 import { centsFromInput, formatCents, sumCents } from "@/lib/finance-team/money";
 import { FINANCE_THANK_YOU } from "@/lib/finance-team/acknowledgments";
+import { CovenantPartners } from "@/components/finance-team/CovenantPartners";
 import "./finance-workspace.css";
 
 const PRIMARY = [
@@ -23,6 +24,7 @@ const MORE = [
   ["thanks", "Thank-you"],
   ["statements", "Statements"],
   ["settings", "Settings"],
+  ["covenant", "Covenant Partners"],
 ] as const;
 
 const METHODS = ["cash", "cashapp", "zelle", "check", "other"] as const;
@@ -36,7 +38,7 @@ function hrefFor(section: string, sample: boolean) {
   return sample ? `${path}?sample=1` : path;
 }
 
-export function FinanceWorkspace({ section = "", sample = false, initialStep = 0, initialIntent = "" }: { section?: string; sample?: boolean; initialStep?: number; initialIntent?: string }) {
+export function FinanceWorkspace({ section = "", sample = false, initialStep = 0, initialIntent = "", initialTab = "overview" }: { section?: string; sample?: boolean; initialStep?: number; initialIntent?: string; initialTab?: string }) {
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(sample ? "Sample records only. Nothing here is a real gift." : null);
   const [noticeTone, setNoticeTone] = useState<"ok" | "error">(sample ? "ok" : "error");
@@ -76,7 +78,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   const [varianceNote, setVarianceNote] = useState("");
 
   useEffect(() => {
-    if (sample) return;
+    if (sample || section === "covenant") return;
     const path = section === "reports" || section === "statements" || section === "reconcile" || section === ""
       ? (section === "" || section === "reconcile" ? "dashboard" : "report")
       : section === "count" || section === "record" ? "sheets"
@@ -390,6 +392,8 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
       {section === "thanks" ? <Thanks data={data} onResend={(contributionId) => void post({ action: "resend", contributionId })} /> : null}
       {section === "reports" ? <ReportView data={data} sample={sample} report={report} /> : null}
       {section === "statements" ? <StatementForm sample={sample} onDraft={(body) => void post(body)} /> : null}
+      {section === "covenant" ? <CovenantPartners sample={sample} initialTab={initialTab} initialStep={initialStep} /> : null}
+
       {section === "settings" ? (
         <Settings
           query={query}
@@ -669,11 +673,11 @@ function initials(name: string) {
 }
 
 function titleFor(section: string) {
-  return ({ record: "Record a gift", count: "Sunday count", sheets: "Weekly sheets", pending: "Pending review", reconcile: "Reconciliation", donors: "Donors", thanks: "Thank-you", reports: "Giving", statements: "Statements", settings: "Finance settings" } as Record<string, string>)[section] ?? "Finance";
+  return ({ record: "Record a gift", count: "Sunday count", sheets: "Weekly sheets", pending: "Pending review", reconcile: "Reconciliation", donors: "Donors", thanks: "Thank-you", reports: "Giving", statements: "Statements", settings: "Finance settings", covenant: "Covenant Partners" } as Record<string, string>)[section] ?? "Finance";
 }
 
 function subtitleFor(section: string) {
-  return ({ record: "One gift at a time", count: "Two counters, one fund at a time", reports: "Week of Nov 30 – Dec 6", statements: "Draft until a reviewer issues it" } as Record<string, string>)[section] ?? "Finance team";
+  return ({ record: "One gift at a time", count: "Two counters, one fund at a time", reports: "Giving for the selected week", statements: "Draft until a reviewer issues it", covenant: "Monthly partners, classified as tithe" } as Record<string, string>)[section] ?? "Finance team";
 }
 
 type CountChoice = {

@@ -15,6 +15,9 @@ const shots = [
   ["reports", "/finance/reports?sample=1"],
   ["statements", "/finance/statements?sample=1"],
   ["settings", "/finance/settings?sample=1"],
+  ["covenant", "/finance/covenant?sample=1"],
+  ["covenant-enroll", "/finance/covenant?sample=1&tab=enroll"],
+  ["covenant-member", "/covenant?sample=1"],
 ] as const;
 const widths = [320, 360, 390, 430, 768, 1440];
 const themes = ["light", "dark"] as const;
