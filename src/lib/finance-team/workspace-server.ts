@@ -23,7 +23,7 @@ import {
   type ContributionDraft,
   type EntryStatus,
 } from "@/lib/finance-team/entry";
-import { canonicalFundKey, SYSTEM_FUNDS, validateCustomFund, type FinanceFundDefinition } from "@/lib/finance-team/funds";
+import { canonicalFundKey, findCatalogFund, fundKeyFromLabel, SYSTEM_FUNDS, validateCustomFund, type FinanceFundDefinition } from "@/lib/finance-team/funds";
 import { centsFromLegacyFloat, dollarsFromCents } from "@/lib/finance-team/money";
 import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, legacySheetsAsBatches, normalizeProcessorAmounts } from "@/lib/finance-team/history";
 import { presentMember, rankMemberMatches } from "@/lib/finance-team/member-search";
@@ -33,7 +33,7 @@ import { buildContributionReport, type ProcessorEntry, type ReportBatch, type Re
 import { cashDenominationCheck, reconcileBatch, validateCountLines } from "@/lib/finance-team/reconciliation";
 import { canIndependentlyApprove, FINANCE_ROLE_PERMISSION, type FinanceRole } from "@/lib/finance-team/roles";
 import { buildDonorStatement, DEFAULT_STATEMENT_LANGUAGE } from "@/lib/finance-team/statements";
-import { assertFinanceAction, type FinanceActor } from "@/lib/finance-team/access-server";
+import { actorAllows, assertFinanceAction, FinanceAuthError, type FinanceActor } from "@/lib/finance-team/access-server";
 import type { GivingFund, GivingMethod } from "@/lib/giving-types";
 
 export class FinanceInputError extends Error {}
@@ -64,15 +64,21 @@ async function audit(actor: FinanceActor, action: string, entityType: string, en
   });
 }
 
+function asFund(row: { key: string; label: string; restricted: boolean; system: boolean; active: boolean; sortOrder: number }): FinanceFundDefinition {
+  return { key: row.key, label: row.label, restricted: row.restricted, aliases: [row.key], system: row.system, active: row.active, sortOrder: row.sortOrder };
+}
+
+function isCustomFund(row: { key: string; system: boolean }) {
+  return !row.system && !SYSTEM_FUNDS.some((fund) => fund.key === row.key || fund.aliases.includes(row.key));
+}
+
+async function storedFunds() {
+  return prisma.financeFund.findMany({ orderBy: [{ sortOrder: "asc" }, { label: "asc" }] });
+}
+
 async function customFunds(): Promise<FinanceFundDefinition[]> {
-  const rows = await prisma.financeFund.findMany({ orderBy: { sortOrder: "asc" } });
-  return rows.map((row) => ({
-    key: row.key,
-    label: row.label,
-    restricted: row.restricted,
-    aliases: [row.key],
-    system: row.system,
-  }));
+  const rows = await storedFunds();
+  return rows.filter((row) => row.active && isCustomFund(row)).map(asFund);
 }
 
 function effectiveCents(amountCents: number, deltas: number[]) {
@@ -394,7 +400,8 @@ export async function saveServiceCount(
   assertWritesAllowed();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.serviceDate)) throw new FinanceInputError("Enter the service date.");
   if (!["friday_glory", "sunday_celebration", "other"].includes(input.serviceKey)) throw new FinanceInputError("Choose a service.");
-  const fundKeys = new Set([...(await customFunds()).map((fund) => fund.key), ...SYSTEM_FUNDS.map((fund) => fund.key)]);
+  const stored = await storedFunds();
+  const fundKeys = new Set([...SYSTEM_FUNDS.map((fund) => fund.key), ...stored.filter(isCustomFund).map((fund) => fund.key)]);
   const lineError = validateCountLines(input.lines, fundKeys);
   if (lineError) throw new FinanceInputError(lineError);
   const cashCheck = cashDenominationCheck({ lines: input.lines, denominations: input.denominations });
@@ -578,7 +585,7 @@ export async function contributionReport(actor: FinanceActor, start: string, end
     giftsForReport(),
     prisma.financeServiceCount.findMany(),
     processorEntries(start, end),
-    customFunds(),
+    storedFunds(),
     prisma.financeWeeklySheet.findMany({ where: { weekEnding: { gte: start, lte: end } } }),
     prisma.givingRecord.findMany({ where: { givenOn: { gte: start, lte: end }, NOT: { source: { in: ["stripe", "anedot"] } } } }),
     prisma.financeContributionAllocation.findMany({ where: { givingRecordId: { not: null } }, select: { givingRecordId: true } }),
@@ -600,7 +607,7 @@ export async function contributionReport(actor: FinanceActor, start: string, end
   const history = attachGiftsToLegacyBatches(historicalManualGifts(manualRecords, linked), [...serviceBatches, ...legacyBatches]);
   const gifts = [...ledgerGifts, ...history];
   const batches = [...serviceBatches, ...legacyBatches];
-  const restricted = [...SYSTEM_FUNDS, ...funds].filter((fund) => fund.restricted).map((fund) => fund.key);
+  const restricted = [...SYSTEM_FUNDS, ...funds.map(asFund)].filter((fund) => fund.restricted).map((fund) => fund.key);
   return buildContributionReport({ start, end, gifts, batches, processors, restrictedFunds: restricted, previousGrossCents: previousGross });
 }
 
@@ -865,8 +872,72 @@ export async function logExport(actor: FinanceActor, reportKind: string, format:
 
 export async function listFunds(actor: FinanceActor) {
   assertFinanceAction(actor, "read");
-  const extra = await prisma.financeFund.findMany({ orderBy: { sortOrder: "asc" } });
-  return { system: SYSTEM_FUNDS, custom: extra };
+  const rows = await storedFunds();
+  const customRows = rows.filter(isCustomFund).map(asFund);
+  return {
+    system: SYSTEM_FUNDS,
+    custom: customRows.filter((fund) => fund.active !== false),
+    archived: customRows.filter((fund) => fund.active === false),
+  };
+}
+
+export async function addCountCategory(actor: FinanceActor, label: string) {
+  if (!actorAllows(actor, "count") && !actorAllows(actor, "manage_funds")) throw new FinanceAuthError();
+  assertWritesAllowed();
+  const name = label.trim();
+  if (!name) throw new FinanceInputError("A category name is required.");
+  const stored = await storedFunds();
+  const existing = findCatalogFund(name, stored.map(asFund));
+  if (existing && SYSTEM_FUNDS.some((fund) => fund.key === existing.key)) return existing;
+  if (existing?.active === false) throw new FinanceInputError("That category is archived. A finance administrator can restore it.");
+  if (existing) return existing;
+  const key = fundKeyFromLabel(name);
+  if (!key) throw new FinanceInputError("Use a category name with letters.");
+  const error = validateCustomFund({ key, label: name });
+  if (error) throw new FinanceInputError(error);
+  const sortOrder = stored.reduce((max, row) => Math.max(max, row.sortOrder), 0) + 1;
+  const saved = await prisma.financeFund.create({
+    data: { key, label: name, restricted: false, system: false, active: true, sortOrder },
+  });
+  await audit(actor, "add_count_category", "fund", key, `Added ${saved.label} while counting`);
+  return asFund(saved);
+}
+
+async function customFundOrThrow(key: string) {
+  const row = await prisma.financeFund.findUnique({ where: { key } });
+  if (!row || !isCustomFund(row)) throw new FinanceInputError("Only a custom category can be changed.");
+  return row;
+}
+
+export async function renameFund(actor: FinanceActor, key: string, label: string) {
+  assertFinanceAction(actor, "manage_funds");
+  assertWritesAllowed();
+  const name = label.trim();
+  if (!name) throw new FinanceInputError("A category name is required.");
+  await customFundOrThrow(key);
+  const saved = await prisma.financeFund.update({ where: { key }, data: { label: name } });
+  await audit(actor, "rename_fund", "fund", key, `Renamed category to ${saved.label}`);
+  return asFund(saved);
+}
+
+export async function archiveFund(actor: FinanceActor, key: string, active: boolean) {
+  assertFinanceAction(actor, "manage_funds");
+  assertWritesAllowed();
+  await customFundOrThrow(key);
+  const saved = await prisma.financeFund.update({ where: { key }, data: { active } });
+  await audit(actor, active ? "restore_fund" : "archive_fund", "fund", key, active ? `Restored ${saved.label}` : `Archived ${saved.label}`);
+  return asFund(saved);
+}
+
+export async function reorderFunds(actor: FinanceActor, keys: string[]) {
+  assertFinanceAction(actor, "manage_funds");
+  assertWritesAllowed();
+  const stored = (await storedFunds()).filter(isCustomFund);
+  const known = new Set(stored.map((row) => row.key));
+  if (keys.some((key) => !known.has(key))) throw new FinanceInputError("Choose categories that already exist.");
+  await prisma.$transaction(keys.map((key, index) => prisma.financeFund.update({ where: { key }, data: { sortOrder: index + 1 } })));
+  await audit(actor, "reorder_funds", "fund", keys[0] ?? "funds", "Reordered offering categories");
+  return listFunds(actor);
 }
 
 export async function listTeam(actor: FinanceActor) {

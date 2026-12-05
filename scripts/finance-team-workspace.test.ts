@@ -6,7 +6,7 @@ import { planCorrection } from "../src/lib/finance-team/corrections";
 import { classifySubmission, initialEntryStatus, memberReceiptIdentity, reportedIntentError, validateContributionDraft } from "../src/lib/finance-team/entry";
 import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, legacySheetsAsBatches, normalizeProcessorAmounts } from "../src/lib/finance-team/history";
 import { buildReportPdf, buildReportSpreadsheet } from "../src/lib/finance-team/exports";
-import { canonicalFundKey, fundLabel, validateCustomFund } from "../src/lib/finance-team/funds";
+import { canonicalFundKey, countableFunds, findCatalogFund, fundKeyFromLabel, fundLabel, reorderCustomKeys, validateCustomFund } from "../src/lib/finance-team/funds";
 import { centsFromInput, centsFromLegacyFloat, formatCents } from "../src/lib/finance-team/money";
 import { denverWeek, formatWeekLabel, periodRange } from "../src/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "../src/lib/finance-team/preview";
@@ -49,6 +49,16 @@ test("historical fund keys resolve to the finance catalog", () => {
   assert.equal(fundLabel("missions"), "Missions & Outreach");
   assert.equal(validateCustomFund({ key: "tithe", label: "Duplicate" }), "That fund already exists.");
   assert.equal(validateCustomFund({ key: "youth_outreach", label: "Youth Outreach" }), null);
+  const catalog = countableFunds([
+    { key: "youth", label: "Youth", restricted: false, aliases: ["youth"], system: false, active: true, sortOrder: 2 },
+    { key: "old", label: "Old drive", restricted: false, aliases: ["old"], system: false, active: false, sortOrder: 1 },
+  ]);
+  assert.equal(catalog.some((fund) => fund.key === "building"), true);
+  assert.equal(catalog.at(-1)?.key, "youth");
+  assert.equal(catalog.some((fund) => fund.key === "old"), false);
+  assert.equal(findCatalogFund("Building Fund")?.key, "building");
+  assert.equal(fundKeyFromLabel("Youth outreach"), "youth_outreach");
+  assert.deepEqual(reorderCustomKeys(["youth", "building_drive"], "building_drive", -1), ["building_drive", "youth"]);
 });
 
 test("named cash inside a larger count is not added twice", () => {
@@ -65,6 +75,37 @@ test("named cash inside a larger count is not added twice", () => {
   assert.equal(result.processorExcludedCents, 20000);
   assert.equal(result.canFinalize, true);
   assert.notEqual(result.incomeCents, 130000);
+});
+
+test("a custom category inside an approved count is not added twice", () => {
+  const report = buildContributionReport({
+    start: "2026-12-01",
+    end: "2026-12-07",
+    gifts: [{
+      id: "gift-youth",
+      givenOn: "2026-12-06",
+      method: "cash",
+      fundKey: "youth",
+      amountCents: 2500,
+      donorKind: "member",
+      serviceCountId: "count-1",
+      status: "verified",
+    }],
+    batches: [{
+      id: "count-1",
+      serviceDate: "2026-12-06",
+      serviceKey: "sunday_celebration",
+      status: "approved",
+      lines: [
+        { fundKey: "building", method: "cash", amountCents: 10000 },
+        { fundKey: "youth", method: "cash", amountCents: 4000 },
+      ],
+    }],
+    processors: [],
+  });
+  assert.equal(report.byFund.building, 10000);
+  assert.equal(report.byFund.youth, 4000);
+  assert.equal(report.grossCents, 14000);
 });
 
 test("a count cannot be finalized over a discrepancy or pending gift", () => {
@@ -127,6 +168,9 @@ test("entry clerks cannot verify immediately and roles stay inside finance", () 
   assert.equal(allowsFinanceAction({ roles: ["counter"], isAdmin: false, action: "record" }), false);
   assert.equal(allowsFinanceAction({ roles: [], isAdmin: true, action: "record" }), false);
   assert.equal(allowsFinanceAction({ roles: [], isAdmin: true, action: "manage_team" }), true);
+  assert.equal(allowsFinanceAction({ roles: [], isAdmin: true, action: "manage_funds" }), true);
+  assert.equal(allowsFinanceAction({ roles: ["counter"], isAdmin: false, action: "manage_funds" }), false);
+  assert.equal(allowsFinanceAction({ roles: ["counter"], isAdmin: false, action: "count" }), true);
   assert.equal(canIndependentlyApprove("reviewer", "counter"), true);
   assert.equal(canIndependentlyApprove("counter", "counter"), false);
 });
