@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useRouter } from "next/navigation";
 import { countableFunds, findCatalogFund, fundKeyFromLabel, fundLabel, reorderCustomKeys, SYSTEM_FUNDS, type FinanceFundDefinition } from "@/lib/finance-team/funds";
 import { CASH_DENOMINATIONS, cashDenominationCheck, denominationTotal } from "@/lib/finance-team/reconciliation";
+import { allocationError } from "@/lib/finance-team/entry";
 import { centsFromInput, formatCents, sumCents } from "@/lib/finance-team/money";
 import { denverIsoDate } from "@/lib/finance-team/periods";
 import { FINANCE_THANK_YOU } from "@/lib/finance-team/acknowledgments";
@@ -67,17 +68,13 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   const [pdfDoc, setPdfDoc] = useState<PdfRequest | null>(null);
   const [step, setStep] = useState(initialStep);
   const [amount, setAmount] = useState(sample ? "150.00" : "");
-  const [fundAmount, setFundAmount] = useState(sample ? "100.00" : "");
-  const [secondFund, setSecondFund] = useState("");
-  const [fundKey, setFundKey] = useState("tithe");
-  const [secondFundKey, setSecondFundKey] = useState("");
+  const [allocations, setAllocations] = useState<{ fundKey: string; amount: string }[]>([{ fundKey: "tithe", amount: sample ? "150.00" : "" }]);
   const [method, setMethod] = useState("cash");
   const [givenOn, setGivenOn] = useState(() => (sample ? "2026-12-06" : denverIsoDate()));
   const [reference, setReference] = useState("");
   const [verification, setVerification] = useState("pending");
   const [ack, setAck] = useState("auto");
   const [notes, setNotes] = useState("");
-  const [confirmSplit, setConfirmSplit] = useState(false);
   const [confirmDuplicate, setConfirmDuplicate] = useState(false);
   const [donorKind, setDonorKind] = useState("member");
   const [selectedPerson, setSelectedPerson] = useState<FinanceMemberMatch | null>(sample ? { id: "sample-member", name: "Ada Mensah", firstName: "Ada", lastName: "Mensah", email: "ada@example.com", phone: "3035550100", avatarUrl: null } : null);
@@ -162,6 +159,15 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
     [data, addedFunds],
   );
   const fund = catalog[fundIndex] ?? catalog.find((item) => item.key === "building") ?? catalog[0];
+  const paymentCents = centsFromInput(amount);
+  const allocationLines = allocations.map((row) => ({
+    fundKey: row.fundKey,
+    amountCents: allocations.length === 1 ? (paymentCents ?? -1) : (centsFromInput(row.amount) ?? -1),
+  }));
+  const allocatedCents = sumCents(allocationLines.map((line) => (line.amountCents > 0 ? line.amountCents : 0)));
+  const remainingCents = (paymentCents ?? 0) - allocatedCents;
+  const allocationMessage = paymentCents == null ? "Enter the total payment received." : allocationError(paymentCents, allocationLines);
+  const allocationReady = allocationMessage == null;
   const counts = (data.counts as CountChoice[]) ?? [];
   const intents = (data.intents as IntentChoice[]) ?? [];
   const hydratedCount = useRef("");
@@ -194,7 +200,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
     || donorPhone.trim() !== ""
     || reference.trim() !== ""
     || notes.trim() !== ""
-    || secondFund.trim() !== ""
+    || allocations.length > 1
     || intentId !== ""
   );
 
@@ -258,12 +264,9 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
     setShowGiftDetails(false);
     setEntryKey(`entry-${Date.now()}`);
     setAmount("");
-    setFundAmount("");
-    setSecondFund("");
-    setSecondFundKey("");
+    setAllocations([{ fundKey: "tithe", amount: "" }]);
     setReference("");
     setNotes("");
-    setConfirmSplit(false);
     setConfirmDuplicate(false);
     setIntentId("");
     setSelectedPerson(null);
@@ -272,7 +275,6 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
     setDonorPhone("");
     setDonorKind("member");
     setMethod("cash");
-    setFundKey("tithe");
     setVerification("pending");
     setAck("auto");
     setStep(0);
@@ -303,7 +305,8 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
           method,
           givenOn,
           status: verification,
-          fundKey,
+          fundKey: allocations[0]?.fundKey || "tithe",
+          allocations: allocationLines.filter((line) => line.amountCents > 0),
         });
         return null;
       }
@@ -324,7 +327,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
     }
     setNoticeTone("ok");
     if (body.action === "record") {
-      const contribution = payload.contribution as SavedGift & { allocations?: { fundKey: string }[] };
+      const contribution = payload.contribution as SavedGift & { allocations?: { fundKey: string; amountCents: number }[] };
       rememberGift({
         id: contribution.id,
         donorName: contribution.donorName,
@@ -335,7 +338,8 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
         method: contribution.method,
         givenOn: contribution.givenOn,
         status: contribution.status,
-        fundKey: contribution.allocations?.[0]?.fundKey || fundKey,
+        fundKey: contribution.allocations?.[0]?.fundKey || allocations[0]?.fundKey || "tithe",
+        allocations: contribution.allocations ?? [],
       });
       return payload;
     }
@@ -358,10 +362,9 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
     if (!intent) return;
     const dollars = Number(intent.amount).toFixed(2);
     setAmount(dollars);
-    setFundAmount(dollars);
     const methodKey = intent.methodKey.toLowerCase().replace(/[\s_-]/g, "");
     setMethod(methodKey);
-    if (intent.fund) setFundKey(intent.fund);
+    setAllocations([{ fundKey: intent.fund || "tithe", amount: dollars }]);
     setDonorKind("member");
     const name = intent.member?.displayName || intent.member?.name || "";
     const [firstName, ...rest] = name.split(" ");
@@ -487,7 +490,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
           canManageAccess={canManageAccess}
         />
       ) : (
-        <>
+        <div className="fin-record-head">
           {section === "record" && !savedGift && step > 0 ? (
             <FinanceNavHeader label="Previous step" onBack={() => setStep(step - 1)} />
           ) : navOverride ? (
@@ -501,7 +504,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
             <h1>{titleFor(section)}</h1>
             <p>{subtitleFor(section)}</p>
           </header>
-        </>
+        </div>
       )}
 
       {section === "record" && savedGift ? (
@@ -509,7 +512,12 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
           <section className="fin-panel">
             <h2>Gift recorded</h2>
             <p>{savedGift.donorName} · {formatCents(savedGift.amountCents)}</p>
-            <p className="fin-meta">{METHOD_LABELS[savedGift.method] ?? savedGift.method} · {fundLabel(savedGift.fundKey)} · {savedGift.givenOn}</p>
+            <p className="fin-meta">{METHOD_LABELS[savedGift.method] ?? savedGift.method} · {savedGift.givenOn}</p>
+            <div className="fin-alloc-list">
+              {(savedGift.allocations?.length ? savedGift.allocations : [{ fundKey: savedGift.fundKey, amountCents: savedGift.amountCents }]).map((line) => (
+                <p key={`${line.fundKey}-${line.amountCents}`}>{fundLabel(line.fundKey, catalog)} <strong>{formatCents(line.amountCents)}</strong></p>
+              ))}
+            </div>
             <div className="fin-success-actions">
               <button className="fin-primary" type="button" onClick={startAnotherGift}>Record another gift</button>
               <Link className="fin-secondary" href={hrefFor("", sample)}>Return to Finance Dashboard</Link>
@@ -551,14 +559,11 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
             verificationStatus: verification,
             acknowledgmentPreference: ack,
             notes,
-            confirmSplit,
+            confirmSplit: allocationLines.length > 1,
             confirmDuplicate,
             serviceCountId: serviceCountId || null,
             offPlatformIntentId: intentId || null,
-            allocations: [
-              { fundKey, amount: fundAmount || amount },
-              ...(secondFund ? [{ fundKey: secondFundKey, amount: secondFund }] : []),
-            ],
+            allocations: allocationLines.map((line) => ({ fundKey: line.fundKey, amount: (Math.max(line.amountCents, 0) / 100).toFixed(2) })),
           });
         }}>
           <p className="fin-meta">Step {step + 1} of 3</p>
@@ -591,28 +596,73 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
           ) : null}
           {step === 1 ? (
             <>
-              <label>Amount
-                <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} aria-label="Amount" />
+              <label>Total Payment Received
+                <input inputMode="decimal" value={amount} onChange={(event) => {
+                  const value = event.target.value;
+                  setAmount(value);
+                  setAllocations((current) => (current.length === 1 ? [{ ...current[0], amount: value }] : current));
+                }} aria-label="Total Payment Received" />
               </label>
-              <p className="fin-amount" style={{ color: "var(--fin-ink)", marginTop: 18 }}>{formatCents(centsFromInput(amount) ?? 0)}</p>
-              <label>Fund
-                <select value={fundKey} onChange={(event) => setFundKey(event.target.value)}>{catalog.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
-              </label>
-              <label>Amount for this fund<input inputMode="decimal" value={fundAmount} onChange={(event) => setFundAmount(event.target.value)} /></label>
+              <p className="fin-amount" style={{ color: "var(--fin-ink)", marginTop: 18 }}>{formatCents(paymentCents ?? 0)}</p>
+              {allocations.map((row, index) => (
+                <div className="fin-alloc" key={`${row.fundKey}-${index}`}>
+                  <label>Fund
+                    <select value={row.fundKey} onChange={(event) => {
+                      const fundKey = event.target.value;
+                      setAllocations((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, fundKey } : item)));
+                    }}>
+                      {catalog.map((item) => (
+                        <option key={item.key} value={item.key} disabled={allocations.some((other, otherIndex) => otherIndex !== index && other.fundKey === item.key)}>{item.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {allocations.length === 1 ? <p className="fin-meta">The full payment goes to this fund.</p> : (
+                    <label>Amount for this fund
+                      <input inputMode="decimal" value={row.amount} aria-label={`Amount for ${fundLabel(row.fundKey, catalog)}`} onChange={(event) => {
+                        const value = event.target.value;
+                        setAllocations((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, amount: value } : item)));
+                      }} />
+                    </label>
+                  )}
+                  {allocations.length > 1 ? (
+                    <button type="button" className="fin-alloc-remove" onClick={() => {
+                      setAllocations((current) => {
+                        const next = current.filter((_, itemIndex) => itemIndex !== index);
+                        return next.length === 1 ? [{ ...next[0], amount }] : next;
+                      });
+                    }}>Remove {fundLabel(row.fundKey, catalog)}</button>
+                  ) : null}
+                </div>
+              ))}
+              <button type="button" className="fin-secondary fin-add-fund" disabled={paymentCents == null || catalog.every((item) => allocations.some((row) => row.fundKey === item.key))} onClick={() => {
+                const used = new Set(allocations.map((row) => row.fundKey));
+                const nextFund = catalog.find((item) => !used.has(item.key));
+                if (!nextFund || paymentCents == null) return;
+                const remaining = paymentCents - allocatedCents;
+                setAllocations((current) => [...current, { fundKey: nextFund.key, amount: (Math.max(remaining, 0) / 100).toFixed(2) }]);
+              }}>+ Add Another Fund</button>
+              <div className="fin-alloc-summary">
+                <p>Total received <strong>{formatCents(paymentCents ?? 0)}</strong></p>
+                <p>Total allocated <strong>{formatCents(allocatedCents)}</strong></p>
+                <p>Remaining <strong>{formatCents(remainingCents)}</strong></p>
+              </div>
+              {allocationMessage ? <p className="fin-status" role="status">{allocationMessage}</p> : null}
             </>
           ) : null}
           {step === 2 ? (
             <>
+              <section className="fin-panel">
+                <h2>This payment</h2>
+                <p>{formatCents(paymentCents ?? 0)} · {METHOD_LABELS[method] ?? method}</p>
+                {allocationLines.map((line) => (
+                  <p key={line.fundKey} className="fin-meta">{fundLabel(line.fundKey, catalog)} · {formatCents(line.amountCents)}</p>
+                ))}
+              </section>
               <label>Date received<input type="date" value={givenOn} onChange={(event) => setGivenOn(event.target.value)} /></label>
               <label>Payment method
                 <select value={method} onChange={(event) => setMethod(event.target.value)}>{METHODS.map((item) => <option key={item} value={item}>{METHOD_LABELS[item]}</option>)}</select>
               </label>
               <label>Reference<input value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Check number or Zelle name" /></label>
-              <label>Second fund
-                <select value={secondFundKey} onChange={(event) => setSecondFundKey(event.target.value)}><option value="">None</option>{catalog.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
-              </label>
-              <label>Second amount<input inputMode="decimal" value={secondFund} onChange={(event) => setSecondFund(event.target.value)} /></label>
-              {secondFund ? <label className="fin-check"><input type="checkbox" checked={confirmSplit} onChange={(event) => setConfirmSplit(event.target.checked)} /> This one gift is split across two funds</label> : null}
               <label>Verification
                 <select value={verification} onChange={(event) => setVerification(event.target.value)}><option value="pending">Pending review</option><option value="verified">Verified</option></select>
               </label>
@@ -635,7 +685,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
               <label>Notes<textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} /></label>
             </>
           ) : null}
-          <button className="fin-primary" type="submit">{step < 2 ? "Continue" : "Save gift"}</button>
+          <button className="fin-primary" type="submit" disabled={step > 0 && !allocationReady}>{step < 2 ? "Continue" : "Save gift"}</button>
         </form>
       ) : null}
 
@@ -914,18 +964,32 @@ function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, re
 }
 
 function GiftRows({ rows }: { rows: GiftRow[] }) {
+  const [openId, setOpenId] = useState("");
   return (
     <div className="fin-list">
-      {rows.map((row, index) => (
-        <div className="fin-row" key={row.id}>
-          <span className={`fin-icon ${COLORS[index % COLORS.length]}`}><Icon name="gift" /></span>
-          <span>
-            <p>{row.donorName}</p>
-            <p className="fin-meta">{METHOD_LABELS[row.method] ?? row.method} · {fundLabel(row.fundKey || "offering")}</p>
-          </span>
-          <span className="fin-amount-sm">{formatCents(row.amountCents)}</span>
-        </div>
-      ))}
+      {rows.map((row, index) => {
+        const funds = row.allocations ?? [];
+        const split = funds.length > 1;
+        return (
+          <div className="fin-row fin-gift-row" key={row.id}>
+            <span className={`fin-icon ${COLORS[index % COLORS.length]}`}><Icon name="gift" /></span>
+            <span>
+              <p>{row.donorName}</p>
+              {split ? (
+                <button type="button" className="fin-link" onClick={() => setOpenId((current) => current === row.id ? "" : row.id)} aria-expanded={openId === row.id}>
+                  {METHOD_LABELS[row.method] ?? row.method} · {openId === row.id ? "Hide funds" : `${funds.length} funds`}
+                </button>
+              ) : (
+                <p className="fin-meta">{METHOD_LABELS[row.method] ?? row.method} · {fundLabel(funds[0]?.fundKey || row.fundKey || "offering")}</p>
+              )}
+              {openId === row.id ? funds.map((line) => (
+                <p className="fin-meta" key={`${row.id}-${line.fundKey}`}>{fundLabel(line.fundKey)} · {formatCents(line.amountCents)}</p>
+              )) : null}
+            </span>
+            <span className="fin-amount-sm">{formatCents(row.amountCents)}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -1415,7 +1479,8 @@ type IntentChoice = {
   userId: string;
   member?: { name: string; displayName?: string | null; email: string; phone?: string | null } | null;
 };
-type GiftRow = { id: string; donorName: string; method: string; fundKey?: string; amountCents: number; userId?: string | null };
+type GiftAllocation = { fundKey: string; amountCents: number };
+type GiftRow = { id: string; donorName: string; method: string; fundKey?: string; amountCents: number; userId?: string | null; allocations?: GiftAllocation[] };
 type SavedGift = {
   id: string;
   donorName: string;
@@ -1427,12 +1492,13 @@ type SavedGift = {
   givenOn: string;
   status: string;
   fundKey: string;
+  allocations?: GiftAllocation[];
 };
 type ReportShape = { start?: string; end?: string; grossCents?: number; feeCents?: number; refundCents?: number; netCents?: number; namedCents?: number; anonymousCents?: number; statementNote?: string; reconciliation?: string; byFund?: Record<string, number> };
 
 function sampleGifts(): GiftRow[] {
   return [
-    { id: "g1", donorName: "Ada Mensah", method: "cash", fundKey: "tithe", amountCents: 15000, userId: "sample-member" },
+    { id: "g1", donorName: "Ada Mensah", method: "zelle", fundKey: "tithe", amountCents: 50000, userId: "sample-member", allocations: [{ fundKey: "tithe", amountCents: 25000 }, { fundKey: "offering", amountCents: 10000 }, { fundKey: "building", amountCents: 15000 }] },
     { id: "g2", donorName: "Jordan Cole", method: "zelle", fundKey: "offering", amountCents: 7500, userId: "sample-jordan" },
     { id: "g3", donorName: "Anonymous", method: "cash", fundKey: "offering", amountCents: 30000 },
     { id: "g4", donorName: "Ruth Boateng", method: "check", fundKey: "missions", amountCents: 20000 },
