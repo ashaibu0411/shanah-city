@@ -105,6 +105,11 @@ export function MobileAppHeader() {
                 {title}
               </h1>
             </>
+          ) : pathname === "/finance" || pathname.startsWith("/finance/") ? (
+            <Link href="/" className="inline-flex min-h-11 items-center gap-1 text-[15px] font-semibold text-night-900 dark:text-sand-50">
+              <span aria-hidden>‹</span>
+              Church app
+            </Link>
           ) : (
             <p className="mobile-header-subtitle text-xs font-semibold uppercase tracking-[0.18em] text-night-500 dark:text-sand-400">
               {site.name}
