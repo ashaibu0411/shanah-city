@@ -24,6 +24,12 @@ const DONATION_EVENTS = new Set([
   "donation_voided",
 ]);
 
+const COMMITMENT_EVENTS = new Set([
+  "commitment_created",
+  "commitment_updated",
+  "commitment_failed_to_process",
+]);
+
 export function parseAnedotWebhookJson(raw: string): AnedotWebhookEnvelope | null {
   try {
     const parsed = JSON.parse(raw) as AnedotWebhookEnvelope;
@@ -96,6 +102,13 @@ export function anedotIntentReferenceFromPayload(envelope: AnedotWebhookEnvelope
   const utm = payload.utm_content;
   if (typeof utm === "string" && utm.trim()) return utm.trim();
   const responses = payload.custom_field_responses;
+  if (responses && typeof responses === "object" && !Array.isArray(responses)) {
+    for (const [label, value] of Object.entries(responses)) {
+      if (label.toLowerCase().includes("shanah") && label.toLowerCase().includes("intent") && typeof value === "string" && value.trim()) {
+        return value.trim();
+      }
+    }
+  }
   if (Array.isArray(responses)) {
     for (const row of responses) {
       if (!row || typeof row !== "object") continue;
@@ -184,6 +197,68 @@ export function anedotAccountUid(envelope: AnedotWebhookEnvelope): string | null
 
 export function isKnownAnedotDonationEvent(eventType: string): boolean {
   return DONATION_EVENTS.has(eventType);
+}
+
+export function isKnownAnedotCommitmentEvent(eventType: string): boolean {
+  return COMMITMENT_EVENTS.has(eventType);
+}
+
+/**
+ * Donation settled and commitment events omit account_uid.
+ * A present uid must still match the church account.
+ */
+export function anedotAccountAccepted(eventType: string, payloadUid: string | null, configuredUid: string): boolean {
+  if (payloadUid) return payloadUid === configuredUid;
+  return eventType === "donation_settled" || isKnownAnedotCommitmentEvent(eventType);
+}
+
+export function anedotEventAmountDollars(envelope: AnedotWebhookEnvelope): number | null {
+  const payload = envelope.payload;
+  if (!payload || typeof payload !== "object") return null;
+  return parseMoneyString(payload.event_amount);
+}
+
+export function anedotFrequency(envelope: AnedotWebhookEnvelope): string | null {
+  const payload = envelope.payload;
+  if (!payload || typeof payload !== "object") return null;
+  const frequency = payload.frequency;
+  return typeof frequency === "string" && frequency.trim() ? frequency.trim().toLowerCase() : null;
+}
+
+export function anedotIsRecurring(envelope: AnedotWebhookEnvelope): boolean {
+  const payload = envelope.payload;
+  if (!payload || typeof payload !== "object") return false;
+  if (payload.recurring === "true" || payload.is_recurring_commitment === "true") return true;
+  const frequency = anedotFrequency(envelope);
+  return Boolean(frequency && frequency !== "once");
+}
+
+export function anedotActionPageName(envelope: AnedotWebhookEnvelope): string | null {
+  const payload = envelope.payload;
+  if (!payload || typeof payload !== "object") return null;
+  const name = payload.action_page_name;
+  return typeof name === "string" && name.trim() ? name.trim() : null;
+}
+
+/** Keep a recurring frequency beside the commitment id without a new ledger table. */
+export function packAnedotSchedule(frequency: string | null, commitmentUid: string | null): string | null {
+  const freq = frequency && frequency !== "once" ? frequency : "";
+  const uid = commitmentUid ?? "";
+  if (!freq && !uid) return null;
+  if (!freq) return uid;
+  return `freq:${freq}:${uid}`;
+}
+
+export function unpackAnedotSchedule(stored: string | null): { frequency: string | null; commitmentUid: string | null } {
+  if (!stored) return { frequency: null, commitmentUid: null };
+  const match = /^freq:([a-z0-9_]+):(.*)$/.exec(stored);
+  if (!match) return { frequency: null, commitmentUid: stored };
+  return { frequency: match[1] || null, commitmentUid: match[2] || null };
+}
+
+export function singleMemberMatch(ids: string[]): string | null {
+  const unique = [...new Set(ids.filter(Boolean))];
+  return unique.length === 1 ? unique[0] : null;
 }
 
 export type AnedotConfirmPolicy = "confirm_now" | "wait_settlement" | "reverse" | "ignore";

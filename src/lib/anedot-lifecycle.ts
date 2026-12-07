@@ -75,6 +75,7 @@ export function anedotGiftMutationForEvent(input: {
   paymentSource: string | null;
   grossAmount: number | null;
   netAmount: number | null;
+  eventAmount?: number | null;
   existingGivingRecordId: string | null;
   existingEffectiveAmount: number | null;
 }): AnedotGiftMutation {
@@ -102,9 +103,14 @@ export function anedotGiftMutationForEvent(input: {
       if (!input.existingGivingRecordId) return { kind: "none" };
       return { kind: "full_reversal" };
     case "donation_partially_refunded": {
-      if (!input.existingGivingRecordId || gross === null) return { kind: "none" };
-      const priorEffective = input.existingEffectiveAmount ?? gross;
-      const nextEffective = net !== null && net >= 0 ? net : priorEffective;
+      if (!input.existingGivingRecordId) return { kind: "none" };
+      const priorEffective = input.existingEffectiveAmount ?? gross ?? 0;
+      const eventAmount = input.eventAmount ?? null;
+      const nextEffective = eventAmount !== null && eventAmount < 0
+        ? Math.max(0, priorEffective + eventAmount)
+        : net !== null && net >= 0
+          ? net
+          : priorEffective;
       const reversedDelta = Math.max(0, priorEffective - nextEffective);
       if (reversedDelta <= 0) return { kind: "none" };
       return { kind: "partial_reversal", effectiveAmount: nextEffective, reversedDelta };

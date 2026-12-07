@@ -562,6 +562,20 @@ export async function matchPartnerGifts(actor: FinanceActor, partnershipId: stri
   return { matched };
 }
 
+/** Classify an Anedot tithe onto the partner's month. Does not create a second gift. */
+export async function syncAnedotGivingRecord(givingRecordId: string) {
+  try {
+    const record = await prisma.givingRecord.findUnique({ where: { id: givingRecordId } });
+    if (!record?.userId || !isTitheFund(record.fund)) return;
+    const partner = await prisma.covenantPartnership.findFirst({ where: { userId: record.userId, status: "active" } });
+    if (!partner) return;
+    const actor = { user: { id: "anedot", name: "Anedot giving" }, isAdmin: true, roles: [] } as unknown as FinanceActor;
+    await allocateCovenantGift(actor, { partnershipId: partner.id, givingRecordId: record.id });
+  } catch (error) {
+    console.error("[covenant] anedot sync skipped", error instanceof Error ? error.message : error);
+  }
+}
+
 export async function syncVerifiedContribution(contributionId: string) {
   try {
     const contribution = await prisma.financeContribution.findUnique({ where: { id: contributionId }, include: { allocations: true } });

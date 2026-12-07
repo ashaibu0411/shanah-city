@@ -16,7 +16,8 @@ export const SYSTEM_FUNDS: FinanceFundDefinition[] = [
   { key: "building", label: "Building Fund", restricted: true, aliases: ["building"], system: true },
   { key: "thanksgiving", label: "Thanksgiving Offering", restricted: true, aliases: ["thanksgiving"], system: true },
   { key: "special", label: "Special Seed", restricted: true, aliases: ["special", "special_seed"], system: true },
-  { key: "missions", label: "Missions & Outreach", restricted: true, aliases: ["missions"], system: true },
+  { key: "missions", label: "Missions & Outreach", restricted: true, aliases: ["missions", "missions_and_outreach"], system: true },
+  { key: "benevolence", label: "Benevolence", restricted: true, aliases: ["benevolence"], system: true },
   { key: "other", label: "Other", restricted: false, aliases: ["other", "pastor_appreciation"], system: true },
 ];
 

@@ -1,11 +1,12 @@
 import { prisma } from "@/lib/db";
 import { useDatabase } from "@/lib/use-database";
 import {
-  anedotActionPageId,
   anedotAccountUid,
+  anedotPageAllowed,
   parseAnedotFundAllowlist,
 } from "@/lib/anedot-env";
-import { resolveAnedotFundToGivingFund, resolveIntentFundOrNull } from "@/lib/anedot-fund-map";
+import { anedotFundForPageName, resolveAnedotFundToGivingFund, resolveIntentFundOrNull } from "@/lib/anedot-fund-map";
+import { normalizeGivingEmail, recurringGiftNote } from "@/lib/giving-types";
 import {
   anedotGiftMutationForEvent,
   anedotLifecycleRank,
@@ -13,24 +14,33 @@ import {
 } from "@/lib/anedot-lifecycle";
 import { reconcileAnedotIntent } from "@/lib/anedot-intent-reconcile";
 import {
+  anedotAccountAccepted,
   anedotAccountUid as uidFromPayload,
   anedotActionPageIdFromPayload,
+  anedotActionPageName,
   anedotCurrencyCode,
   anedotDonationFromPayload,
   anedotDonationIdFromEnvelope,
   anedotDonorEmail,
   anedotDonorName,
+  anedotEventAmountDollars,
   anedotEventAtMs,
   anedotEventType,
   anedotFeeAmountDollars,
+  anedotFrequency,
   anedotGivenOnDateKey,
   anedotGrossAmountDollars,
   anedotIntentReferenceFromPayload,
+  anedotIsRecurring,
   anedotLifecycleStatusForEvent,
   anedotNetAmountDollars,
   anedotPaymentSource,
+  isKnownAnedotCommitmentEvent,
   isKnownAnedotDonationEvent,
+  packAnedotSchedule,
   parseAnedotWebhookJson,
+  singleMemberMatch,
+  unpackAnedotSchedule,
   type AnedotWebhookEnvelope,
 } from "@/lib/anedot-payload";
 import { queueAnedotThankYou } from "@/lib/anedot-thank-you-server";
@@ -98,14 +108,17 @@ export async function processAnedotWebhook(input: {
   }
 
   const payloadUid = uidFromPayload(envelope);
-  if (!payloadUid || payloadUid !== configuredUid) {
+  if (!anedotAccountAccepted(eventType, payloadUid, configuredUid)) {
     return { status: 403, outcome: "account_mismatch" };
   }
 
-  const configuredPageId = anedotActionPageId();
   const payloadPageId = anedotActionPageIdFromPayload(envelope);
-  if (configuredPageId && payloadPageId && configuredPageId !== payloadPageId) {
+  if (!anedotPageAllowed(payloadPageId)) {
     return { status: 403, outcome: "action_page_mismatch" };
+  }
+
+  if (isKnownAnedotCommitmentEvent(eventType)) {
+    return { status: 200, outcome: "commitment_acknowledged" };
   }
 
   if (!isKnownAnedotDonationEvent(eventType)) {
@@ -122,7 +135,18 @@ export async function processAnedotWebhook(input: {
     return { status: 422, outcome: "unsupported_currency" };
   }
 
+  if (eventType === "donation_settled" && anedotGrossAmountDollars(envelope) === null) {
+    const prior = await prisma.givingAnedotDonationLedger.findUnique({
+      where: { anedotDonationId: donationId },
+      select: { grossAmount: true },
+    });
+    if (prior?.grossAmount == null || prior.grossAmount <= 0) {
+      return { status: 409, outcome: "settlement_waiting" };
+    }
+  }
+
   let thankYouRecordId: string | null = null;
+  let covenantRecordId: string | null = null;
   let outcome = "ledger_updated";
 
   try {
@@ -169,6 +193,7 @@ export async function processAnedotWebhook(input: {
       const feeAmount = anedotFeeAmountDollars(donation);
       const fundSlug =
         resolveAnedotFundToGivingFund(donation?.fund, parseAnedotFundAllowlist()) ??
+        anedotFundForPageName(anedotActionPageName(envelope)) ??
         (existingLedger?.fund ? resolveIntentFundOrNull(existingLedger.fund) : null);
 
       const existingRecord = existingLedger?.givingRecordId
@@ -213,8 +238,19 @@ export async function processAnedotWebhook(input: {
         return { status: 422, outcome: reconciled.reason };
       }
 
-      const ownerUserId =
+      let ownerUserId =
         reconciled.userId ?? existingLedger?.userId ?? intentRow?.userId ?? null;
+      if (!ownerUserId) {
+        const email = normalizeGivingEmail(anedotDonorEmail(envelope));
+        if (email) {
+          const people = await tx.user.findMany({
+            where: { email: { equals: email, mode: "insensitive" } },
+            select: { id: true },
+            take: 2,
+          });
+          ownerUserId = singleMemberMatch(people.map((person) => person.id));
+        }
+      }
       const confirmedFund = resolveIntentFundOrNull(reconciled.fund);
       if (bindNew && !confirmedFund) {
         await txFinalizeAnedotWebhookDelivery(tx, requestId, "rejected_invalid_fund");
@@ -234,6 +270,7 @@ export async function processAnedotWebhook(input: {
         paymentSource,
         grossAmount: gross,
         netAmount,
+        eventAmount: anedotEventAmountDollars(envelope),
         existingGivingRecordId: existingRecordId,
         existingEffectiveAmount: existingEffective,
       });
@@ -242,8 +279,14 @@ export async function processAnedotWebhook(input: {
       let ledgerEffective = existingLedger?.effectiveAmount ?? (existingRecord ? existingEffective : null);
       let ledgerReversed = existingLedger?.reversedAmount ?? 0;
 
+      const storedSchedule = unpackAnedotSchedule(existingLedger?.commitmentUid ?? null);
+      const frequency = anedotFrequency(envelope) ?? storedSchedule.frequency;
       const reversalNote = (detail: string) =>
         `${existingRecord?.notes ?? "Anedot hosted checkout."} ${detail}`.trim();
+      const giftNote = [
+        feeAmount ? `Processing fees withheld: $${feeAmount.toFixed(2)}.` : "",
+        anedotIsRecurring(envelope) || (frequency && frequency !== "once") ? recurringGiftNote(frequency) : "",
+      ].filter(Boolean).join(" ");
 
       if (mutation.kind === "create" && confirmedFund) {
         const record = await txCreateAnedotGivingRecord(tx, {
@@ -256,13 +299,12 @@ export async function processAnedotWebhook(input: {
           donorEmail: anedotDonorEmail(envelope),
           userId: ownerUserId ?? undefined,
           givenOn: anedotGivenOnDateKey(envelope),
-          notes: reversalNote(
-            feeAmount ? `Processing fees withheld: $${feeAmount.toFixed(2)}.` : "",
-          ),
+          notes: reversalNote(giftNote),
         });
         givingRecordId = record.id;
         ledgerEffective = mutation.effectiveAmount;
         thankYouRecordId = record.id;
+        covenantRecordId = record.id;
         outcome = "gift_confirmed";
       } else if (mutation.kind === "confirm_settlement" && givingRecordId) {
         outcome = "gift_already_confirmed";
@@ -278,6 +320,7 @@ export async function processAnedotWebhook(input: {
         });
         ledgerEffective = 0;
         ledgerReversed = (existingLedger?.reversedAmount ?? 0) + prior;
+        covenantRecordId = givingRecordId;
         outcome = "gift_reversed";
       } else if (mutation.kind === "partial_reversal" && givingRecordId) {
         await txApplyAnedotPartialReversal(tx, {
@@ -293,16 +336,18 @@ export async function processAnedotWebhook(input: {
         });
         ledgerEffective = mutation.effectiveAmount;
         ledgerReversed = (existingLedger?.reversedAmount ?? 0) + mutation.reversedDelta;
+        covenantRecordId = givingRecordId;
         outcome = "gift_adjusted";
       } else if (eventType === "donation_completed" && paymentSource === "bank_account") {
         outcome = "awaiting_settlement";
       }
 
       const settlementAt = donation?.settlement_date ? new Date(donation.settlement_date) : null;
-      const commitmentUid =
-        typeof envelope.payload?.commitment_uid === "string"
-          ? envelope.payload.commitment_uid
-          : existingLedger?.commitmentUid ?? null;
+      const payloadCommitment = typeof envelope.payload?.commitment_uid === "string" ? envelope.payload.commitment_uid.trim() : "";
+      const commitmentUid = packAnedotSchedule(
+        frequency,
+        payloadCommitment || storedSchedule.commitmentUid,
+      );
 
       await txUpsertAnedotLedger(tx, {
         anedotDonationId: donationId,
@@ -339,6 +384,11 @@ export async function processAnedotWebhook(input: {
 
     if (thankYouRecordId) {
       void queueAnedotThankYou(prisma, thankYouRecordId);
+    }
+    if (covenantRecordId) {
+      void import("@/lib/covenant-partners/server")
+        .then((covenant) => covenant.syncAnedotGivingRecord(covenantRecordId as string))
+        .catch((error) => console.error("[covenant] anedot sync skipped", error));
     }
 
     return { ...result, anedotDonationId: donationId };

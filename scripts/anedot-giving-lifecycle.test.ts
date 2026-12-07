@@ -79,6 +79,21 @@ if (partial.kind === "partial_reversal") {
   assert.equal(partial.reversedDelta, 60);
 }
 
+const officialPartial = anedotGiftMutationForEvent({
+  eventType: "donation_partially_refunded",
+  paymentSource: "credit_card",
+  grossAmount: 25,
+  netAmount: -10,
+  eventAmount: -10,
+  existingGivingRecordId: "rec-1",
+  existingEffectiveAmount: 25,
+});
+assert.equal(officialPartial.kind, "partial_reversal");
+if (officialPartial.kind === "partial_reversal") {
+  assert.equal(officialPartial.effectiveAmount, 15);
+  assert.equal(officialPartial.reversedDelta, 10);
+}
+
 const lateIntent = reconcileAnedotIntent({
   intent: {
     id: "i1",

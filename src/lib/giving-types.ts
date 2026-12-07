@@ -8,6 +8,7 @@ export type GivingFund =
   | "special"
   | "covenant_seed"
   | "thanksgiving"
+  | "benevolence"
   | "pastor_appreciation"
   | "other";
 
@@ -66,6 +67,7 @@ export const GIVING_FUND_OPTIONS: { value: GivingFund; label: string }[] = [
   { value: "special", label: "Special Seed" },
   { value: "covenant_seed", label: "Covenant Seed" },
   { value: "thanksgiving", label: "Thanksgiving Offering" },
+  { value: "benevolence", label: "Benevolence" },
   { value: "pastor_appreciation", label: "Pastor Appreciation" },
   { value: "other", label: "Other" },
 ];
