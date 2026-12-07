@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { ServiceAttendanceHomeCard } from "@/components/home/ServiceAttendanceHomeCard";
 import { Card } from "@/components/ui";
 import { SHANAH_POWER_COUPLES_GROUP_ID } from "@/lib/church-groups";
 import type { CoupleLinkStatusResponse } from "@/lib/couple-link-types";
@@ -135,11 +136,11 @@ export function AuthorizedCheckInHomeShortcut() {
         user.role === "leader"),
   );
   const parent = Boolean(user?.family?.some((member) => member.relationship === "child"));
-  if (!staff && !parent) return null;
 
   return (
     <div className="premium-home-v3__balance-lower">
-      <CheckInHomeBanner />
+      <ServiceAttendanceHomeCard />
+      {staff || parent ? <CheckInHomeBanner /> : null}
     </div>
   );
 }

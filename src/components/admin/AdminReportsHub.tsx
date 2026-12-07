@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AdminMinistryReportsPanel } from "@/components/admin/AdminMinistryReportsPanel";
+import { AdminServiceAttendanceReport } from "@/components/admin/AdminServiceAttendanceReport";
 import { AdminVolunteerArrivalsReport } from "@/components/admin/AdminVolunteerArrivalsReport";
 import { MeetingClickReport } from "@/components/meetings/MeetingClickReport";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -141,7 +142,10 @@ export function AdminReportsHub() {
       {activeSection === "leaders" ? (
         <AdminMinistryReportsPanel embedded />
       ) : activeSection === "frontliners" ? (
-        <AdminVolunteerArrivalsReport />
+        <>
+          <AdminVolunteerArrivalsReport />
+          <AdminServiceAttendanceReport />
+        </>
       ) : activeSection === "morning" ? (
         <MeetingClickReport
           meetings={meetings}

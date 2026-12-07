@@ -3345,3 +3345,32 @@ model CovenantTemplate {
   updatedBy  String
   updatedAt  DateTime @updatedAt
 }
+
+/** One worship attendance row per member per service. Existing FrontLiners rows stay in VolunteerCheckIn. */
+model ServiceAttendance {
+  id             String   @id
+  userId         String
+  serviceKey     String
+  serviceDateKey String
+  checkedInAt    DateTime
+  distanceMeters Float
+  createdAt      DateTime @default(now())
+
+  @@unique([userId, serviceDateKey, serviceKey])
+  @@index([serviceDateKey])
+}
+
+/** Why a member could not check in. No coordinates, name, or contact details. */
+model ServiceAttendanceDiagnostic {
+  id             String   @id
+  userId         String?
+  serviceDateKey String
+  serviceKey     String?
+  reason         String
+  distanceMeters Int?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([serviceDateKey, updatedAt])
+  @@index([userId, updatedAt])
+}
