@@ -31,11 +31,15 @@ function donorFirstName(name: string) {
   return name.trim().split(/\s+/)[0] || name.trim() || "Friend";
 }
 
-function formatGiftAmount(record: GivingRecord) {
-  return record.amount.toLocaleString(undefined, {
+function formatMoney(amount: number, currency: string) {
+  return amount.toLocaleString(undefined, {
     style: "currency",
-    currency: record.currency || "USD",
+    currency: currency || "USD",
   });
+}
+
+function formatGiftAmount(record: GivingRecord) {
+  return formatMoney(record.contributionAmount ?? record.amount, record.currency || "USD");
 }
 
 function formatGiftDate(givenOn: string) {
@@ -69,6 +73,11 @@ export async function buildPersonalizedThankYouMessage(record: GivingRecord) {
   });
 
   let message = `Hi ${firstName},\n\nThank you for your gift of ${amount} to ${fund} through ${method} on ${date}.`;
+  if (record.coveredFeeAmount && record.coveredFeeAmount > 0) {
+    const fee = formatMoney(record.coveredFeeAmount, record.currency || "USD");
+    const charged = formatMoney(record.chargedAmount ?? record.amount, record.currency || "USD");
+    message += `\n\nA donor-covered processing fee of ${fee} was added to this gift. The total charged was ${charged}.`;
+  }
 
   if (yearToDateTotal > 0) {
     message += `\n\nYour total recorded giving with Shanah City this year is ${yearToDate}.`;

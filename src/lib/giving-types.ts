@@ -48,6 +48,10 @@ export type GivingRecord = {
   recordedBy: string;
   recordedByName: string;
   thankYouSentAt?: string | null;
+  /** Fund amount when a donor-covered fee is stored separately from the charge. */
+  contributionAmount?: number;
+  coveredFeeAmount?: number;
+  chargedAmount?: number;
   createdAt: string;
   updatedAt: string;
 };

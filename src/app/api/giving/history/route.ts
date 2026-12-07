@@ -1,12 +1,35 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { fundLabel, summarizeGivingRecords } from "@/lib/giving-types";
+import { prisma } from "@/lib/db";
+import { fundLabel, summarizeGivingRecords, type GivingRecord } from "@/lib/giving-types";
+import { splitProcessorGift } from "@/lib/finance-team/processor-gift";
 import { listGivingRecordsForMember } from "@/lib/giving-member-history-server";
 import { afterHistoryVerifiedStripeMemberSync } from "@/lib/giving-history-after";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { listOffPlatformIntentsForMember } from "@/lib/giving-hub-offplatform-server";
 
 export const runtime = "nodejs";
+
+function presentMemberGift(
+  record: GivingRecord,
+  ledger?: { grossAmount: number | null; netAmount: number | null; feeAmount: number | null } | null,
+): GivingRecord {
+  const split = splitProcessorGift({
+    amount: record.amount,
+    effectiveAmount: record.effectiveAmount,
+    grossAmount: ledger?.grossAmount,
+    netAmount: ledger?.netAmount,
+    feeAmount: ledger?.feeAmount,
+    reversalStatus: record.anedotReversalStatus,
+  });
+  return {
+    ...record,
+    contributionAmount: split.contributionCents / 100,
+    coveredFeeAmount: split.coveredFeeCents / 100,
+    chargedAmount: split.chargedCents / 100,
+    effectiveAmount: split.contributionCents / 100,
+  };
+}
 
 export async function GET() {
   const cookieStore = await cookies();
@@ -18,14 +41,19 @@ export async function GET() {
   }
 
   const { records, lastStripeSync } = await listGivingRecordsForMember(user);
-  const summary = summarizeGivingRecords(records);
+  const ledgers = records.length
+    ? await prisma.givingAnedotDonationLedger.findMany({ where: { givingRecordId: { in: records.map((record) => record.id) } } })
+    : [];
+  const ledgerByGift = new Map(ledgers.map((row) => [row.givingRecordId, row]));
+  const presented = records.map((record) => presentMemberGift(record, ledgerByGift.get(record.id)));
+  const summary = summarizeGivingRecords(presented);
   const offPlatform = await listOffPlatformIntentsForMember(user.id);
 
   afterHistoryVerifiedStripeMemberSync(user);
 
   return NextResponse.json(
     {
-      records: records.map((record) => ({
+      records: presented.map((record) => ({
         ...record,
         fundLabel: fundLabel(record.fund),
       })),

@@ -1,4 +1,5 @@
-import { givingRecordEffectiveAmount } from "@/lib/giving-effective-amount";
+import { prisma } from "@/lib/db";
+import { splitProcessorGift } from "@/lib/finance-team/processor-gift";
 import { useDatabase } from "@/lib/use-database";
 import * as givingDb from "@/lib/stores/giving-db";
 import * as givingJson from "@/lib/stores/giving-json";
@@ -27,7 +28,22 @@ export async function getDonorYearToDateTotal(record: {
       ? await listGivingRecords({ donorEmail: record.donorEmail, since, until })
       : [];
 
-  return records.reduce((sum, entry) => sum + givingRecordEffectiveAmount(entry), 0);
+  const ledgers = useDatabase() && records.length
+    ? await prisma.givingAnedotDonationLedger.findMany({ where: { givingRecordId: { in: records.map((entry) => entry.id) } } })
+    : [];
+  const ledgerByGift = new Map(ledgers.map((row) => [row.givingRecordId, row]));
+  const totalCents = records.reduce((sum, entry) => {
+    const ledger = ledgerByGift.get(entry.id);
+    return sum + splitProcessorGift({
+      amount: entry.amount,
+      effectiveAmount: entry.effectiveAmount,
+      grossAmount: ledger?.grossAmount,
+      netAmount: ledger?.netAmount,
+      feeAmount: ledger?.feeAmount,
+      reversalStatus: entry.anedotReversalStatus,
+    }).contributionCents;
+  }, 0);
+  return totalCents / 100;
 }
 export const createGivingRecord = (input: Parameters<typeof givingJson.createGivingRecord>[0]) =>
   store().createGivingRecord(input);

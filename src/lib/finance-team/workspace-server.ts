@@ -25,7 +25,8 @@ import {
 } from "@/lib/finance-team/entry";
 import { canonicalFundKey, findCatalogFund, fundKeyFromLabel, SYSTEM_FUNDS, validateCustomFund, type FinanceFundDefinition } from "@/lib/finance-team/funds";
 import { centsFromLegacyFloat, dollarsFromCents } from "@/lib/finance-team/money";
-import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, legacySheetsAsBatches, normalizeProcessorAmounts } from "@/lib/finance-team/history";
+import { splitProcessorGift } from "@/lib/finance-team/processor-gift";
+import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, legacySheetsAsBatches } from "@/lib/finance-team/history";
 import { presentMember, rankMemberMatches } from "@/lib/finance-team/member-search";
 import { denverIsoDate, denverWeek, formatWeekLabel } from "@/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
@@ -574,19 +575,29 @@ async function processorEntries(start: string, end: string): Promise<ProcessorEn
   const anedot = await prisma.givingAnedotDonationLedger.findMany({
     where: { givingRecordId: { in: records.map((record) => record.id) } },
   });
-  const fees = new Map(anedot.map((row) => [row.givingRecordId, centsFromLegacyFloat(row.feeAmount ?? 0)]));
+  const ledgers = new Map(anedot.map((row) => [row.givingRecordId, row]));
   return records
     .filter((record) => !linked.has(record.id))
-    .map((record) => ({
-      givenOn: record.givenOn,
-      fundKey: record.fund,
-      method: record.source === "anedot" ? "anedot" as const : "stripe" as const,
-      ...normalizeProcessorAmounts({
+    .map((record) => {
+      const ledger = ledgers.get(record.id);
+      const split = splitProcessorGift({
         amount: record.amount,
         effectiveAmount: record.effectiveAmount,
-        feeCents: fees.get(record.id) ?? 0,
-      }),
-    }));
+        grossAmount: ledger?.grossAmount,
+        netAmount: ledger?.netAmount,
+        feeAmount: ledger?.feeAmount,
+        reversalStatus: record.anedotReversalStatus,
+      });
+      return {
+        givenOn: record.givenOn,
+        fundKey: record.fund,
+        method: record.source === "anedot" ? "anedot" as const : "stripe" as const,
+        grossCents: split.contributionCents + split.refundCents,
+        feeCents: split.withheldFeeCents,
+        coveredFeeCents: split.coveredFeeCents,
+        refundCents: split.refundCents,
+      };
+    });
 }
 
 export async function contributionReport(actor: FinanceActor, start: string, end: string, previousGross?: number | null) {
@@ -725,6 +736,115 @@ function actorCapabilities(actor: FinanceActor) {
   };
 }
 
+export type FinanceActivityTransaction = {
+  id: string;
+  donorName: string;
+  donorEmail: string | null;
+  userId: string | null;
+  method: string;
+  amountCents: number;
+  chargedCents: number;
+  coveredFeeCents: number;
+  withheldFeeCents: number;
+  refundCents: number;
+  netCents: number;
+  status: "pending" | "verified" | "reversed";
+  givenOn: string;
+  reference: string | null;
+  allocations: { fundKey: string; amountCents: number }[];
+  history: { label: string; at: string }[];
+};
+
+function activityStatus(value: string, amountCents: number): FinanceActivityTransaction["status"] {
+  if (value === "reversed" || amountCents <= 0) return "reversed";
+  if (value === "pending") return "pending";
+  return "verified";
+}
+
+async function financeTransactions(): Promise<FinanceActivityTransaction[]> {
+  const [contributions, records, links] = await Promise.all([
+    prisma.financeContribution.findMany({ include: { allocations: true, adjustments: true } }),
+    prisma.givingRecord.findMany(),
+    prisma.financeContributionAllocation.findMany({ where: { givingRecordId: { not: null } }, select: { givingRecordId: true } }),
+  ]);
+  const linked = new Set(links.map((row) => row.givingRecordId).filter((value): value is string => Boolean(value)));
+  const processors = records.filter((record) => !linked.has(record.id));
+  const donationIds = processors.map((record) => record.anedotDonationId).filter((value): value is string => Boolean(value));
+  const [ledgers, events, reversals] = await Promise.all([
+    prisma.givingAnedotDonationLedger.findMany({ where: { givingRecordId: { in: processors.map((record) => record.id) } } }),
+    donationIds.length ? prisma.givingAnedotWebhookEvent.findMany({ where: { anedotDonationId: { in: donationIds } }, orderBy: { createdAt: "asc" } }) : Promise.resolve([]),
+    donationIds.length ? prisma.givingAnedotAdjustment.findMany({ where: { anedotDonationId: { in: donationIds } }, orderBy: { createdAt: "asc" } }) : Promise.resolve([]),
+  ]);
+  const ledgerByGift = new Map(ledgers.map((row) => [row.givingRecordId, row]));
+  const rows: FinanceActivityTransaction[] = contributions.map((row) => {
+    const remaining = effectiveCents(row.amountCents, row.adjustments.map((item) => item.deltaCents));
+    const status = activityStatus(row.status, remaining);
+    return {
+      id: row.id,
+      donorName: row.donorName,
+      donorEmail: row.donorEmail,
+      userId: row.userId,
+      method: row.method,
+      amountCents: status === "reversed" ? 0 : remaining,
+      chargedCents: row.amountCents,
+      coveredFeeCents: 0,
+      withheldFeeCents: 0,
+      refundCents: Math.max(0, row.amountCents - remaining),
+      netCents: status === "reversed" ? 0 : remaining,
+      status,
+      givenOn: row.givenOn,
+      reference: row.reference,
+      allocations: row.allocations.map((line) => ({ fundKey: line.fundKey, amountCents: line.amountCents })),
+      history: [
+        { label: "Gift recorded", at: row.createdAt.toISOString() },
+        ...row.adjustments.map((item) => ({ label: item.reason, at: item.createdAt.toISOString() })),
+      ],
+    };
+  });
+  for (const record of processors) {
+    const ledger = ledgerByGift.get(record.id);
+    const split = splitProcessorGift({
+      amount: record.amount,
+      effectiveAmount: record.effectiveAmount,
+      grossAmount: ledger?.grossAmount,
+      netAmount: ledger?.netAmount,
+      feeAmount: ledger?.feeAmount,
+      reversalStatus: record.anedotReversalStatus,
+    });
+    const donationId = record.anedotDonationId;
+    const eventRows = donationId ? events.filter((event) => event.anedotDonationId === donationId) : [];
+    const reversalRows = donationId ? reversals.filter((event) => event.anedotDonationId === donationId) : [];
+    rows.push({
+      id: record.id,
+      donorName: record.donorName,
+      donorEmail: record.donorEmail,
+      userId: record.userId,
+      method: record.method || record.source,
+      amountCents: split.contributionCents,
+      chargedCents: split.chargedCents,
+      coveredFeeCents: split.coveredFeeCents,
+      withheldFeeCents: split.withheldFeeCents,
+      refundCents: split.refundCents,
+      netCents: split.netCents,
+      status: split.status,
+      givenOn: record.givenOn,
+      reference: donationId || record.stripeSessionId || record.stripeInvoiceId,
+      allocations: [{ fundKey: record.fund, amountCents: split.status === "reversed" ? split.chargedCents : split.contributionCents }],
+      history: [
+        { label: "Gift recorded", at: record.createdAt.toISOString() },
+        ...eventRows.map((event) => ({ label: event.eventType.replace(/_/g, " "), at: event.createdAt.toISOString() })),
+        ...reversalRows.map((event) => ({ label: event.eventType.replace(/_/g, " "), at: event.createdAt.toISOString() })),
+      ],
+    });
+  }
+  return rows.sort((a, b) => (a.givenOn === b.givenOn ? b.id.localeCompare(a.id) : b.givenOn.localeCompare(a.givenOn)));
+}
+
+export async function listActivity(actor: FinanceActor) {
+  assertFinanceAction(actor, "read");
+  return { transactions: await financeTransactions() };
+}
+
 export async function financeDashboard(actor: FinanceActor) {
   const caps = actorCapabilities(actor);
   if (caps.scope === "counts") {
@@ -743,16 +863,14 @@ export async function financeDashboard(actor: FinanceActor) {
   assertFinanceAction(actor, "read");
   const week = denverWeek(denverIsoDate());
   const report = await contributionReport(actor, week.startMonday, week.endSunday);
-  const [pending, counts, recent] = await Promise.all([
+  const [pending, counts, transactions] = await Promise.all([
     prisma.financeContribution.count({ where: { status: "pending" } }),
     prisma.financeServiceCount.findMany({ orderBy: { serviceDate: "desc" }, take: 12 }),
-    prisma.financeContribution.findMany({
-      where: { givenOn: { gte: week.startMonday, lte: week.endSunday } },
-      orderBy: { createdAt: "desc" },
-      take: 8,
-      include: { allocations: true },
-    }),
+    financeTransactions(),
   ]);
+  const recent = transactions
+    .filter((row) => row.givenOn >= week.startMonday && row.givenOn <= week.endSunday)
+    .slice(0, 8);
   return {
     pending,
     counts,
@@ -762,7 +880,8 @@ export async function financeDashboard(actor: FinanceActor) {
       method: row.method,
       fundKey: row.allocations.length === 1 ? row.allocations[0]?.fundKey ?? "" : "",
       amountCents: row.amountCents,
-      allocations: row.allocations.map((line) => ({ fundKey: line.fundKey, amountCents: line.amountCents })),
+      status: row.status,
+      allocations: row.allocations,
       givenOn: row.givenOn,
     })),
     weekGrossCents: report.grossCents,
@@ -792,24 +911,22 @@ export async function listPending(actor: FinanceActor) {
 
 export async function listDonors(actor: FinanceActor) {
   assertFinanceAction(actor, "read");
-  const rows = await prisma.financeContribution.findMany({
-    where: { donorKind: { not: "anonymous" } },
-    orderBy: { donorName: "asc" },
-    select: {
-      id: true,
-      donorKind: true,
-      donorName: true,
-      donorEmail: true,
-      donorPhone: true,
-      userId: true,
-      amountCents: true,
-      method: true,
-      status: true,
-      givenOn: true,
-      allocations: { select: { fundKey: true, amountCents: true } },
-    },
-  });
-  return rows;
+  const rows = await financeTransactions();
+  return rows
+    .filter((row) => row.donorName.trim().toLowerCase() !== "anonymous")
+    .map((row) => ({
+      id: row.id,
+      donorKind: row.userId ? "member" : "non_app",
+      donorName: row.donorName,
+      donorEmail: row.donorEmail,
+      donorPhone: null as string | null,
+      userId: row.userId,
+      amountCents: row.amountCents,
+      method: row.method,
+      status: row.status,
+      givenOn: row.givenOn,
+      allocations: row.allocations,
+    }));
 }
 
 export async function listAcknowledgments(actor: FinanceActor) {
@@ -991,11 +1108,21 @@ async function loadStatementDraft(actor: FinanceActor, input: { donorName: strin
       amountCents: row.amountCents === 0 ? 0 : Math.round((allocation.amountCents / row.amountCents) * effective),
     }));
   }).filter((line) => line.amountCents > 0);
+  const ledgers = history.length
+    ? await prisma.givingAnedotDonationLedger.findMany({ where: { givingRecordId: { in: history.map((record) => record.id) } } })
+    : [];
+  const ledgerByGift = new Map(ledgers.map((row) => [row.givingRecordId, row]));
   const historyLines = history.map((record) => {
-    const amounts = record.source === "stripe" || record.source === "anedot"
-      ? normalizeProcessorAmounts({ amount: record.amount, effectiveAmount: record.effectiveAmount })
-      : { netCents: centsFromLegacyFloat(record.effectiveAmount ?? record.amount) };
-    return { givenOn: record.givenOn, fundKey: record.fund, method: record.method, amountCents: amounts.netCents };
+    const ledger = ledgerByGift.get(record.id);
+    const split = splitProcessorGift({
+      amount: record.amount,
+      effectiveAmount: record.effectiveAmount,
+      grossAmount: ledger?.grossAmount,
+      netAmount: ledger?.netAmount,
+      feeAmount: ledger?.feeAmount,
+      reversalStatus: record.anedotReversalStatus,
+    });
+    return { givenOn: record.givenOn, fundKey: record.fund, method: record.method, amountCents: split.contributionCents };
   }).filter((line) => line.amountCents > 0);
   const statement = buildDonorStatement({
     donorName: input.donorName,

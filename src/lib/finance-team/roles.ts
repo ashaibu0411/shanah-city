@@ -67,6 +67,7 @@ const ROLE_ACTIONS: Record<FinanceRole, readonly FinanceAction[]> = {
 const CONFIDENTIAL_SECTIONS = new Set([
   "record",
   "pending",
+  "activity",
   "reports",
   "reconcile",
   "donors",

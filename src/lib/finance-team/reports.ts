@@ -26,6 +26,8 @@ export type ProcessorEntry = {
   method: "stripe" | "anedot";
   grossCents: number;
   feeCents: number;
+  /** Paid by the donor on top of the gift. Shown apart from the fund and not deducted again. */
+  coveredFeeCents?: number;
   refundCents: number;
 };
 
@@ -34,6 +36,7 @@ export type ContributionReport = {
   end: string;
   grossCents: number;
   feeCents: number;
+  coveredFeeCents: number;
   refundCents: number;
   netCents: number;
   namedCents: number;
@@ -110,6 +113,7 @@ export function buildContributionReport(input: {
 
   const onlineGross = sumCents(processors.map((row) => row.grossCents));
   const feeCents = sumCents(processors.map((row) => row.feeCents));
+  const coveredFeeCents = sumCents(processors.map((row) => row.coveredFeeCents ?? 0));
   const refundCents = sumCents(processors.map((row) => row.refundCents));
   for (const row of processors) {
     byFund[row.fundKey] = (byFund[row.fundKey] ?? 0) + row.grossCents - row.refundCents;
@@ -127,6 +131,7 @@ export function buildContributionReport(input: {
     end: input.end,
     grossCents,
     feeCents,
+    coveredFeeCents,
     refundCents,
     netCents: grossCents - feeCents - refundCents,
     namedCents: namedInside + sumCents(unmatched.filter((gift) => gift.donorKind !== "anonymous").map((gift) => gift.amountCents)),
