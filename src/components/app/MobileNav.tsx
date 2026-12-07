@@ -23,7 +23,7 @@ export function MobileNav() {
     setMounted(true);
   }, []);
 
-  if (messagesImmersive) return null;
+  if (messagesImmersive || pathname === "/finance" || pathname.startsWith("/finance/")) return null;
   const tabs = mobilePrimaryNavTabs;
   const moreActive = navItems
     .filter((item) => !tabs.some((tab) => tab.href === item.href))

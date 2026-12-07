@@ -11,7 +11,7 @@ import { FINANCE_THANK_YOU } from "@/lib/finance-team/acknowledgments";
 import { CovenantPartners } from "@/components/finance-team/CovenantPartners";
 import { FinanceEmailSuggest, FinanceGuestFields, FinanceMemberSearch } from "@/components/finance-team/FinanceMemberSearch";
 import { FinanceTeamAccess, type FinanceAccessMember } from "@/components/finance-team/FinanceTeamAccess";
-import { FinanceNavHeader } from "@/components/finance-team/FinanceNavHeader";
+import { FinanceNavHeader, useFinanceNavOffset } from "@/components/finance-team/FinanceNavHeader";
 import { FinancePaymentMethods } from "@/components/finance-team/FinancePaymentMethods";
 import type { FinanceMemberMatch } from "@/lib/finance-team/member-search";
 import { financeHref, financeParent, safeFinanceFrom } from "@/lib/finance-team/navigation";
@@ -24,6 +24,8 @@ const PRIMARY = [
   ["pending", "Pending"],
   ["reports", "Reports"],
 ] as const;
+
+const FULL_SECTIONS = new Set(["record", "pending", "reports", "reconcile", "donors", "thanks", "statements", "settings", "categories", "covenant"]);
 
 const MORE = [
   ["sheets", "Weekly sheets"],
@@ -58,6 +60,8 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   const [data, setData] = useState<Record<string, unknown>>(sample ? sampleData(section) : {});
   const loadRequest = useRef(0);
   const [more, setMore] = useState(initialMore);
+  const [knownScope, setKnownScope] = useState(sample ? "full" : "");
+  const [knownAccess, setKnownAccess] = useState(sample);
   const [step, setStep] = useState(initialStep);
   const [amount, setAmount] = useState(sample ? "150.00" : "");
   const [fundAmount, setFundAmount] = useState(sample ? "100.00" : "");
@@ -417,6 +421,29 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
     setDonorPhone("");
   }
 
+  useFinanceNavOffset();
+
+  useEffect(() => {
+    document.body.setAttribute("data-finance-workspace", "true");
+    return () => document.body.removeAttribute("data-finance-workspace");
+  }, []);
+
+  useEffect(() => {
+    if (typeof data.scope === "string" && data.scope) {
+      setKnownScope(data.scope);
+      setKnownAccess(data.canManageAccess === true);
+    }
+  }, [data]);
+
+  useEffect(() => {
+    setMore(initialMore);
+  }, [section, initialMore]);
+
+  useEffect(() => {
+    if (section !== "" || window.location.hash !== "#activity") return;
+    document.getElementById("fin-activity")?.scrollIntoView({ block: "start" });
+  }, [section, ready]);
+
   useEffect(() => {
     if (!initialIntent || appliedIntent.current === initialIntent) return;
     if (!intents.some((intent) => intent.id === initialIntent)) return;
@@ -435,8 +462,12 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
     });
   }
 
+  const scope = sample ? "full" : knownScope || (FULL_SECTIONS.has(section) ? "full" : "");
+  const canManageAccess = sample || knownAccess;
+
   return (
     <div className="finance-shell">
+      <FinanceDock section={section} sample={sample} scope={scope} canManageAccess={canManageAccess} more={more} onMore={() => setMore((open) => !open)} />
       {message ? <p className={`fin-status${noticeTone === "ok" ? " ok" : ""}`} role="status">{message}</p> : null}
       {section === "" ? (
         <Home
@@ -448,8 +479,8 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
           grossCents={sample ? Number((data.report as ReportShape | undefined)?.grossCents ?? 0) : ready ? Number(data.weekGrossCents ?? 0) : 0}
           weekLabel={sample ? "Nov 30 – Dec 6" : ready ? String(data.weekLabel ?? "") : "Loading this week"}
           ready={sample || ready}
-          scope={sample ? "full" : String(data.scope ?? "")}
-          canManageAccess={sample || data.canManageAccess === true}
+          scope={scope}
+          canManageAccess={canManageAccess}
         />
       ) : (
         <>
@@ -688,6 +719,122 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   );
 }
 
+function managementItems(scope: string, canManageAccess: boolean) {
+  const limited = scope === "counts" || scope === "access";
+  return [
+    ...(canManageAccess ? [["access", "Finance Team Access"] as const] : []),
+    ...(limited ? [] : MORE),
+  ];
+}
+
+function FinanceDock({ section, sample, scope, canManageAccess, more, onMore }: { section: string; sample: boolean; scope: string; canManageAccess: boolean; more: boolean; onMore: () => void }) {
+  const router = useRouter();
+  const [hash, setHash] = useState("");
+  useEffect(() => {
+    const read = () => setHash(window.location.hash);
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, [section]);
+
+  const full = scope === "full";
+  const countsOnly = scope === "counts";
+  const accessOnly = scope === "access";
+  const items = managementItems(scope, canManageAccess);
+  const motion = () => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth") as ScrollBehavior;
+
+  function closeIfOpen() {
+    if (more) onMore();
+  }
+
+  function openOverview(event: { preventDefault(): void }) {
+    closeIfOpen();
+    if (section !== "") return;
+    event.preventDefault();
+    window.history.replaceState(null, "", hrefFor("", sample));
+    setHash("");
+    window.scrollTo({ top: 0, behavior: motion() });
+  }
+
+  function openActivity(event: { preventDefault(): void }) {
+    event.preventDefault();
+    closeIfOpen();
+    const next = `${hrefFor("", sample)}#activity`;
+    if (section !== "") {
+      router.push(next);
+      return;
+    }
+    document.getElementById("fin-activity")?.scrollIntoView({ block: "start", behavior: motion() });
+    window.history.replaceState(null, "", next);
+    setHash("#activity");
+  }
+
+  const overviewCurrent = section === "" && hash !== "#activity" && !more;
+  const activityCurrent = (section === "" && hash === "#activity") || section === "pending" || section === "donors" || section === "thanks";
+  const reportsCurrent = section === "reports" || section === "reconcile" || section === "statements";
+  const moreCurrent = (more && section === "" && hash !== "#activity") || items.some(([key]) => key === section);
+
+  return (
+    <nav className="fin-dock" aria-label="Finance">
+      {more ? <button type="button" className="fin-dock-backdrop" aria-label="Close finance menu" onClick={onMore} /> : null}
+      {more ? (
+        <div className="fin-dock-sheet" id="fin-manage">
+          <Link className="fin-manage-link" href="/" onClick={closeIfOpen}>
+            <span className="fin-row-icon"><Icon name="church" /></span>
+            <span>Back to Shanah City</span>
+          </Link>
+          {items.map(([key, label]) => (
+            <Link key={key} className="fin-manage-link" href={hrefFor(key, sample)} onClick={closeIfOpen}>
+              <span className="fin-row-icon"><Icon name={key} /></span>
+              <span>{label}</span>
+            </Link>
+          ))}
+        </div>
+      ) : null}
+      <div className="fin-dock-tabs">
+        <Link className="fin-dock-tab" href={hrefFor("", sample)} aria-current={overviewCurrent ? "page" : undefined} onClick={openOverview}>
+          <Icon name="overview" />
+          <span>Overview</span>
+        </Link>
+        {full ? (
+          <a className="fin-dock-tab" href={`${hrefFor("", sample)}#activity`} aria-current={activityCurrent ? "page" : undefined} onClick={openActivity}>
+            <Icon name="activity" />
+            <span>Activity</span>
+          </a>
+        ) : null}
+        {countsOnly ? (
+          <Link className="fin-dock-tab" href={hrefFor("sheets", sample)} aria-current={section === "sheets" ? "page" : undefined} onClick={closeIfOpen}>
+            <Icon name="sheets" />
+            <span>Activity</span>
+          </Link>
+        ) : null}
+        {countsOnly ? (
+          <Link className="fin-dock-tab" href={hrefFor("count", sample)} aria-current={section === "count" ? "page" : undefined} onClick={closeIfOpen}>
+            <Icon name="count" />
+            <span>Count</span>
+          </Link>
+        ) : null}
+        {accessOnly ? (
+          <Link className="fin-dock-tab" href={hrefFor("access", sample)} aria-current={section === "access" ? "page" : undefined} onClick={closeIfOpen}>
+            <Icon name="access" />
+            <span>Team</span>
+          </Link>
+        ) : null}
+        {full ? (
+          <Link className="fin-dock-tab" href={hrefFor("reports", sample)} aria-current={reportsCurrent ? "page" : undefined} onClick={closeIfOpen}>
+            <Icon name="reports" />
+            <span>Reports</span>
+          </Link>
+        ) : null}
+        <button type="button" className="fin-dock-tab" aria-expanded={more} aria-current={moreCurrent ? "page" : undefined} onClick={onMore}>
+          <Icon name="more" />
+          <span>More</span>
+        </button>
+      </div>
+    </nav>
+  );
+}
+
 function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, ready, scope, canManageAccess }: { sample: boolean; more: boolean; onMore: () => void; pending: number; recent: GiftRow[]; grossCents: number; weekLabel: string; ready: boolean; scope: string; canManageAccess: boolean }) {
   const countsOnly = scope === "counts";
   const accessOnly = scope === "access";
@@ -738,14 +885,9 @@ function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, re
             </button>
           ) : null}
         </div>
-        {more && moreItems.length ? (
-          <nav className="fin-menu" aria-label="More finance tools">
-            {moreItems.map(([key, label]) => <Link key={key} href={hrefFor(key, sample)}>{label}</Link>)}
-          </nav>
-        ) : null}
       </section>
       {showDonors ? (
-        <div>
+        <div id="fin-activity">
           <section className="fin-panel">
             <div className="fin-panel-head"><h2>Recent donors</h2><Link className="fin-link" href={hrefFor("donors", sample)}>See all</Link></div>
             <div className="fin-people">
@@ -991,7 +1133,7 @@ function ReportView({ data, sample, report }: { data: Record<string, unknown>; s
           <ReportPerson sample={sample} />
         </section>
         {sample ? null : (
-          <div className="fin-actions-row" style={{ margin: "0 12px" }}>
+          <div className="fin-actions-row">
             <a className="fin-secondary" href={`/api/finance/team/export?format=pdf&period=custom&start=${start}&end=${end}`}>PDF</a>
             <a className="fin-primary" href={`/api/finance/team/export?format=xlsx&period=custom&start=${start}&end=${end}`}>Excel</a>
           </div>
@@ -1027,11 +1169,13 @@ function StatementForm({ sample, onDraft, onNav }: { sample: boolean; onDraft: (
   }, [draft, onNav]);
   if (draft) {
     return (
+      <div className="fin-page">
       <section className="fin-panel">
         <h2>{draft.donorName}</h2>
         <p className="fin-amount" style={{ color: "var(--fin-ink)" }}>{formatCents(draft.totalCents)}</p>
         <p className="fin-meta">{draft.start} through {draft.end}. This draft is not emailed from this screen.</p>
       </section>
+      </div>
     );
   }
   return (
@@ -1199,6 +1343,15 @@ function Icon({ name }: { name: string }) {
   if (name === "pending") return <svg viewBox="0 0 24 24" {...common}><circle cx="12" cy="12" r="8" /><path d="M12 8v5l3 2" /></svg>;
   if (name === "reports") return <svg viewBox="0 0 24 24" {...common}><path d="M4 19V9M10 19V5M16 19v-7M22 19H2" /></svg>;
   if (name === "more") return <svg viewBox="0 0 24 24" {...common}><circle cx="6" cy="12" r="1.2" fill="currentColor" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /><circle cx="18" cy="12" r="1.2" fill="currentColor" /></svg>;
+  if (name === "overview") return <svg viewBox="0 0 24 24" {...common}><path d="M4 10.5 12 4l8 6.5V20H4z" /><path d="M10 20v-6h4v6" /></svg>;
+  if (name === "activity") return <svg viewBox="0 0 24 24" {...common}><path d="M5 7h14M5 12h14M5 17h9" /></svg>;
+  if (name === "church") return <svg viewBox="0 0 24 24" {...common}><path d="M4 20V10l8-6 8 6v10" /><path d="M10 20v-5h4v5" /></svg>;
+  if (name === "sheets" || name === "reconcile") return <svg viewBox="0 0 24 24" {...common}><path d="M6 4h9l3 3v13H6z" /><path d="M9 11h6M9 15h6" /></svg>;
+  if (name === "donors" || name === "access") return <svg viewBox="0 0 24 24" {...common}><circle cx="9" cy="9" r="3" /><path d="M4 19c1-3 3-4 5-4s4 1 5 4M17 11h4M19 9v4" /></svg>;
+  if (name === "thanks") return <svg viewBox="0 0 24 24" {...common}><path d="M12 19s-7-4.4-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4.6-7 9-7 9z" /></svg>;
+  if (name === "statements" || name === "categories") return <svg viewBox="0 0 24 24" {...common}><path d="M7 3h10v18H7zM9 8h6M9 12h6M9 16h4" /></svg>;
+  if (name === "settings") return <svg viewBox="0 0 24 24" {...common}><circle cx="12" cy="12" r="3" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" /></svg>;
+  if (name === "covenant") return <svg viewBox="0 0 24 24" {...common}><path d="M8 4h8v6a4 4 0 0 1-8 0zM6 20h12M8 20c0-2 1.5-3 4-3s4 1 4 3" /></svg>;
   return <svg viewBox="0 0 24 24" {...common}><path d="M12 3v18M7 8h8a3 3 0 0 1 0 6H8" /></svg>;
 }
 
