@@ -42,7 +42,18 @@ export function FinanceMemberSearch({
     }
     if (sample) {
       const needle = q.toLowerCase();
-      setResults(SAMPLE_MEMBERS.filter((member) => `${member.name} ${member.email ?? ""} ${member.phone ?? ""}`.toLowerCase().includes(needle)));
+      const digits = needle.replace(/\D/g, "");
+      setResults(SAMPLE_MEMBERS.filter((member) => {
+        const name = member.name.toLowerCase();
+        const email = (member.email ?? "").toLowerCase();
+        const phone = (member.phone ?? "").replace(/\D/g, "");
+        const words = name.split(/\s+/);
+        return name.startsWith(needle)
+          || words.some((word) => word.startsWith(needle))
+          || email.startsWith(needle)
+          || (needle.length >= 3 && email.includes(needle))
+          || (digits.length > 0 && phone.startsWith(digits));
+      }));
       setHasMore(false);
       setStatus("ready");
       return;
@@ -87,7 +98,7 @@ export function FinanceMemberSearch({
   return (
     <div>
       <label>{label}
-        <input value={query} onChange={(event) => { setQuery(event.target.value); setOffset(0); }} placeholder="Name, email, or phone" autoComplete="off" aria-autocomplete="list" />
+        <input value={query} onChange={(event) => { setQuery(event.target.value); setOffset(0); }} placeholder="First name, last name, email, or phone" autoComplete="off" aria-autocomplete="list" />
       </label>
       {status === "loading" ? <p className="fin-meta">Searching members</p> : null}
       {status === "error" ? <p className="fin-status">{error}</p> : null}
@@ -227,7 +238,7 @@ export function FinanceEmailSuggest({
   );
 }
 
-function MemberFace({ member }: { member: FinanceMemberMatch }) {
+export function MemberFace({ member }: { member: FinanceMemberMatch }) {
   if (member.avatarUrl && (member.avatarUrl.startsWith("/") || member.avatarUrl.startsWith("https://"))) return <img className="fin-avatar" src={member.avatarUrl} alt="" />;
   const letters = (member.name || "?").split(" ").slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase();
   return <span className="fin-avatar">{letters}</span>;

@@ -168,10 +168,11 @@ test("entry clerks cannot verify immediately and roles stay inside finance", () 
   assert.equal(allowsFinanceAction({ roles: ["viewer"], isAdmin: false, action: "export" }), false);
   assert.equal(allowsFinanceAction({ roles: ["counter"], isAdmin: false, action: "record" }), false);
   assert.equal(allowsFinanceAction({ roles: [], isAdmin: true, action: "record" }), false);
-  assert.equal(allowsFinanceAction({ roles: [], isAdmin: true, action: "manage_team" }), true);
-  assert.equal(allowsFinanceAction({ roles: [], isAdmin: true, action: "manage_funds" }), true);
+  assert.equal(allowsFinanceAction({ roles: [], isAdmin: true, action: "manage_team" }), false);
+  assert.equal(allowsFinanceAction({ roles: [], isAdmin: true, action: "manage_funds" }), false);
   assert.equal(allowsFinanceAction({ roles: ["counter"], isAdmin: false, action: "manage_funds" }), false);
   assert.equal(allowsFinanceAction({ roles: ["counter"], isAdmin: false, action: "count" }), true);
+  assert.equal(allowsFinanceAction({ roles: ["counter"], isAdmin: false, action: "read" }), false);
   assert.equal(canIndependentlyApprove("reviewer", "counter"), true);
   assert.equal(canIndependentlyApprove("counter", "counter"), false);
 });

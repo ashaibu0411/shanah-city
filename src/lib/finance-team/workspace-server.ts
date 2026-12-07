@@ -31,9 +31,19 @@ import { denverIsoDate, denverWeek, formatWeekLabel } from "@/lib/finance-team/p
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
 import { buildContributionReport, type ProcessorEntry, type ReportBatch, type ReportGift } from "@/lib/finance-team/reports";
 import { cashDenominationCheck, reconcileBatch, validateCountLines } from "@/lib/finance-team/reconciliation";
-import { canIndependentlyApprove, FINANCE_ROLE_PERMISSION, type FinanceRole } from "@/lib/finance-team/roles";
+import {
+  canIndependentlyApprove,
+  FINANCE_ACCESS_ADMIN_PERMISSION,
+  FINANCE_ROLE_PERMISSION,
+  financeAccessPresentation,
+  isFinanceAccessLevel,
+  roleFromPermission,
+  rolesForAccessLevel,
+  type FinanceAccessLevel,
+  type FinanceRole,
+} from "@/lib/finance-team/roles";
 import { buildDonorStatement, DEFAULT_STATEMENT_LANGUAGE } from "@/lib/finance-team/statements";
-import { actorAllows, assertFinanceAction, FinanceAuthError, type FinanceActor } from "@/lib/finance-team/access-server";
+import { actorAllows, assertAnyFinanceAction, assertFinanceAction, FinanceAuthError, type FinanceActor } from "@/lib/finance-team/access-server";
 import type { GivingFund, GivingMethod } from "@/lib/giving-types";
 
 export class FinanceInputError extends Error {}
@@ -473,7 +483,7 @@ export async function approveServiceCount(actor: FinanceActor, countId: string) 
 
 async function notifyReportReady() {
   const grants = await prisma.delegatedPermission.findMany({
-    where: { permission: { in: ["finance.director", "finance.reviewer"] } },
+    where: { permission: { in: ["finance.director", "finance.reviewer"] }, active: true },
     select: { userId: true },
   });
   const userIds = [...new Set(grants.map((grant) => grant.userId))];
@@ -614,28 +624,35 @@ export async function contributionReport(actor: FinanceActor, start: string, end
 const memberSelect = { id: true, name: true, displayName: true, email: true, phone: true, avatarUrl: true } as const;
 
 async function userIdsByPhoneDigits(digits: string) {
-  if (digits.length < 3) return [] as string[];
+  if (digits.length < 1) return [] as string[];
+  const prefix = `${digits}%`;
+  const contains = digits.length >= 3 ? `%${digits}%` : prefix;
   const rows = await prisma.$queryRaw<{ id: string }[]>`
     SELECT id FROM "User"
     WHERE phone IS NOT NULL
-      AND regexp_replace(phone, '[^0-9]', '', 'g') LIKE ${`%${digits}%`}
+      AND (
+        regexp_replace(phone, '[^0-9]', '', 'g') LIKE ${prefix}
+        OR regexp_replace(phone, '[^0-9]', '', 'g') LIKE ${contains}
+      )
     LIMIT 40
   `;
   return rows.map((row) => row.id);
 }
 
 export async function searchMembers(actor: FinanceActor, query: string, offset = 0) {
-  assertFinanceAction(actor, "read");
+  assertAnyFinanceAction(actor, ["read", "manage_team"]);
   const q = query.trim().slice(0, 80);
   const start = Number.isInteger(offset) && offset >= 0 && offset <= 72 ? offset : 0;
   if (q.length < 1) return { members: [], hasMore: false };
   const digits = q.replace(/\D/g, "");
   const textWhere = {
     OR: [
-      { name: { contains: q, mode: "insensitive" as const } },
-      { displayName: { contains: q, mode: "insensitive" as const } },
-      { email: { contains: q, mode: "insensitive" as const } },
-      ...(q.length >= 3 ? [{ phone: { contains: q } }] : []),
+      { name: { startsWith: q, mode: "insensitive" as const } },
+      { displayName: { startsWith: q, mode: "insensitive" as const } },
+      { email: { startsWith: q, mode: "insensitive" as const } },
+      { name: { contains: ` ${q}`, mode: "insensitive" as const } },
+      { displayName: { contains: ` ${q}`, mode: "insensitive" as const } },
+      ...(q.length >= 3 ? [{ email: { contains: q, mode: "insensitive" as const } }, { phone: { contains: q } }] : []),
     ],
   };
   const [named, phoneIds] = await Promise.all([
@@ -692,7 +709,36 @@ export async function searchGuestDonors(actor: FinanceActor, query: string) {
   return { guests };
 }
 
+function actorCapabilities(actor: FinanceActor) {
+  const canRead = actorAllows(actor, "read");
+  const canCount = actorAllows(actor, "count_read");
+  const scope = canRead ? "full" : canCount ? "counts" : "access";
+  return {
+    roles: actor.roles,
+    canManageAccess: actor.canManageAccess,
+    canRead,
+    canApprove: actorAllows(actor, "approve"),
+    canCount: actorAllows(actor, "count"),
+    isSeniorPastor: actor.isSeniorPastor,
+    scope,
+  };
+}
+
 export async function financeDashboard(actor: FinanceActor) {
+  const caps = actorCapabilities(actor);
+  if (caps.scope === "counts") {
+    assertFinanceAction(actor, "count_read");
+    const counts = await prisma.financeServiceCount.findMany({
+      orderBy: { serviceDate: "desc" },
+      take: 12,
+      select: { id: true, serviceDate: true, serviceKey: true, status: true },
+    });
+    return { ...caps, pending: 0, counts, recent: [], weekGrossCents: 0, weekLabel: "", weekStart: "", weekEnd: "" };
+  }
+  if (caps.scope === "access") {
+    assertFinanceAction(actor, "manage_team");
+    return { ...caps, pending: 0, counts: [], recent: [], weekGrossCents: 0, weekLabel: "", weekStart: "", weekEnd: "" };
+  }
   assertFinanceAction(actor, "read");
   const week = denverWeek(denverIsoDate());
   const report = await contributionReport(actor, week.startMonday, week.endSunday);
@@ -721,8 +767,7 @@ export async function financeDashboard(actor: FinanceActor) {
     weekStart: week.startMonday,
     weekEnd: week.endSunday,
     weekLabel: formatWeekLabel(week.startMonday, week.endSunday),
-    roles: actor.roles,
-    isAdmin: actor.isAdmin,
+    ...actorCapabilities(actor),
   };
 }
 
@@ -773,21 +818,133 @@ export async function saveFund(actor: FinanceActor, input: { key: string; label:
   return saved;
 }
 
-export async function grantFinanceRole(actor: FinanceActor, userId: string, role: string, enabled: boolean) {
+const FINANCE_JOB_PERMISSIONS = Object.values(FINANCE_ROLE_PERMISSION);
+
+function accessSnapshot(grants: { permission: string; active: boolean }[]) {
+  const job = grants.filter((grant) => grant.permission !== FINANCE_ACCESS_ADMIN_PERMISSION);
+  const admin = grants.find((grant) => grant.permission === FINANCE_ACCESS_ADMIN_PERMISSION);
+  const rolesFor = (rows: { permission: string }[]) => rows
+    .map((grant) => roleFromPermission(grant.permission))
+    .filter((role): role is FinanceRole => Boolean(role));
+  const activeRoles = rolesFor(job.filter((grant) => grant.active));
+  const inactiveRoles = rolesFor(job.filter((grant) => !grant.active));
+  const roles = activeRoles.length ? activeRoles : inactiveRoles;
+  const presentation = roles.length
+    ? financeAccessPresentation(roles)
+    : { level: "none", label: admin ? "Access administrator" : "No finance role" };
+  const status = activeRoles.length ? "active" : job.length ? "suspended" : admin?.active ? "active" : "suspended";
+  return {
+    roles,
+    label: presentation.label,
+    level: presentation.level,
+    status,
+    accessAdministrator: Boolean(admin?.active),
+  };
+}
+
+async function financeGrantsFor(userId: string) {
+  return prisma.delegatedPermission.findMany({
+    where: { userId, permission: { in: [...FINANCE_JOB_PERMISSIONS, FINANCE_ACCESS_ADMIN_PERMISSION] } },
+    select: { permission: true, active: true },
+  });
+}
+
+export async function setFinanceAccess(
+  actor: FinanceActor,
+  userId: string,
+  input: { status: "active" | "suspended" | "revoked"; level?: string; accessAdministrator?: boolean },
+) {
   assertFinanceAction(actor, "manage_team");
   assertWritesAllowed();
-  const permission = FINANCE_ROLE_PERMISSION[role as FinanceRole];
-  if (!permission) throw new FinanceInputError("Choose a finance role.");
-  if (enabled) {
-    await prisma.delegatedPermission.upsert({
-      where: { userId_permission: { userId, permission } },
-      create: { userId, permission, grantedBy: actor.user.id },
-      update: { grantedBy: actor.user.id },
-    });
-  } else {
-    await prisma.delegatedPermission.deleteMany({ where: { userId, permission } });
+  const memberId = userId.trim();
+  if (!memberId) throw new FinanceInputError("Choose a member from the directory.");
+  const member = await prisma.user.findUnique({
+    where: { id: memberId },
+    select: { id: true, name: true, displayName: true },
+  });
+  if (!member) throw new FinanceInputError("Choose a member from the directory.");
+  if (input.accessAdministrator !== undefined && !actor.isSeniorPastor) throw new FinanceAuthError();
+  const beforeGrants = await financeGrantsFor(member.id);
+  const before = accessSnapshot(beforeGrants);
+  const name = member.displayName?.trim() || member.name;
+  const level = input.level && isFinanceAccessLevel(input.level) ? input.level : null;
+  if (input.status === "active" && input.level && !level) {
+    throw new FinanceInputError("Choose Finance Administrator, Finance Officer, or Sunday Offering Counter.");
   }
-  await audit(actor, "grant_role", "member", userId, `${enabled ? "Granted" : "Removed"} ${role}`);
+
+  if (input.status === "revoked") {
+    await prisma.delegatedPermission.deleteMany({ where: { userId: member.id, permission: { in: FINANCE_JOB_PERMISSIONS } } });
+    if (actor.isSeniorPastor) {
+      await prisma.delegatedPermission.deleteMany({ where: { userId: member.id, permission: FINANCE_ACCESS_ADMIN_PERMISSION } });
+    }
+  } else if (input.status === "suspended") {
+    await prisma.delegatedPermission.updateMany({
+      where: { userId: member.id, permission: { in: FINANCE_JOB_PERMISSIONS } },
+      data: { active: false },
+    });
+    if (actor.isSeniorPastor) {
+      await prisma.delegatedPermission.updateMany({
+        where: { userId: member.id, permission: FINANCE_ACCESS_ADMIN_PERMISSION },
+        data: { active: false },
+      });
+    }
+  } else if (level) {
+    const nextRoles = rolesForAccessLevel(level);
+    const nextPermissions = nextRoles.map((role) => FINANCE_ROLE_PERMISSION[role]);
+    const remove = FINANCE_JOB_PERMISSIONS.filter((permission) => !nextPermissions.includes(permission));
+    await prisma.$transaction([
+      prisma.delegatedPermission.deleteMany({ where: { userId: member.id, permission: { in: remove } } }),
+      ...nextPermissions.map((permission) => prisma.delegatedPermission.upsert({
+        where: { userId_permission: { userId: member.id, permission } },
+        create: { userId: member.id, permission, grantedBy: actor.user.id, active: true },
+        update: { grantedBy: actor.user.id, active: true },
+      })),
+    ]);
+  } else {
+    const restored = await prisma.delegatedPermission.updateMany({
+      where: { userId: member.id, permission: { in: FINANCE_JOB_PERMISSIONS } },
+      data: { active: true },
+    });
+    if (actor.isSeniorPastor) {
+      await prisma.delegatedPermission.updateMany({
+        where: { userId: member.id, permission: FINANCE_ACCESS_ADMIN_PERMISSION },
+        data: { active: true },
+      });
+    }
+    if (restored.count === 0 && !beforeGrants.some((grant) => grant.permission === FINANCE_ACCESS_ADMIN_PERMISSION)) {
+      throw new FinanceInputError("Choose Finance Administrator, Finance Officer, or Sunday Offering Counter.");
+    }
+  }
+
+  if (actor.isSeniorPastor && typeof input.accessAdministrator === "boolean" && input.status !== "revoked" && input.status !== "suspended") {
+    if (input.accessAdministrator) {
+      await prisma.delegatedPermission.upsert({
+        where: { userId_permission: { userId: member.id, permission: FINANCE_ACCESS_ADMIN_PERMISSION } },
+        create: { userId: member.id, permission: FINANCE_ACCESS_ADMIN_PERMISSION, grantedBy: actor.user.id, active: true },
+        update: { grantedBy: actor.user.id, active: true },
+      });
+    } else {
+      await prisma.delegatedPermission.deleteMany({ where: { userId: member.id, permission: FINANCE_ACCESS_ADMIN_PERMISSION } });
+    }
+  }
+
+  const after = accessSnapshot(await financeGrantsFor(member.id));
+  const verb = input.status === "revoked" ? "Revoked finance access" : input.status === "suspended" ? "Suspended finance access" : before.level === "none" ? "Granted finance access" : "Changed finance access";
+  await audit(actor, "finance_access", "member", member.id, `${verb} for ${name}: ${after.label}`, before, after);
+  return after;
+}
+
+export async function grantFinanceRole(actor: FinanceActor, userId: string, role: string, enabled: boolean) {
+  if (!enabled) return setFinanceAccess(actor, userId, { status: "revoked" });
+  const level: FinanceAccessLevel | null = role === "director"
+    ? "administrator"
+    : role === "counter"
+      ? "counter"
+      : role === "entry" || role === "reviewer"
+        ? "officer"
+        : null;
+  if (!level) throw new FinanceInputError("Choose Finance Administrator, Finance Officer, or Sunday Offering Counter.");
+  return setFinanceAccess(actor, userId, { status: "active", level });
 }
 
 export async function draftStatement(actor: FinanceActor, input: { donorName: string; userId?: string; email?: string; start: string; end: string }) {
@@ -871,7 +1028,7 @@ export async function logExport(actor: FinanceActor, reportKind: string, format:
 }
 
 export async function listFunds(actor: FinanceActor) {
-  assertFinanceAction(actor, "read");
+  assertAnyFinanceAction(actor, ["read", "count"]);
   const rows = await storedFunds();
   const customRows = rows.filter(isCustomFund).map(asFund);
   return {
@@ -942,17 +1099,52 @@ export async function reorderFunds(actor: FinanceActor, keys: string[]) {
 
 export async function listTeam(actor: FinanceActor) {
   assertFinanceAction(actor, "manage_team");
-  return prisma.delegatedPermission.findMany({
-    where: { permission: { startsWith: "finance." } },
+  const grants = await prisma.delegatedPermission.findMany({
+    where: { permission: { in: [...FINANCE_JOB_PERMISSIONS, FINANCE_ACCESS_ADMIN_PERMISSION] } },
     orderBy: { createdAt: "desc" },
+    select: { userId: true, permission: true, active: true },
   });
+  const userIds = [...new Set(grants.map((grant) => grant.userId))];
+  const users = userIds.length
+    ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: memberSelect })
+    : [];
+  const byUser = new Map(users.map((user) => [user.id, user]));
+  const members = userIds.flatMap((userId) => {
+    const user = byUser.get(userId);
+    if (!user) return [];
+    const snapshot = accessSnapshot(grants.filter((grant) => grant.userId === userId));
+    const shown = presentMember(user);
+    return [{
+      userId,
+      name: shown.name,
+      email: shown.email,
+      phone: shown.phone,
+      avatarUrl: shown.avatarUrl,
+      label: snapshot.label,
+      level: snapshot.level,
+      status: snapshot.status,
+      accessAdministrator: snapshot.accessAdministrator,
+    }];
+  }).sort((a, b) => a.name.localeCompare(b.name));
+  return { members, canAppointAccessAdmin: actor.isSeniorPastor, ...actorCapabilities(actor) };
+}
+
+export async function listAccessHistory(actor: FinanceActor) {
+  assertFinanceAction(actor, "manage_team");
+  const events = await prisma.financeAuditEvent.findMany({
+    where: { action: { in: ["finance_access", "grant_role"] } },
+    orderBy: { createdAt: "desc" },
+    take: 40,
+    select: { id: true, actorName: true, summary: true, createdAt: true },
+  });
+  return { events };
 }
 
 export async function listSheets(actor: FinanceActor) {
-  assertFinanceAction(actor, "read");
+  assertAnyFinanceAction(actor, ["read", "count_read"]);
   const [sheets, counts] = await Promise.all([
     prisma.financeWeeklySheet.findMany({ orderBy: { weekEnding: "desc" }, take: 26 }),
     prisma.financeServiceCount.findMany({ orderBy: { serviceDate: "desc" }, take: 40 }),
   ]);
-  return { sheets, counts };
+  return { sheets, counts, ...actorCapabilities(actor) };
 }

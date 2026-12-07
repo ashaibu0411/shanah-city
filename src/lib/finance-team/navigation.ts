@@ -12,6 +12,7 @@ const SECTIONS = new Set([
   "settings",
   "categories",
   "covenant",
+  "access",
   "more",
 ]);
 
@@ -30,6 +31,7 @@ const LABELS: Record<string, string> = {
   settings: "Finance settings",
   categories: "Offering categories",
   covenant: "Covenant Partners",
+  access: "Finance Team Access",
 };
 
 const PARENTS: Record<string, string> = {
@@ -45,6 +47,7 @@ const PARENTS: Record<string, string> = {
   settings: "more",
   categories: "settings",
   covenant: "",
+  access: "more",
 };
 
 export function financeLabel(section: string) {

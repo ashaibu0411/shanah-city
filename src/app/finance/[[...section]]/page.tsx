@@ -2,7 +2,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { FinanceWorkspace } from "@/components/finance-team/FinanceWorkspace";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
-import { userCanOpenFinanceWorkspace } from "@/lib/finance-team/access-server";
+import { getFinanceActor } from "@/lib/finance-team/access-server";
+import { financeHref } from "@/lib/finance-team/navigation";
+import { canOpenFinanceWorkspace, defaultFinanceSection, financeSectionAllowed } from "@/lib/finance-team/roles";
+
+export const dynamic = "force-dynamic";
 
 export default async function FinanceTeamPage({
   params,
@@ -17,8 +21,11 @@ export default async function FinanceTeamPage({
   if (!sample) {
     const token = (await cookies()).get(SESSION_COOKIE)?.value;
     const user = await getUserFromSession(token);
-    if (!user) redirect("/sign-in?next=/finance");
-    if (!(await userCanOpenFinanceWorkspace(user))) redirect("/");
+    const current = section?.[0] ?? "";
+    if (!user) redirect(`/sign-in?next=${encodeURIComponent(current ? `/finance/${current}` : "/finance")}`);
+    const actor = await getFinanceActor(user);
+    if (!actor || !canOpenFinanceWorkspace(actor)) redirect("/");
+    if (!financeSectionAllowed(actor, current)) redirect(financeHref(defaultFinanceSection(actor)));
   }
   const step = Number(query.step ?? 0);
   return <FinanceWorkspace section={section?.[0] ?? ""} sample={sample} initialStep={Number.isFinite(step) ? step : 0} initialIntent={query.intent ?? ""} initialTab={query.tab || "overview"} initialMemberId={query.member ?? ""} initialFrom={query.from ?? ""} initialMore={query.more === "1"} initialDate={query.date ?? ""} />;

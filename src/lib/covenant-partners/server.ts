@@ -779,7 +779,7 @@ export async function processCovenantReminders(now = new Date()) {
     const key = `covenant:team:${clock.periodKey}:followup`;
     const existing = await prisma.covenantMessage.findUnique({ where: { idempotencyKey: key } });
     if (!existing && needing > 0 && settings.automation) {
-      const directors = await prisma.delegatedPermission.findMany({ where: { permission: "finance.director" }, select: { userId: true } });
+      const directors = await prisma.delegatedPermission.findMany({ where: { permission: "finance.director", active: true }, select: { userId: true } });
       const body = `${needing} Covenant Partners still need a personal follow-up for ${monthLabel(clock.periodKey)}. Open Finance to review. Amounts stay in the finance workspace.`;
       await prisma.covenantMessage.create({ data: { id: id("cmsg"), kind: "team_followup", channel: "push", periodKey: clock.periodKey, status: "sent", idempotencyKey: key, body, sentAt: new Date() } });
       const payload = { title: PUSH_TITLES.team_followup, body: pushBody("team_followup"), url: "/finance/covenant?tab=followup" };
