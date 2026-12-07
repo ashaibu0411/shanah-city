@@ -948,7 +948,7 @@ export async function grantFinanceRole(actor: FinanceActor, userId: string, role
   return setFinanceAccess(actor, userId, { status: "active", level });
 }
 
-export async function draftStatement(actor: FinanceActor, input: { donorName: string; userId?: string; email?: string; start: string; end: string }) {
+async function loadStatementDraft(actor: FinanceActor, input: { donorName: string; userId?: string; email?: string; start: string; end: string }) {
   assertFinanceAction(actor, "statement");
   const donorKey = donorIdentityKey({ userId: input.userId, email: input.email });
   if (!donorKey) throw new FinanceInputError("Choose the member or enter the donor email. Statements are not matched by name alone.");
@@ -991,6 +991,11 @@ export async function draftStatement(actor: FinanceActor, input: { donorName: st
     lines: [...lines, ...historyLines],
     addendum: setting?.value || DEFAULT_STATEMENT_LANGUAGE,
   });
+  return { donorKey, statement };
+}
+
+export async function draftStatement(actor: FinanceActor, input: { donorName: string; userId?: string; email?: string; start: string; end: string }) {
+  const { donorKey, statement } = await loadStatementDraft(actor, input);
   const issue = await prisma.financeStatementIssue.create({
     data: {
       id: id("fstmt"),
@@ -1005,6 +1010,28 @@ export async function draftStatement(actor: FinanceActor, input: { donorName: st
   });
   await audit(actor, "draft_statement", "statement", issue.id, `Draft statement for ${input.donorName}`);
   return { statement, issue };
+}
+
+export async function statementForPdf(actor: FinanceActor, input: { donorName: string; userId?: string; email?: string; start: string; end: string }) {
+  const { statement } = await loadStatementDraft(actor, input);
+  return statement;
+}
+
+export async function serviceCountForPdf(actor: FinanceActor, countId: string) {
+  assertAnyFinanceAction(actor, ["read", "count_read"]);
+  const count = await prisma.financeServiceCount.findUnique({ where: { id: countId } });
+  if (!count) throw new FinanceInputError("That count was not found.");
+  const lines = Array.isArray(count.lines) ? count.lines as { fundKey?: string; method?: string; amountCents?: number }[] : [];
+  return {
+    serviceDate: count.serviceDate,
+    serviceKey: count.serviceKey,
+    status: count.status,
+    countedByName: count.countedByName,
+    notes: count.discrepancyNotes,
+    lines: lines
+      .filter((line) => line.fundKey && line.method && typeof line.amountCents === "number")
+      .map((line) => ({ fundKey: String(line.fundKey), method: String(line.method), amountCents: Number(line.amountCents) })),
+  };
 }
 
 export async function issueStatement(actor: FinanceActor, issueId: string) {

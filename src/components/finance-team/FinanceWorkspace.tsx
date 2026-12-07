@@ -12,6 +12,7 @@ import { CovenantPartners } from "@/components/finance-team/CovenantPartners";
 import { FinanceEmailSuggest, FinanceGuestFields, FinanceMemberSearch } from "@/components/finance-team/FinanceMemberSearch";
 import { FinanceTeamAccess, type FinanceAccessMember } from "@/components/finance-team/FinanceTeamAccess";
 import { FinanceNavHeader, useFinanceNavOffset } from "@/components/finance-team/FinanceNavHeader";
+import { FinancePdfViewer } from "@/components/finance-team/FinancePdfViewer";
 import { FinancePaymentMethods } from "@/components/finance-team/FinancePaymentMethods";
 import type { FinanceMemberMatch } from "@/lib/finance-team/member-search";
 import { financeHref, financeParent, safeFinanceFrom } from "@/lib/finance-team/navigation";
@@ -49,6 +50,7 @@ function hrefFor(section: string, sample: boolean, query: Record<string, string>
 }
 
 type NavOverride = { label: string; onBack: () => void } | null;
+type PdfRequest = { title: string; url: string; filename: string };
 
 export function FinanceWorkspace({ section = "", sample = false, initialStep = 0, initialIntent = "", initialTab = "overview", initialMemberId = "", initialFrom = "", initialMore = false, initialDate = "" }: { section?: string; sample?: boolean; initialStep?: number; initialIntent?: string; initialTab?: string; initialMemberId?: string; initialFrom?: string; initialMore?: boolean; initialDate?: string }) {
   const router = useRouter();
@@ -62,6 +64,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   const [more, setMore] = useState(initialMore);
   const [knownScope, setKnownScope] = useState(sample ? "full" : "");
   const [knownAccess, setKnownAccess] = useState(sample);
+  const [pdfDoc, setPdfDoc] = useState<PdfRequest | null>(null);
   const [step, setStep] = useState(initialStep);
   const [amount, setAmount] = useState(sample ? "150.00" : "");
   const [fundAmount, setFundAmount] = useState(sample ? "100.00" : "");
@@ -468,6 +471,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   return (
     <div className="finance-shell">
       <FinanceDock section={section} sample={sample} scope={scope} canManageAccess={canManageAccess} more={more} onMore={() => setMore((open) => !open)} />
+      {pdfDoc ? <FinancePdfViewer title={pdfDoc.title} url={pdfDoc.url} filename={pdfDoc.filename} onClose={() => setPdfDoc(null)} /> : null}
       {message ? <p className={`fin-status${noticeTone === "ok" ? " ok" : ""}`} role="status">{message}</p> : null}
       {section === "" ? (
         <Home
@@ -695,15 +699,15 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
           <button className="fin-secondary" type="button" onClick={() => setReloadTick((value) => value + 1)}>Try again</button>
         </div>
       ) : null}
-      {section === "sheets" ? <SheetList sample={sample} data={data} loading={sectionLoading} error={sectionError} canApprove={sample || data.canApprove === true} onRetry={() => setReloadTick((value) => value + 1)} onApprove={(countId) => void post({ action: "approve-count", countId })} onReopen={(countId) => void post({ action: "reopen-count", countId, reason: "Correction after review" })} /> : null}
+      {section === "sheets" ? <SheetList sample={sample} data={data} loading={sectionLoading} error={sectionError} canApprove={sample || data.canApprove === true} onRetry={() => setReloadTick((value) => value + 1)} onApprove={(countId) => void post({ action: "approve-count", countId })} onReopen={(countId) => void post({ action: "reopen-count", countId, reason: "Correction after review" })} onOpenPdf={setPdfDoc} /> : null}
       {section === "pending" ? <PendingList data={data} sample={sample} loading={sectionLoading} onNav={rememberNav} onVerify={(contributionId) => void post({ action: "verify", contributionId })} /> : null}
-      {section === "reconcile" ? <Reconcile data={data} sample={sample} loading={sectionLoading} /> : null}
+      {section === "reconcile" ? <Reconcile data={data} sample={sample} loading={sectionLoading} onOpenPdf={setPdfDoc} /> : null}
       {section === "donors" ? <DonorList sample={sample} data={data} loading={sectionLoading} initialMemberId={donorFocus} onFocus={setDonorFocus} /> : null}
       {section === "thanks" ? <Thanks data={data} loading={sectionLoading} onResend={(contributionId) => void post({ action: "resend", contributionId })} /> : null}
-      {section === "reports" ? <ReportView data={data} sample={sample} report={report} /> : null}
-      {section === "statements" ? <StatementForm sample={sample} onNav={rememberNav} onDraft={post} /> : null}
+      {section === "reports" ? <ReportView data={data} sample={sample} report={report} onOpenPdf={setPdfDoc} /> : null}
+      {section === "statements" ? <StatementForm sample={sample} onNav={rememberNav} onDraft={post} onOpenPdf={setPdfDoc} /> : null}
       {section === "categories" ? <CategoryList sample={sample} data={data} onSave={post} /> : null}
-      {section === "covenant" ? <CovenantPartners sample={sample} initialTab={initialTab} initialStep={initialStep} onNav={rememberNav} /> : null}
+      {section === "covenant" ? <CovenantPartners sample={sample} initialTab={initialTab} initialStep={initialStep} onNav={rememberNav} onOpenPdf={setPdfDoc} /> : null}
 
       {section === "settings" ? <Settings sample={sample} canManageAccess={sample || data.canManageAccess === true} canManageFunds={sample || data.canManageFunds === true} /> : null}
       {section === "access" ? (
@@ -926,7 +930,7 @@ function GiftRows({ rows }: { rows: GiftRow[] }) {
   );
 }
 
-function SheetList({ sample, data, loading, error, canApprove, onRetry, onApprove, onReopen }: { sample: boolean; data: Record<string, unknown>; loading: boolean; error: string | null; canApprove: boolean; onRetry: () => void; onApprove: (id: string) => void; onReopen: (id: string) => void }) {
+function SheetList({ sample, data, loading, error, canApprove, onRetry, onApprove, onReopen, onOpenPdf }: { sample: boolean; data: Record<string, unknown>; loading: boolean; error: string | null; canApprove: boolean; onRetry: () => void; onApprove: (id: string) => void; onReopen: (id: string) => void; onOpenPdf: (pdf: PdfRequest) => void }) {
   const view = serviceCountView({ counts: data.counts, sheets: data.sheets, loading, error });
   return (
     <div className="fin-page">
@@ -951,6 +955,7 @@ function SheetList({ sample, data, loading, error, canApprove, onRetry, onApprov
           <p>{SERVICE_LABELS[count.serviceKey] ?? count.serviceKey}</p>
           <p className="fin-meta">{serviceCountStatusLabel(count.status)} · {count.countedByName || "Counter"}</p>
           <Link className="fin-secondary" href={hrefFor("count", sample, { from: "sheets", date: count.serviceDate })}>Open this count</Link>
+          {sample ? null : <button type="button" className="fin-secondary" onClick={() => onOpenPdf({ title: `Offering count ${count.serviceDate}`, url: `/api/finance/team/export?format=pdf&doc=count&id=${encodeURIComponent(count.id)}`, filename: `shanah-count-${count.serviceDate}.pdf` })}>Count PDF</button>}
           {canApprove ? (
             <div className="fin-actions-row">
               <button type="button" className="fin-secondary" onClick={() => onReopen(count.id)}>Reopen</button>
@@ -1017,7 +1022,7 @@ function PendingList({ data, sample, loading, onVerify, onNav }: { data: Record<
   );
 }
 
-function Reconcile({ data, sample, loading }: { data: Record<string, unknown>; sample: boolean; loading: boolean }) {
+function Reconcile({ data, sample, loading, onOpenPdf }: { data: Record<string, unknown>; sample: boolean; loading: boolean; onOpenPdf: (pdf: PdfRequest) => void }) {
   const loaded = data.report as ReportShape | undefined;
   if (!sample && !loaded && loading) return <p className="fin-page fin-meta">Loading reconciliation</p>;
   const report = loaded ?? (sample
@@ -1029,6 +1034,13 @@ function Reconcile({ data, sample, loading }: { data: Record<string, unknown>; s
       <Score label="Named" value={formatCents(report.namedCents ?? 0)} />
       <Score label="Anonymous" value={formatCents(report.anonymousCents ?? 0)} />
       <p className="fin-panel">{report.statementNote}</p>
+      {sample ? null : (
+        <button type="button" className="fin-secondary" onClick={() => onOpenPdf({
+          title: "Reconciliation report",
+          url: `/api/finance/team/export?format=pdf&doc=reconciliation&period=custom&start=${encodeURIComponent(String(data.weekStart || ""))}&end=${encodeURIComponent(String(data.weekEnd || ""))}`,
+          filename: "shanah-reconciliation.pdf",
+        })}>Reconciliation PDF</button>
+      )}
     </div>
   );
 }
@@ -1080,7 +1092,7 @@ function Thanks({ data, loading, onResend }: { data: Record<string, unknown>; lo
   );
 }
 
-function ReportView({ data, sample, report }: { data: Record<string, unknown>; sample: boolean; report?: ReportShape }) {
+function ReportView({ data, sample, report, onOpenPdf }: { data: Record<string, unknown>; sample: boolean; report?: ReportShape; onOpenPdf: (pdf: PdfRequest) => void }) {
   const loaded = (data.report as ReportShape | undefined) ?? report;
   if (!sample && !loaded) return <p className="fin-page fin-meta">Loading this week's giving.</p>;
   const current = loaded ?? sampleReport();
@@ -1132,12 +1144,23 @@ function ReportView({ data, sample, report }: { data: Record<string, unknown>; s
           <p className="fin-meta">The totals above stay the church-wide giving for this week.</p>
           <ReportPerson sample={sample} />
         </section>
-        {sample ? null : (
-          <div className="fin-actions-row">
-            <a className="fin-secondary" href={`/api/finance/team/export?format=pdf&period=custom&start=${start}&end=${end}`}>PDF</a>
-            <a className="fin-primary" href={`/api/finance/team/export?format=xlsx&period=custom&start=${start}&end=${end}`}>Excel</a>
-          </div>
-        )}
+        <div className="fin-pdf-links">
+          <button type="button" className="fin-secondary" onClick={() => onOpenPdf({
+            title: sample ? "Weekly contribution report" : "Contribution report",
+            url: `/api/finance/team/export?format=pdf&doc=contributions&period=custom&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}${sample ? "&sample=1" : ""}`,
+            filename: `shanah-contributions-${start || "report"}.pdf`,
+          })}>View this report</button>
+          {sample ? null : (
+            <>
+              <button type="button" className="fin-secondary" onClick={() => onOpenPdf({ title: "Monthly contribution report", url: `/api/finance/team/export?format=pdf&period=month&anchor=${encodeURIComponent(end)}`, filename: `shanah-month-${end}.pdf` })}>Monthly report</button>
+              <button type="button" className="fin-secondary" onClick={() => onOpenPdf({ title: "Quarterly contribution report", url: `/api/finance/team/export?format=pdf&period=quarter&anchor=${encodeURIComponent(end)}`, filename: `shanah-quarter-${end}.pdf` })}>Quarterly report</button>
+              <button type="button" className="fin-secondary" onClick={() => onOpenPdf({ title: "Annual contribution report", url: `/api/finance/team/export?format=pdf&period=year&anchor=${encodeURIComponent(end)}`, filename: `shanah-year-${end}.pdf` })}>Annual report</button>
+              <button type="button" className="fin-secondary" onClick={() => onOpenPdf({ title: "Building Fund report", url: `/api/finance/team/export?format=pdf&doc=building&period=custom&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`, filename: `shanah-building-${start}.pdf` })}>Building Fund</button>
+              <button type="button" className="fin-secondary" onClick={() => onOpenPdf({ title: "Reconciliation report", url: `/api/finance/team/export?format=pdf&doc=reconciliation&period=custom&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`, filename: `shanah-reconciliation-${start}.pdf` })}>Reconciliation</button>
+              <a className="fin-primary" href={`/api/finance/team/export?format=xlsx&period=custom&start=${start}&end=${end}`}>Excel</a>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -1153,7 +1176,7 @@ function ReportPerson({ sample }: { sample: boolean }) {
   );
 }
 
-function StatementForm({ sample, onDraft, onNav }: { sample: boolean; onDraft: (body: Record<string, unknown>) => Promise<Record<string, unknown> | null>; onNav: (nav: NavOverride) => void }) {
+function StatementForm({ sample, onDraft, onNav, onOpenPdf }: { sample: boolean; onDraft: (body: Record<string, unknown>) => Promise<Record<string, unknown> | null>; onNav: (nav: NavOverride) => void; onOpenPdf: (pdf: PdfRequest) => void }) {
   const [person, setPerson] = useState<FinanceMemberMatch | null>(sample ? { id: "sample-member", name: "Ada Mensah", firstName: "Ada", lastName: "Mensah", email: "ada@example.com", phone: null, avatarUrl: null } : null);
   const [guestEmail, setGuestEmail] = useState("");
   const [start, setStart] = useState(sample ? "2026-01-01" : `${denverIsoDate().slice(0, 4)}-01-01`);
@@ -1174,6 +1197,14 @@ function StatementForm({ sample, onDraft, onNav }: { sample: boolean; onDraft: (
         <h2>{draft.donorName}</h2>
         <p className="fin-amount" style={{ color: "var(--fin-ink)" }}>{formatCents(draft.totalCents)}</p>
         <p className="fin-meta">{draft.start} through {draft.end}. This draft is not emailed from this screen.</p>
+        {sample ? null : (
+          <button type="button" className="fin-secondary" onClick={() => {
+            const params = new URLSearchParams({ format: "pdf", doc: "statement", period: "custom", start, end, name: draft.donorName });
+            if (person?.id) params.set("userId", person.id);
+            else if (guestEmail) params.set("email", guestEmail);
+            onOpenPdf({ title: `Statement for ${draft.donorName}`, url: `/api/finance/team/export?${params.toString()}`, filename: `shanah-statement-${start}.pdf` });
+          }}>View statement PDF</button>
+        )}
       </section>
       </div>
     );
