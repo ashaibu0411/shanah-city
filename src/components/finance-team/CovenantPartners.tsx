@@ -110,7 +110,7 @@ const SAMPLE_PARTNERS: PartnerRow[] = [
   { id: "ada", name: "Ada Mensah", status: "active", commitmentCents: 25000, receivedCents: 25000, remainingCents: 0, fulfillment: "fulfilled" },
 ];
 
-export function CovenantPartners({ sample, initialTab = "overview", initialStep = 0, onNav }: { sample: boolean; initialTab?: string; initialStep?: number; onNav?: (nav: { label: string; onBack: () => void } | null) => void }) {
+export function CovenantPartners({ sample, initialTab = "overview", initialStep = 0, onNav, onOpenPdf }: { sample: boolean; initialTab?: string; initialStep?: number; onNav?: (nav: { label: string; onBack: () => void } | null) => void; onOpenPdf?: (pdf: { title: string; url: string; filename: string }) => void }) {
   const [tab, setTab] = useState(initialTab);
   const [step, setStep] = useState(initialStep);
   const [overview, setOverview] = useState<Overview | null>(sample ? SAMPLE_OVERVIEW : null);
@@ -543,7 +543,13 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
           <p className="fin-meta">Expected {data ? formatCents(data.expectedCents) : "—"} · Year pace {data ? formatCents(data.projectedAnnualCents) : "—"} · Year received {data ? formatCents(data.actualAnnualCents) : "—"}</p>
           <div className="fin-actions-row">
             <a className="fin-secondary" href={`/api/finance/covenant?format=csv${period ? `&period=${encodeURIComponent(period)}` : ""}`}>Download CSV</a>
-            <a className="fin-secondary" href={`/api/finance/covenant?format=pdf${period ? `&period=${encodeURIComponent(period)}` : ""}`}>Download PDF</a>
+            {sample || !onOpenPdf ? null : (
+              <button type="button" className="fin-secondary" onClick={() => onOpenPdf({
+                title: "Covenant Partners report",
+                url: `/api/finance/covenant?format=pdf${period ? `&period=${encodeURIComponent(period)}` : ""}`,
+                filename: `covenant-${period || "report"}.pdf`,
+              })}>View PDF</button>
+            )}
           </div>
         </section>
       ) : null}

@@ -1,7 +1,28 @@
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { formatCents } from "@/lib/finance-team/money";
+import { formatCents, sumCents } from "@/lib/finance-team/money";
 import { fundLabel } from "@/lib/finance-team/funds";
+import { renderFinancePdf, type FinancePdfDocument } from "@/lib/finance-team/pdf-layout";
 import type { ContributionReport } from "@/lib/finance-team/reports";
+import type { StatementLine } from "@/lib/finance-team/statements";
+
+const METHOD_LABELS: Record<string, string> = {
+  cash: "Cash",
+  cashapp: "Cash App",
+  zelle: "Zelle",
+  venmo: "Venmo",
+  check: "Check",
+  other: "Other",
+  stripe: "Card",
+  anedot: "Anedot",
+};
+
+const RECONCILIATION_LABELS: Record<ContributionReport["reconciliation"], string> = {
+  approved: "Approved",
+  open: "Open",
+  none: "No count in this period",
+};
+
+export const FINANCE_PDF_DISCLAIMER =
+  "These totals are contributions and processor adjustments. They are not a complete accounting statement. Pending contributions are excluded from confirmed totals. Anonymous and unallocated gifts are reported together.";
 
 function xml(value: string) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -46,23 +67,151 @@ export function buildReportSpreadsheet(report: ContributionReport): string {
 </Workbook>`;
 }
 
-export async function buildReportPdf(report: ContributionReport): Promise<Uint8Array> {
-  const doc = await PDFDocument.create();
-  const page = doc.addPage([612, 792]);
-  const font = await doc.embedFont(StandardFonts.TimesRoman);
-  const bold = await doc.embedFont(StandardFonts.TimesRomanBold);
-  page.drawText("Shanah City", { x: 54, y: 740, size: 18, font: bold, color: rgb(0.06, 0.15, 0.29) });
-  page.drawText("Contribution report", { x: 54, y: 718, size: 13, font });
-  let y = 688;
-  for (const row of reportRows(report)) {
-    if (y < 54) break;
-    const line = row.filter(Boolean).join("  ");
-    if (!line) {
-      y -= 10;
-      continue;
-    }
-    page.drawText(line.slice(0, 110), { x: 54, y, size: 10, font });
-    y -= 16;
+function moneyRows(entries: Record<string, number>, labelFor: (key: string) => string) {
+  return Object.entries(entries)
+    .filter(([, amount]) => amount !== 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([key, amount]) => [labelFor(key), formatCents(amount)]);
+}
+
+export function contributionPdfDocument(report: ContributionReport, options: { title?: string; kind?: "contributions" | "reconciliation" | "building"; generatedOn: string }): FinancePdfDocument {
+  const empty = report.grossCents === 0
+    && report.feeCents === 0
+    && report.refundCents === 0
+    && report.pendingCents === 0
+    && Object.keys(report.byFund).length === 0
+    && Object.keys(report.byMethod).length === 0;
+  const kind = options.kind ?? "contributions";
+  const title = options.title
+    ?? (kind === "reconciliation" ? "Reconciliation report" : kind === "building" ? "Building Fund report" : "Contribution report");
+  const fundRows = moneyRows(report.byFund, (key) => fundLabel(key));
+  const methodRows = moneyRows(report.byMethod, (key) => METHOD_LABELS[key] ?? key);
+  const buildingCents = report.byFund.building ?? 0;
+  const blocks: FinancePdfDocument["blocks"] = [];
+  if (empty) {
+    blocks.push({ type: "empty", text: "No contributions were recorded for this period." });
   }
-  return doc.save();
+  if (kind === "building") {
+    blocks.push({
+      type: "pairs",
+      pairs: {
+        title: "Building Fund",
+        rows: [["Building Fund contributions", formatCents(buildingCents)]],
+      },
+    });
+    if (!buildingCents) blocks.push({ type: "empty", text: "No Building Fund contributions were recorded for this period." });
+  }
+  blocks.push({
+    type: "pairs",
+    pairs: {
+      title: kind === "reconciliation" ? "Reconciliation" : "Contribution detail",
+      rows: [
+        ["Named contributions", formatCents(report.namedCents)],
+        ["Anonymous and unallocated", formatCents(report.anonymousCents)],
+        ["Pending, excluded from confirmed totals", formatCents(report.pendingCents)],
+        ["Online gross", formatCents(report.onlineGrossCents)],
+        ["Restricted funds", formatCents(report.restrictedCents)],
+        ["Reconciliation status", RECONCILIATION_LABELS[report.reconciliation]],
+      ],
+    },
+  });
+  if (!empty) {
+    blocks.push({ type: "table", table: { title: "Contributions by fund", columns: ["Fund", "Amount"], rows: fundRows, align: ["left", "right"] } });
+    blocks.push({ type: "table", table: { title: "Contributions by payment method", columns: ["Method", "Amount"], rows: methodRows, align: ["left", "right"] } });
+  }
+  blocks.push({ type: "paragraph", text: report.statementNote });
+  return {
+    title,
+    period: `${report.start} to ${report.end}`,
+    generatedOn: options.generatedOn,
+    summary: [
+      { label: "Gross", value: formatCents(report.grossCents) },
+      { label: "Fees", value: formatCents(report.feeCents) },
+      { label: "Refunds", value: formatCents(report.refundCents) },
+      { label: "Net", value: formatCents(report.netCents), emphasis: true },
+    ],
+    blocks,
+    disclaimer: FINANCE_PDF_DISCLAIMER,
+  };
+}
+
+export async function buildReportPdf(report: ContributionReport, options?: { title?: string; kind?: "contributions" | "reconciliation" | "building"; generatedOn?: string }): Promise<Uint8Array> {
+  return renderFinancePdf(contributionPdfDocument(report, {
+    title: options?.title,
+    kind: options?.kind,
+    generatedOn: options?.generatedOn ?? new Date().toISOString().slice(0, 10),
+  }));
+}
+
+export async function buildStatementPdf(input: {
+  donorName: string;
+  start: string;
+  end: string;
+  totalCents: number;
+  lines: Array<StatementLine & { fundLabel?: string }>;
+  language: string;
+  generatedOn: string;
+  status?: string;
+}): Promise<Uint8Array> {
+  const rows = input.lines.map((line) => [
+    line.givenOn,
+    line.fundLabel || fundLabel(line.fundKey),
+    METHOD_LABELS[line.method] ?? line.method,
+    formatCents(line.amountCents),
+  ]);
+  return renderFinancePdf({
+    title: input.status === "issued" ? "Donor giving statement" : "Draft donor giving statement",
+    period: `${input.start} to ${input.end}`,
+    generatedOn: input.generatedOn,
+    summary: [{ label: "Statement total", value: formatCents(input.totalCents), emphasis: true }],
+    blocks: [
+      { type: "paragraph", text: `Donor  ${input.donorName}` },
+      ...(rows.length
+        ? [{ type: "table" as const, table: { title: "Contributions", columns: ["Date", "Fund", "Method", "Amount"], rows, align: ["left" as const, "left" as const, "left" as const, "right" as const] } }]
+        : [{ type: "empty" as const, text: "No contributions were recorded for this donor in this period." }]),
+      { type: "paragraph", text: input.language },
+    ],
+    disclaimer: FINANCE_PDF_DISCLAIMER,
+  });
+}
+
+export async function buildCountPdf(input: {
+  serviceDate: string;
+  serviceLabel: string;
+  status: string;
+  countedByName: string;
+  lines: Array<{ fundKey: string; method: string; amountCents: number }>;
+  generatedOn: string;
+  notes?: string | null;
+}): Promise<Uint8Array> {
+  const total = sumCents(input.lines.map((line) => line.amountCents));
+  const rows = input.lines.map((line) => [
+    fundLabel(line.fundKey),
+    METHOD_LABELS[line.method] ?? line.method,
+    formatCents(line.amountCents),
+  ]);
+  return renderFinancePdf({
+    title: "Sunday offering count",
+    period: input.serviceDate,
+    generatedOn: input.generatedOn,
+    summary: [{ label: "Count total", value: formatCents(total), emphasis: true }],
+    blocks: [
+      {
+        type: "pairs",
+        pairs: {
+          title: "Service",
+          rows: [
+            ["Service", input.serviceLabel],
+            ["Status", input.status],
+            ["Counted by", input.countedByName || "Counter"],
+          ],
+        },
+      },
+      ...(rows.length
+        ? [{ type: "table" as const, table: { title: "Count lines", columns: ["Fund", "Method", "Amount"], rows, align: ["left" as const, "left" as const, "right" as const] } }]
+        : [{ type: "empty" as const, text: "No offering lines are recorded on this count." }]),
+      ...(input.notes ? [{ type: "paragraph" as const, text: input.notes }] : []),
+    ],
+    disclaimer: "This count lists the lines saved on the service sheet. It uses those saved amounts and does not recalculate gifts.",
+  });
 }

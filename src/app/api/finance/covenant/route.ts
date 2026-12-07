@@ -34,8 +34,16 @@ export async function GET(request: Request) {
       if (url.searchParams.get("format") === "csv") {
         return new NextResponse(covenant.covenantCsv(report), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="covenant-${period}.csv"` } });
       }
-      const pdf = covenant.covenantPdf(report);
-      return new NextResponse(Buffer.from(pdf), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="covenant-${period}.pdf"` } });
+      const pdf = await covenant.covenantPdf(report, new Date().toISOString().slice(0, 10));
+      return new NextResponse(Buffer.from(pdf), {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `inline; filename="covenant-${period}.pdf"`,
+          "Cache-Control": "private, no-store",
+          "Pragma": "no-cache",
+          "X-Robots-Tag": "noindex",
+        },
+      });
     }
     if (view === "overview") return NextResponse.json({ overview: await covenant.covenantOverview(auth.actor, period), settings: await covenant.covenantSettings() });
     if (view === "partners" || view === "followup") return NextResponse.json({ partners: await covenant.listCovenantPartners(auth.actor, period) });

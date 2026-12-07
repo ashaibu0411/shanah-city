@@ -42,7 +42,8 @@ import {
   type ReminderKind,
 } from "@/lib/covenant-partners/logic";
 import { pushBody, PUSH_TITLES, templateFor } from "@/lib/covenant-partners/templates";
-import { textPdf } from "@/lib/covenant-partners/pdf";
+import { renderFinancePdf } from "@/lib/finance-team/pdf-layout";
+import { formatCents } from "@/lib/finance-team/money";
 
 export class CovenantInputError extends Error {}
 
@@ -913,19 +914,48 @@ export function covenantCsv(report: Awaited<ReturnType<typeof covenantReport>>) 
   return lines.join("\n");
 }
 
-export function covenantPdf(report: Awaited<ReturnType<typeof covenantReport>>) {
+export async function covenantPdf(report: Awaited<ReturnType<typeof covenantReport>>, generatedOn: string) {
   const overview = report.overview;
-  return textPdf([
-    `Covenant Partners ${overview.label}`,
-    "Classification of tithe. Not additional church income.",
-    `Active ${overview.active}  Paused ${overview.paused}  Ended ${overview.ended}`,
-    `Expected $${(overview.expectedCents / 100).toFixed(2)}`,
-    `Received $${(overview.actualCents / 100).toFixed(2)}`,
-    `Remaining $${(overview.remainingCents / 100).toFixed(2)}`,
-    `Fulfillment ${overview.fulfillmentPercent}%`,
-    `Projected annual $${(overview.projectedAnnualCents / 100).toFixed(2)}`,
-    `Actual annual $${(overview.actualAnnualCents / 100).toFixed(2)}`,
+  const rows = report.partners.map((partner) => [
+    partner.name,
+    partner.status,
+    formatCents(partner.commitmentCents),
+    formatCents(partner.receivedCents),
+    formatCents(partner.remainingCents),
+    partner.fulfillment,
   ]);
+  return renderFinancePdf({
+    title: "Covenant Partners report",
+    period: overview.label,
+    generatedOn,
+    summary: [
+      { label: "Expected", value: formatCents(overview.expectedCents) },
+      { label: "Received", value: formatCents(overview.actualCents) },
+      { label: "Remaining", value: formatCents(overview.remainingCents) },
+      { label: "Fulfillment", value: `${overview.fulfillmentPercent}%`, emphasis: true },
+    ],
+    blocks: [
+      { type: "paragraph", text: "Classification of tithe. Not additional church income." },
+      {
+        type: "pairs",
+        pairs: {
+          title: "This period",
+          rows: [
+            ["Active", String(overview.active)],
+            ["Paused", String(overview.paused)],
+            ["Ended", String(overview.ended)],
+            ["Projected annual", formatCents(overview.projectedAnnualCents)],
+            ["Actual annual", formatCents(overview.actualAnnualCents)],
+          ],
+        },
+      },
+      ...(rows.length
+        ? [{ type: "table" as const, table: { title: "Partners", columns: ["Name", "Status", "Commitment", "Received", "Remaining", "Fulfillment"], rows, align: ["left" as const, "left" as const, "right" as const, "right" as const, "right" as const, "right" as const] } }]
+        : [{ type: "empty" as const, text: "No Covenant Partners are recorded for this period." }]),
+      ...(overview.incomeNote ? [{ type: "paragraph" as const, text: overview.incomeNote }] : []),
+    ],
+    disclaimer: "Covenant Partner amounts classify tithe. They are not a second gift and they are not additional church income. Automated reminders and texts stay off until those settings are turned on.",
+  });
 }
 
 export async function memberCovenant(userId: string) {

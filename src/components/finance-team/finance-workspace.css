@@ -579,6 +579,96 @@ html.dark .fin-progress { background: #2a3148; }
   .fin-scores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
+.fin-pdf-links { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.fin-pdf-links .fin-secondary,
+.fin-pdf-links .fin-primary { margin-top: 0; }
+
+.fin-pdf {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: var(--fin-bg);
+  color: var(--fin-ink);
+}
+.fin-pdf-bar,
+.fin-pdf-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  background: var(--fin-card);
+  border-bottom: 1px solid var(--fin-line);
+}
+.fin-pdf-bar {
+  min-height: 52px;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+}
+.fin-pdf-bar h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fin-pdf-back,
+.fin-pdf-close,
+.fin-pdf-tools button {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--fin-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.fin-pdf-tools {
+  flex-wrap: wrap;
+  padding: 0 max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+}
+.fin-pdf-tools button {
+  flex: none;
+  padding: 0 8px;
+}
+.fin-pdf-tools button:disabled { opacity: 0.45; }
+.fin-pdf-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  touch-action: pan-x pan-y pinch-zoom;
+  background: #d7dce8;
+}
+html.dark .fin-pdf-stage { background: #070b16; }
+.fin-pdf-stage iframe {
+  display: block;
+  min-height: 100%;
+  border: 0;
+  background: white;
+}
+.fin-pdf-fallback,
+.fin-pdf-help {
+  margin: 0;
+  padding: 16px max(14px, env(safe-area-inset-right)) 16px max(14px, env(safe-area-inset-left));
+}
+.fin-pdf-help {
+  flex: none;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  color: var(--fin-muted);
+  font-size: 13px;
+  background: var(--fin-card);
+}
+.fin-pdf-back:focus-visible,
+.fin-pdf-close:focus-visible,
+.fin-pdf-tools button:focus-visible {
+  outline: 2px solid #c9a66b;
+  outline-offset: 2px;
+}
+
 @media (min-width: 1024px) {
   .finance-shell { padding-bottom: 2rem; }
   .fin-dock {
