@@ -1,35 +1,17 @@
-import { redirect } from "next/navigation";
-import { AdminFinancePanel } from "@/components/admin/AdminFinancePanel";
-import { FinanceGivingEntryPanel } from "@/components/admin/FinanceGivingEntryPanel";
-import { GivingHubAdminPanel } from "@/components/admin/GivingHubAdminPanel";
-import { PageHeader } from "@/components/ui";
-import { canAccessFinance } from "@/lib/finance-access-server";
-import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
+import { getFinanceActor } from "@/lib/finance-team/access-server";
+import { financeHref } from "@/lib/finance-team/navigation";
+import { canOpenFinanceWorkspace, defaultFinanceSection } from "@/lib/finance-team/roles";
+
+export const dynamic = "force-dynamic";
 
 export default async function AdminFinancePage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE)?.value;
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const user = await getUserFromSession(token);
-
-  if (!user) {
-    redirect("/sign-in?next=/admin/finance");
-  }
-
-  if (!(await canAccessFinance(user))) {
-    redirect("/admin/approvals");
-  }
-
-  return (
-    <>
-      <PageHeader
-        eyebrow="Finance Team"
-        title="Weekly count"
-        description="Enter Sunday offering totals and record Zelle, Cash App, Venmo, cash, and check gifts matched to each member."
-      />
-      <GivingHubAdminPanel />
-      <FinanceGivingEntryPanel />
-      <AdminFinancePanel />
-    </>
-  );
+  if (!user) redirect("/sign-in?next=/finance");
+  const actor = await getFinanceActor(user);
+  if (!actor || !canOpenFinanceWorkspace(actor)) redirect("/");
+  redirect(financeHref(defaultFinanceSection(actor)));
 }

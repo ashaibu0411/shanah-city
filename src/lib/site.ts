@@ -219,7 +219,7 @@ export const adminNavItem = {
 } as const;
 
 export const financeTeamNavItem = {
-  label: "Finance",
+  label: "Finance Workspace",
   href: "/finance",
   icon: "◈",
 } as const;

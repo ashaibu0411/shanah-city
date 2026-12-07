@@ -52,6 +52,7 @@ export function actorAllows(actor: FinanceActor, action: FinanceAction) {
     roles: actor.roles,
     isAdmin: actor.isAdmin,
     canManageAccess: actor.canManageAccess,
+    isSeniorPastor: actor.isSeniorPastor,
     action,
   });
 }

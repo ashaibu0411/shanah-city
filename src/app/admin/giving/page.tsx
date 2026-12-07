@@ -1,32 +1,18 @@
-import { redirect } from "next/navigation";
-import { AdminGivingPanel } from "@/components/admin/AdminGivingPanel";
-import { PageHeader } from "@/components/ui";
-import { canManageGivingRecords } from "@/lib/giving-access-server";
-import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
+import { getFinanceActor } from "@/lib/finance-team/access-server";
+import { financeHref } from "@/lib/finance-team/navigation";
+import { canOpenFinanceWorkspace, defaultFinanceSection, financeSectionAllowed } from "@/lib/finance-team/roles";
+
+export const dynamic = "force-dynamic";
 
 export default async function AdminGivingPage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE)?.value;
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const user = await getUserFromSession(token);
-
-  if (!user) {
-    redirect("/sign-in?next=/admin/giving");
-  }
-
-  const canManage = await canManageGivingRecords(user);
-  if (!canManage) {
-    redirect("/admin/finance");
-  }
-
-  return (
-    <>
-      <PageHeader
-        eyebrow="Finance & Admin"
-        title="Giving records"
-        description="Record gifts manually, filter by date or fund, and send personalized thank-yous."
-      />
-      <AdminGivingPanel />
-    </>
-  );
+  if (!user) redirect("/sign-in?next=/finance/record");
+  const actor = await getFinanceActor(user);
+  if (!actor || !canOpenFinanceWorkspace(actor)) redirect("/");
+  if (!financeSectionAllowed(actor, "record")) redirect(financeHref(defaultFinanceSection(actor)));
+  redirect("/finance/record");
 }

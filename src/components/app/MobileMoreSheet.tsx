@@ -78,8 +78,19 @@ export function MobileMoreSheet() {
             <TextSizeControl variant="mobile" />
           </div>
 
+          {moreLinks.some((item) => item.href === "/finance") ? (
+            <Link
+              href="/finance"
+              onClick={() => setMoreMenuOpen(false)}
+              className="mb-4 flex min-h-14 items-center justify-between rounded-2xl bg-night-950 px-4 py-4 text-base font-semibold text-sand-50"
+            >
+              <span>Finance Workspace</span>
+              <span aria-hidden>›</span>
+            </Link>
+          ) : null}
+
           <div className="grid grid-cols-4 gap-3">
-            {moreLinks.map((item) => {
+            {moreLinks.filter((item) => item.href !== "/finance").map((item) => {
               const active = pathname === item.href;
               return (
                 <Link

@@ -12,6 +12,7 @@ import { CovenantPartners } from "@/components/finance-team/CovenantPartners";
 import { FinanceEmailSuggest, FinanceGuestFields, FinanceMemberSearch } from "@/components/finance-team/FinanceMemberSearch";
 import { FinanceTeamAccess, type FinanceAccessMember } from "@/components/finance-team/FinanceTeamAccess";
 import { FinanceNavHeader } from "@/components/finance-team/FinanceNavHeader";
+import { FinancePaymentMethods } from "@/components/finance-team/FinancePaymentMethods";
 import type { FinanceMemberMatch } from "@/lib/finance-team/member-search";
 import { financeHref, financeParent, safeFinanceFrom } from "@/lib/finance-team/navigation";
 import { financeLoadIsCurrent, serviceCountStatusLabel, serviceCountView } from "@/lib/finance-team/service-counts";
@@ -35,9 +36,9 @@ const MORE = [
   ["covenant", "Covenant Partners"],
 ] as const;
 
-const METHODS = ["cash", "cashapp", "zelle", "check", "other"] as const;
-const COUNT_METHODS = ["cash", "cashapp", "zelle", "check"] as const;
-const METHOD_LABELS: Record<string, string> = { cash: "Cash", cashapp: "Cash App", zelle: "Zelle", check: "Check", other: "Other", stripe: "Card", anedot: "Anedot" };
+const METHODS = ["cash", "cashapp", "zelle", "venmo", "check", "other"] as const;
+const COUNT_METHODS = ["cash", "cashapp", "zelle", "venmo", "check"] as const;
+const METHOD_LABELS: Record<string, string> = { cash: "Cash", cashapp: "Cash App", zelle: "Zelle", venmo: "Venmo", check: "Check", other: "Other", stripe: "Card", anedot: "Anedot" };
 const SERVICE_LABELS: Record<string, string> = { sunday_celebration: "Sunday Celebration", friday_glory: "Friday Glory Encounter", other: "Other service" };
 const COLORS = ["blue", "teal", "amber", "violet", "rose"] as const;
 
@@ -673,7 +674,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
       {section === "categories" ? <CategoryList sample={sample} data={data} onSave={post} /> : null}
       {section === "covenant" ? <CovenantPartners sample={sample} initialTab={initialTab} initialStep={initialStep} onNav={rememberNav} /> : null}
 
-      {section === "settings" ? <Settings sample={sample} canManageAccess={sample || data.canManageAccess === true} /> : null}
+      {section === "settings" ? <Settings sample={sample} canManageAccess={sample || data.canManageAccess === true} canManageFunds={sample || data.canManageFunds === true} /> : null}
       {section === "access" ? (
         <FinanceTeamAccess
           sample={sample}
@@ -1177,11 +1178,12 @@ function CategoryList({ sample, data, onSave }: { sample: boolean; data: Record<
   );
 }
 
-function Settings({ sample, canManageAccess }: { sample: boolean; canManageAccess: boolean }) {
+function Settings({ sample, canManageAccess, canManageFunds }: { sample: boolean; canManageAccess: boolean; canManageFunds: boolean }) {
   return (
     <div className="fin-page">
       <Link className="fin-secondary" href={hrefFor("categories", sample)}>Offering categories</Link>
       {canManageAccess ? <Link className="fin-secondary" href={hrefFor("access", sample)}>Finance Team Access</Link> : <p className="fin-meta">The Senior Pastor manages finance team access.</p>}
+      {canManageFunds ? <FinancePaymentMethods /> : null}
     </div>
   );
 }

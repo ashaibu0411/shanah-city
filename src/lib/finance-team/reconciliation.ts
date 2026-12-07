@@ -70,7 +70,7 @@ export function cashDenominationCheck(input: {
   return { cashCents, denominationCents, varianceCents, used, ok };
 }
 
-const COUNT_METHODS = new Set(["cash", "cashapp", "zelle", "check", "other"]);
+const COUNT_METHODS = new Set(["cash", "cashapp", "zelle", "venmo", "check", "other"]);
 
 export function validateCountLines(lines: CountLine[], knownFunds: Set<string>): string | null {
   for (const line of lines) {

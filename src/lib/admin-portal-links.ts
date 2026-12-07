@@ -2,6 +2,7 @@ export type AdminPortalPermissions = {
   canManageAdmin: boolean;
   canReviewMinistryReports: boolean;
   canAccessFinance: boolean;
+  canAccessFinanceTeam?: boolean;
   canAccessMarriageCounselorAssignments?: boolean;
   canManageAttendance?: boolean;
 };
@@ -80,17 +81,10 @@ export const ADMIN_PORTAL_LINKS = [
     adminOnly: true,
   },
   {
-    href: "/admin/giving",
-    label: "Giving",
-    description: "Gifts and thank-yous",
-    adminOnly: true,
-    financeAllowed: true,
-  },
-  {
-    href: "/admin/finance",
-    label: "Finance",
-    description: "Weekly counts and reports",
-    financeOnly: true,
+    href: "/finance",
+    label: "Finance Workspace",
+    description: "Offerings, gifts, reports, Covenant Partners, and finance team access",
+    financeWorkspace: true,
   },
   {
     href: "/admin/prayer-schedule",
@@ -142,8 +136,8 @@ export function filterAdminPortalLinks(permissions: AdminPortalPermissions) {
     if ("marriageCounselorAssignmentsAllowed" in link && link.marriageCounselorAssignmentsAllowed) {
       return Boolean(permissions.canAccessMarriageCounselorAssignments);
     }
-    if ("financeOnly" in link && link.financeOnly) {
-      return permissions.canAccessFinance;
+    if ("financeWorkspace" in link && link.financeWorkspace) {
+      return Boolean(permissions.canAccessFinanceTeam);
     }
     if ("pastoralAllowed" in link && link.pastoralAllowed) {
       return permissions.canReviewMinistryReports;
