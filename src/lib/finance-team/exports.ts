@@ -34,6 +34,7 @@ export function reportRows(report: ContributionReport): string[][] {
     ["Period", `${report.start} to ${report.end}`],
     ["Gross contributions", formatCents(report.grossCents)],
     ["Processor fees", formatCents(report.feeCents)],
+    ...(report.coveredFeeCents > 0 ? [["Donor-covered fees", formatCents(report.coveredFeeCents)]] : []),
     ["Refunds", formatCents(report.refundCents)],
     ["Net of fees and refunds", formatCents(report.netCents)],
     ["Named", formatCents(report.namedCents)],

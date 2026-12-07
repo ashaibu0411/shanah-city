@@ -42,6 +42,7 @@ export async function GET(request: Request) {
     if (view === "dashboard") return json(await finance.financeDashboard(auth.actor));
     if (view === "pending") return json(await finance.listPending(auth.actor));
     if (view === "donors") return json({ donors: await finance.listDonors(auth.actor) });
+    if (view === "activity") return json(await finance.listActivity(auth.actor));
     if (view === "thanks") return json({ acknowledgments: await finance.listAcknowledgments(auth.actor) });
     if (view === "sheets") return json(await finance.listSheets(auth.actor));
     if (view === "funds") return json(await finance.listFunds(auth.actor));

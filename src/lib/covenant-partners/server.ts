@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { FinanceAuthError, type FinanceActor } from "@/lib/finance-team/access-server";
 import { allowsFinanceAction, type FinanceAction } from "@/lib/finance-team/roles";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
+import { splitProcessorGift } from "@/lib/finance-team/processor-gift";
 import { recordPushInboxItem } from "@/lib/push-inbox-server";
 import { sendPushToUsers } from "@/lib/push-server";
 import { canSendSms, normalizeUsPhone } from "@/lib/sms-server";
@@ -428,20 +429,29 @@ async function loadGift(input: { givingRecordId?: string | null; contributionId?
   if (input.givingRecordId) {
     const record = await prisma.givingRecord.findUnique({ where: { id: input.givingRecordId } });
     if (!record) throw new CovenantInputError("Gift not found.");
-    const amount = Number(record.amount);
-    const effectiveAmount = record.effectiveAmount == null ? null : Number(record.effectiveAmount);
+    const ledger = record.source === "anedot"
+      ? await prisma.givingAnedotDonationLedger.findUnique({ where: { givingRecordId: record.id } })
+      : null;
+    const split = splitProcessorGift({
+      amount: Number(record.amount),
+      effectiveAmount: record.effectiveAmount == null ? null : Number(record.effectiveAmount),
+      grossAmount: ledger?.grossAmount,
+      netAmount: ledger?.netAmount,
+      feeAmount: ledger?.feeAmount,
+      reversalStatus: record.anedotReversalStatus,
+    });
     return {
       givingRecordId: record.id,
       contributionId: null as string | null,
       userId: record.userId,
-      amount,
-      amountCents: record.amountCents == null ? null : Number(record.amountCents),
-      effectiveAmount,
+      amount: split.contributionCents / 100,
+      amountCents: split.contributionCents,
+      effectiveAmount: split.status === "reversed" ? 0 : split.contributionCents / 100,
       fund: record.fund,
       source: record.source,
       givenOn: record.givenOn,
       notes: record.notes,
-      verified: (effectiveAmount ?? amount) > 0,
+      verified: split.status !== "reversed" && split.contributionCents > 0,
     };
   }
   if (!input.contributionId) throw new CovenantInputError("Choose a gift to allocate.");

@@ -18,7 +18,7 @@ function formatMoney(amount: number) {
   return amount.toLocaleString(undefined, { style: "currency", currency: "USD" });
 }
 
-type HistoryRecord = GivingRecord & { fundLabel: string };
+type HistoryRecord = GivingRecord & { fundLabel: string; giftStatus?: string };
 
 type OffPlatformIntent = {
   id: string;
@@ -132,7 +132,7 @@ export function MemberGivingHistory() {
     () =>
       records
         .filter((record) => record.givenOn >= weekSince && record.givenOn <= weekUntil)
-        .reduce((sum, record) => sum + record.amount, 0),
+        .reduce((sum, record) => sum + (record.contributionAmount ?? record.effectiveAmount ?? record.amount), 0),
     [records, weekSince, weekUntil],
   );
 
@@ -225,7 +225,15 @@ export function MemberGivingHistory() {
                 <tr key={record.id} className="border-t border-night-900/5">
                   <td className="py-3 pr-4">{record.givenOn}</td>
                   <td className="py-3 pr-4">{record.fundLabel}</td>
-                  <td className="py-3 pr-4 font-semibold">{formatMoney(record.amount)}</td>
+                  <td className="py-3 pr-4 font-semibold">
+                    {formatMoney(record.contributionAmount ?? record.effectiveAmount ?? record.amount)}
+                    {record.coveredFeeAmount && record.coveredFeeAmount > 0 ? (
+                      <span className="mt-1 block text-xs font-normal text-night-500">
+                        Donor-covered fee {formatMoney(record.coveredFeeAmount)}
+                        {record.chargedAmount ? ` · charged ${formatMoney(record.chargedAmount)}` : ""}
+                      </span>
+                    ) : null}
+                  </td>
                   <td className="py-3 pr-4 capitalize text-night-600">
                     {record.source === "stripe" ? "Online" : record.method.replace("-", " ")}
                   </td>

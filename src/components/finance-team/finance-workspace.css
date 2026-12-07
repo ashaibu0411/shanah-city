@@ -723,6 +723,14 @@ html.dark .fin-pdf-stage { background: #070b16; }
   outline-offset: 2px;
 }
 
+.fin-filters {
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 720px) {
+  .fin-filters { grid-template-columns: 1fr 1fr; }
+}
+
 @media (min-width: 1024px) {
   .finance-shell { padding-bottom: 2rem; }
   .fin-dock {
