@@ -19,17 +19,45 @@ import {
 } from "../src/lib/anedot-payload";
 import {
   computeAnedotWebhookSignature,
+  isAnedotWebhookTestRequest,
   verifyAnedotWebhookSignature,
 } from "../src/lib/anedot-webhook-signature";
-import { anedotSampleDonationCompletedEnvelope } from "../src/lib/anedot-webhook-server";
+import { anedotSampleDonationCompletedEnvelope, processAnedotWebhook } from "../src/lib/anedot-webhook-server";
 
 const secret = "test-webhook-secret";
 const body = JSON.stringify(anedotSampleDonationCompletedEnvelope());
 const sig = computeAnedotWebhookSignature(body, secret);
 
 assert.equal(verifyAnedotWebhookSignature(body, sig, secret), true);
+assert.equal(verifyAnedotWebhookSignature(body, `sha256=${sig}`, secret), true);
 assert.equal(verifyAnedotWebhookSignature(body, "deadbeef", secret), false);
 assert.equal(verifyAnedotWebhookSignature(body, null, secret), false);
+assert.equal(isAnedotWebhookTestRequest("test-request-id"), true);
+assert.equal(isAnedotWebhookTestRequest("live-id"), false);
+
+async function checkAnedotTestRequest() {
+const testBody = JSON.stringify({
+  event: "donation_completed",
+  payload: { account_uid: "sample-account", email: "donor@example.com", donation: { id: "sample-donation" } },
+});
+const testSignature = computeAnedotWebhookSignature(testBody, secret);
+const acknowledged = await processAnedotWebhook({
+  rawBody: testBody,
+  signature: testSignature,
+  requestId: "test-request-id",
+  secret,
+});
+assert.equal(acknowledged.status, 200);
+assert.equal(acknowledged.outcome, "test_acknowledged");
+const rejectedTest = await processAnedotWebhook({
+  rawBody: testBody,
+  signature: "not-a-signature",
+  requestId: "test-request-id",
+  secret,
+});
+assert.equal(rejectedTest.status, 401);
+assert.equal(rejectedTest.outcome, "invalid_signature");
+}
 
 const envelope = parseAnedotWebhookJson(body);
 assert.ok(envelope);
@@ -134,4 +162,11 @@ const achSettled = JSON.stringify({
 });
 assert.equal(verifyAnedotWebhookSignature(achSettled, createHmac("sha256", secret).update(achSettled).digest("hex"), secret), true);
 
-console.log("anedot-giving.test.ts OK");
+checkAnedotTestRequest()
+  .then(() => {
+    console.log("anedot-giving.test.ts OK");
+  })
+  .catch((error: unknown) => {
+    console.error(error);
+    process.exit(1);
+  });
