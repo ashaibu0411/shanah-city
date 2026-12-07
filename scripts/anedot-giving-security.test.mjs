@@ -11,6 +11,12 @@ const webhookRoute = readFileSync(
 assert.match(webhookRoute, /anedotWebhookAccepting/);
 assert.doesNotMatch(webhookRoute, /console\.log\(.*secret/i);
 assert.match(webhookRoute, /request\.text\(\)/);
+assert.match(webhookRoute, /\[anedot-webhook\]/);
+
+const webhookServer = readFileSync(join(root, "src/lib/anedot-webhook-server.ts"), "utf8");
+const testAck = webhookServer.indexOf('outcome: "test_acknowledged"');
+const reserve = webhookServer.indexOf("await txReserveAnedotWebhookDelivery");
+assert.ok(testAck > 0 && reserve > testAck);
 
 const intentRoute = readFileSync(join(root, "src/app/api/giving/anedot/intent/route.ts"), "utf8");
 assert.match(intentRoute, /anedotPublicCheckoutAvailable/);

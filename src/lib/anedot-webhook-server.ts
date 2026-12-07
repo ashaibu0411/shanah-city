@@ -54,7 +54,7 @@ import {
   txReserveAnedotWebhookDelivery,
   txUpsertAnedotLedger,
 } from "@/lib/anedot-tx-server";
-import { verifyAnedotWebhookSignature } from "@/lib/anedot-webhook-signature";
+import { isAnedotWebhookTestRequest, verifyAnedotWebhookSignature } from "@/lib/anedot-webhook-signature";
 
 export type AnedotWebhookProcessResult = {
   status: number;
@@ -79,12 +79,16 @@ export async function processAnedotWebhook(input: {
   requestId: string | null;
   secret: string;
 }): Promise<AnedotWebhookProcessResult> {
-  if (!useDatabase()) {
-    return { status: 503, outcome: "database_unavailable" };
-  }
-
   if (!verifyAnedotWebhookSignature(input.rawBody, input.signature, input.secret)) {
     return { status: 401, outcome: "invalid_signature" };
+  }
+
+  if (isAnedotWebhookTestRequest(input.requestId)) {
+    return { status: 200, outcome: "test_acknowledged" };
+  }
+
+  if (!useDatabase()) {
+    return { status: 503, outcome: "database_unavailable" };
   }
 
   const envelope = parseAnedotWebhookJson(input.rawBody);
