@@ -309,6 +309,17 @@ html.dark .fin-primary { background: #f4f6fb; color: #12182c; }
 
 .fin-actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .fin-check { display: flex; align-items: center; gap: 10px; min-height: 48px; font-size: 14px; font-weight: 500; }
+.fin-access-check { font-size: 16px; }
+.fin-access-row {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 16px 0;
+  border-top: 1px solid var(--fin-line);
+}
+.fin-access-row strong { font-size: 16px; }
+.fin-access-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.fin-access-actions .fin-secondary { margin-top: 0; min-height: 48px; }
 .fin-check input { width: 18px; height: 18px; margin: 0; }
 
 .fin-status {

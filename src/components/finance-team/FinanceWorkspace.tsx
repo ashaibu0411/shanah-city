@@ -10,6 +10,7 @@ import { denverIsoDate } from "@/lib/finance-team/periods";
 import { FINANCE_THANK_YOU } from "@/lib/finance-team/acknowledgments";
 import { CovenantPartners } from "@/components/finance-team/CovenantPartners";
 import { FinanceEmailSuggest, FinanceGuestFields, FinanceMemberSearch } from "@/components/finance-team/FinanceMemberSearch";
+import { FinanceTeamAccess, type FinanceAccessMember } from "@/components/finance-team/FinanceTeamAccess";
 import { FinanceNavHeader } from "@/components/finance-team/FinanceNavHeader";
 import type { FinanceMemberMatch } from "@/lib/finance-team/member-search";
 import { financeHref, financeParent, safeFinanceFrom } from "@/lib/finance-team/navigation";
@@ -111,16 +112,22 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
       ? (section === "" || section === "reconcile" ? "dashboard" : "report")
       : section === "count" || section === "record" ? "sheets"
       : section === "settings" || section === "categories" ? "funds"
+      : section === "access" ? "team"
       : section;
     const requests = [fetch(`/api/finance/team?view=${path}`, { cache: "no-store", signal: controller.signal })];
     if (section === "record") requests.push(fetch("/api/finance/team?view=pending", { cache: "no-store", signal: controller.signal }));
     if (section === "record" || section === "count" || section === "reports" || section === "reconcile") {
       requests.push(fetch("/api/finance/team?view=funds", { cache: "no-store", signal: controller.signal }));
     }
+    if (section === "access") requests.push(fetch("/api/finance/team?view=access-history", { cache: "no-store", signal: controller.signal }));
     void Promise.all(requests)
       .then(async (responses) => {
         const bodies = await Promise.all(responses.map((response) => response.json()));
         if (!financeLoadIsCurrent(requestId, loadRequest.current)) return;
+        if (responses.some((response) => response.status === 401 || response.status === 403)) {
+          window.location.assign("/");
+          return;
+        }
         if (responses.some((response) => !response.ok)) throw new Error(bodies.find((body) => body.error)?.error || "Unable to load finance.");
         setData(Object.assign({}, ...bodies));
         setReady(true);
@@ -298,6 +305,10 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
     }
     const response = await fetch("/api/finance/team", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const payload = await response.json();
+    if (response.status === 401 || response.status === 403) {
+      window.location.assign("/");
+      return null;
+    }
     if (!response.ok) {
       setNoticeTone("error");
       setMessage(payload.error || "Request failed.");
@@ -436,6 +447,8 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
           grossCents={sample ? Number((data.report as ReportShape | undefined)?.grossCents ?? 0) : ready ? Number(data.weekGrossCents ?? 0) : 0}
           weekLabel={sample ? "Nov 30 – Dec 6" : ready ? String(data.weekLabel ?? "") : "Loading this week"}
           ready={sample || ready}
+          scope={sample ? "full" : String(data.scope ?? "")}
+          canManageAccess={sample || data.canManageAccess === true}
         />
       ) : (
         <>
@@ -650,7 +663,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
           <button className="fin-secondary" type="button" onClick={() => setReloadTick((value) => value + 1)}>Try again</button>
         </div>
       ) : null}
-      {section === "sheets" ? <SheetList sample={sample} data={data} loading={sectionLoading} error={sectionError} onRetry={() => setReloadTick((value) => value + 1)} onApprove={(countId) => void post({ action: "approve-count", countId })} onReopen={(countId) => void post({ action: "reopen-count", countId, reason: "Correction after review" })} /> : null}
+      {section === "sheets" ? <SheetList sample={sample} data={data} loading={sectionLoading} error={sectionError} canApprove={sample || data.canApprove === true} onRetry={() => setReloadTick((value) => value + 1)} onApprove={(countId) => void post({ action: "approve-count", countId })} onReopen={(countId) => void post({ action: "reopen-count", countId, reason: "Correction after review" })} /> : null}
       {section === "pending" ? <PendingList data={data} sample={sample} loading={sectionLoading} onNav={rememberNav} onVerify={(contributionId) => void post({ action: "verify", contributionId })} /> : null}
       {section === "reconcile" ? <Reconcile data={data} sample={sample} loading={sectionLoading} /> : null}
       {section === "donors" ? <DonorList sample={sample} data={data} loading={sectionLoading} initialMemberId={donorFocus} onFocus={setDonorFocus} /> : null}
@@ -660,56 +673,95 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
       {section === "categories" ? <CategoryList sample={sample} data={data} onSave={post} /> : null}
       {section === "covenant" ? <CovenantPartners sample={sample} initialTab={initialTab} initialStep={initialStep} onNav={rememberNav} /> : null}
 
-      {section === "settings" ? <Settings sample={sample} onSave={(body) => void post(body)} /> : null}
+      {section === "settings" ? <Settings sample={sample} canManageAccess={sample || data.canManageAccess === true} /> : null}
+      {section === "access" ? (
+        <FinanceTeamAccess
+          sample={sample}
+          members={(data.members as FinanceAccessMember[] | undefined) ?? []}
+          events={(data.events as { id: string; actorName: string; summary: string; createdAt: string }[] | undefined) ?? []}
+          canAppointAccessAdmin={sample || data.canAppointAccessAdmin === true}
+          onSave={post}
+        />
+      ) : null}
     </div>
   );
 }
 
-function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, ready }: { sample: boolean; more: boolean; onMore: () => void; pending: number; recent: GiftRow[]; grossCents: number; weekLabel: string; ready: boolean }) {
+function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, ready, scope, canManageAccess }: { sample: boolean; more: boolean; onMore: () => void; pending: number; recent: GiftRow[]; grossCents: number; weekLabel: string; ready: boolean; scope: string; canManageAccess: boolean }) {
+  const countsOnly = scope === "counts";
+  const accessOnly = scope === "access";
+  const primary = countsOnly
+    ? [["count", "Sunday count"], ["sheets", "Service counts"]] as const
+    : accessOnly
+      ? [] as const
+      : PRIMARY;
+  const moreItems = [
+    ...(canManageAccess ? [["access", "Finance Team Access"] as const] : []),
+    ...(countsOnly || accessOnly ? [] as const : MORE),
+  ];
+  const showDonors = !countsOnly && !accessOnly && (sample || scope === "full");
   return (
     <div className="fin-home">
       <section className="fin-hero">
         <div className="fin-hero-top">
           <p className="fin-kicker">Shanah City</p>
-          <span className="fin-chip">This week</span>
+          <span className="fin-chip">{accessOnly ? "Access" : countsOnly ? "Counts" : "This week"}</span>
         </div>
-        <p className="fin-amount">{ready ? formatCents(grossCents) : "—"}</p>
-        <p className="fin-sub">{ready ? `${pending} waiting · ${weekLabel}` : weekLabel}</p>
+        {countsOnly || accessOnly ? (
+          <p className="fin-sub">{accessOnly ? "Choose who can open Finance." : "Service counts for this church."}</p>
+        ) : scope === "full" || sample ? (
+          <>
+            <p className="fin-amount">{ready ? formatCents(grossCents) : "—"}</p>
+            <p className="fin-sub">{ready ? `${pending} waiting · ${weekLabel}` : weekLabel}</p>
+          </>
+        ) : (
+          <p className="fin-sub">Loading finance</p>
+        )}
         <div className="fin-actions">
-          {PRIMARY.map(([key, label]) => (
+          {accessOnly ? (
+            <Link className="fin-action" href={hrefFor("access", sample)}>
+              <span className="fin-orb"><Icon name="more" /></span>
+              <span>Finance Team Access</span>
+            </Link>
+          ) : null}
+          {primary.map(([key, label]) => (
             <Link key={key} className="fin-action" href={hrefFor(key, sample)}>
               <span className="fin-orb"><Icon name={key} /></span>
               <span>{label}</span>
             </Link>
           ))}
-          <button type="button" className="fin-action" onClick={onMore} aria-expanded={more}>
-            <span className="fin-orb"><Icon name="more" /></span>
-            <span>More</span>
-          </button>
+          {moreItems.length ? (
+            <button type="button" className="fin-action" onClick={onMore} aria-expanded={more}>
+              <span className="fin-orb"><Icon name="more" /></span>
+              <span>More</span>
+            </button>
+          ) : null}
         </div>
-        {more ? (
+        {more && moreItems.length ? (
           <nav className="fin-menu" aria-label="More finance tools">
-            {MORE.map(([key, label]) => <Link key={key} href={hrefFor(key, sample)}>{label}</Link>)}
+            {moreItems.map(([key, label]) => <Link key={key} href={hrefFor(key, sample)}>{label}</Link>)}
           </nav>
         ) : null}
       </section>
-      <div>
-        <section className="fin-panel">
-          <div className="fin-panel-head"><h2>Recent donors</h2><Link className="fin-link" href={hrefFor("donors", sample)}>See all</Link></div>
-          <div className="fin-people">
-            {recent.slice(0, 4).map((row) => (
-              <Link key={row.id} className="fin-person" href={hrefFor("donors", sample)}>
-                <span className="fin-avatar">{initials(row.donorName)}</span>
-                {row.donorName.split(" ")[0]}
-              </Link>
-            ))}
-          </div>
-        </section>
-        <section className="fin-panel">
-          <div className="fin-panel-head"><h2>Recent gifts</h2><Link className="fin-link" href={hrefFor("pending", sample)}>See all</Link></div>
-          {recent.length ? <GiftRows rows={recent} /> : <p className="fin-meta">{ready ? "No gifts recorded this week." : "Loading gifts."}</p>}
-        </section>
-      </div>
+      {showDonors ? (
+        <div>
+          <section className="fin-panel">
+            <div className="fin-panel-head"><h2>Recent donors</h2><Link className="fin-link" href={hrefFor("donors", sample)}>See all</Link></div>
+            <div className="fin-people">
+              {recent.slice(0, 4).map((row) => (
+                <Link key={row.id} className="fin-person" href={hrefFor("donors", sample)}>
+                  <span className="fin-avatar">{initials(row.donorName)}</span>
+                  {row.donorName.split(" ")[0]}
+                </Link>
+              ))}
+            </div>
+          </section>
+          <section className="fin-panel">
+            <div className="fin-panel-head"><h2>Recent gifts</h2><Link className="fin-link" href={hrefFor("pending", sample)}>See all</Link></div>
+            {recent.length ? <GiftRows rows={recent} /> : <p className="fin-meta">{ready ? "No gifts recorded this week." : "Loading gifts."}</p>}
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -731,7 +783,7 @@ function GiftRows({ rows }: { rows: GiftRow[] }) {
   );
 }
 
-function SheetList({ sample, data, loading, error, onRetry, onApprove, onReopen }: { sample: boolean; data: Record<string, unknown>; loading: boolean; error: string | null; onRetry: () => void; onApprove: (id: string) => void; onReopen: (id: string) => void }) {
+function SheetList({ sample, data, loading, error, canApprove, onRetry, onApprove, onReopen }: { sample: boolean; data: Record<string, unknown>; loading: boolean; error: string | null; canApprove: boolean; onRetry: () => void; onApprove: (id: string) => void; onReopen: (id: string) => void }) {
   const view = serviceCountView({ counts: data.counts, sheets: data.sheets, loading, error });
   return (
     <div className="fin-page">
@@ -756,10 +808,12 @@ function SheetList({ sample, data, loading, error, onRetry, onApprove, onReopen 
           <p>{SERVICE_LABELS[count.serviceKey] ?? count.serviceKey}</p>
           <p className="fin-meta">{serviceCountStatusLabel(count.status)} · {count.countedByName || "Counter"}</p>
           <Link className="fin-secondary" href={hrefFor("count", sample, { from: "sheets", date: count.serviceDate })}>Open this count</Link>
-          <div className="fin-actions-row">
-            <button type="button" className="fin-secondary" onClick={() => onReopen(count.id)}>Reopen</button>
-            <button type="button" className="fin-primary" onClick={() => onApprove(count.id)}>Approve</button>
-          </div>
+          {canApprove ? (
+            <div className="fin-actions-row">
+              <button type="button" className="fin-secondary" onClick={() => onReopen(count.id)}>Reopen</button>
+              <button type="button" className="fin-primary" onClick={() => onApprove(count.id)}>Approve</button>
+            </div>
+          ) : null}
         </article>
       ))}
       {view.sheets.length ? (
@@ -1123,18 +1177,11 @@ function CategoryList({ sample, data, onSave }: { sample: boolean; data: Record<
   );
 }
 
-function Settings({ sample, onSave }: { sample: boolean; onSave: (body: Record<string, unknown>) => void }) {
-  const [person, setPerson] = useState<FinanceMemberMatch | null>(null);
+function Settings({ sample, canManageAccess }: { sample: boolean; canManageAccess: boolean }) {
   return (
     <div className="fin-page">
       <Link className="fin-secondary" href={hrefFor("categories", sample)}>Offering categories</Link>
-      <form onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); onSave({ action: "grant-role", userId: person?.id, role: form.get("role"), enabled: true }); }}>
-        <FinanceMemberSearch sample={sample} label="Finance team member" selected={person} onSelect={setPerson} onClear={() => setPerson(null)} />
-        <label>Role
-          <select name="role"><option value="director">Finance Director</option><option value="entry">Entry Clerk</option><option value="counter">Counter</option><option value="reviewer">Reviewer</option><option value="viewer">Read-only Viewer</option></select>
-        </label>
-        <button className="fin-secondary" type="submit">Grant role</button>
-      </form>
+      {canManageAccess ? <Link className="fin-secondary" href={hrefFor("access", sample)}>Finance Team Access</Link> : <p className="fin-meta">The Senior Pastor manages finance team access.</p>}
     </div>
   );
 }
@@ -1158,11 +1205,11 @@ function initials(name: string) {
 }
 
 function titleFor(section: string) {
-  return ({ record: "Record a gift", count: "Sunday count", sheets: "Service counts", pending: "Pending review", reconcile: "Reconciliation", donors: "Donors", thanks: "Thank-you", reports: "Giving", statements: "Statements", settings: "Finance settings", categories: "Offering categories", covenant: "Covenant Partners" } as Record<string, string>)[section] ?? "Finance";
+  return ({ record: "Record a gift", count: "Sunday count", sheets: "Service counts", pending: "Pending review", reconcile: "Reconciliation", donors: "Donors", thanks: "Thank-you", reports: "Giving", statements: "Statements", settings: "Finance settings", categories: "Offering categories", covenant: "Covenant Partners", access: "Finance Team Access" } as Record<string, string>)[section] ?? "Finance";
 }
 
 function subtitleFor(section: string) {
-  return ({ record: "One gift at a time", count: "Two counters, one fund at a time", reports: "Giving for the selected week", statements: "Draft until a reviewer issues it", covenant: "Monthly partners, classified as tithe" } as Record<string, string>)[section] ?? "Finance team";
+  return ({ record: "One gift at a time", count: "Two counters, one fund at a time", reports: "Giving for the selected week", statements: "Draft until a reviewer issues it", covenant: "Monthly partners, classified as tithe", access: "Who can open the Finance Workspace" } as Record<string, string>)[section] ?? "Finance team";
 }
 
 type CountChoice = {
@@ -1226,6 +1273,15 @@ function sampleData(section: string): Record<string, unknown> {
   if (section === "pending") return { contributions: sampleGifts().slice(0, 2), intents: [{ id: "intent-1", amount: 40, methodKey: "zelle" }] };
   if (section === "donors") return { donors: sampleGifts() };
   if (section === "thanks") return { acknowledgments: [{ id: "ack-1", contributionId: "g1", channel: "in_app", status: "delivered", contribution: { donorName: "Ada Mensah" } }] };
+  if (section === "access") return {
+    members: [
+      { userId: "sample-member", name: "Ada Mensah", email: "ada@example.com", phone: "3035550100", avatarUrl: null, label: "Finance Administrator", level: "administrator", status: "active", accessAdministrator: false },
+      { userId: "sample-jordan", name: "Jordan Cole", email: "jordan@example.com", phone: null, avatarUrl: null, label: "Sunday Offering Counter", level: "counter", status: "active", accessAdministrator: false },
+    ],
+    events: [{ id: "audit-1", actorName: "Senior Pastor", summary: "Granted finance access for Ada Mensah: Finance Administrator", createdAt: "2026-12-06T18:00:00.000Z" }],
+    canAppointAccessAdmin: true,
+    canManageAccess: true,
+  };
   if (section === "sheets") return {
     counts: [
       { id: "count-draft", serviceDate: "2026-12-06", serviceKey: "sunday_celebration", status: "draft", countedByName: "Jordan Cole" },

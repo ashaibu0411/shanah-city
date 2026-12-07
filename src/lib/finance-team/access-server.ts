@@ -1,8 +1,11 @@
 import { prisma } from "@/lib/db";
 import { canManageAsAdmin } from "@/lib/admin-access-server";
 import type { PublicMember } from "@/lib/auth-types";
+import { isSeniorPastor } from "@/lib/marriage-counselor-assignment-authority";
 import {
   allowsFinanceAction,
+  canOpenFinanceWorkspace,
+  FINANCE_ACCESS_ADMIN_PERMISSION,
   FINANCE_ROLE_PERMISSION,
   roleFromPermission,
   type FinanceAction,
@@ -18,33 +21,50 @@ export class FinanceAuthError extends Error {
 export type FinanceActor = {
   user: PublicMember;
   isAdmin: boolean;
+  isSeniorPastor: boolean;
+  canManageAccess: boolean;
   roles: FinanceRole[];
 };
 
 export async function getFinanceActor(user: PublicMember | null): Promise<FinanceActor | null> {
   if (!user) return null;
-  const [isAdmin, grants] = await Promise.all([
+  const [isAdmin, senior, grants] = await Promise.all([
     canManageAsAdmin(user),
+    isSeniorPastor(user).catch(() => false),
     prisma.delegatedPermission.findMany({
-      where: { userId: user.id, permission: { in: Object.values(FINANCE_ROLE_PERMISSION) } },
+      where: {
+        userId: user.id,
+        active: true,
+        permission: { in: [...Object.values(FINANCE_ROLE_PERMISSION), FINANCE_ACCESS_ADMIN_PERMISSION] },
+      },
       select: { permission: true },
     }),
   ]);
   const roles = grants
     .map((grant) => roleFromPermission(grant.permission))
     .filter((role): role is FinanceRole => Boolean(role));
-  return { user, isAdmin, roles };
+  const canManageAccess = senior || grants.some((grant) => grant.permission === FINANCE_ACCESS_ADMIN_PERMISSION);
+  return { user, isAdmin, isSeniorPastor: senior, canManageAccess, roles };
 }
 
 export function actorAllows(actor: FinanceActor, action: FinanceAction) {
-  return allowsFinanceAction({ roles: actor.roles, isAdmin: actor.isAdmin, action });
+  return allowsFinanceAction({
+    roles: actor.roles,
+    isAdmin: actor.isAdmin,
+    canManageAccess: actor.canManageAccess,
+    action,
+  });
 }
 
 export function assertFinanceAction(actor: FinanceActor, action: FinanceAction) {
   if (!actorAllows(actor, action)) throw new FinanceAuthError();
 }
 
+export function assertAnyFinanceAction(actor: FinanceActor, actions: readonly FinanceAction[]) {
+  if (!actions.some((action) => actorAllows(actor, action))) throw new FinanceAuthError();
+}
+
 export async function userCanOpenFinanceWorkspace(user: PublicMember | null) {
   const actor = await getFinanceActor(user);
-  return Boolean(actor && actorAllows(actor, "read"));
+  return Boolean(actor && canOpenFinanceWorkspace(actor));
 }

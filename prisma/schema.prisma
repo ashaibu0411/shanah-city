@@ -2871,6 +2871,7 @@ model DelegatedPermission {
   userId String
   permission String
   grantedBy String
+  active Boolean @default(true)
   createdAt DateTime @default(now())
   @@unique([userId, permission])
   @@index([permission])
