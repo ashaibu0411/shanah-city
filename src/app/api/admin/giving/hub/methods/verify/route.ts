@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { canManageGivingRecords } from "@/lib/giving-access-server";
+import { canConfigureGivingHub } from "@/lib/giving-access-server";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { verifyGivingHubPaymentMethod } from "@/lib/giving-hub-server";
 
@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   }
-  if (!(await canManageGivingRecords(user))) {
+  if (!(await canConfigureGivingHub(user))) {
     return NextResponse.json({ error: "Finance access required." }, { status: 403 });
   }
 

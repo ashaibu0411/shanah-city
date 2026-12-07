@@ -113,8 +113,13 @@ export function allowsFinanceAction(input: {
   roles: readonly FinanceRole[];
   isAdmin: boolean;
   canManageAccess?: boolean;
+  isSeniorPastor?: boolean;
   action: FinanceAction;
 }): boolean {
+  if (input.isSeniorPastor) {
+    if (input.action === "manage_team") return true;
+    return rolesAllow(["director"], input.action);
+  }
   if (input.action === "manage_team") return Boolean(input.canManageAccess);
   if (input.action === "manage_funds") return input.roles.includes("director");
   if (input.action === "count_read") return rolesAllow(input.roles, "count_read") || rolesAllow(input.roles, "read");
@@ -126,11 +131,13 @@ export function canOpenFinanceWorkspace(input: {
   roles: readonly FinanceRole[];
   isAdmin?: boolean;
   canManageAccess?: boolean;
+  isSeniorPastor?: boolean;
 }) {
   const check = (action: FinanceAction) => allowsFinanceAction({
     roles: input.roles,
     isAdmin: Boolean(input.isAdmin),
     canManageAccess: input.canManageAccess,
+    isSeniorPastor: input.isSeniorPastor,
     action,
   });
   return check("read") || check("count_read") || check("manage_team");
@@ -139,10 +146,11 @@ export function canOpenFinanceWorkspace(input: {
 export function financeSectionAllowed(input: {
   roles: readonly FinanceRole[];
   canManageAccess?: boolean;
+  isSeniorPastor?: boolean;
 }, section: string) {
-  const canRead = allowsFinanceAction({ roles: input.roles, isAdmin: false, canManageAccess: input.canManageAccess, action: "read" });
-  const canCount = allowsFinanceAction({ roles: input.roles, isAdmin: false, canManageAccess: input.canManageAccess, action: "count_read" });
-  const canManage = Boolean(input.canManageAccess);
+  const canRead = allowsFinanceAction({ roles: input.roles, isAdmin: false, canManageAccess: input.canManageAccess, isSeniorPastor: input.isSeniorPastor, action: "read" });
+  const canCount = allowsFinanceAction({ roles: input.roles, isAdmin: false, canManageAccess: input.canManageAccess, isSeniorPastor: input.isSeniorPastor, action: "count_read" });
+  const canManage = Boolean(input.canManageAccess) || Boolean(input.isSeniorPastor);
   if (section === "access") return canManage;
   if (section === "" || section === "more") return canRead || canCount || canManage;
   if (section === "count" || section === "sheets") return canRead || canCount;
@@ -150,8 +158,9 @@ export function financeSectionAllowed(input: {
   return false;
 }
 
-export function defaultFinanceSection(input: { roles: readonly FinanceRole[]; canManageAccess?: boolean }) {
-  if (allowsFinanceAction({ roles: input.roles, isAdmin: false, canManageAccess: input.canManageAccess, action: "read" })) return "";
+export function defaultFinanceSection(input: { roles: readonly FinanceRole[]; canManageAccess?: boolean; isSeniorPastor?: boolean }) {
+  if (input.isSeniorPastor) return "";
+  if (allowsFinanceAction({ roles: input.roles, isAdmin: false, canManageAccess: input.canManageAccess, isSeniorPastor: input.isSeniorPastor, action: "read" })) return "";
   if (allowsFinanceAction({ roles: input.roles, isAdmin: false, canManageAccess: input.canManageAccess, action: "count_read" })) return "sheets";
   if (input.canManageAccess) return "access";
   return "";

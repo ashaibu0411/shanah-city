@@ -25,7 +25,8 @@ const adminVerify = readFileSync(
   join(process.cwd(), "src/app/api/admin/giving/hub/methods/verify/route.ts"),
   "utf8",
 );
-assert.match(adminVerify, /canManageGivingRecords/);
+assert.match(adminVerify, /canConfigureGivingHub/);
+assert.match(readFileSync(join(process.cwd(), "src/lib/giving-access-server.ts"), "utf8"), /canManageGivingRecords/);
 
 const offPlatformPost = readFileSync(
   join(process.cwd(), "src/lib/giving-hub-offplatform-server.ts"),

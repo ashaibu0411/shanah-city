@@ -10,7 +10,8 @@ import {
 } from "../src/lib/finance-team/roles";
 import { financeHref, financeParent } from "../src/lib/finance-team/navigation";
 
-const pastor = { roles: [] as const, isAdmin: false, canManageAccess: true };
+const pastor = { roles: [] as const, isAdmin: false, canManageAccess: true, isSeniorPastor: true };
+const accessAdmin = { roles: [] as const, isAdmin: false, canManageAccess: true, isSeniorPastor: false };
 const outsider = { roles: [] as const, isAdmin: true, canManageAccess: false };
 const counter = { roles: ["counter"] as const, isAdmin: false, canManageAccess: false };
 const officer = { roles: ["reviewer", "entry"] as const, isAdmin: false, canManageAccess: false };
@@ -24,12 +25,17 @@ assert.equal(financeSectionAllowed(outsider, "donors"), false);
 assert.equal(financeSectionAllowed(outsider, ""), false);
 
 assert.equal(allowsFinanceAction({ ...pastor, action: "manage_team" }), true);
-assert.equal(allowsFinanceAction({ ...pastor, action: "read" }), false);
-assert.equal(allowsFinanceAction({ ...pastor, action: "record" }), false);
+assert.equal(allowsFinanceAction({ ...pastor, action: "read" }), true);
+assert.equal(allowsFinanceAction({ ...pastor, action: "record" }), true);
+assert.equal(allowsFinanceAction({ ...pastor, action: "manage_funds" }), true);
 assert.equal(canOpenFinanceWorkspace(pastor), true);
 assert.equal(financeSectionAllowed(pastor, "access"), true);
-assert.equal(financeSectionAllowed(pastor, "donors"), false);
-assert.equal(defaultFinanceSection(pastor), "access");
+assert.equal(financeSectionAllowed(pastor, "donors"), true);
+assert.equal(defaultFinanceSection(pastor), "");
+assert.equal(allowsFinanceAction({ ...accessAdmin, action: "manage_team" }), true);
+assert.equal(allowsFinanceAction({ ...accessAdmin, action: "read" }), false);
+assert.equal(financeSectionAllowed(accessAdmin, "donors"), false);
+assert.equal(defaultFinanceSection(accessAdmin), "access");
 
 assert.equal(allowsFinanceAction({ ...counter, action: "count" }), true);
 assert.equal(allowsFinanceAction({ ...counter, action: "submit_count" }), true);

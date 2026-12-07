@@ -719,6 +719,7 @@ function actorCapabilities(actor: FinanceActor) {
     canRead,
     canApprove: actorAllows(actor, "approve"),
     canCount: actorAllows(actor, "count"),
+    canManageFunds: actorAllows(actor, "manage_funds"),
     isSeniorPastor: actor.isSeniorPastor,
     scope,
   };
