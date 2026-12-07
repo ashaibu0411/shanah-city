@@ -37,6 +37,7 @@ type NavPermissions = {
   canAccessTemperamentShepherdingHub: boolean;
   canAccessAskShepherd: boolean;
   canModerateMiracleWall: boolean;
+  canManageAttendance: boolean;
 };
 
 function insertAfterGroups(items: AppNavItem[], ...toInsert: AppNavItem[]): AppNavItem[] {
@@ -176,6 +177,7 @@ export function buildAppNavItems(
       canManageAdmin: permissions.canManageAdmin,
       canReviewMinistryReports: permissions.canReviewMinistryReports,
       canAccessFinance: permissions.canAccessFinance,
+      canManageAttendance: permissions.canManageAttendance,
     })
   ) {
     const profileIndex = items.findIndex((item) => item.href === "/profile");

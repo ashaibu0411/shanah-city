@@ -8,8 +8,9 @@ import {
   serviceAttendanceView,
   serviceAttendanceWindow,
   shouldShowServiceAttendanceCard,
-  type ServiceAttendanceWindow,
 } from "@/lib/service-attendance";
+
+type AttendanceChoice = { key: string; label: string; dateKey: string };
 import {
   getVolunteerLocation,
   VolunteerLocationError,
@@ -20,7 +21,9 @@ type Phase = Parameters<typeof serviceAttendanceView>[0]["phase"];
 export function ServiceAttendanceHomeCard() {
   const { user, loading } = useAuth();
   const [serverWindowOpen, setServerWindowOpen] = useState<boolean | null>(null);
-  const [service, setService] = useState<ServiceAttendanceWindow | null>(null);
+  const [service, setService] = useState<AttendanceChoice | null>(null);
+  const [choices, setChoices] = useState<AttendanceChoice[]>([]);
+  const [serviceKey, setServiceKey] = useState("");
   const [phase, setPhase] = useState<Phase>("loading");
   const [retryMode, setRetryMode] = useState<"check-in" | "reload">("check-in");
 
@@ -30,8 +33,14 @@ export function ServiceAttendanceHomeCard() {
       const data = await response.json().catch(() => ({}));
       const windowOpen = Boolean(data.windowOpen);
       setServerWindowOpen(windowOpen);
+      const services = Array.isArray(data.services) ? data.services as AttendanceChoice[] : [];
+      setChoices(services);
       if (data.service?.key && data.service?.label && data.service?.dateKey) {
         setService(data.service);
+        setServiceKey((current) => current || data.service.key);
+      } else if (services[0]) {
+        setService(services[0]);
+        setServiceKey((current) => current || services[0].key);
       }
       if (!windowOpen) return;
       if (response.status === 401 || data.reason === "signed_out") {
@@ -98,7 +107,7 @@ export function ServiceAttendanceHomeCard() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
-        body: JSON.stringify({ lat: location.lat, lng: location.lng }),
+        body: JSON.stringify({ lat: location.lat, lng: location.lng, serviceKey: serviceKey || service?.key || undefined }),
       });
       const data = await response.json().catch(() => ({}));
       if (data.outcome === "recorded") {
@@ -107,6 +116,10 @@ export function ServiceAttendanceHomeCard() {
       }
       if (data.outcome === "already_checked_in") {
         setPhase("already");
+        return;
+      }
+      if (data.outcome === "choose_service") {
+        setPhase("ready");
         return;
       }
       if (data.outcome === "outside_premises") {
@@ -150,6 +163,22 @@ export function ServiceAttendanceHomeCard() {
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-night-900 dark:text-sand-100">{view.title}</p>
         <p className="mt-1 text-xs text-night-600 dark:text-sand-400">{view.body}</p>
+        {choices.length > 1 ? (
+          <label className="mt-2 block text-xs font-semibold text-night-700 dark:text-sand-200">
+            Service
+            <select
+              className="mt-1 w-full rounded-xl border border-night-900/10 bg-white px-3 py-2 text-base text-night-900 dark:border-white/10 dark:bg-night-900 dark:text-sand-50"
+              value={serviceKey}
+              onChange={(event) => {
+                const next = choices.find((item) => item.key === event.target.value);
+                setServiceKey(event.target.value);
+                if (next) setService(next);
+              }}
+            >
+              {choices.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+            </select>
+          </label>
+        ) : null}
       </div>
       {view.action === "Sign in" ? (
         <Link

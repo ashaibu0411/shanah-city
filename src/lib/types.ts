@@ -134,6 +134,9 @@ export type ChurchEvent = {
   rsvpInstructions?: string | null;
   rsvpLastNotifiedAt?: string | null;
   rsvpCouplesMode?: boolean;
+  attendanceEnabled?: boolean;
+  attendanceOpenTime?: string | null;
+  attendanceCloseTime?: string | null;
 };
 
 export type MeetingPlatform = "in-person" | "zoom" | "teams";

@@ -3,6 +3,7 @@ export type AdminPortalPermissions = {
   canReviewMinistryReports: boolean;
   canAccessFinance: boolean;
   canAccessMarriageCounselorAssignments?: boolean;
+  canManageAttendance?: boolean;
 };
 
 export const ADMIN_PORTAL_LINKS = [
@@ -104,6 +105,12 @@ export const ADMIN_PORTAL_LINKS = [
     adminOnly: true,
   },
   {
+    href: "/admin/attendance",
+    label: "Attendance",
+    description: "Service check-in, manual entries, and attendance reports",
+    attendanceAllowed: true,
+  },
+  {
     href: "/admin/reports",
     label: "Reports",
     description: "Morning & evening clicks and leader reports",
@@ -122,12 +129,16 @@ export function canAccessAdminPortal(permissions: AdminPortalPermissions) {
   return (
     permissions.canManageAdmin ||
     permissions.canReviewMinistryReports ||
-    permissions.canAccessFinance
+    permissions.canAccessFinance ||
+    Boolean(permissions.canManageAttendance)
   );
 }
 
 export function filterAdminPortalLinks(permissions: AdminPortalPermissions) {
   return ADMIN_PORTAL_LINKS.filter((link) => {
+    if ("attendanceAllowed" in link && link.attendanceAllowed) {
+      return Boolean(permissions.canManageAttendance);
+    }
     if ("marriageCounselorAssignmentsAllowed" in link && link.marriageCounselorAssignmentsAllowed) {
       return Boolean(permissions.canAccessMarriageCounselorAssignments);
     }

@@ -30,6 +30,9 @@ type EventRecord = {
   rsvpInstructions: string | null;
   rsvpLastNotifiedAt: Date | null;
   rsvpCouplesMode: boolean;
+  attendanceEnabled: boolean;
+  attendanceOpenTime: string | null;
+  attendanceCloseTime: string | null;
 };
 
 function mapEvent(record: EventRecord): ChurchEvent {
@@ -60,7 +63,27 @@ function mapEvent(record: EventRecord): ChurchEvent {
     rsvpInstructions: record.rsvpInstructions ?? undefined,
     rsvpLastNotifiedAt: record.rsvpLastNotifiedAt?.toISOString() ?? undefined,
     rsvpCouplesMode: record.rsvpCouplesMode,
+    attendanceEnabled: record.attendanceEnabled,
+    attendanceOpenTime: record.attendanceOpenTime,
+    attendanceCloseTime: record.attendanceCloseTime,
   });
+}
+
+function attendanceDataFromInput(input: Partial<ChurchEvent>, existing?: EventRecord | null) {
+  return {
+    attendanceEnabled:
+      input.attendanceEnabled === undefined
+        ? (existing?.attendanceEnabled ?? false)
+        : Boolean(input.attendanceEnabled),
+    attendanceOpenTime:
+      input.attendanceOpenTime === undefined
+        ? (existing?.attendanceOpenTime ?? null)
+        : input.attendanceOpenTime || null,
+    attendanceCloseTime:
+      input.attendanceCloseTime === undefined
+        ? (existing?.attendanceCloseTime ?? null)
+        : input.attendanceCloseTime || null,
+  };
 }
 
 function rsvpDataFromInput(
@@ -201,6 +224,7 @@ export async function createEvent(
       published: input.published ?? true,
       sortOrder: input.sortOrder ?? events.length,
       ...rsvp,
+      ...attendanceDataFromInput(input),
       createdAt: now,
       updatedAt: now,
     },
@@ -246,6 +270,7 @@ export async function updateEvent(id: string, update: Partial<Omit<ChurchEvent, 
       published: update.published,
       sortOrder: update.sortOrder,
       ...rsvpDataFromInput(update, existing),
+      ...attendanceDataFromInput(update, existing),
       updatedAt: new Date(),
     },
   });
@@ -288,6 +313,7 @@ export async function upsertEvent(event: ChurchEvent) {
       published: event.published ?? true,
       sortOrder: event.sortOrder ?? 0,
       ...rsvp,
+      ...attendanceDataFromInput(event, existing),
       createdAt: now,
       updatedAt: now,
     },
@@ -309,6 +335,7 @@ export async function upsertEvent(event: ChurchEvent) {
       published: event.published ?? true,
       sortOrder: event.sortOrder,
       ...rsvp,
+      ...attendanceDataFromInput(event, existing),
       updatedAt: now,
     },
   });

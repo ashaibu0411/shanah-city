@@ -3,8 +3,8 @@ import { parseMemberParticipationType } from "@/lib/member-participation";
 
 /** Sunday 9:00–12:30 and Friday 6:30–9:30 America/Denver. Ends are inclusive. */
 const SERVICE_WINDOWS = [
-  { key: "sunday", label: "Sunday worship", weekday: 0, start: 9 * 60, end: 12 * 60 + 30 },
-  { key: "friday", label: "Friday worship", weekday: 5, start: 18 * 60 + 30, end: 21 * 60 + 30 },
+  { key: "sunday", label: "Sunday Celebration Service", weekday: 0, start: 9 * 60, end: 12 * 60 + 30 },
+  { key: "friday", label: "Friday Glory Encounter Service", weekday: 5, start: 18 * 60 + 30, end: 21 * 60 + 30 },
 ] as const;
 
 export type ServiceAttendanceKey = (typeof SERVICE_WINDOWS)[number]["key"];

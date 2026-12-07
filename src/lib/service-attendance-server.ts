@@ -73,8 +73,11 @@ export async function rememberServiceAttendanceDiagnostic(input: {
   }
 }
 
-export async function findServiceAttendance(userId: string, now = new Date()) {
-  const window = serviceAttendanceWindow(now);
+export async function findServiceAttendance(
+  userId: string,
+  now = new Date(),
+  window: { key: string; dateKey: string } | null = serviceAttendanceWindow(now),
+) {
   if (!window || !useDatabase()) return null;
   return prisma.serviceAttendance.findUnique({
     where: { id: serviceAttendanceRecordId(userId, window.dateKey, window.key) },
@@ -86,12 +89,13 @@ export async function recordServiceAttendance(input: {
   lat: number;
   lng: number;
   now?: Date;
+  window?: { key: string; dateKey: string } | null;
 }): Promise<
   | { ok: true; status: "recorded" | "already_checked_in"; checkedInAt: string }
   | { ok: false; status: ServiceAttendanceReason; statusCode: number }
 > {
   const now = input.now ?? new Date();
-  const window = serviceAttendanceWindow(now);
+  const window = input.window === undefined ? serviceAttendanceWindow(now) : input.window;
   if (!window) {
     return { ok: false, status: "window_closed", statusCode: 409 };
   }

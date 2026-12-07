@@ -363,6 +363,9 @@ model ChurchEvent {
   rsvpInstructions String?
   rsvpLastNotifiedAt DateTime?
   rsvpCouplesMode  Boolean     @default(false)
+  attendanceEnabled Boolean    @default(false)
+  attendanceOpenTime String?
+  attendanceCloseTime String?
   createdAt        DateTime
   updatedAt        DateTime
   rsvps            EventRsvp[]
@@ -3355,6 +3358,9 @@ model ServiceAttendance {
   serviceDateKey String
   checkedInAt    DateTime
   distanceMeters Float
+  source         String   @default("geofence")
+  recordedByUserId String?
+  manualReason   String?
   createdAt      DateTime @default(now())
 
   @@unique([userId, serviceDateKey, serviceKey])
@@ -3374,4 +3380,46 @@ model ServiceAttendanceDiagnostic {
 
   @@index([serviceDateKey, updatedAt])
   @@index([userId, updatedAt])
+}
+
+/** Recurring worship schedule. Missing rows keep the Friday and Sunday defaults. */
+model AttendanceServiceSetting {
+  key          String   @id
+  label        String
+  weekday      Int
+  startMinutes Int
+  endMinutes   Int
+  enabled      Boolean  @default(true)
+  updatedBy    String?
+  updatedAt    DateTime @updatedAt
+}
+
+/** An opened, closed, extended, or future check-in window. */
+model AttendanceSession {
+  id         String   @id
+  serviceKey String
+  label      String
+  dateKey    String
+  opensAt    DateTime
+  closesAt   DateTime
+  status     String
+  eventId    String?
+  source     String
+  createdBy  String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([dateKey, status])
+  @@index([serviceKey, closesAt])
+}
+
+model AttendanceAuditEvent {
+  id        String   @id
+  actorId   String
+  actorName String
+  action    String
+  summary   String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

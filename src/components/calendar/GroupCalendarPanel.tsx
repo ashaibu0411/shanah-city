@@ -10,6 +10,11 @@ import {
   eventRsvpFormToPayload,
   EventRsvpCreateFields,
 } from "@/components/calendar/EventRsvpCreateFields";
+import {
+  defaultEventAttendanceFormState,
+  eventAttendanceFormToPayload,
+  EventAttendanceFields,
+} from "@/components/calendar/EventAttendanceFields";
 import { EventRsvpBadge } from "@/components/calendar/EventRsvpBadge";
 import { useMyEventRsvps } from "@/components/calendar/useMyEventRsvps";
 import { GroupServiceSchedulePanel } from "@/components/calendar/ChoirServiceSchedulePanel";
@@ -317,6 +322,7 @@ export function GroupEventsSection({
   const [recurringWeekday, setRecurringWeekday] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [rsvpForm, setRsvpForm] = useState(() => defaultEventRsvpFormState("group"));
+  const [attendanceForm, setAttendanceForm] = useState(() => defaultEventAttendanceFormState());
 
   async function loadEvents() {
     setLoading(true);
@@ -391,6 +397,7 @@ export function GroupEventsSection({
         recurringWeekday: recurringWeekday === "" || recurringWeekday === "monthly" ? undefined : Number(recurringWeekday),
         recurringMonthDay: recurringWeekday === "monthly" ? Number((eventDay || startsOn).slice(8, 10)) : undefined,
         ...eventRsvpFormToPayload(rsvpForm),
+        ...eventAttendanceFormToPayload(attendanceForm),
         rsvpGroupId: rsvpForm.rsvpAudience === "group" ? groupId : null,
         notifyAudience: rsvpForm.notifyMembers,
       }),
@@ -407,6 +414,7 @@ export function GroupEventsSection({
       setEndsOn("");
       setRecurringWeekday("");
       setRsvpForm(defaultEventRsvpFormState("group"));
+      setAttendanceForm(defaultEventAttendanceFormState());
       loadEvents();
     } else {
       setMessage(data.error ?? "Could not add event.");
@@ -492,6 +500,7 @@ export function GroupEventsSection({
               onChange={setRsvpForm}
               defaultAudience="group"
             />
+            <EventAttendanceFields state={attendanceForm} onChange={setAttendanceForm} />
           </div>
           {message && <p className="mt-3 text-sm text-night-600">{message}</p>}
           <Button className="mt-4" onClick={addEvent}>

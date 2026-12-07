@@ -24,6 +24,7 @@ const basePerms = {
   canAccessTemperamentShepherdingHub: false,
   canAccessAskShepherd: false,
   canModerateMiracleWall: false,
+  canManageAttendance: false,
 };
 
 const guestItems = buildAppNavItems(null, basePerms);

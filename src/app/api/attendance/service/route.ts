@@ -11,6 +11,8 @@ import {
   recordServiceAttendance,
   rememberServiceAttendanceDiagnostic,
 } from "@/lib/service-attendance-server";
+import { listOpenAttendanceWindows } from "@/lib/attendance-admin-server";
+import { selectAttendanceWindow } from "@/lib/attendance-windows";
 import {
   serviceAttendanceEligibility,
   serviceAttendanceWindow,
@@ -27,14 +29,18 @@ async function sessionUser() {
 }
 
 export async function GET() {
-  const window = serviceAttendanceWindow();
+  const open = await listOpenAttendanceWindows().catch(() => {
+    const fallback = serviceAttendanceWindow();
+    return fallback ? [{ ...fallback, source: "recurring" as const, eventId: null }] : [];
+  });
   const user = await sessionUser();
-  if (!window) {
+  if (!open.length) {
     return NextResponse.json(
       { windowOpen: false, eligible: false, reason: "window_closed", attendance: null },
       { headers: noStore },
     );
   }
+  const window = open[0];
 
   const eligibility = serviceAttendanceEligibility(user);
   if (!user || eligibility !== "eligible") {
@@ -52,6 +58,8 @@ export async function GET() {
         eligible: false,
         reason: eligibility,
         service: window,
+        services: open,
+        choiceRequired: open.length > 1,
         attendance: null,
       },
       { status: user ? 200 : 401, headers: noStore },
@@ -59,15 +67,18 @@ export async function GET() {
   }
 
   try {
-    const existing = await findServiceAttendance(user.id);
+    const matches = await Promise.all(open.map((item) => findServiceAttendance(user.id, new Date(), item)));
+    const existing = matches.find((row) => row);
     return NextResponse.json(
       {
         windowOpen: true,
         eligible: true,
         reason: existing ? "already_checked_in" : "ready",
-        service: window,
+        service: existing ? open.find((item) => item.key === existing.serviceKey) ?? window : window,
+        services: open,
+        choiceRequired: open.length > 1 && !existing,
         attendance: existing
-          ? { checkedInAt: existing.checkedInAt.toISOString() }
+          ? { checkedInAt: existing.checkedInAt.toISOString(), serviceKey: existing.serviceKey }
           : null,
       },
       { headers: noStore },
@@ -101,32 +112,44 @@ export async function POST(request: Request) {
     return rateLimitResponse(rateLimited.retryAfterSeconds);
   }
 
-  const window = serviceAttendanceWindow();
+  const open = await listOpenAttendanceWindows().catch(() => {
+    const fallback = serviceAttendanceWindow();
+    return fallback ? [{ ...fallback, source: "recurring" as const, eventId: null }] : [];
+  });
   const eligibility = serviceAttendanceEligibility(user);
-  if (!window) {
+  if (!open.length) {
     return NextResponse.json({ ok: false, outcome: "window_closed" }, { status: 409, headers: noStore });
   }
   if (eligibility !== "eligible") {
     await rememberServiceAttendanceDiagnostic({
       userId: user.id,
-      serviceDateKey: window.dateKey,
-      serviceKey: window.key,
+      serviceDateKey: open[0].dateKey,
+      serviceKey: open[0].key,
       reason: "not_member",
     });
     return NextResponse.json({ ok: false, outcome: "not_member" }, { status: 403, headers: noStore });
   }
 
-  let body: { lat?: unknown; lng?: unknown } = {};
+  let body: { lat?: unknown; lng?: unknown; serviceKey?: unknown } = {};
   try {
     body = await request.json();
   } catch {
     body = {};
   }
 
+  const window = selectAttendanceWindow(open, typeof body.serviceKey === "string" ? body.serviceKey : null);
+  if (!window) {
+    return NextResponse.json(
+      { ok: false, outcome: open.length > 1 ? "choose_service" : "window_closed", services: open },
+      { status: 409, headers: noStore },
+    );
+  }
+
   const result = await recordServiceAttendance({
     userId: user.id,
     lat: Number(body.lat),
     lng: Number(body.lng),
+    window,
   });
 
   if (!result.ok) {
