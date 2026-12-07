@@ -264,6 +264,7 @@ html:not(.dark) body.premium-home-v3-active .shanah-porcelain-home :is(.ph4-even
 }
 
 /* Fix purple legacy check-in panel and washed-out labels in Light mode. */
+html:not(.dark) body.premium-home-v3-active .premium-home-v3__balance-lower > .service-attendance-card,
 html:not(.dark) body.premium-home-v3-active .premium-home-v3__balance-lower > a.mobile-card[href="/check-in"] {
   background: #fbf7ef !important;
   background-image: none !important;
@@ -274,7 +275,9 @@ html:not(.dark) body.premium-home-v3-active .premium-home-v3__balance-lower > a.
   padding: .95rem 1rem !important;
   min-height: 4.25rem;
 }
+html:not(.dark) body.premium-home-v3-active .premium-home-v3__balance-lower > .service-attendance-card p,
 html:not(.dark) body.premium-home-v3-active .premium-home-v3__balance-lower > a.mobile-card[href="/check-in"] p,
+html:not(.dark) body.premium-home-v3-active .premium-home-v3__balance-lower > .service-attendance-card p.text-sm,
 html:not(.dark) body.premium-home-v3-active .premium-home-v3__balance-lower > a.mobile-card[href="/check-in"] p.text-sm {
   color: #102b4e !important;
   opacity: 1 !important;
@@ -282,6 +285,7 @@ html:not(.dark) body.premium-home-v3-active .premium-home-v3__balance-lower > a.
   font-weight: 750;
   text-shadow: none !important;
 }
+html:not(.dark) body.premium-home-v3-active .premium-home-v3__balance-lower > .service-attendance-card p.text-xs,
 html:not(.dark) body.premium-home-v3-active .premium-home-v3__balance-lower > a.mobile-card[href="/check-in"] p.text-xs {
   color: #4b6279 !important;
   opacity: 1 !important;
@@ -289,6 +293,7 @@ html:not(.dark) body.premium-home-v3-active .premium-home-v3__balance-lower > a.
   line-height: 1.45;
   font-weight: 500;
 }
+html:not(.dark) body.premium-home-v3-active .premium-home-v3__balance-lower > .service-attendance-card .service-attendance-card__action,
 html:not(.dark) body.premium-home-v3-active .premium-home-v3__balance-lower > a.mobile-card[href="/check-in"] > span:last-child {
   background: #123b70 !important;
   background-image: none !important;
@@ -550,9 +555,39 @@ body.premium-home-v3-active .shanah-porcelain-home a[href="/about"] {
   border-radius: var(--home-cinematic-radius);
   box-shadow: 0 10px 30px rgba(13,42,72,.09) !important;
 }
+body.premium-home-v3-active .shanah-porcelain-home .premium-home-v3__balance-lower > .service-attendance-card,
 body.premium-home-v3-active .shanah-porcelain-home .premium-home-v3__balance-lower > a.mobile-card[href="/check-in"] {
   border-radius: 17px !important;
   min-height: 4.6rem;
+}
+
+.service-attendance-card__action {
+  display: inline-flex;
+  min-height: 2.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.75rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.service-attendance-card__action:disabled {
+  opacity: 0.72;
+}
+
+.service-attendance-card__action:focus-visible {
+  outline: 2px solid #123b70;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-attendance-card__action {
+    transition: none;
+  }
 }
 html.dark body.premium-home-v3-active .shanah-porcelain-home .ph4-section:has(.ph4-events),
 html.dark body.premium-home-v3-active .shanah-porcelain-home .ph4-section:has(.ph4-sermon) {

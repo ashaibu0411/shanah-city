@@ -31,6 +31,10 @@ body.premium-home-v3-active .app-main:has(.premium-home-v3) > .premium-home-v3.p
   padding-bottom: 0.15rem;
 }
 
+.premium-home-v3.premium-home-v4 > .premium-home-v3__balance-lower:not(:has(*)) {
+  display: none;
+}
+
 /* Welcome hero — ~15–20% taller, stronger type hierarchy */
 body.premium-home-v3-active .ph4-hero--v3.ph4-hero--editorial {
   min-height: clamp(13.85rem, 50vw, 18.65rem);
