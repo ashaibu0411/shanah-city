@@ -57,6 +57,17 @@ export function anedotActionPageId(): string | null {
   return id || null;
 }
 
+/** Comma-separated Action Page IDs. Empty means every page on the verified account. */
+export function anedotActionPageAllowlist(): string[] {
+  const raw = [env().ANEDOT_ACTION_PAGE_IDS, env().ANEDOT_ACTION_PAGE_ID].filter(Boolean).join(",");
+  return [...new Set(raw.split(",").map((item) => item.trim()).filter(Boolean))];
+}
+
+export function anedotPageAllowed(pageId: string | null, allowlist = anedotActionPageAllowlist()): boolean {
+  if (!pageId || allowlist.length === 0) return true;
+  return allowlist.includes(pageId);
+}
+
 export function anedotWebhookAccepting(): boolean {
   return (
     env().ANEDOT_ACCOUNT_APPROVED === "true" &&

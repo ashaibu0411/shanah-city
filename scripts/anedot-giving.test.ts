@@ -7,7 +7,16 @@ import {
   anedotGrossAmountDollars,
   parseAnedotWebhookJson,
 } from "../src/lib/anedot-payload";
-import { resolveAnedotFundToGivingFund } from "../src/lib/anedot-fund-map";
+import { anedotFundForPageName, resolveAnedotFundToGivingFund } from "../src/lib/anedot-fund-map";
+import { anedotPageAllowed } from "../src/lib/anedot-env";
+import {
+  anedotAccountAccepted,
+  anedotEventAmountDollars,
+  isKnownAnedotCommitmentEvent,
+  packAnedotSchedule,
+  singleMemberMatch,
+  unpackAnedotSchedule,
+} from "../src/lib/anedot-payload";
 import {
   computeAnedotWebhookSignature,
   verifyAnedotWebhookSignature,
@@ -36,6 +45,31 @@ assert.equal(anedotConfirmPolicyForEvent("donation_completed", "credit_card"), "
 assert.equal(anedotConfirmPolicyForEvent("donation_completed", "bank_account"), "wait_settlement");
 assert.equal(anedotConfirmPolicyForEvent("donation_settled", "bank_account"), "confirm_now");
 assert.equal(anedotConfirmPolicyForEvent("donation_refunded", "credit_card"), "reverse");
+assert.equal(resolveAnedotFundToGivingFund({ name: "Tithe" }, {}), "tithe");
+assert.equal(resolveAnedotFundToGivingFund({ name: "General Offering" }, {}), "offering");
+assert.equal(resolveAnedotFundToGivingFund({ name: "Building Fund" }, {}), "building");
+assert.equal(resolveAnedotFundToGivingFund({ name: "Thanksgiving Offering" }, {}), "thanksgiving");
+assert.equal(resolveAnedotFundToGivingFund({ name: "Special Seed" }, {}), "special");
+assert.equal(resolveAnedotFundToGivingFund({ name: "Missions & Outreach" }, {}), "missions");
+assert.equal(resolveAnedotFundToGivingFund({ name: "Benevolence" }, {}), "benevolence");
+assert.equal(anedotFundForPageName("Shanah City Building Fund"), "building");
+assert.equal(anedotFundForPageName("Shanah City Covenant Partners"), "tithe");
+assert.equal(anedotFundForPageName("Shanah City Giving"), null);
+assert.equal(anedotPageAllowed("page-b", ["page-a", "page-b", "page-c"]), true);
+assert.equal(anedotPageAllowed("page-z", ["page-a"]), false);
+assert.equal(anedotPageAllowed("page-z", []), true);
+assert.equal(anedotAccountAccepted("donation_completed", null, "account-1"), false);
+assert.equal(anedotAccountAccepted("donation_settled", null, "account-1"), true);
+assert.equal(anedotAccountAccepted("donation_completed", "other", "account-1"), false);
+assert.equal(isKnownAnedotCommitmentEvent("commitment_created"), true);
+assert.equal(isKnownAnedotCommitmentEvent("commitment_failed_to_process"), true);
+assert.equal(isKnownAnedotCommitmentEvent("donation_completed"), false);
+assert.equal(singleMemberMatch(["member-1"]), "member-1");
+assert.equal(singleMemberMatch(["member-1", "member-2"]), null);
+assert.equal(singleMemberMatch([]), null);
+assert.equal(packAnedotSchedule("monthly", "commit-1"), "freq:monthly:commit-1");
+assert.deepEqual(unpackAnedotSchedule("freq:monthly:commit-1"), { frequency: "monthly", commitmentUid: "commit-1" });
+assert.equal(anedotEventAmountDollars({ event: "donation_partially_refunded", payload: { event_amount: "-10.00", amount_in_dollars: "25.0" } }), -10);
 
 const intentOk = reconcileAnedotIntent({
   intent: {
