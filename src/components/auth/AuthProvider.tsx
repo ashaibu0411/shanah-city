@@ -37,6 +37,7 @@ type AuthPermissions = {
   canAccessTemperamentShepherdingHub: boolean;
   canAccessAskShepherd: boolean;
   canModerateMiracleWall: boolean;
+  canManageAttendance: boolean;
 };
 
 type AuthContextValue = {
@@ -74,6 +75,7 @@ const defaultPermissions: AuthPermissions = {
   canAccessTemperamentShepherdingHub: false,
   canAccessAskShepherd: false,
   canModerateMiracleWall: false,
+  canManageAttendance: false,
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);

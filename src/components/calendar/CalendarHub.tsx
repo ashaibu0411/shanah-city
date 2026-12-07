@@ -14,6 +14,11 @@ import {
   EventRsvpCreateFields,
 } from "@/components/calendar/EventRsvpCreateFields";
 import { EventRsvpPanel } from "@/components/calendar/EventRsvpPanel";
+import {
+  defaultEventAttendanceFormState,
+  eventAttendanceFormToPayload,
+  EventAttendanceFields,
+} from "@/components/calendar/EventAttendanceFields";
 import { EventRsvpBadge } from "@/components/calendar/EventRsvpBadge";
 import { useMyEventRsvps } from "@/components/calendar/useMyEventRsvps";
 import { EventShareTools } from "@/components/share/EventShareTools";
@@ -151,6 +156,7 @@ export function CalendarHub() {
   const [outlookConfigured, setOutlookConfigured] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [rsvpForm, setRsvpForm] = useState(() => defaultEventRsvpFormState("church"));
+  const [attendanceForm, setAttendanceForm] = useState(() => defaultEventAttendanceFormState());
 
   async function loadEvents() {
     setLoading(true);
@@ -212,6 +218,7 @@ export function CalendarHub() {
         recurringWeekday: recurringWeekday === "" || recurringWeekday === "monthly" ? undefined : Number(recurringWeekday),
         recurringMonthDay: recurringWeekday === "monthly" ? Number(startsOn.slice(8, 10)) : undefined,
         ...eventRsvpFormToPayload(rsvpForm),
+        ...eventAttendanceFormToPayload(attendanceForm),
         notifyAudience: rsvpForm.notifyMembers,
       }),
     });
@@ -226,6 +233,7 @@ export function CalendarHub() {
       setEndsOn("");
       setRecurringWeekday("");
       setRsvpForm(defaultEventRsvpFormState("church"));
+      setAttendanceForm(defaultEventAttendanceFormState());
       void loadEvents();
     } else {
       setMessage(data.error ?? "Could not add event.");
@@ -385,6 +393,7 @@ export function CalendarHub() {
                   onChange={setRsvpForm}
                   defaultAudience="church"
                 />
+                <EventAttendanceFields state={attendanceForm} onChange={setAttendanceForm} />
               </div>
               {message ? <p className="mt-3 text-sm text-night-600">{message}</p> : null}
               <Button className="mt-4" onClick={addEvent}>

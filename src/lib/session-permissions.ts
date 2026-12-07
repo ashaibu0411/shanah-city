@@ -16,6 +16,7 @@ import { canAccessMarriageCounselorAssignmentsNav } from "@/lib/marriage-counsel
 import { getTemperamentShepherdingHubPermissions } from "@/lib/temperament-shepherding-access-server";
 import { getAskShepherdSessionPermission } from "@/lib/ask-shepherd-access-server";
 import { canModerateMiracleWall } from "@/lib/miracle-wall-access-server";
+import { userCanOpenAttendanceAdmin } from "@/lib/attendance-access-server";
 import type { PublicMember } from "@/lib/auth-types";
 
 const defaultPermissions = {
@@ -43,6 +44,7 @@ const defaultPermissions = {
   canAccessTemperamentShepherdingHub: false,
   canAccessAskShepherd: false,
   canModerateMiracleWall: false,
+  canManageAttendance: false,
 };
 
 export async function getSessionPermissions(user: PublicMember | null) {
@@ -67,6 +69,7 @@ export async function getSessionPermissions(user: PublicMember | null) {
     temperamentHub,
     askShepherd,
     moderateMiracleWall,
+    attendanceAdmin,
   ] = await Promise.all([
     getGalleryUploadPermissions(user),
     getDevotionWritePermissions(user),
@@ -84,6 +87,7 @@ export async function getSessionPermissions(user: PublicMember | null) {
     getTemperamentShepherdingHubPermissions(user),
     getAskShepherdSessionPermission(user),
     canModerateMiracleWall(user),
+    userCanOpenAttendanceAdmin(user),
   ]);
 
   return {
@@ -106,5 +110,6 @@ export async function getSessionPermissions(user: PublicMember | null) {
     ...temperamentHub,
     ...askShepherd,
     canModerateMiracleWall: moderateMiracleWall,
+    canManageAttendance: attendanceAdmin,
   };
 }

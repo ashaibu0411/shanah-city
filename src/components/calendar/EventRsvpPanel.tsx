@@ -7,6 +7,11 @@ import {
   EventRsvpCreateFields,
   eventToRsvpFormState,
 } from "@/components/calendar/EventRsvpCreateFields";
+import {
+  eventAttendanceFormToPayload,
+  EventAttendanceFields,
+  type EventAttendanceFormState,
+} from "@/components/calendar/EventAttendanceFields";
 import { Button } from "@/components/ui";
 import type { EventRsvpStatus, EventRsvpView } from "@/lib/event-rsvp-types";
 import { eventRsvpStatusLabel } from "@/lib/event-rsvp-types";
@@ -17,6 +22,14 @@ import {
 import type { ChurchEvent } from "@/lib/types";
 
 const STATUS_OPTIONS: EventRsvpStatus[] = ["going", "maybe", "not_going"];
+
+function attendanceFromEvent(event: ChurchEvent): EventAttendanceFormState {
+  return {
+    attendanceEnabled: Boolean(event.attendanceEnabled),
+    attendanceOpenTime: event.attendanceOpenTime ?? "",
+    attendanceCloseTime: event.attendanceCloseTime ?? "",
+  };
+}
 
 type EventRsvpPanelProps = {
   event: ChurchEvent;
@@ -40,6 +53,7 @@ export function EventRsvpPanel({
   const [spouseAttending, setSpouseAttending] = useState(false);
   const [spouseName, setSpouseName] = useState("");
   const [settings, setSettings] = useState(() => eventToRsvpFormState(event));
+  const [attendance, setAttendance] = useState<EventAttendanceFormState>(() => attendanceFromEvent(event));
   const [showSettings, setShowSettings] = useState(false);
 
   async function loadRsvp() {
@@ -137,6 +151,7 @@ export function EventRsvpPanel({
       body: JSON.stringify({
         id: event.id,
         ...eventRsvpFormToPayload(settings),
+        ...eventAttendanceFormToPayload(attendance),
         rsvpGroupId: settings.rsvpAudience === "group" ? event.groupId ?? null : null,
         notifyAudience: settings.notifyMembers,
       }),
@@ -149,6 +164,7 @@ export function EventRsvpPanel({
     }
     onEventUpdated?.(data.event);
     setSettings(eventToRsvpFormState(data.event));
+    setAttendance(attendanceFromEvent(data.event));
     setShowSettings(false);
     const notifyNote =
       data.notify?.sent > 0
@@ -219,6 +235,9 @@ export function EventRsvpPanel({
             groupId={event.groupId}
             compact
           />
+          <div className="mt-3">
+            <EventAttendanceFields state={attendance} onChange={setAttendance} />
+          </div>
           <Button className="mt-3" onClick={saveSettings} disabled={busy}>
             {busy ? "Saving…" : "Save RSVP settings"}
           </Button>

@@ -10,6 +10,7 @@ import { DeleteAccountPanel } from "@/components/auth/DeleteAccountPanel";
 import { MemberGivingHistory } from "@/components/give/MemberGivingHistory";
 import { ProfileAvatarUpload } from "@/components/auth/ProfileAvatarUpload";
 import { MemberEventRsvps } from "@/components/calendar/MemberEventRsvps";
+import { MemberAttendanceHistory } from "@/components/attendance/MemberAttendanceHistory";
 import { PushNotificationSettings } from "@/components/notifications/PushNotificationSettings";
 import { LeaderTrainingPanel } from "@/components/profile/LeaderTrainingPanel";
 import { ParticipationTypePicker } from "@/components/profile/ParticipationTypePicker";
@@ -604,6 +605,7 @@ export function MemberProfile() {
           </Card>
 
           <MemberEventRsvps />
+          <MemberAttendanceHistory />
 
           <Card
             className={

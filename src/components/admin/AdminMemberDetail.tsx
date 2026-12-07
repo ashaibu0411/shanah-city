@@ -8,6 +8,7 @@ import type { PastoralRole } from "@/lib/pastoral-roles-types";
 import { PASTORAL_ROLE_LABELS, PASTORAL_ROLES } from "@/lib/pastoral-roles-types";
 import type { AdminPeopleEntry } from "@/lib/member-types";
 import { Button, Card } from "@/components/ui";
+import { MemberAttendanceHistory } from "@/components/attendance/MemberAttendanceHistory";
 
 const relationships = [
   { value: "spouse", label: "Spouse" },
@@ -248,6 +249,8 @@ export function AdminMemberDetail({
           Close
         </Button>
       </div>
+
+      <MemberAttendanceHistory userId={person.id} admin />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <div>

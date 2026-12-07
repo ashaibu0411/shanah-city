@@ -21,6 +21,37 @@ import { resolveRsvpGroupName } from "@/lib/event-rsvp-access-server";
 import { parseEventRsvpFields } from "@/lib/event-rsvp-utils";
 import { sendEventRsvpNotification } from "@/lib/event-rsvp-server";
 import type { ChurchEvent } from "@/lib/types";
+import { noteCalendarAttendanceChange } from "@/lib/attendance-admin-server";
+
+function attendanceFieldsFromBody(body: Record<string, unknown>) {
+  const touched =
+    body.attendanceEnabled !== undefined ||
+    body.attendanceOpenTime !== undefined ||
+    body.attendanceCloseTime !== undefined;
+  if (!touched) return { fields: {} as Partial<ChurchEvent> };
+  const enabled = body.attendanceEnabled === true;
+  if (!enabled) {
+    return {
+      fields: {
+        attendanceEnabled: false,
+        attendanceOpenTime: null,
+        attendanceCloseTime: null,
+      } satisfies Partial<ChurchEvent>,
+    };
+  }
+  const open = String(body.attendanceOpenTime ?? "").trim();
+  const close = String(body.attendanceCloseTime ?? "").trim();
+  if (!/^\d{2}:\d{2}$/.test(open) || !/^\d{2}:\d{2}$/.test(close) || close <= open) {
+    return { error: "Attendance check-in needs an opening time before the closing time.", fields: {} as Partial<ChurchEvent> };
+  }
+  return {
+    fields: {
+      attendanceEnabled: true,
+      attendanceOpenTime: open,
+      attendanceCloseTime: close,
+    } satisfies Partial<ChurchEvent>,
+  };
+}
 
 function parseEventBody(body: Record<string, unknown>) {
   const groupId = body.groupId ? String(body.groupId).trim() : undefined;
@@ -219,8 +250,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Monthly repeat needs a valid start date and matching day of month. End date must not precede start." }, { status: 400 });
     }
   }
+  const attendance = attendanceFieldsFromBody(body);
+  if (attendance.error) {
+    return NextResponse.json({ error: attendance.error }, { status: 400 });
+  }
   const rsvpFields = await normalizeRsvpFields(body, input.groupId ?? null);
-  const event = await createEvent({ ...input, ...rsvpFields });
+  const event = await createEvent({ ...input, ...rsvpFields, ...attendance.fields });
+  if (attendance.fields.attendanceEnabled) {
+    await noteCalendarAttendanceChange(
+      { id: user!.id, name: user!.name },
+      `Enabled attendance for ${event.title} from ${event.attendanceOpenTime} to ${event.attendanceCloseTime}.`,
+    );
+  }
   const notifyResult = await maybeNotifyRsvpAudience(event, undefined, user!, body);
 
   if (
@@ -261,6 +302,10 @@ export async function PATCH(request: Request) {
     body.rsvpEnabled !== undefined || body.rsvpAudience !== undefined
       ? await normalizeRsvpFields(body, existing.groupId ?? null)
       : {};
+  const attendance = attendanceFieldsFromBody(body);
+  if (attendance.error) {
+    return NextResponse.json({ error: attendance.error }, { status: 400 });
+  }
 
   const event = await updateEvent(id, {
     title: body.title ? String(body.title).trim() : undefined,
@@ -283,10 +328,19 @@ export async function PATCH(request: Request) {
       body.recurringMonthDay === null ? null : body.recurringMonthDay != null ? Number(body.recurringMonthDay) : undefined,
     published: body.published === false ? false : body.published === true ? true : undefined,
     ...rsvpFields,
+    ...attendance.fields,
   });
 
   if (!event) {
     return NextResponse.json({ error: "Event not found." }, { status: 404 });
+  }
+  if (attendance.fields.attendanceEnabled !== undefined) {
+    await noteCalendarAttendanceChange(
+      { id: user!.id, name: user!.name },
+      attendance.fields.attendanceEnabled
+        ? `Enabled attendance for ${event.title} from ${event.attendanceOpenTime} to ${event.attendanceCloseTime}.`
+        : `Turned off attendance for ${event.title}.`,
+    );
   }
 
   const notifyResult = await maybeNotifyRsvpAudience(event, existing, user!, body);

@@ -33,6 +33,7 @@ const perms = {
   canAccessTemperamentShepherdingHub: false,
   canAccessAskShepherd: false,
   canModerateMiracleWall: false,
+  canManageAttendance: false,
 };
 
 test("cents parsing does not use binary floating totals", () => {
