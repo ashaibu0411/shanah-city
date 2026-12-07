@@ -760,8 +760,9 @@ export async function financeDashboard(actor: FinanceActor) {
       id: row.id,
       donorName: row.donorName,
       method: row.method,
-      fundKey: row.allocations[0]?.fundKey ?? "",
+      fundKey: row.allocations.length === 1 ? row.allocations[0]?.fundKey ?? "" : "",
       amountCents: row.amountCents,
+      allocations: row.allocations.map((line) => ({ fundKey: line.fundKey, amountCents: line.amountCents })),
       givenOn: row.givenOn,
     })),
     weekGrossCents: report.grossCents,
@@ -794,7 +795,19 @@ export async function listDonors(actor: FinanceActor) {
   const rows = await prisma.financeContribution.findMany({
     where: { donorKind: { not: "anonymous" } },
     orderBy: { donorName: "asc" },
-    select: { id: true, donorKind: true, donorName: true, donorEmail: true, donorPhone: true, userId: true, amountCents: true, status: true, givenOn: true },
+    select: {
+      id: true,
+      donorKind: true,
+      donorName: true,
+      donorEmail: true,
+      donorPhone: true,
+      userId: true,
+      amountCents: true,
+      method: true,
+      status: true,
+      givenOn: true,
+      allocations: { select: { fundKey: true, amountCents: true } },
+    },
   });
   return rows;
 }

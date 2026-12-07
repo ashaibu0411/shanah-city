@@ -41,6 +41,58 @@ html.dark .finance-shell {
 .finance-shell * { box-sizing: border-box; }
 .finance-shell { font-size: 16px; line-height: 1.45; }
 
+.fin-record-head .fin-nav-header {
+  position: sticky;
+  top: var(--fin-nav-top, 0px);
+  z-index: 36;
+  background: var(--fin-bg);
+}
+.fin-alloc {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--fin-line);
+}
+.fin-add-fund { margin-top: 16px; }
+.fin-alloc-remove {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fin-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.fin-alloc-summary {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--fin-line);
+  border-radius: 14px;
+  background: var(--fin-card);
+}
+.fin-alloc-summary p,
+.fin-alloc-list p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 6px 0;
+}
+.fin-gift-row { align-items: flex-start; }
+.fin-gift-row .fin-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--fin-ink);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
 .fin-nav-header {
   position: sticky;
   top: var(--fin-nav-top, 0px);
@@ -339,6 +391,8 @@ button.fin-row { width: 100%; border: 0; background: transparent; color: inherit
 }
 
 .fin-primary { background: #1c2744; color: #fff; }
+.fin-primary:disabled,
+.fin-secondary:disabled { opacity: 0.45; cursor: default; }
 html.dark .fin-primary { background: #f4f6fb; color: #12182c; }
 .fin-secondary { background: transparent; color: var(--fin-ink); border: 1px solid var(--fin-line); }
 
@@ -677,6 +731,7 @@ html.dark .fin-pdf-stage { background: #070b16; }
     bottom: auto;
     z-index: 34;
   }
+  .fin-record-head .fin-nav-header,
   .fin-nav-header { top: calc(var(--fin-nav-top, 0px) + 3.5rem); }
   .fin-dock-sheet {
     position: absolute;

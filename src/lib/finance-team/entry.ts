@@ -31,6 +31,23 @@ export type ExistingReference = {
   givenOn: string;
 };
 
+export function allocationError(paymentCents: number, lines: AllocationInput[]): string | null {
+  if (!Number.isInteger(paymentCents) || paymentCents <= 0) return "Enter the total payment received.";
+  if (!lines.length) return "Choose at least one fund.";
+  const seen = new Set<string>();
+  for (const line of lines) {
+    const fundKey = line.fundKey.trim();
+    if (!fundKey) return "Choose a fund.";
+    if (seen.has(fundKey)) return "Each fund can be chosen only once.";
+    seen.add(fundKey);
+    if (!Number.isInteger(line.amountCents) || line.amountCents <= 0) return "Each fund amount must be greater than zero.";
+  }
+  const allocated = sumCents(lines.map((line) => line.amountCents));
+  if (allocated > paymentCents) return "Allocated amounts cannot exceed the payment received.";
+  if (allocated !== paymentCents) return "Fund amounts must add up to the payment.";
+  return null;
+}
+
 export function validateContributionDraft(
   draft: ContributionDraft,
   extraFunds: FinanceFundDefinition[] = [],
@@ -39,16 +56,11 @@ export function validateContributionDraft(
   if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.givenOn)) return "Enter the date received.";
   if (!Number.isInteger(draft.amountCents) || draft.amountCents <= 0) return "Enter an amount greater than zero.";
   if (!draft.method.trim()) return "Choose a payment method.";
-  if (!draft.allocations.length) return "Choose at least one fund.";
-  if (draft.allocations.some((line) => !Number.isInteger(line.amountCents) || line.amountCents <= 0)) {
-    return "Each fund amount must be greater than zero.";
-  }
-  if (sumCents(draft.allocations.map((line) => line.amountCents)) !== draft.amountCents) {
-    return "Fund amounts must add up to the payment.";
-  }
-  for (const line of draft.allocations) {
-    if (!canonicalFundKey(line.fundKey, extraFunds)) return "Choose a known fund.";
-  }
+  const canonical = draft.allocations.map((line) => canonicalFundKey(line.fundKey, extraFunds));
+  if (canonical.some((key) => !key)) return "Choose a known fund.";
+  if (new Set(canonical).size !== canonical.length) return "Each fund can be chosen only once.";
+  const balance = allocationError(draft.amountCents, draft.allocations);
+  if (balance) return balance;
   if (draft.donorKind === "member" && !draft.userId) return "Choose a member.";
   if (draft.donorKind === "non_app" && !draft.donorName.trim()) return "Enter the donor name.";
   if (draft.donorKind === "anonymous" && (draft.donorEmail || draft.donorPhone || draft.userId)) {

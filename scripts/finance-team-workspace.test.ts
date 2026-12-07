@@ -3,11 +3,12 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { acknowledgmentBody, chooseAcknowledgment, financeAckDedupeKey, shouldAttemptAcknowledgment, smsThankYouBody } from "../src/lib/finance-team/acknowledgments";
 import { planCorrection } from "../src/lib/finance-team/corrections";
-import { classifySubmission, initialEntryStatus, memberReceiptIdentity, reportedIntentError, validateContributionDraft } from "../src/lib/finance-team/entry";
+import { allocationError, classifySubmission, initialEntryStatus, memberReceiptIdentity, reportedIntentError, validateContributionDraft } from "../src/lib/finance-team/entry";
+import { isTitheFund } from "../src/lib/covenant-partners/logic";
 import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, legacySheetsAsBatches, normalizeProcessorAmounts } from "../src/lib/finance-team/history";
 import { buildReportPdf, buildReportSpreadsheet } from "../src/lib/finance-team/exports";
 import { canonicalFundKey, countableFunds, findCatalogFund, fundKeyFromLabel, fundLabel, reorderCustomKeys, validateCustomFund } from "../src/lib/finance-team/funds";
-import { centsFromInput, centsFromLegacyFloat, formatCents } from "../src/lib/finance-team/money";
+import { centsFromInput, centsFromLegacyFloat, formatCents, sumCents } from "../src/lib/finance-team/money";
 import { denverWeek, formatWeekLabel, periodRange } from "../src/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "../src/lib/finance-team/preview";
 import { cashDenominationCheck, reconcileBatch } from "../src/lib/finance-team/reconciliation";
@@ -229,6 +230,100 @@ test("split gifts must balance and anonymous gifts cannot carry contact details"
     allocations: [{ fundKey: "offering", amountCents: 2000 }],
   });
   assert.match(anonymous ?? "", /contact/);
+});
+
+test("one Zelle payment can fund tithe, offering, and building without a second gift", () => {
+  const lines = [
+    { fundKey: "tithe", amountCents: 25000 },
+    { fundKey: "offering", amountCents: 10000 },
+    { fundKey: "building", amountCents: 15000 },
+  ];
+  assert.equal(allocationError(50000, lines), null);
+  assert.equal(sumCents(lines.map((line) => line.amountCents)), 50000);
+  const saved = validateContributionDraft({
+    idempotencyKey: "zelle-500",
+    donorKind: "member",
+    userId: "member-1",
+    donorName: "Ada Mensah",
+    amountCents: 50000,
+    method: "zelle",
+    givenOn: "2026-12-06",
+    allocations: lines,
+  });
+  assert.equal(saved, null);
+  assert.match(allocationError(50000, [lines[0], { fundKey: "tithe", amountCents: 25000 }]) ?? "", /only once/);
+  assert.match(allocationError(50000, [...lines, { fundKey: "missions", amountCents: 100 }]) ?? "", /exceed/);
+  assert.match(allocationError(50000, [lines[0], { fundKey: "offering", amountCents: -1 }]) ?? "", /greater than zero/);
+  const custom = validateContributionDraft({
+    idempotencyKey: "custom-fund",
+    donorKind: "member",
+    userId: "member-1",
+    donorName: "Ada Mensah",
+    amountCents: 4000,
+    method: "cash",
+    givenOn: "2026-12-06",
+    allocations: [{ fundKey: "youth_outreach", amountCents: 4000 }],
+  }, [{ key: "youth_outreach", label: "Youth Outreach", restricted: false, aliases: ["youth_outreach"], system: false, active: true }]);
+  assert.equal(custom, null);
+  const report = buildContributionReport({
+    start: "2026-12-01",
+    end: "2026-12-07",
+    gifts: lines.map((line, index) => ({
+      id: `zelle-500:${index}`,
+      givenOn: "2026-12-06",
+      method: "zelle",
+      fundKey: line.fundKey,
+      amountCents: line.amountCents,
+      donorKind: "member" as const,
+      status: "verified" as const,
+    })),
+    batches: [],
+    processors: [],
+  });
+  assert.equal(report.grossCents, 50000);
+  assert.equal(report.byFund.tithe, 25000);
+  assert.equal(report.byFund.offering, 10000);
+  assert.equal(report.byFund.building, 15000);
+  const counted = buildContributionReport({
+    start: "2026-12-01",
+    end: "2026-12-07",
+    gifts: lines.map((line, index) => ({
+      id: `zelle-500:${index}`,
+      givenOn: "2026-12-06",
+      method: "zelle",
+      fundKey: line.fundKey,
+      amountCents: line.amountCents,
+      donorKind: "member" as const,
+      status: "verified" as const,
+      serviceCountId: "sunday",
+    })),
+    batches: [{
+      id: "sunday",
+      serviceDate: "2026-12-06",
+      serviceKey: "sunday_celebration",
+      status: "approved",
+      lines: lines.map((line) => ({ fundKey: line.fundKey, method: "cash", amountCents: line.amountCents })),
+    }],
+    processors: [],
+  });
+  assert.equal(counted.grossCents, 50000);
+  const statement = buildDonorStatement({
+    donorName: "Ada Mensah",
+    start: "2026-12-01",
+    end: "2026-12-07",
+    lines,
+  });
+  assert.equal(statement.totalCents, 50000);
+  assert.equal(statement.lines.length, 3);
+  const titheOnly = sumCents(lines.filter((line) => isTitheFund(line.fundKey)).map((line) => line.amountCents));
+  assert.equal(titheOnly, 25000);
+  const reversal = planCorrection({ originalCents: 50000, priorDeltaCents: 0, kind: "reversal" });
+  assert.ok(!("error" in reversal));
+  if (!("error" in reversal)) assert.equal(reversal.effectiveCents, 0);
+  const form = readFileSync(new URL("../src/components/finance-team/FinanceWorkspace.tsx", import.meta.url), "utf8");
+  assert.match(form, /Total Payment Received/);
+  assert.match(form, /Add Another Fund/);
+  assert.doesNotMatch(form, /Amount for this fund<input/);
 });
 
 test("Denver weeks run Monday through Sunday", () => {
