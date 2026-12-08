@@ -99,8 +99,8 @@ export type StoredSettlement = {
   payoutId: string | null;
 };
 
-export function settlementApprovalError(isSeniorPastor: boolean, phrase: string) {
-  if (!isSeniorPastor) return "Only the Senior Pastor can store processor settlements.";
+export function settlementApprovalError(canApprove: boolean, phrase: string) {
+  if (!canApprove) return "Reconciliation approval permission is required.";
   if (phrase !== SETTLEMENT_APPROVAL_PHRASE) return "Review the preview, then type the approval phrase.";
   return null;
 }
@@ -154,7 +154,13 @@ export function settlementReasonLabel(reason: string | null) {
     case "stripe_unavailable":
       return "Stripe could not be read for this gift.";
     case "charge_not_found":
-      return "This invoice or checkout has no charge on the stored payment.";
+      return "Stripe did not return a charge for this stored payment.";
+    case "invoice_paid_without_charge":
+      return "Stripe shows this invoice as paid, but it did not return the charge for this invoice.";
+    case "invoice_payment_not_loaded":
+      return "The invoice payment was found, but Stripe did not return its charge.";
+    case "balance_transaction_missing":
+      return "Stripe returned the charge, but not the balance transaction that shows the fee and net proceeds.";
     case "stripe_test_reference":
       return "This is a Stripe test payment. It is not in the live account.";
     case "payment_not_completed":
@@ -177,8 +183,6 @@ export function settlementReasonLabel(reason: string | null) {
       return "The charge amount does not match the contribution.";
     case "anedot_transaction_net_not_recorded":
       return "Anedot did not confirm the transaction net.";
-    case "balance_transaction_missing":
-      return "Stripe did not return a balance transaction fee.";
     case "donor_covered_fee_not_confirmed":
       return "The donor-covered fee is not confirmed.";
     case "net_proceeds_not_confirmed":
@@ -541,6 +545,7 @@ export function sampleProcessorPreview(): { lines: ProcessorPreviewLine[]; summa
     originalContributionCents: 100,
     ledgerFound: true,
     settlementDate: null,
+    ledgerNetCents: 100,
     facts: interpretAnedotSettlement({
       contributionCents: 100,
       grossCents: 134,

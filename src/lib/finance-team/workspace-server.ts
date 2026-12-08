@@ -35,13 +35,19 @@ import { buildContributionReport, type ProcessorEntry, type ReportBatch, type Re
 import { cashDenominationCheck, reconcileBatch, validateCountLines } from "@/lib/finance-team/reconciliation";
 import {
   canIndependentlyApprove,
+  defaultReconcileActions,
   FINANCE_ACCESS_ADMIN_PERMISSION,
+  FINANCE_RECONCILE_ACTIONS,
+  FINANCE_RECONCILE_PERMISSION,
   FINANCE_ROLE_PERMISSION,
   financeAccessPresentation,
+  financeReconcileDenyPermission,
+  financeReconcilePermissionKeys,
   isFinanceAccessLevel,
   roleFromPermission,
   rolesForAccessLevel,
   type FinanceAccessLevel,
+  type FinanceReconcileAction,
   type FinanceRole,
 } from "@/lib/finance-team/roles";
 import { buildDonorStatement, DEFAULT_STATEMENT_LANGUAGE } from "@/lib/finance-team/statements";
@@ -744,7 +750,8 @@ export async function searchGuestDonors(actor: FinanceActor, query: string) {
 function actorCapabilities(actor: FinanceActor) {
   const canRead = actorAllows(actor, "read");
   const canCount = actorAllows(actor, "count_read");
-  const scope = canRead ? "full" : canCount ? "counts" : "access";
+  const canReconcileView = actorAllows(actor, "reconcile_view");
+  const scope = canRead ? "full" : canCount ? "counts" : canReconcileView ? "reconcile" : "access";
   return {
     roles: actor.roles,
     canManageAccess: actor.canManageAccess,
@@ -753,6 +760,13 @@ function actorCapabilities(actor: FinanceActor) {
     canCount: actorAllows(actor, "count"),
     canManageFunds: actorAllows(actor, "manage_funds"),
     isSeniorPastor: actor.isSeniorPastor,
+    canReconcileView,
+    canReconcilePreview: actorAllows(actor, "reconcile_preview"),
+    canReconcileApprove: actorAllows(actor, "reconcile_approve"),
+    canReconcileExport: actorAllows(actor, "reconcile_export"),
+    canReconcileHistory: actorAllows(actor, "reconcile_history"),
+    approverName: actor.user.name,
+    approverRole: actor.isSeniorPastor ? "Senior Pastor" : financeAccessPresentation(actor.roles).label,
     scope,
   };
 }
@@ -900,6 +914,22 @@ export async function financeDashboard(actor: FinanceActor) {
     });
     return { ...caps, pending: 0, counts, recent: [], weekGrossCents: 0, weekLabel: "", weekStart: "", weekEnd: "" };
   }
+  if (caps.scope === "reconcile") {
+    assertFinanceAction(actor, "reconcile_view");
+    return {
+      ...caps,
+      pending: 0,
+      counts: [],
+      recent: [],
+      weekGrossCents: 0,
+      weekLabel: "",
+      weekStart: "",
+      weekEnd: "",
+      processorStatus: await processorReconciliationStatus(actor),
+      reconciliationNotices: actor.isSeniorPastor ? await reconciliationNotices(actor.user.id) : [],
+      approvalHistory: caps.canReconcileHistory ? await reconciliationApprovalHistory() : [],
+    };
+  }
   if (caps.scope === "access") {
     assertFinanceAction(actor, "manage_team");
     return { ...caps, pending: 0, counts: [], recent: [], weekGrossCents: 0, weekLabel: "", weekStart: "", weekEnd: "" };
@@ -933,8 +963,29 @@ export async function financeDashboard(actor: FinanceActor) {
     weekEnd: week.endSunday,
     weekLabel: formatWeekLabel(week.startMonday, week.endSunday),
     ...actorCapabilities(actor),
-    ...(actor.isSeniorPastor ? { processorStatus: await processorReconciliationStatus(actor) } : {}),
+    ...(actorAllows(actor, "reconcile_view") ? { processorStatus: await processorReconciliationStatus(actor) } : {}),
+    reconciliationNotices: actor.isSeniorPastor ? await reconciliationNotices(actor.user.id) : [],
+    approvalHistory: actorAllows(actor, "reconcile_history") ? await reconciliationApprovalHistory() : [],
   };
+}
+
+async function reconciliationApprovalHistory() {
+  return prisma.financeAuditEvent.findMany({
+    where: { action: "processor_reconciliation_approved" },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+    select: { id: true, actorId: true, actorName: true, summary: true, createdAt: true, after: true },
+  });
+}
+
+async function reconciliationNotices(pastorId: string) {
+  const events = await prisma.financeAuditEvent.findMany({
+    where: { action: "processor_reconciliation_approved", actorId: { not: pastorId } },
+    orderBy: { createdAt: "desc" },
+    take: 5,
+    select: { id: true, summary: true, createdAt: true },
+  });
+  return events.map((event) => ({ ...event, href: `/finance/reconciliation#approval-${event.id}` }));
 }
 
 export async function listPending(actor: FinanceActor) {
@@ -997,7 +1048,7 @@ export async function saveFund(actor: FinanceActor, input: { key: string; label:
 const FINANCE_JOB_PERMISSIONS = Object.values(FINANCE_ROLE_PERMISSION);
 
 function accessSnapshot(grants: { permission: string; active: boolean }[]) {
-  const job = grants.filter((grant) => grant.permission !== FINANCE_ACCESS_ADMIN_PERMISSION);
+  const job = grants.filter((grant) => grant.permission !== FINANCE_ACCESS_ADMIN_PERMISSION && !grant.permission.startsWith("finance.reconcile_") && !grant.permission.startsWith("finance.deny.reconcile_"));
   const admin = grants.find((grant) => grant.permission === FINANCE_ACCESS_ADMIN_PERMISSION);
   const rolesFor = (rows: { permission: string }[]) => rows
     .map((grant) => roleFromPermission(grant.permission))
@@ -1018,6 +1069,19 @@ function accessSnapshot(grants: { permission: string; active: boolean }[]) {
   };
 }
 
+function reconcileFlags(roles: readonly FinanceRole[], grants: { permission: string; active: boolean }[]) {
+  const active = new Set(grants.filter((grant) => grant.active).map((grant) => grant.permission));
+  const defaults = new Set(defaultReconcileActions(roles));
+  const flags = { view: false, preview: false, approve: false, export: false, history: false };
+  for (const action of FINANCE_RECONCILE_ACTIONS) {
+    const short = action.replace("reconcile_", "") as keyof typeof flags;
+    const denied = active.has(financeReconcileDenyPermission(action));
+    const granted = active.has(FINANCE_RECONCILE_PERMISSION[action]);
+    flags[short] = denied ? false : granted || defaults.has(action);
+  }
+  return flags;
+}
+
 async function financeGrantsFor(userId: string) {
   return prisma.delegatedPermission.findMany({
     where: { userId, permission: { in: [...FINANCE_JOB_PERMISSIONS, FINANCE_ACCESS_ADMIN_PERMISSION] } },
@@ -1025,10 +1089,55 @@ async function financeGrantsFor(userId: string) {
   });
 }
 
+const RECONCILE_INPUT = {
+  view: "reconcile_view",
+  preview: "reconcile_preview",
+  approve: "reconcile_approve",
+  export: "reconcile_export",
+  history: "reconcile_history",
+} as const;
+
+async function syncReconcilePermissions(
+  actor: FinanceActor,
+  userId: string,
+  roles: readonly FinanceRole[],
+  wanted: Partial<Record<keyof typeof RECONCILE_INPUT, boolean>> | undefined,
+) {
+  if (!actor.isSeniorPastor || !wanted) return;
+  const defaults = new Set(defaultReconcileActions(roles));
+  for (const [short, action] of Object.entries(RECONCILE_INPUT) as Array<[keyof typeof RECONCILE_INPUT, FinanceReconcileAction]>) {
+    const on = wanted[short] === true;
+    const grant = FINANCE_RECONCILE_PERMISSION[action];
+    const deny = financeReconcileDenyPermission(action);
+    if (on && !defaults.has(action)) {
+      await prisma.delegatedPermission.upsert({
+        where: { userId_permission: { userId, permission: grant } },
+        create: { userId, permission: grant, grantedBy: actor.user.id, active: true },
+        update: { grantedBy: actor.user.id, active: true },
+      });
+      await prisma.delegatedPermission.deleteMany({ where: { userId, permission: deny } });
+    } else if (!on && defaults.has(action)) {
+      await prisma.delegatedPermission.upsert({
+        where: { userId_permission: { userId, permission: deny } },
+        create: { userId, permission: deny, grantedBy: actor.user.id, active: true },
+        update: { grantedBy: actor.user.id, active: true },
+      });
+      await prisma.delegatedPermission.deleteMany({ where: { userId, permission: grant } });
+    } else {
+      await prisma.delegatedPermission.deleteMany({ where: { userId, permission: { in: [grant, deny] } } });
+    }
+  }
+}
+
 export async function setFinanceAccess(
   actor: FinanceActor,
   userId: string,
-  input: { status: "active" | "suspended" | "revoked"; level?: string; accessAdministrator?: boolean },
+  input: {
+    status: "active" | "suspended" | "revoked";
+    level?: string;
+    accessAdministrator?: boolean;
+    reconcile?: Partial<Record<keyof typeof RECONCILE_INPUT, boolean>>;
+  },
 ) {
   assertFinanceAction(actor, "manage_team");
   assertWritesAllowed();
@@ -1044,18 +1153,20 @@ export async function setFinanceAccess(
   const before = accessSnapshot(beforeGrants);
   const name = member.displayName?.trim() || member.name;
   const level = input.level && isFinanceAccessLevel(input.level) ? input.level : null;
-  if (input.status === "active" && input.level && !level) {
+  if (input.status === "active" && input.level && !level && input.level !== "reconcile") {
     throw new FinanceInputError("Choose Finance Administrator, Finance Officer, or Sunday Offering Counter.");
   }
 
+  const reconcileLevel = input.level === "reconcile";
+  const reconcileOnly = input.status === "active" && !level && (reconcileLevel || Boolean(input.reconcile && Object.values(input.reconcile).some(Boolean)));
   if (input.status === "revoked") {
-    await prisma.delegatedPermission.deleteMany({ where: { userId: member.id, permission: { in: FINANCE_JOB_PERMISSIONS } } });
+    await prisma.delegatedPermission.deleteMany({ where: { userId: member.id, permission: { in: [...FINANCE_JOB_PERMISSIONS, ...financeReconcilePermissionKeys()] } } });
     if (actor.isSeniorPastor) {
       await prisma.delegatedPermission.deleteMany({ where: { userId: member.id, permission: FINANCE_ACCESS_ADMIN_PERMISSION } });
     }
   } else if (input.status === "suspended") {
     await prisma.delegatedPermission.updateMany({
-      where: { userId: member.id, permission: { in: FINANCE_JOB_PERMISSIONS } },
+      where: { userId: member.id, permission: { in: [...FINANCE_JOB_PERMISSIONS, ...financeReconcilePermissionKeys()] } },
       data: { active: false },
     });
     if (actor.isSeniorPastor) {
@@ -1064,6 +1175,8 @@ export async function setFinanceAccess(
         data: { active: false },
       });
     }
+  } else if (reconcileLevel) {
+    await prisma.delegatedPermission.deleteMany({ where: { userId: member.id, permission: { in: FINANCE_JOB_PERMISSIONS } } });
   } else if (level) {
     const nextRoles = rolesForAccessLevel(level);
     const nextPermissions = nextRoles.map((role) => FINANCE_ROLE_PERMISSION[role]);
@@ -1076,9 +1189,9 @@ export async function setFinanceAccess(
         update: { grantedBy: actor.user.id, active: true },
       })),
     ]);
-  } else {
+  } else if (!reconcileOnly) {
     const restored = await prisma.delegatedPermission.updateMany({
-      where: { userId: member.id, permission: { in: FINANCE_JOB_PERMISSIONS } },
+      where: { userId: member.id, permission: { in: [...FINANCE_JOB_PERMISSIONS, ...financeReconcilePermissionKeys()] } },
       data: { active: true },
     });
     if (actor.isSeniorPastor) {
@@ -1087,9 +1200,14 @@ export async function setFinanceAccess(
         data: { active: true },
       });
     }
-    if (restored.count === 0 && !beforeGrants.some((grant) => grant.permission === FINANCE_ACCESS_ADMIN_PERMISSION)) {
+    if (restored.count === 0 && !beforeGrants.some((grant) => grant.permission === FINANCE_ACCESS_ADMIN_PERMISSION) && !reconcileOnly) {
       throw new FinanceInputError("Choose Finance Administrator, Finance Officer, or Sunday Offering Counter.");
     }
+  }
+
+  if (input.status === "active") {
+    const roles = level ? rolesForAccessLevel(level) : reconcileLevel ? [] : before.roles;
+    await syncReconcilePermissions(actor, member.id, roles, input.reconcile);
   }
 
   if (actor.isSeniorPastor && typeof input.accessAdministrator === "boolean" && input.status !== "revoked" && input.status !== "suspended") {
@@ -1313,7 +1431,7 @@ export async function reorderFunds(actor: FinanceActor, keys: string[]) {
 export async function listTeam(actor: FinanceActor) {
   assertFinanceAction(actor, "manage_team");
   const grants = await prisma.delegatedPermission.findMany({
-    where: { permission: { in: [...FINANCE_JOB_PERMISSIONS, FINANCE_ACCESS_ADMIN_PERMISSION] } },
+    where: { permission: { in: [...FINANCE_JOB_PERMISSIONS, FINANCE_ACCESS_ADMIN_PERMISSION, ...financeReconcilePermissionKeys()] } },
     orderBy: { createdAt: "desc" },
     select: { userId: true, permission: true, active: true },
   });
@@ -1325,18 +1443,24 @@ export async function listTeam(actor: FinanceActor) {
   const members = userIds.flatMap((userId) => {
     const user = byUser.get(userId);
     if (!user) return [];
-    const snapshot = accessSnapshot(grants.filter((grant) => grant.userId === userId));
+    const rows = grants.filter((grant) => grant.userId === userId);
+    const snapshot = accessSnapshot(rows);
+    const reconcile = reconcileFlags(snapshot.roles, rows);
+    const reconcileActive = rows.some((grant) => grant.active && grant.permission.startsWith("finance.reconcile_"));
     const shown = presentMember(user);
+    const label = snapshot.roles.length || snapshot.accessAdministrator ? snapshot.label : reconcileActive ? "Reconciliation access" : snapshot.label;
+    const status = snapshot.roles.length || snapshot.accessAdministrator ? snapshot.status : reconcileActive ? "active" as const : snapshot.status;
     return [{
       userId,
       name: shown.name,
       email: shown.email,
       phone: shown.phone,
       avatarUrl: shown.avatarUrl,
-      label: snapshot.label,
+      label,
       level: snapshot.level,
-      status: snapshot.status,
+      status,
       accessAdministrator: snapshot.accessAdministrator,
+      reconcile,
     }];
   }).sort((a, b) => a.name.localeCompare(b.name));
   return { members, canAppointAccessAdmin: actor.isSeniorPastor, ...actorCapabilities(actor) };

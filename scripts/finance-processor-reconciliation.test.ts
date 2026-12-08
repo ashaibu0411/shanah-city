@@ -212,7 +212,7 @@ assert.equal(summary.bankDepositsConfirmed, null);
 assert.equal(summary.payoutsMatched, 0);
 assert.deepEqual(knownSum([null, null]), { cents: 0, recorded: 0, missing: 2 });
 
-assert.equal(settlementApprovalError(false, SETTLEMENT_APPROVAL_PHRASE), "Only the Senior Pastor can store processor settlements.");
+assert.equal(settlementApprovalError(false, SETTLEMENT_APPROVAL_PHRASE), "Reconciliation approval permission is required.");
 assert.equal(settlementApprovalError(true, "approve"), "Review the preview, then type the approval phrase.");
 assert.equal(settlementApprovalError(true, SETTLEMENT_APPROVAL_PHRASE), null);
 assert.equal(publicSettlementError(new Error("Invalid key sk_live_secret")), "Stripe reconciliation preview failed.");
@@ -247,6 +247,9 @@ assert.equal(route.includes("body.parts"), true);
 assert.equal(route.includes("canonicalSettlement") === false, true);
 const script = fs.readFileSync(new URL("./finance-stripe-settlement-dry-run.ts", import.meta.url), "utf8");
 assert.equal(script.includes("Refusing to write."), true);
+assert.equal(server.includes("payments.data.payment.payment_intent.latest_charge.balance_transaction"), false);
+assert.equal(server.includes("data.payment.payment_intent"), true);
+assert.equal(server.includes("latest_charge.balance_transaction"), true);
 
 const tithe224 = stripeSettlementDraft({
   givingRecordId: "gift-224-verified",

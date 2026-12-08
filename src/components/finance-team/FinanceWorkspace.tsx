@@ -64,7 +64,7 @@ function hrefFor(section: string, sample: boolean, query: Record<string, string>
 type NavOverride = { label: string; onBack: () => void } | null;
 type PdfRequest = { title: string; url: string; filename: string; backLabel?: string };
 
-export function FinanceWorkspace({ section = "", sample = false, isSeniorPastor = false, initialStep = 0, initialIntent = "", initialTab = "overview", initialMemberId = "", initialFrom = "", initialMore = false, initialDate = "" }: { section?: string; sample?: boolean; isSeniorPastor?: boolean; initialStep?: number; initialIntent?: string; initialTab?: string; initialMemberId?: string; initialFrom?: string; initialMore?: boolean; initialDate?: string }) {
+export function FinanceWorkspace({ section = "", sample = false, canViewReconciliation = false, canPreviewReconciliation = false, canApproveReconciliation = false, canExportReconciliation = false, canHistoryReconciliation = false, approverName = "", approverRole = "", initialStep = 0, initialIntent = "", initialTab = "overview", initialMemberId = "", initialFrom = "", initialMore = false, initialDate = "" }: { section?: string; sample?: boolean; canViewReconciliation?: boolean; canPreviewReconciliation?: boolean; canApproveReconciliation?: boolean; canExportReconciliation?: boolean; canHistoryReconciliation?: boolean; approverName?: string; approverRole?: string; initialStep?: number; initialIntent?: string; initialTab?: string; initialMemberId?: string; initialFrom?: string; initialMore?: boolean; initialDate?: string }) {
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(sample ? "Sample records only. Nothing here is a real gift." : null);
   const [noticeTone, setNoticeTone] = useState<"ok" | "error">(sample ? "ok" : "error");
@@ -74,9 +74,9 @@ export function FinanceWorkspace({ section = "", sample = false, isSeniorPastor 
   const [data, setData] = useState<Record<string, unknown>>(sample ? sampleData(section) : {});
   const loadRequest = useRef(0);
   const [more, setMore] = useState(initialMore);
+  const [compactHead, setCompactHead] = useState(false);
   const [knownScope, setKnownScope] = useState(sample ? "full" : "");
   const [knownAccess, setKnownAccess] = useState(sample);
-  const [knownPastor, setKnownPastor] = useState(sample || isSeniorPastor);
   const [pdfDoc, setPdfDoc] = useState<PdfRequest | null>(null);
   const [step, setStep] = useState(initialStep);
   const [amount, setAmount] = useState(sample ? "150.00" : "");
@@ -453,7 +453,6 @@ export function FinanceWorkspace({ section = "", sample = false, isSeniorPastor 
       setKnownScope(data.scope);
       setKnownAccess(data.canManageAccess === true);
     }
-    if (data.isSeniorPastor === true || data.isSeniorPastor === false) setKnownPastor(data.isSeniorPastor === true);
   }, [data]);
 
   useEffect(() => {
@@ -485,28 +484,22 @@ export function FinanceWorkspace({ section = "", sample = false, isSeniorPastor 
 
   const scope = sample ? "full" : knownScope || (FULL_SECTIONS.has(section) ? "full" : "");
   const canManageAccess = sample || knownAccess;
-  const seniorPastor = sample || knownPastor;
+  const viewReconciliation = sample || (ready ? data.canReconcileView === true : canViewReconciliation);
+  const previewReconciliation = sample || (ready ? data.canReconcilePreview === true : canPreviewReconciliation);
+  const approveReconciliation = sample || (ready ? data.canReconcileApprove === true : canApproveReconciliation);
+  const exportReconciliation = sample || (ready ? data.canReconcileExport === true : canExportReconciliation);
+  const historyReconciliation = sample || (ready ? data.canReconcileHistory === true : canHistoryReconciliation);
+  const signedApprover = sample ? "Sample reviewer" : String(data.approverName || approverName);
+  const signedRole = sample ? "Senior Pastor" : String(data.approverRole || approverRole);
 
   return (
-    <div className="finance-shell">
-      <FinanceDock section={section} sample={sample} scope={scope} canManageAccess={canManageAccess} seniorPastor={seniorPastor} more={more} onMore={() => setMore((open) => !open)} />
+    <div className={`finance-shell${compactHead ? " is-compact" : ""}`}>
+      <FinanceSide section={section} sample={sample} scope={scope} canManageAccess={canManageAccess} canViewReconciliation={viewReconciliation} />
+      <div className="fin-column">
+      <FinanceDock section={section} sample={sample} scope={scope} canManageAccess={canManageAccess} canViewReconciliation={viewReconciliation} more={more} onMore={() => setMore((open) => !open)} />
       {pdfDoc ? <FinancePdfViewer title={pdfDoc.title} url={pdfDoc.url} filename={pdfDoc.filename} backLabel={pdfDoc.backLabel} onClose={() => setPdfDoc(null)} /> : null}
       {message ? <p className={`fin-status${noticeTone === "ok" ? " ok" : ""}`} role="status">{message}</p> : null}
-      {section === "" ? (
-        <Home
-          sample={sample}
-          more={more}
-          onMore={() => setMore((open) => !open)}
-          pending={sample ? Number(data.pending ?? 0) : ready ? Number(data.pending ?? 0) : 0}
-          recent={sample ? ((data.recent as GiftRow[] | undefined) ?? []) : ready ? ((data.recent as GiftRow[] | undefined) ?? []) : []}
-          grossCents={sample ? Number((data.report as ReportShape | undefined)?.grossCents ?? 0) : ready ? Number(data.weekGrossCents ?? 0) : 0}
-          weekLabel={sample ? "Nov 30–Dec 6, 2026" : ready ? String(data.weekLabel ?? "") : "Loading this week"}
-          ready={sample || ready}
-          scope={scope}
-          canManageAccess={canManageAccess}
-          seniorPastor={seniorPastor}
-        />
-      ) : (
+      {section === "" ? null : (
         <div className="fin-record-head">
           {section === "record" && !savedGift && step > 0 ? (
             <FinanceNavHeader label="Previous step" onBack={() => setStep(step - 1)} />
@@ -523,6 +516,22 @@ export function FinanceWorkspace({ section = "", sample = false, isSeniorPastor 
           </header>
         </div>
       )}
+      <div className="fin-scroll" onScroll={(event) => setCompactHead(event.currentTarget.scrollTop > 12)}>
+      {section === "" ? (
+        <Home
+          sample={sample}
+          more={more}
+          onMore={() => setMore((open) => !open)}
+          pending={sample ? Number(data.pending ?? 0) : ready ? Number(data.pending ?? 0) : 0}
+          recent={sample ? ((data.recent as GiftRow[] | undefined) ?? []) : ready ? ((data.recent as GiftRow[] | undefined) ?? []) : []}
+          grossCents={sample ? Number((data.report as ReportShape | undefined)?.grossCents ?? 0) : ready ? Number(data.weekGrossCents ?? 0) : 0}
+          weekLabel={sample ? "Nov 30–Dec 6, 2026" : ready ? String(data.weekLabel ?? "") : "Loading this week"}
+          ready={sample || ready}
+          scope={scope}
+          canManageAccess={canManageAccess}
+          canViewReconciliation={viewReconciliation}
+        />
+      ) : null}
 
       {section === "record" && savedGift ? (
         <div className="fin-page">
@@ -770,10 +779,21 @@ export function FinanceWorkspace({ section = "", sample = false, isSeniorPastor 
       {section === "pending" ? <PendingList data={data} sample={sample} loading={sectionLoading} onNav={rememberNav} onVerify={(contributionId) => void post({ action: "verify", contributionId })} /> : null}
       {section === "activity" ? <ActivityList sample={sample} data={data} loading={sectionLoading} onOpenPdf={setPdfDoc} /> : null}
       {section === "reconciliation" || section === "reconcile" ? (
-        seniorPastor ? (
-          <ProcessorReconciliation sample={sample} status={data.processorStatus as { onlineGifts: number; stripeGifts: number; anedotGifts: number; verifiedSettlements: number; outstanding: number } | undefined} />
+        viewReconciliation ? (
+          <ProcessorReconciliation
+            sample={sample}
+            canPreview={previewReconciliation}
+            canApprove={approveReconciliation}
+            canExport={exportReconciliation}
+            canHistory={historyReconciliation}
+            approverName={signedApprover}
+            approverRole={signedRole}
+            notices={(data.reconciliationNotices as { id: string; summary: string; href?: string }[] | undefined) ?? []}
+            history={(data.approvalHistory as { id: string; actorName: string; summary: string; createdAt: string; after?: Record<string, unknown> }[] | undefined) ?? []}
+            status={data.processorStatus as { onlineGifts: number; stripeGifts: number; anedotGifts: number; verifiedSettlements: number; outstanding: number } | undefined}
+          />
         ) : ready ? (
-          <p className="fin-page fin-meta">Processor reconciliation is limited to the Senior Pastor.</p>
+          <p className="fin-page fin-meta">Processor reconciliation is not available for this account.</p>
         ) : (
           <p className="fin-page fin-meta">Loading processor reconciliation</p>
         )
@@ -781,7 +801,7 @@ export function FinanceWorkspace({ section = "", sample = false, isSeniorPastor 
       {section === "service-counts/reconciliation" ? <Reconcile data={data} sample={sample} loading={sectionLoading} onOpenPdf={setPdfDoc} /> : null}
       {section === "donors" ? <DonorList sample={sample} data={data} loading={sectionLoading} initialMemberId={donorFocus} onFocus={setDonorFocus} /> : null}
       {section === "thanks" ? <Thanks data={data} loading={sectionLoading} onResend={(contributionId) => void post({ action: "resend", contributionId })} /> : null}
-      {section === "reports" ? <ReportView data={data} sample={sample} seniorPastor={seniorPastor} report={report} onOpenPdf={setPdfDoc} /> : null}
+      {section === "reports" ? <ReportView data={data} sample={sample} canViewReconciliation={viewReconciliation} report={report} onOpenPdf={setPdfDoc} /> : null}
       {section === "statements" ? <StatementForm sample={sample} onNav={rememberNav} onDraft={post} onOpenPdf={setPdfDoc} /> : null}
       {section === "categories" ? <CategoryList sample={sample} data={data} onSave={post} /> : null}
       {section === "covenant" ? <CovenantPartners sample={sample} initialTab={initialTab} initialStep={initialStep} onNav={rememberNav} onOpenPdf={setPdfDoc} /> : null}
@@ -796,25 +816,48 @@ export function FinanceWorkspace({ section = "", sample = false, isSeniorPastor 
           onSave={post}
         />
       ) : null}
+      </div>
+      </div>
     </div>
   );
 }
 
-function managementItems(scope: string, canManageAccess: boolean, seniorPastor: boolean) {
-  const limited = scope === "counts" || scope === "access";
+function managementItems(scope: string, canManageAccess: boolean, canViewReconciliation: boolean) {
+  const limited = scope === "counts" || scope === "access" || scope === "reconcile";
   const shared = MORE.filter(([key]) => key !== "sheets");
   return [
     ...(canManageAccess ? [["access", "Finance Team Access"] as const] : []),
     ...(limited ? [] : [
       ["sheets", "Weekly sheets"] as const,
-      ...(seniorPastor ? [["reconciliation", "Processor Reconciliation"] as const] : []),
+      ...(canViewReconciliation ? [["reconciliation", "Processor Reconciliation"] as const] : []),
       ["service-counts/reconciliation", "Service Count Reconciliation"] as const,
       ...shared,
     ]),
+    ...(limited && canViewReconciliation ? [["reconciliation", "Processor Reconciliation"] as const] : []),
   ];
 }
 
-function FinanceDock({ section, sample, scope, canManageAccess, seniorPastor, more, onMore }: { section: string; sample: boolean; scope: string; canManageAccess: boolean; seniorPastor: boolean; more: boolean; onMore: () => void }) {
+function FinanceSide({ section, sample, scope, canManageAccess, canViewReconciliation }: { section: string; sample: boolean; scope: string; canManageAccess: boolean; canViewReconciliation: boolean }) {
+  const full = scope === "full" || (scope === "" && !canViewReconciliation);
+  const links: Array<[string, string]> = [
+    ...(full ? [["", "Overview"], ["activity", "Activity"], ["reports", "Reports"], ["sheets", "Service Counts"], ["covenant", "Covenant Partners"]] as Array<[string, string]> : []),
+    ...(scope === "counts" ? [["sheets", "Service Counts"] as [string, string]] : []),
+    ...(canViewReconciliation ? [["reconciliation", "Reconciliation"] as [string, string]] : []),
+    ...(full ? [["settings", "Finance Settings"] as [string, string]] : []),
+    ...(canManageAccess ? [["access", "Finance Team Access"] as [string, string]] : []),
+  ];
+  return (
+    <nav className="fin-side" aria-label="Finance">
+      <p className="fin-side-label">Finance</p>
+      {links.map(([key, label]) => (
+        <Link key={key || "overview"} href={financeHref(key, sample)} aria-current={section === key ? "page" : undefined}>{label}</Link>
+      ))}
+      <Link className="fin-side-return" href="/">Return to Church App</Link>
+    </nav>
+  );
+}
+
+function FinanceDock({ section, sample, scope, canManageAccess, canViewReconciliation, more, onMore }: { section: string; sample: boolean; scope: string; canManageAccess: boolean; canViewReconciliation: boolean; more: boolean; onMore: () => void }) {
   const router = useRouter();
   const [hash, setHash] = useState("");
   useEffect(() => {
@@ -827,7 +870,7 @@ function FinanceDock({ section, sample, scope, canManageAccess, seniorPastor, mo
   const full = scope === "full";
   const countsOnly = scope === "counts";
   const accessOnly = scope === "access";
-  const items = managementItems(scope, canManageAccess, seniorPastor);
+  const items = managementItems(scope, canManageAccess, canViewReconciliation);
   const motion = () => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth") as ScrollBehavior;
 
   function closeIfOpen() {
@@ -915,7 +958,7 @@ function FinanceDock({ section, sample, scope, canManageAccess, seniorPastor, mo
   );
 }
 
-function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, ready, scope, canManageAccess, seniorPastor }: { sample: boolean; more: boolean; onMore: () => void; pending: number; recent: GiftRow[]; grossCents: number; weekLabel: string; ready: boolean; scope: string; canManageAccess: boolean; seniorPastor: boolean }) {
+function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, ready, scope, canManageAccess, canViewReconciliation }: { sample: boolean; more: boolean; onMore: () => void; pending: number; recent: GiftRow[]; grossCents: number; weekLabel: string; ready: boolean; scope: string; canManageAccess: boolean; canViewReconciliation: boolean }) {
   const countsOnly = scope === "counts";
   const accessOnly = scope === "access";
   const primary = countsOnly
@@ -923,7 +966,7 @@ function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, re
     : accessOnly
       ? [] as const
       : PRIMARY;
-  const moreItems = managementItems(scope, canManageAccess, seniorPastor);
+  const moreItems = managementItems(scope, canManageAccess, canViewReconciliation);
   const showDonors = !countsOnly && !accessOnly && (sample || scope === "full");
   return (
     <div className="fin-home">
@@ -1331,7 +1374,7 @@ function Thanks({ data, loading, onResend }: { data: Record<string, unknown>; lo
   );
 }
 
-function ReportView({ data, sample, seniorPastor, report, onOpenPdf }: { data: Record<string, unknown>; sample: boolean; seniorPastor: boolean; report?: ReportShape; onOpenPdf: (pdf: PdfRequest) => void }) {
+function ReportView({ data, sample, canViewReconciliation, report, onOpenPdf }: { data: Record<string, unknown>; sample: boolean; canViewReconciliation: boolean; report?: ReportShape; onOpenPdf: (pdf: PdfRequest) => void }) {
   const [period, setPeriod] = useState("week");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
@@ -1456,7 +1499,7 @@ function ReportView({ data, sample, seniorPastor, report, onOpenPdf }: { data: R
             </>
           )}
           <Link className="fin-secondary" href={hrefFor("service-counts/reconciliation", sample)}>Service Count Reconciliation</Link>
-          {seniorPastor ? <Link className="fin-secondary" href={hrefFor("reconciliation", sample)}>Processor Reconciliation</Link> : null}
+          {canViewReconciliation ? <Link className="fin-secondary" href={hrefFor("reconciliation", sample)}>Processor Reconciliation</Link> : null}
         </div>
       </div>
     </div>

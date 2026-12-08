@@ -35,8 +35,50 @@ export const FINANCE_ACTIONS = [
   "covenant_manage",
   "covenant_allocate",
   "covenant_message",
+  "reconcile_view",
+  "reconcile_preview",
+  "reconcile_approve",
+  "reconcile_export",
+  "reconcile_history",
 ] as const;
 export type FinanceAction = (typeof FINANCE_ACTIONS)[number];
+
+export const FINANCE_RECONCILE_ACTIONS = [
+  "reconcile_view",
+  "reconcile_preview",
+  "reconcile_approve",
+  "reconcile_export",
+  "reconcile_history",
+] as const;
+export type FinanceReconcileAction = (typeof FINANCE_RECONCILE_ACTIONS)[number];
+
+export const FINANCE_RECONCILE_PERMISSION: Record<FinanceReconcileAction, string> = {
+  reconcile_view: "finance.reconcile_view",
+  reconcile_preview: "finance.reconcile_preview",
+  reconcile_approve: "finance.reconcile_approve",
+  reconcile_export: "finance.reconcile_export",
+  reconcile_history: "finance.reconcile_history",
+};
+
+export function financeReconcileDenyPermission(action: FinanceReconcileAction) {
+  return `finance.deny.${action}`;
+}
+
+export function financeReconcilePermissionKeys() {
+  return FINANCE_RECONCILE_ACTIONS.flatMap((action) => [FINANCE_RECONCILE_PERMISSION[action], financeReconcileDenyPermission(action)]);
+}
+
+export function isFinanceReconcileAction(action: FinanceAction): action is FinanceReconcileAction {
+  return (FINANCE_RECONCILE_ACTIONS as readonly string[]).includes(action);
+}
+
+export function defaultReconcileActions(roles: readonly FinanceRole[]): FinanceReconcileAction[] {
+  if (roles.includes("director")) return [...FINANCE_RECONCILE_ACTIONS];
+  if (roles.includes("reviewer") || roles.includes("entry")) {
+    return FINANCE_RECONCILE_ACTIONS.filter((action) => action !== "reconcile_approve");
+  }
+  return [];
+}
 
 const ROLE_ACTIONS: Record<FinanceRole, readonly FinanceAction[]> = {
   viewer: ["read", "covenant_read"],
@@ -117,8 +159,20 @@ export function allowsFinanceAction(input: {
   isAdmin: boolean;
   canManageAccess?: boolean;
   isSeniorPastor?: boolean;
+  reconcileGrants?: readonly string[];
+  reconcileDenies?: readonly string[];
   action: FinanceAction;
 }): boolean {
+  if (isFinanceReconcileAction(input.action)) {
+    if (input.isSeniorPastor) return true;
+    const grant = FINANCE_RECONCILE_PERMISSION[input.action];
+    const deny = financeReconcileDenyPermission(input.action);
+    if ((input.reconcileDenies ?? []).includes(deny)) return false;
+    if ((input.reconcileGrants ?? []).includes(grant)) return true;
+    if (input.roles.includes("director")) return true;
+    if ((input.roles.includes("reviewer") || input.roles.includes("entry")) && input.action !== "reconcile_approve") return true;
+    return false;
+  }
   if (input.isSeniorPastor) {
     if (input.action === "manage_team") return true;
     return rolesAllow(["director"], input.action);
@@ -135,37 +189,54 @@ export function canOpenFinanceWorkspace(input: {
   isAdmin?: boolean;
   canManageAccess?: boolean;
   isSeniorPastor?: boolean;
+  reconcileGrants?: readonly string[];
+  reconcileDenies?: readonly string[];
 }) {
   const check = (action: FinanceAction) => allowsFinanceAction({
     roles: input.roles,
     isAdmin: Boolean(input.isAdmin),
     canManageAccess: input.canManageAccess,
     isSeniorPastor: input.isSeniorPastor,
+    reconcileGrants: input.reconcileGrants,
+    reconcileDenies: input.reconcileDenies,
     action,
   });
-  return check("read") || check("count_read") || check("manage_team");
+  return check("read") || check("count_read") || check("manage_team") || check("reconcile_view");
 }
 
 export function financeSectionAllowed(input: {
   roles: readonly FinanceRole[];
   canManageAccess?: boolean;
   isSeniorPastor?: boolean;
+  reconcileGrants?: readonly string[];
+  reconcileDenies?: readonly string[];
 }, section: string) {
-  const canRead = allowsFinanceAction({ roles: input.roles, isAdmin: false, canManageAccess: input.canManageAccess, isSeniorPastor: input.isSeniorPastor, action: "read" });
-  const canCount = allowsFinanceAction({ roles: input.roles, isAdmin: false, canManageAccess: input.canManageAccess, isSeniorPastor: input.isSeniorPastor, action: "count_read" });
+  const check = (action: FinanceAction) => allowsFinanceAction({
+    roles: input.roles,
+    isAdmin: false,
+    canManageAccess: input.canManageAccess,
+    isSeniorPastor: input.isSeniorPastor,
+    reconcileGrants: input.reconcileGrants,
+    reconcileDenies: input.reconcileDenies,
+    action,
+  });
+  const canRead = check("read");
+  const canCount = check("count_read");
   const canManage = Boolean(input.canManageAccess) || Boolean(input.isSeniorPastor);
+  if (section === "reconciliation" || section === "reconcile") return check("reconcile_view");
   if (section === "access") return canManage;
-  if (section === "" || section === "more") return canRead || canCount || canManage;
+  if (section === "" || section === "more") return canRead || canCount || canManage || check("reconcile_view");
   if (section === "count" || section === "sheets") return canRead || canCount;
   if (CONFIDENTIAL_SECTIONS.has(section)) return canRead;
   return false;
 }
 
-export function defaultFinanceSection(input: { roles: readonly FinanceRole[]; canManageAccess?: boolean; isSeniorPastor?: boolean }) {
+export function defaultFinanceSection(input: { roles: readonly FinanceRole[]; canManageAccess?: boolean; isSeniorPastor?: boolean; reconcileGrants?: readonly string[]; reconcileDenies?: readonly string[] }) {
   if (input.isSeniorPastor) return "";
-  if (allowsFinanceAction({ roles: input.roles, isAdmin: false, canManageAccess: input.canManageAccess, isSeniorPastor: input.isSeniorPastor, action: "read" })) return "";
-  if (allowsFinanceAction({ roles: input.roles, isAdmin: false, canManageAccess: input.canManageAccess, action: "count_read" })) return "sheets";
+  if (allowsFinanceAction({ roles: input.roles, isAdmin: false, canManageAccess: input.canManageAccess, isSeniorPastor: input.isSeniorPastor, reconcileGrants: input.reconcileGrants, reconcileDenies: input.reconcileDenies, action: "read" })) return "";
+  if (allowsFinanceAction({ roles: input.roles, isAdmin: false, canManageAccess: input.canManageAccess, reconcileGrants: input.reconcileGrants, reconcileDenies: input.reconcileDenies, action: "count_read" })) return "sheets";
   if (input.canManageAccess) return "access";
+  if (allowsFinanceAction({ roles: input.roles, isAdmin: false, canManageAccess: input.canManageAccess, reconcileGrants: input.reconcileGrants, reconcileDenies: input.reconcileDenies, action: "reconcile_view" })) return "reconciliation";
   return "";
 }
 

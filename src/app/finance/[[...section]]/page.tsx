@@ -2,9 +2,9 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { FinanceWorkspace } from "@/components/finance-team/FinanceWorkspace";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
-import { getFinanceActor } from "@/lib/finance-team/access-server";
+import { actorAllows, getFinanceActor } from "@/lib/finance-team/access-server";
 import { financeHref } from "@/lib/finance-team/navigation";
-import { canOpenFinanceWorkspace, defaultFinanceSection, financeSectionAllowed } from "@/lib/finance-team/roles";
+import { canOpenFinanceWorkspace, defaultFinanceSection, financeAccessPresentation, financeSectionAllowed } from "@/lib/finance-team/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,13 @@ export default async function FinanceTeamPage({
   const sample = process.env.VERCEL_ENV !== "production" && query.sample === "1";
   const current = (section ?? []).join("/");
   if (current === "reconcile") redirect(financeHref("reconciliation", sample));
-  let seniorPastor = sample;
+  let canViewReconciliation = sample;
+  let canPreviewReconciliation = sample;
+  let canApproveReconciliation = sample;
+  let canExportReconciliation = sample;
+  let canHistoryReconciliation = sample;
+  let approverName = sample ? "Sample reviewer" : "";
+  let approverRole = sample ? "Senior Pastor" : "";
   if (!sample) {
     const token = (await cookies()).get(SESSION_COOKIE)?.value;
     const user = await getUserFromSession(token);
@@ -28,8 +34,14 @@ export default async function FinanceTeamPage({
     const actor = await getFinanceActor(user);
     if (!actor || !canOpenFinanceWorkspace(actor)) redirect("/");
     if (!financeSectionAllowed(actor, current)) redirect(financeHref(defaultFinanceSection(actor)));
-    seniorPastor = actor.isSeniorPastor;
+    canViewReconciliation = actorAllows(actor, "reconcile_view");
+    canPreviewReconciliation = actorAllows(actor, "reconcile_preview");
+    canApproveReconciliation = actorAllows(actor, "reconcile_approve");
+    canExportReconciliation = actorAllows(actor, "reconcile_export");
+    canHistoryReconciliation = actorAllows(actor, "reconcile_history");
+    approverName = actor.user.name;
+    approverRole = actor.isSeniorPastor ? "Senior Pastor" : financeAccessPresentation(actor.roles).label;
   }
   const step = Number(query.step ?? 0);
-  return <FinanceWorkspace section={current} sample={sample} isSeniorPastor={seniorPastor} initialStep={Number.isFinite(step) ? step : 0} initialIntent={query.intent ?? ""} initialTab={query.tab || "overview"} initialMemberId={query.member ?? ""} initialFrom={query.from ?? ""} initialMore={query.more === "1"} initialDate={query.date ?? ""} />;
+  return <FinanceWorkspace section={current} sample={sample} canViewReconciliation={canViewReconciliation} canPreviewReconciliation={canPreviewReconciliation} canApproveReconciliation={canApproveReconciliation} canExportReconciliation={canExportReconciliation} canHistoryReconciliation={canHistoryReconciliation} approverName={approverName} approverRole={approverRole} initialStep={Number.isFinite(step) ? step : 0} initialIntent={query.intent ?? ""} initialTab={query.tab || "overview"} initialMemberId={query.member ?? ""} initialFrom={query.from ?? ""} initialMore={query.more === "1"} initialDate={query.date ?? ""} />;
 }

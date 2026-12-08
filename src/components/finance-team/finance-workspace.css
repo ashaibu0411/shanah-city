@@ -1,10 +1,43 @@
+html:has(body[data-finance-workspace="true"]) {
+  height: 100%;
+  overflow: hidden;
+}
+
+body[data-finance-workspace="true"] {
+  height: 100%;
+  overflow: hidden;
+}
+
+body[data-finance-workspace="true"] .app-desktop-topbar,
+body[data-finance-workspace="true"] .app-mobile-header,
+body[data-finance-workspace="true"] .app-desktop-sidebar,
+body[data-finance-workspace="true"] .app-mobile-bottom-nav {
+  display: none !important;
+}
+
+body[data-finance-workspace="true"] .app-shell-layout {
+  display: block;
+  max-width: none;
+  margin: 0;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
 body[data-finance-workspace="true"] main.app-main {
-  padding: 0;
+  padding: 0 !important;
   width: 100%;
-  max-width: 100%;
+  max-width: none;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .finance-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
   --fin-bg: #f3f5fa;
   --fin-card: #ffffff;
   --fin-ink: #172033;
@@ -23,10 +56,27 @@ body[data-finance-workspace="true"] main.app-main {
   margin: 0;
   width: 100%;
   max-width: 100%;
-  overflow-x: clip;
-  padding: 0 0 calc(88px + env(safe-area-inset-bottom));
-  min-height: 70vh;
+  overflow: hidden;
+  padding: 0;
+  min-height: 0;
 }
+
+.fin-column {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.fin-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+}
+
+.fin-side { display: none; }
 
 html.dark .finance-shell {
   --fin-bg: #0c1220;
@@ -42,11 +92,18 @@ html.dark .finance-shell {
 .finance-shell { font-size: 16px; line-height: 1.45; }
 
 .fin-record-head {
-  position: sticky;
-  top: var(--fin-nav-top, 0px);
-  z-index: 36;
+  position: static;
+  z-index: 2;
+  flex: none;
   background: var(--fin-bg);
 }
+.fin-page-title h1 {
+  margin: 0;
+  font-size: 1.65rem;
+  line-height: 1.2;
+}
+.finance-shell.is-compact .fin-page-title h1 { font-size: 1.05rem; }
+.finance-shell.is-compact .fin-page-title p { display: none; }
 .fin-record-head .fin-nav-header {
   position: static;
   background: var(--fin-bg);
@@ -809,15 +866,36 @@ html.dark .fin-tabs button.is-on { background: #f4f6fb; color: #12182c; }
 .fin-check { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; margin-top: 12px; }
 .fin-check input { width: 22px; height: 22px; margin: 2px 0 0; padding: 0; border-radius: 4px; }
 
+.fin-recon-table-wrap { display: none; }
+.fin-recon-table { width: 100%; border-collapse: collapse; background: var(--fin-card); }
+.fin-recon-table th,
+.fin-recon-table td { padding: 10px 12px; border-bottom: 1px solid var(--fin-line); text-align: left; vertical-align: top; font-size: 14px; }
+.fin-recon-table th.num,
+.fin-recon-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-row-end { display: flex; align-items: center; gap: 8px; }
+.fin-recon-chevron { font-size: 18px; line-height: 1; }
+.fin-notice { display: block; text-decoration: none; color: inherit; }
+
 @media (min-width: 1024px) {
-  .finance-shell { padding-bottom: 2rem; }
-  .fin-dock {
-    position: sticky;
-    top: var(--fin-nav-top, 0px);
-    bottom: auto;
-    z-index: 34;
+  .finance-shell { flex-direction: row; padding-bottom: 0; }
+  .fin-side {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    width: 240px;
+    overflow: auto;
+    background: var(--fin-card);
+    border-right: 1px solid var(--fin-line);
   }
-  .fin-record-head { top: calc(var(--fin-nav-top, 0px) + 3.5rem); }
+  .fin-side-label { margin: 0; padding: 20px 16px 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fin-muted); }
+  .fin-side a { display: flex; align-items: center; min-height: 44px; padding: 0 16px; color: var(--fin-ink); text-decoration: none; font-weight: 650; }
+  .fin-side a[aria-current="page"] { background: var(--fin-bg); }
+  .fin-side-return { margin-top: auto; }
+  .fin-scroll { padding-bottom: 2rem; }
+  .fin-dock { display: none; }
+  .fin-record-head { position: static; }
+  .fin-recon-table-wrap { display: block; overflow-x: auto; }
+  .fin-recon-cards { display: none; }
   .fin-dock-sheet {
     position: absolute;
     top: calc(100% - 1px);
