@@ -15,6 +15,16 @@ export function getNativePlatform() {
   return Capacitor.getPlatform();
 }
 
+/** Hosted giving stays in this tab on the web so Back returns to Shanah City. */
+export async function openHostedGiving(url: string) {
+  if (typeof window === "undefined") return;
+  if (Capacitor.isNativePlatform()) {
+    await openExternalUrl(url);
+    return;
+  }
+  window.location.assign(url);
+}
+
 export async function openExternalUrl(url: string) {
   if (typeof window === "undefined") return;
 

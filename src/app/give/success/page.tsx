@@ -12,8 +12,7 @@ export default function GiveSuccessPage() {
       />
       <div className="rounded-2xl bg-white p-8 ring-1 ring-night-900/5">
         <p className="text-night-700">
-          Your payment was submitted successfully. Signed-in gifts sync to{" "}
-          <strong>Profile → Your giving</strong> automatically (webhook and return confirmation).
+          This page checks the payment before adding it to your giving history. A bank payment can stay pending. Opening this page does not itself record a gift.
         </p>
         <p className="mt-3 text-sm text-night-600">
           For <strong>recurring</strong> gifts: open Profile → Your giving and tap{" "}

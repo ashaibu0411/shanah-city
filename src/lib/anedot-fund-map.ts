@@ -10,6 +10,9 @@ const FUND_ALIASES: Record<string, GivingFund> = {
   general_fund: "offering",
   building: "building",
   building_fund: "building",
+  covenant: "tithe",
+  covenant_partner: "tithe",
+  covenant_partners: "tithe",
   thanksgiving: "thanksgiving",
   thanksgiving_offering: "thanksgiving",
   special: "special",
@@ -50,9 +53,19 @@ export function resolveAnedotFundToGivingFund(
 
 /** Building Fund and Covenant Partners pages classify a gift when Anedot sends no fund. */
 export function anedotFundForPageName(pageName: string | null | undefined): GivingFund | null {
-  const name = (pageName ?? "").toLowerCase();
-  if (name.includes("building")) return "building";
-  if (name.includes("covenant")) return "tithe";
+  const token = anedotFundToken(pageName ?? "");
+  if (!token) return null;
+  if (token === "building" || token === "building_fund" || token.includes("building_fund") || token.endsWith("_building")) {
+    return "building";
+  }
+  if (
+    token === "covenant" ||
+    token === "covenant_partner" ||
+    token === "covenant_partners" ||
+    token.includes("covenant_partner")
+  ) {
+    return "tithe";
+  }
   return null;
 }
 

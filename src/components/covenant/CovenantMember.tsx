@@ -105,7 +105,7 @@ export function CovenantMember({ sample }: { sample: boolean }) {
         <h2>This month</h2>
         {(partnership?.history ?? []).map((row) => <p key={row.id} className="fin-meta">{row.periodKey} · {row.source} · {formatCents(row.amountCents)}</p>)}
         <div className="fin-actions-row">
-          <a className="fin-primary" href="/give">Give</a>
+          <a className="fin-primary" href="/give?category=covenant">Give toward this month</a>
           <button className="fin-secondary" type="button" onClick={() => void post("recurring")}>Request monthly giving</button>
         </div>
         <p className="fin-meta">Monthly giving opens the church giving page. A card is never stored here, and the month is fulfilled only after the payment is verified.</p>
