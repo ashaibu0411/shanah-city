@@ -34,7 +34,8 @@ export function reportRows(report: ContributionReport): string[][] {
     ["Shanah City contribution report"],
     ["Period", formatFinanceRange(report.start, report.end)],
     ["Gross contributions", formatCents(report.grossCents)],
-    ["Church-paid processing fees", report.churchFeesUnavailable ? "Not recorded" : formatCents(report.feeCents)],
+    ["Church-paid processing fees", report.churchFeesUnavailable || report.churchPaidFeeCents == null ? "Not recorded" : formatCents(report.churchPaidFeeCents)],
+    ["Bank settlement", report.bankSettlementCents == null ? "Not recorded" : formatCents(report.bankSettlementCents)],
     ...(report.coveredFeeCents > 0 ? [["Donor-covered fees", formatCents(report.coveredFeeCents)]] : []),
     ["Refunds and voids", formatCents(report.refundCents)],
     ["Net contributions", formatCents(report.netCents)],
@@ -128,7 +129,8 @@ export function contributionPdfDocument(report: ContributionReport, options: { t
     generatedOn: formatFinanceDay(options.generatedOn),
     summary: [
       { label: "Gross contributions", value: formatCents(report.grossCents) },
-      { label: "Church-paid fees", value: report.churchFeesUnavailable ? "Not recorded" : formatCents(report.feeCents) },
+      { label: "Church-paid fees", value: report.churchFeesUnavailable || report.churchPaidFeeCents == null ? "Not recorded" : formatCents(report.churchPaidFeeCents) },
+      { label: "Bank settlement", value: report.bankSettlementCents == null ? "Not recorded" : formatCents(report.bankSettlementCents) },
       { label: "Refunds and voids", value: formatCents(report.refundCents) },
       { label: "Net contributions", value: formatCents(report.netCents), emphasis: true },
     ],
@@ -174,6 +176,53 @@ export async function buildStatementPdf(input: {
       { type: "paragraph", text: input.language },
     ],
     disclaimer: FINANCE_PDF_DISCLAIMER,
+  });
+}
+
+export async function buildReceiptPdf(input: {
+  donorName: string;
+  when: string;
+  method: string;
+  status: string;
+  contributionCents: number;
+  coveredFeeCents: number;
+  churchPaid: string;
+  chargedCents: number;
+  netCents: number;
+  bankSettlement: string;
+  payout: string;
+  funds: string[];
+  reference: string | null;
+  generatedOn: string;
+}): Promise<Uint8Array> {
+  return renderFinancePdf({
+    title: "Contribution receipt",
+    period: input.when,
+    generatedOn: formatFinanceDay(input.generatedOn),
+    summary: [
+      { label: "Contribution", value: formatCents(input.contributionCents), emphasis: true },
+      { label: "Net contribution", value: formatCents(input.netCents) },
+    ],
+    blocks: [
+      {
+        type: "pairs",
+        pairs: {
+          title: input.donorName,
+          rows: [
+            ["Status", input.status],
+            ["Payment", input.method],
+            ["Funds", input.funds.join(", ") || "Unassigned"],
+            ["Donor-covered fees", formatCents(input.coveredFeeCents)],
+            ["Church-paid processing fees", input.churchPaid],
+            ["Total charged", formatCents(input.chargedCents)],
+            ["Bank settlement", input.bankSettlement],
+            ["Payout", input.payout],
+            ["Reference", input.reference || "Not recorded"],
+          ],
+        },
+      },
+    ],
+    disclaimer: "This receipt separates the contribution from processor fees and bank settlement. A missing fee is not zero.",
   });
 }
 

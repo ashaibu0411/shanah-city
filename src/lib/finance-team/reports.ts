@@ -30,6 +30,10 @@ export type ProcessorEntry = {
   coveredFeeCents?: number;
   /** False when the church's processor fee was not stored. Missing is not the same as zero. */
   churchFeeKnown?: boolean;
+  /** Actual fee the church absorbed. Null when the processor fee was not verified. */
+  churchAbsorbedFeeCents?: number | null;
+  /** Processor net after its fee. Null until a settlement amount is verified. This is not the fund total. */
+  netProceedsCents?: number | null;
   refundCents: number;
 };
 
@@ -40,6 +44,10 @@ export type ContributionReport = {
   feeCents: number;
   coveredFeeCents: number;
   churchFeesUnavailable: boolean;
+  /** Null when any processor fee in the period is still unverified. */
+  churchPaidFeeCents: number | null;
+  /** Null when any processor settlement amount is still unverified. Not the same as net contributions. */
+  bankSettlementCents: number | null;
   refundCents: number;
   netCents: number;
   namedCents: number;
@@ -118,6 +126,10 @@ export function buildContributionReport(input: {
   const feeCents = sumCents(processors.map((row) => row.feeCents));
   const coveredFeeCents = sumCents(processors.map((row) => row.coveredFeeCents ?? 0));
   const churchFeesUnavailable = processors.some((row) => row.churchFeeKnown === false);
+  const churchPaidFeeCents = churchFeesUnavailable ? null : sumCents(processors.map((row) => row.churchAbsorbedFeeCents ?? row.feeCents));
+  const bankSettlementCents = processors.length > 0 && processors.every((row) => row.netProceedsCents != null)
+    ? sumCents(processors.map((row) => row.netProceedsCents ?? 0))
+    : null;
   const refundCents = sumCents(processors.map((row) => row.refundCents));
   for (const row of processors) {
     byFund[row.fundKey] = (byFund[row.fundKey] ?? 0) + row.grossCents - row.refundCents;
@@ -137,6 +149,8 @@ export function buildContributionReport(input: {
     feeCents,
     coveredFeeCents,
     churchFeesUnavailable,
+    churchPaidFeeCents,
+    bankSettlementCents,
     refundCents,
     netCents: grossCents - feeCents - refundCents,
     namedCents: namedInside + sumCents(unmatched.filter((gift) => gift.donorKind !== "anonymous").map((gift) => gift.amountCents)),

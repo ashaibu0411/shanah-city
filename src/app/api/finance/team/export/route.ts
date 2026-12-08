@@ -2,11 +2,15 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { actorAllows, FinanceAuthError, getFinanceActor } from "@/lib/finance-team/access-server";
-import { buildCountPdf, buildReportPdf, buildReportSpreadsheet, buildStatementPdf } from "@/lib/finance-team/exports";
+import { buildCountPdf, buildReceiptPdf, buildReportPdf, buildReportSpreadsheet, buildStatementPdf } from "@/lib/finance-team/exports";
 import type { ContributionReport } from "@/lib/finance-team/reports";
 import { denverIsoDate, periodRange } from "@/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
-import { contributionReport, FinanceInputError, logExport, serviceCountForPdf, statementForPdf } from "@/lib/finance-team/workspace-server";
+import { contributionReport, FinanceInputError, logExport, receiptForPdf, serviceCountForPdf, statementForPdf } from "@/lib/finance-team/workspace-server";
+import { fundLabel } from "@/lib/finance-team/funds";
+import { formatCents } from "@/lib/finance-team/money";
+import { formatFinanceTimestamp } from "@/lib/finance-team/periods";
+import { payoutStatusLabel } from "@/lib/finance-team/processor-settlement";
 
 const PDF_HEADERS = {
   "Cache-Control": "private, no-store",
@@ -46,6 +50,8 @@ function sampleReport(): ContributionReport {
     feeCents: 120,
     coveredFeeCents: 0,
     churchFeesUnavailable: false,
+    churchPaidFeeCents: 0,
+    bankSettlementCents: null,
     refundCents: 0,
     netCents: 79880,
     namedCents: 50000,
@@ -66,6 +72,25 @@ export async function GET(request: Request) {
   const generatedOn = denverIsoDate();
   if (url.searchParams.get("sample") === "1") {
     if (process.env.VERCEL_ENV === "production") return NextResponse.json({ error: "Not found." }, { status: 404 });
+    if (url.searchParams.get("doc") === "receipt") {
+      const bytes = await buildReceiptPdf({
+        donorName: "Guest donor",
+        when: "Dec 7, 2026 · 4:07 PM",
+        method: "Stripe · Card",
+        status: "Completed",
+        contributionCents: 22400,
+        coveredFeeCents: 0,
+        churchPaid: "Not recorded",
+        chargedCents: 22400,
+        netCents: 22400,
+        bankSettlement: "Not recorded",
+        payout: "Not recorded",
+        funds: ["Tithes $224.00"],
+        reference: "Sample reference",
+        generatedOn,
+      });
+      return pdfResponse(bytes, "shanah-receipt-sample.pdf");
+    }
     const bytes = await buildReportPdf(sampleReport(), { title: "Weekly contribution report", generatedOn });
     return pdfResponse(bytes, "shanah-contributions-sample.pdf");
   }
@@ -82,6 +107,28 @@ export async function GET(request: Request) {
   const period = (url.searchParams.get("period") ?? "week") as "week" | "month" | "quarter" | "year" | "custom";
   const range = periodRange(period, anchor, { start: url.searchParams.get("start") || anchor, end: url.searchParams.get("end") || anchor });
   try {
+    if (format === "pdf" && doc === "receipt") {
+      const row = await receiptForPdf(actor, url.searchParams.get("id") || "");
+      const card = row.method === "stripe" || row.method === "anedot";
+      const bytes = await buildReceiptPdf({
+        donorName: row.donorName,
+        when: formatFinanceTimestamp(row.occurredAt),
+        method: row.method === "stripe" ? "Stripe · Card" : row.method === "anedot" ? "Anedot · Card" : row.method,
+        status: row.status,
+        contributionCents: row.amountCents,
+        coveredFeeCents: row.coveredFeeCents,
+        churchPaid: row.churchFeeKnown && row.churchAbsorbedFeeCents != null ? formatCents(row.churchAbsorbedFeeCents) : "Not recorded",
+        chargedCents: row.chargedCents,
+        netCents: row.netCents,
+        bankSettlement: !card ? "Not a card settlement" : row.netProceedsCents == null ? "Not recorded" : formatCents(row.netProceedsCents),
+        payout: payoutStatusLabel(row.payoutStatus),
+        funds: row.allocations.map((line) => `${fundLabel(line.fundKey)} ${formatCents(line.amountCents)}`),
+        reference: row.reference,
+        generatedOn,
+      });
+      if (actorAllows(actor, "export")) await logExport(actor, "receipt", "pdf", row.givenOn, row.givenOn);
+      return pdfResponse(bytes, `shanah-receipt-${row.givenOn}.pdf`);
+    }
     if (format === "pdf" && doc === "count") {
       const count = await serviceCountForPdf(actor, url.searchParams.get("id") || "");
       const bytes = await buildCountPdf({
