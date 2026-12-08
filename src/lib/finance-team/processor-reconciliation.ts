@@ -151,7 +151,7 @@ export function knownSum(values: Array<number | null>): KnownCents {
 }
 
 export function reconciliationStatus(
-  gifts: { id: string; source: string }[],
+  gifts: { id: string; source: string; test?: boolean }[],
   settlements: { givingRecordId: string; processorFeeCents: number | null; payoutStatus: string }[],
 ): ProcessorReconciliationStatus {
   const byGift = new Map(settlements.map((row) => [row.givingRecordId, row]));
@@ -160,12 +160,17 @@ export function reconciliationStatus(
     const row = byGift.get(gift.id);
     if (row && (row.processorFeeCents != null || row.payoutStatus === "voided")) verifiedSettlements += 1;
   }
+  const live = gifts.filter((gift) => !gift.test);
+  const liveVerified = live.filter((gift) => {
+    const row = byGift.get(gift.id);
+    return Boolean(row && (row.processorFeeCents != null || row.payoutStatus === "voided"));
+  }).length;
   return {
     onlineGifts: gifts.length,
     stripeGifts: gifts.filter((gift) => gift.source === "stripe").length,
     anedotGifts: gifts.filter((gift) => gift.source === "anedot").length,
     verifiedSettlements,
-    outstanding: gifts.length - verifiedSettlements,
+    outstanding: live.length - liveVerified,
   };
 }
 

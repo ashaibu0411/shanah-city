@@ -257,7 +257,10 @@ export function ProcessorReconciliation({
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error || "Verified settlements were not stored.");
       if (body?.status) setCurrentStatus(body.status);
-      setNotice(`Stored ${body?.stored ?? 0} verified settlements. ${body?.unchanged ?? 0} were already current. ${body?.skipped ?? 0} stayed outstanding.`);
+      const skipped = Number(body?.skipped ?? 0);
+      setNotice(skipped
+        ? `Stored ${body?.stored ?? 0} verified settlements. ${body?.unchanged ?? 0} were already current. ${skipped} were not stored. Test transactions are classified separately and are not outstanding contributions.`
+        : `Stored ${body?.stored ?? 0} verified settlements. ${body?.unchanged ?? 0} were already current.`);
       setReviewed(false);
       setPhrase("");
     } catch (error) {
@@ -538,7 +541,7 @@ function Detail({ line, canApprove, running, dateReason, onDateReason, onAcceptD
       <p className="fin-meta">{line.referenceTail ? `Reference ending ${line.referenceTail}` : "No payment reference"}</p>
       {line.settlementDate ? <p className="fin-meta">Processor settlement date {formatFinanceTimestamp(line.settlementDate)}</p> : <p className="fin-meta">Payout date not recorded</p>}
       {settlementReasonLabel(line.reason) ? <p className="fin-meta">{settlementReasonLabel(line.reason)}</p> : null}
-      <p className="fin-meta">{line.classification === "test" ? "Confirmed Stripe test payment. Excluded from outstanding reconciliation totals. It stays in live income and reports until an authorized approver excludes it." : line.verification === "full" ? "Transaction figures are complete. The bank deposit is still not confirmed." : line.willStore ? "Only the known figures can be stored." : "This gift stays outstanding."}</p>
+      <p className="fin-meta">{line.classification === "test" ? (line.excludedFromReports ? "Test transaction. It is not an outstanding contribution. It is excluded from live reports, and the original record remains." : "Test transaction. It is not an outstanding contribution. It remains in live reports until an authorized exclusion is approved.") : line.verification === "full" ? "Transaction figures are complete. The bank deposit is still not confirmed." : line.willStore ? "Only the known figures can be stored." : "This live gift stays outstanding."}</p>
       {line.dateRule === "material" && canApprove ? (
         <form onSubmit={(event) => { event.preventDefault(); onAcceptDate(); }}>
           <label>Reason for accepting this date difference
