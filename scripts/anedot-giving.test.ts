@@ -8,7 +8,8 @@ import {
   parseAnedotWebhookJson,
 } from "../src/lib/anedot-payload";
 import { anedotFundForPageName, resolveAnedotFundToGivingFund } from "../src/lib/anedot-fund-map";
-import { resolveAnedotCheckoutTarget } from "../src/lib/anedot-pages";
+import { anedotPastorReviewReady, anedotSourceCode, resolveAnedotCheckoutTarget } from "../src/lib/anedot-pages";
+import { anedotPublicCheckoutAvailable } from "../src/lib/anedot-env";
 import { anedotPageAllowed } from "../src/lib/anedot-env";
 import {
   anedotAccountAccepted,
@@ -150,11 +151,15 @@ const url = buildAnedotHostedCheckoutUrl({
   frequency: "monthly",
   intentReference: "intent-1.sig",
   fundAnedotIdentifier: "1001",
+  sourceCode: anedotSourceCode("main"),
 });
 assert.match(url, /amount=50/);
 assert.match(url, /frequency=monthly/);
 assert.match(url, /fund_ids=1001/);
+assert.match(url, /source_code=shanah_city_giving/);
 assert.match(url, /utm_content=intent-1/);
+assert.equal(anedotSourceCode("building"), "shanah_city_building_fund");
+assert.equal(anedotSourceCode("covenant"), "shanah_city_covenant_partners");
 assert.equal(resolveAnedotFundToGivingFund({ name: "Covenant Partners" }, {}), "tithe");
 assert.equal(anedotFundForPageName("Covenant Seed"), null);
 process.env.ANEDOT_ACTION_PAGE_URL = "https://secure.anedot.com/example-church/give";
@@ -167,7 +172,18 @@ assert.equal(buildingTarget.ok, true);
 assert.equal(buildingTarget.ok && buildingTarget.pageUrl.endsWith("/building-fund"), true);
 assert.equal(misrouted.ok, false);
 assert.equal(covenantTarget.ok && covenantTarget.fund, "tithe");
+assert.equal(resolveAnedotCheckoutTarget({ fund: "tithe", destination: "main" }).ok && resolveAnedotCheckoutTarget({ fund: "tithe", destination: "main" }).fund, "tithe");
+assert.equal(resolveAnedotCheckoutTarget({ fund: "offering", destination: "main" }).ok && resolveAnedotCheckoutTarget({ fund: "offering", destination: "main" }).fund, "offering");
+assert.equal(resolveAnedotCheckoutTarget({ fund: "building", destination: "main" }).ok, false);
+process.env.ANEDOT_ACCOUNT_APPROVED = "true";
+process.env.ANEDOT_LEDGER_INTEGRATION_READY = "true";
+process.env.ANEDOT_WEBHOOK_SECRET = "present";
+process.env.ANEDOT_ACCOUNT_UID = "present";
+process.env.ANEDOT_GIVING_ENABLED = "false";
+assert.equal(anedotPublicCheckoutAvailable(), false);
+assert.equal(anedotPastorReviewReady(), true);
 delete process.env.ANEDOT_BUILDING_PAGE_URL;
+assert.equal(anedotPastorReviewReady(), false);
 assert.equal(resolveAnedotCheckoutTarget({ fund: "building", destination: "building" }).ok, false);
 
 const achSettled = JSON.stringify({

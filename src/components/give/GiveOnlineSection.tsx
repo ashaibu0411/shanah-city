@@ -50,16 +50,19 @@ function categoryFromQuery(value: string | undefined) {
 }
 
 export function GiveOnlineSection({
-  stripeInitially,
-  anedotInitially,
+  stripeInitially = false,
+  anedotInitially = false,
   initialCategory,
   initialAmount,
+  authorization = "public",
 }: {
-  stripeInitially: boolean;
-  anedotInitially: boolean;
+  stripeInitially?: boolean;
+  anedotInitially?: boolean;
   initialCategory?: string;
   initialAmount?: string;
+  authorization?: "public" | "pastor-review";
 }) {
+  const review = authorization === "pastor-review";
   const { user, loading } = useAuth();
   const [stripeEnabled, setStripeEnabled] = useState(stripeInitially);
   const [pages, setPages] = useState<Pages>({
@@ -85,15 +88,18 @@ export function GiveOnlineSection({
   const [recurringStartDate, setRecurringStartDate] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   const minStartDate = useMemo(() => givingTodayDateKey(), []);
 
   useEffect(() => {
-    fetch("/api/giving/checkout", { cache: "no-store" })
-      .then((response) => response.json())
-      .then((data) => setStripeEnabled(Boolean(data.enabled)))
-      .catch(() => setStripeEnabled(false));
-    fetch("/api/giving/anedot", { cache: "no-store" })
+    if (!review) {
+      fetch("/api/giving/checkout", { cache: "no-store" })
+        .then((response) => response.json())
+        .then((data) => setStripeEnabled(Boolean(data.enabled)))
+        .catch(() => setStripeEnabled(false));
+    }
+    fetch(review ? "/api/giving/anedot/review" : "/api/giving/anedot", { cache: "no-store", credentials: "include" })
       .then((response) => response.json())
       .then((data) =>
         setPages({
@@ -103,8 +109,9 @@ export function GiveOnlineSection({
           covenant: Boolean(data.covenant),
         }),
       )
-      .catch(() => setPages({ enabled: false, main: false, building: false, covenant: false }));
-  }, []);
+      .catch(() => setPages({ enabled: false, main: false, building: false, covenant: false }))
+      .finally(() => setLoaded(true));
+  }, [review]);
 
   useEffect(() => {
     if (isRecurringCheckoutFrequency(frequency) && !recurringStartDate) {
@@ -118,7 +125,7 @@ export function GiveOnlineSection({
   const fund: GivingFund = selected && "destination" in selected ? selected.fund : ((selected?.value ?? "tithe") as GivingFund);
   const destination: Destination = selected && "destination" in selected ? selected.destination : "main";
   const hostedReady = destination === "building" ? pages.building : destination === "covenant" ? pages.covenant : pages.main;
-  const cardCheckout = useCardCheckout || !hostedReady;
+  const cardCheckout = review ? false : useCardCheckout || !hostedReady;
   const amount = preset === "custom" ? Number(customAmount) : preset;
   const presets: number[] = destination === "covenant" ? [100, 150, 250] : [...GIVING_AMOUNT_PRESETS];
   const isRecurring = isRecurringCheckoutFrequency(frequency);
@@ -140,7 +147,7 @@ export function GiveOnlineSection({
   async function startHosted() {
     setMessage(null);
     setSubmitting(true);
-    const response = await fetch("/api/giving/anedot/intent", {
+    const response = await fetch(review ? "/api/giving/anedot/review" : "/api/giving/anedot/intent", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ amount, fund, frequency, coverFees, destination }),
@@ -173,7 +180,22 @@ export function GiveOnlineSection({
     setMessage(data.error ?? "Could not start checkout.");
   }
 
-  if (!stripeEnabled && !pages.enabled) {
+  if (review && !loaded) {
+    return <p className={`${editorialPremium.leadCard} mb-8`}>Checking the giving pages.</p>;
+  }
+
+  if (review && !pages.enabled) {
+    return (
+      <section className={`${editorialPremium.leadCard} mb-8`}>
+        <h2 className={editorialPremium.sectionTitle}>Giving pages are not connected</h2>
+        <p className="mt-3 text-sm leading-relaxed text-night-600 dark:text-sand-300">
+          The three approved pages have to be configured before this review can open a payment. Public giving stays off.
+        </p>
+      </section>
+    );
+  }
+
+  if (!review && !stripeEnabled && !pages.enabled) {
     return (
       <section className={`${editorialPremium.leadCard} mb-8 border-dashed`}>
         <h2 className={editorialPremium.sectionTitle}>Secure giving is being set up</h2>
@@ -214,7 +236,7 @@ export function GiveOnlineSection({
               </button>
             ))}
           </div>
-          <label className="mt-4 block text-sm text-night-700 dark:text-sand-200" htmlFor="give-more-category">
+          {review ? null : <label className="mt-4 block text-sm text-night-700 dark:text-sand-200" htmlFor="give-more-category">
             Other approved categories
             <select
               id="give-more-category"
@@ -230,12 +252,17 @@ export function GiveOnlineSection({
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
             </select>
-          </label>
+          </label>}
         </fieldset>
 
         {destination === "covenant" ? (
           <p className="text-sm leading-relaxed text-night-600 dark:text-sand-300">
             The monthly commitment is $250. A smaller gift counts toward that month, and more than one gift can fulfill it. Covenant Partner gifts are recorded as tithe, not as a second offering.
+          </p>
+        ) : null}
+        {destination === "main" ? (
+          <p className="text-sm leading-relaxed text-night-600 dark:text-sand-300">
+            Tithes and offerings stay separate. Building Fund cannot be recorded from this page.
           </p>
         ) : null}
         {destination === "building" ? (
@@ -309,11 +336,11 @@ export function GiveOnlineSection({
           >
             {submitting ? "Opening secure giving…" : cardCheckout ? `Continue to checkout (${formatMoney(checkoutTotal || 0)}${frequencyOption.suffix})` : `Continue securely (${formatMoney(amount)}${isRecurring ? frequencyOption.suffix : ""})`}
           </Button>
-          {hostedReady && stripeEnabled ? (
+          {review || !(hostedReady && stripeEnabled) ? null : (
             <button type="button" className="min-h-11 text-left text-sm font-semibold text-night-800 underline dark:text-sand-100" onClick={() => setUseCardCheckout((current) => !current)}>
               {cardCheckout ? "Use recommended giving" : "Use the existing card checkout (Stripe)"}
             </button>
-          ) : null}
+          )}
         </div>
         {!hostedReady && stripeEnabled && pages.enabled ? (
           <p className="text-sm leading-relaxed text-night-600 dark:text-sand-300">

@@ -21,6 +21,7 @@ export async function createAnedotGivingIntent(input: {
   coverFees: boolean;
   fundAnedotIdentifier?: string;
   actionPageUrl: string;
+  sourceCode?: string;
 }): Promise<
   | { ok: true; redirectUrl: string; intentId: string; expiresAt: string }
   | { ok: false; error: string; status: number }
@@ -64,6 +65,7 @@ export async function createAnedotGivingIntent(input: {
     frequency: input.frequency,
     intentReference,
     fundAnedotIdentifier: input.fundAnedotIdentifier,
+    sourceCode: input.sourceCode,
   });
 
   return { ok: true, redirectUrl, intentId: id, expiresAt: expiresAt.toISOString() };

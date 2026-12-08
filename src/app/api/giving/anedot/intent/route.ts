@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { anedotPublicCheckoutAvailable, parseAnedotFundAllowlist } from "@/lib/anedot-env";
 import { createAnedotGivingIntent } from "@/lib/anedot-intent-server";
-import { resolveAnedotCheckoutTarget, type AnedotDestination } from "@/lib/anedot-pages";
+import { anedotSourceCode, resolveAnedotCheckoutTarget, type AnedotDestination } from "@/lib/anedot-pages";
 import {
   GIVING_CHECKOUT_FUNDS,
   GIVING_CHECKOUT_FREQUENCIES,
@@ -87,6 +87,7 @@ export async function POST(request: Request) {
     coverFees,
     fundAnedotIdentifier,
     actionPageUrl: target.pageUrl,
+    sourceCode: anedotSourceCode(target.destination),
   });
 
   if (!result.ok) {

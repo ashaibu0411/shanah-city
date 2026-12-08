@@ -1,8 +1,20 @@
 import { anedotHostedPageUrl } from "@/lib/anedot-activation";
-import { anedotActionPageUrl, anedotPublicCheckoutAvailable } from "@/lib/anedot-env";
+import { anedotActionPageUrl, anedotPublicCheckoutAvailable, anedotWebhookAccepting } from "@/lib/anedot-env";
 import type { GivingFund } from "@/lib/giving-types";
 
 export type AnedotDestination = "main" | "building" | "covenant";
+
+export const ANEDOT_SOURCE_CODES: Record<AnedotDestination, string> = {
+  main: "shanah_city_giving",
+  building: "shanah_city_building_fund",
+  covenant: "shanah_city_covenant_partners",
+};
+
+export const ANEDOT_CALLBACK_URL = "https://shanahcity.org/give/return?donation={{donation_ids}}";
+
+export function anedotSourceCode(destination: AnedotDestination) {
+  return ANEDOT_SOURCE_CODES[destination];
+}
 
 export function anedotDestinationPageUrl(destination: AnedotDestination): string | null {
   if (destination === "building") return anedotHostedPageUrl(process.env.ANEDOT_BUILDING_PAGE_URL);
@@ -11,6 +23,16 @@ export function anedotDestinationPageUrl(destination: AnedotDestination): string
 }
 
 /** Which approved pages can be opened. URLs stay on the server. */
+/** Pastor review can open the three pages while public giving stays off. */
+export function anedotPastorReviewReady() {
+  return (
+    anedotWebhookAccepting() &&
+    Boolean(anedotDestinationPageUrl("main")) &&
+    Boolean(anedotDestinationPageUrl("building")) &&
+    Boolean(anedotDestinationPageUrl("covenant"))
+  );
+}
+
 export function anedotGivingDestinations() {
   const enabled = anedotPublicCheckoutAvailable();
   return {
