@@ -151,6 +151,8 @@ export async function processAnedotWebhook(input: {
 
   let thankYouRecordId: string | null = null;
   let covenantRecordId: string | null = null;
+  let reconcileRecordId: string | null = null;
+  let reconcileReopen = false;
   let outcome = "ledger_updated";
 
   try {
@@ -308,9 +310,12 @@ export async function processAnedotWebhook(input: {
         givingRecordId = record.id;
         ledgerEffective = mutation.effectiveAmount;
         thankYouRecordId = record.id;
+        reconcileRecordId = record.id;
         covenantRecordId = record.id;
         outcome = "gift_confirmed";
       } else if (mutation.kind === "confirm_settlement" && givingRecordId) {
+        reconcileRecordId = givingRecordId;
+        reconcileReopen = true;
         outcome = "gift_already_confirmed";
       } else if (mutation.kind === "full_reversal" && givingRecordId) {
         const prior = existingEffective;
@@ -325,6 +330,8 @@ export async function processAnedotWebhook(input: {
         ledgerEffective = 0;
         ledgerReversed = (existingLedger?.reversedAmount ?? 0) + prior;
         covenantRecordId = givingRecordId;
+        reconcileRecordId = givingRecordId;
+        reconcileReopen = true;
         outcome = "gift_reversed";
       } else if (mutation.kind === "partial_reversal" && givingRecordId) {
         await txApplyAnedotPartialReversal(tx, {
@@ -341,6 +348,8 @@ export async function processAnedotWebhook(input: {
         ledgerEffective = mutation.effectiveAmount;
         ledgerReversed = (existingLedger?.reversedAmount ?? 0) + mutation.reversedDelta;
         covenantRecordId = givingRecordId;
+        reconcileRecordId = givingRecordId;
+        reconcileReopen = true;
         outcome = "gift_adjusted";
       } else if (eventType === "donation_completed" && paymentSource === "bank_account") {
         outcome = "awaiting_settlement";
@@ -386,6 +395,11 @@ export async function processAnedotWebhook(input: {
       return { status: 200, outcome };
     });
 
+    if (reconcileRecordId) {
+      void import("@/lib/finance-team/processor-auto-server")
+        .then((queue) => queue.enqueueProcessorReconciliation(reconcileRecordId as string, { reopen: reconcileReopen }))
+        .catch(() => console.error("[finance-team] reconciliation queue skipped"));
+    }
     if (thankYouRecordId) {
       void queueAnedotThankYou(prisma, thankYouRecordId);
     }

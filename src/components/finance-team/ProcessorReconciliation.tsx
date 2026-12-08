@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { fundLabel } from "@/lib/finance-team/funds";
 import { formatCents } from "@/lib/finance-team/money";
 import { formatFinanceDate, formatFinanceDay, formatFinanceTimestamp } from "@/lib/finance-team/periods";
+import { AUTOMATIC_STATUS_LABEL } from "@/lib/finance-team/processor-auto";
 import {
   ANEDOT_SETTLEMENT_NOTE,
   sampleProcessorPreview,
@@ -62,6 +63,10 @@ function downloadCsv(lines: ProcessorPreviewLine[]) {
   URL.revokeObjectURL(url);
 }
 
+type QueueSummary = {
+  counts: Record<string, number>;
+  recent: { id: string; source: string; status: string; label: string; reason: string | null; updatedAt: string }[];
+};
 type ApprovalEvent = { id: string; actorName: string; summary: string; createdAt: string; after?: Record<string, unknown> };
 type Notice = { id: string; summary: string; href?: string };
 
@@ -76,6 +81,7 @@ export function ProcessorReconciliation({
   approverRole = "",
   notices = [],
   history = [],
+  queue,
 }: {
   sample: boolean;
   status?: ProcessorReconciliationStatus;
@@ -87,6 +93,7 @@ export function ProcessorReconciliation({
   approverRole?: string;
   notices?: Notice[];
   history?: ApprovalEvent[];
+  queue?: QueueSummary;
 }) {
   const [currentStatus, setCurrentStatus] = useState<ProcessorReconciliationStatus>(status ?? {
     onlineGifts: 0, stripeGifts: 0, anedotGifts: 0, verifiedSettlements: 0, outstanding: 0,
@@ -268,7 +275,8 @@ export function ProcessorReconciliation({
       <section className="fin-panel">
         <h2>Processor reconciliation</h2>
         {sample ? <p className="fin-meta">Sample preview. These amounts are not church records.</p> : <p className="fin-meta">Each preview reads Stripe and Anedot again. References stay shortened.</p>}
-        <p className="fin-meta">Fully verified totals are the sum of the matched rows. Partial rows are separate. A missing amount stays Not recorded.</p>
+        <p className="fin-meta">New gifts are reconciled automatically when the processor figures are complete. A date exception, identity conflict, or unexplained difference waits for review. Fully verified totals below are the preview of live gifts. A missing amount stays Not recorded.</p>
+        {queue ? <AutomaticMonitor queue={queue} /> : null}
         {generatedAt ? <p className="fin-meta">Last preview {formatFinanceTimestamp(generatedAt)}</p> : null}
       </section>
       <button type="button" className="fin-primary" disabled={running || !canPreview} onClick={runPreview}>
@@ -551,6 +559,21 @@ function Detail({ line, canApprove, running, dateReason, onDateReason, onAcceptD
         </form>
       ) : null}
     </div>
+  );
+}
+
+function AutomaticMonitor({ queue }: { queue: QueueSummary }) {
+  const order = Object.keys(AUTOMATIC_STATUS_LABEL) as (keyof typeof AUTOMATIC_STATUS_LABEL)[];
+  return (
+    <section className="fin-panel" aria-label="Automatic reconciliation">
+      <h2>Automatic reconciliation</h2>
+      <div className="fin-scores">
+        {order.map((key) => <Score key={key} label={AUTOMATIC_STATUS_LABEL[key]} value={String(queue.counts[key] ?? 0)} />)}
+      </div>
+      {queue.recent.length ? queue.recent.map((row) => (
+        <p key={row.id} className="fin-recon-note"><span>{row.source === "anedot" ? "Anedot" : "Stripe"} · {row.label}</span><strong>{formatFinanceTimestamp(row.updatedAt)}</strong></p>
+      )) : <p className="fin-meta">Queued gifts will appear here. An Anedot settlement date is not a bank deposit.</p>}
+    </section>
   );
 }
 

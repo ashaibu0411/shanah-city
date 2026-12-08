@@ -15,6 +15,7 @@ import {
 } from "@/lib/finance-team/acknowledgments";
 import { planCorrection } from "@/lib/finance-team/corrections";
 import { excludedTestGiftIds } from "@/lib/finance-team/processor-test-exclusion";
+import { automaticReconciliationSummary } from "@/lib/finance-team/processor-auto-server";
 import {
   classifySubmission,
   initialEntryStatus,
@@ -929,6 +930,7 @@ export async function financeDashboard(actor: FinanceActor) {
       weekStart: "",
       weekEnd: "",
       processorStatus: await processorReconciliationStatus(actor),
+      automaticQueue: await automaticQueue(),
       reconciliationNotices: actor.isSeniorPastor ? await reconciliationNotices(actor.user.id) : [],
       approvalHistory: caps.canReconcileHistory ? await reconciliationApprovalHistory() : [],
     };
@@ -966,10 +968,19 @@ export async function financeDashboard(actor: FinanceActor) {
     weekEnd: week.endSunday,
     weekLabel: formatWeekLabel(week.startMonday, week.endSunday),
     ...actorCapabilities(actor),
-    ...(actorAllows(actor, "reconcile_view") ? { processorStatus: await processorReconciliationStatus(actor) } : {}),
+    ...(actorAllows(actor, "reconcile_view") ? { processorStatus: await processorReconciliationStatus(actor), automaticQueue: await automaticQueue() } : {}),
     reconciliationNotices: actor.isSeniorPastor ? await reconciliationNotices(actor.user.id) : [],
     approvalHistory: actorAllows(actor, "reconcile_history") ? await reconciliationApprovalHistory() : [],
   };
+}
+
+async function automaticQueue() {
+  try {
+    return await automaticReconciliationSummary();
+  } catch (error) {
+    console.error("[finance-team] reconciliation queue unavailable");
+    return { counts: {}, recent: [] };
+  }
 }
 
 async function reconciliationApprovalHistory() {

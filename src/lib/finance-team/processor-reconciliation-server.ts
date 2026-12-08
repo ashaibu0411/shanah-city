@@ -296,9 +296,9 @@ async function mapPool<T, R>(items: T[], limit: number, worker: (item: T) => Pro
   return results;
 }
 
-async function listGifts() {
+async function listGifts(ids?: string[]) {
   return prisma.givingRecord.findMany({
-    where: { source: { in: ["stripe", "anedot"] } },
+    where: { source: { in: ["stripe", "anedot"] }, ...(ids ? { id: { in: ids } } : {}) },
     select: {
       id: true,
       source: true,
@@ -351,9 +351,9 @@ async function payoutFor(payoutId: string | null) {
   }
 }
 
-async function collectDrafts(offset = 0, limit = Number.MAX_SAFE_INTEGER): Promise<{ drafts: SettlementDraft[]; total: number }> {
-  const records = await listGifts();
-  const slice = records.slice(offset, offset + limit);
+async function collectDrafts(offset = 0, limit = Number.MAX_SAFE_INTEGER, ids?: string[]): Promise<{ drafts: SettlementDraft[]; total: number }> {
+  const records = await listGifts(ids);
+  const slice = ids ? records : records.slice(offset, offset + limit);
   const ledgers = await prisma.givingAnedotDonationLedger.findMany({
     where: { givingRecordId: { in: records.map((row) => row.id) } },
     select: {
@@ -717,7 +717,7 @@ async function storeOne(actor: FinanceActor, write: StoredSettlement & { action:
     balanceTransactionId: write.balanceTransactionId,
     payoutId: write.payoutId,
     retrievedAt: new Date(),
-    details: { bankDeposit: "not_recorded", payout: write.payoutId ? "processor_payout" : "not_recorded" } satisfies Prisma.InputJsonValue,
+    details: { bankDeposit: "not_recorded", payout: write.payoutId ? "processor_payout" : "not_recorded", mode: "manual" } satisfies Prisma.InputJsonValue,
   };
   const saved = await prisma.givingProcessorSettlement.upsert({
     where: { givingRecordId: write.givingRecordId },
@@ -750,6 +750,62 @@ async function storeOne(actor: FinanceActor, write: StoredSettlement & { action:
       },
     },
   });
+}
+
+export async function draftForGivingRecord(givingRecordId: string) {
+  const result = await collectDrafts(0, 1, [givingRecordId]);
+  return result.drafts.find((draft) => draft.givingRecordId === givingRecordId) ?? null;
+}
+
+export async function storeAutomaticSettlement(write: StoredSettlement & { action: "create" | "update" }) {
+  const data = {
+    contributionCents: write.contributionCents,
+    chargedCents: write.chargedCents,
+    donorCoveredFeeCents: write.donorCoveredFeeCents,
+    processorFeeCents: write.processorFeeCents,
+    churchAbsorbedFeeCents: write.churchAbsorbedFeeCents,
+    refundCents: write.refundCents,
+    adjustmentCents: write.adjustmentCents,
+    netProceedsCents: write.netProceedsCents,
+    balanceStatus: write.balanceStatus,
+    payoutStatus: write.payoutStatus,
+    balanceTransactionId: write.balanceTransactionId,
+    payoutId: write.payoutId,
+    retrievedAt: new Date(),
+    details: { bankDeposit: "not_recorded", payout: write.payoutId ? "processor_payout" : "not_recorded", mode: "automatic" } satisfies Prisma.InputJsonValue,
+  };
+  const saved = await prisma.givingProcessorSettlement.upsert({
+    where: { givingRecordId: write.givingRecordId },
+    create: {
+      id: `pset-${write.givingRecordId}`,
+      givingRecordId: write.givingRecordId,
+      source: write.source,
+      currency: "usd",
+      ...data,
+    },
+    update: data,
+  });
+  await prisma.financeAuditEvent.create({
+    data: {
+      id: recordId("faudit"),
+      actorId: "system:processor-reconciliation",
+      actorName: "Processor reconciliation",
+      action: "processor_settlement_auto",
+      entityType: "giving_processor_settlement",
+      entityId: saved.id,
+      summary: "Stored a verified processor settlement automatically. The contribution and giving credit were not changed.",
+      after: {
+        processorFeeCents: saved.processorFeeCents,
+        donorCoveredFeeCents: saved.donorCoveredFeeCents,
+        churchAbsorbedFeeCents: saved.churchAbsorbedFeeCents,
+        netProceedsCents: saved.netProceedsCents,
+        refundCents: saved.refundCents,
+        payoutStatus: saved.payoutStatus,
+        mode: "automatic",
+      },
+    },
+  });
+  return saved;
 }
 
 async function notifyPastor(actor: FinanceActor, title: string, body: string, url: string, key: string) {
