@@ -10,7 +10,7 @@ import { interpretAnedotSettlement, interpretStripeSettlement, type ProcessorSet
 
 const apply = process.argv.includes("--apply");
 if (apply) {
-  console.error("Refusing to write. The Senior Pastor stores verified settlements from Finance, More, Processor Reconciliation after reviewing the preview.");
+  console.error("Refusing to write. An authorized approver stores verified settlements from Finance, Reconciliation after reviewing the preview.");
   process.exit(1);
 }
 

@@ -13,6 +13,20 @@ import { centsFromInput } from "@/lib/finance-team/money";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
+function reconcileInput(value: unknown) {
+  if (!value || typeof value !== "object") return undefined;
+  const source = value as Record<string, unknown>;
+  const flags = ["view", "preview", "approve", "export", "history"] as const;
+  if (!flags.some((flag) => typeof source[flag] === "boolean")) return undefined;
+  return {
+    view: source.view === true,
+    preview: source.preview === true,
+    approve: source.approve === true,
+    export: source.export === true,
+    history: source.history === true,
+  };
+}
+
 function json(body: unknown, init?: { status?: number }) {
   const response = NextResponse.json(body, init);
   response.headers.set("Cache-Control", "private, no-store");
@@ -156,6 +170,7 @@ export async function POST(request: Request) {
         status,
         level: typeof body.level === "string" ? body.level : undefined,
         accessAdministrator: typeof body.accessAdministrator === "boolean" ? body.accessAdministrator : undefined,
+        reconcile: reconcileInput(body.reconcile),
       });
       return json({ ok: true });
     }

@@ -6,7 +6,10 @@ import {
   allowsFinanceAction,
   canOpenFinanceWorkspace,
   FINANCE_ACCESS_ADMIN_PERMISSION,
+  FINANCE_RECONCILE_PERMISSION,
   FINANCE_ROLE_PERMISSION,
+  financeReconcileDenyPermission,
+  financeReconcilePermissionKeys,
   roleFromPermission,
   type FinanceAction,
   type FinanceRole,
@@ -24,6 +27,8 @@ export type FinanceActor = {
   isSeniorPastor: boolean;
   canManageAccess: boolean;
   roles: FinanceRole[];
+  reconcileGrants: string[];
+  reconcileDenies: string[];
 };
 
 export async function getFinanceActor(user: PublicMember | null): Promise<FinanceActor | null> {
@@ -35,7 +40,7 @@ export async function getFinanceActor(user: PublicMember | null): Promise<Financ
       where: {
         userId: user.id,
         active: true,
-        permission: { in: [...Object.values(FINANCE_ROLE_PERMISSION), FINANCE_ACCESS_ADMIN_PERMISSION] },
+        permission: { in: [...Object.values(FINANCE_ROLE_PERMISSION), FINANCE_ACCESS_ADMIN_PERMISSION, ...financeReconcilePermissionKeys()] },
       },
       select: { permission: true },
     }),
@@ -44,7 +49,11 @@ export async function getFinanceActor(user: PublicMember | null): Promise<Financ
     .map((grant) => roleFromPermission(grant.permission))
     .filter((role): role is FinanceRole => Boolean(role));
   const canManageAccess = senior || grants.some((grant) => grant.permission === FINANCE_ACCESS_ADMIN_PERMISSION);
-  return { user, isAdmin, isSeniorPastor: senior, canManageAccess, roles };
+  const reconcileGrants = Object.values(FINANCE_RECONCILE_PERMISSION).filter((permission) => grants.some((grant) => grant.permission === permission));
+  const reconcileDenies = (Object.keys(FINANCE_RECONCILE_PERMISSION) as Array<keyof typeof FINANCE_RECONCILE_PERMISSION>)
+    .map((action) => financeReconcileDenyPermission(action))
+    .filter((permission) => grants.some((grant) => grant.permission === permission));
+  return { user, isAdmin, isSeniorPastor: senior, canManageAccess, roles, reconcileGrants, reconcileDenies };
 }
 
 export function actorAllows(actor: FinanceActor, action: FinanceAction) {
@@ -53,6 +62,8 @@ export function actorAllows(actor: FinanceActor, action: FinanceAction) {
     isAdmin: actor.isAdmin,
     canManageAccess: actor.canManageAccess,
     isSeniorPastor: actor.isSeniorPastor,
+    reconcileGrants: actor.reconcileGrants,
+    reconcileDenies: actor.reconcileDenies,
     action,
   });
 }

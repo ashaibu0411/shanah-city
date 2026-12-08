@@ -15,6 +15,7 @@ export type FinanceAccessMember = {
   level: string;
   status: "active" | "suspended";
   accessAdministrator: boolean;
+  reconcile?: { view: boolean; preview: boolean; approve: boolean; export: boolean; history: boolean };
 };
 
 type AccessEvent = { id: string; actorName: string; summary: string; createdAt: string };
@@ -23,7 +24,22 @@ const LEVELS = [
   ["administrator", "Finance Administrator"],
   ["officer", "Finance Officer"],
   ["counter", "Sunday Offering Counter"],
+  ["reconcile", "Reconciliation access only"],
 ] as const;
+
+const RECONCILE_FIELDS = [
+  ["view", "View processor reconciliation"],
+  ["preview", "Run reconciliation preview"],
+  ["approve", "Approve processor reconciliation"],
+  ["export", "Download reconciliation reports"],
+  ["history", "View reconciliation approval history"],
+] as const;
+
+function reconcileDefaults(level: string) {
+  if (level === "administrator") return { view: true, preview: true, approve: true, export: true, history: true };
+  if (level === "officer") return { view: true, preview: true, approve: false, export: true, history: true };
+  return { view: false, preview: false, approve: false, export: false, history: false };
+}
 
 function asMatch(member: FinanceAccessMember): FinanceMemberMatch {
   const parts = member.name.split(" ").filter(Boolean);
@@ -55,19 +71,23 @@ export function FinanceTeamAccess({
   const [person, setPerson] = useState<FinanceMemberMatch | null>(null);
   const [level, setLevel] = useState<(typeof LEVELS)[number][0]>("officer");
   const [accessAdmin, setAccessAdmin] = useState(false);
+  const [reconcile, setReconcile] = useState(reconcileDefaults("officer"));
   const [busy, setBusy] = useState(false);
 
   function beginAdd() {
     setPerson(null);
     setLevel("officer");
     setAccessAdmin(false);
+    setReconcile(reconcileDefaults("officer"));
     setAdding(true);
   }
 
   function edit(member: FinanceAccessMember) {
+    const next = member.level === "administrator" || member.level === "counter" ? member.level : member.label === "Reconciliation access" ? "reconcile" : "officer";
     setPerson(asMatch(member));
-    setLevel(member.level === "administrator" || member.level === "counter" ? member.level : "officer");
+    setLevel(next);
     setAccessAdmin(member.accessAdministrator);
+    setReconcile(member.reconcile ?? reconcileDefaults(next));
     setAdding(true);
   }
 
@@ -79,7 +99,7 @@ export function FinanceTeamAccess({
       userId: person.id,
       status: "active",
       level,
-      ...(canAppointAccessAdmin ? { accessAdministrator: accessAdmin } : {}),
+      ...(canAppointAccessAdmin ? { accessAdministrator: accessAdmin, reconcile } : {}),
     });
     setBusy(false);
     if (!saved && !sample) return;
@@ -117,10 +137,25 @@ export function FinanceTeamAccess({
             onClear={() => setPerson(null)}
           />
           <label>Finance role
-            <select value={level} onChange={(event) => setLevel(event.target.value as (typeof LEVELS)[number][0])}>
-              {LEVELS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            <select value={level} onChange={(event) => {
+              const next = event.target.value as (typeof LEVELS)[number][0];
+              setLevel(next);
+              setReconcile(reconcileDefaults(next));
+            }}>
+              {LEVELS.filter(([value]) => canAppointAccessAdmin || value !== "reconcile").map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
+          {canAppointAccessAdmin ? (
+            <fieldset className="fin-access-reconcile">
+              <legend>Processor reconciliation</legend>
+              {RECONCILE_FIELDS.map(([key, label]) => (
+                <label key={key} className="fin-check fin-access-check">
+                  <input type="checkbox" checked={reconcile[key]} onChange={(event) => setReconcile((current) => ({ ...current, [key]: event.target.checked }))} />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
           {canAppointAccessAdmin ? (
             <label className="fin-check fin-access-check">
               <input type="checkbox" checked={accessAdmin} onChange={(event) => setAccessAdmin(event.target.checked)} />

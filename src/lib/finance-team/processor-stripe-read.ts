@@ -156,7 +156,7 @@ function chooseInvoiceCharge(invoice: NonNullable<StripeGiftObjects["invoice"]>,
   }
   if (chosen) {
     const charge = paymentCharge(chosen);
-    if (!charge) return { charge: null, reason: "charge_not_found", paymentStatus: chosen.status ?? "paid" };
+    if (!charge) return { charge: null, reason: "invoice_payment_not_loaded", paymentStatus: chosen.status ?? "paid" };
     if (charge.currency && charge.currency !== "usd") return { charge: null, reason: "currency_mismatch", paymentStatus: chosen.status ?? "paid" };
     return { charge, reason: null, paymentStatus: chosen.status ?? "paid" };
   }
@@ -169,6 +169,7 @@ function chooseInvoiceCharge(invoice: NonNullable<StripeGiftObjects["invoice"]>,
   if (invoice.status === "void") return { charge: null, reason: "invoice_void", paymentStatus: "void" };
   if (invoice.status === "uncollectible") return { charge: null, reason: "payment_uncollectible", paymentStatus: "uncollectible" };
   if (invoice.status === "open" || invoice.status === "draft") return { charge: null, reason: "payment_not_completed", paymentStatus: invoice.status };
+  if (invoice.status === "paid") return { charge: null, reason: "invoice_paid_without_charge", paymentStatus: "paid" };
   return { charge: null, reason: "charge_not_found", paymentStatus: invoice.status ?? "" };
 }
 

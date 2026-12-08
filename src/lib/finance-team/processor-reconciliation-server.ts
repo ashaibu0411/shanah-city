@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { FinanceAuthError, type FinanceActor } from "@/lib/finance-team/access-server";
+import { actorAllows, FinanceAuthError, type FinanceActor } from "@/lib/finance-team/access-server";
+import { financeAccessPresentation } from "@/lib/finance-team/roles";
+import { recordPushInboxItem } from "@/lib/push-inbox-server";
 import { donorCoveredFeeCentsFromNotes, splitProcessorGift } from "@/lib/finance-team/processor-gift";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
 import {
@@ -26,16 +28,39 @@ export const RECONCILIATION_BATCH = 6;
 
 export class ProcessorSettlementError extends Error {}
 
-function assertSeniorPastor(actor: FinanceActor) {
-  if (!actor.isSeniorPastor) throw new FinanceAuthError();
+function assertReconcile(actor: FinanceActor, action: "reconcile_view" | "reconcile_preview" | "reconcile_approve") {
+  if (actorAllows(actor, action)) return;
+  if (action === "reconcile_approve") throw new ProcessorSettlementError("Reconciliation approval permission is required.");
+  if (action === "reconcile_preview") throw new ProcessorSettlementError("Reconciliation preview permission is required.");
+  throw new FinanceAuthError();
 }
 
 function recordId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function centsFromAmount(amount: number | null | undefined) {
-  return amount == null ? null : Math.round(amount * 100);
+function centsFromAmount(amount: unknown) {
+  if (amount == null || amount === "") return null;
+  if (typeof amount === "number") return Number.isFinite(amount) ? Math.round(amount * 100) : null;
+  if (typeof amount === "string") {
+    const value = Number(amount);
+    return Number.isFinite(value) ? Math.round(value * 100) : null;
+  }
+  if (typeof amount === "object" && "toNumber" in amount && typeof amount.toNumber === "function") {
+    const value = amount.toNumber();
+    return typeof value === "number" && Number.isFinite(value) ? Math.round(value * 100) : null;
+  }
+  return null;
+}
+
+function stripeErrorCode(error: unknown) {
+  const record = asRecord(error);
+  const code = typeof record?.code === "string" ? record.code : typeof record?.type === "string" ? record.type : "stripe_error";
+  return code.slice(0, 80);
+}
+
+function referenceTail(value: string) {
+  return value.slice(-4);
 }
 
 function metadataFeeCents(metadata: unknown) {
@@ -100,29 +125,61 @@ function asPayments(value: unknown): StripeInvoicePaymentNode[] {
   });
 }
 
+async function hydratePaymentIntent(intent: unknown) {
+  const record = asRecord(intent);
+  const id = typeof intent === "string" ? intent : typeof record?.id === "string" ? record.id : "";
+  if (!id || id.startsWith("pi_test_")) return intent;
+  const latest = asRecord(record?.latest_charge);
+  if (latest?.balance_transaction && typeof latest.balance_transaction === "object") return intent;
+  try {
+    return await getStripe().paymentIntents.retrieve(id, { expand: ["latest_charge.balance_transaction"] });
+  } catch (error) {
+    console.error("[finance-team] payment intent unavailable", referenceTail(id), stripeErrorCode(error));
+    return intent;
+  }
+}
+
+async function hydrateCharge(charge: unknown) {
+  const record = asRecord(charge);
+  const id = typeof charge === "string" ? charge : typeof record?.id === "string" ? record.id : "";
+  if (!id) return charge;
+  if (record?.balance_transaction && typeof record.balance_transaction === "object") return charge;
+  try {
+    return await getStripe().charges.retrieve(id, { expand: ["balance_transaction"] });
+  } catch (error) {
+    console.error("[finance-team] charge unavailable", referenceTail(id), stripeErrorCode(error));
+    return charge;
+  }
+}
+
 async function retrieveInvoice(invoiceId: string) {
   const stripe = getStripe();
+  const invoice = await stripe.invoices.retrieve(invoiceId);
+  let payments: unknown = invoice.payments;
   try {
-    return await stripe.invoices.retrieve(invoiceId, {
-      expand: [
-        "payments.data.payment.payment_intent.latest_charge.balance_transaction",
-        "payments.data.payment.charge.balance_transaction",
-      ],
+    const listed = await stripe.invoicePayments.list({
+      invoice: invoiceId,
+      limit: 10,
+      expand: ["data.payment.payment_intent", "data.payment.charge"],
     });
-  } catch (error) {
-    if (stripeMiss(error)) throw error;
-    const invoice = await stripe.invoices.retrieve(invoiceId);
-    try {
-      const payments = await stripe.invoicePayments.list({
-        invoice: invoiceId,
-        limit: 10,
-        expand: ["data.payment.payment_intent.latest_charge.balance_transaction", "data.payment.charge.balance_transaction"],
-      });
-      return { ...invoice, payments };
-    } catch {
-      return invoice;
+    const data = [];
+    for (const item of listed.data) {
+      const payment = asRecord(item.payment) ?? {};
+      const intent = await hydratePaymentIntent(payment.payment_intent);
+      const charge = await hydrateCharge(payment.charge);
+      data.push({ ...item, payment: { ...payment, payment_intent: intent, charge } });
     }
+    payments = { ...listed, data };
+    if (invoice.status === "paid" && data.length === 0) {
+      console.error("[finance-team] paid invoice has no payments", referenceTail(invoiceId));
+    }
+  } catch (error) {
+    console.error("[finance-team] invoice payments unavailable", referenceTail(invoiceId), stripeErrorCode(error));
   }
+  const legacy = invoice as typeof invoice & { payment_intent?: unknown; charge?: unknown };
+  const paymentIntent = await hydratePaymentIntent(legacy.payment_intent);
+  const charge = await hydrateCharge(legacy.charge);
+  return { ...invoice, payments, payment_intent: paymentIntent, charge };
 }
 
 type LoadedStripe = {
@@ -198,6 +255,7 @@ async function loadStripe(record: { stripeSessionId: string | null; stripeInvoic
       payoutId: null,
     };
   } catch (error) {
+    if (!stripeMiss(error)) console.error("[finance-team] stripe gift unavailable", referenceTail(reference), stripeErrorCode(error));
     return blank(stripeMiss(error) ? "not_found" : "unavailable");
   }
 }
@@ -435,13 +493,13 @@ async function currentStatus() {
 }
 
 export async function processorReconciliationStatus(actor: FinanceActor) {
-  assertSeniorPastor(actor);
+  assertReconcile(actor, "reconcile_view");
   const current = await currentStatus();
   return current.status;
 }
 
 export async function previewProcessorSettlement(actor: FinanceActor, offset = 0, limit = RECONCILIATION_BATCH) {
-  assertSeniorPastor(actor);
+  assertReconcile(actor, "reconcile_preview");
   const safeOffset = Number.isInteger(offset) && offset >= 0 ? offset : 0;
   const safeLimit = Number.isInteger(limit) && limit >= 1 && limit <= 8 ? limit : RECONCILIATION_BATCH;
   try {
@@ -467,6 +525,7 @@ export async function previewProcessorSettlement(actor: FinanceActor, offset = 0
       done: safeOffset + drafts.length >= total,
       fingerprint: draftFingerprint(drafts),
       stripeBalance,
+      generatedAt: new Date().toISOString(),
     };
   } catch (error) {
     if (error instanceof ProcessorSettlementError || error instanceof FinanceAuthError) throw error;
@@ -476,8 +535,8 @@ export async function previewProcessorSettlement(actor: FinanceActor, offset = 0
 }
 
 export async function applyProcessorSettlement(actor: FinanceActor, phrase: string, parts: { offset?: number; limit?: number; fingerprint?: string }[]) {
-  assertSeniorPastor(actor);
-  const approval = settlementApprovalError(true, phrase);
+  assertReconcile(actor, "reconcile_approve");
+  const approval = settlementApprovalError(actorAllows(actor, "reconcile_approve"), phrase);
   if (approval) throw new ProcessorSettlementError(approval);
   if (financePreviewWritesBlocked()) {
     throw new ProcessorSettlementError("Preview deployments cannot change finance records or contact donors.");
@@ -530,6 +589,54 @@ export async function applyProcessorSettlement(actor: FinanceActor, phrase: stri
       await storeOne(actor, write);
     }
     const current = await currentStatus();
+    const preview = summarizePreview(drafts.map((draft) => draft.line));
+    const approvalId = recordId("faudit");
+    const role = actor.isSeniorPastor ? "Senior Pastor" : financeAccessPresentation(actor.roles).label;
+    const outstanding = drafts
+      .filter((draft) => draft.line.verification !== "full")
+      .map((draft) => ({
+        referenceTail: draft.line.referenceTail,
+        reason: draft.line.reason,
+        contributionCents: draft.line.contributionCents,
+        verification: draft.line.verification,
+      }));
+    await prisma.financeAuditEvent.create({
+      data: {
+        id: approvalId,
+        actorId: actor.user.id,
+        actorName: actor.user.name,
+        action: "processor_reconciliation_approved",
+        entityType: "processor_reconciliation",
+        entityId: approvalId,
+        summary: `Processor reconciliation approved by ${actor.user.name}. ${plan.writes.length} settlement records updated.`,
+        after: {
+          approverName: actor.user.name,
+          userId: actor.user.id,
+          role,
+          approvedAt: new Date().toISOString(),
+          fullyVerified: preview.fullyVerified,
+          partiallyVerified: preview.partiallyVerified,
+          processorFeesCents: preview.processorFees.cents,
+          processorFeesRecorded: preview.processorFees.recorded,
+          netProceedsCents: preview.netProceeds.cents,
+          netProceedsRecorded: preview.netProceeds.recorded,
+          stored: plan.writes.length,
+          unchanged: plan.unchanged,
+          fingerprint: createHash("sha256").update(ordered.map((part) => part.fingerprint).join("|")).digest("hex"),
+          outstanding,
+        },
+      },
+    });
+    if (!actor.isSeniorPastor) {
+      const pastor = await prisma.pastoralRoleSlot.findUnique({ where: { role: "senior_pastor" }, select: { userId: true } });
+      if (pastor?.userId) {
+        await recordPushInboxItem(pastor.userId, {
+          title: "Processor reconciliation approved",
+          body: `Processor reconciliation approved by ${actor.user.name}. ${plan.writes.length} settlement records updated. Tap to review.`,
+          url: `/finance/reconciliation#approval-${approvalId}`,
+        }, `finance-reconcile-approval:${approvalId}`);
+      }
+    }
     return {
       mode: "applied" as const,
       stored: plan.writes.length,
