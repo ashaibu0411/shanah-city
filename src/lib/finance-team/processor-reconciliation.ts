@@ -3,7 +3,7 @@ import { interpretAnedotSettlement, interpretStripeSettlement, type ProcessorSet
 /** Typed by the Senior Pastor after reviewing a preview. Not a secret. */
 export const SETTLEMENT_APPROVAL_PHRASE = "I approve storing these verified processor settlements.";
 
-export const ANEDOT_SETTLEMENT_NOTE = "Anedot keeps a gross amount, a net amount, and a processor fee on the donation ledger. A settlement date appears only when that ledger has one. That date is a processor settlement date, not a confirmed bank deposit.";
+export const ANEDOT_SETTLEMENT_NOTE = "Anedot ledger amounts are transaction-level. A missing payout date does not hide a known net. No payout date is treated as a bank deposit.";
 
 export type SettlementBucket = "matched" | "unmatched" | "incomplete";
 
@@ -27,14 +27,19 @@ export type ProcessorPreviewLine = {
   netProceedsCents: number | null;
   payoutStatus: ProcessorSettlementFacts["payoutStatus"];
   processorBalance: string;
-  payout: "Not recorded";
+  payout: string;
   bankDeposit: "Not recorded";
   settlementDate: string | null;
+  donorName: string;
+  verification: "full" | "partial" | "unresolved";
+  objectKind: string;
+  paymentStatus: string;
 };
 
 export type SettlementDraft = {
   givingRecordId: string;
   balanceTransactionId: string | null;
+  payoutId: string | null;
   facts: ProcessorSettlementFacts;
   line: ProcessorPreviewLine;
 };
@@ -66,6 +71,15 @@ export type ProcessorPreviewSummary = {
   pendingInStripe: number;
   payoutsMatched: number;
   bankDepositsConfirmed: null;
+  fullyVerified: number;
+  partiallyVerified: number;
+  unresolved: number;
+  partialReady: number;
+  outstandingContributionCents: number;
+  partialProcessorFees: KnownCents;
+  partialDonorCoveredFees: KnownCents;
+  partialChurchAbsorbedFees: KnownCents;
+  partialNetProceeds: KnownCents;
 };
 
 export type StoredSettlement = {
@@ -82,6 +96,7 @@ export type StoredSettlement = {
   balanceStatus: string | null;
   payoutStatus: string;
   balanceTransactionId: string | null;
+  payoutId: string | null;
 };
 
 export function settlementApprovalError(isSeniorPastor: boolean, phrase: string) {
@@ -139,7 +154,29 @@ export function settlementReasonLabel(reason: string | null) {
     case "stripe_unavailable":
       return "Stripe could not be read for this gift.";
     case "charge_not_found":
-      return "The payment has no charge yet.";
+      return "This invoice or checkout has no charge on the stored payment.";
+    case "stripe_test_reference":
+      return "This is a Stripe test payment. It is not in the live account.";
+    case "payment_not_completed":
+      return "This payment is not paid.";
+    case "invoice_void":
+      return "This invoice is void. The contribution was not changed.";
+    case "payment_uncollectible":
+      return "This invoice is uncollectible.";
+    case "subscription_invoice_missing":
+      return "This subscription checkout has no invoice on that session.";
+    case "multiple_payments":
+      return "This invoice has more than one paid charge, so none was chosen.";
+    case "currency_mismatch":
+      return "This payment is not in US dollars.";
+    case "dispute_open":
+      return "This charge has a dispute. Net proceeds are not final.";
+    case "payment_date_differs":
+      return "The payment date does not match the gift date.";
+    case "amount_not_explained":
+      return "The charge amount does not match the contribution.";
+    case "anedot_transaction_net_not_recorded":
+      return "Anedot did not confirm the transaction net.";
     case "balance_transaction_missing":
       return "Stripe did not return a balance transaction fee.";
     case "donor_covered_fee_not_confirmed":
@@ -160,14 +197,9 @@ export function settlementReasonLabel(reason: string | null) {
 function processorBalanceLabel(status: ProcessorSettlementFacts["payoutStatus"]) {
   if (status === "voided") return "Voided";
   if (status === "stripe_balance_pending") return "Pending in Stripe";
-  if (status === "stripe_balance_available") return "Available in Stripe";
+  if (status === "stripe_balance_available") return "Became available in Stripe";
   if (status === "provider_settled") return "Processor settlement date recorded";
   return "Not recorded";
-}
-
-function canStore(line: Pick<ProcessorPreviewLine, "processorFeeCents" | "payoutStatus" | "refundCents">) {
-  const feeKnown = line.processorFeeCents != null || line.payoutStatus === "voided";
-  return feeKnown && line.refundCents != null;
 }
 
 export function stripeSettlementDraft(input: {
@@ -180,22 +212,47 @@ export function stripeSettlementDraft(input: {
   chargeObserved: boolean;
   balanceTransactionId: string | null;
   facts: ProcessorSettlementFacts;
+  donorName?: string;
+  objectKind?: string;
+  paymentStatus?: string;
+  reasonOverride?: string | null;
+  testReference?: boolean;
+  dateConflict?: boolean;
+  disputeOpen?: boolean;
+  payoutDetail?: string | null;
+  payoutId?: string | null;
 }): SettlementDraft {
-  let reason: string | null = null;
-  if (!input.hasReference) reason = "no_stripe_reference";
-  else if (input.lookup === "not_found") reason = "stripe_reference_not_found";
-  else if (input.lookup === "unavailable") reason = "stripe_unavailable";
-  else if (!input.chargeObserved) reason = "charge_not_found";
-  else if (input.facts.processorFeeCents == null) reason = "balance_transaction_missing";
-  else if (input.facts.donorCoveredFeeCents == null) reason = "donor_covered_fee_not_confirmed";
-  else if (input.facts.netProceedsCents == null) reason = "net_proceeds_not_confirmed";
+  let reason: string | null = input.reasonOverride ?? null;
+  if (!reason && !input.hasReference) reason = "no_stripe_reference";
+  else if (!reason && input.testReference) reason = "stripe_test_reference";
+  else if (!reason && input.lookup === "not_found") reason = "stripe_reference_not_found";
+  else if (!reason && input.lookup === "unavailable") reason = "stripe_unavailable";
+  else if (!reason && input.disputeOpen) reason = "dispute_open";
+  else if (!reason && input.dateConflict) reason = "payment_date_differs";
+  else if (!reason && !input.chargeObserved) reason = "charge_not_found";
+  else if (!reason && input.facts.processorFeeCents == null) reason = "balance_transaction_missing";
+  else if (!reason && input.facts.donorCoveredFeeCents == null) reason = "donor_covered_fee_not_confirmed";
+  else if (!reason && (input.facts.netProceedsCents == null || input.disputeOpen)) reason = "net_proceeds_not_confirmed";
 
-  const bucket: SettlementBucket = !input.hasReference || input.lookup === "not_found"
-    ? "unmatched"
-    : reason
-      ? "incomplete"
-      : "matched";
+  const unmatched = !input.hasReference || input.lookup === "not_found" || input.testReference === true;
   const refundCents = input.chargeObserved ? input.facts.refundCents : null;
+  const netProceedsCents = input.disputeOpen ? null : input.facts.netProceedsCents;
+  const numbersComplete = input.chargeObserved
+    && input.facts.processorFeeCents != null
+    && input.facts.donorCoveredFeeCents != null
+    && input.facts.churchAbsorbedFeeCents != null
+    && refundCents != null
+    && netProceedsCents != null
+    && !input.dateConflict
+    && !input.disputeOpen;
+  const verification: ProcessorPreviewLine["verification"] = unmatched
+    ? "unresolved"
+    : numbersComplete && !reason
+      ? "full"
+      : input.facts.processorFeeCents != null || input.chargeObserved
+        ? "partial"
+        : "unresolved";
+  const bucket: SettlementBucket = unmatched ? "unmatched" : verification === "full" ? "matched" : "incomplete";
   const line: ProcessorPreviewLine = {
     idTail: referenceTail(input.givingRecordId),
     source: "stripe",
@@ -213,15 +270,25 @@ export function stripeSettlementDraft(input: {
     churchAbsorbedFeeCents: input.facts.churchAbsorbedFeeCents,
     refundCents,
     adjustmentCents: null,
-    netProceedsCents: input.facts.netProceedsCents,
+    netProceedsCents,
     payoutStatus: input.facts.payoutStatus,
-    processorBalance: processorBalanceLabel(input.facts.payoutStatus),
-    payout: "Not recorded",
+    processorBalance: input.payoutDetail ? "Included in a processor payout" : processorBalanceLabel(input.facts.payoutStatus),
+    payout: input.payoutDetail || "Not recorded",
     bankDeposit: "Not recorded",
     settlementDate: null,
+    donorName: input.donorName ?? "",
+    verification,
+    objectKind: input.objectKind ?? "stripe",
+    paymentStatus: input.paymentStatus ?? "",
   };
-  line.willStore = canStore(line);
-  return { givingRecordId: input.givingRecordId, balanceTransactionId: input.balanceTransactionId, facts: input.facts, line };
+  line.willStore = verification === "full" || (verification === "partial" && input.facts.processorFeeCents != null && refundCents != null && !input.disputeOpen);
+  return {
+    givingRecordId: input.givingRecordId,
+    balanceTransactionId: input.balanceTransactionId,
+    payoutId: input.payoutId ?? null,
+    facts: { ...input.facts, netProceedsCents },
+    line,
+  };
 }
 
 export function anedotSettlementDraft(input: {
@@ -232,15 +299,37 @@ export function anedotSettlementDraft(input: {
   originalContributionCents: number;
   ledgerFound: boolean;
   settlementDate: string | null;
+  ledgerNetCents?: number | null;
+  donorName?: string;
   facts: ProcessorSettlementFacts;
 }): SettlementDraft {
   const facts = { ...input.facts, contributionCents: input.originalContributionCents };
+  const transactionNet = facts.payoutStatus === "voided"
+    ? 0
+    : facts.netProceedsCents != null
+      ? facts.netProceedsCents
+      : input.ledgerNetCents ?? null;
+  facts.netProceedsCents = transactionNet;
   let reason: string | null = null;
   if (!input.ledgerFound) reason = "anedot_ledger_missing";
   else if (facts.payoutStatus !== "voided" && facts.processorFeeCents == null) reason = "anedot_fee_not_recorded";
-  else if (facts.payoutStatus !== "voided" && facts.netProceedsCents == null) reason = "anedot_settlement_date_not_recorded";
-  const bucket: SettlementBucket = !input.ledgerFound ? "unmatched" : reason ? "incomplete" : "matched";
+  else if (facts.payoutStatus !== "voided" && transactionNet == null) reason = "anedot_transaction_net_not_recorded";
   const observed = input.ledgerFound;
+  const complete = observed
+    && (facts.payoutStatus === "voided" || (
+      facts.processorFeeCents != null
+      && facts.donorCoveredFeeCents != null
+      && facts.churchAbsorbedFeeCents != null
+      && transactionNet != null
+    ));
+  const verification: ProcessorPreviewLine["verification"] = !input.ledgerFound
+    ? "unresolved"
+    : complete
+      ? "full"
+      : facts.processorFeeCents != null || observed
+        ? "partial"
+        : "unresolved";
+  const bucket: SettlementBucket = !input.ledgerFound ? "unmatched" : verification === "full" ? "matched" : "incomplete";
   const line: ProcessorPreviewLine = {
     idTail: referenceTail(input.givingRecordId),
     source: "anedot",
@@ -258,19 +347,26 @@ export function anedotSettlementDraft(input: {
     churchAbsorbedFeeCents: observed ? facts.churchAbsorbedFeeCents : null,
     refundCents: observed ? facts.refundCents : null,
     adjustmentCents: null,
-    netProceedsCents: facts.netProceedsCents,
+    netProceedsCents: transactionNet,
     payoutStatus: facts.payoutStatus,
-    processorBalance: processorBalanceLabel(facts.payoutStatus),
+    processorBalance: input.settlementDate ? "Processor settlement date recorded" : processorBalanceLabel(facts.payoutStatus),
     payout: "Not recorded",
     bankDeposit: "Not recorded",
     settlementDate: input.settlementDate,
+    donorName: input.donorName ?? "",
+    verification,
+    objectKind: "anedot_ledger",
+    paymentStatus: facts.payoutStatus === "voided" ? "voided" : "paid",
   };
-  line.willStore = canStore(line);
-  return { givingRecordId: input.givingRecordId, balanceTransactionId: null, facts, line };
+  line.willStore = verification === "full" || (verification === "partial" && facts.processorFeeCents != null && line.refundCents != null);
+  return { givingRecordId: input.givingRecordId, balanceTransactionId: null, payoutId: null, facts, line };
 }
 
 export function summarizePreview(lines: ProcessorPreviewLine[]): ProcessorPreviewSummary {
   const count = (bucket: SettlementBucket) => lines.filter((line) => line.bucket === bucket).length;
+  const full = lines.filter((line) => line.verification === "full");
+  const partial = lines.filter((line) => line.verification === "partial");
+  const unresolvedLines = lines.filter((line) => line.verification === "unresolved");
   return {
     gifts: lines.length,
     stripeGifts: lines.filter((line) => line.source === "stripe").length,
@@ -278,17 +374,45 @@ export function summarizePreview(lines: ProcessorPreviewLine[]): ProcessorPrevie
     matched: count("matched"),
     unmatched: count("unmatched"),
     incomplete: count("incomplete"),
-    readyToStore: lines.filter((line) => line.willStore).length,
-    processorFees: knownSum(lines.map((line) => line.processorFeeCents)),
-    donorCoveredFees: knownSum(lines.map((line) => line.donorCoveredFeeCents)),
-    churchAbsorbedFees: knownSum(lines.map((line) => line.churchAbsorbedFeeCents)),
-    refunds: knownSum(lines.map((line) => line.refundCents)),
-    netProceeds: knownSum(lines.map((line) => line.netProceedsCents)),
-    availableInStripe: lines.filter((line) => line.payoutStatus === "stripe_balance_available").length,
+    readyToStore: full.filter((line) => line.willStore).length,
+    processorFees: knownSum(full.map((line) => line.processorFeeCents)),
+    donorCoveredFees: knownSum(full.map((line) => line.donorCoveredFeeCents)),
+    churchAbsorbedFees: knownSum(full.map((line) => line.churchAbsorbedFeeCents)),
+    refunds: knownSum(full.map((line) => line.refundCents)),
+    netProceeds: knownSum(full.map((line) => line.netProceedsCents)),
+    availableInStripe: lines.filter((line) => line.payoutStatus === "stripe_balance_available" && line.payout === "Not recorded").length,
     pendingInStripe: lines.filter((line) => line.payoutStatus === "stripe_balance_pending").length,
-    payoutsMatched: 0,
+    payoutsMatched: lines.filter((line) => line.payout !== "Not recorded").length,
     bankDepositsConfirmed: null,
+    fullyVerified: full.length,
+    partiallyVerified: partial.length,
+    unresolved: unresolvedLines.length,
+    partialReady: partial.filter((line) => line.willStore).length,
+    outstandingContributionCents: unresolvedLines.concat(partial).reduce((total, line) => total + line.contributionCents, 0),
+    partialProcessorFees: knownSum(partial.map((line) => line.processorFeeCents)),
+    partialDonorCoveredFees: knownSum(partial.map((line) => line.donorCoveredFeeCents)),
+    partialChurchAbsorbedFees: knownSum(partial.map((line) => line.churchAbsorbedFeeCents)),
+    partialNetProceeds: knownSum(partial.map((line) => line.netProceedsCents)),
   };
+}
+
+export function canonicalSettlement(draft: SettlementDraft) {
+  const line = draft.line;
+  return [
+    draft.givingRecordId,
+    line.contributionCents,
+    line.chargedCents ?? "",
+    line.donorCoveredFeeCents ?? "",
+    line.processorFeeCents ?? "",
+    line.churchAbsorbedFeeCents ?? "",
+    line.refundCents ?? "",
+    line.adjustmentCents ?? "",
+    line.netProceedsCents ?? "",
+    line.payoutStatus,
+    line.payout,
+    draft.balanceTransactionId ?? "",
+    draft.payoutId ?? "",
+  ].join(":");
 }
 
 export function storedFromDraft(draft: SettlementDraft): StoredSettlement {
@@ -306,6 +430,7 @@ export function storedFromDraft(draft: SettlementDraft): StoredSettlement {
     balanceStatus: draft.facts.balanceStatus,
     payoutStatus: draft.line.payoutStatus,
     balanceTransactionId: draft.balanceTransactionId,
+    payoutId: draft.payoutId,
   };
 }
 
@@ -321,7 +446,8 @@ export function settlementSame(existing: StoredSettlement, next: StoredSettlemen
     && existing.netProceedsCents === next.netProceedsCents
     && existing.balanceStatus === next.balanceStatus
     && existing.payoutStatus === next.payoutStatus
-    && existing.balanceTransactionId === next.balanceTransactionId;
+    && existing.balanceTransactionId === next.balanceTransactionId
+    && existing.payoutId === next.payoutId;
 }
 
 export function settlementWritePlan(drafts: SettlementDraft[], existing: StoredSettlement[]) {

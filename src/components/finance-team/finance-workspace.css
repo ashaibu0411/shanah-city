@@ -782,6 +782,22 @@ html.dark .fin-pdf-stage { background: #070b16; }
   .fin-filters { grid-template-columns: 1fr 1fr; }
 }
 
+.fin-tabs { display: flex; gap: 8px; margin: 16px 0; }
+.fin-tabs button {
+  flex: 1;
+  min-height: 44px;
+  border: 1px solid var(--fin-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fin-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.fin-tabs button.is-on { background: var(--fin-navy, #1c2744); color: #fff; }
+html.dark .fin-tabs button.is-on { background: #f4f6fb; color: #12182c; }
+.fin-recon-row + .fin-recon-row { border-top: 1px solid var(--fin-line); }
 .fin-recon-note { margin: 12px 0 0; }
 .fin-recon-note span { display: block; color: var(--fin-muted); font-size: 14px; }
 .fin-recon-note strong { display: block; margin-top: 2px; font-weight: 650; }
