@@ -24,7 +24,7 @@ body[data-finance-workspace="true"] main.app-main {
   width: 100%;
   max-width: 100%;
   overflow-x: clip;
-  padding: 0 0 12px;
+  padding: 0 0 calc(88px + env(safe-area-inset-bottom));
   min-height: 70vh;
 }
 
@@ -41,10 +41,14 @@ html.dark .finance-shell {
 .finance-shell * { box-sizing: border-box; }
 .finance-shell { font-size: 16px; line-height: 1.45; }
 
-.fin-record-head .fin-nav-header {
+.fin-record-head {
   position: sticky;
   top: var(--fin-nav-top, 0px);
   z-index: 36;
+  background: var(--fin-bg);
+}
+.fin-record-head .fin-nav-header {
+  position: static;
   background: var(--fin-bg);
 }
 .fin-alloc {
@@ -94,8 +98,7 @@ html.dark .finance-shell {
 }
 
 .fin-nav-header {
-  position: sticky;
-  top: var(--fin-nav-top, 0px);
+  position: static;
   z-index: 35;
   display: flex;
   align-items: center;
@@ -727,6 +730,54 @@ html.dark .fin-pdf-stage { background: #070b16; }
   display: grid;
   gap: 12px;
 }
+.fin-receipt-provider {
+  margin: 0 0 4px;
+  color: var(--fin-navy);
+  font-size: 15px;
+  font-weight: 650;
+}
+.fin-receipt-ref {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 0;
+}
+.fin-receipt-ref .fin-link {
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--fin-navy);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.fin-period-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.fin-period-row .fin-choice {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.fin-period-row .fin-choice.is-on {
+  background: #fff;
+  color: var(--fin-navy);
+}
+.fin-hero .fin-filters label { color: #fff; }
+.fin-hero .fin-filters input { background: #fff; color: var(--fin-ink); }
 @media (min-width: 720px) {
   .fin-filters { grid-template-columns: 1fr 1fr; }
 }
@@ -739,8 +790,7 @@ html.dark .fin-pdf-stage { background: #070b16; }
     bottom: auto;
     z-index: 34;
   }
-  .fin-record-head .fin-nav-header,
-  .fin-nav-header { top: calc(var(--fin-nav-top, 0px) + 3.5rem); }
+  .fin-record-head { top: calc(var(--fin-nav-top, 0px) + 3.5rem); }
   .fin-dock-sheet {
     position: absolute;
     top: calc(100% - 1px);

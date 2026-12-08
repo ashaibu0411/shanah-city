@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { splitProcessorGift } from "../src/lib/finance-team/processor-gift";
+import { donorCoveredFeeCentsFromNotes, presentRecordedFees, splitProcessorGift } from "../src/lib/finance-team/processor-gift";
 import { buildContributionReport } from "../src/lib/finance-team/reports";
 
 const tithe = splitProcessorGift({
@@ -51,5 +51,49 @@ assert.equal(report.refundCents, 100);
 const card = splitProcessorGift({ amount: 25, effectiveAmount: null });
 assert.equal(card.contributionCents, 2500);
 assert.equal(card.coveredFeeCents, 0);
+
+assert.equal(donorCoveredFeeCentsFromNotes("Donor added $0.24 to cover processing fees."), 24);
+assert.equal(donorCoveredFeeCentsFromNotes("Donor added $1.06 to cover processing fees."), 106);
+assert.equal(donorCoveredFeeCentsFromNotes("One-time online gift Guest checkout (unassigned)."), null);
+
+const recurring = presentRecordedFees(splitProcessorGift({ amount: 30, effectiveAmount: null }), {
+  notes: "Weekly recurring gift. Donor added $0.24 to cover processing fees.",
+  source: "stripe",
+});
+assert.equal(recurring.contributionCents, 3000);
+assert.equal(recurring.coveredFeeCents, 24);
+assert.equal(recurring.chargedCents, 3024);
+assert.equal(recurring.churchFeeKnown, false);
+
+const guestCard = presentRecordedFees(splitProcessorGift({ amount: 224, effectiveAmount: null }), {
+  notes: "One-time online gift Guest checkout (unassigned).",
+  source: "stripe",
+});
+assert.equal(guestCard.contributionCents, 22400);
+assert.equal(guestCard.chargedCents, 22400);
+assert.equal(guestCard.coveredFeeCents, 0);
+assert.equal(guestCard.churchFeeKnown, false);
+
+const week = buildContributionReport({
+  start: "2026-12-07",
+  end: "2026-12-13",
+  gifts: [],
+  batches: [],
+  processors: [
+    { givenOn: "2026-12-07", fundKey: "tithe", method: "stripe", grossCents: 3000, feeCents: 0, coveredFeeCents: 24, churchFeeKnown: false, refundCents: 0 },
+    { givenOn: "2026-12-07", fundKey: "offering", method: "anedot", grossCents: 100, feeCents: 0, coveredFeeCents: 0, churchFeeKnown: true, refundCents: 100 },
+    { givenOn: "2026-12-07", fundKey: "tithe", method: "stripe", grossCents: 22400, feeCents: 0, coveredFeeCents: 0, churchFeeKnown: false, refundCents: 0 },
+    { givenOn: "2026-12-07", fundKey: "tithe", method: "stripe", grossCents: 2500, feeCents: 0, coveredFeeCents: 106, churchFeeKnown: false, refundCents: 0 },
+    { givenOn: "2026-12-07", fundKey: "tithe", method: "anedot", grossCents: 100, feeCents: 0, coveredFeeCents: 34, churchFeeKnown: true, refundCents: 0 },
+  ],
+});
+assert.equal(week.grossCents, 28100);
+assert.equal(week.refundCents, 100);
+assert.equal(week.netCents, 28000);
+assert.equal(week.byFund.tithe, 28000);
+assert.equal(week.byFund.offering, 0);
+assert.equal(week.coveredFeeCents, 164);
+assert.equal(week.feeCents, 0);
+assert.equal(week.churchFeesUnavailable, true);
 
 console.log("finance processor gift tests passed");

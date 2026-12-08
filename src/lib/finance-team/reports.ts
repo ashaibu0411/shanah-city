@@ -28,6 +28,8 @@ export type ProcessorEntry = {
   feeCents: number;
   /** Paid by the donor on top of the gift. Shown apart from the fund and not deducted again. */
   coveredFeeCents?: number;
+  /** False when the church's processor fee was not stored. Missing is not the same as zero. */
+  churchFeeKnown?: boolean;
   refundCents: number;
 };
 
@@ -37,6 +39,7 @@ export type ContributionReport = {
   grossCents: number;
   feeCents: number;
   coveredFeeCents: number;
+  churchFeesUnavailable: boolean;
   refundCents: number;
   netCents: number;
   namedCents: number;
@@ -114,6 +117,7 @@ export function buildContributionReport(input: {
   const onlineGross = sumCents(processors.map((row) => row.grossCents));
   const feeCents = sumCents(processors.map((row) => row.feeCents));
   const coveredFeeCents = sumCents(processors.map((row) => row.coveredFeeCents ?? 0));
+  const churchFeesUnavailable = processors.some((row) => row.churchFeeKnown === false);
   const refundCents = sumCents(processors.map((row) => row.refundCents));
   for (const row of processors) {
     byFund[row.fundKey] = (byFund[row.fundKey] ?? 0) + row.grossCents - row.refundCents;
@@ -132,6 +136,7 @@ export function buildContributionReport(input: {
     grossCents,
     feeCents,
     coveredFeeCents,
+    churchFeesUnavailable,
     refundCents,
     netCents: grossCents - feeCents - refundCents,
     namedCents: namedInside + sumCents(unmatched.filter((gift) => gift.donorKind !== "anonymous").map((gift) => gift.amountCents)),

@@ -45,6 +45,7 @@ function sampleReport(): ContributionReport {
     grossCents: 80000,
     feeCents: 120,
     coveredFeeCents: 0,
+    churchFeesUnavailable: false,
     refundCents: 0,
     netCents: 79880,
     namedCents: 50000,

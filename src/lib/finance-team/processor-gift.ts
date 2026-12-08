@@ -12,6 +12,29 @@ export type ProcessorGiftSplit = {
   status: "verified" | "reversed";
 };
 
+/** Fee sentence written by Shanah City when a donor covers the Stripe estimate. */
+export function donorCoveredFeeCentsFromNotes(notes: string | null | undefined): number | null {
+  const match = /Donor added \$(\d+\.\d{2}) to cover processing fees/.exec(notes ?? "");
+  if (!match) return null;
+  const [dollars, cents] = match[1].split(".");
+  const amount = Number(dollars) * 100 + Number(cents);
+  return Number.isSafeInteger(amount) ? amount : null;
+}
+
+export function presentRecordedFees(split: ProcessorGiftSplit, input: { notes?: string | null; source?: string | null }) {
+  const noted = donorCoveredFeeCentsFromNotes(input.notes);
+  const coveredFeeCents = split.coveredFeeCents > 0 ? split.coveredFeeCents : (noted ?? 0);
+  const chargedCents = split.coveredFeeCents > 0 || split.status === "reversed" ? split.chargedCents : split.chargedCents + (noted ?? 0);
+  const source = input.source ?? "";
+  return {
+    ...split,
+    coveredFeeCents,
+    chargedCents,
+    coveredFeeKnown: true,
+    churchFeeKnown: source !== "stripe",
+  };
+}
+
 /**
  * One processor payment. A donor-covered fee is money added on top of the gift,
  * so the fund receives the net amount and the fee is not subtracted again.
