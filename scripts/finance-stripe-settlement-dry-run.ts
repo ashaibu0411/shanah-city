@@ -9,8 +9,8 @@ import { donorCoveredFeeCentsFromNotes, splitProcessorGift } from "../src/lib/fi
 import { interpretAnedotSettlement, interpretStripeSettlement, type ProcessorSettlementFacts } from "../src/lib/finance-team/processor-settlement";
 
 const apply = process.argv.includes("--apply");
-if (apply && process.env.FINANCE_SETTLEMENT_APPLY !== "1") {
-  console.error("Refusing to write. Set FINANCE_SETTLEMENT_APPLY=1 with --apply.");
+if (apply) {
+  console.error("Refusing to write. The Senior Pastor stores verified settlements from Finance, More, Reconciliation after reviewing the preview.");
   process.exit(1);
 }
 

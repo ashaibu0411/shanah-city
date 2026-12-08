@@ -4,12 +4,14 @@ import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { FinanceAuthError, getFinanceActor } from "@/lib/finance-team/access-server";
 import { periodRange, previousRange } from "@/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
+import { applyProcessorSettlement, previewProcessorSettlement, ProcessorSettlementError } from "@/lib/finance-team/processor-reconciliation-server";
 import { FinanceInputError } from "@/lib/finance-team/workspace-server";
 import * as finance from "@/lib/finance-team/workspace-server";
 import type { ContributionDraft } from "@/lib/finance-team/entry";
 import { centsFromInput } from "@/lib/finance-team/money";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 function json(body: unknown, init?: { status?: number }) {
   const response = NextResponse.json(body, init);
@@ -28,7 +30,7 @@ async function actorFromRequest() {
 
 function denied(error: unknown) {
   if (error instanceof FinanceAuthError) return json({ error: error.message }, { status: 403 });
-  if (error instanceof FinanceInputError) return json({ error: error.message }, { status: 400 });
+  if (error instanceof FinanceInputError || error instanceof ProcessorSettlementError) return json({ error: error.message }, { status: 400 });
   console.error("[finance-team]", error);
   return json({ error: "Finance request failed." }, { status: 500 });
 }
@@ -68,12 +70,12 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await actorFromRequest();
   if (auth.error) return auth.error;
-  if (financePreviewWritesBlocked()) {
-    return json({ error: "Preview deployments cannot change finance records or contact donors." }, { status: 403 });
-  }
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return json({ error: "Invalid request." }, { status: 400 });
   const action = String(body.action ?? "");
+  if (action !== "preview-processor-settlement" && financePreviewWritesBlocked()) {
+    return json({ error: "Preview deployments cannot change finance records or contact donors." }, { status: 403 });
+  }
   try {
     if (action === "record") {
       const allocations = Array.isArray(body.allocations)
@@ -167,6 +169,8 @@ export async function POST(request: Request) {
       }));
     }
     if (action === "issue-statement") return json({ issue: await finance.issueStatement(auth.actor, String(body.issueId ?? "")) });
+    if (action === "preview-processor-settlement") return json(await previewProcessorSettlement(auth.actor));
+    if (action === "apply-processor-settlement") return json(await applyProcessorSettlement(auth.actor, String(body.approval ?? "")));
     return json({ error: "Unknown finance action." }, { status: 404 });
   } catch (error) {
     return denied(error);

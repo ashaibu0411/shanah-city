@@ -853,7 +853,8 @@ model GivingProcessorSettlement {
   processorFeeCents      Int?
   churchAbsorbedFeeCents Int?
   refundCents            Int      @default(0)
-  adjustmentCents        Int      @default(0)
+  /// Null until a processor adjustment is actually returned. Unknown is not zero.
+  adjustmentCents        Int?
   netProceedsCents       Int?
   balanceStatus          String?
   payoutStatus           String

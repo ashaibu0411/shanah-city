@@ -14,6 +14,7 @@ import { FinanceEmailSuggest, FinanceGuestFields, FinanceMemberSearch } from "@/
 import { FinanceTeamAccess, type FinanceAccessMember } from "@/components/finance-team/FinanceTeamAccess";
 import { FinanceNavHeader, useFinanceNavOffset } from "@/components/finance-team/FinanceNavHeader";
 import { FinancePdfViewer } from "@/components/finance-team/FinancePdfViewer";
+import { ProcessorReconciliation } from "@/components/finance-team/ProcessorReconciliation";
 import { FinancePaymentMethods } from "@/components/finance-team/FinancePaymentMethods";
 import type { FinanceMemberMatch } from "@/lib/finance-team/member-search";
 import { financeHref, financeParent, safeFinanceFrom } from "@/lib/finance-team/navigation";
@@ -763,7 +764,14 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
       {section === "sheets" ? <SheetList sample={sample} data={data} loading={sectionLoading} error={sectionError} canApprove={sample || data.canApprove === true} onRetry={() => setReloadTick((value) => value + 1)} onApprove={(countId) => void post({ action: "approve-count", countId })} onReopen={(countId) => void post({ action: "reopen-count", countId, reason: "Correction after review" })} onOpenPdf={setPdfDoc} /> : null}
       {section === "pending" ? <PendingList data={data} sample={sample} loading={sectionLoading} onNav={rememberNav} onVerify={(contributionId) => void post({ action: "verify", contributionId })} /> : null}
       {section === "activity" ? <ActivityList sample={sample} data={data} loading={sectionLoading} onOpenPdf={setPdfDoc} /> : null}
-      {section === "reconcile" ? <Reconcile data={data} sample={sample} loading={sectionLoading} onOpenPdf={setPdfDoc} /> : null}
+      {section === "reconcile" ? (
+        <>
+          {sample || data.isSeniorPastor === true ? (
+            <ProcessorReconciliation sample={sample} status={data.processorStatus as { onlineGifts: number; stripeGifts: number; anedotGifts: number; verifiedSettlements: number; outstanding: number } | undefined} />
+          ) : null}
+          <Reconcile data={data} sample={sample} loading={sectionLoading} onOpenPdf={setPdfDoc} />
+        </>
+      ) : null}
       {section === "donors" ? <DonorList sample={sample} data={data} loading={sectionLoading} initialMemberId={donorFocus} onFocus={setDonorFocus} /> : null}
       {section === "thanks" ? <Thanks data={data} loading={sectionLoading} onResend={(contributionId) => void post({ action: "resend", contributionId })} /> : null}
       {section === "reports" ? <ReportView data={data} sample={sample} report={report} onOpenPdf={setPdfDoc} /> : null}
@@ -1098,6 +1106,8 @@ function Reconcile({ data, sample, loading, onOpenPdf }: { data: Record<string, 
     ? { grossCents: 80000, namedCents: 50000, anonymousCents: 30000, statementNote: "Named gifts inside a count stay inside that count." }
     : { grossCents: 0, namedCents: 0, anonymousCents: 0, statementNote: "The count total appears after this sheet is saved." });
   return (
+    <div className="fin-page">
+      <h2>Service count</h2>
     <div className="fin-scores">
       <Score label="Count income" value={formatCents(report.grossCents ?? 0)} />
       <Score label="Named" value={formatCents(report.namedCents ?? 0)} />
@@ -1110,6 +1120,7 @@ function Reconcile({ data, sample, loading, onOpenPdf }: { data: Record<string, 
           filename: "shanah-reconciliation.pdf",
         })}>Reconciliation PDF</button>
       )}
+    </div>
     </div>
   );
 }
@@ -1854,7 +1865,14 @@ function sampleData(section: string): Record<string, unknown> {
       { id: "count-approved", serviceDate: "2026-11-22", serviceKey: "sunday_celebration", status: "approved", countedByName: "Ruth Boateng" },
     ],
   };
-  if (section === "reports" || section === "reconcile" || section === "") return { pending: 2, recent: sampleGifts(), report: sampleReport(), counts: [{ serviceDate: "2026-12-06", serviceKey: "sunday_celebration", status: "submitted" }] };
+  if (section === "reports" || section === "reconcile" || section === "") return {
+    pending: 2,
+    recent: sampleGifts(),
+    report: sampleReport(),
+    counts: [{ serviceDate: "2026-12-06", serviceKey: "sunday_celebration", status: "submitted" }],
+    isSeniorPastor: true,
+    processorStatus: { onlineGifts: 3, stripeGifts: 2, anedotGifts: 1, verifiedSettlements: 0, outstanding: 3 },
+  };
   return {
     pending: 2,
     recent: sampleGifts(),
