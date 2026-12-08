@@ -127,9 +127,7 @@ export function buildContributionReport(input: {
   const coveredFeeCents = sumCents(processors.map((row) => row.coveredFeeCents ?? 0));
   const churchFeesUnavailable = processors.some((row) => row.churchFeeKnown === false);
   const churchPaidFeeCents = churchFeesUnavailable ? null : sumCents(processors.map((row) => row.churchAbsorbedFeeCents ?? row.feeCents));
-  const bankSettlementCents = processors.length > 0 && processors.every((row) => row.netProceedsCents != null)
-    ? sumCents(processors.map((row) => row.netProceedsCents ?? 0))
-    : null;
+  const bankSettlementCents = null;
   const refundCents = sumCents(processors.map((row) => row.refundCents));
   for (const row of processors) {
     byFund[row.fundKey] = (byFund[row.fundKey] ?? 0) + row.grossCents - row.refundCents;

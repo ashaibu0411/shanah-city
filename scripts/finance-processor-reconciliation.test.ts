@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { interpretAnedotSettlement, interpretStripeSettlement } from "../src/lib/finance-team/processor-settlement";
+import { createHash } from "node:crypto";
+import { resolveStripeGift } from "../src/lib/finance-team/processor-stripe-read";
 import {
   anedotSettlementDraft,
+  canonicalSettlement,
   knownSum,
   publicSettlementError,
   reconciliationStatus,
@@ -99,7 +102,7 @@ assert.equal(verified.line.bucket, "matched");
 assert.equal(verified.line.donorCoveredFeeCents, 24);
 assert.equal(verified.line.churchAbsorbedFeeCents, 94);
 assert.equal(verified.line.netProceedsCents, 2906);
-assert.equal(verified.line.processorBalance, "Available in Stripe");
+assert.equal(verified.line.processorBalance, "Became available in Stripe");
 assert.equal(verified.line.payout, "Not recorded");
 assert.equal(verified.line.bankDeposit, "Not recorded");
 assert.equal(verified.line.willStore, true);
@@ -150,8 +153,25 @@ assert.equal(anedot.line.processorFeeCents, 34);
 assert.equal(anedot.line.netProceedsCents, null);
 assert.equal(anedot.line.settlementDate, null);
 assert.equal(anedot.line.bankDeposit, "Not recorded");
+assert.equal(anedot.line.verification, "partial");
 assert.equal(anedot.line.bucket, "incomplete");
 assert.equal(anedot.line.willStore, true);
+const anedotWithNet = anedotSettlementDraft({ ...{
+  givingRecordId: "gift-anedot",
+  givenOn: "2026-12-07",
+  fund: "tithe",
+  reference: "donation-anedot",
+  originalContributionCents: 100,
+  ledgerFound: true,
+  settlementDate: null,
+  ledgerNetCents: 100,
+  facts: anedot.facts,
+}});
+assert.equal(anedotWithNet.line.netProceedsCents, 100);
+assert.equal(anedotWithNet.line.verification, "full");
+assert.equal(anedotWithNet.line.bucket, "matched");
+assert.equal(anedotWithNet.line.payout, "Not recorded");
+assert.equal(anedotWithNet.line.contributionCents, 100);
 
 const voided = anedotSettlementDraft({
   givingRecordId: "gift-void",
@@ -183,7 +203,11 @@ const summary = summarizePreview([card224.line, noReference.line, verified.line,
 assert.equal(summary.matched, 1);
 assert.equal(summary.unmatched, 1);
 assert.equal(summary.incomplete, 2);
-assert.equal(summary.processorFees.missing > 0, true);
+assert.equal(summary.fullyVerified, 1);
+assert.equal(summary.readyToStore, 1);
+assert.equal(summary.partialReady, 1);
+assert.equal(summary.processorFees.cents, 118);
+assert.equal(summary.partialProcessorFees.cents, 34);
 assert.equal(summary.bankDepositsConfirmed, null);
 assert.equal(summary.payoutsMatched, 0);
 assert.deepEqual(knownSum([null, null]), { cents: 0, recorded: 0, missing: 2 });
@@ -219,8 +243,106 @@ assert.equal(server.includes("sk_live"), false);
 const route = fs.readFileSync(new URL("../src/app/api/finance/team/route.ts", import.meta.url), "utf8");
 assert.equal(route.includes("body.processorFee"), false);
 assert.equal(route.includes("body.chargedCents"), false);
-assert.equal(route.includes('applyProcessorSettlement(auth.actor, String(body.approval ?? ""))'), true);
+assert.equal(route.includes("body.parts"), true);
+assert.equal(route.includes("canonicalSettlement") === false, true);
 const script = fs.readFileSync(new URL("./finance-stripe-settlement-dry-run.ts", import.meta.url), "utf8");
 assert.equal(script.includes("Refusing to write."), true);
+
+const tithe224 = stripeSettlementDraft({
+  givingRecordId: "gift-224-verified",
+  givenOn: "2026-12-07",
+  fund: "tithe",
+  reference: "cs_live_3smP",
+  hasReference: true,
+  lookup: "ok",
+  chargeObserved: true,
+  balanceTransactionId: "txn_224",
+  facts: interpretStripeSettlement({
+    contributionCents: 22400,
+    chargeAmountCents: 22400,
+    amountRefundedCents: 0,
+    balanceAmountCents: 22400,
+    balanceFeeCents: 680,
+    balanceNetCents: 21720,
+    balanceStatus: "available",
+    recordedCoveredFeeCents: null,
+  }),
+});
+assert.equal(tithe224.line.contributionCents, 22400);
+assert.equal(tithe224.line.processorFeeCents, 680);
+assert.equal(tithe224.line.churchAbsorbedFeeCents, 680);
+assert.equal(tithe224.line.netProceedsCents, 21720);
+assert.notEqual(tithe224.line.netProceedsCents, tithe224.line.contributionCents);
+
+const invoicePayment = resolveStripeGift({
+  contributionCents: 25000,
+  givenOn: "2026-11-13",
+  reference: "in_live_subscription",
+  lookup: "ok",
+  invoice: {
+    id: "in_live_subscription",
+    status: "paid",
+    currency: "usd",
+    amount_paid: 25000,
+    payments: [{
+      status: "paid",
+      amount_paid: 25000,
+      is_default: true,
+      invoice: "in_live_subscription",
+      payment: { type: "payment_intent", payment_intent: { latest_charge: { id: "ch_this", amount: 25000, amount_refunded: 0, currency: "usd", created: 1763000000, balance_transaction: { id: "txn_this", fee: 755, net: 24245, status: "available", payout: "po_this" } } } },
+    }, {
+      status: "paid",
+      amount_paid: 25000,
+      invoice: "in_other",
+      payment: { type: "payment_intent", payment_intent: { latest_charge: { id: "ch_other", amount: 25000, amount_refunded: 0, currency: "usd" } } },
+    }],
+  },
+  payout: { id: "po_this", status: "paid", arrivalDate: "Nov 14, 2026" },
+});
+assert.equal(invoicePayment.chargeAmountCents, 25000);
+assert.equal(invoicePayment.balanceFeeCents, 755);
+assert.equal(invoicePayment.payoutId, "po_this");
+assert.equal(invoicePayment.payoutDetail?.includes("Paid processor payout"), true);
+
+const ambiguousInvoice = resolveStripeGift({
+  contributionCents: 25000,
+  givenOn: "2026-09-21",
+  reference: "in_old",
+  lookup: "ok",
+  invoice: {
+    id: "in_old",
+    status: "paid",
+    currency: "usd",
+    amount_paid: 25000,
+    payments: [
+      { status: "paid", amount_paid: 25000, invoice: "in_old", payment: { payment_intent: { latest_charge: { id: "ch_a", amount: 25000, amount_refunded: 0, currency: "usd" } } } },
+      { status: "paid", amount_paid: 25000, invoice: "in_old", payment: { payment_intent: { latest_charge: { id: "ch_b", amount: 25000, amount_refunded: 0, currency: "usd" } } } },
+    ],
+  },
+});
+assert.equal(ambiguousInvoice.reasonOverride, "multiple_payments");
+assert.equal(ambiguousInvoice.chargeAmountCents, null);
+
+const testSession = resolveStripeGift({
+  contributionCents: 2500,
+  givenOn: "2026-12-01",
+  reference: "cs_test_25",
+  lookup: "not_found",
+  testReference: true,
+});
+assert.equal(testSession.reasonOverride, "stripe_test_reference");
+assert.equal(testSession.testReference, true);
+
+const subscriptionCheckout = resolveStripeGift({
+  contributionCents: 25000,
+  givenOn: "2026-09-21",
+  reference: "cs_live_sub",
+  lookup: "ok",
+  session: { mode: "subscription", payment_status: "paid", invoiceId: null, payment_intent: { latest_charge: { id: "ch_wrong", amount: 25000, amount_refunded: 0, currency: "usd" } } },
+});
+assert.equal(subscriptionCheckout.chargeAmountCents, null);
+assert.equal(subscriptionCheckout.reasonOverride, "subscription_invoice_missing");
+
+assert.equal(createHash("sha256").update(canonicalSettlement(tithe224)).digest("hex").length, 64);
 
 console.log("finance processor reconciliation ok");

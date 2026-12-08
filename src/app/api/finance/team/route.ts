@@ -169,8 +169,12 @@ export async function POST(request: Request) {
       }));
     }
     if (action === "issue-statement") return json({ issue: await finance.issueStatement(auth.actor, String(body.issueId ?? "")) });
-    if (action === "preview-processor-settlement") return json(await previewProcessorSettlement(auth.actor));
-    if (action === "apply-processor-settlement") return json(await applyProcessorSettlement(auth.actor, String(body.approval ?? "")));
+    if (action === "preview-processor-settlement") {
+      return json(await previewProcessorSettlement(auth.actor, Number(body.offset ?? 0), Number(body.limit ?? 6)));
+    }
+    if (action === "apply-processor-settlement") {
+      return json(await applyProcessorSettlement(auth.actor, String(body.approval ?? ""), Array.isArray(body.parts) ? body.parts : []));
+    }
     return json({ error: "Unknown finance action." }, { status: 404 });
   } catch (error) {
     return denied(error);

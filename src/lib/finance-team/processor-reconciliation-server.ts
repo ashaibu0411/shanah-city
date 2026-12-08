@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { FinanceAuthError, type FinanceActor } from "@/lib/finance-team/access-server";
@@ -6,6 +7,7 @@ import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
 import {
   ANEDOT_SETTLEMENT_NOTE,
   anedotSettlementDraft,
+  canonicalSettlement,
   publicSettlementError,
   reconciliationStatus,
   settlementApprovalError,
@@ -16,8 +18,11 @@ import {
   type SettlementDraft,
   type StoredSettlement,
 } from "@/lib/finance-team/processor-reconciliation";
+import { resolveStripeGift, type StripeChargeNode, type StripeInvoicePaymentNode } from "@/lib/finance-team/processor-stripe-read";
 import { interpretAnedotSettlement, interpretStripeSettlement } from "@/lib/finance-team/processor-settlement";
 import { getStripe } from "@/lib/stripe-server";
+
+export const RECONCILIATION_BATCH = 6;
 
 export class ProcessorSettlementError extends Error {}
 
@@ -33,36 +38,6 @@ function centsFromAmount(amount: number | null | undefined) {
   return amount == null ? null : Math.round(amount * 100);
 }
 
-type StripeRead = {
-  lookup: "ok" | "not_found" | "unavailable";
-  chargeObserved: boolean;
-  chargeAmountCents: number | null;
-  amountRefundedCents: number | null;
-  balanceTransactionId: string | null;
-  balanceFeeCents: number | null;
-  balanceNetCents: number | null;
-  balanceStatus: string | null;
-  metadataFeeCents: number | null;
-};
-
-function emptyRead(lookup: StripeRead["lookup"]): StripeRead {
-  return {
-    lookup,
-    chargeObserved: false,
-    chargeAmountCents: null,
-    amountRefundedCents: null,
-    balanceTransactionId: null,
-    balanceFeeCents: null,
-    balanceNetCents: null,
-    balanceStatus: null,
-    metadataFeeCents: null,
-  };
-}
-
-function numberOrNull(value: unknown) {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
 function metadataFeeCents(metadata: unknown) {
   if (!metadata || typeof metadata !== "object" || !("feeAmount" in metadata)) return null;
   const raw = (metadata as { feeAmount?: unknown }).feeAmount;
@@ -72,53 +47,174 @@ function metadataFeeCents(metadata: unknown) {
   return Math.round(value * 100);
 }
 
-function readPayment(root: unknown): StripeRead {
-  const base = root && typeof root === "object" ? root as Record<string, unknown> : null;
-  const intent = base?.payment_intent && typeof base.payment_intent === "object"
-    ? base.payment_intent as Record<string, unknown>
-    : null;
-  const charge = intent?.latest_charge && typeof intent.latest_charge === "object"
-    ? intent.latest_charge as Record<string, unknown>
-    : null;
-  const metadata = metadataFeeCents(base?.metadata);
-  if (!charge) return { ...emptyRead("ok"), metadataFeeCents: metadata };
-  const txn = charge.balance_transaction && typeof charge.balance_transaction === "object"
-    ? charge.balance_transaction as Record<string, unknown>
-    : null;
-  return {
-    lookup: "ok",
-    chargeObserved: true,
-    chargeAmountCents: numberOrNull(charge.amount),
-    amountRefundedCents: numberOrNull(charge.amount_refunded),
-    balanceTransactionId: typeof txn?.id === "string" ? txn.id : null,
-    balanceFeeCents: txn ? numberOrNull(txn.fee) : null,
-    balanceNetCents: txn ? numberOrNull(txn.net) : null,
-    balanceStatus: typeof txn?.status === "string" ? txn.status : null,
-    metadataFeeCents: metadata,
-  };
-}
-
 function stripeMiss(error: unknown) {
   return typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "resource_missing";
 }
 
-async function readStripe(record: { stripeSessionId: string | null; stripeInvoiceId: string | null }): Promise<StripeRead> {
-  if (!record.stripeSessionId && !record.stripeInvoiceId) return emptyRead("ok");
+function asRecord(value: unknown) {
+  return value && typeof value === "object" ? value as Record<string, unknown> : null;
+}
+
+function asCharge(value: unknown): StripeChargeNode | string | null {
+  if (typeof value === "string") return value;
+  const record = asRecord(value);
+  if (!record) return null;
+  const txn = asRecord(record.balance_transaction);
+  return {
+    id: typeof record.id === "string" ? record.id : undefined,
+    amount: typeof record.amount === "number" ? record.amount : undefined,
+    amount_refunded: typeof record.amount_refunded === "number" ? record.amount_refunded : undefined,
+    currency: typeof record.currency === "string" ? record.currency : undefined,
+    disputed: record.disputed === true,
+    created: typeof record.created === "number" ? record.created : undefined,
+    balance_transaction: txn ? {
+      id: typeof txn.id === "string" ? txn.id : undefined,
+      fee: typeof txn.fee === "number" ? txn.fee : undefined,
+      net: typeof txn.net === "number" ? txn.net : undefined,
+      status: typeof txn.status === "string" ? txn.status : undefined,
+      currency: typeof txn.currency === "string" ? txn.currency : undefined,
+      payout: typeof txn.payout === "string" ? txn.payout : null,
+    } : typeof record.balance_transaction === "string" ? record.balance_transaction : null,
+  };
+}
+
+function asPayments(value: unknown): StripeInvoicePaymentNode[] {
+  const list = asRecord(value);
+  const data = Array.isArray(list?.data) ? list.data : Array.isArray(value) ? value : [];
+  return data.map((item) => {
+    const payment = asRecord(item);
+    const nested = asRecord(payment?.payment);
+    const intent = asRecord(nested?.payment_intent);
+    return {
+      status: typeof payment?.status === "string" ? payment.status : undefined,
+      currency: typeof payment?.currency === "string" ? payment.currency : undefined,
+      amount_paid: typeof payment?.amount_paid === "number" ? payment.amount_paid : null,
+      is_default: payment?.is_default === true,
+      invoice: typeof payment?.invoice === "string" ? payment.invoice : null,
+      payment: {
+        type: typeof nested?.type === "string" ? nested.type : undefined,
+        payment_intent: intent ? { latest_charge: asCharge(intent.latest_charge) } : typeof nested?.payment_intent === "string" ? nested.payment_intent : null,
+        charge: asCharge(nested?.charge),
+      },
+    };
+  });
+}
+
+async function retrieveInvoice(invoiceId: string) {
+  const stripe = getStripe();
+  try {
+    return await stripe.invoices.retrieve(invoiceId, {
+      expand: [
+        "payments.data.payment.payment_intent.latest_charge.balance_transaction",
+        "payments.data.payment.charge.balance_transaction",
+      ],
+    });
+  } catch (error) {
+    if (stripeMiss(error)) throw error;
+    const invoice = await stripe.invoices.retrieve(invoiceId);
+    try {
+      const payments = await stripe.invoicePayments.list({
+        invoice: invoiceId,
+        limit: 10,
+        expand: ["data.payment.payment_intent.latest_charge.balance_transaction", "data.payment.charge.balance_transaction"],
+      });
+      return { ...invoice, payments };
+    } catch {
+      return invoice;
+    }
+  }
+}
+
+type LoadedStripe = {
+  lookup: "ok" | "not_found" | "unavailable";
+  testReference: boolean;
+  metadataFeeCents: number | null;
+  session: {
+    mode?: string | null;
+    payment_status?: string | null;
+    status?: string | null;
+    currency?: string | null;
+    invoiceId?: string | null;
+    payment_intent?: { latest_charge?: StripeChargeNode | string | null } | string | null;
+  } | null;
+  invoice: {
+    id?: string;
+    status?: string | null;
+    currency?: string | null;
+    amount_paid?: number | null;
+    paidAt?: number | null;
+    charge?: StripeChargeNode | string | null;
+    payment_intent?: { latest_charge?: StripeChargeNode | string | null } | string | null;
+    payments?: StripeInvoicePaymentNode[];
+  } | null;
+  payoutId: string | null;
+};
+
+async function loadStripe(record: { stripeSessionId: string | null; stripeInvoiceId: string | null }): Promise<LoadedStripe> {
+  const blank = (lookup: LoadedStripe["lookup"], testReference = false): LoadedStripe => ({
+    lookup,
+    testReference,
+    metadataFeeCents: null,
+    session: null,
+    invoice: null,
+    payoutId: null,
+  });
+  const reference = record.stripeSessionId || record.stripeInvoiceId;
+  if (!reference) return blank("ok");
+  if (reference.startsWith("cs_test_") || reference.startsWith("in_test_") || reference.startsWith("pi_test_")) return blank("not_found", true);
   try {
     const stripe = getStripe();
     if (record.stripeSessionId) {
       const session = await stripe.checkout.sessions.retrieve(record.stripeSessionId, {
         expand: ["payment_intent.latest_charge.balance_transaction"],
       });
-      return readPayment(session);
+      const invoiceRef = session.invoice;
+      const invoiceId = typeof invoiceRef === "string" ? invoiceRef : invoiceRef && typeof invoiceRef === "object" && "id" in invoiceRef ? String(invoiceRef.id) : null;
+      const invoice = invoiceId ? await retrieveInvoice(invoiceId) : null;
+      const intent = asRecord(session.payment_intent);
+      return {
+        lookup: "ok",
+        testReference: false,
+        metadataFeeCents: metadataFeeCents(session.metadata),
+        session: {
+          mode: session.mode,
+          payment_status: session.payment_status,
+          status: session.status,
+          currency: session.currency,
+          invoiceId,
+          payment_intent: intent ? { latest_charge: asCharge(intent.latest_charge) } : typeof session.payment_intent === "string" ? session.payment_intent : null,
+        },
+        invoice: invoice ? plainInvoice(invoice) : null,
+        payoutId: null,
+      };
     }
-    const invoice = await stripe.invoices.retrieve(record.stripeInvoiceId!, {
-      expand: ["payment_intent.latest_charge.balance_transaction"],
-    });
-    return readPayment(invoice);
+    const invoice = await retrieveInvoice(record.stripeInvoiceId!);
+    return {
+      lookup: "ok",
+      testReference: false,
+      metadataFeeCents: metadataFeeCents(invoice.metadata),
+      session: null,
+      invoice: plainInvoice(invoice),
+      payoutId: null,
+    };
   } catch (error) {
-    return emptyRead(stripeMiss(error) ? "not_found" : "unavailable");
+    return blank(stripeMiss(error) ? "not_found" : "unavailable");
   }
+}
+
+function plainInvoice(invoice: { id?: string; status?: string | null; currency?: string | null; amount_paid?: number | null; status_transitions?: { paid_at?: number | null }; charge?: unknown; payment_intent?: unknown; payments?: unknown }) {
+  const intent = asRecord(invoice.payment_intent);
+  const transitions = invoice.status_transitions;
+  return {
+    id: invoice.id,
+    status: invoice.status,
+    currency: invoice.currency,
+    amount_paid: invoice.amount_paid,
+    paidAt: typeof transitions?.paid_at === "number" ? transitions.paid_at : null,
+    charge: asCharge(invoice.charge),
+    payment_intent: intent ? { latest_charge: asCharge(intent.latest_charge) } : typeof invoice.payment_intent === "string" ? invoice.payment_intent : null,
+    payments: asPayments(invoice.payments),
+  };
 }
 
 async function mapPool<T, R>(items: T[], limit: number, worker: (item: T) => Promise<R>) {
@@ -136,12 +232,13 @@ async function mapPool<T, R>(items: T[], limit: number, worker: (item: T) => Pro
   return results;
 }
 
-async function collectDrafts(): Promise<SettlementDraft[]> {
-  const records = await prisma.givingRecord.findMany({
+async function listGifts() {
+  return prisma.givingRecord.findMany({
     where: { source: { in: ["stripe", "anedot"] } },
     select: {
       id: true,
       source: true,
+      donorName: true,
       amount: true,
       amountCents: true,
       fund: true,
@@ -152,8 +249,47 @@ async function collectDrafts(): Promise<SettlementDraft[]> {
       anedotDonationId: true,
       anedotReversalStatus: true,
     },
-    orderBy: { givenOn: "desc" },
+    orderBy: [{ givenOn: "desc" }, { id: "asc" }],
   });
+}
+
+function chargePayoutId(charge: StripeChargeNode | string | null | undefined) {
+  if (!charge || typeof charge !== "object") return null;
+  const txn = charge.balance_transaction && typeof charge.balance_transaction === "object" ? charge.balance_transaction : null;
+  return typeof txn?.payout === "string" ? txn.payout : null;
+}
+
+function payoutIdOnRead(read: LoadedStripe) {
+  if (read.session?.mode !== "subscription") {
+    const sessionIntent = read.session?.payment_intent;
+    const sessionCharge = sessionIntent && typeof sessionIntent === "object" ? sessionIntent.latest_charge : null;
+    const fromSession = chargePayoutId(sessionCharge);
+    if (fromSession) return fromSession;
+  }
+  for (const payment of read.invoice?.payments ?? []) {
+    const intent = payment.payment?.payment_intent;
+    const fromIntent = intent && typeof intent === "object" ? chargePayoutId(intent.latest_charge) : null;
+    if (fromIntent) return fromIntent;
+    const fromCharge = chargePayoutId(payment.payment?.charge);
+    if (fromCharge) return fromCharge;
+  }
+  return chargePayoutId(read.invoice?.charge) ?? null;
+}
+
+async function payoutFor(payoutId: string | null) {
+  if (!payoutId) return null;
+  try {
+    const payout = await getStripe().payouts.retrieve(payoutId);
+    const arrival = payout.arrival_date ? new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", month: "short", day: "numeric", year: "numeric" }).format(new Date(payout.arrival_date * 1000)) : null;
+    return { id: payout.id, status: payout.status, arrivalDate: arrival };
+  } catch {
+    return null;
+  }
+}
+
+async function collectDrafts(offset = 0, limit = Number.MAX_SAFE_INTEGER): Promise<{ drafts: SettlementDraft[]; total: number }> {
+  const records = await listGifts();
+  const slice = records.slice(offset, offset + limit);
   const ledgers = await prisma.givingAnedotDonationLedger.findMany({
     where: { givingRecordId: { in: records.map((row) => row.id) } },
     select: {
@@ -167,10 +303,17 @@ async function collectDrafts(): Promise<SettlementDraft[]> {
     },
   });
   const ledgerByGift = new Map(ledgers.map((row) => [row.givingRecordId, row]));
-  const stripeRecords = records.filter((row) => row.source === "stripe");
-  const stripeReads = await mapPool(stripeRecords, 4, (row) => readStripe(row));
+  const stripeRecords = slice.filter((row) => row.source === "stripe");
+  const stripeReads = await mapPool(stripeRecords, 3, (row) => loadStripe(row));
   const stripeById = new Map(stripeRecords.map((row, index) => [row.id, stripeReads[index]]));
-  return records.map((record) => {
+  const payoutIds = new Set<string>();
+  for (const read of stripeReads) {
+    const payoutId = payoutIdOnRead(read);
+    if (payoutId) payoutIds.add(payoutId);
+  }
+  const payouts = new Map<string, Awaited<ReturnType<typeof payoutFor>>>();
+  for (const payoutId of payoutIds) payouts.set(payoutId, await payoutFor(payoutId));
+  const drafts = slice.map((record) => {
     if (record.source === "anedot") {
       const ledger = ledgerByGift.get(record.id);
       const split = splitProcessorGift({
@@ -193,6 +336,14 @@ async function collectDrafts(): Promise<SettlementDraft[]> {
         lifecycle: ledger?.lifecycleStatus ?? null,
         settled: Boolean(ledger?.settlementAt),
       });
+      const gross = centsFromAmount(ledger?.grossAmount);
+      const net = centsFromAmount(ledger?.netAmount);
+      const fee = centsFromAmount(ledger?.feeAmount);
+      const ledgerNetCents = facts.payoutStatus === "voided"
+        ? 0
+        : gross != null && net != null && fee != null && fee >= 0 && net + fee === gross && net === original
+          ? net
+          : null;
       return anedotSettlementDraft({
         givingRecordId: record.id,
         givenOn: record.givenOn,
@@ -201,20 +352,33 @@ async function collectDrafts(): Promise<SettlementDraft[]> {
         originalContributionCents: original,
         ledgerFound: Boolean(ledger),
         settlementDate: ledger?.settlementAt ? ledger.settlementAt.toISOString() : null,
+        ledgerNetCents,
+        donorName: record.donorName,
         facts,
       });
     }
-    const read = stripeById.get(record.id) ?? emptyRead("unavailable");
+    const read = stripeById.get(record.id) ?? { lookup: "unavailable" as const, testReference: false, metadataFeeCents: null, session: null, invoice: null, payoutId: null };
     const contributionCents = record.amountCents ?? Math.round(record.amount * 100);
     const recorded = read.metadataFeeCents != null ? read.metadataFeeCents : donorCoveredFeeCentsFromNotes(record.notes);
+    const payoutId = payoutIdOnRead(read);
+    const resolved = resolveStripeGift({
+      contributionCents,
+      givenOn: record.givenOn,
+      reference: record.stripeSessionId || record.stripeInvoiceId,
+      lookup: read.lookup,
+      testReference: read.testReference,
+      session: read.session,
+      invoice: read.invoice,
+      payout: payoutId ? payouts.get(payoutId) ?? null : null,
+    });
     const facts = interpretStripeSettlement({
       contributionCents,
-      chargeAmountCents: read.chargeAmountCents,
-      amountRefundedCents: read.amountRefundedCents,
+      chargeAmountCents: resolved.chargeAmountCents,
+      amountRefundedCents: resolved.amountRefundedCents,
       balanceAmountCents: null,
-      balanceFeeCents: read.balanceFeeCents,
-      balanceNetCents: read.balanceNetCents,
-      balanceStatus: read.balanceStatus,
+      balanceFeeCents: resolved.balanceFeeCents,
+      balanceNetCents: resolved.balanceNetCents,
+      balanceStatus: resolved.balanceStatus,
       recordedCoveredFeeCents: recorded,
     });
     return stripeSettlementDraft({
@@ -223,12 +387,26 @@ async function collectDrafts(): Promise<SettlementDraft[]> {
       fund: record.fund,
       reference: record.stripeSessionId || record.stripeInvoiceId,
       hasReference: Boolean(record.stripeSessionId || record.stripeInvoiceId),
-      lookup: read.lookup,
-      chargeObserved: read.chargeObserved,
-      balanceTransactionId: read.balanceTransactionId,
+      lookup: resolved.lookup,
+      chargeObserved: resolved.chargeObserved,
+      balanceTransactionId: resolved.balanceTransactionId,
+      donorName: record.donorName,
+      objectKind: resolved.objectKind,
+      paymentStatus: resolved.paymentStatus,
+      reasonOverride: resolved.reasonOverride,
+      testReference: resolved.testReference,
+      dateConflict: resolved.dateConflict,
+      disputeOpen: resolved.disputeOpen,
+      payoutDetail: resolved.payoutDetail,
+      payoutId: resolved.payoutId,
       facts,
     });
   });
+  return { drafts, total: records.length };
+}
+
+function draftFingerprint(drafts: SettlementDraft[]) {
+  return createHash("sha256").update(drafts.map(canonicalSettlement).sort().join("\n")).digest("hex");
 }
 
 function publicPreview(drafts: SettlementDraft[], gifts: { id: string; source: string }[], settlements: { givingRecordId: string; processorFeeCents: number | null; payoutStatus: string }[]) {
@@ -262,14 +440,34 @@ export async function processorReconciliationStatus(actor: FinanceActor) {
   return current.status;
 }
 
-export async function previewProcessorSettlement(actor: FinanceActor) {
+export async function previewProcessorSettlement(actor: FinanceActor, offset = 0, limit = RECONCILIATION_BATCH) {
   assertSeniorPastor(actor);
+  const safeOffset = Number.isInteger(offset) && offset >= 0 ? offset : 0;
+  const safeLimit = Number.isInteger(limit) && limit >= 1 && limit <= 8 ? limit : RECONCILIATION_BATCH;
   try {
     if (!process.env.STRIPE_SECRET_KEY?.trim()) {
       throw new ProcessorSettlementError("Stripe is not configured for this deployment.");
     }
-    const [drafts, current] = await Promise.all([collectDrafts(), currentStatus()]);
-    return publicPreview(drafts, current.gifts, current.settlements);
+    const [{ drafts, total }, current] = await Promise.all([collectDrafts(safeOffset, safeLimit), currentStatus()]);
+    let stripeBalance: { availableCents: number; pendingCents: number } | null = null;
+    if (safeOffset === 0) {
+      try {
+        const balance = await getStripe().balance.retrieve();
+        const usd = (rows: { amount: number; currency: string }[]) => rows.filter((row) => row.currency === "usd").reduce((sum, row) => sum + row.amount, 0);
+        stripeBalance = { availableCents: usd(balance.available), pendingCents: usd(balance.pending) };
+      } catch {
+        stripeBalance = null;
+      }
+    }
+    return {
+      ...publicPreview(drafts, current.gifts, current.settlements),
+      offset: safeOffset,
+      limit: safeLimit,
+      total,
+      done: safeOffset + drafts.length >= total,
+      fingerprint: draftFingerprint(drafts),
+      stripeBalance,
+    };
   } catch (error) {
     if (error instanceof ProcessorSettlementError || error instanceof FinanceAuthError) throw error;
     console.error("[finance-team] processor preview failed");
@@ -277,7 +475,7 @@ export async function previewProcessorSettlement(actor: FinanceActor) {
   }
 }
 
-export async function applyProcessorSettlement(actor: FinanceActor, phrase: string) {
+export async function applyProcessorSettlement(actor: FinanceActor, phrase: string, parts: { offset?: number; limit?: number; fingerprint?: string }[]) {
   assertSeniorPastor(actor);
   const approval = settlementApprovalError(true, phrase);
   if (approval) throw new ProcessorSettlementError(approval);
@@ -288,7 +486,24 @@ export async function applyProcessorSettlement(actor: FinanceActor, phrase: stri
     if (!process.env.STRIPE_SECRET_KEY?.trim()) {
       throw new ProcessorSettlementError("Stripe is not configured for this deployment.");
     }
-    const drafts = await collectDrafts();
+    const listed = await listGifts();
+    const ordered = parts
+      .map((part) => ({ offset: Number(part.offset), limit: Number(part.limit), fingerprint: String(part.fingerprint ?? "") }))
+      .sort((left, right) => left.offset - right.offset);
+    let cursor = 0;
+    const drafts: SettlementDraft[] = [];
+    for (const part of ordered) {
+      if (part.offset !== cursor || !Number.isInteger(part.limit) || part.limit < 1) {
+        throw new ProcessorSettlementError("Review the whole preview before storing.");
+      }
+      const slice = await collectDrafts(part.offset, part.limit);
+      if (draftFingerprint(slice.drafts) !== part.fingerprint) {
+        throw new ProcessorSettlementError("Processor figures changed. Review the preview again.");
+      }
+      drafts.push(...slice.drafts);
+      cursor += slice.drafts.length;
+    }
+    if (cursor !== listed.length) throw new ProcessorSettlementError("Review the whole preview before storing.");
     const existing = await prisma.givingProcessorSettlement.findMany({
       select: {
         givingRecordId: true,
@@ -304,6 +519,7 @@ export async function applyProcessorSettlement(actor: FinanceActor, phrase: stri
         balanceStatus: true,
         payoutStatus: true,
         balanceTransactionId: true,
+        payoutId: true,
       },
     });
     const plan = settlementWritePlan(drafts, existing.map((row) => ({
@@ -341,9 +557,9 @@ async function storeOne(actor: FinanceActor, write: StoredSettlement & { action:
     balanceStatus: write.balanceStatus,
     payoutStatus: write.payoutStatus,
     balanceTransactionId: write.balanceTransactionId,
-    payoutId: null,
+    payoutId: write.payoutId,
     retrievedAt: new Date(),
-    details: { bankDeposit: "not_recorded", payout: "not_recorded" } satisfies Prisma.InputJsonValue,
+    details: { bankDeposit: "not_recorded", payout: write.payoutId ? "processor_payout" : "not_recorded" } satisfies Prisma.InputJsonValue,
   };
   const saved = await prisma.givingProcessorSettlement.upsert({
     where: { givingRecordId: write.givingRecordId },

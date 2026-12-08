@@ -1173,15 +1173,16 @@ function ActivityList({ sample, data, loading, onOpenPdf }: { sample: boolean; d
   if (selected) {
     const churchKnown = selected.churchFeeKnown !== false && selected.churchAbsorbedFeeCents != null;
     const churchPaid = churchKnown ? formatCents(selected.churchAbsorbedFeeCents ?? 0) : "Not recorded";
-    const bankSettlement = selected.method !== "stripe" && selected.method !== "anedot"
+    const processorProceeds = selected.method !== "stripe" && selected.method !== "anedot"
       ? "Not a card settlement"
       : selected.netProceedsCents == null ? "Not recorded" : formatCents(selected.netProceedsCents);
+    const bankSettlement = selected.method !== "stripe" && selected.method !== "anedot" ? "Not a card settlement" : "Not recorded";
     const payout = selected.payoutStatus === "voided"
       ? "Voided"
       : selected.payoutStatus === "stripe_balance_pending"
         ? "Pending in Stripe"
         : selected.payoutStatus === "stripe_balance_available"
-          ? "Available in Stripe. Bank payout not matched."
+          ? "Became available in Stripe. Bank deposit is not confirmed."
           : selected.payoutStatus === "provider_settled"
             ? "Processor settlement date recorded."
             : "Not recorded";
@@ -1202,7 +1203,8 @@ function ActivityList({ sample, data, loading, onOpenPdf }: { sample: boolean; d
             <p>Church-paid processing fees <strong>{churchPaid}</strong></p>
             <p>Total charged <strong>{formatCents(selected.chargedCents)}</strong></p>
             <p>Net contribution <strong>{formatCents(selected.netCents)}</strong></p>
-            <p>Bank settlement <strong>{bankSettlement}</strong></p>
+            <p>Net processor proceeds <strong>{processorProceeds}</strong></p>
+            <p>Bank deposit <strong>{bankSettlement}</strong></p>
             <p>Payout <strong>{payout}</strong></p>
           </div>
           {selected.reference ? (
@@ -1402,7 +1404,7 @@ function ReportView({ data, sample, report, onOpenPdf }: { data: Record<string, 
         <div className="fin-scores">
           <Score label="Gross contributions" value={formatCents(current.grossCents ?? 0)} />
           <Score label="Church-paid processing fees" value={current.churchFeesUnavailable || current.churchPaidFeeCents == null ? "Not recorded" : formatCents(current.churchPaidFeeCents)} />
-          <Score label="Bank settlement" value={current.bankSettlementCents == null ? "Not recorded" : formatCents(current.bankSettlementCents)} />
+          <Score label="Bank deposit" value={current.bankSettlementCents == null ? "Not recorded" : formatCents(current.bankSettlementCents)} />
           <Score label="Donor-covered fees" value={formatCents(current.coveredFeeCents ?? 0)} />
           <Score label="Refunds and voids" value={formatCents(current.refundCents ?? 0)} />
           <Score label="Net contributions" value={formatCents(current.netCents ?? 0)} />
