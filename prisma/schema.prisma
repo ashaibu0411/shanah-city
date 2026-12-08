@@ -870,6 +870,21 @@ model GivingProcessorSettlement {
   @@index([balanceTransactionId])
 }
 
+/// Durable processor reconciliation queue. A job never changes the original contribution.
+model ProcessorReconciliationJob {
+  id             String   @id
+  givingRecordId String   @unique
+  source         String
+  status         String
+  attempt        Int      @default(0)
+  nextAttemptAt  DateTime @default(now())
+  lastReason     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([status, nextAttemptAt])
+}
+
 /// Admin-configurable giving hub payment methods (Zelle, Cash App, etc.). Published only after Finance verification.
 model GivingHubPaymentMethod {
   id               String    @id

@@ -8,6 +8,7 @@ import { linkStripeCustomerFromCheckoutSession } from "@/lib/giving-billing-serv
 import { resolveStripeInvoiceSubscriptionId } from "@/lib/giving-stripe-invoice";
 import { recordGiftFromPaymentIntentSucceeded } from "@/lib/giving-stripe-payment-intent-record";
 import { getStripe, getStripeWebhookSecret } from "@/lib/stripe-server";
+import { enqueueProcessorReconciliation } from "@/lib/finance-team/processor-auto-server";
 
 export const runtime = "nodejs";
 
@@ -67,6 +68,8 @@ export async function POST(request: Request) {
             paymentStatus: fullSession.payment_status,
             eventType: event.type,
           });
+        } else {
+          await enqueueProcessorReconciliation(record.id).catch(() => console.error("[finance-team] reconciliation queue skipped"));
         }
         break;
       }
@@ -85,6 +88,8 @@ export async function POST(request: Request) {
             paymentIntentId: paymentIntent.id,
             eventType: event.type,
           });
+        } else {
+          await enqueueProcessorReconciliation(record.id).catch(() => console.error("[finance-team] reconciliation queue skipped"));
         }
         break;
       }
@@ -106,6 +111,8 @@ export async function POST(request: Request) {
             subscriptionId,
             billingReason: invoice.billing_reason,
           });
+        } else {
+          await enqueueProcessorReconciliation(record.id).catch(() => console.error("[finance-team] reconciliation queue skipped"));
         }
         break;
       }

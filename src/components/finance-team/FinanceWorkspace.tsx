@@ -791,6 +791,7 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
             notices={(data.reconciliationNotices as { id: string; summary: string; href?: string }[] | undefined) ?? []}
             history={(data.approvalHistory as { id: string; actorName: string; summary: string; createdAt: string; after?: Record<string, unknown> }[] | undefined) ?? []}
             status={data.processorStatus as { onlineGifts: number; stripeGifts: number; anedotGifts: number; verifiedSettlements: number; outstanding: number } | undefined}
+            queue={data.automaticQueue as { counts: Record<string, number>; recent: { id: string; source: string; status: string; label: string; reason: string | null; updatedAt: string }[] } | undefined}
           />
         ) : ready ? (
           <p className="fin-page fin-meta">Processor reconciliation is not available for this account.</p>
@@ -1930,6 +1931,10 @@ function sampleData(section: string): Record<string, unknown> {
     counts: [{ serviceDate: "2026-12-06", serviceKey: "sunday_celebration", status: "submitted" }],
     isSeniorPastor: true,
     processorStatus: { onlineGifts: 3, stripeGifts: 2, anedotGifts: 1, verifiedSettlements: 0, outstanding: 3 },
+    automaticQueue: {
+      counts: { automatically_reconciled: 2, awaiting_processor: 1, requires_review: 1, manually_reconciled: 0, test_transaction: 0 },
+      recent: [{ id: "sample-job", source: "stripe", status: "awaiting_processor", label: "Awaiting processor confirmation", reason: null, updatedAt: "2026-12-07T20:00:00.000Z" }],
+    },
   };
   return {
     pending: 2,
