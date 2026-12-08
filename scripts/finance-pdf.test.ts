@@ -129,7 +129,8 @@ test("finance PDFs stay behind the signed-in export route", () => {
   assert.match(route, /Sign in required/);
   assert.match(covenant, /private, no-store/);
   assert.match(viewer, /credentials: "same-origin"/);
-  assert.match(viewer, />Back</);
+  assert.match(viewer, /backLabel = "Back"/);
+  assert.match(workspace, /Back to Reports/);
   assert.match(viewer, />Close</);
   assert.match(viewer, />Download</);
   assert.match(viewer, />Share</);

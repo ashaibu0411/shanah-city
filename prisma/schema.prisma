@@ -842,6 +842,33 @@ model GivingStripeGiftRecoveryAudit {
   @@index([outcome])
 }
 
+/** Verified processor fee and settlement. Does not change the original contribution or fund allocation. */
+model GivingProcessorSettlement {
+  id                     String   @id
+  givingRecordId         String   @unique
+  source                 String
+  contributionCents      Int
+  chargedCents           Int?
+  donorCoveredFeeCents   Int?
+  processorFeeCents      Int?
+  churchAbsorbedFeeCents Int?
+  refundCents            Int      @default(0)
+  adjustmentCents        Int      @default(0)
+  netProceedsCents       Int?
+  balanceStatus          String?
+  payoutStatus           String
+  balanceTransactionId   String?
+  payoutId               String?
+  currency               String   @default("usd")
+  retrievedAt            DateTime
+  details                Json?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  @@index([source])
+  @@index([balanceTransactionId])
+}
+
 /// Admin-configurable giving hub payment methods (Zelle, Cash App, etc.). Published only after Finance verification.
 model GivingHubPaymentMethod {
   id               String    @id

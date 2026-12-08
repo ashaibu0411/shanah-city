@@ -62,7 +62,7 @@ function hrefFor(section: string, sample: boolean, query: Record<string, string>
 }
 
 type NavOverride = { label: string; onBack: () => void } | null;
-type PdfRequest = { title: string; url: string; filename: string };
+type PdfRequest = { title: string; url: string; filename: string; backLabel?: string };
 
 export function FinanceWorkspace({ section = "", sample = false, initialStep = 0, initialIntent = "", initialTab = "overview", initialMemberId = "", initialFrom = "", initialMore = false, initialDate = "" }: { section?: string; sample?: boolean; initialStep?: number; initialIntent?: string; initialTab?: string; initialMemberId?: string; initialFrom?: string; initialMore?: boolean; initialDate?: string }) {
   const router = useRouter();
@@ -485,7 +485,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   return (
     <div className="finance-shell">
       <FinanceDock section={section} sample={sample} scope={scope} canManageAccess={canManageAccess} more={more} onMore={() => setMore((open) => !open)} />
-      {pdfDoc ? <FinancePdfViewer title={pdfDoc.title} url={pdfDoc.url} filename={pdfDoc.filename} onClose={() => setPdfDoc(null)} /> : null}
+      {pdfDoc ? <FinancePdfViewer title={pdfDoc.title} url={pdfDoc.url} filename={pdfDoc.filename} backLabel={pdfDoc.backLabel} onClose={() => setPdfDoc(null)} /> : null}
       {message ? <p className={`fin-status${noticeTone === "ok" ? " ok" : ""}`} role="status">{message}</p> : null}
       {section === "" ? (
         <Home
@@ -762,7 +762,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
       ) : null}
       {section === "sheets" ? <SheetList sample={sample} data={data} loading={sectionLoading} error={sectionError} canApprove={sample || data.canApprove === true} onRetry={() => setReloadTick((value) => value + 1)} onApprove={(countId) => void post({ action: "approve-count", countId })} onReopen={(countId) => void post({ action: "reopen-count", countId, reason: "Correction after review" })} onOpenPdf={setPdfDoc} /> : null}
       {section === "pending" ? <PendingList data={data} sample={sample} loading={sectionLoading} onNav={rememberNav} onVerify={(contributionId) => void post({ action: "verify", contributionId })} /> : null}
-      {section === "activity" ? <ActivityList sample={sample} data={data} loading={sectionLoading} /> : null}
+      {section === "activity" ? <ActivityList sample={sample} data={data} loading={sectionLoading} onOpenPdf={setPdfDoc} /> : null}
       {section === "reconcile" ? <Reconcile data={data} sample={sample} loading={sectionLoading} onOpenPdf={setPdfDoc} /> : null}
       {section === "donors" ? <DonorList sample={sample} data={data} loading={sectionLoading} initialMemberId={donorFocus} onFocus={setDonorFocus} /> : null}
       {section === "thanks" ? <Thanks data={data} loading={sectionLoading} onResend={(contributionId) => void post({ action: "resend", contributionId })} /> : null}
@@ -1116,7 +1116,7 @@ function Reconcile({ data, sample, loading, onOpenPdf }: { data: Record<string, 
 
 const ACTIVITY_STATUS: Record<string, string> = { verified: "Completed", pending: "Pending", reversed: "Voided" };
 
-function ActivityList({ sample, data, loading }: { sample: boolean; data: Record<string, unknown>; loading: boolean }) {
+function ActivityList({ sample, data, loading, onOpenPdf }: { sample: boolean; data: Record<string, unknown>; loading: boolean; onOpenPdf: (pdf: PdfRequest) => void }) {
   const rows = ((data.transactions as ActivityRow[] | undefined) ?? (sample ? sampleActivity() : []));
   const [query, setQuery] = useState("");
   const [method, setMethod] = useState("");
@@ -1160,22 +1160,20 @@ function ActivityList({ sample, data, loading }: { sample: boolean; data: Record
     return true;
   });
   if (selected) {
-    const churchKnown = selected.churchFeeKnown !== false;
-    const receipt = [
-      `Shanah City contribution receipt`,
-      selected.donorName,
-      `Contribution ${formatCents(selected.amountCents)}`,
-      `Status ${ACTIVITY_STATUS[selected.status] ?? selected.status}`,
-      formatFinanceTimestamp(selected.occurredAt || `${selected.givenOn}T12:00:00Z`),
-      providerLabel(selected.method, selected.paymentSource),
-      ...selected.allocations.map((line) => `${fundLabel(line.fundKey)} ${formatCents(line.amountCents)}`),
-      `Donor-covered fees ${formatCents(selected.coveredFeeCents)}`,
-      `Church-paid processing fees ${churchKnown ? formatCents(selected.withheldFeeCents) : "Not recorded"}`,
-      `Total charged ${formatCents(selected.chargedCents)}`,
-      `Net contribution ${formatCents(selected.netCents)}`,
-      selected.reference ? `Reference ${selected.reference}` : "",
-      `Bank settlement ${churchKnown ? formatCents(selected.netCents - selected.withheldFeeCents) : "Not recorded"}`,
-    ].filter(Boolean).join("\n");
+    const churchKnown = selected.churchFeeKnown !== false && selected.churchAbsorbedFeeCents != null;
+    const churchPaid = churchKnown ? formatCents(selected.churchAbsorbedFeeCents ?? 0) : "Not recorded";
+    const bankSettlement = selected.method !== "stripe" && selected.method !== "anedot"
+      ? "Not a card settlement"
+      : selected.netProceedsCents == null ? "Not recorded" : formatCents(selected.netProceedsCents);
+    const payout = selected.payoutStatus === "voided"
+      ? "Voided"
+      : selected.payoutStatus === "stripe_balance_pending"
+        ? "Pending in Stripe"
+        : selected.payoutStatus === "stripe_balance_available"
+          ? "Available in Stripe. Bank payout not matched."
+          : selected.payoutStatus === "provider_settled"
+            ? "Processor settlement date recorded."
+            : "Not recorded";
     return (
       <div className="fin-page">
         <button type="button" className="fin-secondary" onClick={() => setSelectedId("")}>All activity</button>
@@ -1190,10 +1188,11 @@ function ActivityList({ sample, data, loading }: { sample: boolean; data: Record
               <p key={`${selected.id}-${line.fundKey}`}>{fundLabel(line.fundKey)} <strong>{formatCents(line.amountCents)}</strong></p>
             ))}
             <p>Donor-covered fees <strong>{formatCents(selected.coveredFeeCents)}</strong></p>
-            <p>Church-paid processing fees <strong>{churchKnown ? formatCents(selected.withheldFeeCents) : "Not recorded"}</strong></p>
+            <p>Church-paid processing fees <strong>{churchPaid}</strong></p>
             <p>Total charged <strong>{formatCents(selected.chargedCents)}</strong></p>
             <p>Net contribution <strong>{formatCents(selected.netCents)}</strong></p>
-            <p>Bank settlement <strong>{churchKnown ? formatCents(Math.max(0, selected.netCents - selected.withheldFeeCents)) : "Not recorded"}</strong></p>
+            <p>Bank settlement <strong>{bankSettlement}</strong></p>
+            <p>Payout <strong>{payout}</strong></p>
           </div>
           {selected.reference ? (
             <p className="fin-receipt-ref">
@@ -1201,15 +1200,12 @@ function ActivityList({ sample, data, loading }: { sample: boolean; data: Record
               <button type="button" className="fin-link" onClick={() => void navigator.clipboard?.writeText(selected.reference || "")}>Copy reference</button>
             </p>
           ) : null}
-          <button type="button" className="fin-secondary" onClick={() => {
-            const file = new Blob([receipt], { type: "text/plain" });
-            const url = URL.createObjectURL(file);
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = `shanah-receipt-${selected.givenOn}.txt`;
-            link.click();
-            URL.revokeObjectURL(url);
-          }}>Download receipt</button>
+          <button type="button" className="fin-secondary" onClick={() => onOpenPdf({
+            title: `Receipt for ${selected.donorName}`,
+            url: `/api/finance/team/export?format=pdf&doc=receipt&id=${encodeURIComponent(selected.id)}${sample ? "&sample=1" : ""}`,
+            filename: `shanah-receipt-${selected.givenOn}.pdf`,
+            backLabel: "Back to Activity",
+          })}>View receipt</button>
         </section>
         <section className="fin-panel">
           <h2>Transaction history</h2>
@@ -1394,7 +1390,8 @@ function ReportView({ data, sample, report, onOpenPdf }: { data: Record<string, 
       <div>
         <div className="fin-scores">
           <Score label="Gross contributions" value={formatCents(current.grossCents ?? 0)} />
-          <Score label="Church-paid processing fees" value={current.churchFeesUnavailable ? "Not recorded" : formatCents(current.feeCents ?? 0)} />
+          <Score label="Church-paid processing fees" value={current.churchFeesUnavailable || current.churchPaidFeeCents == null ? "Not recorded" : formatCents(current.churchPaidFeeCents)} />
+          <Score label="Bank settlement" value={current.bankSettlementCents == null ? "Not recorded" : formatCents(current.bankSettlementCents)} />
           <Score label="Donor-covered fees" value={formatCents(current.coveredFeeCents ?? 0)} />
           <Score label="Refunds and voids" value={formatCents(current.refundCents ?? 0)} />
           <Score label="Net contributions" value={formatCents(current.netCents ?? 0)} />
@@ -1423,6 +1420,7 @@ function ReportView({ data, sample, report, onOpenPdf }: { data: Record<string, 
             title: sample ? "Weekly contribution report" : "Contribution report",
             url: `/api/finance/team/export?format=pdf&doc=contributions&period=custom&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}${sample ? "&sample=1" : ""}`,
             filename: `shanah-contributions-${start || "report"}.pdf`,
+            backLabel: "Back to Reports",
           })}>View this report</button>
           {sample ? null : (
             <>
@@ -1704,7 +1702,7 @@ type SavedGift = {
   fundKey: string;
   allocations?: GiftAllocation[];
 };
-type ReportShape = { start?: string; end?: string; grossCents?: number; feeCents?: number; coveredFeeCents?: number; churchFeesUnavailable?: boolean; refundCents?: number; netCents?: number; namedCents?: number; anonymousCents?: number; statementNote?: string; reconciliation?: string; byFund?: Record<string, number> };
+type ReportShape = { start?: string; end?: string; grossCents?: number; feeCents?: number; coveredFeeCents?: number; churchFeesUnavailable?: boolean; churchPaidFeeCents?: number | null; bankSettlementCents?: number | null; refundCents?: number; netCents?: number; namedCents?: number; anonymousCents?: number; statementNote?: string; reconciliation?: string; byFund?: Record<string, number> };
 
 type ActivityRow = {
   id: string;
@@ -1718,6 +1716,9 @@ type ActivityRow = {
   refundCents: number;
   netCents: number;
   churchFeeKnown?: boolean;
+  churchAbsorbedFeeCents?: number | null;
+  netProceedsCents?: number | null;
+  payoutStatus?: string | null;
   status: "pending" | "verified" | "reversed";
   givenOn: string;
   occurredAt?: string;

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { donorCoveredFeeCentsFromNotes, presentRecordedFees, splitProcessorGift } from "../src/lib/finance-team/processor-gift";
+import { interpretAnedotSettlement, interpretStripeSettlement } from "../src/lib/finance-team/processor-settlement";
 import { buildContributionReport } from "../src/lib/finance-team/reports";
 
 const tithe = splitProcessorGift({
@@ -95,5 +96,68 @@ assert.equal(week.byFund.offering, 0);
 assert.equal(week.coveredFeeCents, 164);
 assert.equal(week.feeCents, 0);
 assert.equal(week.churchFeesUnavailable, true);
+assert.equal(week.churchPaidFeeCents, null);
+assert.equal(week.bankSettlementCents, null);
+assert.equal(week.netCents, 28000);
+
+const card224 = interpretStripeSettlement({
+  contributionCents: 22400,
+  chargeAmountCents: 22400,
+  amountRefundedCents: 0,
+  balanceAmountCents: 22400,
+  balanceFeeCents: 680,
+  balanceNetCents: 21720,
+  balanceStatus: "available",
+  recordedCoveredFeeCents: null,
+});
+assert.equal(card224.donorCoveredFeeCents, 0);
+assert.equal(card224.processorFeeCents, 680);
+assert.equal(card224.churchAbsorbedFeeCents, 680);
+assert.equal(card224.netProceedsCents, 21720);
+assert.equal(card224.contributionCents, 22400);
+assert.equal(card224.payoutStatus, "stripe_balance_available");
+
+const missingFee = interpretStripeSettlement({
+  contributionCents: 22400,
+  chargeAmountCents: 22400,
+  amountRefundedCents: 0,
+  balanceAmountCents: null,
+  balanceFeeCents: null,
+  balanceNetCents: null,
+  balanceStatus: null,
+  recordedCoveredFeeCents: null,
+});
+assert.equal(missingFee.processorFeeCents, null);
+assert.equal(missingFee.churchAbsorbedFeeCents, null);
+assert.equal(missingFee.netProceedsCents, null);
+assert.equal(missingFee.complete, false);
+
+const covered = interpretStripeSettlement({
+  contributionCents: 3000,
+  chargeAmountCents: 3024,
+  amountRefundedCents: 0,
+  balanceAmountCents: 3024,
+  balanceFeeCents: 118,
+  balanceNetCents: 2906,
+  balanceStatus: "available",
+  recordedCoveredFeeCents: 24,
+});
+assert.equal(covered.donorCoveredFeeCents, 24);
+assert.equal(covered.churchAbsorbedFeeCents, 94);
+assert.equal(covered.contributionCents, 3000);
+
+const anedot = interpretAnedotSettlement({
+  contributionCents: 100,
+  grossCents: 134,
+  netCents: 100,
+  feeCents: 34,
+  reversedCents: 0,
+  lifecycle: "completed",
+  settled: false,
+});
+assert.equal(anedot.churchAbsorbedFeeCents, 0);
+assert.equal(anedot.processorFeeCents, 34);
+assert.equal(anedot.netProceedsCents, null);
+assert.equal(anedot.payoutStatus, "not_confirmed");
 
 console.log("finance processor gift tests passed");

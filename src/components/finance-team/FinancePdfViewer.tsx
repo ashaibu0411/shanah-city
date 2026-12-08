@@ -6,11 +6,13 @@ export function FinancePdfViewer({
   title,
   url,
   filename,
+  backLabel = "Back",
   onClose,
 }: {
   title: string;
   url: string;
   filename: string;
+  backLabel?: string;
   onClose: () => void;
 }) {
   const [blobUrl, setBlobUrl] = useState("");
@@ -107,7 +109,7 @@ export function FinancePdfViewer({
   return (
     <div className="fin-pdf" role="dialog" aria-modal="true" aria-label={title}>
       <header className="fin-pdf-bar">
-        <button type="button" className="fin-pdf-back" onClick={onClose}>Back</button>
+        <button type="button" className="fin-pdf-back" onClick={onClose}>{backLabel}</button>
         <h2>{title}</h2>
         <button type="button" className="fin-pdf-close" onClick={onClose} autoFocus>Close</button>
       </header>

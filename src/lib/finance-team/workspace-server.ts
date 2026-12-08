@@ -576,9 +576,9 @@ async function processorEntries(start: string, end: string): Promise<ProcessorEn
     where: { givingRecordId: { in: records.map((record) => record.id) } },
   });
   const ledgers = new Map(anedot.map((row) => [row.givingRecordId, row]));
-  return records
-    .filter((record) => !linked.has(record.id))
-    .map((record) => {
+  const open = records.filter((record) => !linked.has(record.id));
+  const saved = await settlementsFor(open.map((record) => record.id));
+  return open.map((record) => {
       const ledger = ledgers.get(record.id);
       const split = presentRecordedFees(splitProcessorGift({
         amount: record.amount,
@@ -588,17 +588,36 @@ async function processorEntries(start: string, end: string): Promise<ProcessorEn
         feeAmount: ledger?.feeAmount,
         reversalStatus: record.anedotReversalStatus,
       }), { notes: record.notes, source: record.source });
+      const settlement = saved.get(record.id);
+      const churchFeeKnown = settlement
+        ? settlement.processorFeeCents != null && settlement.churchAbsorbedFeeCents != null
+        : split.churchFeeKnown;
       return {
         givenOn: record.givenOn,
         fundKey: record.fund,
         method: record.source === "anedot" ? "anedot" as const : "stripe" as const,
         grossCents: split.contributionCents + split.refundCents,
         feeCents: split.withheldFeeCents,
-        coveredFeeCents: split.coveredFeeCents,
-        churchFeeKnown: split.churchFeeKnown,
+        coveredFeeCents: settlement?.donorCoveredFeeCents ?? split.coveredFeeCents,
+        churchFeeKnown,
+        churchAbsorbedFeeCents: churchFeeKnown ? (settlement?.churchAbsorbedFeeCents ?? split.withheldFeeCents) : null,
+        netProceedsCents: settlement?.netProceedsCents ?? null,
         refundCents: split.refundCents,
       };
     });
+}
+
+async function settlementsFor(ids: string[]) {
+  if (!ids.length) return new Map<string, { donorCoveredFeeCents: number | null; processorFeeCents: number | null; churchAbsorbedFeeCents: number | null; chargedCents: number | null; netProceedsCents: number | null; payoutStatus: string }>();
+  const rows = await prisma.givingProcessorSettlement.findMany({ where: { givingRecordId: { in: ids } } });
+  return new Map(rows.map((row) => [row.givingRecordId, row]));
+}
+
+export async function receiptForPdf(actor: FinanceActor, id: string) {
+  assertFinanceAction(actor, "export");
+  const row = (await financeTransactions()).find((item) => item.id === id);
+  if (!row) throw new FinanceInputError("That receipt is not in Finance activity.");
+  return row;
 }
 
 export async function contributionReport(actor: FinanceActor, start: string, end: string, previousGross?: number | null) {
@@ -750,6 +769,9 @@ export type FinanceActivityTransaction = {
   refundCents: number;
   netCents: number;
   churchFeeKnown: boolean;
+  churchAbsorbedFeeCents: number | null;
+  netProceedsCents: number | null;
+  payoutStatus: string | null;
   status: "pending" | "verified" | "reversed";
   givenOn: string;
   occurredAt: string;
@@ -774,10 +796,11 @@ async function financeTransactions(): Promise<FinanceActivityTransaction[]> {
   const linked = new Set(links.map((row) => row.givingRecordId).filter((value): value is string => Boolean(value)));
   const processors = records.filter((record) => !linked.has(record.id));
   const donationIds = processors.map((record) => record.anedotDonationId).filter((value): value is string => Boolean(value));
-  const [ledgers, events, reversals] = await Promise.all([
+  const [ledgers, events, reversals, settlementRows] = await Promise.all([
     prisma.givingAnedotDonationLedger.findMany({ where: { givingRecordId: { in: processors.map((record) => record.id) } } }),
     donationIds.length ? prisma.givingAnedotWebhookEvent.findMany({ where: { anedotDonationId: { in: donationIds } }, orderBy: { createdAt: "asc" } }) : Promise.resolve([]),
     donationIds.length ? prisma.givingAnedotAdjustment.findMany({ where: { anedotDonationId: { in: donationIds } }, orderBy: { createdAt: "asc" } }) : Promise.resolve([]),
+    settlementsFor(processors.map((record) => record.id)),
   ]);
   const ledgerByGift = new Map(ledgers.map((row) => [row.givingRecordId, row]));
   const rows: FinanceActivityTransaction[] = contributions.map((row) => {
@@ -796,6 +819,9 @@ async function financeTransactions(): Promise<FinanceActivityTransaction[]> {
       refundCents: Math.max(0, row.amountCents - remaining),
       netCents: status === "reversed" ? 0 : remaining,
       churchFeeKnown: true,
+      churchAbsorbedFeeCents: 0,
+      netProceedsCents: null,
+      payoutStatus: null,
       status,
       givenOn: row.givenOn,
       occurredAt: row.createdAt.toISOString(),
@@ -818,6 +844,10 @@ async function financeTransactions(): Promise<FinanceActivityTransaction[]> {
       feeAmount: ledger?.feeAmount,
       reversalStatus: record.anedotReversalStatus,
     }), { notes: record.notes, source: record.source });
+    const settlement = settlementRows.get(record.id);
+    const churchFeeKnown = settlement
+      ? settlement.processorFeeCents != null && settlement.churchAbsorbedFeeCents != null
+      : split.churchFeeKnown;
     const donationId = record.anedotDonationId;
     const eventRows = donationId ? events.filter((event) => event.anedotDonationId === donationId) : [];
     const reversalRows = donationId ? reversals.filter((event) => event.anedotDonationId === donationId) : [];
@@ -828,12 +858,15 @@ async function financeTransactions(): Promise<FinanceActivityTransaction[]> {
       userId: record.userId,
       method: record.method || record.source,
       amountCents: split.contributionCents,
-      chargedCents: split.chargedCents,
-      coveredFeeCents: split.coveredFeeCents,
+      chargedCents: settlement?.chargedCents ?? split.chargedCents,
+      coveredFeeCents: settlement?.donorCoveredFeeCents ?? split.coveredFeeCents,
       withheldFeeCents: split.withheldFeeCents,
       refundCents: split.refundCents,
       netCents: split.netCents,
-      churchFeeKnown: split.churchFeeKnown,
+      churchFeeKnown,
+      churchAbsorbedFeeCents: churchFeeKnown ? (settlement?.churchAbsorbedFeeCents ?? split.withheldFeeCents) : null,
+      netProceedsCents: settlement?.netProceedsCents ?? null,
+      payoutStatus: settlement?.payoutStatus ?? null,
       status: split.status,
       givenOn: record.givenOn,
       occurredAt: record.createdAt.toISOString(),
