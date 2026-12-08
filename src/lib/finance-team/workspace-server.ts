@@ -590,6 +590,11 @@ async function processorEntries(start: string, end: string): Promise<ProcessorEn
   const anedot = await prisma.givingAnedotDonationLedger.findMany({
     where: { givingRecordId: { in: records.map((record) => record.id) } },
   });
+  const intentIds = anedot.map((row) => row.intentId).filter((value): value is string => Boolean(value));
+  const intents = intentIds.length
+    ? await prisma.givingAnedotIntent.findMany({ where: { id: { in: intentIds } }, select: { id: true, amount: true } })
+    : [];
+  const intentAmountById = new Map(intents.map((row) => [row.id, row.amount]));
   const ledgers = new Map(anedot.map((row) => [row.givingRecordId, row]));
   const open = records.filter((record) => !linked.has(record.id));
   const saved = await settlementsFor(open.map((record) => record.id));
@@ -602,6 +607,7 @@ async function processorEntries(start: string, end: string): Promise<ProcessorEn
         netAmount: ledger?.netAmount,
         feeAmount: ledger?.feeAmount,
         reversalStatus: record.anedotReversalStatus,
+        intentAmount: ledger?.intentId ? intentAmountById.get(ledger.intentId) : null,
       }), { notes: record.notes, source: record.source });
       const settlement = saved.get(record.id);
       const figures = settlement
@@ -837,6 +843,11 @@ async function financeTransactions(): Promise<FinanceActivityTransaction[]> {
     donationIds.length ? prisma.givingAnedotAdjustment.findMany({ where: { anedotDonationId: { in: donationIds } }, orderBy: { createdAt: "asc" } }) : Promise.resolve([]),
     settlementsFor(processors.map((record) => record.id)),
   ]);
+  const intentIds = ledgers.map((row) => row.intentId).filter((value): value is string => Boolean(value));
+  const intents = intentIds.length
+    ? await prisma.givingAnedotIntent.findMany({ where: { id: { in: intentIds } }, select: { id: true, amount: true } })
+    : [];
+  const intentAmountById = new Map(intents.map((row) => [row.id, row.amount]));
   const ledgerByGift = new Map(ledgers.map((row) => [row.givingRecordId, row]));
   const rows: FinanceActivityTransaction[] = contributions.map((row) => {
     const remaining = effectiveCents(row.amountCents, row.adjustments.map((item) => item.deltaCents));
@@ -878,6 +889,7 @@ async function financeTransactions(): Promise<FinanceActivityTransaction[]> {
       netAmount: ledger?.netAmount,
       feeAmount: ledger?.feeAmount,
       reversalStatus: record.anedotReversalStatus,
+      intentAmount: ledger?.intentId ? intentAmountById.get(ledger.intentId) : null,
     }), { notes: record.notes, source: record.source });
     const settlement = settlementRows.get(record.id);
     const figures = settlement ? figuresFromSettlement(settlement) : null;

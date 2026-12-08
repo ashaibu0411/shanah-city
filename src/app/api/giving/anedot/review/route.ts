@@ -105,6 +105,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     redirectUrl: result.redirectUrl,
     intentId: result.intentId,
+    checkoutReference: result.checkoutReference,
     expiresAt: result.expiresAt,
   });
 }

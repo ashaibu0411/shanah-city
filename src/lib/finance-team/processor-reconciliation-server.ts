@@ -364,8 +364,14 @@ async function collectDrafts(offset = 0, limit = Number.MAX_SAFE_INTEGER, ids?: 
       reversedAmount: true,
       lifecycleStatus: true,
       settlementAt: true,
+      intentId: true,
     },
   });
+  const intentIds = ledgers.map((row) => row.intentId).filter((value): value is string => Boolean(value));
+  const intents = intentIds.length
+    ? await prisma.givingAnedotIntent.findMany({ where: { id: { in: intentIds } }, select: { id: true, amount: true } })
+    : [];
+  const intentAmountById = new Map(intents.map((row) => [row.id, row.amount]));
   const ledgerByGift = new Map(ledgers.map((row) => [row.givingRecordId, row]));
   const stripeRecords = slice.filter((row) => row.source === "stripe");
   const stripeReads = await mapPool(stripeRecords, 3, (row) => loadStripe(row));
@@ -392,6 +398,7 @@ async function collectDrafts(offset = 0, limit = Number.MAX_SAFE_INTEGER, ids?: 
         netAmount: ledger?.netAmount,
         feeAmount: ledger?.feeAmount,
         reversalStatus: record.anedotReversalStatus,
+        intentAmount: ledger?.intentId ? intentAmountById.get(ledger.intentId) : null,
       });
       const original = split.status === "reversed"
         ? (ledger?.grossAmount == null ? Math.round(record.amount * 100) : Math.round(ledger.grossAmount * 100))
@@ -410,7 +417,7 @@ async function collectDrafts(offset = 0, limit = Number.MAX_SAFE_INTEGER, ids?: 
       const fee = centsFromAmount(ledger?.feeAmount);
       const ledgerNetCents = facts.payoutStatus === "voided"
         ? 0
-        : gross != null && net != null && fee != null && fee >= 0 && net + fee === gross && net === original
+        : gross != null && net != null && fee != null && fee >= 0 && net + fee === gross && (net === original || gross === original)
           ? net
           : null;
       return anedotSettlementDraft({

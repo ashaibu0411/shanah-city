@@ -18,6 +18,48 @@ assert.equal(tithe.withheldFeeCents, 0);
 assert.equal(tithe.netCents, 100);
 assert.equal(tithe.status, "verified");
 
+const withheldBuilding = splitProcessorGift({
+  amount: 1,
+  effectiveAmount: 1,
+  grossAmount: 1,
+  netAmount: 0.67,
+  feeAmount: 0.33,
+  reversalStatus: "none",
+  intentAmount: 1,
+});
+assert.equal(withheldBuilding.contributionCents, 100);
+assert.equal(withheldBuilding.withheldFeeCents, 33);
+assert.equal(withheldBuilding.coveredFeeCents, 0);
+assert.equal(withheldBuilding.netCents, 67);
+
+const coveredTithe = splitProcessorGift({
+  amount: 1,
+  effectiveAmount: 1,
+  grossAmount: 1.34,
+  netAmount: 1,
+  feeAmount: 0.34,
+  reversalStatus: "none",
+  intentAmount: 1,
+});
+assert.equal(coveredTithe.contributionCents, 100);
+assert.equal(coveredTithe.coveredFeeCents, 34);
+assert.equal(coveredTithe.withheldFeeCents, 0);
+
+const withheldSettlement = interpretAnedotSettlement({
+  contributionCents: 100,
+  grossCents: 100,
+  netCents: 67,
+  feeCents: 33,
+  reversedCents: 0,
+  lifecycle: "completed",
+  settled: false,
+});
+assert.equal(withheldSettlement.contributionCents, 100);
+assert.equal(withheldSettlement.donorCoveredFeeCents, 0);
+assert.equal(withheldSettlement.churchAbsorbedFeeCents, 33);
+assert.equal(withheldSettlement.processorFeeCents, 33);
+assert.equal(withheldSettlement.payoutStatus, "not_confirmed");
+
 const voided = splitProcessorGift({
   amount: 1,
   effectiveAmount: 0,

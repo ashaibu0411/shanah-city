@@ -23,7 +23,7 @@ export async function createAnedotGivingIntent(input: {
   actionPageUrl: string;
   sourceCode?: string;
 }): Promise<
-  | { ok: true; redirectUrl: string; intentId: string; expiresAt: string }
+  | { ok: true; redirectUrl: string; intentId: string; checkoutReference: string; expiresAt: string }
   | { ok: false; error: string; status: number }
 > {
   if (!useDatabase()) {
@@ -68,7 +68,7 @@ export async function createAnedotGivingIntent(input: {
     sourceCode: input.sourceCode,
   });
 
-  return { ok: true, redirectUrl, intentId: id, expiresAt: expiresAt.toISOString() };
+  return { ok: true, redirectUrl, intentId: id, checkoutReference: intentReference, expiresAt: expiresAt.toISOString() };
 }
 
 export async function findAnedotIntentByReference(reference: string) {

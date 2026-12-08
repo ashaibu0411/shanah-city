@@ -103,26 +103,29 @@ export function interpretAnedotSettlement(input: AnedotSettlementObservation): P
     };
   }
 
-  const donorCovered = input.feeCents != null
-    && input.netCents != null
-    && input.grossCents != null
-    && input.netCents + input.feeCents === input.grossCents
-    && input.netCents === input.contributionCents
-    ? input.feeCents
-    : null;
+  const gross = input.grossCents;
+  const net = input.netCents;
+  const fee = input.feeCents;
+  let donorCovered: number | null = null;
+  let withheld: number | null = null;
+  if (fee != null && net != null && gross != null && net + fee === gross && fee > 0) {
+    if (net === input.contributionCents && gross > input.contributionCents) donorCovered = fee;
+    else if (gross === input.contributionCents && net < gross) withheld = fee;
+  }
+  const processorFeeCents = donorCovered ?? withheld;
 
   return {
     contributionCents: input.contributionCents,
     chargedCents: input.grossCents,
-    donorCoveredFeeCents: donorCovered,
-    processorFeeCents: donorCovered,
-    churchAbsorbedFeeCents: donorCovered == null ? null : 0,
+    donorCoveredFeeCents: donorCovered ?? (withheld != null ? 0 : null),
+    processorFeeCents,
+    churchAbsorbedFeeCents: donorCovered != null ? 0 : withheld,
     refundCents: 0,
     adjustmentCents: 0,
     netProceedsCents: input.settled && input.netCents != null ? input.netCents : null,
     balanceStatus: input.settled ? "settled" : null,
     payoutStatus: input.settled ? "provider_settled" : "not_confirmed",
-    complete: donorCovered != null && input.settled && input.netCents != null,
+    complete: processorFeeCents != null && input.settled && input.netCents != null,
   };
 }
 

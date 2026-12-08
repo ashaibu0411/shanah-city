@@ -47,11 +47,14 @@ export function splitProcessorGift(input: {
   netAmount?: number | null;
   feeAmount?: number | null;
   reversalStatus?: string | null;
+  /** Amount the member chose, when a checkout intent recorded it. */
+  intentAmount?: number | null;
 }): ProcessorGiftSplit {
   const chargedCents = Math.max(0, centsFromLegacyFloat(input.grossAmount ?? input.amount));
   const effectiveCents = input.effectiveAmount == null ? chargedCents : Math.max(0, centsFromLegacyFloat(input.effectiveAmount));
   const feeCents = input.feeAmount == null ? 0 : centsFromLegacyFloat(input.feeAmount);
   const netCents = input.netAmount == null ? null : centsFromLegacyFloat(input.netAmount);
+  const intentCents = input.intentAmount == null ? null : centsFromLegacyFloat(input.intentAmount);
   const fullyReversed = input.reversalStatus === "full" || effectiveCents <= 0;
 
   if (fullyReversed) {
@@ -67,7 +70,31 @@ export function splitProcessorGift(input: {
     };
   }
 
-  const donorCovered = netCents != null && feeCents > 0 && netCents > 0 && Math.abs(netCents + feeCents - chargedCents) <= 1;
+  const feeExplainsCharge = netCents != null && feeCents > 0 && netCents > 0 && Math.abs(netCents + feeCents - chargedCents) <= 1;
+  if (intentCents != null && feeExplainsCharge && Math.abs(intentCents - chargedCents) <= 1 && netCents < chargedCents) {
+    return {
+      contributionCents: intentCents,
+      chargedCents,
+      coveredFeeCents: 0,
+      withheldFeeCents: feeCents,
+      refundCents: 0,
+      netCents: netCents ?? 0,
+      status: "verified",
+    };
+  }
+  if (intentCents != null && feeExplainsCharge && netCents != null && Math.abs(intentCents - netCents) <= 1 && chargedCents > intentCents) {
+    return {
+      contributionCents: intentCents,
+      chargedCents,
+      coveredFeeCents: feeCents,
+      withheldFeeCents: 0,
+      refundCents: 0,
+      netCents,
+      status: "verified",
+    };
+  }
+
+  const donorCovered = feeExplainsCharge && netCents != null;
   if (donorCovered) {
     return {
       contributionCents: netCents,
