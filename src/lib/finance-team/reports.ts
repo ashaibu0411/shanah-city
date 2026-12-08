@@ -1,5 +1,6 @@
 import { sumCents } from "@/lib/finance-team/money";
 import { reconcileBatch, type CountLine } from "@/lib/finance-team/reconciliation";
+import { knownSum } from "@/lib/finance-team/settlement-figures";
 
 export type ReportGift = {
   id: string;
@@ -24,36 +25,63 @@ export type ProcessorEntry = {
   givenOn: string;
   fundKey: string;
   method: "stripe" | "anedot";
+  /** Original contribution. This is donor giving credit, not the processor net. */
   grossCents: number;
+  /** Legacy withheld fee. Stored settlements set processorFeeCents instead. */
   feeCents: number;
   /** Paid by the donor on top of the gift. Shown apart from the fund and not deducted again. */
   coveredFeeCents?: number;
   /** False when the church's processor fee was not stored. Missing is not the same as zero. */
   churchFeeKnown?: boolean;
+  /** Actual processor fee from a stored settlement. Null when that fee was not verified. */
+  processorFeeCents?: number | null;
+  additionalDonorPaidCents?: number | null;
+  donorFeeAppliedCents?: number | null;
+  excessDonorFeeCoverageCents?: number | null;
   /** Actual fee the church absorbed. Null when the processor fee was not verified. */
   churchAbsorbedFeeCents?: number | null;
   /** Processor net after its fee. Null until a settlement amount is verified. This is not the fund total. */
   netProceedsCents?: number | null;
+  adjustmentCents?: number | null;
+  payoutRecorded?: boolean;
   refundCents: number;
 };
 
 export type ContributionReport = {
   start: string;
   end: string;
+  /** Original contributions, including manual gifts. This is donor giving credit before refunds. */
   grossCents: number;
+  /** Known actual processor fees. Unknown fees are counted in processorFeesUnrecorded and are not added as zero. */
   feeCents: number;
+  processorFeesUnrecorded: number;
   coveredFeeCents: number;
+  additionalDonorPaidCents: number;
+  additionalDonorPaidUnrecorded: number;
+  donorFeeAppliedCents: number;
+  donorFeeAppliedUnrecorded: number;
+  excessDonorFeeCoverageCents: number;
+  excessDonorFeeCoverageUnrecorded: number;
   churchFeesUnavailable: boolean;
-  /** Null when any processor fee in the period is still unverified. */
+  /** Known church-absorbed fees. Null when none of those fees were verified. */
   churchPaidFeeCents: number | null;
-  /** Null when any processor settlement amount is still unverified. Not the same as net contributions. */
+  churchFeesUnrecorded: number;
+  adjustmentCents: number | null;
+  adjustmentsUnrecorded: number;
+  /** Null until a bank deposit is confirmed. A processor payout is not a bank deposit. */
   bankSettlementCents: number | null;
+  payoutsMatched: number | null;
   refundCents: number;
+  /** Giving credit remaining after refunds. Processor fees are not subtracted here. */
   netCents: number;
+  /** Sum of stored processor nets. Null when the period has no online gifts. */
+  netProcessorProceedsCents: number | null;
+  netProcessorProceedsUnrecorded: number;
   namedCents: number;
   anonymousCents: number;
   pendingCents: number;
   onlineGrossCents: number;
+  onlineCount: number;
   byFund: Record<string, number>;
   byMethod: Record<string, number>;
   restrictedCents: number;
@@ -63,7 +91,52 @@ export type ContributionReport = {
 };
 
 const STATEMENT_NOTE =
-  "These totals are contributions and processor adjustments. They are not a complete accounting statement.";
+  "These totals are contributions and processor adjustments. They are not a complete accounting statement. Original contributions are donor giving credit. Net processor proceeds are what remains after processor fees. A missing fee is not zero, and a processor payout is not a confirmed bank deposit.";
+
+function rowProcessorFee(row: ProcessorEntry): number | null {
+  if ("processorFeeCents" in row) return row.processorFeeCents ?? null;
+  if (row.churchFeeKnown === false) return null;
+  return row.feeCents;
+}
+
+function rowAdditional(row: ProcessorEntry): number | null {
+  if ("additionalDonorPaidCents" in row) return row.additionalDonorPaidCents ?? null;
+  return row.coveredFeeCents ?? null;
+}
+
+function rowChurch(row: ProcessorEntry): number | null {
+  if ("churchAbsorbedFeeCents" in row) return row.churchAbsorbedFeeCents ?? null;
+  if (row.churchFeeKnown === false) return null;
+  return row.feeCents;
+}
+
+function rowApplied(row: ProcessorEntry): number | null {
+  if ("donorFeeAppliedCents" in row) return row.donorFeeAppliedCents ?? null;
+  const donor = rowAdditional(row);
+  const fee = rowProcessorFee(row);
+  if (donor == null || fee == null) return null;
+  return Math.min(donor, fee);
+}
+
+function rowExcess(row: ProcessorEntry): number | null {
+  if ("excessDonorFeeCoverageCents" in row) return row.excessDonorFeeCoverageCents ?? null;
+  const donor = rowAdditional(row);
+  const fee = rowProcessorFee(row);
+  if (donor == null || fee == null) return null;
+  return Math.max(0, donor - fee);
+}
+
+function rowAdjustment(row: ProcessorEntry): number | null {
+  if ("adjustmentCents" in row) return row.adjustmentCents ?? null;
+  return null;
+}
+
+function recordedOrNull(values: Array<number | null>, online: number): number | null {
+  if (!online) return null;
+  const known = knownSum(values);
+  if (!known.cents && known.unrecorded) return null;
+  return known.cents;
+}
 
 export function buildContributionReport(input: {
   start: string;
@@ -123,10 +196,17 @@ export function buildContributionReport(input: {
   }
 
   const onlineGross = sumCents(processors.map((row) => row.grossCents));
-  const feeCents = sumCents(processors.map((row) => row.feeCents));
-  const coveredFeeCents = sumCents(processors.map((row) => row.coveredFeeCents ?? 0));
-  const churchFeesUnavailable = processors.some((row) => row.churchFeeKnown === false);
-  const churchPaidFeeCents = churchFeesUnavailable ? null : sumCents(processors.map((row) => row.churchAbsorbedFeeCents ?? row.feeCents));
+  const fees = knownSum(processors.map(rowProcessorFee));
+  const additional = knownSum(processors.map(rowAdditional));
+  const applied = knownSum(processors.map(rowApplied));
+  const excess = knownSum(processors.map(rowExcess));
+  const church = knownSum(processors.map(rowChurch));
+  const adjustments = knownSum(processors.map(rowAdjustment));
+  const proceeds = knownSum(processors.map((row) => row.netProceedsCents ?? null));
+  const feeCents = fees.cents;
+  const coveredFeeCents = additional.cents;
+  const churchFeesUnavailable = church.unrecorded > 0;
+  const churchPaidFeeCents = recordedOrNull(processors.map(rowChurch), processors.length);
   const bankSettlementCents = null;
   const refundCents = sumCents(processors.map((row) => row.refundCents));
   for (const row of processors) {
@@ -145,16 +225,30 @@ export function buildContributionReport(input: {
     end: input.end,
     grossCents,
     feeCents,
+    processorFeesUnrecorded: fees.unrecorded,
     coveredFeeCents,
+    additionalDonorPaidCents: additional.cents,
+    additionalDonorPaidUnrecorded: additional.unrecorded,
+    donorFeeAppliedCents: applied.cents,
+    donorFeeAppliedUnrecorded: applied.unrecorded,
+    excessDonorFeeCoverageCents: excess.cents,
+    excessDonorFeeCoverageUnrecorded: excess.unrecorded,
     churchFeesUnavailable,
     churchPaidFeeCents,
+    churchFeesUnrecorded: church.unrecorded,
+    adjustmentCents: recordedOrNull(processors.map(rowAdjustment), processors.length),
+    adjustmentsUnrecorded: adjustments.unrecorded,
     bankSettlementCents,
+    payoutsMatched: processors.length ? processors.filter((row) => row.payoutRecorded).length : null,
     refundCents,
-    netCents: grossCents - feeCents - refundCents,
+    netCents: grossCents - refundCents,
+    netProcessorProceedsCents: recordedOrNull(processors.map((row) => row.netProceedsCents ?? null), processors.length),
+    netProcessorProceedsUnrecorded: processors.length ? proceeds.unrecorded : 0,
     namedCents: namedInside + sumCents(unmatched.filter((gift) => gift.donorKind !== "anonymous").map((gift) => gift.amountCents)),
     anonymousCents: anonymous + sumCents(unmatched.filter((gift) => gift.donorKind === "anonymous").map((gift) => gift.amountCents)),
     pendingCents: sumCents(pending.map((gift) => gift.amountCents)),
     onlineGrossCents: onlineGross,
+    onlineCount: processors.length,
     byFund,
     byMethod,
     restrictedCents,

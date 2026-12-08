@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { countableFunds, findCatalogFund, fundKeyFromLabel, fundLabel, reorderCustomKeys, SYSTEM_FUNDS, type FinanceFundDefinition } from "@/lib/finance-team/funds";
 import { CASH_DENOMINATIONS, cashDenominationCheck, denominationTotal } from "@/lib/finance-team/reconciliation";
 import { allocationError } from "@/lib/finance-team/entry";
-import { centsFromInput, formatCents, sumCents } from "@/lib/finance-team/money";
+import { centsFromInput, formatCents, presentRecordedTotal, sumCents } from "@/lib/finance-team/money";
 import { denverIsoDate, formatFinanceDay, formatFinanceRange, formatFinanceTimestamp, lastMonthAnchor, lastWeekAnchor, periodRange } from "@/lib/finance-team/periods";
 import { FINANCE_THANK_YOU } from "@/lib/finance-team/acknowledgments";
 import { CovenantPartners } from "@/components/finance-team/CovenantPartners";
@@ -791,7 +791,10 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
             notices={(data.reconciliationNotices as { id: string; summary: string; href?: string }[] | undefined) ?? []}
             history={(data.approvalHistory as { id: string; actorName: string; summary: string; createdAt: string; after?: Record<string, unknown> }[] | undefined) ?? []}
             status={data.processorStatus as { onlineGifts: number; stripeGifts: number; anedotGifts: number; verifiedSettlements: number; outstanding: number } | undefined}
-            queue={data.automaticQueue as { counts: Record<string, number>; recent: { id: string; source: string; status: string; label: string; reason: string | null; updatedAt: string }[] } | undefined}
+            queue={data.automaticQueue as { counts: Record<string, number>; recent: { id: string; givingRecordId?: string; source: string; status: string; label: string; reason: string | null; updatedAt: string }[]; health?: { enabled: boolean; lastSuccessfulRun: string | null; nextScheduledRun: string; pendingJobs: number; failedJobs: number; reviewJobs: number; automaticallyReconciled: number; manuallyReconciled: number } } | undefined}
+            testTransactions={(data.testTransactions as { givingRecordId: string; donorName: string; givenOn: string; amountCents: number; fund: string; reason: string; status: "identified" | "excluded"; approverName: string | null; approvedAt: string | null }[] | undefined) ?? []}
+            weeklySummary={(data.reconciliationSummary as { latest?: { start: string; end: string; onlineContributions: number; automaticallyReconciled: number; manuallyReconciled: number; pending: number; exceptions: number; grossContributions: string; actualProcessorFees: string; donorFeeCoverage: string; churchAbsorbedFees: string; excessDonorFeeCoverage: string; refunds: string; netProcessorProceeds: string; matchedPayouts: string; bankDeposits: string; sentAt: string } | null; label?: string } | undefined)?.latest ?? null}
+            summaryLabel={(data.reconciliationSummary as { label?: string } | undefined)?.label}
           />
         ) : ready ? (
           <p className="fin-page fin-meta">Processor reconciliation is not available for this account.</p>
@@ -807,7 +810,7 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
       {section === "categories" ? <CategoryList sample={sample} data={data} onSave={post} /> : null}
       {section === "covenant" ? <CovenantPartners sample={sample} initialTab={initialTab} initialStep={initialStep} onNav={rememberNav} onOpenPdf={setPdfDoc} /> : null}
 
-      {section === "settings" ? <Settings sample={sample} canManageAccess={sample || data.canManageAccess === true} canManageFunds={sample || data.canManageFunds === true} /> : null}
+      {section === "settings" ? <Settings sample={sample} canManageAccess={sample || data.canManageAccess === true} canManageFunds={sample || data.canManageFunds === true} schedule={data.reconciliationSummary as { weekday?: number; hour?: number; label?: string } | undefined} onSave={post} /> : null}
       {section === "access" ? (
         <FinanceTeamAccess
           sample={sample}
@@ -1225,11 +1228,9 @@ function ActivityList({ sample, data, loading, onOpenPdf }: { sample: boolean; d
     return true;
   });
   if (selected) {
-    const churchKnown = selected.churchFeeKnown !== false && selected.churchAbsorbedFeeCents != null;
-    const churchPaid = churchKnown ? formatCents(selected.churchAbsorbedFeeCents ?? 0) : "Not recorded";
-    const processorProceeds = selected.method !== "stripe" && selected.method !== "anedot"
-      ? "Not a card settlement"
-      : selected.netProceedsCents == null ? "Not recorded" : formatCents(selected.netProceedsCents);
+    const card = selected.method === "stripe" || selected.method === "anedot";
+    const recorded = (cents: number | null | undefined) => !card ? "Not a card settlement" : cents == null ? "Not recorded" : formatCents(cents);
+    const churchPaid = recorded(selected.churchAbsorbedFeeCents);
     const bankSettlement = selected.method !== "stripe" && selected.method !== "anedot" ? "Not a card settlement" : "Not recorded";
     const payout = selected.payoutStatus === "voided"
       ? "Voided"
@@ -1253,13 +1254,19 @@ function ActivityList({ sample, data, loading, onOpenPdf }: { sample: boolean; d
             {selected.allocations.map((line) => (
               <p key={`${selected.id}-${line.fundKey}`}>{fundLabel(line.fundKey)} <strong>{formatCents(line.amountCents)}</strong></p>
             ))}
-            <p>Donor-covered fees <strong>{formatCents(selected.coveredFeeCents)}</strong></p>
-            <p>Church-paid processing fees <strong>{churchPaid}</strong></p>
-            <p>Total charged <strong>{formatCents(selected.chargedCents)}</strong></p>
-            <p>Net contribution <strong>{formatCents(selected.netCents)}</strong></p>
-            <p>Net processor proceeds <strong>{processorProceeds}</strong></p>
-            <p>Bank deposit <strong>{bankSettlement}</strong></p>
-            <p>Payout <strong>{payout}</strong></p>
+            <p>Original contribution <strong>{formatCents(selected.amountCents)}</strong></p>
+            <p>Giving credit <strong>{formatCents(selected.netCents)}</strong></p>
+            <p>Additional donor-paid amounts <strong>{recorded(selected.additionalDonorPaidCents)}</strong></p>
+            <p>Actual processor fees <strong>{recorded(selected.processorFeeCents)}</strong></p>
+            <p>Donor fee coverage applied <strong>{recorded(selected.donorFeeAppliedCents)}</strong></p>
+            <p>Church-absorbed fees <strong>{churchPaid}</strong></p>
+            <p>Excess donor fee coverage <strong>{recorded(selected.excessDonorFeeCoverageCents)}</strong></p>
+            <p>Refunds <strong>{formatCents(selected.refundCents)}</strong></p>
+            <p>Adjustments <strong>{recorded(selected.adjustmentCents)}</strong></p>
+            <p>Total charged <strong>{card && selected.processorFeeCents == null && selected.netProceedsCents == null ? "Not recorded" : formatCents(selected.chargedCents)}</strong></p>
+            <p>Net processor proceeds <strong>{recorded(selected.netProceedsCents)}</strong></p>
+            <p>Processor payout <strong>{payout}</strong></p>
+            <p>Confirmed bank deposit <strong>{bankSettlement}</strong></p>
           </div>
           {selected.reference ? (
             <p className="fin-receipt-ref">
@@ -1444,7 +1451,7 @@ function ReportView({ data, sample, canViewReconciliation, report, onOpenPdf }: 
           </div>
         ) : null}
         <p className="fin-amount">{formatCents(current.grossCents ?? 0)}</p>
-        <p className="fin-sub">Gross contributions · Net {formatCents(current.netCents ?? 0)}</p>
+        <p className="fin-sub">Original contributions · Giving credit after refunds {formatCents(current.netCents ?? 0)}</p>
         <div className="fin-bars" aria-hidden="true">
           {funds.map(([key, value]) => (
             <div key={key} style={{ flex: 1 }}>
@@ -1456,16 +1463,23 @@ function ReportView({ data, sample, canViewReconciliation, report, onOpenPdf }: 
       </section>
       <div>
         <div className="fin-scores">
-          <Score label="Gross contributions" value={formatCents(current.grossCents ?? 0)} />
-          <Score label="Church-paid processing fees" value={current.churchFeesUnavailable || current.churchPaidFeeCents == null ? "Not recorded" : formatCents(current.churchPaidFeeCents)} />
-          <Score label="Bank deposit" value={current.bankSettlementCents == null ? "Not recorded" : formatCents(current.bankSettlementCents)} />
-          <Score label="Donor-covered fees" value={formatCents(current.coveredFeeCents ?? 0)} />
-          <Score label="Refunds and voids" value={formatCents(current.refundCents ?? 0)} />
-          <Score label="Net contributions" value={formatCents(current.netCents ?? 0)} />
+          <Score label="Original contributions" value={formatCents(current.grossCents ?? 0)} />
+          <Score label="Giving credit after refunds" value={formatCents(current.netCents ?? 0)} />
+          <Score label="Additional donor-paid amounts" value={presentRecordedTotal(current.onlineCount ? (current.additionalDonorPaidCents ?? 0) : null, current.additionalDonorPaidUnrecorded ?? 0)} />
+          <Score label="Actual processor fees" value={presentRecordedTotal(current.onlineCount ? (current.feeCents ?? 0) : null, current.processorFeesUnrecorded ?? 0)} />
+          <Score label="Donor fee coverage applied" value={presentRecordedTotal(current.onlineCount ? (current.donorFeeAppliedCents ?? 0) : null, current.donorFeeAppliedUnrecorded ?? 0)} />
+          <Score label="Church-absorbed fees" value={presentRecordedTotal(current.churchPaidFeeCents ?? null, current.churchFeesUnrecorded ?? 0)} />
+          <Score label="Excess donor fee coverage" value={presentRecordedTotal(current.onlineCount ? (current.excessDonorFeeCoverageCents ?? 0) : null, current.excessDonorFeeCoverageUnrecorded ?? 0)} />
+          <Score label="Refunds and reversals" value={formatCents(current.refundCents ?? 0)} />
+          <Score label="Adjustments" value={presentRecordedTotal(current.adjustmentCents ?? null, current.adjustmentsUnrecorded ?? 0)} />
+          <Score label="Net processor proceeds" value={presentRecordedTotal(current.netProcessorProceedsCents ?? null, current.netProcessorProceedsUnrecorded ?? 0)} />
+          <Score label="Matched payouts" value={current.payoutsMatched == null ? "Not recorded" : String(current.payoutsMatched)} />
+          <Score label="Confirmed bank deposits" value={current.bankSettlementCents == null ? "Not recorded" : formatCents(current.bankSettlementCents)} />
           <Score label="Service count" value={RECONCILIATION_LABELS[current.reconciliation || "none"] ?? "No service count for this period"} />
         </div>
         <section className="fin-panel">
-          <h2>Gross contributions by fund</h2>
+          <h2>Original contributions by fund</h2>
+          <p className="fin-meta">These bars are donor giving credit. They are not net processor proceeds.</p>
           <div className="fin-progress">{funds.map(([key, value], index) => <i key={key} style={{ width: `${(value / max) * 100}%`, background: ["#2f6fed", "#1aa6a6", "#e0a23a", "#7a5af8"][index % 4] }} />)}</div>
           <div className="fin-list">
             {funds.map(([key, value], index) => (
@@ -1694,12 +1708,49 @@ function CategoryList({ sample, data, onSave }: { sample: boolean; data: Record<
   );
 }
 
-function Settings({ sample, canManageAccess, canManageFunds }: { sample: boolean; canManageAccess: boolean; canManageFunds: boolean }) {
+function Settings({ sample, canManageAccess, canManageFunds, schedule, onSave }: { sample: boolean; canManageAccess: boolean; canManageFunds: boolean; schedule?: { weekday?: number; hour?: number; label?: string }; onSave: (body: Record<string, unknown>) => Promise<Record<string, unknown> | null> }) {
+  const [weekday, setWeekday] = useState(String(schedule?.weekday ?? 1));
+  const [hour, setHour] = useState(String(schedule?.hour ?? 8));
+  const [saved, setSaved] = useState("");
+  useEffect(() => {
+    if (schedule?.weekday != null) setWeekday(String(schedule.weekday));
+    if (schedule?.hour != null) setHour(String(schedule.hour));
+  }, [schedule?.weekday, schedule?.hour]);
   return (
     <div className="fin-page">
       <Link className="fin-secondary" href={hrefFor("categories", sample)}>Offering categories</Link>
       {canManageAccess ? <Link className="fin-secondary" href={hrefFor("access", sample)}>Finance Team Access</Link> : <p className="fin-meta">The Senior Pastor manages finance team access.</p>}
       {canManageFunds ? <FinancePaymentMethods /> : null}
+      <section className="fin-panel">
+        <h2>Weekly processor reconciliation</h2>
+        <p className="fin-meta">This summary is separate from the weekly giving report. The default is Monday at 8:00 AM America/Denver, covering the previous Monday through Sunday.</p>
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          if (sample) {
+            setSaved("Sample settings are not saved.");
+            return;
+          }
+          void onSave({ action: "save-reconciliation-summary", weekday: Number(weekday), hour: Number(hour) }).then((body) => {
+            const label = (body?.reconciliationSummary as { label?: string } | undefined)?.label;
+            setSaved(label ? `Saved. ${label}.` : "Saved.");
+          });
+        }}>
+          <div className="fin-filters">
+            <label>Day
+              <select value={weekday} onChange={(event) => setWeekday(event.target.value)}>
+                {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((day, index) => <option key={day} value={index}>{day}</option>)}
+              </select>
+            </label>
+            <label>Hour
+              <select value={hour} onChange={(event) => setHour(event.target.value)}>
+                {Array.from({ length: 24 }, (_, index) => <option key={index} value={index}>{index === 0 ? "12:00 AM" : index < 12 ? `${index}:00 AM` : index === 12 ? "12:00 PM" : `${index - 12}:00 PM`}</option>)}
+              </select>
+            </label>
+          </div>
+          <button className="fin-primary" type="submit" disabled={!canManageFunds && !sample}>Save summary schedule</button>
+          {saved ? <p className="fin-meta" role="status">{saved}</p> : null}
+        </form>
+      </section>
     </div>
   );
 }
@@ -1771,7 +1822,37 @@ type SavedGift = {
   fundKey: string;
   allocations?: GiftAllocation[];
 };
-type ReportShape = { start?: string; end?: string; grossCents?: number; feeCents?: number; coveredFeeCents?: number; churchFeesUnavailable?: boolean; churchPaidFeeCents?: number | null; bankSettlementCents?: number | null; refundCents?: number; netCents?: number; namedCents?: number; anonymousCents?: number; statementNote?: string; reconciliation?: string; byFund?: Record<string, number> };
+type ReportShape = {
+  start?: string;
+  end?: string;
+  grossCents?: number;
+  feeCents?: number;
+  processorFeesUnrecorded?: number;
+  coveredFeeCents?: number;
+  additionalDonorPaidCents?: number;
+  additionalDonorPaidUnrecorded?: number;
+  donorFeeAppliedCents?: number;
+  donorFeeAppliedUnrecorded?: number;
+  excessDonorFeeCoverageCents?: number;
+  excessDonorFeeCoverageUnrecorded?: number;
+  churchFeesUnavailable?: boolean;
+  churchPaidFeeCents?: number | null;
+  churchFeesUnrecorded?: number;
+  adjustmentCents?: number | null;
+  adjustmentsUnrecorded?: number;
+  bankSettlementCents?: number | null;
+  payoutsMatched?: number | null;
+  refundCents?: number;
+  netCents?: number;
+  netProcessorProceedsCents?: number | null;
+  netProcessorProceedsUnrecorded?: number;
+  onlineCount?: number;
+  namedCents?: number;
+  anonymousCents?: number;
+  statementNote?: string;
+  reconciliation?: string;
+  byFund?: Record<string, number>;
+};
 
 type ActivityRow = {
   id: string;
@@ -1787,6 +1868,11 @@ type ActivityRow = {
   churchFeeKnown?: boolean;
   churchAbsorbedFeeCents?: number | null;
   netProceedsCents?: number | null;
+  processorFeeCents?: number | null;
+  additionalDonorPaidCents?: number | null;
+  donorFeeAppliedCents?: number | null;
+  excessDonorFeeCoverageCents?: number | null;
+  adjustmentCents?: number | null;
   payoutStatus?: string | null;
   status: "pending" | "verified" | "reversed";
   givenOn: string;
@@ -1810,6 +1896,13 @@ function sampleActivity(): ActivityRow[] {
       withheldFeeCents: 0,
       refundCents: 0,
       netCents: 100,
+      additionalDonorPaidCents: 34,
+      processorFeeCents: 34,
+      donorFeeAppliedCents: 34,
+      churchAbsorbedFeeCents: 0,
+      excessDonorFeeCoverageCents: 0,
+      adjustmentCents: null,
+      netProceedsCents: 100,
       status: "verified",
       givenOn: "2026-12-07",
       reference: "d-sample-tithe",
@@ -1894,8 +1987,23 @@ function sampleReport(): ReportShape {
     namedCents: 50000,
     anonymousCents: 30000,
     feeCents: 120,
+    processorFeesUnrecorded: 0,
+    additionalDonorPaidCents: 0,
+    additionalDonorPaidUnrecorded: 0,
+    donorFeeAppliedCents: 0,
+    donorFeeAppliedUnrecorded: 0,
+    excessDonorFeeCoverageCents: 0,
+    excessDonorFeeCoverageUnrecorded: 0,
+    churchPaidFeeCents: 120,
+    churchFeesUnrecorded: 0,
+    adjustmentCents: null,
+    adjustmentsUnrecorded: 1,
+    onlineCount: 1,
+    netProcessorProceedsCents: null,
+    netProcessorProceedsUnrecorded: 1,
+    payoutsMatched: 0,
     refundCents: 0,
-    netCents: 79880,
+    netCents: 80000,
     reconciliation: "approved",
     byFund: { offering: 50000, tithe: 22000, missions: 8000, building: 0 },
     statementNote: "These totals are contributions and processor adjustments. They are not a complete accounting statement.",
@@ -1932,9 +2040,31 @@ function sampleData(section: string): Record<string, unknown> {
     isSeniorPastor: true,
     processorStatus: { onlineGifts: 3, stripeGifts: 2, anedotGifts: 1, verifiedSettlements: 0, outstanding: 3 },
     automaticQueue: {
-      counts: { automatically_reconciled: 2, awaiting_processor: 1, requires_review: 1, manually_reconciled: 0, test_transaction: 0 },
-      recent: [{ id: "sample-job", source: "stripe", status: "awaiting_processor", label: "Awaiting processor confirmation", reason: null, updatedAt: "2026-12-07T20:00:00.000Z" }],
+      counts: { automatically_reconciled: 2, awaiting_processor: 1, requires_review: 1, manually_reconciled: 40, test_transaction: 1 },
+      recent: [{ id: "sample-job", givingRecordId: "sample-test", source: "stripe", status: "test_transaction", label: "Test transaction", reason: "stripe_test_reference", updatedAt: "2026-12-07T20:00:00.000Z" }],
+      health: {
+        enabled: true,
+        lastSuccessfulRun: null,
+        nextScheduledRun: "2026-12-07T20:10:00.000Z",
+        pendingJobs: 1,
+        failedJobs: 0,
+        reviewJobs: 1,
+        automaticallyReconciled: 2,
+        manuallyReconciled: 40,
+      },
     },
+    testTransactions: [{
+      givingRecordId: "sample-test",
+      donorName: "Sample donor",
+      givenOn: "2026-08-21",
+      amountCents: 2500,
+      fund: "offering",
+      reason: "stripe_test_reference",
+      status: "identified" as const,
+      approverName: null,
+      approvedAt: null,
+    }],
+    reconciliationSummary: { weekday: 1, hour: 8, label: "Monday at 8:00 AM America/Denver", latest: null },
   };
   return {
     pending: 2,

@@ -196,6 +196,9 @@ export async function POST(request: Request) {
     if (action === "exclude-test-gift") {
       return json(await excludeTestProcessorGift(auth.actor, String(body.givingRecordId ?? ""), String(body.approval ?? "")));
     }
+    if (action === "save-reconciliation-summary") {
+      return json({ reconciliationSummary: await finance.saveProcessorSummarySchedule(auth.actor, Number(body.weekday), Number(body.hour)) });
+    }
     return json({ error: "Unknown finance action." }, { status: 404 });
   } catch (error) {
     return denied(error);

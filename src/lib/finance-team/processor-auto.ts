@@ -62,6 +62,15 @@ export function reconciliationRetriesExhausted(attempt: number) {
   return attempt >= RECONCILIATION_BACKOFF_MINUTES.length;
 }
 
+export function nextTenMinuteRun(now = new Date()) {
+  const next = new Date(now);
+  next.setUTCSeconds(0, 0);
+  const minutes = next.getUTCMinutes();
+  const remainder = minutes % 10;
+  next.setUTCMinutes(minutes + (remainder === 0 ? 10 : 10 - remainder));
+  return next.toISOString();
+}
+
 export type AutomaticDecision = {
   status: AutomaticReconciliationStatus;
   store: boolean;
@@ -92,4 +101,23 @@ export function decideAutomaticSettlement(line: ProcessorPreviewLine): Automatic
   }
   if (line.verification === "partial") return { status: "partially_verified", store: false, retry: false };
   return { status: "requires_review", store: false, retry: false };
+}
+
+const IDENTITY_REASONS = new Set(["currency_mismatch", "multiple_payments", "no_stripe_reference"]);
+const CONNECTION_REASONS = new Set(["stripe_unavailable", "processor_unavailable", "anedot_ledger_missing"]);
+
+/** A successful automatic store does not notify. The same unresolved issue keeps one title so it is not sent twice. */
+export function reconciliationAlertCopy(input: { reason: string | null; exhausted?: boolean; reviewStatus?: string | null }): { title: string; body: string } | null {
+  if (input.reviewStatus === "automatically_reconciled" || input.reviewStatus === "manually_reconciled" || input.reviewStatus === "test_transaction" || input.reviewStatus === "refunded" || input.reviewStatus === "reversed") return null;
+  const reason = input.reason ?? "";
+  let title = "Processor gift needs review";
+  if (input.exhausted) title = "Processor reconciliation retries are exhausted";
+  else if (reason === "payment_date_differs" || reason === "material_payment_date") title = "A date exception needs approval";
+  else if (IDENTITY_REASONS.has(reason)) title = "A payment identity needs review";
+  else if (reason === "stored_figures_differ") title = "A processor amount does not match the stored settlement";
+  else if (CONNECTION_REASONS.has(reason)) title = "A processor connection failed";
+  else if (reason === "dispute_open") title = "A processor dispute needs attention";
+  else if (reason.includes("refund") || reason.includes("reversal")) title = "A refund or reversal needs attention";
+  const detail = reason ? `Reason: ${reason.replaceAll("_", " ")}.` : "The processor figures are not ready to store.";
+  return { title, body: `${detail} Open the exception in Processor Reconciliation.` };
 }

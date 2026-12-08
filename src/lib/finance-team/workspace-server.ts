@@ -32,8 +32,9 @@ import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, le
 import { presentMember, rankMemberMatches } from "@/lib/finance-team/member-search";
 import { denverIsoDate, denverWeek, formatWeekLabel } from "@/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
-import { processorReconciliationStatus } from "@/lib/finance-team/processor-reconciliation-server";
+import { classifiedTestGifts, processorReconciliationStatus } from "@/lib/finance-team/processor-reconciliation-server";
 import { buildContributionReport, type ProcessorEntry, type ReportBatch, type ReportGift } from "@/lib/finance-team/reports";
+import { figuresFromSettlement, unsettledOnlineFigures } from "@/lib/finance-team/settlement-figures";
 import { cashDenominationCheck, reconcileBatch, validateCountLines } from "@/lib/finance-team/reconciliation";
 import {
   canIndependentlyApprove,
@@ -573,6 +574,10 @@ async function giftsForReport(): Promise<ReportGift[]> {
   return gifts;
 }
 
+export async function processorEntriesForRange(start: string, end: string): Promise<ProcessorEntry[]> {
+  return processorEntries(start, end);
+}
+
 async function processorEntries(start: string, end: string): Promise<ProcessorEntry[]> {
   const excluded = await excludedTestGiftIds();
   const records = (await prisma.givingRecord.findMany({
@@ -599,26 +604,32 @@ async function processorEntries(start: string, end: string): Promise<ProcessorEn
         reversalStatus: record.anedotReversalStatus,
       }), { notes: record.notes, source: record.source });
       const settlement = saved.get(record.id);
-      const churchFeeKnown = settlement
-        ? settlement.processorFeeCents != null && settlement.churchAbsorbedFeeCents != null
-        : split.churchFeeKnown;
+      const figures = settlement
+        ? figuresFromSettlement(settlement)
+        : unsettledOnlineFigures(split.contributionCents + split.refundCents, split.refundCents);
       return {
         givenOn: record.givenOn,
         fundKey: record.fund,
         method: record.source === "anedot" ? "anedot" as const : "stripe" as const,
-        grossCents: split.contributionCents + split.refundCents,
-        feeCents: split.withheldFeeCents,
-        coveredFeeCents: settlement?.donorCoveredFeeCents ?? split.coveredFeeCents,
-        churchFeeKnown,
-        churchAbsorbedFeeCents: churchFeeKnown ? (settlement?.churchAbsorbedFeeCents ?? split.withheldFeeCents) : null,
-        netProceedsCents: settlement?.netProceedsCents ?? null,
-        refundCents: split.refundCents,
+        grossCents: figures.contributionCents,
+        feeCents: figures.processorFeeCents ?? 0,
+        processorFeeCents: figures.processorFeeCents,
+        coveredFeeCents: figures.additionalDonorPaidCents ?? undefined,
+        additionalDonorPaidCents: figures.additionalDonorPaidCents,
+        donorFeeAppliedCents: figures.donorFeeAppliedCents,
+        excessDonorFeeCoverageCents: figures.excessDonorFeeCoverageCents,
+        churchFeeKnown: figures.processorFeeCents != null && figures.churchAbsorbedFeeCents != null,
+        churchAbsorbedFeeCents: figures.churchAbsorbedFeeCents,
+        netProceedsCents: figures.netProcessorProceedsCents,
+        adjustmentCents: figures.adjustmentCents,
+        payoutRecorded: figures.payoutRecorded,
+        refundCents: figures.refundCents,
       };
     });
 }
 
 async function settlementsFor(ids: string[]) {
-  if (!ids.length) return new Map<string, { donorCoveredFeeCents: number | null; processorFeeCents: number | null; churchAbsorbedFeeCents: number | null; chargedCents: number | null; netProceedsCents: number | null; payoutStatus: string }>();
+  if (!ids.length) return new Map<string, Awaited<ReturnType<typeof prisma.givingProcessorSettlement.findMany>>[number]>();
   const rows = await prisma.givingProcessorSettlement.findMany({ where: { givingRecordId: { in: ids } } });
   return new Map(rows.map((row) => [row.givingRecordId, row]));
 }
@@ -789,6 +800,11 @@ export type FinanceActivityTransaction = {
   churchFeeKnown: boolean;
   churchAbsorbedFeeCents: number | null;
   netProceedsCents: number | null;
+  processorFeeCents?: number | null;
+  additionalDonorPaidCents?: number | null;
+  donorFeeAppliedCents?: number | null;
+  excessDonorFeeCoverageCents?: number | null;
+  adjustmentCents?: number | null;
   payoutStatus: string | null;
   status: "pending" | "verified" | "reversed";
   givenOn: string;
@@ -864,9 +880,10 @@ async function financeTransactions(): Promise<FinanceActivityTransaction[]> {
       reversalStatus: record.anedotReversalStatus,
     }), { notes: record.notes, source: record.source });
     const settlement = settlementRows.get(record.id);
-    const churchFeeKnown = settlement
-      ? settlement.processorFeeCents != null && settlement.churchAbsorbedFeeCents != null
-      : split.churchFeeKnown;
+    const figures = settlement ? figuresFromSettlement(settlement) : null;
+    const churchFeeKnown = figures
+      ? figures.processorFeeCents != null && figures.churchAbsorbedFeeCents != null
+      : false;
     const donationId = record.anedotDonationId;
     const eventRows = donationId ? events.filter((event) => event.anedotDonationId === donationId) : [];
     const reversalRows = donationId ? reversals.filter((event) => event.anedotDonationId === donationId) : [];
@@ -876,16 +893,21 @@ async function financeTransactions(): Promise<FinanceActivityTransaction[]> {
       donorEmail: record.donorEmail,
       userId: record.userId,
       method: record.method || record.source,
-      amountCents: split.contributionCents,
+      amountCents: figures?.contributionCents ?? split.contributionCents,
       chargedCents: settlement?.chargedCents ?? split.chargedCents,
-      coveredFeeCents: settlement?.donorCoveredFeeCents ?? split.coveredFeeCents,
-      withheldFeeCents: split.withheldFeeCents,
-      refundCents: split.refundCents,
-      netCents: split.netCents,
+      coveredFeeCents: figures?.additionalDonorPaidCents ?? 0,
+      withheldFeeCents: figures?.processorFeeCents ?? 0,
+      refundCents: figures?.refundCents ?? split.refundCents,
+      netCents: (figures?.contributionCents ?? split.contributionCents) - (figures?.refundCents ?? split.refundCents),
       churchFeeKnown,
-      churchAbsorbedFeeCents: churchFeeKnown ? (settlement?.churchAbsorbedFeeCents ?? split.withheldFeeCents) : null,
-      netProceedsCents: settlement?.netProceedsCents ?? null,
+      churchAbsorbedFeeCents: figures?.churchAbsorbedFeeCents ?? null,
+      netProceedsCents: figures?.netProcessorProceedsCents ?? null,
       payoutStatus: settlement?.payoutStatus ?? null,
+      processorFeeCents: figures?.processorFeeCents ?? null,
+      additionalDonorPaidCents: figures?.additionalDonorPaidCents ?? null,
+      donorFeeAppliedCents: figures?.donorFeeAppliedCents ?? null,
+      excessDonorFeeCoverageCents: figures?.excessDonorFeeCoverageCents ?? null,
+      adjustmentCents: figures?.adjustmentCents ?? null,
       status: split.status,
       givenOn: record.givenOn,
       occurredAt: record.createdAt.toISOString(),
@@ -931,6 +953,8 @@ export async function financeDashboard(actor: FinanceActor) {
       weekEnd: "",
       processorStatus: await processorReconciliationStatus(actor),
       automaticQueue: await automaticQueue(),
+      testTransactions: await classifiedTestGifts().catch(() => []),
+      reconciliationSummary: await reconciliationSummaryForDashboard(),
       reconciliationNotices: actor.isSeniorPastor ? await reconciliationNotices(actor.user.id) : [],
       approvalHistory: caps.canReconcileHistory ? await reconciliationApprovalHistory() : [],
     };
@@ -968,10 +992,48 @@ export async function financeDashboard(actor: FinanceActor) {
     weekEnd: week.endSunday,
     weekLabel: formatWeekLabel(week.startMonday, week.endSunday),
     ...actorCapabilities(actor),
-    ...(actorAllows(actor, "reconcile_view") ? { processorStatus: await processorReconciliationStatus(actor), automaticQueue: await automaticQueue() } : {}),
+    ...(actorAllows(actor, "reconcile_view") ? {
+      processorStatus: await processorReconciliationStatus(actor),
+      automaticQueue: await automaticQueue(),
+      testTransactions: await classifiedTestGifts().catch(() => []),
+      reconciliationSummary: await reconciliationSummaryForDashboard(),
+    } : {}),
     reconciliationNotices: actor.isSeniorPastor ? await reconciliationNotices(actor.user.id) : [],
     approvalHistory: actorAllows(actor, "reconcile_history") ? await reconciliationApprovalHistory() : [],
   };
+}
+
+async function reconciliationSummaryForDashboard() {
+  try {
+    const { reconciliationSummarySchedule, summaryScheduleLabel } = await import("@/lib/finance-team/processor-weekly-summary");
+    const schedule = await reconciliationSummarySchedule();
+    return {
+      weekday: schedule.weekday,
+      hour: schedule.hour,
+      label: summaryScheduleLabel(schedule.weekday, schedule.hour),
+      latest: schedule.latest,
+    };
+  } catch {
+    console.error("[finance-team] reconciliation summary unavailable");
+    return null;
+  }
+}
+
+export async function saveProcessorSummarySchedule(actor: FinanceActor, weekday: number, hour: number) {
+  assertFinanceAction(actor, "manage_funds");
+  assertWritesAllowed();
+  const { saveReconciliationSummarySchedule, summaryScheduleLabel } = await import("@/lib/finance-team/processor-weekly-summary");
+  try {
+    const saved = await saveReconciliationSummarySchedule(actor.user.id, weekday, hour);
+    return {
+      weekday: saved.weekday,
+      hour: saved.hour,
+      label: summaryScheduleLabel(saved.weekday, saved.hour),
+      latest: saved.latest,
+    };
+  } catch (error) {
+    throw new FinanceInputError(error instanceof Error ? error.message : "Choose a valid summary schedule.");
+  }
 }
 
 async function automaticQueue() {
@@ -1377,10 +1439,18 @@ export async function listFunds(actor: FinanceActor) {
   assertAnyFinanceAction(actor, ["read", "count"]);
   const rows = await storedFunds();
   const customRows = rows.filter(isCustomFund).map(asFund);
+  const { reconciliationSummarySchedule, summaryScheduleLabel } = await import("@/lib/finance-team/processor-weekly-summary");
+  const summarySchedule = await reconciliationSummarySchedule();
   return {
     system: SYSTEM_FUNDS,
     custom: customRows.filter((fund) => fund.active !== false),
     archived: customRows.filter((fund) => fund.active === false),
+    reconciliationSummary: {
+      weekday: summarySchedule.weekday,
+      hour: summarySchedule.hour,
+      label: summaryScheduleLabel(summarySchedule.weekday, summarySchedule.hour),
+      latest: summarySchedule.latest,
+    },
   };
 }
 

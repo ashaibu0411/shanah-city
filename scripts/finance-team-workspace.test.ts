@@ -146,7 +146,7 @@ test("weekly monthly and annual reports use the ledger rather than saved totals"
   const week = buildContributionReport({ start: "2026-12-01", end: "2026-12-07", gifts, batches, processors, restrictedFunds: ["tithe"] });
   assert.equal(week.grossCents, 80000 + 7500 + 10000);
   assert.equal(week.feeCents, 300);
-  assert.equal(week.netCents, week.grossCents - 300);
+  assert.equal(week.netCents, week.grossCents);
   assert.equal(week.anonymousCents, 30000);
   const year = buildContributionReport({ start: "2026-01-01", end: "2026-12-31", gifts, batches, processors });
   assert.equal(year.grossCents, week.grossCents + 2000);

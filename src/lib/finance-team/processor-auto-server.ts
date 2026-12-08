@@ -4,6 +4,8 @@ import {
   AUTOMATIC_STATUS_LABEL,
   decideAutomaticSettlement,
   nextReconciliationDelayMs,
+  nextTenMinuteRun,
+  reconciliationAlertCopy,
   reconciliationRetriesExhausted,
   type AutomaticReconciliationStatus,
 } from "@/lib/finance-team/processor-auto";
@@ -50,14 +52,25 @@ export async function enqueueProcessorReconciliation(givingRecordId: string, opt
   return { queued: true };
 }
 
-async function notifyReview(givingRecordId: string, reason: string | null) {
-  const pastor = await prisma.pastoralRoleSlot.findUnique({ where: { role: "senior_pastor" }, select: { userId: true } });
-  if (!pastor?.userId) return;
-  await recordPushInboxItem(pastor.userId, {
-    title: "Processor gift needs review",
-    body: reason ? `A processor gift needs review. ${reason}` : "A processor gift needs review before it can be reconciled.",
-    url: "/finance/reconciliation",
-  }, `finance-reconcile-review:${givingRecordId}`);
+export async function reconciliationAlertRecipients() {
+  const [pastor, grants] = await Promise.all([
+    prisma.pastoralRoleSlot.findUnique({ where: { role: "senior_pastor" }, select: { userId: true } }),
+    prisma.delegatedPermission.findMany({
+      where: { active: true, permission: { in: ["finance.director", "finance.reconcile_approve"] } },
+      select: { userId: true },
+    }),
+  ]);
+  return [...new Set([pastor?.userId, ...grants.map((grant) => grant.userId)].filter((id): id is string => Boolean(id)))];
+}
+
+async function notifyReview(givingRecordId: string, reason: string | null, options?: { exhausted?: boolean }) {
+  const copy = reconciliationAlertCopy({ reason, exhausted: options?.exhausted, reviewStatus: "requires_review" });
+  if (!copy) return;
+  const recipients = await reconciliationAlertRecipients();
+  const url = `/finance/reconciliation#exception-${givingRecordId}`;
+  for (const userId of recipients) {
+    await recordPushInboxItem(userId, { ...copy, url }, `finance-reconcile-alert:${givingRecordId}:${copy.title}`).catch(() => undefined);
+  }
 }
 
 async function readStored(givingRecordId: string): Promise<StoredSettlement | null> {
@@ -197,7 +210,7 @@ export async function runProcessorReconciliationQueue(limit = 6) {
         attempt,
         exhausted ? undefined : new Date(Date.now() + nextReconciliationDelayMs(attempt)),
       );
-      if (exhausted) await notifyReview(job.givingRecordId, "Processor reconciliation failed.");
+      if (exhausted) await notifyReview(job.givingRecordId, "processor_unavailable", { exhausted: true });
       else counts.retry += 1;
       console.error("[finance-team] automatic reconciliation failed", job.givingRecordId.slice(-6));
     }
@@ -220,21 +233,50 @@ export async function automaticReconciliationSummary() {
   );
   const manualStored = settlements.filter((row) => !automaticIds.has(row.givingRecordId)).length;
   counts.manually_reconciled = Math.max(counts.manually_reconciled ?? 0, manualStored);
-  const recent = await prisma.processorReconciliationJob.findMany({
-    orderBy: { updatedAt: "desc" },
-    take: 8,
-    select: { id: true, givingRecordId: true, source: true, status: true, lastReason: true, updatedAt: true },
-  });
+  const [recent, lastRun, failedJobs] = await Promise.all([
+    prisma.processorReconciliationJob.findMany({
+      orderBy: { updatedAt: "desc" },
+      take: 8,
+      select: { id: true, givingRecordId: true, source: true, status: true, lastReason: true, updatedAt: true },
+    }),
+    prisma.financeSetting.findUnique({ where: { key: "processor_reconciliation_last_run" }, select: { value: true } }),
+    prisma.processorReconciliationJob.count({
+      where: {
+        status: "requires_review",
+        OR: [{ attempt: { gte: 8 } }, { lastReason: { in: ["processor_unavailable", "stripe_unavailable"] } }],
+      },
+    }),
+  ]);
+  const pendingJobs = (counts.awaiting_processor ?? 0) + (counts.processing ?? 0) + (counts.retry_scheduled ?? 0) + (counts.partially_verified ?? 0);
   return {
     counts,
     labels: AUTOMATIC_STATUS_LABEL,
     recent: recent.map((row) => ({
       id: row.id,
+      givingRecordId: row.givingRecordId,
       source: row.source,
       status: row.status,
       label: AUTOMATIC_STATUS_LABEL[row.status as AutomaticReconciliationStatus] ?? row.status,
       reason: row.lastReason,
       updatedAt: row.updatedAt.toISOString(),
     })),
+    health: {
+      enabled: true,
+      lastSuccessfulRun: lastRun?.value ?? null,
+      nextScheduledRun: nextTenMinuteRun(),
+      pendingJobs,
+      failedJobs,
+      reviewJobs: counts.requires_review ?? 0,
+      automaticallyReconciled: counts.automatically_reconciled ?? 0,
+      manuallyReconciled: counts.manually_reconciled ?? 0,
+    },
   };
+}
+
+export async function recordReconciliationRun(at = new Date()) {
+  await prisma.financeSetting.upsert({
+    where: { key: "processor_reconciliation_last_run" },
+    create: { key: "processor_reconciliation_last_run", value: at.toISOString(), updatedBy: "system:processor-reconciliation" },
+    update: { value: at.toISOString(), updatedBy: "system:processor-reconciliation" },
+  });
 }
