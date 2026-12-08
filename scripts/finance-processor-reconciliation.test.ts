@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { interpretAnedotSettlement, interpretStripeSettlement } from "../src/lib/finance-team/processor-settlement";
 import { createHash } from "node:crypto";
-import { resolveStripeGift } from "../src/lib/finance-team/processor-stripe-read";
+import { assessPaymentDate, resolveStripeGift } from "../src/lib/finance-team/processor-stripe-read";
 import {
   anedotSettlementDraft,
   canonicalSettlement,
@@ -347,5 +347,129 @@ assert.equal(subscriptionCheckout.chargeAmountCents, null);
 assert.equal(subscriptionCheckout.reasonOverride, "subscription_invoice_missing");
 
 assert.equal(createHash("sha256").update(canonicalSettlement(tithe224)).digest("hex").length, 64);
+
+const oct22 = Math.floor(Date.parse("2026-10-22T18:00:00Z") / 1000);
+const oneDenverDayLater = Math.floor(Date.parse("2026-10-23T07:00:00Z") / 1000);
+const november = Math.floor(Date.parse("2026-11-09T06:00:00Z") / 1000);
+assert.equal(assessPaymentDate("2026-10-22", { chargeCreated: oct22 }).rule, "same_day");
+assert.equal(assessPaymentDate("2026-10-22", { chargeCreated: oneDenverDayLater }).rule, "timezone");
+assert.equal(assessPaymentDate("2026-10-22", { chargeCreated: oneDenverDayLater }).conflict, false);
+const confirmed = assessPaymentDate("2026-10-22", { confirmationCreated: oct22, chargeCreated: november });
+assert.equal(confirmed.rule, "confirmation_delay");
+assert.equal(confirmed.conflict, false);
+assert.equal(confirmed.paymentDate > "2026-10-22", true);
+const delayed = assessPaymentDate("2026-10-22", { sessionCreated: oct22, chargeCreated: november });
+assert.equal(delayed.rule, "confirmation_delay");
+assert.equal(delayed.conflict, false);
+assert.equal(delayed.paymentDate > "2026-10-22", true);
+const material = assessPaymentDate("2026-10-22", { sessionCreated: november, intentCreated: november, chargeCreated: november });
+assert.equal(material.rule, "material");
+assert.equal(material.conflict, true);
+
+const datedGift = resolveStripeGift({
+  contributionCents: 7500,
+  givenOn: "2026-10-22",
+  reference: "cs_live_2ZGX",
+  lookup: "ok",
+  session: {
+    mode: "payment",
+    payment_status: "paid",
+    currency: "usd",
+    created: oct22,
+    payment_intent: { created: oct22, latest_charge: { id: "ch_75", amount: 7560, amount_refunded: 0, currency: "usd", created: oct22, balance_transaction: { id: "txn_75", fee: 60, net: 7500, status: "available", currency: "usd", created: november } } },
+  },
+  invoice: { id: "in_other", status: "paid", paidAt: november, amount_paid: 7560 },
+});
+assert.equal(datedGift.dateConflict, false);
+assert.equal(datedGift.dateRule, "same_day");
+assert.equal(datedGift.paymentDate, "2026-10-22");
+assert.equal(datedGift.balanceDate > datedGift.paymentDate, true);
+
+const testGift = stripeSettlementDraft({
+  givingRecordId: "gift-test-25",
+  givenOn: "2026-08-21",
+  fund: "offering",
+  reference: "cs_test_25offering",
+  hasReference: true,
+  lookup: "not_found",
+  chargeObserved: false,
+  balanceTransactionId: null,
+  testReference: true,
+  facts: interpretStripeSettlement({
+    contributionCents: 2500,
+    chargeAmountCents: null,
+    amountRefundedCents: null,
+    balanceAmountCents: null,
+    balanceFeeCents: null,
+    balanceNetCents: null,
+    balanceStatus: null,
+    recordedCoveredFeeCents: null,
+  }),
+});
+assert.equal(testGift.line.bucket, "test");
+assert.equal(testGift.line.classification, "test");
+assert.equal(testGift.line.willStore, false);
+
+const excess = stripeSettlementDraft({
+  givingRecordId: "gift-excess",
+  givenOn: "2026-12-02",
+  fund: "offering",
+  reference: "cs_live_excess",
+  hasReference: true,
+  lookup: "ok",
+  chargeObserved: true,
+  balanceTransactionId: "txn_excess",
+  facts: interpretStripeSettlement({
+    contributionCents: 10000,
+    chargeAmountCents: 10100,
+    amountRefundedCents: 0,
+    balanceAmountCents: 10100,
+    balanceFeeCents: 50,
+    balanceNetCents: 10050,
+    balanceStatus: "available",
+    recordedCoveredFeeCents: 100,
+  }),
+});
+const feeSummary = summarizePreview([excess.line, testGift.line]);
+assert.equal(feeSummary.processorFees.cents, 50);
+assert.equal(feeSummary.donorFeeApplied.cents, 50);
+assert.equal(feeSummary.churchAbsorbedFees.cents, 0);
+assert.equal(feeSummary.excessDonorFeeCoverage.cents, 50);
+assert.equal(feeSummary.donorFeeApplied.cents + feeSummary.churchAbsorbedFees.cents, feeSummary.processorFees.cents);
+assert.equal(feeSummary.bridge.contributionCents, 10000);
+assert.equal(feeSummary.bridge.additionalDonorPaidCents, 100);
+assert.equal(feeSummary.bridge.expectedNetCents, 10050);
+assert.equal(feeSummary.bridge.differenceCents, 0);
+assert.equal(feeSummary.outstandingContributionCents, 0);
+assert.equal(feeSummary.testContributionCents, 2500);
+assert.equal(excess.line.contributionCents, 10000);
+
+const accepted = stripeSettlementDraft({
+  givingRecordId: "gift-date",
+  givenOn: "2026-10-22",
+  fund: "offering",
+  reference: "cs_live_date",
+  hasReference: true,
+  lookup: "ok",
+  chargeObserved: true,
+  balanceTransactionId: "txn_date",
+  dateConflict: true,
+  dateException: true,
+  reasonOverride: "payment_date_differs",
+  paymentDate: "2026-11-09",
+  facts: interpretStripeSettlement({
+    contributionCents: 7500,
+    chargeAmountCents: 7560,
+    amountRefundedCents: 0,
+    balanceAmountCents: 7560,
+    balanceFeeCents: 60,
+    balanceNetCents: 7500,
+    balanceStatus: "available",
+    recordedCoveredFeeCents: 60,
+  }),
+});
+assert.equal(accepted.line.verification, "full");
+assert.equal(accepted.line.dateRule, "exception");
+assert.equal(accepted.line.reason, null);
 
 console.log("finance processor reconciliation ok");

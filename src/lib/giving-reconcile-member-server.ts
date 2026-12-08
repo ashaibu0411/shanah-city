@@ -1,6 +1,7 @@
 import type Stripe from "stripe";
 import { getUserById } from "@/lib/auth-server";
 import { prisma } from "@/lib/db";
+import { excludedTestGiftIds } from "@/lib/finance-team/processor-test-exclusion";
 import { getMemberStripeCustomerId } from "@/lib/giving-stripe-member-sync";
 import {
   getGivingRecordByStripeInvoiceId,
@@ -746,10 +747,11 @@ export async function buildMemberStripeReconciliationReport(input: {
     });
   }
 
-  const ownedDbRows = await prisma.givingRecord.findMany({
+  const excluded = await excludedTestGiftIds();
+  const ownedDbRows = (await prisma.givingRecord.findMany({
     where: { userId: member.id, source: "stripe" },
-    select: { givenOn: true },
-  });
+    select: { id: true, givenOn: true },
+  })).filter((row) => !excluded.has(row.id));
   const dbOwnedGiftCount = ownedDbRows.length;
   const dbOwnedGiftsInWindow = ownedDbRows.filter((row) =>
     inDateKeyWindow(row.givenOn, since, until),

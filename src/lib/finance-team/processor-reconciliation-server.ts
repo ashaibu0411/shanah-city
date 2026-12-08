@@ -5,9 +5,11 @@ import { actorAllows, FinanceAuthError, type FinanceActor } from "@/lib/finance-
 import { financeAccessPresentation } from "@/lib/finance-team/roles";
 import { recordPushInboxItem } from "@/lib/push-inbox-server";
 import { donorCoveredFeeCentsFromNotes, splitProcessorGift } from "@/lib/finance-team/processor-gift";
+import { excludedTestGiftIds } from "@/lib/finance-team/processor-test-exclusion";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
 import {
   ANEDOT_SETTLEMENT_NOTE,
+  TEST_EXCLUSION_PHRASE,
   anedotSettlementDraft,
   canonicalSettlement,
   publicSettlementError,
@@ -20,9 +22,10 @@ import {
   type SettlementDraft,
   type StoredSettlement,
 } from "@/lib/finance-team/processor-reconciliation";
-import { resolveStripeGift, type StripeChargeNode, type StripeInvoicePaymentNode } from "@/lib/finance-team/processor-stripe-read";
+import { assessPaymentDate, resolveStripeGift, type StripeChargeNode, type StripeInvoicePaymentNode } from "@/lib/finance-team/processor-stripe-read";
 import { interpretAnedotSettlement, interpretStripeSettlement } from "@/lib/finance-team/processor-settlement";
 import { getStripe } from "@/lib/stripe-server";
+import { createMemberReconcileEventScope, lookupStripeSuccessEventCreated } from "@/lib/giving-stripe-reconcile-event-scope";
 
 export const RECONCILIATION_BATCH = 6;
 
@@ -99,6 +102,7 @@ function asCharge(value: unknown): StripeChargeNode | string | null {
       status: typeof txn.status === "string" ? txn.status : undefined,
       currency: typeof txn.currency === "string" ? txn.currency : undefined,
       payout: typeof txn.payout === "string" ? txn.payout : null,
+      created: typeof txn.created === "number" ? txn.created : undefined,
     } : typeof record.balance_transaction === "string" ? record.balance_transaction : null,
   };
 }
@@ -191,8 +195,9 @@ type LoadedStripe = {
     payment_status?: string | null;
     status?: string | null;
     currency?: string | null;
+    created?: number | null;
     invoiceId?: string | null;
-    payment_intent?: { latest_charge?: StripeChargeNode | string | null } | string | null;
+    payment_intent?: { id?: string | null; created?: number | null; latest_charge?: StripeChargeNode | string | null } | string | null;
   } | null;
   invoice: {
     id?: string;
@@ -238,8 +243,9 @@ async function loadStripe(record: { stripeSessionId: string | null; stripeInvoic
           payment_status: session.payment_status,
           status: session.status,
           currency: session.currency,
+          created: session.created,
           invoiceId,
-          payment_intent: intent ? { latest_charge: asCharge(intent.latest_charge) } : typeof session.payment_intent === "string" ? session.payment_intent : null,
+          payment_intent: intent ? { id: typeof intent.id === "string" ? intent.id : null, created: typeof intent.created === "number" ? intent.created : null, latest_charge: asCharge(intent.latest_charge) } : typeof session.payment_intent === "string" ? session.payment_intent : null,
         },
         invoice: invoice ? plainInvoice(invoice) : null,
         payoutId: null,
@@ -371,7 +377,12 @@ async function collectDrafts(offset = 0, limit = Number.MAX_SAFE_INTEGER): Promi
   }
   const payouts = new Map<string, Awaited<ReturnType<typeof payoutFor>>>();
   for (const payoutId of payoutIds) payouts.set(payoutId, await payoutFor(payoutId));
-  const drafts = slice.map((record) => {
+  const dateExceptions = new Set((await prisma.financeAuditEvent.findMany({
+    where: { action: "processor_payment_date_exception" },
+    select: { entityId: true },
+  })).map((row) => row.entityId));
+  const testExclusions = await excludedTestGiftIds();
+  const drafts = await Promise.all(slice.map(async (record) => {
     if (record.source === "anedot") {
       const ledger = ledgerByGift.get(record.id);
       const split = splitProcessorGift({
@@ -439,6 +450,40 @@ async function collectDrafts(offset = 0, limit = Number.MAX_SAFE_INTEGER): Promi
       balanceStatus: resolved.balanceStatus,
       recordedCoveredFeeCents: recorded,
     });
+    let dateConflict = resolved.dateConflict;
+    let dateRule = resolved.dateRule;
+    let paymentDate = resolved.paymentDate;
+    let checkoutDate = resolved.checkoutDate;
+    let reasonOverride = resolved.reasonOverride;
+    if (dateConflict && resolved.chargeId && !dateExceptions.has(record.id)) {
+      try {
+        const intent = read.session?.payment_intent;
+        const intentId = intent && typeof intent === "object" ? intent.id ?? null : typeof intent === "string" ? intent : null;
+        const confirmation = await lookupStripeSuccessEventCreated(getStripe(), {
+          chargeId: resolved.chargeId,
+          paymentIntentId: intentId ?? undefined,
+          sessionId: record.stripeSessionId ?? undefined,
+          chargeCreatedAtUnix: resolved.chargeCreatedUnix,
+        }, createMemberReconcileEventScope());
+        if (confirmation.outcome === "found") {
+          const again = assessPaymentDate(record.givenOn, {
+            sessionCreated: read.session?.created ?? null,
+            intentCreated: intent && typeof intent === "object" ? intent.created ?? null : null,
+            chargeCreated: resolved.chargeCreatedUnix,
+            confirmationCreated: confirmation.match.paidAtUnix,
+          });
+          if (!again.conflict) {
+            dateConflict = false;
+            dateRule = again.rule;
+            paymentDate = again.paymentDate;
+            checkoutDate = again.checkoutDate;
+            if (reasonOverride === "payment_date_differs") reasonOverride = null;
+          }
+        }
+      } catch (error) {
+        console.error("[finance-team] payment confirmation date unavailable", referenceTail(record.stripeSessionId || record.stripeInvoiceId || ""), stripeErrorCode(error));
+      }
+    }
     return stripeSettlementDraft({
       givingRecordId: record.id,
       givenOn: record.givenOn,
@@ -451,15 +496,21 @@ async function collectDrafts(offset = 0, limit = Number.MAX_SAFE_INTEGER): Promi
       donorName: record.donorName,
       objectKind: resolved.objectKind,
       paymentStatus: resolved.paymentStatus,
-      reasonOverride: resolved.reasonOverride,
+      reasonOverride,
       testReference: resolved.testReference,
-      dateConflict: resolved.dateConflict,
+      dateConflict,
+      dateException: dateExceptions.has(record.id),
+      excludedFromReports: testExclusions.has(record.id),
+      paymentDate,
+      checkoutDate,
+      balanceDate: resolved.balanceDate,
+      dateRule,
       disputeOpen: resolved.disputeOpen,
       payoutDetail: resolved.payoutDetail,
       payoutId: resolved.payoutId,
       facts,
     });
-  });
+  }));
   return { drafts, total: records.length };
 }
 
@@ -699,4 +750,61 @@ async function storeOne(actor: FinanceActor, write: StoredSettlement & { action:
       },
     },
   });
+}
+
+async function notifyPastor(actor: FinanceActor, title: string, body: string, url: string, key: string) {
+  if (actor.isSeniorPastor) return;
+  const pastor = await prisma.pastoralRoleSlot.findUnique({ where: { role: "senior_pastor" }, select: { userId: true } });
+  if (pastor?.userId) await recordPushInboxItem(pastor.userId, { title, body, url }, key);
+}
+
+export async function acceptPaymentDateException(actor: FinanceActor, givingRecordId: string, reason: string) {
+  assertReconcile(actor, "reconcile_approve");
+  const text = reason.trim();
+  if (text.length < 12) throw new ProcessorSettlementError("A reason is required before this date difference can be accepted.");
+  const gift = await prisma.givingRecord.findUnique({ where: { id: givingRecordId }, select: { id: true, givenOn: true, source: true } });
+  if (!gift || gift.source !== "stripe") throw new ProcessorSettlementError("That gift is not a Stripe contribution.");
+  const id = recordId("faudit");
+  await prisma.financeAuditEvent.create({
+    data: {
+      id,
+      actorId: actor.user.id,
+      actorName: actor.user.name,
+      action: "processor_payment_date_exception",
+      entityType: "giving_record",
+      entityId: gift.id,
+      summary: text,
+      after: { givenOn: gift.givenOn, reason: text, approverName: actor.user.name, userId: actor.user.id, contributionDateUnchanged: true },
+    },
+  });
+  await notifyPastor(actor, "Payment date exception recorded", `${actor.user.name} accepted a processor date difference. The contribution date was not changed.`, `/finance/reconciliation`, `finance-date-exception:${id}`);
+  return { ok: true as const };
+}
+
+export async function excludeTestProcessorGift(actor: FinanceActor, givingRecordId: string, approval: string) {
+  assertReconcile(actor, "reconcile_approve");
+  if (approval.trim() !== TEST_EXCLUSION_PHRASE) throw new ProcessorSettlementError("Review the impact, then type the exclusion phrase.");
+  const gift = await prisma.givingRecord.findUnique({
+    where: { id: givingRecordId },
+    select: { id: true, stripeSessionId: true, stripeInvoiceId: true, amountCents: true, amount: true, givenOn: true, fund: true },
+  });
+  const reference = gift?.stripeSessionId || gift?.stripeInvoiceId || "";
+  const test = reference.startsWith("cs_test_") || reference.startsWith("in_test_") || reference.startsWith("pi_test_");
+  if (!gift || !test) throw new ProcessorSettlementError("Only a confirmed Stripe test payment can be excluded from live reports.");
+  const amountCents = gift.amountCents ?? Math.round(gift.amount * 100);
+  const id = recordId("faudit");
+  await prisma.financeAuditEvent.create({
+    data: {
+      id,
+      actorId: actor.user.id,
+      actorName: actor.user.name,
+      action: "exclude_test_processor_gift",
+      entityType: "giving_record",
+      entityId: gift.id,
+      summary: "Excluded a confirmed Stripe test payment from live income, reports, statements, and covenant totals. The original record remains.",
+      after: { givenOn: gift.givenOn, fund: gift.fund, amountCents, approverName: actor.user.name, userId: actor.user.id, recordDeleted: false },
+    },
+  });
+  await notifyPastor(actor, "Test transaction excluded from reports", `${actor.user.name} excluded a confirmed Stripe test payment from live reports. The original record remains.`, `/finance/reconciliation`, `finance-test-exclusion:${id}`);
+  return { ok: true as const, excludedContributionCents: amountCents };
 }

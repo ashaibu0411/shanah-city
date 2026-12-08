@@ -510,6 +510,29 @@ html.dark .fin-sticky { background: #f4f6fb; color: #12182c; }
 .fin-row > span:nth-child(2) { min-width: 0; flex: 1; }
 .fin-row p { overflow-wrap: anywhere; }
 
+.fin-balance {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+  margin: 0 0 12px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #1a2240;
+  color: #f7f4ee;
+}
+.fin-balance strong {
+  display: block;
+  margin-top: 2px;
+  color: #e7c98a;
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+}
+.fin-balance span { display: block; color: rgba(247, 244, 238, 0.72); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
+.fin-summary-grid { display: grid; gap: 12px; margin-bottom: 12px; }
+.fin-bridge { display: grid; gap: 6px; }
+.fin-bridge p { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+.fin-bridge strong { font-variant-numeric: tabular-nums; }
+
 .fin-scores {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -691,6 +714,8 @@ html.dark .fin-progress { background: #2a3148; }
   .fin-report-layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 24px; align-items: start; }
   .fin-report-layout > .fin-hero { margin: 16px 0 0 16px; border-radius: 16px; }
   .fin-scores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .fin-balance { grid-template-columns: 1.3fr repeat(5, minmax(0, 1fr)); }
+  .fin-summary-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.95fr); align-items: start; }
 }
 
 .fin-pdf-links { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }

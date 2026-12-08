@@ -14,6 +14,7 @@ import {
   type AckPreference,
 } from "@/lib/finance-team/acknowledgments";
 import { planCorrection } from "@/lib/finance-team/corrections";
+import { excludedTestGiftIds } from "@/lib/finance-team/processor-test-exclusion";
 import {
   classifySubmission,
   initialEntryStatus,
@@ -572,9 +573,10 @@ async function giftsForReport(): Promise<ReportGift[]> {
 }
 
 async function processorEntries(start: string, end: string): Promise<ProcessorEntry[]> {
-  const records = await prisma.givingRecord.findMany({
+  const excluded = await excludedTestGiftIds();
+  const records = (await prisma.givingRecord.findMany({
     where: { givenOn: { gte: start, lte: end }, source: { in: ["stripe", "anedot"] } },
-  });
+  })).filter((record) => !excluded.has(record.id));
   const linked = new Set(
     (await prisma.financeContributionAllocation.findMany({ where: { givingRecordId: { not: null } }, select: { givingRecordId: true } }))
       .map((row) => row.givingRecordId),
@@ -808,8 +810,9 @@ async function financeTransactions(): Promise<FinanceActivityTransaction[]> {
     prisma.givingRecord.findMany(),
     prisma.financeContributionAllocation.findMany({ where: { givingRecordId: { not: null } }, select: { givingRecordId: true } }),
   ]);
+  const excluded = await excludedTestGiftIds();
   const linked = new Set(links.map((row) => row.givingRecordId).filter((value): value is string => Boolean(value)));
-  const processors = records.filter((record) => !linked.has(record.id));
+  const processors = records.filter((record) => !linked.has(record.id) && !excluded.has(record.id));
   const donationIds = processors.map((record) => record.anedotDonationId).filter((value): value is string => Boolean(value));
   const [ledgers, events, reversals, settlementRows] = await Promise.all([
     prisma.givingAnedotDonationLedger.findMany({ where: { givingRecordId: { in: processors.map((record) => record.id) } } }),
@@ -1255,13 +1258,14 @@ async function loadStatementDraft(actor: FinanceActor, input: { donorName: strin
     include: { allocations: true, adjustments: true },
   });
   const linked = new Set(rows.flatMap((row) => row.allocations.map((allocation) => allocation.givingRecordId).filter((value): value is string => Boolean(value))));
-  const history = await prisma.givingRecord.findMany({
+  const excluded = await excludedTestGiftIds();
+  const history = (await prisma.givingRecord.findMany({
     where: {
       givenOn: { gte: input.start, lte: input.end },
       ...(input.userId ? { userId: input.userId } : { donorEmail: input.email!.trim().toLowerCase() }),
       ...(linked.size ? { id: { notIn: [...linked] } } : {}),
     },
-  });
+  })).filter((record) => !excluded.has(record.id));
   const lines = rows.flatMap((row) => {
     const effective = effectiveCents(row.amountCents, row.adjustments.map((item) => item.deltaCents));
     return row.allocations.map((allocation) => ({
