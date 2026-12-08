@@ -30,6 +30,7 @@ import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, le
 import { presentMember, rankMemberMatches } from "@/lib/finance-team/member-search";
 import { denverIsoDate, denverWeek, formatWeekLabel } from "@/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
+import { processorReconciliationStatus } from "@/lib/finance-team/processor-reconciliation-server";
 import { buildContributionReport, type ProcessorEntry, type ReportBatch, type ReportGift } from "@/lib/finance-team/reports";
 import { cashDenominationCheck, reconcileBatch, validateCountLines } from "@/lib/finance-team/reconciliation";
 import {
@@ -932,6 +933,7 @@ export async function financeDashboard(actor: FinanceActor) {
     weekEnd: week.endSunday,
     weekLabel: formatWeekLabel(week.startMonday, week.endSunday),
     ...actorCapabilities(actor),
+    ...(actor.isSeniorPastor ? { processorStatus: await processorReconciliationStatus(actor) } : {}),
   };
 }
 
