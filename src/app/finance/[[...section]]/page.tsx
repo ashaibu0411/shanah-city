@@ -18,15 +18,18 @@ export default async function FinanceTeamPage({
   const { section } = await params;
   const query = await searchParams;
   const sample = process.env.VERCEL_ENV !== "production" && query.sample === "1";
+  const current = (section ?? []).join("/");
+  if (current === "reconcile") redirect(financeHref("reconciliation", sample));
+  let seniorPastor = sample;
   if (!sample) {
     const token = (await cookies()).get(SESSION_COOKIE)?.value;
     const user = await getUserFromSession(token);
-    const current = section?.[0] ?? "";
     if (!user) redirect(`/sign-in?next=${encodeURIComponent(current ? `/finance/${current}` : "/finance")}`);
     const actor = await getFinanceActor(user);
     if (!actor || !canOpenFinanceWorkspace(actor)) redirect("/");
     if (!financeSectionAllowed(actor, current)) redirect(financeHref(defaultFinanceSection(actor)));
+    seniorPastor = actor.isSeniorPastor;
   }
   const step = Number(query.step ?? 0);
-  return <FinanceWorkspace section={section?.[0] ?? ""} sample={sample} initialStep={Number.isFinite(step) ? step : 0} initialIntent={query.intent ?? ""} initialTab={query.tab || "overview"} initialMemberId={query.member ?? ""} initialFrom={query.from ?? ""} initialMore={query.more === "1"} initialDate={query.date ?? ""} />;
+  return <FinanceWorkspace section={current} sample={sample} isSeniorPastor={seniorPastor} initialStep={Number.isFinite(step) ? step : 0} initialIntent={query.intent ?? ""} initialTab={query.tab || "overview"} initialMemberId={query.member ?? ""} initialFrom={query.from ?? ""} initialMore={query.more === "1"} initialDate={query.date ?? ""} />;
 }

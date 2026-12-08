@@ -70,6 +70,8 @@ const CONFIDENTIAL_SECTIONS = new Set([
   "activity",
   "reports",
   "reconcile",
+  "reconciliation",
+  "service-counts/reconciliation",
   "donors",
   "thanks",
   "statements",
