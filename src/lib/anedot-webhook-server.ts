@@ -214,6 +214,15 @@ export async function processAnedotWebhook(input: {
       const intentRow =
         bindNew && intentRef ? await txFindIntentByReference(tx, intentRef) : null;
 
+      let allowExpiredIntent = false;
+      if (intentRow && intentRow.expiresAt.getTime() < Date.now()) {
+        const priorRejection = await tx.givingAnedotWebhookEvent.findFirst({
+          where: { anedotDonationId: donationId, outcome: "rejected_amount_mismatch" },
+          select: { id: true },
+        });
+        allowExpiredIntent = Boolean(priorRejection);
+      }
+
       const reconciled = reconcileAnedotIntent({
         intent: intentRow
           ? {
@@ -234,9 +243,13 @@ export async function processAnedotWebhook(input: {
             }
           : null,
         webhookAmount: gross,
+        webhookNet: netAmount,
+        webhookFee: feeAmount,
+        coverFees: intentRow?.coverFees === true,
         webhookFund: fundSlug,
         bindNewDonation: bindNew,
         requireVerifiedAmount: verifyAmount,
+        allowExpiredIntent,
       });
 
       if (!reconciled.ok) {
@@ -277,6 +290,7 @@ export async function processAnedotWebhook(input: {
         grossAmount: gross,
         netAmount,
         eventAmount: anedotEventAmountDollars(envelope),
+        contributionAmount: reconciled.amount,
         existingGivingRecordId: existingRecordId,
         existingEffectiveAmount: existingEffective,
       });
@@ -289,8 +303,18 @@ export async function processAnedotWebhook(input: {
       const frequency = anedotFrequency(envelope) ?? storedSchedule.frequency;
       const reversalNote = (detail: string) =>
         `${existingRecord?.notes ?? "Anedot hosted checkout."} ${detail}`.trim();
+      const donorCoveredFee =
+        feeAmount != null &&
+        feeAmount > 0 &&
+        gross != null &&
+        reconciled.amount + 0.02 < gross &&
+        Math.abs(gross - (reconciled.amount + feeAmount)) <= 0.02;
       const giftNote = [
-        feeAmount ? `Processing fees withheld: $${feeAmount.toFixed(2)}.` : "",
+        donorCoveredFee
+          ? `Donor covered processing fees: $${feeAmount!.toFixed(2)}.`
+          : feeAmount
+            ? `Processing fees withheld: $${feeAmount.toFixed(2)}.`
+            : "",
         anedotIsRecurring(envelope) || (frequency && frequency !== "once") ? recurringGiftNote(frequency) : "",
       ].filter(Boolean).join(" ");
 

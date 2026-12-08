@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { buildAnedotHostedCheckoutUrl } from "../src/lib/anedot-checkout-url";
-import { reconcileAnedotIntent } from "../src/lib/anedot-intent-reconcile";
+import { anedotIntentContribution, reconcileAnedotIntent } from "../src/lib/anedot-intent-reconcile";
+import { anedotDonorCanSeeReturn } from "../src/lib/anedot-return";
 import {
   anedotConfirmPolicyForEvent,
   anedotGrossAmountDollars,
@@ -117,6 +118,111 @@ const intentOk = reconcileAnedotIntent({
   requireVerifiedAmount: true,
 });
 assert.equal(intentOk.ok, true);
+if (intentOk.ok) assert.equal(intentOk.amount, 50);
+
+const covered = anedotIntentContribution({
+  intentAmount: 1,
+  coverFees: true,
+  gross: 1.34,
+  net: 1,
+  fee: 0.34,
+});
+assert.deepEqual(covered, { ok: true, contribution: 1 });
+
+const coveredReconciled = reconcileAnedotIntent({
+  intent: {
+    id: "intent-fee",
+    userId: "user-1",
+    amount: 1,
+    fund: "tithe",
+    expiresAt: new Date(Date.now() + 60_000),
+    consumedAt: null,
+  },
+  existingLedger: null,
+  webhookAmount: 1.34,
+  webhookNet: 1,
+  webhookFee: 0.34,
+  coverFees: true,
+  webhookFund: "tithe",
+  bindNewDonation: true,
+  requireVerifiedAmount: true,
+});
+assert.equal(coveredReconciled.ok, true);
+if (coveredReconciled.ok) assert.equal(coveredReconciled.amount, 1);
+
+const unexplainedFee = anedotIntentContribution({
+  intentAmount: 1,
+  coverFees: true,
+  gross: 1.34,
+  net: 1,
+  fee: 0.1,
+});
+assert.deepEqual(unexplainedFee, { ok: false, reason: "amount_mismatch" });
+
+const coverNotChosen = anedotIntentContribution({
+  intentAmount: 1,
+  coverFees: false,
+  gross: 1.34,
+  net: 1,
+  fee: 0.34,
+});
+assert.deepEqual(coverNotChosen, { ok: false, reason: "amount_mismatch" });
+
+const withheld = anedotIntentContribution({
+  intentAmount: 50,
+  coverFees: false,
+  gross: 50,
+  net: 46.7,
+  fee: 3.3,
+});
+assert.deepEqual(withheld, { ok: true, contribution: 50 });
+
+const expired = reconcileAnedotIntent({
+  intent: {
+    id: "intent-old",
+    userId: "user-1",
+    amount: 1,
+    fund: "tithe",
+    expiresAt: new Date(Date.now() - 60_000),
+    consumedAt: null,
+  },
+  existingLedger: null,
+  webhookAmount: 1.34,
+  webhookNet: 1,
+  webhookFee: 0.34,
+  coverFees: true,
+  webhookFund: "tithe",
+  bindNewDonation: true,
+  requireVerifiedAmount: true,
+});
+assert.equal(expired.ok, false);
+
+const expiredRetry = reconcileAnedotIntent({
+  intent: {
+    id: "intent-old",
+    userId: "user-1",
+    amount: 1,
+    fund: "tithe",
+    expiresAt: new Date(Date.now() - 60_000),
+    consumedAt: null,
+  },
+  existingLedger: null,
+  webhookAmount: 1.34,
+  webhookNet: 1,
+  webhookFee: 0.34,
+  coverFees: true,
+  webhookFund: "tithe",
+  bindNewDonation: true,
+  requireVerifiedAmount: true,
+  allowExpiredIntent: true,
+});
+assert.equal(expiredRetry.ok, true);
+if (expiredRetry.ok) assert.equal(expiredRetry.amount, 1);
+
+assert.equal(anedotDonorCanSeeReturn({ ledgerUserId: "member-a", viewerUserId: "member-a" }), true);
+assert.equal(anedotDonorCanSeeReturn({ ledgerUserId: "member-a", viewerUserId: "member-b" }), false);
+assert.equal(anedotDonorCanSeeReturn({ ledgerUserId: "member-a", viewerUserId: null }), false);
+assert.equal(anedotDonorCanSeeReturn({ ledgerUserId: null, viewerUserId: null }), true);
 
 const conflict = reconcileAnedotIntent({
   intent: {

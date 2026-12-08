@@ -45,6 +45,17 @@ const cardCreate = anedotGiftMutationForEvent({
 });
 assert.deepEqual(cardCreate, { kind: "create", grossAmount: 75, effectiveAmount: 75 });
 
+const coveredFeeCreate = anedotGiftMutationForEvent({
+  eventType: "donation_completed",
+  paymentSource: "credit_card",
+  grossAmount: 1.34,
+  netAmount: 1,
+  contributionAmount: 1,
+  existingGivingRecordId: null,
+  existingEffectiveAmount: null,
+});
+assert.deepEqual(coveredFeeCreate, { kind: "create", grossAmount: 1, effectiveAmount: 1 });
+
 const achPending = anedotGiftMutationForEvent({
   eventType: "donation_completed",
   paymentSource: "bank_account",
