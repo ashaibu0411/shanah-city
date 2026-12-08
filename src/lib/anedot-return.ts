@@ -1,28 +1,10 @@
 import { findAnedotIntentByReference } from "@/lib/anedot-intent-server";
 import { prisma } from "@/lib/db";
 import { useDatabase } from "@/lib/use-database";
+import type { AnedotReturnView } from "@/lib/anedot-return-shared";
 
-export type AnedotReturnStatus =
-  | { status: "pending" }
-  | {
-      status: "confirmed";
-      amountCents: number;
-      fund: string;
-      givenOn: string;
-      referenceTail: string;
-      categoryLabel: string | null;
-      feeCents: number | null;
-      chargedCents: number | null;
-      feeCovered: boolean;
-    };
-
-export type AnedotReturnView = AnedotReturnStatus & { watch: boolean };
-
-const CHECKOUT_KEY = "shanah-anedot-checkout";
-
-export function anedotCheckoutStorageKey() {
-  return CHECKOUT_KEY;
-}
+export type { AnedotReturnStatus, AnedotReturnView } from "@/lib/anedot-return-shared";
+export { anedotCheckoutStorageKey } from "@/lib/anedot-return-shared";
 
 function firstDonationId(donationParam: string | null | undefined) {
   const raw = donationParam?.split(",")[0]?.trim() ?? "";

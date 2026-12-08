@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BrandLogo } from "@/components/app/BrandLogo";
 import { editorialPremium } from "@/components/app/editorial-premium";
-import { anedotCheckoutStorageKey, type AnedotReturnView } from "@/lib/anedot-return";
+import { anedotCheckoutStorageKey, type AnedotReturnView } from "@/lib/anedot-return-shared";
 import { fundLabel } from "@/lib/giving-types";
 
 function money(cents: number) {

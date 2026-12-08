@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { editorialPremium } from "@/components/app/editorial-premium";
+import { anedotCheckoutStorageKey } from "@/lib/anedot-return-shared";
 import { premiumTabPill } from "@/components/app/mobile-premium";
 import { Button } from "@/components/ui";
 import {
@@ -156,7 +157,7 @@ export function GiveOnlineSection({
     setSubmitting(false);
     if (response.ok && data.redirectUrl) {
       if (typeof data.checkoutReference === "string" && data.checkoutReference) {
-        window.sessionStorage.setItem("shanah-anedot-checkout", JSON.stringify({
+        window.sessionStorage.setItem(anedotCheckoutStorageKey(), JSON.stringify({
           reference: data.checkoutReference,
           category: categoryLabel,
         }));
