@@ -7,13 +7,7 @@ export function DonorRecurringGivingGuide() {
         Manage recurring giving
       </h2>
       <p className="mt-2 text-sm leading-relaxed text-night-700 dark:text-sand-200">
-        Update your gift amount, card or bank payment method, or cancel a recurring gift in Stripe&apos;s
-        secure billing portal. Sign in, then open your profile giving section or use the button below
-        after you start a recurring gift online.
-      </p>
-      <p className="mt-2 text-sm text-night-600 dark:text-sand-300">
-        <strong>Bank debit (ACH) recurring</strong> through standalone church debits is planned as a
-        separate phase. Today, recurring gifts use Stripe Checkout (card or ACH where enabled).
+        Already giving on a schedule? Sign in and open your giving history to update the amount, payment method, or cancellation. Existing scheduled gifts stay where they were started.
       </p>
       <p className="mt-3">
         <Link

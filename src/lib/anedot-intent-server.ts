@@ -3,7 +3,7 @@ import { useDatabase } from "@/lib/use-database";
 import {
   buildAnedotHostedCheckoutUrl,
 } from "@/lib/anedot-checkout-url";
-import { anedotActionPageUrl, anedotIntentSigningSecret } from "@/lib/anedot-env";
+import { anedotIntentSigningSecret } from "@/lib/anedot-env";
 import { resolveIntentFundOrNull } from "@/lib/anedot-fund-map";
 import {
   mintAnedotIntentToken,
@@ -20,6 +20,7 @@ export async function createAnedotGivingIntent(input: {
   frequency: GivingCheckoutFrequency;
   coverFees: boolean;
   fundAnedotIdentifier?: string;
+  actionPageUrl: string;
 }): Promise<
   | { ok: true; redirectUrl: string; intentId: string; expiresAt: string }
   | { ok: false; error: string; status: number }
@@ -27,7 +28,7 @@ export async function createAnedotGivingIntent(input: {
   if (!useDatabase()) {
     return { ok: false, error: "Online giving database is not available.", status: 503 };
   }
-  const pageUrl = anedotActionPageUrl();
+  const pageUrl = input.actionPageUrl;
   const signingSecret = anedotIntentSigningSecret();
   if (!pageUrl || !signingSecret) {
     return { ok: false, error: "Anedot giving is not configured.", status: 503 };

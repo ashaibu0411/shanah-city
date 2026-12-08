@@ -27,7 +27,7 @@ export function buildAnedotHostedCheckoutUrl(input: BuildAnedotCheckoutUrlInput)
     base.searchParams.set("frequency", freq);
   }
   if (input.fundAnedotIdentifier?.trim()) {
-    base.searchParams.set("fund_id", input.fundAnedotIdentifier.trim());
+    base.searchParams.set("fund_ids", input.fundAnedotIdentifier.trim());
   }
   base.searchParams.set("utm_content", input.intentReference);
   base.searchParams.set("utm_source", "shanah_city_giving_hub");

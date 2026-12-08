@@ -8,6 +8,7 @@ import {
   parseAnedotWebhookJson,
 } from "../src/lib/anedot-payload";
 import { anedotFundForPageName, resolveAnedotFundToGivingFund } from "../src/lib/anedot-fund-map";
+import { resolveAnedotCheckoutTarget } from "../src/lib/anedot-pages";
 import { anedotPageAllowed } from "../src/lib/anedot-env";
 import {
   anedotAccountAccepted,
@@ -152,7 +153,22 @@ const url = buildAnedotHostedCheckoutUrl({
 });
 assert.match(url, /amount=50/);
 assert.match(url, /frequency=monthly/);
+assert.match(url, /fund_ids=1001/);
 assert.match(url, /utm_content=intent-1/);
+assert.equal(resolveAnedotFundToGivingFund({ name: "Covenant Partners" }, {}), "tithe");
+assert.equal(anedotFundForPageName("Covenant Seed"), null);
+process.env.ANEDOT_ACTION_PAGE_URL = "https://secure.anedot.com/example-church/give";
+process.env.ANEDOT_BUILDING_PAGE_URL = "https://secure.anedot.com/example-church/building-fund";
+process.env.ANEDOT_COVENANT_PAGE_URL = "https://secure.anedot.com/example-church/covenant-partners";
+const buildingTarget = resolveAnedotCheckoutTarget({ fund: "building", destination: "building" });
+const misrouted = resolveAnedotCheckoutTarget({ fund: "offering", destination: "building" });
+const covenantTarget = resolveAnedotCheckoutTarget({ fund: "tithe", destination: "covenant" });
+assert.equal(buildingTarget.ok, true);
+assert.equal(buildingTarget.ok && buildingTarget.pageUrl.endsWith("/building-fund"), true);
+assert.equal(misrouted.ok, false);
+assert.equal(covenantTarget.ok && covenantTarget.fund, "tithe");
+delete process.env.ANEDOT_BUILDING_PAGE_URL;
+assert.equal(resolveAnedotCheckoutTarget({ fund: "building", destination: "building" }).ok, false);
 
 const achSettled = JSON.stringify({
   event: "donation_settled",

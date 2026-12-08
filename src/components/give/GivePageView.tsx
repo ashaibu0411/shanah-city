@@ -1,7 +1,6 @@
 "use client";
 
-import { GiveAnedotPanel } from "@/components/give/GiveAnedotPanel";
-import { GiveCheckoutPanel } from "@/components/give/GiveCheckoutPanel";
+import { GiveOnlineSection } from "@/components/give/GiveOnlineSection";
 import { DonorRecurringGivingGuide } from "@/components/give/DonorRecurringGivingGuide";
 import { GivingHubOffPlatformPanel } from "@/components/give/GivingHubOffPlatformPanel";
 import { GivePlatformGrid } from "@/components/give/GivePlatformGrid";
@@ -16,6 +15,8 @@ type GivePageViewProps = {
   hubMethods: PublicGivingHubMethod[];
   stripeCheckoutAvailable: boolean;
   anedotCheckoutAvailable?: boolean;
+  initialCategory?: string;
+  initialAmount?: string;
 };
 
 export function GivePageView({
@@ -23,6 +24,8 @@ export function GivePageView({
   hubMethods,
   stripeCheckoutAvailable,
   anedotCheckoutAvailable = false,
+  initialCategory,
+  initialAmount,
 }: GivePageViewProps) {
   return (
     <div className="give-page-premium pb-4">
@@ -45,9 +48,12 @@ export function GivePageView({
         <a className="font-semibold text-night-800 underline dark:text-sand-100" href="/covenant">My Covenant Partnership</a>
       </p>
 
-      {anedotCheckoutAvailable ? <GiveAnedotPanel /> : null}
-
-      {stripeCheckoutAvailable ? <GiveCheckoutPanel /> : null}
+      <GiveOnlineSection
+        stripeInitially={stripeCheckoutAvailable}
+        anedotInitially={anedotCheckoutAvailable}
+        initialCategory={initialCategory}
+        initialAmount={initialAmount}
+      />
 
       {textToGive ? (
         <div className="mb-10">
