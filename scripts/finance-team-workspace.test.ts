@@ -9,7 +9,7 @@ import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, le
 import { buildReportPdf, buildReportSpreadsheet } from "../src/lib/finance-team/exports";
 import { canonicalFundKey, countableFunds, findCatalogFund, fundKeyFromLabel, fundLabel, reorderCustomKeys, validateCustomFund } from "../src/lib/finance-team/funds";
 import { centsFromInput, centsFromLegacyFloat, formatCents, sumCents } from "../src/lib/finance-team/money";
-import { denverWeek, formatWeekLabel, periodRange } from "../src/lib/finance-team/periods";
+import { denverWeek, formatFinanceDate, formatFinanceDay, formatFinanceTimestamp, formatWeekLabel, periodRange } from "../src/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "../src/lib/finance-team/preview";
 import { cashDenominationCheck, reconcileBatch } from "../src/lib/finance-team/reconciliation";
 import { buildContributionReport } from "../src/lib/finance-team/reports";
@@ -469,7 +469,11 @@ test("the week total uses the full report, not the eight most recent gifts", () 
   const recentEight = gifts.slice(0, 8).reduce((total, gift) => total + gift.amountCents, 0);
   assert.equal(report.grossCents, 12000);
   assert.notEqual(report.grossCents, recentEight);
-  assert.equal(formatWeekLabel("2026-11-30", "2026-12-06"), "Nov 30 – Dec 6");
+  assert.equal(formatWeekLabel("2026-11-30", "2026-12-06"), "Nov 30–Dec 6, 2026");
+  assert.equal(formatWeekLabel("2026-12-07", "2026-12-13"), "Dec 7–13, 2026");
+  assert.equal(formatFinanceDate("2026-12-07"), "12/07/2026");
+  assert.equal(formatFinanceDay("2026-12-07"), "Dec 7, 2026");
+  assert.equal(formatFinanceTimestamp("2026-12-07T23:26:13.000Z"), "Dec 7, 2026 · 4:26 PM");
   assert.notEqual(formatWeekLabel("2026-12-07", "2026-12-13"), formatWeekLabel("2026-11-30", "2026-12-06"));
 });
 

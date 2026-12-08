@@ -7,7 +7,7 @@ import { countableFunds, findCatalogFund, fundKeyFromLabel, fundLabel, reorderCu
 import { CASH_DENOMINATIONS, cashDenominationCheck, denominationTotal } from "@/lib/finance-team/reconciliation";
 import { allocationError } from "@/lib/finance-team/entry";
 import { centsFromInput, formatCents, sumCents } from "@/lib/finance-team/money";
-import { denverIsoDate } from "@/lib/finance-team/periods";
+import { denverIsoDate, formatFinanceDay, formatFinanceRange, formatFinanceTimestamp, lastMonthAnchor, lastWeekAnchor, periodRange } from "@/lib/finance-team/periods";
 import { FINANCE_THANK_YOU } from "@/lib/finance-team/acknowledgments";
 import { CovenantPartners } from "@/components/finance-team/CovenantPartners";
 import { FinanceEmailSuggest, FinanceGuestFields, FinanceMemberSearch } from "@/components/finance-team/FinanceMemberSearch";
@@ -42,7 +42,18 @@ const MORE = [
 
 const METHODS = ["cash", "cashapp", "zelle", "venmo", "check", "other"] as const;
 const COUNT_METHODS = ["cash", "cashapp", "zelle", "venmo", "check"] as const;
-const METHOD_LABELS: Record<string, string> = { cash: "Cash", cashapp: "Cash App", zelle: "Zelle", venmo: "Venmo", check: "Check", other: "Other", stripe: "Card", anedot: "Anedot" };
+const METHOD_LABELS: Record<string, string> = { cash: "Cash", cashapp: "Cash App", zelle: "Zelle", venmo: "Venmo", check: "Check", other: "Other", stripe: "Stripe · Card", anedot: "Anedot · Card" };
+const RECONCILIATION_LABELS: Record<string, string> = { approved: "Service count approved", open: "Service count still open", none: "No service count for this period" };
+
+function providerLabel(method: string, paymentSource?: string | null) {
+  if (method === "stripe") return "Stripe · Card";
+  if (method === "anedot") return paymentSource === "bank_account" ? "Anedot · Bank" : "Anedot · Card";
+  return METHOD_LABELS[method] ?? method;
+}
+
+function shortReference(value: string) {
+  return value.length <= 18 ? value : `${value.slice(0, 8)}…${value.slice(-4)}`;
+}
 const SERVICE_LABELS: Record<string, string> = { sunday_celebration: "Sunday Celebration", friday_glory: "Friday Glory Encounter", other: "Other service" };
 const COLORS = ["blue", "teal", "amber", "violet", "rose"] as const;
 
@@ -484,7 +495,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
           pending={sample ? Number(data.pending ?? 0) : ready ? Number(data.pending ?? 0) : 0}
           recent={sample ? ((data.recent as GiftRow[] | undefined) ?? []) : ready ? ((data.recent as GiftRow[] | undefined) ?? []) : []}
           grossCents={sample ? Number((data.report as ReportShape | undefined)?.grossCents ?? 0) : ready ? Number(data.weekGrossCents ?? 0) : 0}
-          weekLabel={sample ? "Nov 30 – Dec 6" : ready ? String(data.weekLabel ?? "") : "Loading this week"}
+          weekLabel={sample ? "Nov 30–Dec 6, 2026" : ready ? String(data.weekLabel ?? "") : "Loading this week"}
           ready={sample || ready}
           scope={scope}
           canManageAccess={canManageAccess}
@@ -512,7 +523,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
           <section className="fin-panel">
             <h2>Gift recorded</h2>
             <p>{savedGift.donorName} · {formatCents(savedGift.amountCents)}</p>
-            <p className="fin-meta">{METHOD_LABELS[savedGift.method] ?? savedGift.method} · {savedGift.givenOn}</p>
+            <p className="fin-meta">{providerLabel(savedGift.method)} · {formatFinanceDay(savedGift.givenOn)}</p>
             <div className="fin-alloc-list">
               {(savedGift.allocations?.length ? savedGift.allocations : [{ fundKey: savedGift.fundKey, amountCents: savedGift.amountCents }]).map((line) => (
                 <p key={`${line.fundKey}-${line.amountCents}`}>{fundLabel(line.fundKey, catalog)} <strong>{formatCents(line.amountCents)}</strong></p>
@@ -672,7 +683,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
               <label>Count this gift with
                 <select value={serviceCountId} onChange={(event) => setServiceCountId(event.target.value)}>
                   <option value="">Not part of a service count</option>
-                  {counts.map((count) => <option key={count.id} value={count.id}>{count.serviceDate} · {SERVICE_LABELS[count.serviceKey] ?? count.serviceKey} · {count.status}</option>)}
+                  {counts.map((count) => <option key={count.id} value={count.id}>{formatFinanceDay(count.serviceDate)} · {SERVICE_LABELS[count.serviceKey] ?? count.serviceKey} · {count.status}</option>)}
                 </select>
               </label>
               <label>Reported Zelle or Cash App
@@ -971,10 +982,10 @@ function GiftRows({ rows }: { rows: GiftRow[] }) {
               <p>{row.donorName}</p>
               {split ? (
                 <button type="button" className="fin-link" onClick={() => setOpenId((current) => current === row.id ? "" : row.id)} aria-expanded={openId === row.id}>
-                  {METHOD_LABELS[row.method] ?? row.method} · {openId === row.id ? "Hide funds" : `${funds.length} funds`}
+                  {providerLabel(row.method)} · {openId === row.id ? "Hide funds" : `${funds.length} funds`}
                 </button>
               ) : (
-                <p className="fin-meta">{METHOD_LABELS[row.method] ?? row.method} · {fundLabel(funds[0]?.fundKey || row.fundKey || "offering")}{row.status === "reversed" ? " · Voided" : row.status === "pending" ? " · Pending" : ""}</p>
+                <p className="fin-meta">{providerLabel(row.method)} · {fundLabel(funds[0]?.fundKey || row.fundKey || "offering")}{row.status === "reversed" ? " · Voided" : row.status === "pending" ? " · Pending" : ""}</p>
               )}
               {openId === row.id ? funds.map((line) => (
                 <p className="fin-meta" key={`${row.id}-${line.fundKey}`}>{fundLabel(line.fundKey)} · {formatCents(line.amountCents)}</p>
@@ -1009,7 +1020,7 @@ function SheetList({ sample, data, loading, error, canApprove, onRetry, onApprov
       ) : null}
       {view.counts.map((count) => (
         <article className="fin-panel" key={count.id}>
-          <h2>{count.serviceDate}</h2>
+          <h2>{formatFinanceDay(count.serviceDate)}</h2>
           <p>{SERVICE_LABELS[count.serviceKey] ?? count.serviceKey}</p>
           <p className="fin-meta">{serviceCountStatusLabel(count.status)} · {count.countedByName || "Counter"}</p>
           <Link className="fin-secondary" href={hrefFor("count", sample, { from: "sheets", date: count.serviceDate })}>Open this count</Link>
@@ -1026,7 +1037,7 @@ function SheetList({ sample, data, loading, error, canApprove, onRetry, onApprov
         <section className="fin-panel">
           <h2>Earlier weekly sheets</h2>
           {view.sheets.map((sheet) => (
-            <p key={sheet.id}>{sheet.weekEnding} · {serviceCountStatusLabel(sheet.status)}</p>
+            <p key={sheet.id}>{formatFinanceDay(sheet.weekEnding)} · {serviceCountStatusLabel(sheet.status)}</p>
           ))}
         </section>
       ) : null}
@@ -1114,6 +1125,28 @@ function ActivityList({ sample, data, loading }: { sample: boolean; data: Record
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [selectedId, setSelectedId] = useState("");
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("shanah-finance-activity") || "{}") as Record<string, string>;
+      if (saved.query) setQuery(saved.query);
+      if (saved.method) setMethod(saved.method);
+      if (saved.fund) setFund(saved.fund);
+      if (saved.status) setStatus(saved.status);
+      if (saved.start) setStart(saved.start);
+      if (saved.end) setEnd(saved.end);
+      if (saved.selectedId) setSelectedId(saved.selectedId);
+      const y = Number(saved.scroll || 0);
+      if (y) requestAnimationFrame(() => window.scrollTo(0, y));
+    } catch {
+      /* The list still works if storage is unavailable. */
+    }
+  }, []);
+  useEffect(() => {
+    const save = () => sessionStorage.setItem("shanah-finance-activity", JSON.stringify({ query, method, fund, status, start, end, selectedId, scroll: String(window.scrollY) }));
+    save();
+    window.addEventListener("scroll", save, { passive: true });
+    return () => window.removeEventListener("scroll", save);
+  }, [query, method, fund, status, start, end, selectedId]);
   const selected = rows.find((row) => row.id === selectedId) ?? null;
   const filtered = rows.filter((row) => {
     const needle = query.trim().toLowerCase();
@@ -1127,28 +1160,60 @@ function ActivityList({ sample, data, loading }: { sample: boolean; data: Record
     return true;
   });
   if (selected) {
+    const churchKnown = selected.churchFeeKnown !== false;
+    const receipt = [
+      `Shanah City contribution receipt`,
+      selected.donorName,
+      `Contribution ${formatCents(selected.amountCents)}`,
+      `Status ${ACTIVITY_STATUS[selected.status] ?? selected.status}`,
+      formatFinanceTimestamp(selected.occurredAt || `${selected.givenOn}T12:00:00Z`),
+      providerLabel(selected.method, selected.paymentSource),
+      ...selected.allocations.map((line) => `${fundLabel(line.fundKey)} ${formatCents(line.amountCents)}`),
+      `Donor-covered fees ${formatCents(selected.coveredFeeCents)}`,
+      `Church-paid processing fees ${churchKnown ? formatCents(selected.withheldFeeCents) : "Not recorded"}`,
+      `Total charged ${formatCents(selected.chargedCents)}`,
+      `Net contribution ${formatCents(selected.netCents)}`,
+      selected.reference ? `Reference ${selected.reference}` : "",
+      `Bank settlement ${churchKnown ? formatCents(selected.netCents - selected.withheldFeeCents) : "Not recorded"}`,
+    ].filter(Boolean).join("\n");
     return (
       <div className="fin-page">
         <button type="button" className="fin-secondary" onClick={() => setSelectedId("")}>All activity</button>
-        <section className="fin-panel">
+        <section className="fin-panel fin-receipt">
+          <p className="fin-receipt-provider">{providerLabel(selected.method, selected.paymentSource)}</p>
           <h2>{selected.donorName}</h2>
-          <p className="fin-amount" style={{ color: "var(--fin-ink)" }}>{formatCents(selected.netCents)}</p>
-          <p className="fin-meta">{METHOD_LABELS[selected.method] ?? selected.method} · {selected.givenOn} · {ACTIVITY_STATUS[selected.status] ?? selected.status}</p>
-          {selected.reference ? <p className="fin-meta">Reference {selected.reference}</p> : null}
+          <p className="fin-amount" style={{ color: "var(--fin-ink)" }}>{formatCents(selected.amountCents)}</p>
+          <p className="fin-meta">Contribution · {ACTIVITY_STATUS[selected.status] ?? selected.status}</p>
+          <p className="fin-meta">{formatFinanceTimestamp(selected.occurredAt || `${selected.givenOn}T12:00:00Z`)}</p>
           <div className="fin-alloc-list">
             {selected.allocations.map((line) => (
               <p key={`${selected.id}-${line.fundKey}`}>{fundLabel(line.fundKey)} <strong>{formatCents(line.amountCents)}</strong></p>
             ))}
+            <p>Donor-covered fees <strong>{formatCents(selected.coveredFeeCents)}</strong></p>
+            <p>Church-paid processing fees <strong>{churchKnown ? formatCents(selected.withheldFeeCents) : "Not recorded"}</strong></p>
+            <p>Total charged <strong>{formatCents(selected.chargedCents)}</strong></p>
+            <p>Net contribution <strong>{formatCents(selected.netCents)}</strong></p>
+            <p>Bank settlement <strong>{churchKnown ? formatCents(Math.max(0, selected.netCents - selected.withheldFeeCents)) : "Not recorded"}</strong></p>
           </div>
-          <p className="fin-meta">Total charged {formatCents(selected.chargedCents)}</p>
-          {selected.coveredFeeCents > 0 ? <p className="fin-meta">Donor-covered fee {formatCents(selected.coveredFeeCents)}</p> : null}
-          {selected.withheldFeeCents > 0 ? <p className="fin-meta">Processing fee withheld {formatCents(selected.withheldFeeCents)}</p> : null}
-          {selected.refundCents > 0 ? <p className="fin-meta">Reversed {formatCents(selected.refundCents)}</p> : null}
-          <p className="fin-meta">Net contribution {formatCents(selected.netCents)}</p>
+          {selected.reference ? (
+            <p className="fin-receipt-ref">
+              <span>Reference {shortReference(selected.reference)}</span>
+              <button type="button" className="fin-link" onClick={() => void navigator.clipboard?.writeText(selected.reference || "")}>Copy reference</button>
+            </p>
+          ) : null}
+          <button type="button" className="fin-secondary" onClick={() => {
+            const file = new Blob([receipt], { type: "text/plain" });
+            const url = URL.createObjectURL(file);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `shanah-receipt-${selected.givenOn}.txt`;
+            link.click();
+            URL.revokeObjectURL(url);
+          }}>Download receipt</button>
         </section>
         <section className="fin-panel">
           <h2>Transaction history</h2>
-          {selected.history.map((event) => <p key={`${event.at}-${event.label}`} className="fin-meta">{event.label} · {event.at.slice(0, 10)}</p>)}
+          {selected.history.map((event) => <p key={`${event.at}-${event.label}`} className="fin-meta">{event.label} · {formatFinanceTimestamp(event.at)}</p>)}
         </section>
       </div>
     );
@@ -1190,7 +1255,7 @@ function ActivityList({ sample, data, loading }: { sample: boolean; data: Record
             <span>
               <strong>{row.donorName}</strong>
               <br />
-              <span className="fin-meta">{row.givenOn} · {METHOD_LABELS[row.method] ?? row.method} · {fundLabel(row.allocations[0]?.fundKey || "offering")} · {ACTIVITY_STATUS[row.status] ?? row.status}</span>
+              <span className="fin-meta">{formatFinanceDay(row.givenOn)} · {providerLabel(row.method, row.paymentSource)} · {fundLabel(row.allocations[0]?.fundKey || "offering")} · {ACTIVITY_STATUS[row.status] ?? row.status}</span>
             </span>
             <span className="fin-amount-sm">{formatCents(row.netCents)}</span>
           </button>
@@ -1248,23 +1313,75 @@ function Thanks({ data, loading, onResend }: { data: Record<string, unknown>; lo
 }
 
 function ReportView({ data, sample, report, onOpenPdf }: { data: Record<string, unknown>; sample: boolean; report?: ReportShape; onOpenPdf: (pdf: PdfRequest) => void }) {
-  const loaded = (data.report as ReportShape | undefined) ?? report;
-  if (!sample && !loaded) return <p className="fin-page fin-meta">Loading this week's giving.</p>;
+  const [period, setPeriod] = useState("week");
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
+  const [loadedReport, setLoadedReport] = useState<ReportShape | undefined>(report);
+  useEffect(() => { setLoadedReport(report); }, [report]);
+  useEffect(() => {
+    if (sample) return;
+    const today = denverIsoDate();
+    const params = new URLSearchParams({ view: "report" });
+    if (period === "last-week") {
+      params.set("period", "week");
+      params.set("anchor", lastWeekAnchor(today));
+    } else if (period === "last-month") {
+      params.set("period", "month");
+      params.set("anchor", lastMonthAnchor(today));
+    } else if (period === "custom") {
+      if (!customStart || !customEnd) return;
+      params.set("period", "custom");
+      params.set("start", customStart);
+      params.set("end", customEnd);
+      params.set("anchor", customStart);
+    } else {
+      params.set("period", period);
+      params.set("anchor", today);
+    }
+    let cancel = false;
+    void fetch(`/api/finance/team?${params}`).then(async (response) => {
+      const body = await response.json() as { report?: ReportShape };
+      if (!cancel && response.ok && body.report) setLoadedReport(body.report);
+    }).catch(() => undefined);
+    return () => { cancel = true; };
+  }, [period, customStart, customEnd, sample]);
+  const loaded = loadedReport ?? (data.report as ReportShape | undefined) ?? report;
+  if (!sample && !loaded) return <p className="fin-page fin-meta">Loading contribution reports.</p>;
   const current = loaded ?? sampleReport();
   const labels = countableFunds((data.custom as FinanceFundDefinition[] | undefined) ?? []);
-  const funds = Object.entries(current.byFund ?? {});
+  const funds = Object.entries(current.byFund ?? {}).filter(([, value]) => value > 0);
   const max = Math.max(...funds.map(([, value]) => value), 1);
   const start = current.start || (sample ? "2026-11-30" : "");
   const end = current.end || (sample ? "2026-12-06" : "");
+  const range = start && end ? formatFinanceRange(start, end) : "";
   return (
     <div className="fin-report-layout">
       <section className="fin-hero">
         <div className="fin-hero-top">
-          <p className="fin-kicker">Giving</p>
-          <span className="fin-chip">{start.slice(5)} – {end.slice(5)}</span>
+          <p className="fin-kicker">Contribution Reports</p>
+          <span className="fin-chip">{range}</span>
         </div>
+        <div className="fin-period-row">
+          {([
+            ["week", "This week"],
+            ["last-week", "Last week"],
+            ["month", "This month"],
+            ["last-month", "Last month"],
+            ["quarter", "Quarter"],
+            ["year", "Year"],
+            ["custom", "Custom"],
+          ] as const).map(([key, label]) => (
+            <button key={key} type="button" className={period === key ? "fin-choice is-on" : "fin-choice"} onClick={() => setPeriod(key)}>{label}</button>
+          ))}
+        </div>
+        {period === "custom" ? (
+          <div className="fin-filters">
+            <label>From<input type="date" value={customStart} onChange={(event) => setCustomStart(event.target.value)} /></label>
+            <label>To<input type="date" value={customEnd} onChange={(event) => setCustomEnd(event.target.value)} /></label>
+          </div>
+        ) : null}
         <p className="fin-amount">{formatCents(current.grossCents ?? 0)}</p>
-        <p className="fin-sub">Net {formatCents(current.netCents ?? 0)} after fees and refunds</p>
+        <p className="fin-sub">Gross contributions · Net {formatCents(current.netCents ?? 0)}</p>
         <div className="fin-bars" aria-hidden="true">
           {funds.map(([key, value]) => (
             <div key={key} style={{ flex: 1 }}>
@@ -1276,28 +1393,29 @@ function ReportView({ data, sample, report, onOpenPdf }: { data: Record<string, 
       </section>
       <div>
         <div className="fin-scores">
-          <Score label="Gross" value={formatCents(current.grossCents ?? 0)} />
-          <Score label="Fees" value={formatCents(current.feeCents ?? 0)} />
-          {current.coveredFeeCents ? <Score label="Donor-covered fees" value={formatCents(current.coveredFeeCents)} /> : null}
-          <Score label="Refunds" value={formatCents(current.refundCents ?? 0)} />
-          <Score label="Status" value={current.reconciliation || "approved"} />
+          <Score label="Gross contributions" value={formatCents(current.grossCents ?? 0)} />
+          <Score label="Church-paid processing fees" value={current.churchFeesUnavailable ? "Not recorded" : formatCents(current.feeCents ?? 0)} />
+          <Score label="Donor-covered fees" value={formatCents(current.coveredFeeCents ?? 0)} />
+          <Score label="Refunds and voids" value={formatCents(current.refundCents ?? 0)} />
+          <Score label="Net contributions" value={formatCents(current.netCents ?? 0)} />
+          <Score label="Reconciliation" value={RECONCILIATION_LABELS[current.reconciliation || "none"] ?? "No service count for this period"} />
         </div>
         <section className="fin-panel">
-          <h2>By fund</h2>
+          <h2>Gross contributions by fund</h2>
           <div className="fin-progress">{funds.map(([key, value], index) => <i key={key} style={{ width: `${(value / max) * 100}%`, background: ["#2f6fed", "#1aa6a6", "#e0a23a", "#7a5af8"][index % 4] }} />)}</div>
           <div className="fin-list">
             {funds.map(([key, value], index) => (
               <div className="fin-row" key={key}>
                 <span className={`fin-icon ${COLORS[index % COLORS.length]}`}><Icon name="gift" /></span>
-                <span><p>{fundLabel(key, labels)}</p><p className="fin-meta">This week</p></span>
+                <span><p>{fundLabel(key, labels)}</p><p className="fin-meta">{range || "Selected period"}</p></span>
                 <span className="fin-amount-sm">{formatCents(value)}</span>
               </div>
             ))}
           </div>
         </section>
         <section className="fin-panel">
-          <h2>One person's gifts</h2>
-          <p className="fin-meta">The totals above stay the church-wide giving for this week.</p>
+          <h2>Individual giving history</h2>
+          <p className="fin-meta">These church-wide totals stay separate from one person's gifts.</p>
           <ReportPerson sample={sample} />
         </section>
         <div className="fin-pdf-links">
@@ -1352,7 +1470,7 @@ function StatementForm({ sample, onDraft, onNav, onOpenPdf }: { sample: boolean;
       <section className="fin-panel">
         <h2>{draft.donorName}</h2>
         <p className="fin-amount" style={{ color: "var(--fin-ink)" }}>{formatCents(draft.totalCents)}</p>
-        <p className="fin-meta">{draft.start} through {draft.end}. This draft is not emailed from this screen.</p>
+        <p className="fin-meta">{formatFinanceRange(draft.start, draft.end)}. This draft is not emailed from this screen.</p>
         {sample ? null : (
           <button type="button" className="fin-secondary" onClick={() => {
             const params = new URLSearchParams({ format: "pdf", doc: "statement", period: "custom", start, end, name: draft.donorName });
@@ -1547,11 +1665,11 @@ function initials(name: string) {
 }
 
 function titleFor(section: string) {
-  return ({ record: "Record a gift", count: "Sunday count", sheets: "Service counts", pending: "Pending review", activity: "Activity", reconcile: "Reconciliation", donors: "Donors", thanks: "Thank-you", reports: "Giving", statements: "Statements", settings: "Finance settings", categories: "Offering categories", covenant: "Covenant Partners", access: "Finance Team Access" } as Record<string, string>)[section] ?? "Finance";
+  return ({ record: "Record a gift", count: "Sunday count", sheets: "Service counts", pending: "Pending review", activity: "Activity", reconcile: "Reconciliation", donors: "Donors", thanks: "Thank-you", reports: "Contribution Reports", statements: "Statements", settings: "Finance settings", categories: "Offering categories", covenant: "Covenant Partners", access: "Finance Team Access" } as Record<string, string>)[section] ?? "Finance";
 }
 
 function subtitleFor(section: string) {
-  return ({ record: "One gift at a time", count: "Two counters, one fund at a time", activity: "Every gift, one list", reports: "Giving for the selected week", statements: "Draft until a reviewer issues it", covenant: "Monthly partners, classified as tithe", access: "Who can open the Finance Workspace" } as Record<string, string>)[section] ?? "Finance team";
+  return ({ record: "One gift at a time", count: "Two counters, one fund at a time", activity: "Every gift, one list", reports: "Church-wide contributions for the selected period", statements: "Draft until a reviewer issues it", covenant: "Monthly partners, classified as tithe", access: "Who can open the Finance Workspace" } as Record<string, string>)[section] ?? "Finance team";
 }
 
 type CountChoice = {
@@ -1586,7 +1704,7 @@ type SavedGift = {
   fundKey: string;
   allocations?: GiftAllocation[];
 };
-type ReportShape = { start?: string; end?: string; grossCents?: number; feeCents?: number; coveredFeeCents?: number; refundCents?: number; netCents?: number; namedCents?: number; anonymousCents?: number; statementNote?: string; reconciliation?: string; byFund?: Record<string, number> };
+type ReportShape = { start?: string; end?: string; grossCents?: number; feeCents?: number; coveredFeeCents?: number; churchFeesUnavailable?: boolean; refundCents?: number; netCents?: number; namedCents?: number; anonymousCents?: number; statementNote?: string; reconciliation?: string; byFund?: Record<string, number> };
 
 type ActivityRow = {
   id: string;
@@ -1599,8 +1717,11 @@ type ActivityRow = {
   withheldFeeCents: number;
   refundCents: number;
   netCents: number;
+  churchFeeKnown?: boolean;
   status: "pending" | "verified" | "reversed";
   givenOn: string;
+  occurredAt?: string;
+  paymentSource?: string | null;
   reference?: string | null;
   allocations: GiftAllocation[];
   history: { label: string; at: string }[];
@@ -1623,7 +1744,28 @@ function sampleActivity(): ActivityRow[] {
       givenOn: "2026-12-07",
       reference: "d-sample-tithe",
       allocations: [{ fundKey: "tithe", amountCents: 100 }],
+      occurredAt: "2026-12-07T23:26:14.000Z",
+      paymentSource: "credit_card",
+      churchFeeKnown: true,
       history: [{ label: "donation completed", at: "2026-12-07T23:26:14.000Z" }],
+    },
+    {
+      id: "activity-card",
+      donorName: "Guest donor",
+      method: "stripe",
+      amountCents: 22400,
+      chargedCents: 22400,
+      coveredFeeCents: 0,
+      withheldFeeCents: 0,
+      refundCents: 0,
+      netCents: 22400,
+      churchFeeKnown: false,
+      status: "verified",
+      givenOn: "2026-12-07",
+      occurredAt: "2026-12-07T23:07:00.000Z",
+      reference: "cs_live_a0FcCIazvwSAMPLE224",
+      allocations: [{ fundKey: "tithe", amountCents: 22400 }],
+      history: [{ label: "Gift recorded", at: "2026-12-07T23:07:00.000Z" }],
     },
     {
       id: "activity-void",
@@ -1685,7 +1827,7 @@ function sampleReport(): ReportShape {
     refundCents: 0,
     netCents: 79880,
     reconciliation: "approved",
-    byFund: { offering: 50000, tithe: 22000, missions: 8000 },
+    byFund: { offering: 50000, tithe: 22000, missions: 8000, building: 0 },
     statementNote: "These totals are contributions and processor adjustments. They are not a complete accounting statement.",
   };
 }

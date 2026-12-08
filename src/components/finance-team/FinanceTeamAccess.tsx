@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { FinanceMemberSearch, MemberFace } from "@/components/finance-team/FinanceMemberSearch";
 import type { FinanceMemberMatch } from "@/lib/finance-team/member-search";
+import { formatFinanceTimestamp } from "@/lib/finance-team/periods";
 
 export type FinanceAccessMember = {
   userId: string;
@@ -158,7 +159,7 @@ export function FinanceTeamAccess({
       <section className="fin-panel" aria-label="Access history">
         <h2>Access history</h2>
         {events.length ? events.map((event) => (
-          <p key={event.id}><strong>{event.actorName}</strong><br />{event.summary}<br /><span className="fin-meta">{new Date(event.createdAt).toLocaleString()}</span></p>
+          <p key={event.id}><strong>{event.actorName}</strong><br />{event.summary}<br /><span className="fin-meta">{formatFinanceTimestamp(event.createdAt)}</span></p>
         )) : <p className="fin-meta">Access changes will appear here.</p>}
       </section>
     </div>

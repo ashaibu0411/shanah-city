@@ -25,7 +25,7 @@ import {
 } from "@/lib/finance-team/entry";
 import { canonicalFundKey, findCatalogFund, fundKeyFromLabel, SYSTEM_FUNDS, validateCustomFund, type FinanceFundDefinition } from "@/lib/finance-team/funds";
 import { centsFromLegacyFloat, dollarsFromCents } from "@/lib/finance-team/money";
-import { splitProcessorGift } from "@/lib/finance-team/processor-gift";
+import { presentRecordedFees, splitProcessorGift } from "@/lib/finance-team/processor-gift";
 import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, legacySheetsAsBatches } from "@/lib/finance-team/history";
 import { presentMember, rankMemberMatches } from "@/lib/finance-team/member-search";
 import { denverIsoDate, denverWeek, formatWeekLabel } from "@/lib/finance-team/periods";
@@ -580,14 +580,14 @@ async function processorEntries(start: string, end: string): Promise<ProcessorEn
     .filter((record) => !linked.has(record.id))
     .map((record) => {
       const ledger = ledgers.get(record.id);
-      const split = splitProcessorGift({
+      const split = presentRecordedFees(splitProcessorGift({
         amount: record.amount,
         effectiveAmount: record.effectiveAmount,
         grossAmount: ledger?.grossAmount,
         netAmount: ledger?.netAmount,
         feeAmount: ledger?.feeAmount,
         reversalStatus: record.anedotReversalStatus,
-      });
+      }), { notes: record.notes, source: record.source });
       return {
         givenOn: record.givenOn,
         fundKey: record.fund,
@@ -595,6 +595,7 @@ async function processorEntries(start: string, end: string): Promise<ProcessorEn
         grossCents: split.contributionCents + split.refundCents,
         feeCents: split.withheldFeeCents,
         coveredFeeCents: split.coveredFeeCents,
+        churchFeeKnown: split.churchFeeKnown,
         refundCents: split.refundCents,
       };
     });
@@ -748,8 +749,11 @@ export type FinanceActivityTransaction = {
   withheldFeeCents: number;
   refundCents: number;
   netCents: number;
+  churchFeeKnown: boolean;
   status: "pending" | "verified" | "reversed";
   givenOn: string;
+  occurredAt: string;
+  paymentSource: string | null;
   reference: string | null;
   allocations: { fundKey: string; amountCents: number }[];
   history: { label: string; at: string }[];
@@ -791,8 +795,11 @@ async function financeTransactions(): Promise<FinanceActivityTransaction[]> {
       withheldFeeCents: 0,
       refundCents: Math.max(0, row.amountCents - remaining),
       netCents: status === "reversed" ? 0 : remaining,
+      churchFeeKnown: true,
       status,
       givenOn: row.givenOn,
+      occurredAt: row.createdAt.toISOString(),
+      paymentSource: null,
       reference: row.reference,
       allocations: row.allocations.map((line) => ({ fundKey: line.fundKey, amountCents: line.amountCents })),
       history: [
@@ -803,14 +810,14 @@ async function financeTransactions(): Promise<FinanceActivityTransaction[]> {
   });
   for (const record of processors) {
     const ledger = ledgerByGift.get(record.id);
-    const split = splitProcessorGift({
+    const split = presentRecordedFees(splitProcessorGift({
       amount: record.amount,
       effectiveAmount: record.effectiveAmount,
       grossAmount: ledger?.grossAmount,
       netAmount: ledger?.netAmount,
       feeAmount: ledger?.feeAmount,
       reversalStatus: record.anedotReversalStatus,
-    });
+    }), { notes: record.notes, source: record.source });
     const donationId = record.anedotDonationId;
     const eventRows = donationId ? events.filter((event) => event.anedotDonationId === donationId) : [];
     const reversalRows = donationId ? reversals.filter((event) => event.anedotDonationId === donationId) : [];
@@ -826,8 +833,11 @@ async function financeTransactions(): Promise<FinanceActivityTransaction[]> {
       withheldFeeCents: split.withheldFeeCents,
       refundCents: split.refundCents,
       netCents: split.netCents,
+      churchFeeKnown: split.churchFeeKnown,
       status: split.status,
       givenOn: record.givenOn,
+      occurredAt: record.createdAt.toISOString(),
+      paymentSource: ledger?.paymentSource ?? null,
       reference: donationId || record.stripeSessionId || record.stripeInvoiceId,
       allocations: [{ fundKey: record.fund, amountCents: split.status === "reversed" ? split.chargedCents : split.contributionCents }],
       history: [

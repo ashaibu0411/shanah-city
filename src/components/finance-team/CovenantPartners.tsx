@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatCents } from "@/lib/finance-team/money";
-import { denverIsoDate } from "@/lib/finance-team/periods";
+import { denverIsoDate, formatFinanceDay } from "@/lib/finance-team/periods";
+import { monthLabel } from "@/lib/covenant-partners/logic";
 import { FinanceEmailSuggest, FinanceMemberSearch } from "@/components/finance-team/FinanceMemberSearch";
 import type { FinanceMemberMatch } from "@/lib/finance-team/member-search";
 
@@ -376,7 +377,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
           </div>
           <section className="fin-panel">
             <h2>Recent months</h2>
-            {(data?.trend ?? []).map((item) => <p key={item.periodKey} className="fin-meta">{item.periodKey} · {formatCents(item.actualCents)}</p>)}
+            {(data?.trend ?? []).map((item) => <p key={item.periodKey} className="fin-meta">{monthLabel(item.periodKey)} · {formatCents(item.actualCents)}</p>)}
             <h2>Recent partnership gifts</h2>
             {(data?.recent ?? []).map((row) => <p key={row.id} className="fin-meta">{row.name} · {row.source} · {formatCents(row.amountCents)}</p>)}
             {ready && !data?.recent.length ? <p className="fin-meta">No partnership gifts this month.</p> : null}
@@ -447,7 +448,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
             <>
               <h2>Review</h2>
               <p>{selected?.name || inviteEmail || "New invite"}</p>
-              <p className="fin-meta">{formatCents(Math.round(Number(amount || 0) * 100))} each month from {startDate}. Preferred day {preferredDay}. {kind}. {channel}.</p>
+              <p className="fin-meta">{formatCents(Math.round(Number(amount || 0) * 100))} each month from {formatFinanceDay(startDate)}. Preferred day {preferredDay}. {kind}. {channel}.</p>
               <p className="fin-meta">Activating creates the partnership and their private page. It does not create a second tithe entry.</p>
             </>
           ) : null}
@@ -466,7 +467,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
               {profile.reversalReview ? <p className="fin-meta">A refund reduced a gift. Review this partnership before another reminder goes out.</p> : null}
               <h2>Gifts this partnership</h2>
               {profile.allocations.length ? profile.allocations.map((row) => (
-                <p key={row.id} className="fin-meta">{row.periodKey} {row.source} {formatCents(row.amountCents)} {row.status}</p>
+                <p key={row.id} className="fin-meta">{monthLabel(row.periodKey)} · {row.source} · {formatCents(row.amountCents)} · {row.status}</p>
               )) : <p className="fin-meta">No gifts are linked yet.</p>}
               {profile.notes ? <p className="fin-meta">{profile.notes}</p> : null}
               <button className="fin-secondary" type="button" onClick={() => void partnerAction("status", { status: profile.status === "active" ? "paused" : "active" })}>{profile.status === "active" ? "Pause" : "Reactivate"}</button>

@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { fundLabel, summarizeGivingRecords, type GivingRecord } from "@/lib/giving-types";
-import { splitProcessorGift } from "@/lib/finance-team/processor-gift";
+import { presentRecordedFees, splitProcessorGift } from "@/lib/finance-team/processor-gift";
 import { listGivingRecordsForMember } from "@/lib/giving-member-history-server";
 import { afterHistoryVerifiedStripeMemberSync } from "@/lib/giving-history-after";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
@@ -14,14 +14,14 @@ function presentMemberGift(
   record: GivingRecord,
   ledger?: { grossAmount: number | null; netAmount: number | null; feeAmount: number | null } | null,
 ): GivingRecord {
-  const split = splitProcessorGift({
+  const split = presentRecordedFees(splitProcessorGift({
     amount: record.amount,
     effectiveAmount: record.effectiveAmount,
     grossAmount: ledger?.grossAmount,
     netAmount: ledger?.netAmount,
     feeAmount: ledger?.feeAmount,
     reversalStatus: record.anedotReversalStatus,
-  });
+  }), { notes: record.notes, source: record.source });
   return {
     ...record,
     contributionAmount: split.contributionCents / 100,

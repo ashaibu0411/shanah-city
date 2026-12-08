@@ -1,4 +1,5 @@
 import { formatCents, sumCents } from "@/lib/finance-team/money";
+import { formatFinanceDay, formatFinanceRange } from "@/lib/finance-team/periods";
 import { fundLabel } from "@/lib/finance-team/funds";
 import { renderFinancePdf, type FinancePdfDocument } from "@/lib/finance-team/pdf-layout";
 import type { ContributionReport } from "@/lib/finance-team/reports";
@@ -11,14 +12,14 @@ const METHOD_LABELS: Record<string, string> = {
   venmo: "Venmo",
   check: "Check",
   other: "Other",
-  stripe: "Card",
-  anedot: "Anedot",
+  stripe: "Stripe · Card",
+  anedot: "Anedot · Card",
 };
 
 const RECONCILIATION_LABELS: Record<ContributionReport["reconciliation"], string> = {
-  approved: "Approved",
-  open: "Open",
-  none: "No count in this period",
+  approved: "Service count approved",
+  open: "Service count still open",
+  none: "No service count for this period",
 };
 
 export const FINANCE_PDF_DISCLAIMER =
@@ -31,25 +32,25 @@ function xml(value: string) {
 export function reportRows(report: ContributionReport): string[][] {
   const rows = [
     ["Shanah City contribution report"],
-    ["Period", `${report.start} to ${report.end}`],
+    ["Period", formatFinanceRange(report.start, report.end)],
     ["Gross contributions", formatCents(report.grossCents)],
-    ["Processor fees", formatCents(report.feeCents)],
+    ["Church-paid processing fees", report.churchFeesUnavailable ? "Not recorded" : formatCents(report.feeCents)],
     ...(report.coveredFeeCents > 0 ? [["Donor-covered fees", formatCents(report.coveredFeeCents)]] : []),
-    ["Refunds", formatCents(report.refundCents)],
-    ["Net of fees and refunds", formatCents(report.netCents)],
+    ["Refunds and voids", formatCents(report.refundCents)],
+    ["Net contributions", formatCents(report.netCents)],
     ["Named", formatCents(report.namedCents)],
     ["Anonymous and unallocated", formatCents(report.anonymousCents)],
     ["Pending, not in totals", formatCents(report.pendingCents)],
     ["Online gross", formatCents(report.onlineGrossCents)],
     ["Restricted funds", formatCents(report.restrictedCents)],
-    ["Reconciliation", report.reconciliation],
+    ["Reconciliation", RECONCILIATION_LABELS[report.reconciliation]],
     ["Note", report.statementNote],
     [],
     ["Fund", "Amount"],
     ...Object.entries(report.byFund).map(([key, amount]) => [fundLabel(key), formatCents(amount)]),
     [],
     ["Payment method", "Amount"],
-    ...Object.entries(report.byMethod).map(([key, amount]) => [key, formatCents(amount)]),
+    ...Object.entries(report.byMethod).map(([key, amount]) => [METHOD_LABELS[key] ?? key, formatCents(amount)]),
   ];
   return rows;
 }
@@ -123,13 +124,13 @@ export function contributionPdfDocument(report: ContributionReport, options: { t
   blocks.push({ type: "paragraph", text: report.statementNote });
   return {
     title,
-    period: `${report.start} to ${report.end}`,
-    generatedOn: options.generatedOn,
+    period: formatFinanceRange(report.start, report.end),
+    generatedOn: formatFinanceDay(options.generatedOn),
     summary: [
-      { label: "Gross", value: formatCents(report.grossCents) },
-      { label: "Fees", value: formatCents(report.feeCents) },
-      { label: "Refunds", value: formatCents(report.refundCents) },
-      { label: "Net", value: formatCents(report.netCents), emphasis: true },
+      { label: "Gross contributions", value: formatCents(report.grossCents) },
+      { label: "Church-paid fees", value: report.churchFeesUnavailable ? "Not recorded" : formatCents(report.feeCents) },
+      { label: "Refunds and voids", value: formatCents(report.refundCents) },
+      { label: "Net contributions", value: formatCents(report.netCents), emphasis: true },
     ],
     blocks,
     disclaimer: FINANCE_PDF_DISCLAIMER,
@@ -155,15 +156,15 @@ export async function buildStatementPdf(input: {
   status?: string;
 }): Promise<Uint8Array> {
   const rows = input.lines.map((line) => [
-    line.givenOn,
+    formatFinanceDay(line.givenOn),
     line.fundLabel || fundLabel(line.fundKey),
     METHOD_LABELS[line.method] ?? line.method,
     formatCents(line.amountCents),
   ]);
   return renderFinancePdf({
     title: input.status === "issued" ? "Donor giving statement" : "Draft donor giving statement",
-    period: `${input.start} to ${input.end}`,
-    generatedOn: input.generatedOn,
+    period: formatFinanceRange(input.start, input.end),
+    generatedOn: formatFinanceDay(input.generatedOn),
     summary: [{ label: "Statement total", value: formatCents(input.totalCents), emphasis: true }],
     blocks: [
       { type: "paragraph", text: `Donor  ${input.donorName}` },
@@ -193,8 +194,8 @@ export async function buildCountPdf(input: {
   ]);
   return renderFinancePdf({
     title: "Sunday offering count",
-    period: input.serviceDate,
-    generatedOn: input.generatedOn,
+    period: formatFinanceDay(input.serviceDate),
+    generatedOn: formatFinanceDay(input.generatedOn),
     summary: [{ label: "Count total", value: formatCents(total), emphasis: true }],
     blocks: [
       {
