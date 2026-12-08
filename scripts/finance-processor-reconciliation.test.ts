@@ -231,6 +231,12 @@ const status = reconciliationStatus(
   [{ givingRecordId: "a", processorFeeCents: 30, payoutStatus: "stripe_balance_available" }],
 );
 assert.deepEqual(status, { onlineGifts: 3, stripeGifts: 2, anedotGifts: 1, verifiedSettlements: 1, outstanding: 2 });
+const withTest = reconciliationStatus(
+  [{ id: "a", source: "stripe" }, { id: "test", source: "stripe", test: true }],
+  [{ givingRecordId: "a", processorFeeCents: 30, payoutStatus: "stripe_balance_available" }],
+);
+assert.equal(withTest.outstanding, 0);
+assert.equal(withTest.onlineGifts, 2);
 
 const sample = sampleProcessorPreview();
 assert.equal(sample.lines.some((line) => line.processorFeeCents == null), true);

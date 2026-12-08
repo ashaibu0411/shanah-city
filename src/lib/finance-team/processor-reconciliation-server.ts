@@ -530,17 +530,31 @@ function publicPreview(drafts: SettlementDraft[], gifts: { id: string; source: s
   };
 }
 
+function testProcessorReference(reference: string | null) {
+  return Boolean(reference && (reference.startsWith("cs_test_") || reference.startsWith("in_test_") || reference.startsWith("pi_test_")));
+}
+
 async function currentStatus() {
-  const [gifts, settlements] = await Promise.all([
+  const [gifts, settlements, tests] = await Promise.all([
     prisma.givingRecord.findMany({
       where: { source: { in: ["stripe", "anedot"] } },
-      select: { id: true, source: true },
+      select: { id: true, source: true, stripeSessionId: true, stripeInvoiceId: true },
     }),
     prisma.givingProcessorSettlement.findMany({
       select: { givingRecordId: true, processorFeeCents: true, payoutStatus: true },
     }),
+    prisma.processorReconciliationJob.findMany({
+      where: { status: "test_transaction" },
+      select: { givingRecordId: true },
+    }),
   ]);
-  return { gifts, settlements, status: reconciliationStatus(gifts, settlements) };
+  const testIds = new Set(tests.map((row) => row.givingRecordId));
+  const classified = gifts.map((gift) => ({
+    id: gift.id,
+    source: gift.source,
+    test: testIds.has(gift.id) || testProcessorReference(gift.stripeSessionId) || testProcessorReference(gift.stripeInvoiceId),
+  }));
+  return { gifts: classified, settlements, status: reconciliationStatus(classified, settlements) };
 }
 
 export async function processorReconciliationStatus(actor: FinanceActor) {
@@ -644,7 +658,7 @@ export async function applyProcessorSettlement(actor: FinanceActor, phrase: stri
     const approvalId = recordId("faudit");
     const role = actor.isSeniorPastor ? "Senior Pastor" : financeAccessPresentation(actor.roles).label;
     const outstanding = drafts
-      .filter((draft) => draft.line.verification !== "full")
+      .filter((draft) => draft.line.verification !== "full" && draft.line.classification !== "test")
       .map((draft) => ({
         referenceTail: draft.line.referenceTail,
         reason: draft.line.reason,
