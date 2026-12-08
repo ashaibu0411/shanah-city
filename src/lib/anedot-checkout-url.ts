@@ -8,6 +8,8 @@ export type BuildAnedotCheckoutUrlInput = {
   /** Opaque signed intent reference — never a raw member user id. */
   intentReference: string;
   fundAnedotIdentifier?: string;
+  /** Anedot source code for the approved Action Page. Not a fund. */
+  sourceCode?: string;
 };
 
 /**
@@ -28,6 +30,9 @@ export function buildAnedotHostedCheckoutUrl(input: BuildAnedotCheckoutUrlInput)
   }
   if (input.fundAnedotIdentifier?.trim()) {
     base.searchParams.set("fund_ids", input.fundAnedotIdentifier.trim());
+  }
+  if (input.sourceCode?.trim()) {
+    base.searchParams.set("source_code", input.sourceCode.trim());
   }
   base.searchParams.set("utm_content", input.intentReference);
   base.searchParams.set("utm_source", "shanah_city_giving_hub");
