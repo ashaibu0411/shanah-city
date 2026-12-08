@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { fundLabel } from "@/lib/finance-team/funds";
 import { formatCents } from "@/lib/finance-team/money";
-import { formatFinanceDate, formatFinanceDay, formatFinanceTimestamp } from "@/lib/finance-team/periods";
+import { formatFinanceDate, formatFinanceDay, formatFinanceRange, formatFinanceTimestamp } from "@/lib/finance-team/periods";
 import { AUTOMATIC_STATUS_LABEL } from "@/lib/finance-team/processor-auto";
 import {
   ANEDOT_SETTLEMENT_NOTE,
@@ -33,7 +33,7 @@ function knownMoney(sum: KnownCents) {
 }
 
 function downloadCsv(lines: ProcessorPreviewLine[]) {
-  const header = ["Date", "Donor", "Provider", "Fund", "Verification", "Contribution", "Charged", "Donor-covered fee", "Processor fee", "Church-absorbed fee", "Refund", "Adjustment", "Net processor proceeds", "Payout", "Bank deposit", "Reference ending", "Reason"];
+  const header = ["Date", "Donor", "Provider", "Fund", "Verification", "Contribution", "Charged", "Additional donor-paid", "Donor fee coverage applied", "Actual processor fee", "Church-absorbed fee", "Excess donor fee coverage", "Refund", "Adjustment", "Net processor proceeds", "Payout", "Bank deposit", "Reference ending", "Reason"];
   const rows = lines.map((line) => [
     formatFinanceDay(line.givenOn),
     line.donorName,
@@ -43,8 +43,10 @@ function downloadCsv(lines: ProcessorPreviewLine[]) {
     money(line.contributionCents),
     money(line.chargedCents),
     money(line.donorCoveredFeeCents),
+    money(line.donorCoveredFeeCents != null && line.processorFeeCents != null ? Math.min(line.donorCoveredFeeCents, line.processorFeeCents) : null),
     money(line.processorFeeCents),
     money(line.churchAbsorbedFeeCents),
+    money(line.donorCoveredFeeCents != null && line.processorFeeCents != null ? Math.max(0, line.donorCoveredFeeCents - line.processorFeeCents) : null),
     money(line.refundCents),
     money(line.adjustmentCents),
     money(line.netProceedsCents),
@@ -65,7 +67,47 @@ function downloadCsv(lines: ProcessorPreviewLine[]) {
 
 type QueueSummary = {
   counts: Record<string, number>;
-  recent: { id: string; source: string; status: string; label: string; reason: string | null; updatedAt: string }[];
+  recent: { id: string; givingRecordId?: string; source: string; status: string; label: string; reason: string | null; updatedAt: string }[];
+  health?: {
+    enabled: boolean;
+    lastSuccessfulRun: string | null;
+    nextScheduledRun: string;
+    pendingJobs: number;
+    failedJobs: number;
+    reviewJobs: number;
+    automaticallyReconciled: number;
+    manuallyReconciled: number;
+  };
+};
+type TestGift = {
+  givingRecordId: string;
+  donorName: string;
+  givenOn: string;
+  amountCents: number;
+  fund: string;
+  reason: string;
+  status: "identified" | "excluded";
+  approverName: string | null;
+  approvedAt: string | null;
+};
+type WeeklySummary = {
+  start: string;
+  end: string;
+  onlineContributions: number;
+  automaticallyReconciled: number;
+  manuallyReconciled: number;
+  pending: number;
+  exceptions: number;
+  grossContributions: string;
+  actualProcessorFees: string;
+  donorFeeCoverage: string;
+  churchAbsorbedFees: string;
+  excessDonorFeeCoverage: string;
+  refunds: string;
+  netProcessorProceeds: string;
+  matchedPayouts: string;
+  bankDeposits: string;
+  sentAt: string;
 };
 type ApprovalEvent = { id: string; actorName: string; summary: string; createdAt: string; after?: Record<string, unknown> };
 type Notice = { id: string; summary: string; href?: string };
@@ -82,6 +124,9 @@ export function ProcessorReconciliation({
   notices = [],
   history = [],
   queue,
+  testTransactions = [],
+  weeklySummary = null,
+  summaryLabel = "Monday at 8:00 AM America/Denver",
 }: {
   sample: boolean;
   status?: ProcessorReconciliationStatus;
@@ -94,6 +139,9 @@ export function ProcessorReconciliation({
   notices?: Notice[];
   history?: ApprovalEvent[];
   queue?: QueueSummary;
+  testTransactions?: TestGift[];
+  weeklySummary?: WeeklySummary | null;
+  summaryLabel?: string;
 }) {
   const [currentStatus, setCurrentStatus] = useState<ProcessorReconciliationStatus>(status ?? {
     onlineGifts: 0, stripeGifts: 0, anedotGifts: 0, verifiedSettlements: 0, outstanding: 0,
@@ -107,6 +155,8 @@ export function ProcessorReconciliation({
   const [tab, setTab] = useState<"matched" | "incomplete" | "unmatched" | "test">("incomplete");
   const [dateReason, setDateReason] = useState("");
   const [exclusionPhrase, setExclusionPhrase] = useState("");
+  const [excluded, setExcluded] = useState<Record<string, { approverName: string; approvedAt: string }>>({});
+  const [awaitingExclusion, setAwaitingExclusion] = useState("");
   const [query, setQuery] = useState("");
   const [provider, setProvider] = useState("");
   const [start, setStart] = useState("");
@@ -232,7 +282,12 @@ export function ProcessorReconciliation({
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error || "The test transaction was not excluded.");
       setExclusionPhrase("");
-      setNotice("Test transaction excluded from live reports. The original record remains. Run the preview again.");
+      const when = body?.approvedAt ? formatFinanceTimestamp(body.approvedAt) : "just now";
+      setNotice(`Test transaction excluded from official reporting on ${when}. Approved by ${body?.approverName || approverName || "the approver"}. The original record remains.`);
+      setExcluded((current) => ({
+        ...current,
+        [givingRecordId]: { approverName: body?.approverName || approverName, approvedAt: body?.approvedAt || new Date().toISOString() },
+      }));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "The test transaction was not excluded.");
     } finally {
@@ -279,7 +334,21 @@ export function ProcessorReconciliation({
         <h2>Processor reconciliation</h2>
         {sample ? <p className="fin-meta">Sample preview. These amounts are not church records.</p> : <p className="fin-meta">Each preview reads Stripe and Anedot again. References stay shortened.</p>}
         <p className="fin-meta">New gifts are reconciled automatically when the processor figures are complete. A date exception, identity conflict, or unexplained difference waits for review. Fully verified totals below are the preview of live gifts. A missing amount stays Not recorded.</p>
+        {queue?.health ? <ReconciliationHealth health={queue.health} sample={sample} /> : null}
         {queue ? <AutomaticMonitor queue={queue} /> : null}
+        <TestTransactions
+          gifts={testTransactions}
+          canApprove={canApprove}
+          running={running}
+          sample={sample}
+          phrase={exclusionPhrase}
+          awaitingId={awaitingExclusion}
+          excluded={excluded}
+          onPhrase={setExclusionPhrase}
+          onAwaiting={setAwaitingExclusion}
+          onExclude={(id) => void excludeTest(id)}
+        />
+        <WeeklySummaryPanel summary={weeklySummary} label={summaryLabel} />
         {generatedAt ? <p className="fin-meta">Last preview {formatFinanceTimestamp(generatedAt)}</p> : null}
       </section>
       <button type="button" className="fin-primary" disabled={running || !canPreview} onClick={runPreview}>
@@ -565,6 +634,25 @@ function Detail({ line, canApprove, running, dateReason, onDateReason, onAcceptD
   );
 }
 
+function ReconciliationHealth({ health, sample }: { health: NonNullable<QueueSummary["health"]>; sample: boolean }) {
+  return (
+    <section className="fin-panel" aria-label="Automatic reconciliation health">
+      <h2>Automatic reconciliation health</h2>
+      <div className="fin-scores">
+        <Score label="Automatic reconciliation" value={health.enabled ? "Enabled" : "Not recorded"} />
+        <Score label="Last successful scheduled run" value={sample ? "Sample" : health.lastSuccessfulRun ? formatFinanceTimestamp(health.lastSuccessfulRun) : "Not recorded"} />
+        <Score label="Next scheduled run" value={sample ? "Sample" : formatFinanceTimestamp(health.nextScheduledRun)} />
+        <Score label="Pending queue jobs" value={String(health.pendingJobs)} />
+        <Score label="Failed jobs" value={String(health.failedJobs)} />
+        <Score label="Exceptions requiring review" value={String(health.reviewJobs)} />
+        <Score label="Automatically reconciled" value={String(health.automaticallyReconciled)} />
+        <Score label="Manually reconciled" value={String(health.manuallyReconciled)} />
+      </div>
+      <p className="fin-meta">The scheduler runs every 10 minutes. Successful automatic settlements are not sent as alerts.</p>
+    </section>
+  );
+}
+
 function AutomaticMonitor({ queue }: { queue: QueueSummary }) {
   const order = Object.keys(AUTOMATIC_STATUS_LABEL) as (keyof typeof AUTOMATIC_STATUS_LABEL)[];
   return (
@@ -574,8 +662,87 @@ function AutomaticMonitor({ queue }: { queue: QueueSummary }) {
         {order.map((key) => <Score key={key} label={AUTOMATIC_STATUS_LABEL[key]} value={String(queue.counts[key] ?? 0)} />)}
       </div>
       {queue.recent.length ? queue.recent.map((row) => (
-        <p key={row.id} className="fin-recon-note"><span>{row.source === "anedot" ? "Anedot" : "Stripe"} · {row.label}</span><strong>{formatFinanceTimestamp(row.updatedAt)}</strong></p>
+        <p key={row.id} id={row.givingRecordId ? `exception-${row.givingRecordId}` : undefined} className="fin-recon-note"><span>{row.source === "anedot" ? "Anedot" : "Stripe"} · {row.label}</span><strong>{formatFinanceTimestamp(row.updatedAt)}</strong></p>
       )) : <p className="fin-meta">Queued gifts will appear here. An Anedot settlement date is not a bank deposit.</p>}
+    </section>
+  );
+}
+
+function TestTransactions({ gifts, canApprove, running, sample, phrase, awaitingId, excluded, onPhrase, onAwaiting, onExclude }: {
+  gifts: TestGift[];
+  canApprove: boolean;
+  running: boolean;
+  sample: boolean;
+  phrase: string;
+  awaitingId: string;
+  excluded: Record<string, { approverName: string; approvedAt: string }>;
+  onPhrase: (value: string) => void;
+  onAwaiting: (id: string) => void;
+  onExclude: (id: string) => void;
+}) {
+  return (
+    <section className="fin-panel" id="test-transactions" aria-label="Test transactions">
+      <h2>Test transactions</h2>
+      {gifts.length ? gifts.map((gift) => {
+        const saved = excluded[gift.givingRecordId];
+        const excludedNow = gift.status === "excluded" || Boolean(saved);
+        const awaiting = !excludedNow && awaitingId === gift.givingRecordId;
+        const status = excludedNow ? "Test transaction excluded from official reporting" : awaiting ? "Test transaction exclusion awaiting approval" : "Test transaction identified";
+        const approver = saved?.approverName || gift.approverName;
+        const approvedAt = saved?.approvedAt || gift.approvedAt;
+        return (
+          <article key={gift.givingRecordId}>
+            <p className="fin-recon-note"><span>Status</span><strong>{status}</strong></p>
+            <p>Amount <strong>{formatCents(gift.amountCents)}</strong></p>
+            <p>Date <strong>{formatFinanceDay(gift.givenOn)}</strong></p>
+            <p>Donor <strong>{gift.donorName}</strong></p>
+            <p>Fund <strong>{fundLabel(gift.fund)}</strong></p>
+            <p>Reason <strong>{settlementReasonLabel(gift.reason) || "Confirmed Stripe test payment."}</strong></p>
+            <p>Official reports <strong>{excludedNow ? "Excluded" : "Included"}</strong></p>
+            <p className="fin-meta">{excludedNow
+              ? "This amount is left out of official income, donor statements, giving totals, and Covenant Partner calculations. The original record and audit history remain."
+              : `${formatCents(gift.amountCents)} is still included in official income, donor statements, giving totals, and Covenant Partner calculations.`}</p>
+            {excludedNow && approver && approvedAt ? <p className="fin-meta">Approved by {approver} on {formatFinanceTimestamp(approvedAt)}.</p> : null}
+            {!excludedNow && canApprove ? (
+              <form onSubmit={(event) => { event.preventDefault(); onExclude(gift.givingRecordId); }}>
+                <label>Approval phrase
+                  <input value={phrase} onChange={(event) => { onPhrase(event.target.value); onAwaiting(gift.givingRecordId); }} autoComplete="off" spellCheck={false} />
+                </label>
+                <p className="fin-meta">{TEST_EXCLUSION_PHRASE}</p>
+                <button type="submit" className="fin-secondary" disabled={running || sample || phrase.trim() !== TEST_EXCLUSION_PHRASE}>Exclude from Official Reports</button>
+              </form>
+            ) : null}
+          </article>
+        );
+      }) : <p className="fin-meta">No classified test transactions are waiting here.</p>}
+    </section>
+  );
+}
+
+function WeeklySummaryPanel({ summary, label }: { summary: WeeklySummary | null; label: string }) {
+  return (
+    <section className="fin-panel" id="weekly-summary" aria-label="Weekly processor reconciliation summary">
+      <h2>Weekly processor reconciliation</h2>
+      <p className="fin-meta">Separate from the weekly giving report. {label}, covering the previous Monday through Sunday.</p>
+      {summary ? (
+        <>
+          <p className="fin-meta">{formatFinanceRange(summary.start, summary.end)} · Sent {formatFinanceTimestamp(summary.sentAt)}</p>
+          <p className="fin-recon-note"><span>Online contributions</span><strong>{summary.onlineContributions}</strong></p>
+          <p className="fin-recon-note"><span>Automatically reconciled</span><strong>{summary.automaticallyReconciled}</strong></p>
+          <p className="fin-recon-note"><span>Manually reconciled</span><strong>{summary.manuallyReconciled}</strong></p>
+          <p className="fin-recon-note"><span>Pending</span><strong>{summary.pending}</strong></p>
+          <p className="fin-recon-note"><span>Exceptions requiring review</span><strong>{summary.exceptions}</strong></p>
+          <p className="fin-recon-note"><span>Gross contributions</span><strong>{summary.grossContributions}</strong></p>
+          <p className="fin-recon-note"><span>Actual processor fees</span><strong>{summary.actualProcessorFees}</strong></p>
+          <p className="fin-recon-note"><span>Donor fee coverage applied</span><strong>{summary.donorFeeCoverage}</strong></p>
+          <p className="fin-recon-note"><span>Church-absorbed fees</span><strong>{summary.churchAbsorbedFees}</strong></p>
+          <p className="fin-recon-note"><span>Excess donor fee coverage</span><strong>{summary.excessDonorFeeCoverage}</strong></p>
+          <p className="fin-recon-note"><span>Refunds and reversals</span><strong>{summary.refunds}</strong></p>
+          <p className="fin-recon-note"><span>Net processor proceeds</span><strong>{summary.netProcessorProceeds}</strong></p>
+          <p className="fin-recon-note"><span>Matched payouts</span><strong>{summary.matchedPayouts}</strong></p>
+          <p className="fin-recon-note"><span>Confirmed bank deposits</span><strong>{summary.bankDeposits}</strong></p>
+        </>
+      ) : <p className="fin-meta">The weekly summary has not been sent yet.</p>}
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { formatCents, sumCents } from "@/lib/finance-team/money";
+import { formatCents, presentRecordedTotal, sumCents } from "@/lib/finance-team/money";
 import { formatFinanceDay, formatFinanceRange } from "@/lib/finance-team/periods";
 import { fundLabel } from "@/lib/finance-team/funds";
 import { renderFinancePdf, type FinancePdfDocument } from "@/lib/finance-team/pdf-layout";
@@ -34,11 +34,17 @@ export function reportRows(report: ContributionReport): string[][] {
     ["Shanah City contribution report"],
     ["Period", formatFinanceRange(report.start, report.end)],
     ["Gross contributions", formatCents(report.grossCents)],
-    ["Church-paid processing fees", report.churchFeesUnavailable || report.churchPaidFeeCents == null ? "Not recorded" : formatCents(report.churchPaidFeeCents)],
-    ["Bank deposit", report.bankSettlementCents == null ? "Not recorded" : formatCents(report.bankSettlementCents)],
-    ...(report.coveredFeeCents > 0 ? [["Donor-covered fees", formatCents(report.coveredFeeCents)]] : []),
-    ["Refunds and voids", formatCents(report.refundCents)],
     ["Net contributions", formatCents(report.netCents)],
+    ["Additional donor-paid amounts", presentRecordedTotal(report.onlineCount ? report.additionalDonorPaidCents : null, report.additionalDonorPaidUnrecorded)],
+    ["Actual processor fees", presentRecordedTotal(report.onlineCount ? report.feeCents : null, report.processorFeesUnrecorded)],
+    ["Donor fee coverage applied", presentRecordedTotal(report.onlineCount ? report.donorFeeAppliedCents : null, report.donorFeeAppliedUnrecorded)],
+    ["Church-absorbed fees", presentRecordedTotal(report.churchPaidFeeCents, report.churchFeesUnrecorded)],
+    ["Excess donor fee coverage", presentRecordedTotal(report.onlineCount ? report.excessDonorFeeCoverageCents : null, report.excessDonorFeeCoverageUnrecorded)],
+    ["Refunds and reversals", formatCents(report.refundCents)],
+    ["Adjustments", presentRecordedTotal(report.adjustmentCents, report.adjustmentsUnrecorded)],
+    ["Net processor proceeds", presentRecordedTotal(report.netProcessorProceedsCents, report.netProcessorProceedsUnrecorded)],
+    ["Matched payouts", report.payoutsMatched == null ? "Not recorded" : String(report.payoutsMatched)],
+    ["Confirmed bank deposits", report.bankSettlementCents == null ? "Not recorded" : formatCents(report.bankSettlementCents)],
     ["Named", formatCents(report.namedCents)],
     ["Anonymous and unallocated", formatCents(report.anonymousCents)],
     ["Pending, not in totals", formatCents(report.pendingCents)],
@@ -129,10 +135,17 @@ export function contributionPdfDocument(report: ContributionReport, options: { t
     generatedOn: formatFinanceDay(options.generatedOn),
     summary: [
       { label: "Gross contributions", value: formatCents(report.grossCents) },
-      { label: "Church-paid fees", value: report.churchFeesUnavailable || report.churchPaidFeeCents == null ? "Not recorded" : formatCents(report.churchPaidFeeCents) },
-      { label: "Bank deposit", value: report.bankSettlementCents == null ? "Not recorded" : formatCents(report.bankSettlementCents) },
-      { label: "Refunds and voids", value: formatCents(report.refundCents) },
       { label: "Net contributions", value: formatCents(report.netCents), emphasis: true },
+      { label: "Actual processor fees", value: presentRecordedTotal(report.onlineCount ? report.feeCents : null, report.processorFeesUnrecorded) },
+      { label: "Additional donor-paid", value: presentRecordedTotal(report.onlineCount ? report.additionalDonorPaidCents : null, report.additionalDonorPaidUnrecorded) },
+      { label: "Donor fee coverage applied", value: presentRecordedTotal(report.onlineCount ? report.donorFeeAppliedCents : null, report.donorFeeAppliedUnrecorded) },
+      { label: "Church-absorbed fees", value: presentRecordedTotal(report.churchPaidFeeCents, report.churchFeesUnrecorded) },
+      { label: "Excess donor fee coverage", value: presentRecordedTotal(report.onlineCount ? report.excessDonorFeeCoverageCents : null, report.excessDonorFeeCoverageUnrecorded) },
+      { label: "Refunds and reversals", value: formatCents(report.refundCents) },
+      { label: "Adjustments", value: presentRecordedTotal(report.adjustmentCents, report.adjustmentsUnrecorded) },
+      { label: "Net processor proceeds", value: presentRecordedTotal(report.netProcessorProceedsCents, report.netProcessorProceedsUnrecorded) },
+      { label: "Matched payouts", value: report.payoutsMatched == null ? "Not recorded" : String(report.payoutsMatched) },
+      { label: "Confirmed bank deposits", value: report.bankSettlementCents == null ? "Not recorded" : formatCents(report.bankSettlementCents) },
     ],
     blocks,
     disclaimer: FINANCE_PDF_DISCLAIMER,
@@ -185,10 +198,14 @@ export async function buildReceiptPdf(input: {
   method: string;
   status: string;
   contributionCents: number;
-  coveredFeeCents: number;
+  coveredFeeCents: number | null;
   churchPaid: string;
-  chargedCents: number;
+  chargedCents: number | null;
+  processorFee: string;
+  appliedCoverage: string;
+  excessCoverage: string;
   netCents: number;
+  netProceeds: string;
   bankSettlement: string;
   payout: string;
   funds: string[];
@@ -202,6 +219,7 @@ export async function buildReceiptPdf(input: {
     summary: [
       { label: "Contribution", value: formatCents(input.contributionCents), emphasis: true },
       { label: "Net contribution", value: formatCents(input.netCents) },
+      { label: "Net processor proceeds", value: input.netProceeds },
     ],
     blocks: [
       {
@@ -212,11 +230,14 @@ export async function buildReceiptPdf(input: {
             ["Status", input.status],
             ["Payment", input.method],
             ["Funds", input.funds.join(", ") || "Unassigned"],
-            ["Donor-covered fees", formatCents(input.coveredFeeCents)],
-            ["Church-paid processing fees", input.churchPaid],
-            ["Total charged", formatCents(input.chargedCents)],
-            ["Bank deposit", input.bankSettlement],
-            ["Payout", input.payout],
+            ["Additional donor-paid amounts", input.coveredFeeCents == null ? "Not recorded" : formatCents(input.coveredFeeCents)],
+            ["Actual processor fees", input.processorFee],
+            ["Donor fee coverage applied", input.appliedCoverage],
+            ["Church-absorbed fees", input.churchPaid],
+            ["Excess donor fee coverage", input.excessCoverage],
+            ["Total charged", input.chargedCents == null ? "Not recorded" : formatCents(input.chargedCents)],
+            ["Confirmed bank deposit", input.bankSettlement],
+            ["Processor payout", input.payout],
             ["Reference", input.reference || "Not recorded"],
           ],
         },

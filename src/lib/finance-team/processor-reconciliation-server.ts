@@ -875,6 +875,57 @@ export async function excludeTestProcessorGift(actor: FinanceActor, givingRecord
       after: { givenOn: gift.givenOn, fund: gift.fund, amountCents, approverName: actor.user.name, userId: actor.user.id, recordDeleted: false },
     },
   });
-  await notifyPastor(actor, "Test transaction excluded from reports", `${actor.user.name} excluded a confirmed Stripe test payment from live reports. The original record remains.`, `/finance/reconciliation`, `finance-test-exclusion:${id}`);
-  return { ok: true as const, excludedContributionCents: amountCents };
+  const approvedAt = new Date().toISOString();
+  await notifyPastor(actor, "Test transaction excluded from reports", `${actor.user.name} excluded a confirmed Stripe test payment from live reports. The original record remains.`, `/finance/reconciliation#test-transactions`, `finance-test-exclusion:${id}`);
+  return { ok: true as const, excludedContributionCents: amountCents, approverName: actor.user.name, approvedAt, recordPreserved: true as const };
+}
+
+export async function classifiedTestGifts() {
+  const [prefixed, jobs] = await Promise.all([
+    prisma.givingRecord.findMany({
+      where: {
+        OR: [
+          { stripeSessionId: { startsWith: "cs_test_" } },
+          { stripeInvoiceId: { startsWith: "in_test_" } },
+        ],
+      },
+      select: { id: true, donorName: true, givenOn: true, amount: true, amountCents: true, fund: true },
+    }),
+    prisma.processorReconciliationJob.findMany({
+      where: { status: "test_transaction" },
+      select: { givingRecordId: true, lastReason: true },
+    }),
+  ]);
+  const reasonById = new Map(jobs.map((job) => [job.givingRecordId, job.lastReason]));
+  const ids = [...new Set([...prefixed.map((row) => row.id), ...jobs.map((job) => job.givingRecordId)])];
+  const missing = ids.filter((id) => !prefixed.some((row) => row.id === id));
+  const extra = missing.length
+    ? await prisma.givingRecord.findMany({
+      where: { id: { in: missing } },
+      select: { id: true, donorName: true, givenOn: true, amount: true, amountCents: true, fund: true },
+    })
+    : [];
+  const records = [...prefixed, ...extra];
+  const audits = ids.length
+    ? await prisma.financeAuditEvent.findMany({
+      where: { action: "exclude_test_processor_gift", entityId: { in: ids } },
+      orderBy: { createdAt: "desc" },
+      select: { entityId: true, actorName: true, createdAt: true },
+    })
+    : [];
+  return records.map((record) => {
+    const audit = audits.find((row) => row.entityId === record.id);
+    const amountCents = record.amountCents ?? Math.round(record.amount * 100);
+    return {
+      givingRecordId: record.id,
+      donorName: record.donorName || "Donor",
+      givenOn: record.givenOn,
+      amountCents,
+      fund: record.fund,
+      reason: reasonById.get(record.id) || "stripe_test_reference",
+      status: audit ? "excluded" as const : "identified" as const,
+      approverName: audit?.actorName ?? null,
+      approvedAt: audit?.createdAt.toISOString() ?? null,
+    };
+  });
 }

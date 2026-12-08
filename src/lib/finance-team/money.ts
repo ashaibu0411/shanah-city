@@ -27,6 +27,13 @@ export function formatCents(cents: number): string {
   return `${sign}$${dollars.toLocaleString("en-US")}.${fraction}`;
 }
 
+/** A missing processor amount stays "Not recorded". A known total can stand beside gifts whose fee is still unknown. */
+export function presentRecordedTotal(cents: number | null, unrecorded = 0): string {
+  if (cents == null || (unrecorded > 0 && cents === 0)) return "Not recorded";
+  if (unrecorded > 0) return `${formatCents(cents)} · ${unrecorded} not recorded`;
+  return formatCents(cents);
+}
+
 export function sumCents(values: number[]): number {
   return values.reduce((total, value) => total + value, 0);
 }
