@@ -309,12 +309,15 @@ export async function processAnedotWebhook(input: {
         gross != null &&
         reconciled.amount + 0.02 < gross &&
         Math.abs(gross - (reconciled.amount + feeAmount)) <= 0.02;
+      const pageName = anedotActionPageName(envelope);
+      const covenantDesignation = Boolean(pageName && anedotFundForPageName(pageName) === "tithe" && /covenant/i.test(pageName));
       const giftNote = [
         donorCoveredFee
           ? `Donor covered processing fees: $${feeAmount!.toFixed(2)}.`
           : feeAmount
             ? `Processing fees withheld: $${feeAmount.toFixed(2)}.`
             : "",
+        covenantDesignation ? "Designation: Covenant Partners." : "",
         anedotIsRecurring(envelope) || (frequency && frequency !== "once") ? recurringGiftNote(frequency) : "",
       ].filter(Boolean).join(" ");
 

@@ -155,6 +155,12 @@ export function GiveOnlineSection({
     const data = await response.json();
     setSubmitting(false);
     if (response.ok && data.redirectUrl) {
+      if (typeof data.checkoutReference === "string" && data.checkoutReference) {
+        window.sessionStorage.setItem("shanah-anedot-checkout", JSON.stringify({
+          reference: data.checkoutReference,
+          category: categoryLabel,
+        }));
+      }
       await openHostedGiving(data.redirectUrl);
       return;
     }

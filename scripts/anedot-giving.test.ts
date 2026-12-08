@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { buildAnedotHostedCheckoutUrl } from "../src/lib/anedot-checkout-url";
 import { anedotIntentContribution, reconcileAnedotIntent } from "../src/lib/anedot-intent-reconcile";
-import { anedotDonorCanSeeReturn } from "../src/lib/anedot-return";
+import { anedotCheckoutMayConfirm, anedotDonorCanSeeReturn } from "../src/lib/anedot-return";
 import {
   anedotConfirmPolicyForEvent,
   anedotGrossAmountDollars,
@@ -223,6 +223,11 @@ assert.equal(anedotDonorCanSeeReturn({ ledgerUserId: "member-a", viewerUserId: "
 assert.equal(anedotDonorCanSeeReturn({ ledgerUserId: "member-a", viewerUserId: "member-b" }), false);
 assert.equal(anedotDonorCanSeeReturn({ ledgerUserId: "member-a", viewerUserId: null }), false);
 assert.equal(anedotDonorCanSeeReturn({ ledgerUserId: null, viewerUserId: null }), true);
+assert.equal(anedotCheckoutMayConfirm({ signatureValid: true, intentUserId: "member-a", viewerUserId: "member-a" }), true);
+assert.equal(anedotCheckoutMayConfirm({ signatureValid: true, intentUserId: "member-a", viewerUserId: "member-b" }), false);
+assert.equal(anedotCheckoutMayConfirm({ signatureValid: true, intentUserId: "member-a", viewerUserId: null }), false);
+assert.equal(anedotCheckoutMayConfirm({ signatureValid: true, intentUserId: null, viewerUserId: null }), true);
+assert.equal(anedotCheckoutMayConfirm({ signatureValid: false, intentUserId: null, viewerUserId: null }), false);
 
 const conflict = reconcileAnedotIntent({
   intent: {
