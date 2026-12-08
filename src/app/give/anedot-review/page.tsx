@@ -33,7 +33,7 @@ export default async function AnedotPastorReviewPage() {
       </header>
       <GiveOnlineSection authorization="pastor-review" />
       <p className="max-w-2xl text-sm leading-relaxed text-night-600 dark:text-sand-300">
-        Each Anedot page should send donors back to <span className="font-semibold">{ANEDOT_CALLBACK_URL}</span>. The donation reference token is donation_ids.
+        Each Anedot page should send donors back to <span className="font-semibold">{ANEDOT_CALLBACK_URL}</span>. The supported donation token is donation_ids. If that value comes back blank, stay signed in on the return page. The gift appears there after the payment itself is verified.
       </p>
     </div>
   );

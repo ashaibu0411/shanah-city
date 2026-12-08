@@ -70,12 +70,19 @@ export type AnedotGiftMutation =
   | { kind: "full_reversal" }
   | { kind: "partial_reversal"; effectiveAmount: number; reversedDelta: number };
 
+function recordedContribution(gross: number, contribution: number | null | undefined) {
+  if (contribution == null || !Number.isFinite(contribution) || contribution <= 0) return gross;
+  if (contribution > gross + 0.011) return gross;
+  return contribution;
+}
+
 export function anedotGiftMutationForEvent(input: {
   eventType: string;
   paymentSource: string | null;
   grossAmount: number | null;
   netAmount: number | null;
   eventAmount?: number | null;
+  contributionAmount?: number | null;
   existingGivingRecordId: string | null;
   existingEffectiveAmount: number | null;
 }): AnedotGiftMutation {
@@ -89,12 +96,14 @@ export function anedotGiftMutationForEvent(input: {
       }
       if (gross === null || gross <= 0) return { kind: "none" };
       if (input.existingGivingRecordId) return { kind: "none" };
-      return { kind: "create", grossAmount: gross, effectiveAmount: gross };
+      const credit = recordedContribution(gross, input.contributionAmount);
+      return { kind: "create", grossAmount: credit, effectiveAmount: credit };
     }
     case "donation_settled": {
       if (input.existingGivingRecordId) return { kind: "confirm_settlement" };
       if (gross === null || gross <= 0) return { kind: "none" };
-      return { kind: "create", grossAmount: gross, effectiveAmount: gross };
+      const credit = recordedContribution(gross, input.contributionAmount);
+      return { kind: "create", grossAmount: credit, effectiveAmount: credit };
     }
     case "donation_refunded":
     case "donation_ach_returned":

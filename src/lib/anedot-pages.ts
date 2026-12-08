@@ -10,6 +10,7 @@ export const ANEDOT_SOURCE_CODES: Record<AnedotDestination, string> = {
   covenant: "shanah_city_covenant_partners",
 };
 
+/** Anedot substitutes {{donation_ids}} on the callback. The value can arrive blank; the return page then uses the signed-in member's own checkout. */
 export const ANEDOT_CALLBACK_URL = "https://shanahcity.org/give/return?donation={{donation_ids}}";
 
 export function anedotSourceCode(destination: AnedotDestination) {
