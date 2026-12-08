@@ -7,6 +7,8 @@ const SECTIONS = new Set([
   "activity",
   "reports",
   "reconcile",
+  "reconciliation",
+  "service-counts/reconciliation",
   "donors",
   "thanks",
   "statements",
@@ -26,7 +28,9 @@ const LABELS: Record<string, string> = {
   pending: "Pending review",
   activity: "Activity",
   reports: "Reports",
-  reconcile: "Reconciliation",
+  reconcile: "Processor Reconciliation",
+  reconciliation: "Processor Reconciliation",
+  "service-counts/reconciliation": "Service Count Reconciliation",
   donors: "Donors",
   thanks: "Thank-you",
   statements: "Statements",
@@ -44,6 +48,8 @@ const PARENTS: Record<string, string> = {
   activity: "",
   reports: "",
   reconcile: "reports",
+  reconciliation: "reports",
+  "service-counts/reconciliation": "sheets",
   donors: "",
   thanks: "",
   statements: "",
@@ -58,7 +64,8 @@ export function financeLabel(section: string) {
 }
 
 export function financeHref(section: string, sample = false, query: Record<string, string> = {}) {
-  const safe = SECTIONS.has(section) ? section : "";
+  const requested = section === "reconcile" ? "reconciliation" : section;
+  const safe = SECTIONS.has(requested) ? requested : "";
   const path = safe === "more" || safe === "" ? "/finance" : `/finance/${safe}`;
   const params = new URLSearchParams();
   if (sample) params.set("sample", "1");

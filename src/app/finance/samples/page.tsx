@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { FinanceWorkspace } from "@/components/finance-team/FinanceWorkspace";
 
-const SECTIONS = ["", "record", "count", "sheets", "pending", "reconcile", "donors", "thanks", "reports", "statements", "settings"];
+const SECTIONS = ["", "record", "count", "sheets", "pending", "reconciliation", "service-counts/reconciliation", "donors", "thanks", "reports", "statements", "settings"];
 
 export default function FinanceSamplesPage() {
   if (process.env.VERCEL_ENV === "production") notFound();

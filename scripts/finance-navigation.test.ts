@@ -13,6 +13,11 @@ assert.deepEqual(financeParent("count"), { href: "/finance/sheets", label: "Serv
 assert.deepEqual(financeParent("categories"), { href: "/finance/settings", label: "Finance settings" });
 assert.deepEqual(financeParent("settings"), { href: "/finance?more=1", label: "More" });
 assert.deepEqual(financeParent("reconcile"), { href: "/finance/reports", label: "Reports" });
+assert.deepEqual(financeParent("reconciliation"), { href: "/finance/reports", label: "Reports" });
+assert.deepEqual(financeParent("service-counts/reconciliation"), { href: "/finance/sheets", label: "Service counts" });
+assert.equal(financeHref("reconcile"), "/finance/reconciliation");
+assert.equal(financeHref("reconciliation"), "/finance/reconciliation");
+assert.equal(financeHref("service-counts/reconciliation", true), "/finance/service-counts/reconciliation?sample=1");
 assert.deepEqual(financeParent("donors", { memberId: "member-1" }), { href: "/finance/donors", label: "Donors" });
 assert.deepEqual(financeParent("record", { from: "pending" }), { href: "/finance/pending", label: "Pending review" });
 assert.equal(safeFinanceFrom("https://evil.example"), "");

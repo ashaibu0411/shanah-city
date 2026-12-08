@@ -28,11 +28,10 @@ const PRIMARY = [
   ["reports", "Reports"],
 ] as const;
 
-const FULL_SECTIONS = new Set(["record", "pending", "activity", "reports", "reconcile", "donors", "thanks", "statements", "settings", "categories", "covenant"]);
+const FULL_SECTIONS = new Set(["record", "pending", "activity", "reports", "reconcile", "reconciliation", "service-counts/reconciliation", "donors", "thanks", "statements", "settings", "categories", "covenant"]);
 
 const MORE = [
   ["sheets", "Weekly sheets"],
-  ["reconcile", "Reconciliation"],
   ["donors", "Donors"],
   ["thanks", "Thank-you"],
   ["statements", "Statements"],
@@ -65,7 +64,7 @@ function hrefFor(section: string, sample: boolean, query: Record<string, string>
 type NavOverride = { label: string; onBack: () => void } | null;
 type PdfRequest = { title: string; url: string; filename: string; backLabel?: string };
 
-export function FinanceWorkspace({ section = "", sample = false, initialStep = 0, initialIntent = "", initialTab = "overview", initialMemberId = "", initialFrom = "", initialMore = false, initialDate = "" }: { section?: string; sample?: boolean; initialStep?: number; initialIntent?: string; initialTab?: string; initialMemberId?: string; initialFrom?: string; initialMore?: boolean; initialDate?: string }) {
+export function FinanceWorkspace({ section = "", sample = false, isSeniorPastor = false, initialStep = 0, initialIntent = "", initialTab = "overview", initialMemberId = "", initialFrom = "", initialMore = false, initialDate = "" }: { section?: string; sample?: boolean; isSeniorPastor?: boolean; initialStep?: number; initialIntent?: string; initialTab?: string; initialMemberId?: string; initialFrom?: string; initialMore?: boolean; initialDate?: string }) {
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(sample ? "Sample records only. Nothing here is a real gift." : null);
   const [noticeTone, setNoticeTone] = useState<"ok" | "error">(sample ? "ok" : "error");
@@ -77,6 +76,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   const [more, setMore] = useState(initialMore);
   const [knownScope, setKnownScope] = useState(sample ? "full" : "");
   const [knownAccess, setKnownAccess] = useState(sample);
+  const [knownPastor, setKnownPastor] = useState(sample || isSeniorPastor);
   const [pdfDoc, setPdfDoc] = useState<PdfRequest | null>(null);
   const [step, setStep] = useState(initialStep);
   const [amount, setAmount] = useState(sample ? "150.00" : "");
@@ -125,15 +125,17 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
     const controller = new AbortController();
     setSectionLoading(true);
     setSectionError(null);
-    const path = section === "reports" || section === "statements" || section === "reconcile" || section === ""
-      ? (section === "" || section === "reconcile" ? "dashboard" : "report")
+    const path = section === "reports" || section === "statements" || section === "service-counts/reconciliation"
+      ? "report"
+      : section === "" || section === "reconciliation" || section === "reconcile"
+        ? "dashboard"
       : section === "count" || section === "record" ? "sheets"
       : section === "settings" || section === "categories" ? "funds"
       : section === "access" ? "team"
       : section;
     const requests = [fetch(`/api/finance/team?view=${path}`, { cache: "no-store", signal: controller.signal })];
     if (section === "record") requests.push(fetch("/api/finance/team?view=pending", { cache: "no-store", signal: controller.signal }));
-    if (section === "record" || section === "count" || section === "reports" || section === "reconcile" || section === "activity") {
+    if (section === "record" || section === "count" || section === "reports" || section === "activity") {
       requests.push(fetch("/api/finance/team?view=funds", { cache: "no-store", signal: controller.signal }));
     }
     if (section === "access") requests.push(fetch("/api/finance/team?view=access-history", { cache: "no-store", signal: controller.signal }));
@@ -451,6 +453,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
       setKnownScope(data.scope);
       setKnownAccess(data.canManageAccess === true);
     }
+    if (data.isSeniorPastor === true || data.isSeniorPastor === false) setKnownPastor(data.isSeniorPastor === true);
   }, [data]);
 
   useEffect(() => {
@@ -482,10 +485,11 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
 
   const scope = sample ? "full" : knownScope || (FULL_SECTIONS.has(section) ? "full" : "");
   const canManageAccess = sample || knownAccess;
+  const seniorPastor = sample || knownPastor;
 
   return (
     <div className="finance-shell">
-      <FinanceDock section={section} sample={sample} scope={scope} canManageAccess={canManageAccess} more={more} onMore={() => setMore((open) => !open)} />
+      <FinanceDock section={section} sample={sample} scope={scope} canManageAccess={canManageAccess} seniorPastor={seniorPastor} more={more} onMore={() => setMore((open) => !open)} />
       {pdfDoc ? <FinancePdfViewer title={pdfDoc.title} url={pdfDoc.url} filename={pdfDoc.filename} backLabel={pdfDoc.backLabel} onClose={() => setPdfDoc(null)} /> : null}
       {message ? <p className={`fin-status${noticeTone === "ok" ? " ok" : ""}`} role="status">{message}</p> : null}
       {section === "" ? (
@@ -500,6 +504,7 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
           ready={sample || ready}
           scope={scope}
           canManageAccess={canManageAccess}
+          seniorPastor={seniorPastor}
         />
       ) : (
         <div className="fin-record-head">
@@ -764,17 +769,19 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
       {section === "sheets" ? <SheetList sample={sample} data={data} loading={sectionLoading} error={sectionError} canApprove={sample || data.canApprove === true} onRetry={() => setReloadTick((value) => value + 1)} onApprove={(countId) => void post({ action: "approve-count", countId })} onReopen={(countId) => void post({ action: "reopen-count", countId, reason: "Correction after review" })} onOpenPdf={setPdfDoc} /> : null}
       {section === "pending" ? <PendingList data={data} sample={sample} loading={sectionLoading} onNav={rememberNav} onVerify={(contributionId) => void post({ action: "verify", contributionId })} /> : null}
       {section === "activity" ? <ActivityList sample={sample} data={data} loading={sectionLoading} onOpenPdf={setPdfDoc} /> : null}
-      {section === "reconcile" ? (
-        <>
-          {sample || data.isSeniorPastor === true ? (
-            <ProcessorReconciliation sample={sample} status={data.processorStatus as { onlineGifts: number; stripeGifts: number; anedotGifts: number; verifiedSettlements: number; outstanding: number } | undefined} />
-          ) : null}
-          <Reconcile data={data} sample={sample} loading={sectionLoading} onOpenPdf={setPdfDoc} />
-        </>
+      {section === "reconciliation" || section === "reconcile" ? (
+        seniorPastor ? (
+          <ProcessorReconciliation sample={sample} status={data.processorStatus as { onlineGifts: number; stripeGifts: number; anedotGifts: number; verifiedSettlements: number; outstanding: number } | undefined} />
+        ) : ready ? (
+          <p className="fin-page fin-meta">Processor reconciliation is limited to the Senior Pastor.</p>
+        ) : (
+          <p className="fin-page fin-meta">Loading processor reconciliation</p>
+        )
       ) : null}
+      {section === "service-counts/reconciliation" ? <Reconcile data={data} sample={sample} loading={sectionLoading} onOpenPdf={setPdfDoc} /> : null}
       {section === "donors" ? <DonorList sample={sample} data={data} loading={sectionLoading} initialMemberId={donorFocus} onFocus={setDonorFocus} /> : null}
       {section === "thanks" ? <Thanks data={data} loading={sectionLoading} onResend={(contributionId) => void post({ action: "resend", contributionId })} /> : null}
-      {section === "reports" ? <ReportView data={data} sample={sample} report={report} onOpenPdf={setPdfDoc} /> : null}
+      {section === "reports" ? <ReportView data={data} sample={sample} seniorPastor={seniorPastor} report={report} onOpenPdf={setPdfDoc} /> : null}
       {section === "statements" ? <StatementForm sample={sample} onNav={rememberNav} onDraft={post} onOpenPdf={setPdfDoc} /> : null}
       {section === "categories" ? <CategoryList sample={sample} data={data} onSave={post} /> : null}
       {section === "covenant" ? <CovenantPartners sample={sample} initialTab={initialTab} initialStep={initialStep} onNav={rememberNav} onOpenPdf={setPdfDoc} /> : null}
@@ -793,15 +800,21 @@ export function FinanceWorkspace({ section = "", sample = false, initialStep = 0
   );
 }
 
-function managementItems(scope: string, canManageAccess: boolean) {
+function managementItems(scope: string, canManageAccess: boolean, seniorPastor: boolean) {
   const limited = scope === "counts" || scope === "access";
+  const shared = MORE.filter(([key]) => key !== "sheets");
   return [
     ...(canManageAccess ? [["access", "Finance Team Access"] as const] : []),
-    ...(limited ? [] : MORE),
+    ...(limited ? [] : [
+      ["sheets", "Weekly sheets"] as const,
+      ...(seniorPastor ? [["reconciliation", "Processor Reconciliation"] as const] : []),
+      ["service-counts/reconciliation", "Service Count Reconciliation"] as const,
+      ...shared,
+    ]),
   ];
 }
 
-function FinanceDock({ section, sample, scope, canManageAccess, more, onMore }: { section: string; sample: boolean; scope: string; canManageAccess: boolean; more: boolean; onMore: () => void }) {
+function FinanceDock({ section, sample, scope, canManageAccess, seniorPastor, more, onMore }: { section: string; sample: boolean; scope: string; canManageAccess: boolean; seniorPastor: boolean; more: boolean; onMore: () => void }) {
   const router = useRouter();
   const [hash, setHash] = useState("");
   useEffect(() => {
@@ -814,7 +827,7 @@ function FinanceDock({ section, sample, scope, canManageAccess, more, onMore }: 
   const full = scope === "full";
   const countsOnly = scope === "counts";
   const accessOnly = scope === "access";
-  const items = managementItems(scope, canManageAccess);
+  const items = managementItems(scope, canManageAccess, seniorPastor);
   const motion = () => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth") as ScrollBehavior;
 
   function closeIfOpen() {
@@ -838,7 +851,7 @@ function FinanceDock({ section, sample, scope, canManageAccess, more, onMore }: 
 
   const overviewCurrent = section === "" && hash !== "#activity" && !more;
   const activityCurrent = section === "activity";
-  const reportsCurrent = section === "reports" || section === "reconcile" || section === "statements";
+  const reportsCurrent = section === "reports" || section === "statements";
   const moreCurrent = (more && section === "" && hash !== "#activity") || items.some(([key]) => key === section);
 
   return (
@@ -902,7 +915,7 @@ function FinanceDock({ section, sample, scope, canManageAccess, more, onMore }: 
   );
 }
 
-function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, ready, scope, canManageAccess }: { sample: boolean; more: boolean; onMore: () => void; pending: number; recent: GiftRow[]; grossCents: number; weekLabel: string; ready: boolean; scope: string; canManageAccess: boolean }) {
+function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, ready, scope, canManageAccess, seniorPastor }: { sample: boolean; more: boolean; onMore: () => void; pending: number; recent: GiftRow[]; grossCents: number; weekLabel: string; ready: boolean; scope: string; canManageAccess: boolean; seniorPastor: boolean }) {
   const countsOnly = scope === "counts";
   const accessOnly = scope === "access";
   const primary = countsOnly
@@ -910,10 +923,7 @@ function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, re
     : accessOnly
       ? [] as const
       : PRIMARY;
-  const moreItems = [
-    ...(canManageAccess ? [["access", "Finance Team Access"] as const] : []),
-    ...(countsOnly || accessOnly ? [] as const : MORE),
-  ];
+  const moreItems = managementItems(scope, canManageAccess, seniorPastor);
   const showDonors = !countsOnly && !accessOnly && (sample || scope === "full");
   return (
     <div className="fin-home">
@@ -1118,7 +1128,7 @@ function Reconcile({ data, sample, loading, onOpenPdf }: { data: Record<string, 
           title: "Reconciliation report",
           url: `/api/finance/team/export?format=pdf&doc=reconciliation&period=custom&start=${encodeURIComponent(String(data.weekStart || ""))}&end=${encodeURIComponent(String(data.weekEnd || ""))}`,
           filename: "shanah-reconciliation.pdf",
-        })}>Reconciliation PDF</button>
+        })}>Service count reconciliation PDF</button>
       )}
     </div>
     </div>
@@ -1321,7 +1331,7 @@ function Thanks({ data, loading, onResend }: { data: Record<string, unknown>; lo
   );
 }
 
-function ReportView({ data, sample, report, onOpenPdf }: { data: Record<string, unknown>; sample: boolean; report?: ReportShape; onOpenPdf: (pdf: PdfRequest) => void }) {
+function ReportView({ data, sample, seniorPastor, report, onOpenPdf }: { data: Record<string, unknown>; sample: boolean; seniorPastor: boolean; report?: ReportShape; onOpenPdf: (pdf: PdfRequest) => void }) {
   const [period, setPeriod] = useState("week");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
@@ -1408,7 +1418,7 @@ function ReportView({ data, sample, report, onOpenPdf }: { data: Record<string, 
           <Score label="Donor-covered fees" value={formatCents(current.coveredFeeCents ?? 0)} />
           <Score label="Refunds and voids" value={formatCents(current.refundCents ?? 0)} />
           <Score label="Net contributions" value={formatCents(current.netCents ?? 0)} />
-          <Score label="Reconciliation" value={RECONCILIATION_LABELS[current.reconciliation || "none"] ?? "No service count for this period"} />
+          <Score label="Service count" value={RECONCILIATION_LABELS[current.reconciliation || "none"] ?? "No service count for this period"} />
         </div>
         <section className="fin-panel">
           <h2>Gross contributions by fund</h2>
@@ -1441,10 +1451,12 @@ function ReportView({ data, sample, report, onOpenPdf }: { data: Record<string, 
               <button type="button" className="fin-secondary" onClick={() => onOpenPdf({ title: "Quarterly contribution report", url: `/api/finance/team/export?format=pdf&period=quarter&anchor=${encodeURIComponent(end)}`, filename: `shanah-quarter-${end}.pdf` })}>Quarterly report</button>
               <button type="button" className="fin-secondary" onClick={() => onOpenPdf({ title: "Annual contribution report", url: `/api/finance/team/export?format=pdf&period=year&anchor=${encodeURIComponent(end)}`, filename: `shanah-year-${end}.pdf` })}>Annual report</button>
               <button type="button" className="fin-secondary" onClick={() => onOpenPdf({ title: "Building Fund report", url: `/api/finance/team/export?format=pdf&doc=building&period=custom&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`, filename: `shanah-building-${start}.pdf` })}>Building Fund</button>
-              <button type="button" className="fin-secondary" onClick={() => onOpenPdf({ title: "Reconciliation report", url: `/api/finance/team/export?format=pdf&doc=reconciliation&period=custom&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`, filename: `shanah-reconciliation-${start}.pdf` })}>Reconciliation</button>
+              <button type="button" className="fin-secondary" onClick={() => onOpenPdf({ title: "Service count reconciliation", url: `/api/finance/team/export?format=pdf&doc=reconciliation&period=custom&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`, filename: `shanah-reconciliation-${start}.pdf`, backLabel: "Back to Reports" })}>Service count report</button>
               <a className="fin-primary" href={`/api/finance/team/export?format=xlsx&period=custom&start=${start}&end=${end}`}>Excel</a>
             </>
           )}
+          <Link className="fin-secondary" href={hrefFor("service-counts/reconciliation", sample)}>Service Count Reconciliation</Link>
+          {seniorPastor ? <Link className="fin-secondary" href={hrefFor("reconciliation", sample)}>Processor Reconciliation</Link> : null}
         </div>
       </div>
     </div>
@@ -1662,7 +1674,7 @@ function Icon({ name }: { name: string }) {
   if (name === "overview") return <svg viewBox="0 0 24 24" {...common}><path d="M4 10.5 12 4l8 6.5V20H4z" /><path d="M10 20v-6h4v6" /></svg>;
   if (name === "activity") return <svg viewBox="0 0 24 24" {...common}><path d="M5 7h14M5 12h14M5 17h9" /></svg>;
   if (name === "church") return <svg viewBox="0 0 24 24" {...common}><path d="M4 20V10l8-6 8 6v10" /><path d="M10 20v-5h4v5" /></svg>;
-  if (name === "sheets" || name === "reconcile") return <svg viewBox="0 0 24 24" {...common}><path d="M6 4h9l3 3v13H6z" /><path d="M9 11h6M9 15h6" /></svg>;
+  if (name === "sheets" || name === "reconcile" || name === "reconciliation" || name === "service-counts/reconciliation") return <svg viewBox="0 0 24 24" {...common}><path d="M6 4h9l3 3v13H6z" /><path d="M9 11h6M9 15h6" /></svg>;
   if (name === "donors" || name === "access") return <svg viewBox="0 0 24 24" {...common}><circle cx="9" cy="9" r="3" /><path d="M4 19c1-3 3-4 5-4s4 1 5 4M17 11h4M19 9v4" /></svg>;
   if (name === "thanks") return <svg viewBox="0 0 24 24" {...common}><path d="M12 19s-7-4.4-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4.6-7 9-7 9z" /></svg>;
   if (name === "statements" || name === "categories") return <svg viewBox="0 0 24 24" {...common}><path d="M7 3h10v18H7zM9 8h6M9 12h6M9 16h4" /></svg>;
@@ -1676,11 +1688,11 @@ function initials(name: string) {
 }
 
 function titleFor(section: string) {
-  return ({ record: "Record a gift", count: "Sunday count", sheets: "Service counts", pending: "Pending review", activity: "Activity", reconcile: "Reconciliation", donors: "Donors", thanks: "Thank-you", reports: "Contribution Reports", statements: "Statements", settings: "Finance settings", categories: "Offering categories", covenant: "Covenant Partners", access: "Finance Team Access" } as Record<string, string>)[section] ?? "Finance";
+  return ({ record: "Record a gift", count: "Sunday count", sheets: "Service counts", pending: "Pending review", activity: "Activity", reconcile: "Processor Reconciliation", reconciliation: "Processor Reconciliation", "service-counts/reconciliation": "Service Count Reconciliation", donors: "Donors", thanks: "Thank-you", reports: "Contribution Reports", statements: "Statements", settings: "Finance settings", categories: "Offering categories", covenant: "Covenant Partners", access: "Finance Team Access" } as Record<string, string>)[section] ?? "Finance";
 }
 
 function subtitleFor(section: string) {
-  return ({ record: "One gift at a time", count: "Two counters, one fund at a time", activity: "Every gift, one list", reports: "Church-wide contributions for the selected period", statements: "Draft until a reviewer issues it", covenant: "Monthly partners, classified as tithe", access: "Who can open the Finance Workspace" } as Record<string, string>)[section] ?? "Finance team";
+  return ({ record: "One gift at a time", count: "Two counters, one fund at a time", activity: "Every gift, one list", reports: "Church-wide contributions for the selected period", reconciliation: "Stripe and Anedot fees, proceeds, and payouts", "service-counts/reconciliation": "Physical offering counts for this period", statements: "Draft until a reviewer issues it", covenant: "Monthly partners, classified as tithe", access: "Who can open the Finance Workspace" } as Record<string, string>)[section] ?? "Finance team";
 }
 
 type CountChoice = {
@@ -1867,7 +1879,8 @@ function sampleData(section: string): Record<string, unknown> {
       { id: "count-approved", serviceDate: "2026-11-22", serviceKey: "sunday_celebration", status: "approved", countedByName: "Ruth Boateng" },
     ],
   };
-  if (section === "reports" || section === "reconcile" || section === "") return {
+  if (section === "service-counts/reconciliation") return { report: sampleReport(), isSeniorPastor: true, scope: "full", canManageAccess: true };
+  if (section === "reports" || section === "reconciliation" || section === "reconcile" || section === "") return {
     pending: 2,
     recent: sampleGifts(),
     report: sampleReport(),
