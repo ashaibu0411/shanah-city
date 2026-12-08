@@ -18,6 +18,7 @@ export type StripeChargeNode = {
     status?: string;
     currency?: string;
     payout?: string | null;
+    created?: number;
   } | string | null;
 };
 
@@ -46,8 +47,9 @@ export type StripeGiftObjects = {
     payment_status?: string | null;
     status?: string | null;
     currency?: string | null;
+    created?: number | null;
     invoiceId?: string | null;
-    payment_intent?: { latest_charge?: StripeChargeNode | string | null } | string | null;
+    payment_intent?: { created?: number | null; latest_charge?: StripeChargeNode | string | null } | string | null;
   } | null;
   invoice?: {
     id?: string;
@@ -56,7 +58,7 @@ export type StripeGiftObjects = {
     amount_paid?: number | null;
     paidAt?: number | null;
     charge?: StripeChargeNode | string | null;
-    payment_intent?: { latest_charge?: StripeChargeNode | string | null } | string | null;
+    payment_intent?: { created?: number | null; latest_charge?: StripeChargeNode | string | null } | string | null;
     payments?: StripeInvoicePaymentNode[];
   } | null;
   payout?: { id: string; status: string; arrivalDate: string | null } | null;
@@ -75,7 +77,14 @@ export type ResolvedStripeGift = {
   reasonOverride: string | null;
   testReference: boolean;
   dateConflict: boolean;
+  paymentDate: string | null;
+  paymentDateSource: string | null;
+  checkoutDate: string | null;
+  balanceDate: string | null;
+  dateRule: PaymentDateRule;
   disputeOpen: boolean;
+  chargeId: string | null;
+  chargeCreatedUnix: number | null;
   objectKind: string;
   paymentStatus: string;
   payoutDetail: string | null;
@@ -87,6 +96,58 @@ function chargeNode(value: StripeChargeNode | string | null | undefined): Stripe
 
 function denverDate(unix: number) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(unix * 1000));
+}
+
+export type PaymentDateRule = "same_day" | "timezone" | "confirmation_delay" | "material" | null;
+
+/** Same payment when the Denver date matches, is a one-day UTC boundary, or the checkout date matches and the charge was confirmed later. */
+export function assessPaymentDate(givenOn: string, input: {
+  sessionCreated?: number | null;
+  intentCreated?: number | null;
+  chargeCreated?: number | null;
+  invoicePaidAt?: number | null;
+  confirmationCreated?: number | null;
+}) {
+  const dated = (unix: number | null | undefined, source: string) =>
+    unix == null ? null : { source, date: denverDate(unix), unix };
+  const known = [
+    dated(input.chargeCreated, "charge"),
+    dated(input.intentCreated, "payment_intent"),
+    dated(input.sessionCreated, "checkout_session"),
+    dated(input.invoicePaidAt, "invoice_paid"),
+    dated(input.confirmationCreated, "confirmation"),
+  ].filter((item): item is { source: string; date: string; unix: number } => Boolean(item));
+  if (!known.length) {
+    return { conflict: false, rule: null as PaymentDateRule, paymentDate: null, paymentDateSource: null, checkoutDate: null };
+  }
+  const charge = known.find((item) => item.source === "charge") ?? null;
+  const confirmation = known.find((item) => item.source === "confirmation") ?? null;
+  const checkout = known.find((item) => item.source === "checkout_session") ?? known.find((item) => item.source === "payment_intent") ?? confirmation ?? null;
+  const payment = charge ?? known[0];
+  const gap = (item: { date: string } | null) => item ? daysApart(givenOn, item.date) : 99;
+  if (charge && gap(charge) === 0) {
+    return { conflict: false, rule: "same_day" as const, paymentDate: charge.date, paymentDateSource: "charge", checkoutDate: checkout?.date ?? null };
+  }
+  if (charge && gap(charge) === 1) {
+    return { conflict: false, rule: "timezone" as const, paymentDate: charge.date, paymentDateSource: "charge", checkoutDate: checkout?.date ?? null };
+  }
+  if (checkout && gap(checkout) <= 1 && charge && charge.unix > checkout.unix + 86_400) {
+    return { conflict: false, rule: "confirmation_delay" as const, paymentDate: charge.date, paymentDateSource: "charge", checkoutDate: checkout.date };
+  }
+  if (confirmation && gap(confirmation) <= 1 && charge && gap(charge) > 1) {
+    return { conflict: false, rule: "confirmation_delay" as const, paymentDate: charge.date, paymentDateSource: "charge", checkoutDate: checkout?.date ?? confirmation.date };
+  }
+  const closest = known.reduce((best, item) => gap(item) < gap(best) ? item : best);
+  if (gap(closest) <= 1) {
+    return {
+      conflict: false,
+      rule: gap(closest) === 0 ? "same_day" as const : "timezone" as const,
+      paymentDate: closest.date,
+      paymentDateSource: closest.source,
+      checkoutDate: checkout?.date ?? null,
+    };
+  }
+  return { conflict: true, rule: "material" as const, paymentDate: payment.date, paymentDateSource: payment.source, checkoutDate: checkout?.date ?? null };
 }
 
 function daysApart(a: string, b: string) {
@@ -181,6 +242,13 @@ export function resolveStripeGift(input: StripeGiftObjects): ResolvedStripeGift 
     reasonOverride: null as string | null,
     testReference: Boolean(input.testReference),
     dateConflict: false,
+    paymentDate: null,
+    paymentDateSource: null,
+    checkoutDate: null,
+    balanceDate: null,
+    dateRule: null,
+    chargeId: null,
+    chargeCreatedUnix: null,
     objectKind: "stripe",
     paymentStatus: "",
   };
@@ -221,12 +289,21 @@ export function resolveStripeGift(input: StripeGiftObjects): ResolvedStripeGift 
   }
 
   const read = fromCharge(charge, input.payout ?? null);
-  let dateConflict = false;
-  const paidAt = invoice?.paidAt ?? charge?.created ?? null;
-  if (read.chargeObserved && paidAt != null && daysApart(input.givenOn, denverDate(paidAt)) > 1) {
-    dateConflict = true;
-    reason = reason ?? "payment_date_differs";
-  }
+  const intent = session?.payment_intent && typeof session.payment_intent === "object"
+    ? session.payment_intent
+    : invoice?.payment_intent && typeof invoice.payment_intent === "object"
+      ? invoice.payment_intent
+      : null;
+  const chargeFromSession = Boolean(session && session.mode !== "subscription" && session.payment_intent && typeof session.payment_intent === "object" && charge);
+  const dates = assessPaymentDate(input.givenOn, {
+    sessionCreated: session?.created ?? null,
+    intentCreated: intent?.created ?? null,
+    chargeCreated: charge?.created ?? null,
+    invoicePaidAt: chargeFromSession ? null : invoice?.paidAt ?? null,
+  });
+  const dateConflict = Boolean(read.chargeObserved && dates.conflict);
+  if (dateConflict) reason = reason ?? "payment_date_differs";
+  const txn = charge?.balance_transaction && typeof charge.balance_transaction === "object" ? charge.balance_transaction : null;
   if (read.disputeOpen) reason = "dispute_open";
   return {
     lookup: "ok",
@@ -234,6 +311,13 @@ export function resolveStripeGift(input: StripeGiftObjects): ResolvedStripeGift 
     reasonOverride: reason,
     testReference: false,
     dateConflict,
+    paymentDate: read.chargeObserved ? dates.paymentDate : null,
+    paymentDateSource: read.chargeObserved ? dates.paymentDateSource : null,
+    checkoutDate: read.chargeObserved ? dates.checkoutDate : null,
+    balanceDate: txn?.created ? denverDate(txn.created) : null,
+    dateRule: read.chargeObserved ? dates.rule : null,
+    chargeId: charge?.id ?? null,
+    chargeCreatedUnix: charge?.created ?? null,
     objectKind,
     paymentStatus,
   };

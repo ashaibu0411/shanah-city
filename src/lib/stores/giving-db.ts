@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import type { GivingFund, GivingMethod, GivingRecord } from "@/lib/giving-types";
 import { normalizeGivingEmail } from "@/lib/giving-types";
 import { centsFromLegacyFloat } from "@/lib/finance-team/money";
+import { excludedTestGiftIds } from "@/lib/finance-team/processor-test-exclusion";
 
 function mapRecord(record: {
   id: string;
@@ -97,8 +98,8 @@ export async function listGivingRecords(options?: {
     where,
     orderBy: [{ givenOn: "desc" }, { createdAt: "desc" }],
   });
-
-  return records.map(mapRecord);
+  const excluded = await excludedTestGiftIds();
+  return records.filter((record) => !excluded.has(record.id)).map(mapRecord);
 }
 
 export async function createGivingRecord(input: {

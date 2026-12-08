@@ -8,6 +8,7 @@ import {
   ANEDOT_SETTLEMENT_NOTE,
   sampleProcessorPreview,
   SETTLEMENT_APPROVAL_PHRASE,
+  TEST_EXCLUSION_PHRASE,
   settlementReasonLabel,
   summarizePreview,
   type KnownCents,
@@ -96,7 +97,9 @@ export function ProcessorReconciliation({
   const [progress, setProgress] = useState("");
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [tab, setTab] = useState<"matched" | "incomplete" | "unmatched">("incomplete");
+  const [tab, setTab] = useState<"matched" | "incomplete" | "unmatched" | "test">("incomplete");
+  const [dateReason, setDateReason] = useState("");
+  const [exclusionPhrase, setExclusionPhrase] = useState("");
   const [query, setQuery] = useState("");
   const [provider, setProvider] = useState("");
   const [start, setStart] = useState("");
@@ -182,6 +185,54 @@ export function ProcessorReconciliation({
     void readBatches(0);
   }
 
+  async function acceptDate(givingRecordId: string) {
+    if (sample) {
+      setNotice("Sample preview is not stored.");
+      return;
+    }
+    setRunning(true);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/finance/team", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "accept-payment-date", givingRecordId, reason: dateReason }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.error || "The date exception was not recorded.");
+      setDateReason("");
+      setNotice("Date exception recorded. The contribution date was not changed. Run the preview again.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "The date exception was not recorded.");
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  async function excludeTest(givingRecordId: string) {
+    if (sample) {
+      setNotice("Sample preview is not stored.");
+      return;
+    }
+    setRunning(true);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/finance/team", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "exclude-test-gift", givingRecordId, approval: exclusionPhrase }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.error || "The test transaction was not excluded.");
+      setExclusionPhrase("");
+      setNotice("Test transaction excluded from live reports. The original record remains. Run the preview again.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "The test transaction was not excluded.");
+    } finally {
+      setRunning(false);
+    }
+  }
+
   async function store() {
     if (!approved || !summary) return;
     if (sample) {
@@ -220,13 +271,6 @@ export function ProcessorReconciliation({
         <p className="fin-meta">Fully verified totals are the sum of the matched rows. Partial rows are separate. A missing amount stays Not recorded.</p>
         {generatedAt ? <p className="fin-meta">Last preview {formatFinanceTimestamp(generatedAt)}</p> : null}
       </section>
-      <div className="fin-scores">
-        <Score label="Online gifts" value={String(currentStatus.onlineGifts)} />
-        <Score label="Verified settlements" value={String(currentStatus.verifiedSettlements)} />
-        <Score label="Outstanding gifts" value={String(summary ? summary.partiallyVerified + summary.unresolved : currentStatus.outstanding)} />
-      </div>
-      <p className="fin-meta">Stripe gifts {currentStatus.stripeGifts}. Anedot gifts {currentStatus.anedotGifts}.</p>
-      {balance ? <p className="fin-meta">Current Stripe balance available {formatCents(balance.availableCents)}. Pending {formatCents(balance.pendingCents)}. This is today's processor balance, not a historical gift and not a bank deposit.</p> : null}
       <button type="button" className="fin-primary" disabled={running || !canPreview} onClick={runPreview}>
         {running ? progress || "Reading processor records" : "Run preview"}
       </button>
@@ -234,32 +278,84 @@ export function ProcessorReconciliation({
       {notice ? <p className="fin-panel" role="alert">{notice}</p> : null}
       {summary ? (
         <>
-          <section className="fin-panel">
-            <h2>Dry-run summary</h2>
-            <p className="fin-meta">Nothing is stored until you approve this preview. Fully verified {summary.fullyVerified}. Partially verified {summary.partiallyVerified}. Unresolved {summary.unresolved}.</p>
-            <div className="fin-scores">
-              <Score label="Matched" value={String(summary.matched)} />
-              <Score label="Incomplete" value={String(summary.incomplete)} />
-              <Score label="Unmatched" value={String(summary.unmatched)} />
-              <Score label="Outstanding" value={formatCents(summary.outstandingContributionCents)} />
+          <section className="fin-balance" aria-label="Processor balance">
+            <div>
+              <span>Stripe balance</span>
+              <strong>{balance ? formatCents(balance.availableCents) : "Not recorded"}</strong>
+              <span>Available today. Not a bank deposit.</span>
             </div>
-            <p className="fin-recon-note"><span>Fully verified processor fees</span><strong>{knownMoney(summary.processorFees)}</strong></p>
-            <p className="fin-recon-note"><span>Fully verified donor-covered fees</span><strong>{knownMoney(summary.donorCoveredFees)}</strong></p>
-            <p className="fin-recon-note"><span>Fully verified church-absorbed fees</span><strong>{knownMoney(summary.churchAbsorbedFees)}</strong></p>
-            <p className="fin-recon-note"><span>Fully verified refunds</span><strong>{knownMoney(summary.refunds)}</strong></p>
-            <p className="fin-recon-note"><span>Fully verified net processor proceeds</span><strong>{knownMoney(summary.netProceeds)}</strong></p>
-            <p className="fin-recon-note"><span>Partial processor fees</span><strong>{knownMoney(summary.partialProcessorFees)}</strong></p>
-            <p className="fin-recon-note"><span>Paid processor payouts</span><strong>{summary.payoutsMatched}</strong></p>
-            <p className="fin-recon-note"><span>Confirmed bank deposits</span><strong>Not recorded</strong></p>
-            <p className="fin-meta">A balance that became available may already have been paid out. It does not mean the money is still in Stripe, and it is not a bank deposit.</p>
-            <p className="fin-meta">{ANEDOT_SETTLEMENT_NOTE}</p>
-            {canExport ? <button type="button" className="fin-secondary" onClick={() => downloadCsv(lines)}>Download reconciliation report</button> : null}
+            <div>
+              <span>Pending</span>
+              <strong>{balance ? formatCents(balance.pendingCents) : "Not recorded"}</strong>
+            </div>
+            <div>
+              <span>Matched</span>
+              <strong>{summary.matched}</strong>
+            </div>
+            <div>
+              <span>Incomplete</span>
+              <strong>{summary.incomplete}</strong>
+            </div>
+            <div>
+              <span>Unmatched</span>
+              <strong>{summary.unmatched}</strong>
+            </div>
+            <div>
+              <span>Test</span>
+              <strong>{summary.testGifts}</strong>
+            </div>
           </section>
+          <div className="fin-summary-grid">
+            <section className="fin-panel">
+              <h2>Fully verified</h2>
+              <Bridge summary={summary} />
+              <p className="fin-meta">Partial processor fees {knownMoney(summary.partialProcessorFees)}. Paid processor payouts {summary.payoutsMatched}. Bank deposits not recorded.</p>
+              {canExport ? <button type="button" className="fin-secondary" onClick={() => downloadCsv(lines)}>Download reconciliation report</button> : null}
+            </section>
+            <section className="fin-panel">
+              <h2>Fee coverage</h2>
+              <p className="fin-recon-note"><span>Actual processor fees</span><strong>{knownMoney(summary.processorFees)}</strong></p>
+              <p className="fin-recon-note"><span>Additional amounts paid by donors</span><strong>{knownMoney(summary.additionalDonorPaid)}</strong></p>
+              <p className="fin-recon-note"><span>Donor fee coverage applied</span><strong>{knownMoney(summary.donorFeeApplied)}</strong></p>
+              <p className="fin-recon-note"><span>Church-absorbed fees</span><strong>{knownMoney(summary.churchAbsorbedFees)}</strong></p>
+              <p className="fin-recon-note"><span>Excess donor fee coverage</span><strong>{knownMoney(summary.excessDonorFeeCoverage)}</strong></p>
+              <p className="fin-recon-note"><span>Refunds</span><strong>{knownMoney(summary.refunds)}</strong></p>
+              <p className="fin-meta">Actual processor fees equal donor fee coverage applied plus church-absorbed fees. Excess coverage is not assigned to a fund and is not added to giving credit.</p>
+            </section>
+            <section className="fin-panel fin-approval" aria-label="Reconciliation approval">
+              <h2>Reconciliation Approval</h2>
+              <p className="fin-meta">{signedLine(approverName, approverRole)}</p>
+              <p className="fin-recon-note"><span>Fully verified</span><strong>{summary.fullyVerified}</strong></p>
+              <p className="fin-recon-note"><span>Partially verified</span><strong>{summary.partiallyVerified}</strong></p>
+              <p className="fin-recon-note"><span>Test, excluded from outstanding</span><strong>{summary.testGifts} · {formatCents(summary.testContributionCents)}</strong></p>
+              <p className="fin-recon-note"><span>Outstanding contributions</span><strong>{formatCents(summary.outstandingContributionCents)}</strong></p>
+              <p className="fin-recon-note"><span>Verified net proceeds</span><strong>{knownMoney(summary.netProceeds)}</strong></p>
+              <p className="fin-meta">Stored settlements {currentStatus.verifiedSettlements}. Online gifts {currentStatus.onlineGifts}. Storing does not change giving credit.</p>
+              {canApprove ? (
+                <>
+                  <label className="fin-check">
+                    <input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} />
+                    <span>I reviewed the matched, incomplete, unmatched, and test records in this preview.</span>
+                  </label>
+                  <label>
+                    Approval phrase
+                    <input value={phrase} onChange={(event) => setPhrase(event.target.value)} autoComplete="off" spellCheck={false} aria-describedby="fin-approval-phrase" />
+                  </label>
+                  <p id="fin-approval-phrase" className="fin-meta">{SETTLEMENT_APPROVAL_PHRASE}</p>
+                  <button type="button" className="fin-primary" disabled={!approved} onClick={() => void store()}>Store verified settlements</button>
+                </>
+              ) : (
+                <p className="fin-meta">Approval is available to the Senior Pastor, a Finance Administrator, or an administrator granted reconciliation approval.</p>
+              )}
+            </section>
+          </div>
+          <p className="fin-meta">{ANEDOT_SETTLEMENT_NOTE}</p>
           <div className="fin-tabs" role="tablist" aria-label="Reconciliation groups">
             {([
               ["matched", `Matched ${summary.matched}`],
               ["incomplete", `Incomplete ${summary.incomplete}`],
               ["unmatched", `Unmatched ${summary.unmatched}`],
+              ["test", `Test ${summary.testGifts}`],
             ] as const).map(([key, label]) => (
               <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "is-on" : ""} onClick={() => setTab(key)}>{label}</button>
             ))}
@@ -305,12 +401,12 @@ export function ProcessorReconciliation({
                         <td className="num">{formatCents(line.contributionCents)}</td>
                         <td className="num">{money(line.processorFeeCents)}</td>
                         <td className="num">{money(line.netProceedsCents)}</td>
-                        <td>{line.verification === "full" ? "Fully verified" : line.verification === "partial" ? "Partially verified" : "Outstanding"}</td>
+                        <td>{statusLabel(line)}</td>
                         <td><button type="button" className="fin-secondary" aria-expanded={open} onClick={() => setOpenKey(open ? "" : key)}>{open ? "Hide" : "Expand"}</button></td>
                       </tr>
                       {open ? (
                         <tr>
-                          <td colSpan={9}><Detail line={line} /></td>
+                          <td colSpan={9}><Detail line={line} canApprove={canApprove} running={running} dateReason={dateReason} onDateReason={setDateReason} onAcceptDate={() => void acceptDate(line.givingRecordId)} exclusionPhrase={exclusionPhrase} onExclusionPhrase={setExclusionPhrase} onExclude={() => void excludeTest(line.givingRecordId)} /></td>
                         </tr>
                       ) : null}
                     </Fragment>
@@ -333,7 +429,7 @@ export function ProcessorReconciliation({
                     </span>
                     <span className="fin-row-end"><span className="fin-amount-sm">{formatCents(line.contributionCents)}</span><span className="fin-recon-chevron" aria-hidden="true">{open ? "▴" : "▾"}</span></span>
                   </button>
-                  {open ? <Detail line={line} /> : null}
+                  {open ? <Detail line={line} canApprove={canApprove} running={running} dateReason={dateReason} onDateReason={setDateReason} onAcceptDate={() => void acceptDate(line.givingRecordId)} exclusionPhrase={exclusionPhrase} onExclusionPhrase={setExclusionPhrase} onExclude={() => void excludeTest(line.givingRecordId)} /> : null}
                 </article>
               );
             }) : <p className="fin-meta">No gifts in this tab match the filters.</p>}
@@ -341,33 +437,6 @@ export function ProcessorReconciliation({
           {summary.unresolved + summary.partiallyVerified > 0 ? (
             <button type="button" className="fin-secondary" disabled={running || sample || !canPreview} onClick={() => void readBatches(0)}>Retry unresolved gifts</button>
           ) : null}
-          <section className="fin-panel fin-approval" aria-label="Reconciliation approval">
-            <h2>Reconciliation Approval</h2>
-            <p className="fin-meta">{signedLine(approverName, approverRole)}</p>
-            <p className="fin-recon-note"><span>Fully verified records</span><strong>{summary.fullyVerified}</strong></p>
-            <p className="fin-recon-note"><span>Partially verified records</span><strong>{summary.partiallyVerified}</strong></p>
-            <p className="fin-recon-note"><span>Outstanding records</span><strong>{summary.unresolved + summary.partiallyVerified}</strong></p>
-            <p className="fin-recon-note"><span>Total eligible contributions</span><strong>{formatCents(summary.outstandingContributionCents + lines.filter((line) => line.verification === "full").reduce((total, line) => total + line.contributionCents, 0))}</strong></p>
-            <p className="fin-recon-note"><span>Verified processor fees</span><strong>{knownMoney(summary.processorFees)}</strong></p>
-            <p className="fin-recon-note"><span>Verified net proceeds</span><strong>{knownMoney(summary.netProceeds)}</strong></p>
-            <p className="fin-meta">Storing does not create gifts or change fund allocations or giving credit. If the processor returns different figures, this approval is rejected.</p>
-            {canApprove ? (
-              <>
-                <label className="fin-check">
-                  <input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} />
-                  <span>I reviewed the matched, incomplete, and unmatched records in this preview.</span>
-                </label>
-                <label>
-                  Approval phrase
-                  <input value={phrase} onChange={(event) => setPhrase(event.target.value)} autoComplete="off" spellCheck={false} aria-describedby="fin-approval-phrase" />
-                </label>
-                <p id="fin-approval-phrase" className="fin-meta">{SETTLEMENT_APPROVAL_PHRASE}</p>
-                <button type="button" className="fin-primary" disabled={!approved} onClick={() => void store()}>Store verified settlements</button>
-              </>
-            ) : (
-              <p className="fin-meta">Approval is available to the Senior Pastor, a Finance Administrator, or an administrator granted reconciliation approval.</p>
-            )}
-          </section>
           {canHistory ? (
             <section className="fin-panel" aria-label="Reconciliation approval history">
               <h2>Approval history</h2>
@@ -392,15 +461,66 @@ function signedLine(name: string, role: string) {
   return `${name} · ${role}`;
 }
 
-function Detail({ line }: { line: ProcessorPreviewLine }) {
+function statusLabel(line: ProcessorPreviewLine) {
+  if (line.classification === "test") return line.excludedFromReports ? "Test, excluded from reports" : "Test transaction";
+  if (line.verification === "full") return "Fully verified";
+  if (line.verification === "partial") return "Partially verified";
+  return "Outstanding";
+}
+
+function dateRuleCopy(line: ProcessorPreviewLine) {
+  if (line.dateRule === "same_day") return "The Denver processor payment date matches the recorded gift date.";
+  if (line.dateRule === "timezone") return "The dates differ by one calendar day, a Denver and UTC boundary. The payment reference, amount, and currency match.";
+  if (line.dateRule === "confirmation_delay") return "The recorded gift date is the verified Stripe confirmation. The charge date is different because confirmation was not the same Denver day. The payment reference, amount, and currency match.";
+  if (line.dateRule === "exception") return "An authorized reviewer accepted this date difference. The original contribution date was not changed.";
+  if (line.dateRule === "material") return "The processor payment date is more than a timezone boundary or confirmation delay away from the recorded gift date.";
+  return "";
+}
+
+function Bridge({ summary }: { summary: ProcessorPreviewSummary }) {
+  const bridge = summary.bridge;
+  const rows: [string, string][] = [
+    ["Original contributions", formatCents(bridge.contributionCents)],
+    ["Additional donor-paid amounts", formatCents(bridge.additionalDonorPaidCents)],
+    ["Actual processor fees", formatCents(bridge.processorFeeCents)],
+    ["Refunds", formatCents(bridge.refundCents)],
+    ["Verified processor adjustments", formatCents(bridge.adjustmentCents)],
+    ["Net processor proceeds", formatCents(bridge.expectedNetCents)],
+  ];
+  return (
+    <div className="fin-bridge">
+      {rows.map(([label, value]) => <p key={label}><span>{label}</span><strong>{value}</strong></p>)}
+      <p className="fin-meta">{bridge.differenceCents === 0 ? "The verified net proceeds match this bridge. These figures are fully verified gifts only." : `Remaining difference ${formatCents(bridge.differenceCents)}. Fully verified gifts only.`}</p>
+    </div>
+  );
+}
+
+function Detail({ line, canApprove, running, dateReason, onDateReason, onAcceptDate, exclusionPhrase, onExclusionPhrase, onExclude }: {
+  line: ProcessorPreviewLine;
+  canApprove: boolean;
+  running: boolean;
+  dateReason: string;
+  onDateReason: (value: string) => void;
+  onAcceptDate: () => void;
+  exclusionPhrase: string;
+  onExclusionPhrase: (value: string) => void;
+  onExclude: () => void;
+}) {
+  const excess = line.donorCoveredFeeCents != null && line.processorFeeCents != null ? Math.max(0, line.donorCoveredFeeCents - line.processorFeeCents) : null;
   return (
     <div className="fin-alloc-list">
+      <p>Recorded gift date <strong>{formatFinanceDay(line.givenOn)}</strong></p>
+      <p>Processor payment date <strong>{line.paymentDate ? formatFinanceDay(line.paymentDate) : "Not recorded"}</strong></p>
+      {line.checkoutDate ? <p>Checkout date <strong>{formatFinanceDay(line.checkoutDate)}</strong></p> : null}
+      {line.balanceDate ? <p>Balance transaction date <strong>{formatFinanceDay(line.balanceDate)}</strong></p> : null}
+      {dateRuleCopy(line) ? <p className="fin-meta">{dateRuleCopy(line)}</p> : null}
       <p>Original contribution <strong>{formatCents(line.contributionCents)}</strong></p>
       <p>Giving credit <strong>{formatCents(line.contributionCents)}</strong></p>
       <p>Total charged <strong>{money(line.chargedCents)}</strong></p>
       <p>Donor-covered fees <strong>{money(line.donorCoveredFeeCents)}</strong></p>
       <p>Actual processor fees <strong>{money(line.processorFeeCents)}</strong></p>
       <p>Church-absorbed fees <strong>{money(line.churchAbsorbedFeeCents)}</strong></p>
+      {excess ? <p>Excess donor fee coverage <strong>{formatCents(excess)}</strong></p> : null}
       <p>Refunds <strong>{money(line.refundCents)}</strong></p>
       <p>Adjustments <strong>{money(line.adjustmentCents)}</strong></p>
       <p>Net processor proceeds <strong>{money(line.netProceedsCents)}</strong></p>
@@ -410,7 +530,26 @@ function Detail({ line }: { line: ProcessorPreviewLine }) {
       <p className="fin-meta">{line.referenceTail ? `Reference ending ${line.referenceTail}` : "No payment reference"}</p>
       {line.settlementDate ? <p className="fin-meta">Processor settlement date {formatFinanceTimestamp(line.settlementDate)}</p> : <p className="fin-meta">Payout date not recorded</p>}
       {settlementReasonLabel(line.reason) ? <p className="fin-meta">{settlementReasonLabel(line.reason)}</p> : null}
-      <p className="fin-meta">{line.verification === "full" ? "Transaction figures are complete. The bank deposit is still not confirmed." : line.willStore ? "Only the known figures can be stored." : "This gift stays outstanding."}</p>
+      <p className="fin-meta">{line.classification === "test" ? "Confirmed Stripe test payment. Excluded from outstanding reconciliation totals. It stays in live income and reports until an authorized approver excludes it." : line.verification === "full" ? "Transaction figures are complete. The bank deposit is still not confirmed." : line.willStore ? "Only the known figures can be stored." : "This gift stays outstanding."}</p>
+      {line.dateRule === "material" && canApprove ? (
+        <form onSubmit={(event) => { event.preventDefault(); onAcceptDate(); }}>
+          <label>Reason for accepting this date difference
+            <textarea value={dateReason} onChange={(event) => onDateReason(event.target.value)} rows={3} required minLength={12} />
+          </label>
+          <button type="submit" className="fin-secondary" disabled={running || dateReason.trim().length < 12}>Accept date difference</button>
+          <p className="fin-meta">This records an exception. It does not change the contribution date.</p>
+        </form>
+      ) : null}
+      {line.classification === "test" && !line.excludedFromReports && canApprove ? (
+        <form onSubmit={(event) => { event.preventDefault(); onExclude(); }}>
+          <p className="fin-meta">Impact: {formatCents(line.contributionCents)} {fundLabel(line.fund)} on {formatFinanceDay(line.givenOn)} leaves church income, giving reports, weekly and annual totals, donor statements, and Covenant Partner matching. The original record remains.</p>
+          <label>Exclusion phrase
+            <input value={exclusionPhrase} onChange={(event) => onExclusionPhrase(event.target.value)} autoComplete="off" spellCheck={false} />
+          </label>
+          <p className="fin-meta">{TEST_EXCLUSION_PHRASE}</p>
+          <button type="submit" className="fin-secondary" disabled={running || exclusionPhrase.trim() !== TEST_EXCLUSION_PHRASE}>Exclude from live reports</button>
+        </form>
+      ) : null}
     </div>
   );
 }

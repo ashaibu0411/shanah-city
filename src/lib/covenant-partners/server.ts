@@ -4,6 +4,7 @@ import { FinanceAuthError, type FinanceActor } from "@/lib/finance-team/access-s
 import { allowsFinanceAction, type FinanceAction } from "@/lib/finance-team/roles";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
 import { splitProcessorGift } from "@/lib/finance-team/processor-gift";
+import { excludedTestGiftIds } from "@/lib/finance-team/processor-test-exclusion";
 import { recordPushInboxItem } from "@/lib/push-inbox-server";
 import { sendPushToUsers } from "@/lib/push-server";
 import { canSendSms, normalizeUsPhone } from "@/lib/sms-server";
@@ -559,8 +560,10 @@ export async function matchPartnerGifts(actor: FinanceActor, partnershipId: stri
   const records = await prisma.givingRecord.findMany({
     where: { userId: partner.userId, fund: { in: ["tithe", "tithes"] }, givenOn: { gte: partner.startDate, lte: end } },
   });
+  const excluded = await excludedTestGiftIds();
   let matched = 0;
   for (const record of records) {
+    if (excluded.has(record.id)) continue;
     const before = await prisma.covenantAllocation.findUnique({ where: { givingRecordId: record.id } });
     if (before) continue;
     try {

@@ -4,7 +4,7 @@ import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { FinanceAuthError, getFinanceActor } from "@/lib/finance-team/access-server";
 import { periodRange, previousRange } from "@/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
-import { applyProcessorSettlement, previewProcessorSettlement, ProcessorSettlementError } from "@/lib/finance-team/processor-reconciliation-server";
+import { acceptPaymentDateException, applyProcessorSettlement, excludeTestProcessorGift, previewProcessorSettlement, ProcessorSettlementError } from "@/lib/finance-team/processor-reconciliation-server";
 import { FinanceInputError } from "@/lib/finance-team/workspace-server";
 import * as finance from "@/lib/finance-team/workspace-server";
 import type { ContributionDraft } from "@/lib/finance-team/entry";
@@ -189,6 +189,12 @@ export async function POST(request: Request) {
     }
     if (action === "apply-processor-settlement") {
       return json(await applyProcessorSettlement(auth.actor, String(body.approval ?? ""), Array.isArray(body.parts) ? body.parts : []));
+    }
+    if (action === "accept-payment-date") {
+      return json(await acceptPaymentDateException(auth.actor, String(body.givingRecordId ?? ""), String(body.reason ?? "")));
+    }
+    if (action === "exclude-test-gift") {
+      return json(await excludeTestProcessorGift(auth.actor, String(body.givingRecordId ?? ""), String(body.approval ?? "")));
     }
     return json({ error: "Unknown finance action." }, { status: 404 });
   } catch (error) {
