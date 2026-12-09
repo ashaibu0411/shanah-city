@@ -169,8 +169,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.cert-pdf-bar button,
-.cert-pdf-tools button {
+.cert-pdf-bar button {
   min-height: 44px;
   border: 0;
   background: transparent;
@@ -180,27 +179,72 @@
   font-weight: 650;
 }
 .cert-pdf-tools {
-  flex-wrap: wrap;
-  padding: 0 max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px max(6px, env(safe-area-inset-right)) 6px max(6px, env(safe-area-inset-left));
 }
+@media (min-width: 720px) {
+  .cert-pdf-tools { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+.cert-pdf-tools button {
+  min-height: 48px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.1;
+  padding: 4px 2px;
+}
+.cert-pdf-tools button:disabled { opacity: 0.4; }
+.cert-pdf-tools svg { width: 18px; height: 18px; }
 .cert-pdf-stage {
   flex: 1;
   min-height: 0;
   overflow: auto;
+  display: flex;
   background: #e7e5e4;
-  touch-action: pan-x pan-y pinch-zoom;
+  padding: 8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  touch-action: pan-x pan-y;
 }
-.cert-pdf-stage iframe {
-  display: block;
-  height: auto;
-  border: 0;
+.cert-pdf-sheet {
+  margin: auto;
+  flex: none;
   background: white;
+  box-shadow: 0 1px 3px rgba(16, 38, 74, 0.16);
 }
-.cert-pdf-help {
-  margin: 0;
-  padding: 12px max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
-  background: #fff;
-  font-size: 13px;
+.cert-pdf-sheet canvas { display: block; }
+.cert-pdf-status {
+  margin: auto;
+  max-width: 280px;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.cert-pdf-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.cert-pdf-status-actions button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: #10264a;
+  color: #f8f7f4;
+  padding: 0 14px;
+  font: inherit;
+  font-weight: 650;
 }
 html.dark .cert-wrap,
 html.dark .cert-pdf { color: #f5f5f4; }
@@ -212,8 +256,7 @@ html.dark .cert-hit,
 html.dark .cert-row,
 html.dark .cert-type,
 html.dark .cert-pdf-bar,
-html.dark .cert-pdf-tools,
-html.dark .cert-pdf-help {
+html.dark .cert-pdf-tools {
   background: #141b2d;
   color: #f5f5f4;
   border-color: rgba(255, 255, 255, 0.12);

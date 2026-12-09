@@ -10,6 +10,45 @@ import { combineCertificatePdfs, renderBabyDedicationPdf, renderCalibrationPdf, 
 import { OFFICIAL_LOGO_ASSET } from "../src/lib/certificates/types";
 import { certificateIssueAllowed, parseDraft } from "../src/lib/certificates/validate";
 import { dedicationParagraphs, defaultDraft, presentationKind } from "../src/lib/certificates/wording";
+import { certificateDisplaySize } from "../src/lib/certificates/viewer-fit";
+
+const fittedPhone = certificateDisplaySize({
+  pageWidth: 792,
+  pageHeight: 612,
+  viewportWidth: 320,
+  viewportHeight: 180,
+  mode: "page",
+  userZoom: 1,
+});
+assert.ok(fittedPhone.width <= 320.1 && fittedPhone.height <= 180.1, "fit page stays inside a short phone viewport");
+assert.ok(Math.abs(fittedPhone.width / fittedPhone.height - 792 / 612) < 0.01);
+const fittedWidth = certificateDisplaySize({
+  pageWidth: 792,
+  pageHeight: 612,
+  viewportWidth: 390,
+  viewportHeight: 200,
+  mode: "width",
+  userZoom: 1,
+});
+assert.ok(Math.abs(fittedWidth.width - 390) < 0.1);
+assert.ok(fittedWidth.height > 200, "fit width may be taller than the screen");
+const once = certificateDisplaySize({
+  pageWidth: 792,
+  pageHeight: 612,
+  viewportWidth: 390,
+  viewportHeight: 500,
+  mode: "page",
+  userZoom: 1,
+});
+const twice = certificateDisplaySize({
+  pageWidth: 792,
+  pageHeight: 612,
+  viewportWidth: 390,
+  viewportHeight: 500,
+  mode: "page",
+  userZoom: 2,
+});
+assert.ok(Math.abs(twice.width - once.width * 2) < 0.2, "zoom is applied once");
 
 const logo = readFileSync(path.join(process.cwd(), OFFICIAL_LOGO_ASSET));
 assert.equal(logo.readUInt32BE(16), 1024);
@@ -182,6 +221,21 @@ const out = path.join(process.cwd(), "docs", "certificates", "samples");
 mkdirSync(out, { recursive: true });
 writeFileSync(path.join(out, "baby-dedication-complete-letter.pdf"), first.certificate.pdf);
 writeFileSync(path.join(out, "baby-dedication-preprinted-a4.pdf"), second);
+const { getDocument, GlobalWorkerOptions } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+const { pathToFileURL } = await import("node:url");
+GlobalWorkerOptions.workerSrc = pathToFileURL(path.join(process.cwd(), "public/certificates/pdf.worker.min.mjs")).href;
+for (const file of ["baby-dedication-complete-letter.pdf", "baby-dedication-preprinted-a4.pdf"]) {
+  const data = new Uint8Array(readFileSync(path.join(out, file)));
+  const loaded = await getDocument({ data, isEvalSupported: false }).promise;
+  assert.equal(loaded.numPages, 1);
+  const page = await loaded.getPage(1);
+  const text = (await page.getTextContent()).items.map((item) => ("str" in item ? item.str : "")).join(" ");
+  assert.match(text, /BABY DEDICATION/);
+  assert.match(text, /Élise Ama/);
+  assert.match(text, /Psalm 127:3/);
+  assert.equal(text.includes("Private admin note"), false);
+  await loaded.destroy();
+}
 console.log("certificates ok");
 }
 
