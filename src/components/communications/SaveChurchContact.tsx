@@ -22,10 +22,10 @@ export function SaveChurchContact({ variant = "public" }: { variant?: "public" |
 
   return (
     <section className={variant === "app" ? "rounded-2xl bg-white p-4 ring-1 ring-night-900/8 dark:bg-[var(--color-surface)] dark:ring-white/10" : undefined}>
-      <h2 className={variant === "website" ? "font-extrabold" : "font-display text-lg font-semibold text-night-900 dark:text-sand-100"}>
+      <h2 className={variant === "website" ? "font-extrabold text-[#17191c]" : variant === "public" ? "font-display text-lg font-semibold text-[#17191c]" : "font-display text-lg font-semibold text-night-900 dark:text-sand-100"}>
         Save Church Contact
       </h2>
-      <p className={variant === "website" ? "mt-1 text-slate-600" : "mt-2 text-sm leading-relaxed text-night-600 dark:text-sand-300"}>
+      <p className={variant === "website" ? "mt-1 leading-7 text-slate-600" : variant === "public" ? "mt-2 text-sm leading-relaxed text-[#667085]" : "mt-2 text-sm leading-relaxed text-night-600 dark:text-sand-300"}>
         {COPY} Digital messages use {CHURCH_DIGITAL_CONTACT.phoneDisplay}.
       </p>
       <a className={buttonClass} href={CHURCH_DIGITAL_CONTACT.downloadPath}>Save Church Contact</a>
