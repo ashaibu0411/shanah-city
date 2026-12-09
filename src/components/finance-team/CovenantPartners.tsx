@@ -889,8 +889,8 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
                   <button className="fin-secondary" type="submit">Search contributions</button>
                   {matches.map((row) => (
                     <button type="button" key={`${row.kind}-${row.id}`} className="fin-row" onClick={() => void partnerAction("match-gift", { givingRecordId: row.kind === "giving" ? row.id : null, contributionId: row.kind === "contribution" ? row.id : null, periodKey: giftMonth || period, reason: giftReason })}>
-                      <span><strong>{formatCents(row.amountCents)}</strong><br /><span className="fin-meta">{row.method} · {formatFinanceDay(row.givenOn)} · {row.reference || "No reference"}{row.inServiceCount ? " · Already in a service count" : ""}</span></span>
-                      <span>Match</span>
+                      <span className="fin-row-copy"><strong>{formatCents(row.amountCents)}</strong><br /><span className="fin-meta">{row.method} · {formatFinanceDay(row.givenOn)} · {row.reference || "No reference"}{row.inServiceCount ? " · Already in a service count" : ""}</span></span>
+                      <span className="fin-row-end">Match</span>
                     </button>
                   ))}
                 </form>

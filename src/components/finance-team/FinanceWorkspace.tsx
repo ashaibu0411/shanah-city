@@ -75,6 +75,8 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
   const loadRequest = useRef(0);
   const [more, setMore] = useState(initialMore);
   const [compactHead, setCompactHead] = useState(false);
+  const headRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [knownScope, setKnownScope] = useState(sample ? "full" : "");
   const [knownAccess, setKnownAccess] = useState(sample);
   const [pdfDoc, setPdfDoc] = useState<PdfRequest | null>(null);
@@ -487,6 +489,24 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
     setMore(initialMore);
   }, [section, initialMore]);
 
+  useLayoutEffect(() => {
+    const head = headRef.current;
+    const scroll = scrollRef.current;
+    if (!head || !scroll) return;
+    const fix = () => {
+      const overlap = Math.ceil(head.getBoundingClientRect().bottom - scroll.getBoundingClientRect().top);
+      scroll.style.paddingTop = overlap > 0 ? `${overlap}px` : "";
+    };
+    fix();
+    const observer = new ResizeObserver(fix);
+    observer.observe(head);
+    window.addEventListener("resize", fix);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", fix);
+    };
+  }, [section, compactHead]);
+
   useEffect(() => {
     if (section !== "" || window.location.hash !== "#activity") return;
     document.getElementById("fin-activity")?.scrollIntoView({ block: "start" });
@@ -533,7 +553,7 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
         </p>
       ) : null}
       {section === "" ? null : (
-        <div className="fin-record-head">
+        <div className="fin-record-head" ref={headRef}>
           {section === "record" && !savedGift && step > 0 ? (
             <FinanceNavHeader label="Previous step" onBack={() => setStep(step - 1)} />
           ) : navOverride ? (
@@ -549,7 +569,7 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
           </header>
         </div>
       )}
-      <div className="fin-scroll" onScroll={(event) => setCompactHead(event.currentTarget.scrollTop > 12)}>
+      <div className="fin-scroll" ref={scrollRef} onScroll={(event) => setCompactHead(event.currentTarget.scrollTop > 12)}>
       {section === "" ? (
         <Home
           sample={sample}
@@ -1092,7 +1112,7 @@ function GiftRows({ rows }: { rows: GiftRow[] }) {
         return (
           <div className="fin-row fin-gift-row" key={row.id}>
             <span className={`fin-icon ${COLORS[index % COLORS.length]}`}><Icon name="gift" /></span>
-            <span>
+            <span className="fin-row-copy">
               <p>{row.donorName}</p>
               {split ? (
                 <button type="button" className="fin-link" onClick={() => setOpenId((current) => current === row.id ? "" : row.id)} aria-expanded={openId === row.id}>
@@ -1189,7 +1209,8 @@ function PendingList({ data, sample, loading, onVerify, onNav }: { data: Record<
       <div className="fin-panel">
         {contributions.map((row) => (
           <button key={row.id} type="button" className="fin-row" onClick={() => setSelected(row)}>
-            <span><strong>{row.donorName}</strong><br /><span className="fin-meta">{METHOD_LABELS[row.method] ?? row.method} · {formatCents(row.amountCents)}</span></span>
+            <span className="fin-row-copy"><strong>{row.donorName}</strong><br /><span className="fin-meta">{METHOD_LABELS[row.method] ?? row.method}</span></span>
+            <span className="fin-amount-sm">{formatCents(row.amountCents)}</span>
           </button>
         ))}
         {!contributions.length ? <p className="fin-meta">{loading ? "Loading pending gifts" : "No gifts are waiting."}</p> : null}
@@ -1233,14 +1254,36 @@ function Reconcile({ data, sample, loading, onOpenPdf }: { data: Record<string, 
 
 const ACTIVITY_STATUS: Record<string, string> = { verified: "Completed", pending: "Pending", reversed: "Voided" };
 
+function activityDateHeading(givenOn: string) {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(givenOn);
+  if (!parts) return givenOn;
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]), 12)));
+}
+
+function processorOf(method: string) {
+  if (method === "stripe") return "stripe";
+  if (method === "anedot") return "anedot";
+  return "recorded";
+}
+
 function ActivityList({ sample, data, loading, onOpenPdf }: { sample: boolean; data: Record<string, unknown>; loading: boolean; onOpenPdf: (pdf: PdfRequest) => void }) {
   const rows = ((data.transactions as ActivityRow[] | undefined) ?? (sample ? sampleActivity() : []));
   const [query, setQuery] = useState("");
   const [method, setMethod] = useState("");
   const [fund, setFund] = useState("");
   const [status, setStatus] = useState("");
+  const [processor, setProcessor] = useState("");
+  const [donor, setDonor] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [draft, setDraft] = useState({ method: "", fund: "", status: "", processor: "", donor: "", start: "", end: "" });
   const [selectedId, setSelectedId] = useState("");
   useEffect(() => {
     try {
@@ -1249,6 +1292,8 @@ function ActivityList({ sample, data, loading, onOpenPdf }: { sample: boolean; d
       if (saved.method) setMethod(saved.method);
       if (saved.fund) setFund(saved.fund);
       if (saved.status) setStatus(saved.status);
+      if (saved.processor) setProcessor(saved.processor);
+      if (saved.donor) setDonor(saved.donor);
       if (saved.start) setStart(saved.start);
       if (saved.end) setEnd(saved.end);
       if (saved.selectedId) setSelectedId(saved.selectedId);
@@ -1259,23 +1304,66 @@ function ActivityList({ sample, data, loading, onOpenPdf }: { sample: boolean; d
     }
   }, []);
   useEffect(() => {
-    const save = () => sessionStorage.setItem("shanah-finance-activity", JSON.stringify({ query, method, fund, status, start, end, selectedId, scroll: String(window.scrollY) }));
+    const save = () => sessionStorage.setItem("shanah-finance-activity", JSON.stringify({ query, method, fund, status, processor, donor, start, end, selectedId, scroll: String(window.scrollY) }));
     save();
     window.addEventListener("scroll", save, { passive: true });
     return () => window.removeEventListener("scroll", save);
-  }, [query, method, fund, status, start, end, selectedId]);
+  }, [query, method, fund, status, processor, donor, start, end, selectedId]);
   const selected = rows.find((row) => row.id === selectedId) ?? null;
   const filtered = rows.filter((row) => {
     const needle = query.trim().toLowerCase();
     const haystack = `${row.donorName} ${row.donorEmail ?? ""} ${row.reference ?? ""}`.toLowerCase();
     if (needle && !haystack.includes(needle)) return false;
     if (method && row.method !== method) return false;
+    if (processor && processorOf(row.method) !== processor) return false;
+    if (donor && row.donorName !== donor) return false;
     if (fund && !row.allocations.some((line) => line.fundKey === fund)) return false;
     if (status && row.status !== status) return false;
     if (start && row.givenOn < start) return false;
     if (end && row.givenOn > end) return false;
     return true;
   });
+  const donors = [...new Set(rows.map((row) => row.donorName))].sort((a, b) => a.localeCompare(b));
+  const activeFilters = [method, fund, status, processor, donor, start, end].filter(Boolean).length;
+  const groups = [...filtered.reduce((map, row) => {
+    const list = map.get(row.givenOn) ?? [];
+    list.push(row);
+    map.set(row.givenOn, list);
+    return map;
+  }, new Map<string, ActivityRow[]>())].sort(([a], [b]) => b.localeCompare(a));
+  function openFilters() {
+    setDraft({ method, fund, status, processor, donor, start, end });
+    setFiltersOpen(true);
+  }
+  function applyFilters() {
+    setMethod(draft.method);
+    setFund(draft.fund);
+    setStatus(draft.status);
+    setProcessor(draft.processor);
+    setDonor(draft.donor);
+    setStart(draft.start);
+    setEnd(draft.end);
+    setFiltersOpen(false);
+  }
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFiltersOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [filtersOpen]);
+  function clearFilters() {
+    const empty = { method: "", fund: "", status: "", processor: "", donor: "", start: "", end: "" };
+    setDraft(empty);
+    setMethod("");
+    setFund("");
+    setStatus("");
+    setProcessor("");
+    setDonor("");
+    setStart("");
+    setEnd("");
+  }
   if (selected) {
     const card = selected.method === "stripe" || selected.method === "anedot";
     const recorded = (cents: number | null | undefined) => !card ? "Not a card settlement" : cents == null ? "Not recorded" : formatCents(cents);
@@ -1339,45 +1427,86 @@ function ActivityList({ sample, data, loading, onOpenPdf }: { sample: boolean; d
   }
   return (
     <div className="fin-page">
-      <label>Search
+      <label className="fin-filter-search">Search contributions
         <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, email, or reference" />
       </label>
-      <div className="fin-filters">
+      <div className="fin-filter-bar">
         <label>From<input type="date" value={start} onChange={(event) => setStart(event.target.value)} /></label>
         <label>To<input type="date" value={end} onChange={(event) => setEnd(event.target.value)} /></label>
-        <label>Payment
-          <select value={method} onChange={(event) => setMethod(event.target.value)}>
-            <option value="">All methods</option>
-            {Object.entries(METHOD_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select>
-        </label>
-        <label>Fund
-          <select value={fund} onChange={(event) => setFund(event.target.value)}>
-            <option value="">All funds</option>
-            {countableFunds((data.custom as FinanceFundDefinition[] | undefined) ?? []).map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
-          </select>
-        </label>
-        <label>Status
-          <select value={status} onChange={(event) => setStatus(event.target.value)}>
-            <option value="">All statuses</option>
-            <option value="verified">Completed</option>
-            <option value="pending">Pending</option>
-            <option value="reversed">Voided</option>
-          </select>
-        </label>
+        <button type="button" className="fin-secondary fin-filter-button" onClick={openFilters}>
+          Filters{activeFilters ? ` (${activeFilters})` : ""}
+        </button>
       </div>
+      {filtersOpen ? (
+        <div className="fin-filter-layer">
+          <button type="button" className="fin-dock-backdrop" aria-label="Close filters" onClick={() => setFiltersOpen(false)} />
+          <section className="fin-filter-sheet" role="dialog" aria-modal="true" aria-labelledby="activity-filters-title">
+            <h2 id="activity-filters-title">Filters</h2>
+            <label>From<input type="date" value={draft.start} onChange={(event) => setDraft((current) => ({ ...current, start: event.target.value }))} /></label>
+            <label>To<input type="date" value={draft.end} onChange={(event) => setDraft((current) => ({ ...current, end: event.target.value }))} /></label>
+            <label>Payment method
+              <select value={draft.method} onChange={(event) => setDraft((current) => ({ ...current, method: event.target.value }))}>
+                <option value="">All methods</option>
+                {Object.entries(METHOD_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+            <label>Giving fund
+              <select value={draft.fund} onChange={(event) => setDraft((current) => ({ ...current, fund: event.target.value }))}>
+                <option value="">All funds</option>
+                {countableFunds((data.custom as FinanceFundDefinition[] | undefined) ?? []).map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+              </select>
+            </label>
+            <label>Payment processor
+              <select value={draft.processor} onChange={(event) => setDraft((current) => ({ ...current, processor: event.target.value }))}>
+                <option value="">All processors</option>
+                <option value="stripe">Stripe</option>
+                <option value="anedot">Anedot</option>
+                <option value="recorded">Recorded payment</option>
+              </select>
+            </label>
+            <label>Contribution status
+              <select value={draft.status} onChange={(event) => setDraft((current) => ({ ...current, status: event.target.value }))}>
+                <option value="">All statuses</option>
+                <option value="verified">Completed</option>
+                <option value="pending">Pending</option>
+                <option value="reversed">Voided</option>
+              </select>
+            </label>
+            <label>Donor
+              <select value={draft.donor} onChange={(event) => setDraft((current) => ({ ...current, donor: event.target.value }))}>
+                <option value="">All donors</option>
+                {donors.map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
+            </label>
+            <button type="button" className="fin-primary" onClick={applyFilters}>Apply Filters</button>
+            <button type="button" className="fin-secondary" onClick={clearFilters}>Clear Filters</button>
+          </section>
+        </div>
+      ) : null}
       <div className="fin-panel">
         {loading && !rows.length ? <p className="fin-meta">Loading activity</p> : null}
         {!loading && !filtered.length ? <p className="fin-meta">{rows.length ? "No gifts match these filters." : "No gifts are recorded yet."}</p> : null}
-        {filtered.map((row) => (
-          <button key={row.id} type="button" className="fin-row" onClick={() => setSelectedId(row.id)}>
-            <span>
-              <strong>{row.donorName}</strong>
-              <br />
-              <span className="fin-meta">{formatFinanceDay(row.givenOn)} · {providerLabel(row.method, row.paymentSource)} · {fundLabel(row.allocations[0]?.fundKey || "offering")} · {ACTIVITY_STATUS[row.status] ?? row.status}</span>
-            </span>
-            <span className="fin-amount-sm">{formatCents(row.netCents)}</span>
-          </button>
+        {groups.map(([day, dayRows]) => (
+          <section key={day}>
+            <h2 className="fin-txn-date">{activityDateHeading(day)}</h2>
+            {dayRows.map((row) => {
+              const funds = row.allocations.length ? row.allocations : [{ fundKey: "offering", amountCents: row.amountCents }];
+              return (
+                <button key={row.id} type="button" className="fin-row fin-txn" onClick={() => setSelectedId(row.id)}>
+                  <span className="fin-row-copy">
+                    <strong>{row.donorName}</strong>
+                    <p className="fin-meta">{funds.map((line) => fundLabel(line.fundKey)).join(", ")}</p>
+                    <p className="fin-meta">{providerLabel(row.method, row.paymentSource)}</p>
+                    <p className="fin-meta">{ACTIVITY_STATUS[row.status] ?? row.status}</p>
+                  </span>
+                  <span className="fin-row-end">
+                    <span className="fin-amount-sm">{formatCents(row.amountCents)}</span>
+                    <span className="fin-recon-chevron" aria-hidden="true">›</span>
+                  </span>
+                </button>
+              );
+            })}
+          </section>
         ))}
       </div>
     </div>
@@ -1422,7 +1551,7 @@ function Thanks({ data, loading, onResend }: { data: Record<string, unknown>; lo
       {rows.map((row) => (
         <article className="fin-panel" key={row.id}>
           <div className="fin-row">
-            <span><strong>{row.contribution?.donorName}</strong><br /><span className="fin-meta">{row.channel} · {row.status}</span></span>
+            <span className="fin-row-copy"><strong>{row.contribution?.donorName}</strong><br /><span className="fin-meta">{row.channel} · {row.status}</span></span>
           </div>
           <button type="button" className="fin-secondary" onClick={() => onResend(row.contributionId || row.id)}>Send again if it failed</button>
         </article>
@@ -1534,7 +1663,7 @@ function ReportView({ data, sample, canViewReconciliation, report, onOpenPdf }: 
             {funds.map(([key, value], index) => (
               <div className="fin-row" key={key}>
                 <span className={`fin-icon ${COLORS[index % COLORS.length]}`}><Icon name="gift" /></span>
-                <span><p>{fundLabel(key, labels)}</p><p className="fin-meta">{range || "Selected period"}</p></span>
+                <span className="fin-row-copy"><p>{fundLabel(key, labels)}</p><p className="fin-meta">{range || "Selected period"}</p></span>
                 <span className="fin-amount-sm">{formatCents(value)}</span>
               </div>
             ))}
@@ -2015,6 +2144,22 @@ function sampleActivity(): ActivityRow[] {
       reference: "Zelle family",
       allocations: [{ fundKey: "tithe", amountCents: 25000 }, { fundKey: "offering", amountCents: 10000 }, { fundKey: "building", amountCents: 15000 }],
       history: [{ label: "Gift recorded", at: "2026-12-06T18:00:00.000Z" }],
+    },
+    {
+      id: "activity-large",
+      donorName: "Christopher Emmanuel Boateng-Mensah",
+      method: "check",
+      amountCents: 10000000,
+      chargedCents: 10000000,
+      coveredFeeCents: 0,
+      withheldFeeCents: 0,
+      refundCents: 0,
+      netCents: 10000000,
+      status: "verified",
+      givenOn: "2026-12-02",
+      reference: "Check 100000",
+      allocations: [{ fundKey: "tithe", amountCents: 10000000 }],
+      history: [{ label: "Gift recorded", at: "2026-12-02T18:00:00.000Z" }],
     },
   ];
 }

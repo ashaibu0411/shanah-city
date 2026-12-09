@@ -109,7 +109,7 @@ export function FinanceMemberSearch({
           return (
             <button type="button" key={member.id} className="fin-row" onClick={() => onSelect(member)}>
               <MemberFace member={member} />
-              <span>
+              <span className="fin-row-copy">
                 <strong>{member.name || "Name unavailable"}</strong>
                 <br />
                 <span className="fin-meta">{member.email || "Email unavailable"}{sharedName ? ` · ${member.phone || "Phone unavailable"}` : ""}</span>
@@ -180,12 +180,12 @@ export function FinanceGuestFields({
       <label>Phone<input inputMode="tel" value={phone} onChange={(event) => onPhone(event.target.value)} autoComplete="off" /></label>
       {members.map((member) => (
         <button type="button" className="fin-row" key={member.id} onClick={() => onUseMember(member)}>
-          <span><strong>{member.name}</strong><br /><span className="fin-meta">{member.email || "Email unavailable"}. This is a church member.</span></span>
+          <span className="fin-row-copy"><strong>{member.name}</strong><br /><span className="fin-meta">{member.email || "Email unavailable"}. This is a church member.</span></span>
         </button>
       ))}
       {guests.map((guest) => (
         <button type="button" className="fin-row" key={`${guest.donorEmail ?? ""}-${guest.donorName}`} onClick={() => { onName(guest.donorName); onEmail(guest.donorEmail ?? ""); onPhone(guest.donorPhone ?? ""); }}>
-          <span><strong>{guest.donorName}</strong><br /><span className="fin-meta">{guest.donorEmail || "No email on the earlier gift"}</span></span>
+          <span className="fin-row-copy"><strong>{guest.donorName}</strong><br /><span className="fin-meta">{guest.donorEmail || "No email on the earlier gift"}</span></span>
         </button>
       ))}
     </>
@@ -231,7 +231,7 @@ export function FinanceEmailSuggest({
     <div className="fin-member-results" role="listbox" aria-label="Matching member emails">
       {members.map((member) => (
         <button type="button" className="fin-row" key={member.id} onClick={() => onUseMember(member)}>
-          <span><strong>{member.name || "Name unavailable"}</strong><br /><span className="fin-meta">{member.email || "Email unavailable"}</span></span>
+          <span className="fin-row-copy"><strong>{member.name || "Name unavailable"}</strong><br /><span className="fin-meta">{member.email || "Email unavailable"}</span></span>
         </button>
       ))}
     </div>

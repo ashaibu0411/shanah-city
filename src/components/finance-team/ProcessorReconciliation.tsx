@@ -502,7 +502,7 @@ export function ProcessorReconciliation({
               return (
                 <article key={key} className="fin-recon-row">
                   <button type="button" className="fin-row" aria-expanded={open} onClick={() => setOpenKey(open ? "" : key)}>
-                    <span>
+                    <span className="fin-row-copy">
                       <strong>{line.donorName || "Donor"}</strong>
                       <br />
                       <span className="fin-meta">{formatFinanceDay(line.givenOn)} {fundLabel(line.fund)} {line.source === "stripe" ? "Stripe" : "Anedot"}</span>
