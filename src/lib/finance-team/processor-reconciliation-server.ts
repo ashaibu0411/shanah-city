@@ -779,6 +779,14 @@ export async function draftForGivingRecord(givingRecordId: string) {
 }
 
 export async function storeAutomaticSettlement(write: StoredSettlement & { action: "create" | "update" }) {
+  const prior = await prisma.givingProcessorSettlement.findUnique({
+    where: { givingRecordId: write.givingRecordId },
+    select: { details: true },
+  });
+  const priorDetails = prior?.details;
+  const correction = priorDetails && typeof priorDetails === "object" && !Array.isArray(priorDetails)
+    ? (priorDetails as { givingCreditCorrection?: string }).givingCreditCorrection
+    : undefined;
   const data = {
     contributionCents: write.contributionCents,
     chargedCents: write.chargedCents,
@@ -793,7 +801,12 @@ export async function storeAutomaticSettlement(write: StoredSettlement & { actio
     balanceTransactionId: write.balanceTransactionId,
     payoutId: write.payoutId,
     retrievedAt: new Date(),
-    details: { bankDeposit: "not_recorded", payout: write.payoutId ? "processor_payout" : "not_recorded", mode: "automatic" } satisfies Prisma.InputJsonValue,
+    details: {
+      bankDeposit: "not_recorded",
+      payout: write.payoutId ? "processor_payout" : "not_recorded",
+      mode: "automatic",
+      ...(correction ? { givingCreditCorrection: correction } : {}),
+    } satisfies Prisma.InputJsonValue,
   };
   const saved = await prisma.givingProcessorSettlement.upsert({
     where: { givingRecordId: write.givingRecordId },

@@ -516,6 +516,27 @@ export function storedFromDraft(draft: SettlementDraft): StoredSettlement {
   };
 }
 
+/** One authorized historical giving-credit correction. Other gifts are never included. */
+export const ANEDOT_GIVING_CREDIT_CORRECTION = "anedot_giving_credit_correction";
+
+/**
+ * Keep an authorized giving-credit correction in place.
+ * A later refund or full reversal still replaces the stored figures.
+ */
+export function preserveAuthorizedGivingCredit(stored: StoredSettlement, next: StoredSettlement): StoredSettlement {
+  const reversed = next.refundCents > stored.refundCents || (next.contributionCents === 0 && stored.contributionCents > 0);
+  if (reversed) return next;
+  return {
+    ...next,
+    contributionCents: stored.contributionCents,
+    chargedCents: stored.chargedCents,
+    donorCoveredFeeCents: stored.donorCoveredFeeCents,
+    processorFeeCents: stored.processorFeeCents,
+    churchAbsorbedFeeCents: stored.churchAbsorbedFeeCents,
+    netProceedsCents: stored.netProceedsCents,
+  };
+}
+
 export function settlementSame(existing: StoredSettlement, next: StoredSettlement) {
   return existing.source === next.source
     && existing.contributionCents === next.contributionCents
