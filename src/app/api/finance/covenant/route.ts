@@ -48,6 +48,8 @@ export async function GET(request: Request) {
     if (view === "overview") return NextResponse.json({ overview: await covenant.covenantOverview(auth.actor, period), settings: await covenant.covenantSettings() });
     if (view === "partners" || view === "followup") return NextResponse.json({ partners: await covenant.listCovenantPartners(auth.actor, period) });
     if (view === "partner") return NextResponse.json({ partner: await covenant.getCovenantPartner(auth.actor, url.searchParams.get("id") ?? "", period) });
+    if (view === "member") return NextResponse.json({ partnership: await covenant.covenantMemberPreview(auth.actor, url.searchParams.get("userId") ?? "") });
+    if (view === "gifts") return NextResponse.json({ gifts: await covenant.searchCovenantGifts(auth.actor, url.searchParams.get("id") ?? "", { reference: url.searchParams.get("reference") ?? "", method: url.searchParams.get("method") ?? "", givenOn: url.searchParams.get("givenOn") ?? "", amountCents: Number(url.searchParams.get("amountCents") ?? 0) || undefined, fund: url.searchParams.get("fund") ?? "" }) });
     if (view === "queue") return NextResponse.json(await covenant.covenantQueue(auth.actor));
     if (view === "messages") return NextResponse.json({ messages: await covenant.listCovenantMessages(auth.actor) });
     if (view === "report") return NextResponse.json({ report: await covenant.covenantReport(auth.actor, period) });
@@ -71,6 +73,9 @@ export async function POST(request: Request) {
     if (action === "commitment") return NextResponse.json({ commitment: await covenant.addCovenantCommitment(auth.actor, String(body.partnershipId ?? ""), Number(body.amountCents), String(body.effectiveOn ?? ""), body.note ? String(body.note) : undefined) });
     if (action === "allocate") return NextResponse.json({ allocation: await covenant.allocateCovenantGift(auth.actor, body) });
     if (action === "match") return NextResponse.json(await covenant.matchPartnerGifts(auth.actor, String(body.partnershipId ?? "")));
+    if (action === "record-gift") return NextResponse.json(await covenant.recordCovenantContribution(auth.actor, body));
+    if (action === "match-gift") return NextResponse.json({ allocation: await covenant.allocateCovenantGift(auth.actor, { ...body, rejectExisting: true }) });
+    if (action === "correct-allocation") return NextResponse.json({ allocation: await covenant.correctCovenantAllocation(auth.actor, String(body.allocationId ?? ""), { action: body.correction === "move" ? "move" : "void", periodKey: body.periodKey ? String(body.periodKey) : null, reason: String(body.reason ?? "") }) });
     if (action === "test") return NextResponse.json(await covenant.sendCovenantTest(auth.actor, String(body.kind ?? "gentle")));
     if (action === "note") return NextResponse.json(await covenant.sendCovenantPersonal(auth.actor, String(body.partnershipId ?? ""), String(body.note ?? "")));
     if (action === "family") return NextResponse.json(await covenant.openCovenantFamily(auth.actor));

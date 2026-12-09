@@ -42,12 +42,14 @@ type PartnerDetail = {
   reversalReview: boolean;
   anniversary: string;
   annualCents: number;
-  month: { commitmentCents: number; receivedCents: number; remainingCents: number; fulfillment: string };
+  month: { commitmentCents: number; receivedCents: number; remainingCents: number; fulfillment: string; label?: string };
   allocations: { id: string; amountCents: number; periodKey: string; status: string; source: string }[];
   messages: { id: string; kind: string; status: string; periodKey: string }[];
 };
 
-type QueueIntent = { id: string; name: string; methodKey: string; amount: number; fund: string };
+type QueueIntent = { id: string; name: string; methodKey: string; amount: number; fund: string; partnershipId?: string };
+type GiftMatch = { id: string; kind: "giving" | "contribution"; amountCents: number; method: string; givenOn: string; reference: string | null; fund: string; inServiceCount: boolean };
+type ServiceCountChoice = { id: string; serviceDate: string; serviceKey: string; status: string };
 type MessageRow = { id: string; name: string; kind: string; channel: string; status: string; periodKey: string; error: string | null };
 type TemplateRow = { key: string; body: string; draftBody: string; approved: boolean };
 
@@ -171,6 +173,24 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
   const [reloadKey, setReloadKey] = useState(0);
   const [statusFilter, setStatusFilter] = useState("all");
   const [personalNote, setPersonalNote] = useState("");
+  const [giftMode, setGiftMode] = useState<"" | "record" | "match">("");
+  const [giftAmount, setGiftAmount] = useState("");
+  const [giftMethod, setGiftMethod] = useState("zelle");
+  const [giftDate, setGiftDate] = useState(() => denverIsoDate());
+  const [giftMonth, setGiftMonth] = useState("");
+  const [giftReference, setGiftReference] = useState("");
+  const [giftStatus, setGiftStatus] = useState("verified");
+  const [giftEvidence, setGiftEvidence] = useState("");
+  const [giftNotes, setGiftNotes] = useState("");
+  const [giftReason, setGiftReason] = useState("");
+  const [giftCount, setGiftCount] = useState("");
+  const [serviceCounts, setServiceCounts] = useState<ServiceCountChoice[]>([]);
+  const [matches, setMatches] = useState<GiftMatch[]>([]);
+  const [matchReference, setMatchReference] = useState("");
+  const [matchAmount, setMatchAmount] = useState("");
+  const [matchMethod, setMatchMethod] = useState("");
+  const [matchDate, setMatchDate] = useState("");
+  const [correctionReason, setCorrectionReason] = useState("");
   const [defaultAmount, setDefaultAmount] = useState("250.00");
   const [quietStart, setQuietStart] = useState("21");
   const [quietEnd, setQuietEnd] = useState("8");
@@ -496,12 +516,109 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
               <h2>{profile.inviteName}</h2>
               <p className="fin-meta">Started {profile.startDate}. Preferred day {profile.preferredDay}. Anniversary {profile.anniversary}.</p>
               <p className="fin-amount" style={{ color: "var(--fin-ink)" }}>{formatCents(profile.month.receivedCents)}</p>
-              <p className="fin-meta">{profile.month.fulfillment}. {formatCents(profile.month.receivedCents)} of {formatCents(profile.month.commitmentCents)} this month. {formatCents(profile.month.remainingCents)} still open. {formatCents(profile.annualCents)} this year.</p>
+              <p className="fin-meta">{profile.month.label || profile.month.fulfillment}. {formatCents(profile.month.receivedCents)} of {formatCents(profile.month.commitmentCents)} this month. {formatCents(profile.month.remainingCents)} still open. {formatCents(profile.annualCents)} this year.</p>
+              <div className="fin-actions-row">
+                <button className="fin-primary" type="button" onClick={() => { setGiftMode("record"); setGiftMonth(period || giftMonth); if (!sample) void fetch("/api/finance/team?view=sheets", { cache: "no-store" }).then((response) => response.json()).then((body) => setServiceCounts(body.counts ?? [])).catch(() => setServiceCounts([])); }}>Record Covenant Contribution</button>
+                <button className="fin-secondary" type="button" onClick={() => { setGiftMode("match"); setMatches([]); }}>Match Existing Contribution</button>
+              </div>
+              {giftMode === "record" ? (
+                <form onSubmit={(event) => {
+                  event.preventDefault();
+                  if (sample) { setMessage("Sample preview. This does not record a gift."); return; }
+                  void partnerAction("record-gift", {
+                    amountCents: Math.round(Number(giftAmount) * 100),
+                    method: giftMethod,
+                    givenOn: giftDate,
+                    periodKey: giftMonth || period,
+                    reference: giftReference,
+                    verificationStatus: giftStatus,
+                    evidence: giftEvidence,
+                    notes: giftNotes,
+                    reason: giftReason,
+                    serviceCountId: giftCount || null,
+                    idempotencyKey: `covenant-${profile.id}-${giftDate}-${giftAmount}-${giftReference}`,
+                  });
+                }}>
+                  <p className="fin-meta">Partner: {profile.inviteName}. Category: Tithe. Designation: Covenant Partners. One income record is created, then the tithe is applied to this commitment.</p>
+                  <label>Contribution amount<input inputMode="decimal" value={giftAmount} onChange={(event) => setGiftAmount(event.target.value)} /></label>
+                  <label>Payment method
+                    <select value={giftMethod} onChange={(event) => setGiftMethod(event.target.value)}>
+                      <option value="cashapp">Cash App</option>
+                      <option value="zelle">Zelle</option>
+                      <option value="cash">Cash</option>
+                      <option value="check">Check</option>
+                      <option value="bank">Bank transfer</option>
+                      <option value="other">Other approved method</option>
+                    </select>
+                  </label>
+                  <label>Actual payment date<input type="date" value={giftDate} onChange={(event) => setGiftDate(event.target.value)} /></label>
+                  <label>Commitment month<input type="month" value={giftMonth || period} onChange={(event) => setGiftMonth(event.target.value)} /></label>
+                  <label>Payment reference<input value={giftReference} onChange={(event) => setGiftReference(event.target.value)} /></label>
+                  <label>Verification status
+                    <select value={giftStatus} onChange={(event) => setGiftStatus(event.target.value)}>
+                      <option value="verified">Verified</option>
+                      <option value="pending">Awaiting verification</option>
+                    </select>
+                  </label>
+                  <label>Service count
+                    <select value={giftCount} onChange={(event) => setGiftCount(event.target.value)}>
+                      <option value="">Not part of a service count</option>
+                      {serviceCounts.map((count) => <option key={count.id} value={count.id}>{formatFinanceDay(count.serviceDate)} · {count.serviceKey} · {count.status}</option>)}
+                    </select>
+                  </label>
+                  <p className="fin-meta">Cash already included in an approved service count is classified here and does not increase that count. A separate payment is recorded once through the normal contribution workflow.</p>
+                  <label>Supporting evidence<textarea value={giftEvidence} onChange={(event) => setGiftEvidence(event.target.value)} rows={2} /></label>
+                  <label>Administrative notes<textarea value={giftNotes} onChange={(event) => setGiftNotes(event.target.value)} rows={2} /></label>
+                  <label>Reason, required for a past month<textarea value={giftReason} onChange={(event) => setGiftReason(event.target.value)} rows={2} /></label>
+                  <button className="fin-primary" type="submit">Save contribution</button>
+                </form>
+              ) : null}
+              {giftMode === "match" ? (
+                <form onSubmit={(event) => {
+                  event.preventDefault();
+                  if (sample) return;
+                  const amountCents = matchAmount ? Math.round(Number(matchAmount) * 100) : "";
+                  void fetch(`/api/finance/covenant?view=gifts&id=${encodeURIComponent(profile.id)}&reference=${encodeURIComponent(matchReference)}&method=${encodeURIComponent(matchMethod)}&givenOn=${encodeURIComponent(matchDate)}&amountCents=${amountCents}&fund=tithe`, { cache: "no-store" })
+                    .then((response) => response.json())
+                    .then((body) => setMatches(body.gifts ?? []));
+                }}>
+                  <p className="fin-meta">Verified tithe that is not already matched. Matching classifies the existing gift. It does not add church income.</p>
+                  <label>Reference<input value={matchReference} onChange={(event) => setMatchReference(event.target.value)} /></label>
+                  <label>Amount<input inputMode="decimal" value={matchAmount} onChange={(event) => setMatchAmount(event.target.value)} /></label>
+                  <label>Payment method
+                    <select value={matchMethod} onChange={(event) => setMatchMethod(event.target.value)}>
+                      <option value="">Any</option>
+                      <option value="cashapp">Cash App</option>
+                      <option value="zelle">Zelle</option>
+                      <option value="cash">Cash</option>
+                      <option value="check">Check</option>
+                      <option value="bank">Bank transfer</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </label>
+                  <label>Payment date<input type="date" value={matchDate} onChange={(event) => setMatchDate(event.target.value)} /></label>
+                  <label>Commitment month<input type="month" value={giftMonth || period} onChange={(event) => setGiftMonth(event.target.value)} /></label>
+                  <label>Reason, required for a past month<textarea value={giftReason} onChange={(event) => setGiftReason(event.target.value)} rows={2} /></label>
+                  <button className="fin-secondary" type="submit">Search contributions</button>
+                  {matches.map((row) => (
+                    <button type="button" key={`${row.kind}-${row.id}`} className="fin-row" onClick={() => void partnerAction("match-gift", { givingRecordId: row.kind === "giving" ? row.id : null, contributionId: row.kind === "contribution" ? row.id : null, periodKey: giftMonth || period, reason: giftReason })}>
+                      <span><strong>{formatCents(row.amountCents)}</strong><br /><span className="fin-meta">{row.method} · {formatFinanceDay(row.givenOn)} · {row.reference || "No reference"}{row.inServiceCount ? " · Already in a service count" : ""}</span></span>
+                      <span>Match</span>
+                    </button>
+                  ))}
+                </form>
+              ) : null}
               {profile.reversalReview ? <p className="fin-meta">A refund reduced a gift. Review this partnership before another reminder goes out.</p> : null}
               <h2>Gifts this partnership</h2>
               {profile.allocations.length ? profile.allocations.map((row) => (
-                <p key={row.id} className="fin-meta">{monthLabel(row.periodKey)} · {row.source} · {formatCents(row.amountCents)} · {row.status}</p>
+                <div key={row.id}>
+                  <p className="fin-meta">{monthLabel(row.periodKey)} · {row.source} · {formatCents(row.amountCents)} · {row.status}</p>
+                  {row.status !== "void" ? <button className="fin-secondary" type="button" onClick={() => void partnerAction("correct-allocation", { allocationId: row.id, correction: "void", reason: correctionReason })}>Remove from partnership</button> : null}
+                </div>
               )) : <p className="fin-meta">No gifts are linked yet.</p>}
+              <label>Correction reason
+                <input value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} placeholder="Required before a correction" />
+              </label>
               {profile.notes ? <p className="fin-meta">{profile.notes}</p> : null}
               <button className="fin-secondary" type="button" onClick={() => void partnerAction("status", { status: profile.status === "active" ? "paused" : "active" })}>{profile.status === "active" ? "Pause" : "Reactivate"}</button>
               <button className="fin-secondary" type="button" onClick={() => void partnerAction("update", { followUp: !profile.followUp })}>{profile.followUp ? "Clear follow-up" : "Needs a call"}</button>
@@ -550,10 +667,15 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
       {tab === "queue" ? (
         <section className="fin-panel">
           <h2>Contributions</h2>
-          <p className="fin-meta">Verified tithe linked to a partner is applied to that month. A gift is never added to church income a second time. Zelle and Cash App stay here until Finance matches the report.</p>
+          <p className="fin-meta">Reported Cash App and Zelle payments stay awaiting verification until Finance matches them to money actually received. They do not count toward a commitment before that.</p>
           <p>{queueNote || (ready ? "No reported payments are waiting." : "Loading the review queue.")}</p>
           {intents.map((intent) => (
-            <p key={intent.id} className="fin-meta">{intent.name} reported {intent.methodKey} for {intent.fund}. {formatCents(Math.round(intent.amount * 100))} stays unmatched until the deposit is verified.</p>
+            <div key={intent.id}>
+              <p className="fin-meta">{intent.name} reported {intent.methodKey} for {intent.fund}. {formatCents(Math.round(intent.amount * 100))} is awaiting verification.</p>
+              {intent.partnershipId && ["tithe", "tithes", "covenant"].includes(intent.fund) ? (
+                <button className="fin-secondary" type="button" onClick={() => void fetch("/api/finance/covenant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "record-gift", partnershipId: intent.partnershipId, amountCents: Math.round(intent.amount * 100), method: intent.methodKey, givenOn: denverIsoDate(), periodKey: period || denverIsoDate().slice(0, 7), offPlatformIntentId: intent.id, verificationStatus: "verified", idempotencyKey: `covenant-intent-${intent.id}` }) }).then(async (response) => { const body = await response.json(); setTone(response.ok ? "ok" : "error"); setMessage(response.ok ? (body.counted ? "Verified and applied to the commitment." : "Recorded and awaiting verification.") : body.error || "Could not record this payment."); if (response.ok) setReloadKey((value) => value + 1); })}>Verify and record once</button>
+              ) : <p className="fin-meta">This reported fund is not tithe, so it is not applied to the Covenant commitment.</p>}
+            </div>
           ))}
         </section>
       ) : null}
