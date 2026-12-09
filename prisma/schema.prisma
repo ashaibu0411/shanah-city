@@ -2955,6 +2955,7 @@ model SmsDelivery {
   errorCode    String?
   source       String
   idempotencyKey String? @unique
+  providerPriceUnits Int?
   queuedAt     DateTime  @default(now())
   sentAt       DateTime?
   deliveredAt  DateTime?

@@ -23,6 +23,7 @@ export async function POST(request: Request) {
     errorCode: params.ErrorCode,
     accountSid: params.AccountSid,
     messagingServiceSid: params.MessagingServiceSid,
+    price: params.Price,
   });
   if (result === "rejected") return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   return new Response(null, { status: 200 });

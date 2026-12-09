@@ -113,7 +113,7 @@ export function resolvePageBackLink(
   }
 
   if (path.startsWith("/admin")) {
-    if (path === "/admin") return null;
+    if (path === "/admin" || path === "/admin/communications" || path.startsWith("/admin/communications/")) return null;
     return { href: "/admin", label: "Back to admin" };
   }
 

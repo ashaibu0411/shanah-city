@@ -5,6 +5,9 @@ import { composeOutboundSms } from "@/lib/communications/sms-compose";
 import {
   approveCommunicationCampaign,
   cancelCommunicationCampaign,
+  pauseCommunicationCampaign,
+  resumeCommunicationCampaign,
+  reviewOutboundSms,
   communicationHistory,
   communicationTemplates,
   communicationsOverview,
@@ -75,8 +78,22 @@ export async function POST(request: Request) {
       });
       return NextResponse.json(saved);
     }
+    if (body.action === "review") {
+      const review = await reviewOutboundSms(current.user.id, {
+        body: String(body.body ?? ""),
+        audienceKey: String(body.audienceKey ?? ""),
+        memberId: String(body.memberId ?? ""),
+        campaignKey: String(body.campaignKey ?? "preview"),
+      });
+      return NextResponse.json({ ...review, willSend: false });
+    }
+    if (body.action === "transmit") {
+      return NextResponse.json({ willSend: false, reason: "Sending is disabled until the Senior Pastor authorizes transmission." });
+    }
     if (body.action === "cancel") return NextResponse.json({ campaign: await cancelCommunicationCampaign(current.user.id, String(body.id ?? "")) });
-    if (body.action === "approve") return NextResponse.json({ campaign: await approveCommunicationCampaign(current.user.id, String(body.id ?? "")) });
+    if (body.action === "approve") return NextResponse.json({ campaign: await approveCommunicationCampaign(current.user.id, String(body.id ?? "")), willSend: false });
+    if (body.action === "pause") return NextResponse.json({ campaign: await pauseCommunicationCampaign(current.user.id, String(body.id ?? "")), willSend: false });
+    if (body.action === "resume") return NextResponse.json({ campaign: await resumeCommunicationCampaign(current.user.id, String(body.id ?? "")), willSend: false });
     if (body.action === "template") return NextResponse.json({ template: await saveCommunicationTemplate(current.user.id, { key: String(body.key ?? ""), title: String(body.title ?? ""), subject: String(body.subject ?? ""), body: String(body.body ?? "") }) });
     if (body.action === "settings") return NextResponse.json({ setting: await saveCommunicationSettings(current.user.id, Number(body.spendLimitCents)) });
     return NextResponse.json({ error: "That action is not available." }, { status: 400 });

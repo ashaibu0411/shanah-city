@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Composer, type MemberHit, type Review } from "./composer";
 import "./communications.css";
 
 const SECTIONS = ["", "compose", "schedule", "audience", "templates", "history", "consent", "delivery", "usage", "settings", "sms", "push", "email", "whatsapp"] as const;
 const DOCK = ["", "compose", "audience", "history"] as const;
 const MORE = ["schedule", "templates", "consent", "delivery", "usage", "settings", "sms", "push", "email", "whatsapp"] as const;
 
-type Preview = { body: string; segments: number; encoding: string; estimatedUsd: number; estimateNote: string };
 type Summary = { selected: number; eligibleSms: number; optedOut: number; missingPhone: number; missingEmail: number; estimatedUsd: number };
 
 const CHANNEL_COPY: Record<string, { name: string; short: string; detail: string }> = {
@@ -18,7 +19,8 @@ const CHANNEL_COPY: Record<string, { name: string; short: string; detail: string
   whatsapp: { name: "WhatsApp", short: "Not sent from here", detail: "WhatsApp remains on its current setup. Choosing it on a draft does not send a WhatsApp message." },
 };
 
-export default function CommunicationsWorkspace({ section, role, canApprove, canEditSettings, canManageTemplates }: { section: string; role: string; canApprove: boolean; canEditSettings: boolean; canManageTemplates: boolean }) {
+export default function CommunicationsWorkspace({ section, role, canApprove, canEditSettings, canManageTemplates, filter = "" }: { section: string; role: string; canApprove: boolean; canEditSettings: boolean; canManageTemplates: boolean; filter?: string }) {
+  const router = useRouter();
   const [more, setMore] = useState(false);
   const [data, setData] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(true);
@@ -29,12 +31,16 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
   const [audienceKey, setAudienceKey] = useState("members");
   const [channels, setChannels] = useState<string[]>(["sms"]);
   const [when, setWhen] = useState("");
-  const [preview, setPreview] = useState<Preview | null>(null);
   const [saveKey, setSaveKey] = useState("");
   const saving = useRef(false);
-  const [summary, setSummary] = useState<Summary | null>(null);
   const [query, setQuery] = useState("");
-  const [limit, setLimit] = useState("5000");
+  const [limit, setLimit] = useState("");
+  const [step, setStep] = useState(1);
+  const [purpose, setPurpose] = useState("announcement");
+  const [memberQuery, setMemberQuery] = useState("");
+  const [memberResults, setMemberResults] = useState<MemberHit[]>([]);
+  const [selectedMember, setSelectedMember] = useState<{ id: string; name: string } | null>(null);
+  const [review, setReview] = useState<Review | null>(null);
   const current = (SECTIONS as readonly string[]).includes(section) ? section : "";
   const href = (key: string) => (key ? `/admin/communications?section=${key}` : "/admin/communications");
 
@@ -53,11 +59,25 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
       .then((payload) => {
         setError(payload.error ?? "");
         setData(payload);
-        if (payload.summary) setSummary(payload.summary);
       })
       .catch(() => setError("Unable to load communications."))
       .finally(() => setLoading(false));
   }, [current, audienceKey, query]);
+
+  useEffect(() => {
+    const needle = memberQuery.trim();
+    if (needle.length < 1) {
+      setMemberResults([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void fetch(`/api/admin/communications?view=search&q=${encodeURIComponent(needle)}`, { cache: "no-store" })
+        .then((response) => response.json())
+        .then((payload) => setMemberResults(Array.isArray(payload.members) ? payload.members : []))
+        .catch(() => setMemberResults([]));
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [memberQuery]);
 
   async function post(action: string, extra: Record<string, unknown>) {
     setError("");
@@ -71,22 +91,34 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
     return payload;
   }
 
-  async function campaignAction(action: "cancel" | "approve", id: string) {
+  async function campaignAction(action: "cancel" | "approve" | "pause" | "resume", id: string) {
     try {
       await post(action, { id });
-      setError(action === "approve" ? "Approved. Scheduled delivery is still off, so it will not be sent." : "Cancelled before it could be submitted.");
+      setError(action === "approve" ? "Approved. Approval does not send the message." : action === "pause" ? "Schedule paused. It will not be submitted." : action === "resume" ? "Schedule resumed. It will not be submitted." : "Cancelled before it could be submitted.");
       setData((currentData) => ({
         ...currentData,
         recentCampaigns: Array.isArray(currentData.recentCampaigns)
-          ? (currentData.recentCampaigns as { id: string; status: string; scheduledFor?: string | null }[]).map((row) => row.id === id ? { ...row, status: action === "cancel" ? "cancelled" : row.scheduledFor ? "scheduled" : "draft" } : row)
+          ? (currentData.recentCampaigns as { id: string; status: string; scheduledFor?: string | null }[]).map((row) => row.id === id ? { ...row, status: action === "cancel" ? "cancelled" : action === "pause" ? "paused" : action === "resume" ? "scheduled" : row.scheduledFor ? "scheduled" : "draft" } : row)
           : currentData.recentCampaigns,
         campaigns: Array.isArray(currentData.campaigns)
-          ? (currentData.campaigns as { id: string; status: string; scheduledFor?: string | null }[]).map((row) => row.id === id ? { ...row, status: action === "cancel" ? "cancelled" : row.scheduledFor ? "scheduled" : "draft" } : row)
+          ? (currentData.campaigns as { id: string; status: string; scheduledFor?: string | null }[]).map((row) => row.id === id ? { ...row, status: action === "cancel" ? "cancelled" : action === "pause" ? "paused" : action === "resume" ? "scheduled" : row.scheduledFor ? "scheduled" : "draft" } : row)
           : currentData.campaigns,
       }));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to update the message.");
     }
+  }
+
+  function editCampaign(row: { title: string; subject?: string; body?: string; audienceKey?: string; scheduledFor?: string | null }) {
+    setTitle(row.title);
+    setSubject(row.subject ?? "");
+    setBody(row.body ?? "");
+    if (row.audienceKey) setAudienceKey(row.audienceKey);
+    setWhen(row.scheduledFor ? denverInput(row.scheduledFor) : "");
+    setStep(3);
+    setReview(null);
+    setSaveKey("");
+    router.push("/admin/communications?section=schedule");
   }
 
   const audiences = Array.isArray(data.audiences) ? data.audiences as { key: string; label: string }[] : [];
@@ -115,61 +147,68 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
       </nav>
       <div className="comm-column">
         <div className="comm-scroll">
-          {current === "" ? <Dashboard href={href} data={data} loading={loading} error={error} canEditSettings={canEditSettings} /> : <Link className="comm-back" href={href("")}>← Overview</Link>}
+          {current === "" ? <Dashboard href={href} data={data} loading={loading} error={error} /> : <Link className="comm-back" href={href("")}>← Overview</Link>}
           {error && current !== "" ? <p className="comm-alert" role="alert">{error}</p> : null}
           {current === "compose" || current === "schedule" ? (
-            <form className="comm-page" onSubmit={async (event) => {
-              event.preventDefault();
-              try {
-                const payload = await post("preview", { body, subject });
-                setPreview(payload);
-                setSaveKey(crypto.randomUUID());
-                const audience = await fetch(`/api/admin/communications?view=audience&audience=${encodeURIComponent(audienceKey)}`).then((response) => response.json());
-                setSummary(audience.summary ?? null);
-              } catch (reason) {
-                setError(reason instanceof Error ? reason.message : "Unable to preview.");
-              }
-            }}>
-              <h2>{current === "schedule" ? "Schedule" : "Compose"}</h2>
-              <p className="comm-muted">The preview is the exact SMS. Nothing is sent.</p>
-              <label className="comm-field">Internal title<input value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={120} /></label>
-              <label className="comm-field">Subject<input value={subject} onChange={(event) => { setSubject(event.target.value); setPreview(null); setSaveKey(""); }} maxLength={120} /></label>
-              <label className="comm-field">Message<textarea value={body} onChange={(event) => { setBody(event.target.value); setPreview(null); setSaveKey(""); }} required rows={5} maxLength={1000} /></label>
-              <label className="comm-field">Audience
-                <select value={audienceKey} onChange={(event) => setAudienceKey(event.target.value)}>
-                  {(audiences.length ? audiences : [{ key: "members", label: "All eligible church members" }]).map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
-                </select>
-              </label>
-              <div className="comm-checks">
-                {["sms", "push", "email", "whatsapp"].map((channel) => (
-                  <label key={channel}><input type="checkbox" checked={channels.includes(channel)} onChange={(event) => setChannels(event.target.checked ? [...channels, channel] : channels.filter((item) => item !== channel))} />{CHANNEL_COPY[channel]?.name ?? channel}</label>
-                ))}
-              </div>
-              <p className="comm-muted">A selected channel is saved with the draft. One channel does not fall back to another.</p>
-              {current === "schedule" ? <label className="comm-field">Denver date and time<input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} /></label> : null}
-              <button className="comm-button" type="submit">Preview message</button>
-              <button className="comm-button secondary" type="button" disabled={!preview || !saveKey} onClick={() => {
-                if (saving.current || !saveKey) return;
+            <Composer
+              mode={current === "schedule" ? "schedule" : "compose"}
+              role={role}
+              step={step}
+              setStep={setStep}
+              purpose={purpose}
+              setPurpose={setPurpose}
+              title={title}
+              setTitle={setTitle}
+              subject={subject}
+              setSubject={setSubject}
+              body={body}
+              setBody={setBody}
+              audienceKey={audienceKey}
+              setAudienceKey={setAudienceKey}
+              audiences={audiences}
+              channels={channels}
+              setChannels={setChannels}
+              when={when}
+              setWhen={setWhen}
+              memberQuery={memberQuery}
+              setMemberQuery={setMemberQuery}
+              memberResults={memberResults}
+              selectedMember={selectedMember}
+              setSelectedMember={setSelectedMember}
+              review={review}
+              onReview={async () => {
+                const payload = await post("review", { body, audienceKey, memberId: selectedMember?.id ?? "", campaignKey: saveKey || "preview" });
+                setReview(payload);
+              }}
+              saving={saving.current}
+              onSave={() => {
+                if (saving.current) return;
+                const key = saveKey || crypto.randomUUID();
+                if (!saveKey) setSaveKey(key);
                 saving.current = true;
                 void post("save", {
-                  idempotencyKey: saveKey,
-                  title, subject, body, audienceKey, channels,
+                  idempotencyKey: key,
+                  title: title || "Church message",
+                  subject,
+                  body,
+                  audienceKey,
+                  memberId: selectedMember?.id ?? "",
+                  channels,
                   requestedStatus: current === "schedule" ? "scheduled" : "draft",
                   scheduledFor: when,
                 }).then((payload) => {
-                  setPreview(null);
                   setSaveKey("");
-                  setError(payload.duplicate ? "This draft was already saved. Preview again before saving another copy." : role === "ministry_leader" ? "Submitted for approval. It will not be sent." : "Saved. It will not be sent. Preview again before saving another copy.");
+                  setReview(null);
+                  setError(payload.duplicate ? "This draft was already saved." : role === "ministry_leader" || (current === "schedule" && role !== "senior_pastor") ? "Submitted for approval. It will not be sent." : "Saved. It will not be sent.");
                 }).catch((reason) => setError(reason instanceof Error ? reason.message : "Unable to save.")).finally(() => { saving.current = false; });
-              }}>{role === "ministry_leader" ? "Submit for approval" : "Save without sending"}</button>
-              {preview ? <MessagePreview preview={preview} summary={summary} /> : null}
-            </form>
+              }}
+            />
           ) : null}
-          {current === "schedule" ? <Campaigns data={data} loading={loading} canApprove={canApprove} onAction={campaignAction} /> : null}
+          {current === "schedule" ? <Campaigns data={data} loading={loading} canApprove={canApprove} onAction={campaignAction} onEdit={editCampaign} /> : null}
           {current === "audience" ? <Audience data={data} loading={loading} audienceKey={audienceKey} onChange={setAudienceKey} /> : null}
           {current === "templates" ? <Templates data={data} loading={loading} canEdit={canManageTemplates} onError={setError} /> : null}
-          {current === "history" || current === "delivery" ? <History data={data} loading={loading} canApprove={canApprove} onAction={campaignAction} delivery={current === "delivery"} /> : null}
-          {current === "consent" ? <Consent data={data} loading={loading} query={query} onQuery={setQuery} /> : null}
+          {current === "history" || current === "delivery" ? <History data={data} loading={loading} canApprove={canApprove} onAction={campaignAction} onEdit={editCampaign} delivery={current === "delivery"} filter={filter} /> : null}
+          {current === "consent" ? <Consent data={data} loading={loading} query={query} onQuery={setQuery} filter={filter} /> : null}
           {current === "usage" ? <Usage data={data} loading={loading} /> : null}
           {CHANNEL_COPY[current] ? <ChannelPage id={current} /> : null}
           {current === "settings" ? (
@@ -178,11 +217,13 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
               void post("settings", { spendLimitCents: Number(limit) }).then(() => setError("Spending limit saved. Sending is still off.")).catch((reason) => setError(reason instanceof Error ? reason.message : "Unable to save."));
             }}>
               <h2>Settings</h2>
-              <p className="comm-muted">Role: {role}. Bulk transmission and scheduled delivery remain off. {canApprove ? "You can approve drafts." : ""}</p>
+              <p className="comm-muted">Role: {role}. Bulk transmission and scheduled delivery remain off. {canApprove ? "You can approve drafts. Approval does not send them." : "You can prepare a draft and submit it for approval."}</p>
+              <p className="comm-muted">A suggested starting budget is $25. It is not turned on until you save a limit. Enter 0 to remove an active limit.</p>
+              {typeof data.spendLimitCents === "number" ? <p>Active monthly limit: ${(data.spendLimitCents / 100).toFixed(2)}</p> : <p>No monthly SMS limit is active.</p>}
               {canEditSettings ? (
                 <>
-                  <label className="comm-field">SMS spending limit in cents<input inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} /></label>
-                  <button className="comm-button" type="submit">Save limit</button>
+                  <label className="comm-field">SMS spending limit in cents<input inputMode="numeric" value={limit} placeholder="2500" onChange={(event) => setLimit(event.target.value)} /></label>
+                  <button className="comm-button" type="submit" disabled={limit.trim() === ""}>Save limit</button>
                 </>
               ) : <p className="comm-muted">The Senior Pastor sets the spending limit.</p>}
             </form>
@@ -217,6 +258,12 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
   );
 }
 
+function denverInput(iso: string) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso));
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}
+
 function labelFor(key: string) {
   const labels: Record<string, string> = {
     compose: "Compose", schedule: "Schedule", audience: "Audience", templates: "Templates", history: "History",
@@ -232,10 +279,12 @@ function Icon({ name }: { name: string }) {
   if (name === "audience") return <svg {...common}><circle cx="9" cy="9" r="3" /><circle cx="16" cy="10" r="2" /><path d="M4 18c1-3 3-4 5-4s4 1 5 4" /><path d="M14 18c.4-1.6 1.4-2.6 3-3" /></svg>;
   if (name === "templates") return <svg {...common}><path d="M7 4h8l4 4v12H7z" /><path d="M15 4v4h4" /></svg>;
   if (name === "overview") return <svg {...common}><path d="M4 10.5 12 4l8 6.5V20H4z" /><path d="M10 20v-6h4v6" /></svg>;
-  if (name === "history" || name === "delivery") return <svg {...common}><path d="M4 12a8 8 0 1 0 2-5" /><path d="M4 4v4h4" /><path d="M12 8v5l3 2" /></svg>;
+  if (name === "history") return <svg {...common}><path d="M4 12a8 8 0 1 0 2-5" /><path d="M4 4v4h4" /><path d="M12 8v5l3 2" /></svg>;
+  if (name === "delivery") return <svg {...common}><path d="M3 7h11v8H3z" /><path d="M14 10h4l3 3v2h-7" /><circle cx="7" cy="18" r="1.4" /><circle cx="17" cy="18" r="1.4" /></svg>;
   if (name === "more") return <svg {...common}><circle cx="6" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="18" cy="12" r="1" /></svg>;
   if (name === "consent") return <svg {...common}><path d="M12 3 6 6v5c0 4 2.5 7 6 8 3.5-1 6-4 6-8V6z" /></svg>;
-  if (name === "usage" || name === "settings") return <svg {...common}><circle cx="12" cy="12" r="3" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" /></svg>;
+  if (name === "usage") return <svg {...common}><path d="M4 19V10M10 19V5M16 19v-7M20 19H4" /></svg>;
+  if (name === "settings") return <svg {...common}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>;
   if (name === "contact") return <svg {...common}><circle cx="12" cy="8" r="3" /><path d="M6 19c1.2-3 3-4 6-4s4.8 1 6 4" /></svg>;
   if (name === "church") return <svg {...common}><path d="M4 20V10l8-6 8 6v10" /><path d="M10 20v-6h4v6" /></svg>;
   if (name === "sms") return <svg {...common}><path d="M5 6h14v9H8l-3 3z" /></svg>;
@@ -245,24 +294,24 @@ function Icon({ name }: { name: string }) {
   return <svg {...common}><circle cx="12" cy="12" r="8" /></svg>;
 }
 
-function Dashboard({ href, data, loading, error, canEditSettings }: { href: (key: string) => string; data: Record<string, unknown>; loading: boolean; error: string; canEditSettings: boolean }) {
+function Dashboard({ href, data, loading, error }: { href: (key: string) => string; data: Record<string, unknown>; loading: boolean; error: string }) {
   const deliveries = data.deliveries as Record<string, number> | undefined;
   const delivered = deliveries?.delivered ?? 0;
-  const failed = deliveries?.failed ?? 0;
+  const failed = (deliveries?.failed ?? 0) + (deliveries?.undelivered ?? 0);
   const optedOut = typeof data.optedOut === "number" ? data.optedOut : 0;
   const ready = !loading && !error && deliveries;
   return (
     <>
       <section className="comm-hero">
         <div className="comm-hero-top">
-          <Link className="comm-app-return" href="/" aria-label="Church App">←</Link>
+          <Link className="comm-app-return" href="/"><span aria-hidden="true">←</span><span>Church App</span></Link>
           <p className="comm-kicker">SHANAH CITY</p>
           <Link className="comm-icon-button" href={href("settings")} aria-label="Settings"><Icon name="settings" /></Link>
         </div>
         <h1 className="font-display">Communications</h1>
         <div className="comm-status-row">
-          <span>{loading ? "Checking SMS" : data.transmissionEnabled ? "SMS sending is on" : "SMS not sending"}</span>
-          <span className="comm-chip">Review</span>
+          <span>{loading ? "Checking SMS" : data.smsConnected ? "SMS connected" : "SMS not connected"}</span>
+          <span className="comm-chip">{data.transmissionEnabled ? "Sending enabled" : "Sending disabled"}</span>
         </div>
         <div className="comm-actions">
           {(["compose", "schedule", "audience", "templates"] as const).map((key) => (
@@ -276,13 +325,14 @@ function Dashboard({ href, data, loading, error, canEditSettings }: { href: (key
       {error ? <p className="comm-alert" role="alert">{error}</p> : null}
       <section className="comm-panel">
         <h2 className="font-display">Messaging activity</h2>
+        <p className="comm-period">{loading ? "Loading the reporting period" : String(data.periodLabel ?? "No recorded messages")}</p>
         {loading ? <p className="comm-muted" style={{ padding: "0 14px 12px" }}>Loading activity</p> : null}
         {ready ? (
           <>
             <div className="comm-stats">
-              <p className="comm-stat"><strong>{delivered}</strong><span>Delivered</span></p>
-              <p className="comm-stat"><strong>{failed}</strong><span>Failed</span></p>
-              <p className="comm-stat"><strong>{optedOut}</strong><span>Opted out</span></p>
+              <Link className="comm-stat" href={`${href("delivery")}&filter=delivered`}><strong>{delivered}</strong><span>Delivered</span></Link>
+              <Link className="comm-stat" href={`${href("delivery")}&filter=failed`}><strong>{failed}</strong><span>Failed</span></Link>
+              <Link className="comm-stat" href={`${href("consent")}&filter=opted-out`}><strong>{optedOut}</strong><span>Opted out</span></Link>
             </div>
             {delivered === 0 && failed === 0 && optedOut === 0 ? <p className="comm-muted" style={{ padding: "0 14px 12px" }}>No delivery activity yet.</p> : null}
           </>
@@ -335,30 +385,6 @@ function ChannelPage({ id }: { id: string }) {
       <p>{item.detail}</p>
       <p className="comm-muted">{item.short}</p>
     </section>
-  );
-}
-
-function MessagePreview({ preview, summary }: { preview: Preview; summary: Summary | null }) {
-  return (
-    <div className="comm-page">
-      <h2>Recipient preview</h2>
-      <p className="comm-preview">{preview.body}</p>
-      <p>Encoding: {preview.encoding}</p>
-      <p>Segments: {preview.segments}</p>
-      <p>The subject is kept for email and is not inserted into the SMS.</p>
-      <p>Estimated cost for one SMS: ${preview.estimatedUsd.toFixed(4)}</p>
-      {summary ? <p>Estimated audience cost: ${(summary.eligibleSms * preview.estimatedUsd).toFixed(4)}</p> : null}
-      <p className="comm-muted">{preview.estimateNote}</p>
-      {summary ? (
-        <>
-          <p>Selected people: {summary.selected}</p>
-          <p>Eligible for SMS: {summary.eligibleSms}</p>
-          <p>Opted out: {summary.optedOut}</p>
-          <p>Missing phone: {summary.missingPhone}</p>
-          <p>Missing email: {summary.missingEmail}</p>
-        </>
-      ) : null}
-    </div>
   );
 }
 
@@ -428,20 +454,27 @@ function Templates({ data, loading, canEdit, onError }: { data: Record<string, u
   );
 }
 
-function Campaigns({ data, loading, canApprove, onAction }: { data: Record<string, unknown>; loading: boolean; canApprove: boolean; onAction: (action: "cancel" | "approve", id: string) => void }) {
-  const rows = (Array.isArray(data.recentCampaigns) ? data.recentCampaigns : Array.isArray(data.campaigns) ? data.campaigns : []) as { id: string; title: string; status: string; scheduledFor: string | null }[];
+type CampaignRow = { id: string; title: string; status: string; scheduledFor: string | null; subject?: string; body?: string; audienceKey?: string; preview?: string };
+type CampaignAction = "cancel" | "approve" | "pause" | "resume";
+
+function Campaigns({ data, loading, canApprove, onAction, onEdit }: { data: Record<string, unknown>; loading: boolean; canApprove: boolean; onAction: (action: CampaignAction, id: string) => void; onEdit?: (row: CampaignRow) => void }) {
+  const rows = (Array.isArray(data.recentCampaigns) ? data.recentCampaigns : Array.isArray(data.campaigns) ? data.campaigns : []) as CampaignRow[];
   return (
     <section className="comm-page">
       <h2>Prepared messages</h2>
-      <p className="comm-muted">A scheduled message stays here until delivery is separately authorized.</p>
+      <p className="comm-muted">A scheduled message stays here until delivery is separately authorized. America/Denver is the only schedule clock.</p>
       {loading && rows.length === 0 ? <p>Loading prepared messages</p> : null}
       <ul className="comm-list">
         {!loading && rows.length === 0 ? <li>No prepared messages yet.</li> : rows.map((row) => (
           <li key={row.id}>
             <strong>{row.title}</strong>
             <p>Status: {row.status}</p>
+            {row.preview ? <p className="comm-preview">{row.preview}</p> : null}
             {row.scheduledFor ? <p>Denver time: {new Date(row.scheduledFor).toLocaleString("en-US", { timeZone: "America/Denver" })}</p> : null}
-            {row.status === "draft" || row.status === "scheduled" || row.status === "pending_approval" ? <button className="comm-button secondary" type="button" onClick={() => onAction("cancel", row.id)}>Cancel</button> : null}
+            {row.status === "draft" || row.status === "scheduled" || row.status === "pending_approval" || row.status === "paused" ? <button className="comm-button secondary" type="button" onClick={() => onAction("cancel", row.id)}>Cancel</button> : null}
+            {row.status === "scheduled" ? <button className="comm-button secondary" type="button" onClick={() => onAction("pause", row.id)}>Pause</button> : null}
+            {row.status === "paused" ? <button className="comm-button secondary" type="button" onClick={() => onAction("resume", row.id)}>Resume</button> : null}
+            {onEdit && (row.status === "draft" || row.status === "scheduled" || row.status === "paused" || row.status === "pending_approval") ? <button className="comm-button secondary" type="button" onClick={() => onEdit(row)}>Edit</button> : null}
             {canApprove && row.status === "pending_approval" ? <button className="comm-button" type="button" onClick={() => onAction("approve", row.id)}>Approve without sending</button> : null}
           </li>
         ))}
@@ -450,15 +483,17 @@ function Campaigns({ data, loading, canApprove, onAction }: { data: Record<strin
   );
 }
 
-function History({ data, loading, canApprove, onAction, delivery }: { data: Record<string, unknown>; loading: boolean; canApprove: boolean; onAction: (action: "cancel" | "approve", id: string) => void; delivery: boolean }) {
-  const messages = Array.isArray(data.messages) ? data.messages as { id: string; purpose: string; status: string; phone: string; messageSid: string | null; segments: number; errorCode: string | null }[] : [];
+function History({ data, loading, canApprove, onAction, onEdit, delivery, filter }: { data: Record<string, unknown>; loading: boolean; canApprove: boolean; onAction: (action: CampaignAction, id: string) => void; onEdit: (row: CampaignRow) => void; delivery: boolean; filter: string }) {
+  const all = Array.isArray(data.messages) ? data.messages as { id: string; purpose: string; status: string; phone: string; messageSid: string | null; segments: number; errorCode: string | null }[] : [];
+  const messages = all.filter((row) => !filter || (filter === "failed" ? row.status === "failed" || row.status === "undelivered" : row.status === filter));
+  const title = filter === "delivered" ? "Delivered messages" : filter === "failed" ? "Failed messages" : delivery ? "Delivery reports" : "Message history";
   return (
     <section className="comm-page">
-      <h2>{delivery ? "Delivery reports" : "Message history"}</h2>
-      <p className="comm-muted">Sent and delivered are separate. A carrier acceptance is not delivery.</p>
+      <h2>{title}</h2>
+      <p className="comm-muted">Sent and delivered are separate. A carrier acceptance is not delivery. Permanent failures are not retried.</p>
       {loading && messages.length === 0 ? <p>Loading messages</p> : null}
       <ul className="comm-list">
-        {!loading && messages.length === 0 ? <li>No SMS deliveries have been recorded.</li> : messages.map((row) => (
+        {!loading && messages.length === 0 ? <li>No messages match this report.</li> : messages.map((row) => (
           <li key={row.id}>
             <strong>{row.purpose}</strong>
             <p>Status: {row.status}</p>
@@ -469,16 +504,17 @@ function History({ data, loading, canApprove, onAction, delivery }: { data: Reco
           </li>
         ))}
       </ul>
-      <Campaigns data={data} loading={loading} canApprove={canApprove} onAction={onAction} />
+      <Campaigns data={data} loading={loading} canApprove={canApprove} onAction={onAction} onEdit={onEdit} />
     </section>
   );
 }
 
-function Consent({ data, loading, query, onQuery }: { data: Record<string, unknown>; loading: boolean; query: string; onQuery: (value: string) => void }) {
-  const records = Array.isArray(data.records) ? data.records as { id: string; name: string; phone: string; status: string; purposes: string; source: string; consentedAt: string | null; changedAt: string | null; optOuts: string[]; renewal: string }[] : [];
+function Consent({ data, loading, query, onQuery, filter }: { data: Record<string, unknown>; loading: boolean; query: string; onQuery: (value: string) => void; filter: string }) {
+  const all = Array.isArray(data.records) ? data.records as { id: string; name: string; phone: string; status: string; purposes: string; source: string; consentedAt: string | null; changedAt: string | null; optOuts: string[]; renewal: string }[] : [];
+  const records = filter === "opted-out" ? all.filter((row) => row.status === "Opted out") : all;
   return (
     <section className="comm-page">
-      <h2>Consent and subscriptions</h2>
+      <h2>{filter === "opted-out" ? "Opted out" : "Consent and subscriptions"}</h2>
       <label className="comm-field">Search name or phone<input value={query} onChange={(event) => onQuery(event.target.value)} /></label>
       <p><a href="/sms-consent">Open the consent form</a> for a person who wants to opt in again.</p>
       {loading ? <p>Loading consent</p> : null}
@@ -516,8 +552,13 @@ function Usage({ data, loading }: { data: Record<string, unknown>; loading: bool
       <p>Suppressed: {String(data.suppressed ?? 0)}</p>
       <p>Opt-outs: {String(data.optedOut ?? 0)}</p>
       <p>SMS segments: {String(data.segments ?? 0)}</p>
-      <p>Estimated cost: ${Number(data.estimatedUsd ?? 0).toFixed(4)}</p>
-      <p>Actual cost: {String(data.actualCost ?? "Not reported")}</p>
+      <p>Estimated provider cost: ${Number(data.estimatedUsd ?? 0).toFixed(4)}</p>
+      <p>Conservative cost with carrier allowance: ${(Number(data.conservativeCents ?? 0) / 100).toFixed(2)}</p>
+      <p>Monthly spending: ${(Number(data.spentCents ?? 0) / 100).toFixed(2)}</p>
+      <p>Reserved for queued messages: ${(Number(data.reservedCents ?? 0) / 100).toFixed(2)}</p>
+      <p>Remaining budget: {data.limitActive ? `$${(Number(data.remainingCents ?? 0) / 100).toFixed(2)}` : "No monthly limit is active. A suggested starting budget is $25."}</p>
+      <p>Actual provider cost: {String(data.actualCost ?? "Not reported")}</p>
+      <p className="comm-muted">{String(data.estimateNote ?? "")}</p>
     </section>
   );
 }
