@@ -1,7 +1,15 @@
 import { prisma } from "@/lib/db";
 import { normalizeUsPhone } from "@/lib/sms-server";
 import { NextResponse } from "next/server";
+import { messagingIdentityMatches } from "@/lib/sms-policy";
 import { recordSmsKeyword, verifyTwilioWebhook } from "@/lib/sms-server";
+
+function emptyTwiml(result: string, status = 200) {
+  return new Response("<Response></Response>", {
+    status,
+    headers: { "Content-Type": "text/xml", "Cache-Control": "no-store", "X-SMS-Keyword-Result": result },
+  });
+}
 
 export async function POST(request: Request) {
   const type = request.headers.get("content-type") ?? "";
@@ -28,7 +36,18 @@ export async function POST(request: Request) {
     }
     return new Response("<Response></Response>", { headers: { "Content-Type": "text/xml", "Cache-Control": "no-store" } });
   }
-  const result = await recordSmsKeyword(params.From ?? "", params.Body ?? "");
-  // Twilio's Messaging Service can handle standard keyword replies; do not duplicate them.
-  return new Response("<Response></Response>", { headers: { "Content-Type": "text/xml", "Cache-Control": "no-store", "X-SMS-Keyword-Result": result } });
+  const identity = messagingIdentityMatches(
+    { accountSid: params.AccountSid, messagingServiceSid: params.MessagingServiceSid },
+    {
+      accountSid: process.env.TWILIO_ACCOUNT_SID ?? "",
+      messagingServiceSid: process.env.TWILIO_MESSAGING_SERVICE_SID ?? "",
+    },
+  );
+  if (!identity) return emptyTwiml("rejected", 403);
+  const result = await recordSmsKeyword(params.From ?? "", params.Body ?? "", {
+    messageSid: params.MessageSid,
+    optOutType: params.OptOutType,
+  });
+  // Advanced Opt-out already replies to STOP, START and HELP. Do not send another reply.
+  return emptyTwiml(result);
 }

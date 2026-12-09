@@ -6,7 +6,9 @@ import { canSendSms, normalizeUsPhone, safeKidsSmsBody } from "@/lib/sms-server"
  */
 export type ShanahSmsKind =
   | "announcement"
+  | "service_reminder"
   | "event_reminder"
+  | "ministry_update"
   | "visitor_followup"
   | "kids_checkin"
   | "kids_checkout"
@@ -39,7 +41,15 @@ export function buildShanahSmsDraft(input: {
     return { kind: input.kind, phone, body: safeKidsSmsBody(type), purpose: "transactional" };
   }
   if (!title || !detail) throw new Error("Title and message are required.");
-  const category = input.kind === "announcement" ? "Church update" : input.kind === "event_reminder" ? "Event reminder" : "Welcome follow-up";
+  const category = input.kind === "announcement"
+    ? "Church announcement"
+    : input.kind === "service_reminder"
+      ? "Service reminder"
+      : input.kind === "event_reminder"
+        ? "Upcoming event"
+        : input.kind === "ministry_update"
+          ? "Ministry update"
+          : "Visitor follow-up";
   return {
     kind: input.kind,
     phone,

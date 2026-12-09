@@ -7,7 +7,7 @@ import { canManageAsAdmin } from "@/lib/admin-access-server";
 import { prepareShanahSms, type ShanahSmsKind } from "@/lib/sms-notification-preparation-server";
 import { enforceRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit-server";
 
-const kinds: ShanahSmsKind[] = ["announcement", "event_reminder", "visitor_followup", "kids_checkin", "kids_checkout", "kids_contact"];
+const kinds: ShanahSmsKind[] = ["announcement", "service_reminder", "event_reminder", "ministry_update", "visitor_followup", "kids_checkin", "kids_checkout", "kids_contact"];
 
 export async function POST(request: Request) {
   const user = await getUserFromSession((await cookies()).get(SESSION_COOKIE)?.value);

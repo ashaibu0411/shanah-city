@@ -30,7 +30,7 @@ export const ADMIN_PORTAL_LINKS = [
   {
     href: "/admin/sms-notifications",
     label: "Shanah City Notifications",
-    description: "Preview SMS announcements, event reminders, visitor follow-ups and private Kids Ministry alerts; sending remains disabled",
+    description: "Preview church, service, event, ministry, visitor and Kids messages. Sending remains disabled",
     adminOnly: true,
   },
   {

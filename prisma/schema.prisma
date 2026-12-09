@@ -2944,6 +2944,32 @@ model SmsConsentEvent {
   @@index([phone, createdAt])
 }
 
+/** Outbound SMS attempts. Status comes from Twilio callbacks, not from API acceptance. */
+model SmsDelivery {
+  id           String    @id @default(cuid())
+  messageSid   String?   @unique
+  phone        String
+  purpose      String
+  bodyPreview  String
+  status       String
+  errorCode    String?
+  source       String
+  queuedAt     DateTime  @default(now())
+  sentAt       DateTime?
+  deliveredAt  DateTime?
+  failedAt     DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  @@index([phone, status])
+  @@index([queuedAt])
+}
+
+/** One row per Twilio retry key so inbound and status callbacks are applied once. */
+model SmsWebhookReceipt {
+  id        String   @id @default(cuid())
+  dedupeKey String   @unique
+  createdAt DateTime @default(now())
+}
 
 /** WhatsApp consent is independent of SMS consent and must be explicitly recorded. */
 model WhatsAppContactState {
