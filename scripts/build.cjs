@@ -5,6 +5,10 @@ function run(command, env) {
   execSync(command, { stdio: "inherit", env: env ?? process.env });
 }
 
+if (process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production") {
+  run("node scripts/verify-twilio-production.mjs");
+}
+
 const result = executeBuildScript(process.env, {
   run,
   failBuild(error) {
