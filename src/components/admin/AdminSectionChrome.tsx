@@ -7,7 +7,7 @@ export function AdminSectionChrome({ children }: { children: React.ReactNode }) 
   const pathname = usePathname();
   const isPortalHome = pathname === "/admin";
   const isStandaloneAdminTool =
-    pathname === "/admin/devotions" || pathname.startsWith("/admin/miracle-wall");
+    pathname === "/admin/devotions" || pathname.startsWith("/admin/miracle-wall") || pathname.startsWith("/admin/communications");
 
   if (isPortalHome || isStandaloneAdminTool) {
     return <>{children}</>;
