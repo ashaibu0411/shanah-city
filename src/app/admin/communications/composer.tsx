@@ -52,6 +52,13 @@ type ComposerProps = {
   review: Review | null;
   onReview: () => Promise<void>;
   onSave: () => void;
+  onTransmit: () => void;
+  confirmed: boolean;
+  setConfirmed: (value: boolean) => void;
+  recurrence: string;
+  setRecurrence: (value: string) => void;
+  weekday: string;
+  setWeekday: (value: string) => void;
   saving: boolean;
 };
 
@@ -154,11 +161,42 @@ export function Composer(props: ComposerProps) {
               <label key={channel}><input type="checkbox" checked={props.channels.includes(channel)} onChange={(event) => props.setChannels(event.target.checked ? [...props.channels, channel] : props.channels.filter((item) => item !== channel))} />{channel === "sms" ? "SMS" : channel === "push" ? "Push" : channel === "email" ? "Email" : "WhatsApp"}</label>
             ))}
           </div>
-          {props.mode === "schedule" ? <label className="comm-field">Denver date and time<input type="datetime-local" value={props.when} onChange={(event) => props.setWhen(event.target.value)} /></label> : null}
-          <p className="comm-muted">Approval records a decision. It does not transmit the message. WhatsApp, email, and push stay on their current paths.</p>
+          {props.mode === "schedule" ? (
+            <>
+              <label className="comm-field">Schedule
+                <select value={props.recurrence} onChange={(event) => { props.setWhen(""); props.setWeekday(""); props.setRecurrence(event.target.value); }}>
+                  <option value="once">One time</option>
+                  <option value="weekly">Weekly</option>
+                </select>
+              </label>
+              {props.recurrence === "weekly" ? (
+                <label className="comm-field">Denver weekday
+                  <select value={props.weekday} onChange={(event) => props.setWeekday(event.target.value)}>
+                    <option value="">Choose a weekday</option>
+                    {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((day, index) => <option key={day} value={String(index)}>{day}</option>)}
+                  </select>
+                </label>
+              ) : null}
+              <label className="comm-field">{props.recurrence === "weekly" ? "Denver time" : "Denver date and time"}<input type={props.recurrence === "weekly" ? "time" : "datetime-local"} value={props.when} onChange={(event) => props.setWhen(event.target.value)} /></label>
+            </>
+          ) : null}
+          {props.review ? (
+            <>
+              <p className="comm-preview">{props.review.body}</p>
+              <p>Audience: {props.audiences.find((item) => item.key === props.audienceKey)?.label ?? props.audienceKey}</p>
+              <p>Eligible recipients: {props.review.eligible}</p>
+              <p>Excluded recipients: {props.review.excluded}</p>
+              <p>SMS segments: {props.review.segments}</p>
+              <p>Estimated total cost: {dollars(props.review.estimatedCents)}</p>
+              <p>Remaining monthly budget: {props.review.limitActive ? dollars(props.review.remainingCents) : "No monthly limit is active"}</p>
+              {props.mode === "schedule" ? <p>Scheduled time: {props.when || "Not chosen"} {props.recurrence === "weekly" ? "(weekly, America/Denver)" : "(America/Denver)"}</p> : null}
+            </>
+          ) : <p className="comm-muted">Go back one step to refresh the exact message and cost.</p>}
+          <p className="comm-muted">Approval records a decision. It does not transmit the message. Messages already accepted by Twilio cannot be recalled.</p>
           {props.review?.overLimit && props.mode === "schedule" ? <p className="comm-alert" role="alert">Scheduling is blocked because the projected cost exceeds the approved limit. You can still save a draft.</p> : null}
-          <button type="button" className="comm-button" disabled={props.saving || (props.review?.overLimit === true && props.mode === "schedule" && props.role === "senior_pastor")} onClick={props.onSave}>{saveLabel}</button>
-          <button type="button" className="comm-button secondary" disabled>Sending is disabled</button>
+          <label className="comm-checks"><input type="checkbox" checked={props.confirmed} onChange={(event) => props.setConfirmed(event.target.checked)} />I confirm this exact message, audience, and cost.</label>
+          <button type="button" className="comm-button" disabled={props.saving || !props.confirmed || (props.review?.overLimit === true && props.mode === "schedule" && props.role === "senior_pastor")} onClick={props.onSave}>{saveLabel}</button>
+          {props.role === "senior_pastor" && props.mode === "compose" ? <button type="button" className="comm-button secondary" disabled={props.saving || !props.confirmed} onClick={props.onTransmit}>Confirm and send</button> : null}
         </>
       ) : null}
       <div>

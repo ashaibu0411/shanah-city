@@ -8,6 +8,10 @@ import {
   pauseCommunicationCampaign,
   resumeCommunicationCampaign,
   reviewOutboundSms,
+  transmitCommunicationCampaign,
+  setCommunicationControl,
+  cancelPendingCampaigns,
+  communicationScheduleHistory,
   communicationHistory,
   communicationTemplates,
   communicationsOverview,
@@ -46,6 +50,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ summary, audiences: (await communicationsOverview(current.user.id)).audiences });
     }
     if (view === "search") return NextResponse.json({ members: await searchCommunicationMembers(current.user.id, url.searchParams.get("q") ?? "") });
+    if (view === "schedule-history") return NextResponse.json({ runs: await communicationScheduleHistory(current.user.id) });
     return NextResponse.json({ error: "Unknown view." }, { status: 404 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to load communications." }, { status: 400 });
@@ -75,6 +80,9 @@ export async function POST(request: Request) {
         channels: Array.isArray(body.channels) ? body.channels.map(String) : [],
         requestedStatus: String(body.requestedStatus ?? "draft"),
         scheduledFor: String(body.scheduledFor ?? ""),
+        recurrence: String(body.recurrence ?? ""),
+        recurrenceWeekday: Number(body.recurrenceWeekday),
+        recurrenceTime: String(body.recurrenceTime ?? ""),
       });
       return NextResponse.json(saved);
     }
@@ -88,8 +96,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ ...review, willSend: false });
     }
     if (body.action === "transmit") {
-      return NextResponse.json({ willSend: false, reason: "Sending is disabled until the Senior Pastor authorizes transmission." });
+      const result = await transmitCommunicationCampaign(current.user.id, { id: String(body.id ?? ""), confirm: body.confirm === true });
+      return NextResponse.json(result);
     }
+    if (body.action === "control") {
+      const setting = await setCommunicationControl(current.user.id, String(body.key ?? ""), body.enabled === true);
+      return NextResponse.json({ setting, willSend: false });
+    }
+    if (body.action === "cancel-pending") return NextResponse.json({ ...(await cancelPendingCampaigns(current.user.id)), willSend: false });
     if (body.action === "cancel") return NextResponse.json({ campaign: await cancelCommunicationCampaign(current.user.id, String(body.id ?? "")) });
     if (body.action === "approve") return NextResponse.json({ campaign: await approveCommunicationCampaign(current.user.id, String(body.id ?? "")), willSend: false });
     if (body.action === "pause") return NextResponse.json({ campaign: await pauseCommunicationCampaign(current.user.id, String(body.id ?? "")), willSend: false });

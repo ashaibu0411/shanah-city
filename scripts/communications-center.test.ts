@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { campaignSaveStatus, canCancelCampaign, resolveCommunicationsAccess, transmissionPermissions } from "../src/lib/communications/access";
 import { buildChurchContactVcard } from "../src/lib/communications/church-contact";
-import { composeOutboundSms, communicationsSchedulerEnabled, communicationsTransmissionEnabled, SMS_BRAND } from "../src/lib/communications/sms-compose";
+import { composeOutboundSms, communicationsBulkEnabled, communicationsIndividualEnabled, communicationsSchedulerEnabled, communicationsTransmissionEnabled, SMS_BRAND } from "../src/lib/communications/sms-compose";
 import { denverLocalToDate } from "../src/lib/communications/server";
 import { resolvePageBackLink } from "../src/lib/page-back-navigation";
 import { COMMUNICATION_TEMPLATES } from "../src/lib/communications/templates";
@@ -35,6 +35,9 @@ assert.equal(communicationsTransmissionEnabled({}), false);
 assert.equal(communicationsTransmissionEnabled({ SMS_SENDING_ENABLED: "true" }), false);
 assert.equal(communicationsTransmissionEnabled({ COMMUNICATIONS_TRANSMISSION_ENABLED: "true", SMS_SENDING_ENABLED: "true" }), true);
 assert.equal(communicationsSchedulerEnabled({}), false);
+assert.equal(communicationsIndividualEnabled({}), false);
+assert.equal(communicationsIndividualEnabled({ COMMUNICATIONS_INDIVIDUAL_ENABLED: "true" }), true);
+assert.equal(communicationsBulkEnabled({ COMMUNICATIONS_INDIVIDUAL_ENABLED: "true" }), false);
 
 const member = resolveCommunicationsAccess({ signedIn: true, seniorPastor: false, administrator: false, ledGroupIds: [] });
 assert.equal(member.allowed, false);
@@ -53,7 +56,11 @@ assert.equal(campaignSaveStatus("draft", "administrator"), "draft");
 assert.equal(canCancelCampaign("scheduled"), true);
 assert.equal(canCancelCampaign("paused"), true);
 assert.equal(canCancelCampaign("completed"), false);
-const pastorSend = transmissionPermissions("senior_pastor", { transmissionEnabled: false, schedulerEnabled: false });
+const pastorSend = transmissionPermissions("senior_pastor", {
+  individualEnabled: false, groupEnabled: false, bulkEnabled: false, schedulerEnabled: false,
+  paused: false, limitApproved: true, groupDisabled: false, bulkDisabled: false, scheduleDisabled: false,
+});
+assert.equal(pastorSend.canSendIndividual, false);
 assert.equal(pastorSend.canSendBulk, false);
 assert.equal(pastorSend.canScheduleSend, false);
 assert.equal(pastorSend.approvalTransmits, false);

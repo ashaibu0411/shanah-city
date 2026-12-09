@@ -68,8 +68,8 @@ export function planDispatch(input: {
   prior: PriorSubmission[];
   campaignKey: string;
   authorized: boolean;
-  kind: "individual" | "bulk";
-  permissions: { canSendIndividual: boolean; canSendBulk: boolean };
+  kind: "individual" | "group" | "bulk";
+  permissions: { canSendIndividual: boolean; canSendGroup: boolean; canSendBulk: boolean };
   spend: { limitCents: number | null; spentCents: number; reservedCents: number };
 }): DispatchPlan {
   const preview = composeOutboundSms(input.rawBody);
@@ -113,17 +113,24 @@ export function planDispatch(input: {
 
   const estimatedCents = estimateCampaignCents(eligible.length, preview.segments);
   const decision = evaluateSpend({ ...input.spend, campaignCents: estimatedCents });
-  const permitted = input.kind === "individual" ? input.permissions.canSendIndividual : input.permissions.canSendBulk;
-  const transmit = input.authorized && permitted && decision.allowed && eligible.length > 0;
+  const permitted = input.kind === "individual"
+    ? input.permissions.canSendIndividual
+    : input.kind === "group"
+      ? input.permissions.canSendGroup
+      : input.permissions.canSendBulk;
+  const limitApproved = input.spend.limitCents !== null && input.spend.limitCents > 0;
+  const transmit = input.authorized && permitted && limitApproved && decision.allowed && eligible.length > 0;
   const reason = !input.authorized || !permitted
     ? "Sending is disabled."
-    : !decision.allowed
-      ? decision.blockReason
-      : eligible.length === 0
-        ? held.length
-          ? "A previous submission still needs reconciliation."
-          : "No eligible recipients."
-        : null;
+    : !limitApproved
+      ? "Save an approved monthly SMS limit before sending."
+      : !decision.allowed
+        ? decision.blockReason
+        : eligible.length === 0
+          ? held.length
+            ? "A previous submission still needs reconciliation."
+            : "No eligible recipients."
+          : null;
 
   return {
     body: preview.body,
@@ -141,8 +148,10 @@ export function planDispatch(input: {
   };
 }
 
+export type SmsSendResult = { sid: string } | { ambiguous: true } | { failed: true; errorCode: string | null };
+
 export type SmsProvider = {
-  send(message: { idempotencyKey: string; phone: string; body: string }): Promise<{ sid: string } | { ambiguous: true }>;
+  send(message: { idempotencyKey: string; phone: string; body: string }): Promise<SmsSendResult>;
 };
 
 export async function executeDispatch(plan: DispatchPlan, provider: SmsProvider | null) {
@@ -156,7 +165,12 @@ export async function executeDispatch(plan: DispatchPlan, provider: SmsProvider 
       submitted.push({ idempotencyKey: item.idempotencyKey, status: "ambiguous" });
       continue;
     }
+    if ("failed" in result) {
+      submitted.push({ idempotencyKey: item.idempotencyKey, status: "failed" });
+      continue;
+    }
     submitted.push({ idempotencyKey: item.idempotencyKey, status: "queued", sid: result.sid });
   }
-  return { transmitted: submitted.length > 0, submitted, reason: null };
+  const handedOff = submitted.some((item) => item.status === "queued" || item.status === "ambiguous");
+  return { transmitted: handedOff, submitted, reason: handedOff ? null : "Twilio did not accept the message." };
 }

@@ -58,32 +58,77 @@ export function campaignSaveStatus(requested: string, role: CommunicationsRole) 
   return "draft";
 }
 
+export type SendScope = "individual" | "group" | "bulk" | "scheduled";
+
+/** Ministry groups at or below this size use the group gate. Larger audiences use the bulk gate. */
+export const SMALL_GROUP_MAX = 25;
+
+export function sendScopeForAudience(kind: string, eligibleCount: number): Exclude<SendScope, "scheduled"> {
+  if (kind === "individual") return "individual";
+  if (kind === "group" && eligibleCount <= SMALL_GROUP_MAX) return "group";
+  return "bulk";
+}
+
+export type TransmissionEnv = {
+  individualEnabled: boolean;
+  groupEnabled: boolean;
+  bulkEnabled: boolean;
+  schedulerEnabled: boolean;
+  paused: boolean;
+  limitApproved: boolean;
+  groupDisabled: boolean;
+  bulkDisabled: boolean;
+  scheduleDisabled: boolean;
+};
+
 export type TransmissionPermissions = {
   canPrepare: boolean;
   canSubmitForApproval: boolean;
   canApprove: boolean;
   canSendIndividual: boolean;
+  canSendGroup: boolean;
   canSendBulk: boolean;
   canScheduleSend: boolean;
   canManageSpend: boolean;
   approvalTransmits: false;
 };
 
-/** Sending stays off until the matching feature flag is on. Approval never transmits. */
-export function transmissionPermissions(
-  role: CommunicationsRole,
-  env: { transmissionEnabled: boolean; schedulerEnabled: boolean },
-): TransmissionPermissions {
+/** Each scope stays off until its own flag is on. Approval never transmits. */
+export function transmissionPermissions(role: CommunicationsRole, env: TransmissionEnv): TransmissionPermissions {
   const pastor = role === "senior_pastor";
   const staff = pastor || role === "administrator" || role === "ministry_leader";
+  const open = pastor && !env.paused && env.limitApproved;
   return {
     canPrepare: staff,
     canSubmitForApproval: role === "administrator" || role === "ministry_leader",
     canApprove: pastor,
-    canSendIndividual: pastor && env.transmissionEnabled,
-    canSendBulk: pastor && env.transmissionEnabled,
-    canScheduleSend: pastor && env.transmissionEnabled && env.schedulerEnabled,
+    canSendIndividual: open && env.individualEnabled,
+    canSendGroup: open && env.groupEnabled && !env.groupDisabled,
+    canSendBulk: open && env.bulkEnabled && !env.bulkDisabled,
+    canScheduleSend: open && env.schedulerEnabled && !env.scheduleDisabled,
     canManageSpend: pastor,
     approvalTransmits: false,
   };
+}
+
+export function liveSendAllowed(input: {
+  role: CommunicationsRole;
+  scope: SendScope;
+  audienceScope: Exclude<SendScope, "scheduled">;
+  confirmed: boolean;
+  transportConfigured: boolean;
+  permissions: TransmissionPermissions;
+}) {
+  if (input.role !== "senior_pastor") return { ok: false, reason: "Only the Senior Pastor can send." };
+  if (!input.confirmed) return { ok: false, reason: "Confirm the exact message before sending." };
+  if (!input.transportConfigured) return { ok: false, reason: "Twilio is not configured." };
+  if (!input.permissions.canManageSpend) return { ok: false, reason: "Sending is disabled." };
+  const audienceOk = input.audienceScope === "individual"
+    ? input.permissions.canSendIndividual
+    : input.audienceScope === "group"
+      ? input.permissions.canSendGroup
+      : input.permissions.canSendBulk;
+  if (!audienceOk) return { ok: false, reason: "Sending is disabled." };
+  if (input.scope === "scheduled" && !input.permissions.canScheduleSend) return { ok: false, reason: "Scheduled sending is disabled." };
+  return { ok: true, reason: null };
 }

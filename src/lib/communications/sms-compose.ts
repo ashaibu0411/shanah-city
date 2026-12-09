@@ -57,6 +57,23 @@ export function communicationsTransmissionEnabled(env: { COMMUNICATIONS_TRANSMIS
   return env.COMMUNICATIONS_TRANSMISSION_ENABLED === "true" && env.SMS_SENDING_ENABLED === "true";
 }
 
+function flagOn(value: string | undefined) {
+  return value === "true";
+}
+
+/** Individual texts. This flag does not enable finance, covenant, group, bulk, or scheduled SMS. */
+export function communicationsIndividualEnabled(env: { COMMUNICATIONS_INDIVIDUAL_ENABLED?: string }) {
+  return flagOn(env.COMMUNICATIONS_INDIVIDUAL_ENABLED);
+}
+
+export function communicationsGroupEnabled(env: { COMMUNICATIONS_GROUP_ENABLED?: string }) {
+  return flagOn(env.COMMUNICATIONS_GROUP_ENABLED);
+}
+
+export function communicationsBulkEnabled(env: { COMMUNICATIONS_BULK_ENABLED?: string }) {
+  return flagOn(env.COMMUNICATIONS_BULK_ENABLED);
+}
+
 export function communicationsSchedulerEnabled(env: { COMMUNICATIONS_SCHEDULER_ENABLED?: string }) {
-  return env.COMMUNICATIONS_SCHEDULER_ENABLED === "true";
+  return flagOn(env.COMMUNICATIONS_SCHEDULER_ENABLED);
 }
