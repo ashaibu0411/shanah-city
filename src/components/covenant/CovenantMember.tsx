@@ -11,7 +11,7 @@ type Partnership = {
   status: string;
   startDate: string;
   preferredDay: number;
-  month: { commitmentCents: number; receivedCents: number; remainingCents: number; fulfillment: string };
+  month: { commitmentCents: number; receivedCents: number; remainingCents: number; fulfillment: string; label?: string };
   annualCents: number;
   recurringStatus: string;
   communityOptIn: boolean;
@@ -97,7 +97,7 @@ export function CovenantMember({ sample }: { sample: boolean }) {
       </header>
       <section className="fin-panel">
         <p className="fin-amount" style={{ color: "var(--fin-ink)" }}>{month ? formatCents(month.receivedCents) : "—"}</p>
-        <p className="fin-meta">{month ? `${formatCents(month.commitmentCents)} this month · ${formatCents(month.remainingCents)} still open · ${month.fulfillment}` : "Loading"}</p>
+        <p className="fin-meta">{month ? `${formatCents(month.commitmentCents)} this month · ${formatCents(month.receivedCents)} contributed · ${formatCents(month.remainingCents)} remaining · ${month.label || month.fulfillment}` : "Loading"}</p>
         <div className="fin-progress" aria-hidden="true"><i style={{ width: `${percent}%`, background: "var(--fin-navy)" }} /></div>
         <p className="fin-meta">This year {partnership ? formatCents(partnership.annualCents) : "—"} · Preferred day {partnership?.preferredDay ?? "—"} · Recurring giving {partnership?.recurringStatus ?? "none"}</p>
       </section>
@@ -105,10 +105,11 @@ export function CovenantMember({ sample }: { sample: boolean }) {
         <h2>This month</h2>
         {(partnership?.history ?? []).map((row) => <p key={row.id} className="fin-meta">{row.periodKey} · {row.source} · {formatCents(row.amountCents)}</p>)}
         <div className="fin-actions-row">
-          <a className="fin-primary" href="/give?category=covenant">Give toward this month</a>
+          <a className="fin-primary" href={month && month.remainingCents > 0 ? `/give?category=covenant&amount=${(month.remainingCents / 100).toFixed(2)}` : "/give?category=covenant"}>Complete my commitment</a>
+          <a className="fin-secondary" href="/give?category=covenant">Make a partial contribution</a>
           <button className="fin-secondary" type="button" onClick={() => void post("recurring")}>Request monthly giving</button>
         </div>
-        <p className="fin-meta">Monthly giving opens the church giving page. A card is never stored here, and the month is fulfilled only after the payment is verified.</p>
+        <p className="fin-meta">The remaining amount is a suggested gift. Nothing is charged until you choose to give. A card is never stored here, and the month is fulfilled only after the payment is verified. Covenant Partners gifts are recorded as tithe.</p>
         <a className="fin-secondary" href="/give">Report Zelle or Cash App</a>
       </section>
       <section className="fin-panel">

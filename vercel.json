@@ -115,6 +115,10 @@
       "schedule": "20 15 * * *"
     },
     {
+      "path": "/api/cron/covenant-partners?run=summary",
+      "schedule": "20 16 * * *"
+    },
+    {
       "path": "/api/cron/processor-reconciliation",
       "schedule": "*/10 * * * *"
     },
