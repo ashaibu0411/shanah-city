@@ -69,8 +69,8 @@ export function GiveOnlineSection({
   const [pages, setPages] = useState<Pages>({
     enabled: anedotInitially,
     main: anedotInitially,
-    building: false,
-    covenant: false,
+    building: anedotInitially,
+    covenant: anedotInitially,
   });
   const [category, setCategory] = useState(categoryFromQuery(initialCategory));
   const [frequency, setFrequency] = useState<GivingCheckoutFrequency>("once");
