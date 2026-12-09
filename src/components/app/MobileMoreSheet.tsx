@@ -7,6 +7,7 @@ import { TextSizeControl } from "@/components/app/TextSizeControl";
 import { ThemeControl } from "@/components/app/ThemeControl";
 import { useAppShell } from "@/components/app/AppShellContext";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { SaveChurchContact } from "@/components/communications/SaveChurchContact";
 import { site } from "@/lib/site";
 import { mobilePrimaryNavTabs } from "@/lib/mobile-primary-nav-tabs";
 import { useAppNavItems } from "@/lib/use-app-nav-items";
@@ -62,6 +63,10 @@ export function MobileMoreSheet() {
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="app-mobile-inner relative mx-auto w-full">
+
+          <div className="mb-4">
+            <SaveChurchContact variant="app" />
+          </div>
 
           <div className="mobile-more-sheet-card mb-4 p-3">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-night-500 dark:text-sand-400">

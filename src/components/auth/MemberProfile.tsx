@@ -11,6 +11,7 @@ import { MemberGivingHistory } from "@/components/give/MemberGivingHistory";
 import { ProfileAvatarUpload } from "@/components/auth/ProfileAvatarUpload";
 import { MemberEventRsvps } from "@/components/calendar/MemberEventRsvps";
 import { MemberAttendanceHistory } from "@/components/attendance/MemberAttendanceHistory";
+import { SaveChurchContact } from "@/components/communications/SaveChurchContact";
 import { PushNotificationSettings } from "@/components/notifications/PushNotificationSettings";
 import { LeaderTrainingPanel } from "@/components/profile/LeaderTrainingPanel";
 import { ParticipationTypePicker } from "@/components/profile/ParticipationTypePicker";
@@ -370,6 +371,7 @@ export function MemberProfile() {
 
           <MemberGivingHistory />
           <PushNotificationSettings />
+          <SaveChurchContact variant="app" />
 
           <Card className={isMobileApp ? "!p-3.5" : ""}>
             <h2 className={`font-display font-semibold text-night-900 ${isMobileApp ? "text-base" : "text-xl"}`}>

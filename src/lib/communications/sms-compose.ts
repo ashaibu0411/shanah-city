@@ -17,6 +17,7 @@ const GSM_PUNCTUATION: Record<string, string> = {
 };
 
 const OPT_OUT = "Reply STOP to opt out.";
+export const SMS_BRAND = "SHANAH CITY";
 
 export function foldGsmPunctuation(value: string) {
   let next = "";
@@ -41,7 +42,7 @@ export function composeOutboundSms(raw: string, usdPerSegment = SMS_SEGMENT_USD)
   if (kids) text = text.replace(/^shanah kids:\s*/i, "");
   text = text.replace(/\s+/g, " ").trim();
   if (!text) throw new Error("Write the message recipients should read.");
-  const body = `${kids ? "Shanah Kids" : "Shanah City"}: ${text} ${OPT_OUT}`;
+  const body = `${kids ? "Shanah Kids" : SMS_BRAND}: ${text} ${OPT_OUT}`;
   const measured = smsSegmentCount(body);
   const estimatedUsd = Math.round(measured.segments * usdPerSegment * 10000) / 10000;
   return {

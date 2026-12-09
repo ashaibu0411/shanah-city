@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { SaveChurchContact } from "@/components/communications/SaveChurchContact";
 import { SMS_CONSENT_DISCLOSURE_TEXT } from "@/lib/sms-consent-copy";
 
 export function SmsConsentForm() {
@@ -52,6 +53,9 @@ export function SmsConsentForm() {
           You can unsubscribe at any time by replying <strong>STOP</strong>. Reply <strong>HELP</strong> for
           assistance.
         </p>
+        <div className="mt-5">
+          <SaveChurchContact />
+        </div>
         <button
           type="button"
           className="mt-5 text-sm font-semibold text-[#10264a] underline"

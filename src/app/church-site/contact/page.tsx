@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SaveChurchContact } from "@/components/communications/SaveChurchContact";
 import { ChurchPageIntro, ChurchSectionHeading } from "@/components/church-site/ChurchSiteFrame";
 import { WebsiteContactForm } from "@/components/church-site/WebsiteContactForm";
 import { site } from "@/lib/site";
@@ -38,6 +39,7 @@ export default function ContactWebsite() {
                 {site.phone}
               </a>
             </div>
+            <SaveChurchContact variant="website" />
             <div>
               <h3 className="font-extrabold">Office hours</h3>
               <p className="mt-1 text-slate-600">{site.officeHours}</p>

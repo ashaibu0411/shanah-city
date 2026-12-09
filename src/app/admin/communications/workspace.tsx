@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SaveChurchContact } from "@/components/communications/SaveChurchContact";
 import { useEffect, useRef, useState } from "react";
 import "./communications.css";
 
@@ -207,6 +208,7 @@ function Overview({ data }: { data: Record<string, unknown> }) {
         <Link className="comm-action" href="/admin/communications?section=audience">Audience</Link>
         <Link className="comm-action" href="/admin/communications?section=templates">Templates</Link>
       </div>
+      <SaveChurchContact variant="comm" />
       <section className="comm-panel">
         <h2 className="font-display">Sending status</h2>
         <p>Bulk SMS is off. Scheduled delivery is off. Opted-out numbers on file: {String(data.optedOut ?? 0)}.</p>
