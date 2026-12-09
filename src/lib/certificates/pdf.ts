@@ -10,6 +10,7 @@ import { formatCertificateDate } from "@/lib/certificates/wording";
 const NAVY = rgb(0.063, 0.149, 0.29);
 const INK = rgb(0.09, 0.1, 0.12);
 const GOLD = rgb(0.788, 0.651, 0.42);
+const GOLD_INK = rgb(0.478, 0.361, 0.184);
 const IVORY = rgb(0.973, 0.965, 0.941);
 const MUTED = rgb(0.29, 0.3, 0.33);
 
@@ -229,7 +230,7 @@ function drawCertificate(page: PDFPage, fonts: Fonts, logo: PDFImage, snapshot: 
   const nameLeading = Math.max(...nameLines.map((line) => line.size), 12) * 1.08;
   const certifyLines = lineHeight(fonts.italic, snapshot.wording.certifyLine.trim(), 13 * squeeze, measure);
   const presentationLines = lineHeight(fonts.serif, presentation, bodySize, measure);
-  const parentLines = presented ? lineHeight(parentFont, presented, 16.5 * squeeze, measure) : [];
+  const parentLines = presented ? lineHeight(parentFont, presented, 18.5 * squeeze, measure) : [];
   const dateLines = lineHeight(fonts.serif, dateLine, bodySize, measure);
   const commitmentLines = lineHeight(fonts.serif, snapshot.wording.commitment.trim(), bodySize, measure);
   const scriptureLines = lineHeight(verseFont, verse, 13 * squeeze, measure - 28);
@@ -237,13 +238,14 @@ function drawCertificate(page: PDFPage, fonts: Fonts, logo: PDFImage, snapshot: 
   const signatureNameSize = 12 * squeeze;
   const signatureTitleSize = 10 * squeeze;
   const signatureRows = Math.max(1, Math.ceil(snapshot.signatureLines.length / 2));
-  const signatureRowHeight = signatureNameSize + signatureTitleSize + 28 * squeeze;
-  const footerSize = 8.5 * squeeze;
-  const footerRefSize = 7.5 * squeeze;
-  const footerBlock = footerSize + 4 * squeeze + footerRefSize;
+  const signatureHeadroom = 16 * squeeze;
+  const signatureRowHeight = signatureHeadroom + signatureNameSize + signatureTitleSize + 20 * squeeze;
+  const footerSize = 10 * squeeze;
+  const footerRefSize = 8.5 * squeeze;
+  const footerBlock = footerSize + footerRefSize + 8 * squeeze;
   const flowBottom = box.bottom + footerBlock + 10 * squeeze;
 
-  const logoHeight = mmToPt(snapshot.alignment.logoHeightMm) * snapshot.alignment.scale * squeeze * 1.16;
+  const logoHeight = mmToPt(snapshot.alignment.logoHeightMm) * snapshot.alignment.scale * squeeze * 1.16 * 1.15;
   const logoWidth = Math.min(box.width * 0.4, logoHeight * (logo.width / logo.height));
   const drawnLogoHeight = logoWidth * (logo.height / logo.width);
 
@@ -291,12 +293,12 @@ function drawCertificate(page: PDFPage, fonts: Fonts, logo: PDFImage, snapshot: 
       },
     },
     {
-      height: stackHeight(presentationLines, bodyLeading) + (parentLines.length ? 6 * squeeze + stackHeight(parentLines, 20 * squeeze) : 0),
+      height: stackHeight(presentationLines, bodyLeading) + (parentLines.length ? 6 * squeeze + stackHeight(parentLines, 22 * squeeze) : 0),
       draw: (top) => {
         drawStack(page, presentationLines, fonts.serif, INK, box, top, bodyLeading);
         if (!parentLines.length) return;
         const parentTop = top - stackHeight(presentationLines, bodyLeading) - 6 * squeeze;
-        drawStack(page, parentLines, parentFont, NAVY, box, parentTop, 20 * squeeze);
+        drawStack(page, parentLines, parentFont, NAVY, box, parentTop, 22 * squeeze);
       },
     },
     {
@@ -322,7 +324,7 @@ function drawCertificate(page: PDFPage, fonts: Fonts, logo: PDFImage, snapshot: 
         const textTop = ruleY - 9 * squeeze;
         drawStack(page, scriptureLines, verseFont, INK, box, textTop, scriptureLeading);
         const refBaseline = textTop - stackHeight(scriptureLines, scriptureLeading) - 16 * squeeze;
-        drawCentered(page, snapshot.wording.scriptureRef.trim(), fonts.serif, 10.5 * squeeze, refBaseline, GOLD, box);
+        drawCentered(page, snapshot.wording.scriptureRef.trim(), fonts.serif, 10.5 * squeeze, refBaseline, GOLD_INK, box);
       },
     },
   ];
@@ -340,7 +342,7 @@ function drawCertificate(page: PDFPage, fonts: Fonts, logo: PDFImage, snapshot: 
             ? box.left + (box.width - colWidth) / 2
             : box.left + col * (box.width / 2) + (box.width / 2 - colWidth) / 2;
           const rowTop = top - row * (signatureRowHeight + 8 * squeeze);
-          const lineY = rowTop - 2 * squeeze;
+          const lineY = rowTop - signatureHeadroom;
           page.drawLine({
             start: { x: origin, y: lineY },
             end: { x: origin + colWidth, y: lineY },

@@ -151,7 +151,20 @@ const replay = await issueBabyDedication({
 assert.equal(replay.replayed, true);
 assert.equal(replay.certificate.id, first.certificate.id);
 assert.equal(visibleCertificateLines(first.certificate.snapshot).join("\n").includes("Private admin note"), false);
-assert.equal(first.certificate.snapshot.layoutVersion, 2);
+assert.equal(first.certificate.snapshot.layoutVersion, 3);
+assert.equal(/preview/i.test(first.certificate.reference), false);
+const guarded = await issueBabyDedication({
+  store: memory.store,
+  draft,
+  actorId: "pastor",
+  actorName: "Shanah City",
+  idempotencyKey: "issue-preview-label",
+  reference: "PREVIEW",
+  render: renderBabyDedicationPdf,
+  id: "cert-preview",
+});
+assert.equal(/preview/i.test(guarded.certificate.reference), false);
+assert.equal(/preview/i.test(guarded.certificate.snapshot.reference), false);
 const printed = visibleCertificateLines(first.certificate.snapshot);
 const certifyAt = printed.indexOf("This is to certify that");
 const childAt = printed.indexOf("Élise Ama");
@@ -241,6 +254,7 @@ for (const file of ["baby-dedication-complete-letter.pdf", "baby-dedication-prep
   assert.match(text, /Élise Ama/);
   assert.match(text, /Psalm 127:3/);
   assert.equal(text.includes("Private admin note"), false);
+  assert.equal(/\bPREVIEW\b/.test(text), false);
   await loaded.destroy();
 }
 console.log("certificates ok");
