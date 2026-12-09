@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { SMS_CONSENT_CAMPAIGN_SCOPE, SMS_CONSENT_DISCLOSURE_VERSION } from "@/lib/sms-consent-copy";
 import { composeOutboundSms } from "@/lib/communications/sms-compose";
+import { parseProviderPriceUnits } from "@/lib/communications/spend";
 import {
   classifySmsKeyword,
   mapTwilioMessageStatus,
@@ -151,6 +152,7 @@ export async function recordSmsDeliveryStatus(params: {
   errorCode?: string | null;
   accountSid?: string;
   messagingServiceSid?: string;
+  price?: string | null;
 }) {
   const expected = {
     accountSid: process.env.TWILIO_ACCOUNT_SID ?? "",
@@ -167,13 +169,15 @@ export async function recordSmsDeliveryStatus(params: {
       if (!row) return;
       const current = row.status as SmsDeliveryStatus;
       const status = nextDeliveryStatus(current, incoming);
-      if (status === current && !params.errorCode) return;
+      const priceUnits = parseProviderPriceUnits(params.price);
+      if (status === current && !params.errorCode && (priceUnits === null || row.providerPriceUnits !== null)) return;
       const now = new Date();
       await tx.smsDelivery.update({
         where: { id: row.id },
         data: {
           status,
           errorCode: params.errorCode?.slice(0, 16) || row.errorCode,
+          providerPriceUnits: priceUnits ?? row.providerPriceUnits,
           sentAt: status === "sent" || status === "delivered" ? row.sentAt ?? now : row.sentAt,
           deliveredAt: status === "delivered" ? row.deliveredAt ?? now : row.deliveredAt,
           failedAt: status === "failed" || status === "undelivered" ? row.failedAt ?? now : row.failedAt,
@@ -181,7 +185,16 @@ export async function recordSmsDeliveryStatus(params: {
       });
     });
   } catch (error) {
-    if (uniqueConflict(error)) return "duplicate" as const;
+    if (uniqueConflict(error)) {
+      const priceUnits = parseProviderPriceUnits(params.price);
+      if (priceUnits !== null && params.messageSid) {
+        await prisma.smsDelivery.updateMany({
+          where: { messageSid: params.messageSid, providerPriceUnits: null },
+          data: { providerPriceUnits: priceUnits },
+        });
+      }
+      return "duplicate" as const;
+    }
     throw error;
   }
   return "recorded" as const;

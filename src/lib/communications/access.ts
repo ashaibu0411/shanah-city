@@ -46,14 +46,44 @@ export function resolveCommunicationsAccess(input: {
   };
 }
 
-const OPEN = new Set(["draft", "scheduled", "pending_approval"]);
+const OPEN = new Set(["draft", "scheduled", "pending_approval", "paused"]);
 
 export function canCancelCampaign(status: string) {
   return OPEN.has(status);
 }
 
 export function campaignSaveStatus(requested: string, role: CommunicationsRole) {
-  if (requested === "scheduled" && (role === "senior_pastor" || role === "administrator")) return "scheduled";
-  if (requested === "pending_approval" || role === "ministry_leader") return "pending_approval";
+  if (requested === "scheduled" && role === "senior_pastor") return "scheduled";
+  if (requested === "scheduled" || requested === "pending_approval" || role === "ministry_leader") return "pending_approval";
   return "draft";
+}
+
+export type TransmissionPermissions = {
+  canPrepare: boolean;
+  canSubmitForApproval: boolean;
+  canApprove: boolean;
+  canSendIndividual: boolean;
+  canSendBulk: boolean;
+  canScheduleSend: boolean;
+  canManageSpend: boolean;
+  approvalTransmits: false;
+};
+
+/** Sending stays off until the matching feature flag is on. Approval never transmits. */
+export function transmissionPermissions(
+  role: CommunicationsRole,
+  env: { transmissionEnabled: boolean; schedulerEnabled: boolean },
+): TransmissionPermissions {
+  const pastor = role === "senior_pastor";
+  const staff = pastor || role === "administrator" || role === "ministry_leader";
+  return {
+    canPrepare: staff,
+    canSubmitForApproval: role === "administrator" || role === "ministry_leader",
+    canApprove: pastor,
+    canSendIndividual: pastor && env.transmissionEnabled,
+    canSendBulk: pastor && env.transmissionEnabled,
+    canScheduleSend: pastor && env.transmissionEnabled && env.schedulerEnabled,
+    canManageSpend: pastor,
+    approvalTransmits: false,
+  };
 }

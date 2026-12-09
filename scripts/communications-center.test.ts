@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { campaignSaveStatus, canCancelCampaign, resolveCommunicationsAccess } from "../src/lib/communications/access";
+import { campaignSaveStatus, canCancelCampaign, resolveCommunicationsAccess, transmissionPermissions } from "../src/lib/communications/access";
 import { buildChurchContactVcard } from "../src/lib/communications/church-contact";
 import { composeOutboundSms, communicationsSchedulerEnabled, communicationsTransmissionEnabled, SMS_BRAND } from "../src/lib/communications/sms-compose";
 import { denverLocalToDate } from "../src/lib/communications/server";
+import { resolvePageBackLink } from "../src/lib/page-back-navigation";
 import { COMMUNICATION_TEMPLATES } from "../src/lib/communications/templates";
 
 const repeated = "Shanah City — Church announcement: SMS System Test. Shanah City: This is a test of our new church SMS notification system. God bless you! Reply STOP to opt out. Reply STOP to opt out or HELP for help.";
@@ -46,9 +47,17 @@ const pastor = resolveCommunicationsAccess({ signedIn: true, seniorPastor: true,
 assert.equal(pastor.canEditSettings, true);
 assert.equal(pastor.canSend, false);
 assert.equal(campaignSaveStatus("scheduled", "ministry_leader"), "pending_approval");
+assert.equal(campaignSaveStatus("scheduled", "administrator"), "pending_approval");
 assert.equal(campaignSaveStatus("scheduled", "senior_pastor"), "scheduled");
+assert.equal(campaignSaveStatus("draft", "administrator"), "draft");
 assert.equal(canCancelCampaign("scheduled"), true);
+assert.equal(canCancelCampaign("paused"), true);
 assert.equal(canCancelCampaign("completed"), false);
+const pastorSend = transmissionPermissions("senior_pastor", { transmissionEnabled: false, schedulerEnabled: false });
+assert.equal(pastorSend.canSendBulk, false);
+assert.equal(pastorSend.canScheduleSend, false);
+assert.equal(pastorSend.approvalTransmits, false);
+assert.equal(resolvePageBackLink("/admin/communications"), null);
 
 const winter = denverLocalToDate("2026-12-09T18:00");
 const summer = denverLocalToDate("2026-06-15T18:00");
@@ -79,6 +88,7 @@ assert.doesNotMatch(contactRoute, /prisma|Messages\.json|recordSmsConsent/);
 const route = readFileSync(join(root, "src/app/api/admin/communications/route.ts"), "utf8");
 assert.doesNotMatch(route, /Messages\.json/);
 assert.doesNotMatch(route, /sendPastorTestSms/);
+assert.doesNotMatch(route, /executeDispatch/);
 const sms = readFileSync(join(root, "src/lib/sms-server.ts"), "utf8");
 assert.match(sms, /idempotencyKey/);
 assert.match(sms, /Confirm an intentional resend/);
