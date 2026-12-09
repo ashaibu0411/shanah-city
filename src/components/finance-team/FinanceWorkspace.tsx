@@ -61,7 +61,7 @@ function hrefFor(section: string, sample: boolean, query: Record<string, string>
   return financeHref(section, sample, query);
 }
 
-type NavOverride = { label: string; onBack: () => void } | null;
+type NavOverride = { label: string; onBack: () => void; title?: string; subtitle?: string } | null;
 type PdfRequest = { title: string; url: string; filename: string; backLabel?: string };
 
 export function FinanceWorkspace({ section = "", sample = false, canViewReconciliation = false, canPreviewReconciliation = false, canApproveReconciliation = false, canExportReconciliation = false, canHistoryReconciliation = false, approverName = "", approverRole = "", initialStep = 0, initialIntent = "", initialTab = "overview", initialMemberId = "", initialFrom = "", initialMore = false, initialDate = "" }: { section?: string; sample?: boolean; canViewReconciliation?: boolean; canPreviewReconciliation?: boolean; canApproveReconciliation?: boolean; canExportReconciliation?: boolean; canHistoryReconciliation?: boolean; approverName?: string; approverRole?: string; initialStep?: number; initialIntent?: string; initialTab?: string; initialMemberId?: string; initialFrom?: string; initialMore?: boolean; initialDate?: string }) {
@@ -262,9 +262,20 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
   }, [giftDirty]);
 
   const rememberNav = useCallback((nav: NavOverride) => setNavOverride(nav), []);
+  const sectionSeen = useRef(section);
+  useEffect(() => {
+    if (sectionSeen.current === section) return;
+    sectionSeen.current = section;
+    if (noticeTone === "ok") setMessage(null);
+  }, [section, noticeTone]);
+  useEffect(() => {
+    if (!message || noticeTone !== "ok" || sample) return;
+    const timer = window.setTimeout(() => setMessage(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [message, noticeTone, sample]);
 
   useLayoutEffect(() => {
-    setNavOverride(null);
+    if (section !== "covenant") setNavOverride(null);
   }, [section]);
 
   useEffect(() => {
@@ -515,7 +526,12 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
       <div className="fin-column">
       <FinanceDock section={section} sample={sample} scope={scope} canManageAccess={canManageAccess} canViewReconciliation={viewReconciliation} more={more} onMore={() => setMore((open) => !open)} />
       {pdfDoc ? <FinancePdfViewer title={pdfDoc.title} url={pdfDoc.url} filename={pdfDoc.filename} backLabel={pdfDoc.backLabel} onClose={() => setPdfDoc(null)} /> : null}
-      {message ? <p className={`fin-status${noticeTone === "ok" ? " ok" : ""}`} role="status">{message}</p> : null}
+      {message ? (
+        <p className={`fin-toast${noticeTone === "ok" ? " ok" : ""}`} role="status">
+          <span>{message}</span>
+          <button type="button" onClick={() => setMessage(null)}>Dismiss</button>
+        </p>
+      ) : null}
       {section === "" ? null : (
         <div className="fin-record-head">
           {section === "record" && !savedGift && step > 0 ? (
@@ -528,8 +544,8 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
             <FinanceNavHeader {...financeParent(section, { sample, from: safeFinanceFrom(initialFrom), memberId: section === "donors" ? donorFocus : "" })} />
           )}
           <header className="fin-page-title">
-            <h1>{titleFor(section)}</h1>
-            <p>{subtitleFor(section)}</p>
+            <h1>{navOverride?.title || titleFor(section)}</h1>
+            <p>{navOverride?.subtitle || subtitleFor(section)}</p>
           </header>
         </div>
       )}
@@ -1820,7 +1836,7 @@ function titleFor(section: string) {
 }
 
 function subtitleFor(section: string) {
-  return ({ record: "One gift at a time", count: "Two counters, one fund at a time", activity: "Every gift, one list", reports: "Church-wide contributions for the selected period", reconciliation: "Stripe and Anedot fees, proceeds, and payouts", "service-counts/reconciliation": "Physical offering counts for this period", statements: "Draft until a reviewer issues it", covenant: "Monthly partners, classified as tithe", access: "Who can open the Finance Workspace" } as Record<string, string>)[section] ?? "Finance team";
+  return ({ record: "One gift at a time", count: "Two counters, one fund at a time", activity: "Every gift, one list", reports: "Church-wide contributions for the selected period", reconciliation: "Stripe and Anedot fees, proceeds, and payouts", "service-counts/reconciliation": "Physical offering counts for this period", statements: "Draft until a reviewer issues it", covenant: "Building together. Advancing the vision.", access: "Who can open the Finance Workspace" } as Record<string, string>)[section] ?? "Finance team";
 }
 
 type CountChoice = {

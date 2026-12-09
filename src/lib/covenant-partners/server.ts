@@ -235,6 +235,7 @@ export async function listCovenantPartners(actor: FinanceActor, periodKey: strin
       id: partner.id,
       name: partner.inviteName,
       email: partner.inviteEmail,
+      phone: partner.invitePhone,
       userId: partner.userId,
       kind: partner.kind,
       startDate: partner.startDate,
@@ -1188,27 +1189,112 @@ export async function listCovenantMessages(actor: FinanceActor) {
   const messages = await prisma.covenantMessage.findMany({ orderBy: { createdAt: "desc" }, take: 40, include: { partnership: { select: { inviteName: true } } } });
   return messages.map((message) => ({
     id: message.id,
-    name: message.partnership?.inviteName ?? "Finance team",
+    name: message.partnership?.inviteName ?? (message.idempotencyKey.startsWith("covenant:test:") ? "Signed-in administrator" : "Finance team"),
     kind: message.kind,
     channel: message.channel,
     status: message.status,
     periodKey: message.periodKey,
     error: message.error,
+    test: message.idempotencyKey.startsWith("covenant:test:"),
+    createdAt: message.createdAt.toISOString(),
+    sentAt: message.sentAt?.toISOString() ?? null,
+    body: message.body.slice(0, 240),
   }));
 }
 
-export async function sendCovenantTest(actor: FinanceActor, kind: string) {
+export async function sendCovenantTest(actor: FinanceActor, kind: string, channel = "inbox") {
   assertCovenant(actor, "covenant_message");
   assertWrites();
   const safeKind = COVENANT_TEMPLATES_KIND(kind);
+  const safeChannel = channel === "email" || channel === "push" ? channel : "inbox";
+  const recent = await prisma.covenantMessage.findFirst({
+    where: {
+      recipient: actor.user.id,
+      idempotencyKey: { startsWith: `covenant:test:${actor.user.id}:` },
+      createdAt: { gte: new Date(Date.now() - 8000) },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  if (recent) {
+    return {
+      ok: true,
+      duplicate: true,
+      inbox: null,
+      push: null,
+      email: null,
+      body: pushBody(safeKind),
+      message: "A test was just sent. Wait a moment before sending another.",
+    };
+  }
   const body = renderTemplate(await approvedBody(safeKind), { firstName: firstName(actor.user.name), month: monthLabel(denverClock().periodKey) });
   const key = `covenant:test:${actor.user.id}:${Date.now()}`;
-  const payload = { title: "Covenant message preview", body: pushBody(safeKind), url: "/finance/covenant?tab=reminders" };
-  await recordPushInboxItem(actor.user.id, payload, key);
-  if (!financePreviewWritesBlocked()) await sendPushToUsers([actor.user.id], payload, "announcements", { inboxDedupeKey: key });
-  await prisma.covenantMessage.create({ data: { id: id("cmsg"), kind: safeKind, channel: "push", status: financePreviewWritesBlocked() ? "skipped" : "sent", idempotencyKey: key, body, recipient: actor.user.id, sentAt: new Date() } });
-  await audit(actor, "covenant_test", actor.user.id, `Sent a test ${safeKind} message to self`);
-  return { ok: true, body };
+  const payload = { title: "Covenant message preview", body: pushBody(safeKind), url: "/finance/covenant?tab=test" };
+  let inbox: "created" | null = null;
+  let push: "accepted" | "submitted" | "not_submitted" | "failed" | null = null;
+  let email: "submitted" | "failed" | null = null;
+  let status = "sent";
+  let error: string | null = null;
+  if (safeChannel === "inbox") {
+    await recordPushInboxItem(actor.user.id, payload, key);
+    inbox = "created";
+  } else if (safeChannel === "push") {
+    if (financePreviewWritesBlocked()) {
+      push = "not_submitted";
+      status = "skipped";
+      error = "preview_writes_blocked";
+    } else {
+      const result = await sendPushToUsers([actor.user.id], payload, "announcements", { inboxDedupeKey: key });
+      if (result.deliveredUsers > 0) {
+        push = "accepted";
+        inbox = "created";
+      } else if (result.sent > 0) {
+        push = "submitted";
+      } else if (result.failedUsers > 0) {
+        push = "failed";
+        status = "failed";
+        error = "push_failed";
+      } else {
+        push = "not_submitted";
+        status = "failed";
+        error = "no_device";
+      }
+    }
+  } else {
+    const to = actor.user.email;
+    const sent = to ? await sendCovenantEmail(to, `${body}\n\nThis is a test sent only to the signed-in administrator.`, key) : false;
+    email = sent ? "submitted" : "failed";
+    if (!sent) {
+      status = "failed";
+      error = to ? "email_not_accepted" : "no_email";
+    }
+  }
+  await prisma.covenantMessage.create({
+    data: {
+      id: id("cmsg"),
+      kind: safeKind,
+      channel: safeChannel,
+      status,
+      idempotencyKey: key,
+      body,
+      recipient: actor.user.id,
+      error,
+      sentAt: status === "sent" ? new Date() : null,
+    },
+  });
+  await audit(actor, "covenant_test", actor.user.id, `Sent a test ${safeKind} ${safeChannel} message to self`);
+  return { ok: true, duplicate: false, inbox, push, email, body, message: describeTestResult({ inbox, push, email }) };
+}
+
+function describeTestResult(result: { inbox: string | null; push: string | null; email: string | null }) {
+  const parts: string[] = [];
+  if (result.inbox === "created") parts.push("In-app notification created.");
+  if (result.push === "accepted") parts.push("The push service accepted the notification for a device.");
+  else if (result.push === "submitted") parts.push("Push notification submitted.");
+  else if (result.push === "failed") parts.push("Push notification failed.");
+  else if (result.push === "not_submitted") parts.push("No device push was submitted.");
+  if (result.email === "submitted") parts.push("Email submitted.");
+  else if (result.email === "failed") parts.push("Email was not submitted.");
+  return parts.join(" ") || "Test recorded.";
 }
 
 export async function sendCovenantPersonal(actor: FinanceActor, partnershipId: string, note: string) {
