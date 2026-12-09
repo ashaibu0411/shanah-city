@@ -1,6 +1,14 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { SMS_CONSENT_CAMPAIGN_SCOPE, SMS_CONSENT_DISCLOSURE_VERSION } from "@/lib/sms-consent-copy";
+import {
+  classifySmsKeyword,
+  mapTwilioMessageStatus,
+  messagingIdentityMatches,
+  nextDeliveryStatus,
+  pastorTestSendingAuthorized,
+  type SmsDeliveryStatus,
+} from "@/lib/sms-policy";
 
 export function normalizeUsPhone(value: string): string | null {
   const digits = value.replace(/\D/g, "");
@@ -92,46 +100,130 @@ export async function subscribeSmsFromPublicForm(input: {
   return { ok: true as const, alreadySubscribed: false };
 }
 
-export async function recordSmsKeyword(phoneInput: string, keywordInput: string) {
+function uniqueConflict(error: unknown) {
+  return typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2002";
+}
+
+export async function recordSmsKeyword(phoneInput: string, keywordInput: string, meta?: { messageSid?: string; optOutType?: string | null }) {
   const phone = normalizeUsPhone(phoneInput);
   if (!phone) return "invalid" as const;
-  const keyword = keywordInput.trim().split(/\s+/)[0]?.toUpperCase() ?? "";
-  const stop = ["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"].includes(keyword);
-  const start = ["START", "UNSTOP"].includes(keyword);
-  // START is logged for the carrier, but it does not restore campaign consent after STOP.
-  const help = keyword === "HELP" || keyword === "INFO";
-  if (!stop && !start && !help) return "ignored" as const;
-  await prisma.$transaction(async tx => {
-    if (stop) {
-      await tx.smsContactState.upsert({
-        where: { phone },
-        create: { phone, optedOut: true, optedOutAt: new Date(), lastKeyword: keyword },
-        update: { optedOut: true, optedOutAt: new Date(), lastKeyword: keyword },
+  const effect = classifySmsKeyword(keywordInput, meta?.optOutType);
+  if (effect === "ignored") return "ignored" as const;
+  const keyword = (meta?.optOutType || keywordInput).trim().split(/\s+/)[0]?.toUpperCase() || effect.toUpperCase();
+  const dedupeKey = meta?.messageSid ? `inbound:${meta.messageSid}` : null;
+  try {
+    await prisma.$transaction(async (tx) => {
+      if (dedupeKey) await tx.smsWebhookReceipt.create({ data: { dedupeKey } });
+      if (effect === "stop") {
+        await tx.smsContactState.upsert({
+          where: { phone },
+          create: { phone, optedOut: true, optedOutAt: new Date(), lastKeyword: keyword },
+          update: { optedOut: true, optedOutAt: new Date(), lastKeyword: keyword },
+        });
+        await tx.smsDelivery.updateMany({ where: { phone, status: "queued" }, data: { status: "suppressed" } });
+      } else if (effect === "start") {
+        // Record the carrier keyword only. Do not clear STOP or create consent.
+        await tx.smsContactState.upsert({
+          where: { phone },
+          create: { phone, optedOut: false, lastKeyword: keyword },
+          update: { lastKeyword: keyword },
+        });
+      }
+      await tx.smsConsentEvent.create({
+        data: {
+          phone,
+          eventType: effect === "stop" ? "carrier_stop" : effect === "start" ? "carrier_start" : "carrier_help",
+          source: "twilio_inbound",
+        },
       });
-    } else if (start) {
-      await tx.smsContactState.upsert({
-        where: { phone },
-        create: { phone, optedOut: false, lastKeyword: keyword },
-        update: { lastKeyword: keyword },
+    });
+  } catch (error) {
+    if (dedupeKey && uniqueConflict(error)) return "duplicate" as const;
+    throw error;
+  }
+  return effect;
+}
+
+export async function recordSmsDeliveryStatus(params: {
+  messageSid: string;
+  messageStatus: string;
+  errorCode?: string | null;
+  accountSid?: string;
+  messagingServiceSid?: string;
+}) {
+  const expected = {
+    accountSid: process.env.TWILIO_ACCOUNT_SID ?? "",
+    messagingServiceSid: process.env.TWILIO_MESSAGING_SERVICE_SID ?? "",
+  };
+  if (!messagingIdentityMatches(params, expected)) return "rejected" as const;
+  const incoming = mapTwilioMessageStatus(params.messageStatus);
+  if (!incoming || !params.messageSid) return "ignored" as const;
+  const dedupeKey = `status:${params.messageSid}:${params.messageStatus.trim().toLowerCase()}`;
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.smsWebhookReceipt.create({ data: { dedupeKey } });
+      const row = await tx.smsDelivery.findUnique({ where: { messageSid: params.messageSid } });
+      if (!row) return;
+      const current = row.status as SmsDeliveryStatus;
+      const status = nextDeliveryStatus(current, incoming);
+      if (status === current && !params.errorCode) return;
+      const now = new Date();
+      await tx.smsDelivery.update({
+        where: { id: row.id },
+        data: {
+          status,
+          errorCode: params.errorCode?.slice(0, 16) || row.errorCode,
+          sentAt: status === "sent" || status === "delivered" ? row.sentAt ?? now : row.sentAt,
+          deliveredAt: status === "delivered" ? row.deliveredAt ?? now : row.deliveredAt,
+          failedAt: status === "failed" || status === "undelivered" ? row.failedAt ?? now : row.failedAt,
+        },
       });
-    }
-    await tx.smsConsentEvent.create({ data: { phone, eventType: stop ? "carrier_stop" : start ? "carrier_start" : "carrier_help", source: "twilio_inbound" } });
+    });
+  } catch (error) {
+    if (uniqueConflict(error)) return "duplicate" as const;
+    throw error;
+  }
+  return "recorded" as const;
+}
+
+export function smsTransportConfigured() {
+  return Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_MESSAGING_SERVICE_SID && process.env.TWILIO_WEBHOOK_BASE_URL);
+}
+
+export function automaticSmsEnabled() {
+  return process.env.SMS_SENDING_ENABLED === "true";
+}
+
+export function pastorSmsTestEnabled() {
+  return pastorTestSendingAuthorized({
+    SMS_SENDING_ENABLED: process.env.SMS_SENDING_ENABLED,
+    SMS_PASTOR_TEST_SENDING: process.env.SMS_PASTOR_TEST_SENDING,
   });
-  return stop ? "stop" as const : start ? "start" as const : "help" as const;
+}
+
+async function documentedConsent(phone: string) {
+  const state = await prisma.smsContactState.findUnique({ where: { phone } });
+  if (state?.optedOut) return false;
+  const consent = await prisma.smsConsentEvent.findFirst({ where: { phone, eventType: "web_opt_in" }, orderBy: { createdAt: "desc" } });
+  if (!consent) return false;
+  const lastStop = await prisma.smsConsentEvent.findFirst({ where: { phone, eventType: "carrier_stop" }, orderBy: { createdAt: "desc" } });
+  if (lastStop && lastStop.createdAt >= consent.createdAt) return false;
+  return true;
 }
 
 export async function canSendSms(phoneInput: string, purpose: "marketing" | "transactional") {
   const phone = normalizeUsPhone(phoneInput);
-  if (!phone || process.env.SMS_SENDING_ENABLED !== "true" || !process.env.TWILIO_MESSAGING_SERVICE_SID) return false;
+  if (!phone || !automaticSmsEnabled() || !process.env.TWILIO_MESSAGING_SERVICE_SID) return false;
+  void purpose;
+  return documentedConsent(phone);
+}
+
+/** Consent report for the pastor test screen. It does not authorize sending. */
+export async function inspectSmsConsent(phoneInput: string) {
+  const phone = normalizeUsPhone(phoneInput);
+  if (!phone) return { phone: null, consented: false, optedOut: false };
   const state = await prisma.smsContactState.findUnique({ where: { phone } });
-  if (state?.optedOut) return false;
-  if (purpose === "marketing") {
-    const consent = await prisma.smsConsentEvent.findFirst({ where: { phone, eventType: "web_opt_in" }, orderBy: { createdAt: "desc" } });
-    if (!consent) return false;
-    const lastStop = await prisma.smsConsentEvent.findFirst({ where: { phone, eventType: "carrier_stop" }, orderBy: { createdAt: "desc" } });
-    if (lastStop && lastStop.createdAt >= consent.createdAt) return false;
-  }
-  return true;
+  return { phone, consented: await documentedConsent(phone), optedOut: Boolean(state?.optedOut) };
 }
 
 /** No outbound transport is enabled here; the sending pipeline must be separately reviewed. */

@@ -4,7 +4,9 @@ import { useState } from "react";
 
 const categories = [
   ["announcement", "Church announcement"],
-  ["event_reminder", "Event reminder"],
+  ["service_reminder", "Service reminder"],
+  ["event_reminder", "Upcoming event"],
+  ["ministry_update", "Ministry update"],
   ["visitor_followup", "Visitor follow-up"],
   ["kids_checkin", "Kids check-in"],
   ["kids_checkout", "Kids checkout"],
@@ -13,7 +15,7 @@ const categories = [
 
 type Preview = { body: string; phone: string; eligible: boolean; deliveryStatus: string; notice: string; purpose: string; channel?: string; whatsAppOptedIn?: boolean; senderConfigured?: boolean };
 
-export default function SmsNotificationsWorkspace() {
+export default function SmsNotificationsWorkspace({ pastorTest = false }: { pastorTest?: boolean }) {
   const [kind, setKind] = useState<string>("announcement");
   const [channel, setChannel] = useState<"sms" | "whatsapp">("sms");
   const [phone, setPhone] = useState("");
@@ -48,8 +50,9 @@ export default function SmsNotificationsWorkspace() {
       <p className="text-night-700">Prepare and review SMS and WhatsApp messages before launch. This workspace cannot send messages.</p>
     </header>
     <section className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-      <strong>Sending is locked.</strong> SMS requires A2P approval; WhatsApp requires its own approved sender, opt-in and approved templates. Both need delivery logging and end-to-end testing.
+      <strong>Automatic sending is off.</strong> The charity campaign is approved, and this page still cannot send SMS or WhatsApp. WhatsApp keeps its own sender, consent and templates.
     </section>
+    {pastorTest ? <p className="text-sm"><a className="font-semibold text-blue-800 underline" href="/admin/sms-test">Open the Senior Pastor SMS test</a>. A test is not sent until you authorize it.</p> : null}
     <form onSubmit={prepare} className="space-y-4 rounded-2xl border border-night-900/15 bg-white p-5">
       <label className="block space-y-1 text-sm font-semibold">Delivery channel
         <select className="w-full rounded-lg border p-3" value={channel} onChange={e => { setChannel(e.target.value as "sms" | "whatsapp"); setPreview(null); }}>
