@@ -2,14 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { campaignSaveStatus, canCancelCampaign, resolveCommunicationsAccess } from "../src/lib/communications/access";
-import { composeOutboundSms, communicationsSchedulerEnabled, communicationsTransmissionEnabled } from "../src/lib/communications/sms-compose";
+import { buildChurchContactVcard } from "../src/lib/communications/church-contact";
+import { composeOutboundSms, communicationsSchedulerEnabled, communicationsTransmissionEnabled, SMS_BRAND } from "../src/lib/communications/sms-compose";
 import { denverLocalToDate } from "../src/lib/communications/server";
 import { COMMUNICATION_TEMPLATES } from "../src/lib/communications/templates";
 
 const repeated = "Shanah City — Church announcement: SMS System Test. Shanah City: This is a test of our new church SMS notification system. God bless you! Reply STOP to opt out. Reply STOP to opt out or HELP for help.";
 const cleaned = composeOutboundSms(repeated);
-assert.equal(cleaned.body, "Shanah City: This is a test of our new church SMS notification system. God bless you! Reply STOP to opt out.");
-assert.equal(cleaned.body.split("Shanah City").length - 1, 1);
+assert.equal(cleaned.body, `${SMS_BRAND}: This is a test of our new church SMS notification system. God bless you! Reply STOP to opt out.`);
+assert.equal(cleaned.body.split(SMS_BRAND).length - 1, 1);
+assert.equal(SMS_BRAND, "SHANAH CITY");
 assert.equal(cleaned.body.match(/Reply STOP/gi)?.length, 1);
 assert.equal(cleaned.body.includes("SMS System Test"), false);
 assert.equal(composeOutboundSms(cleaned.body).body, cleaned.body);
@@ -54,7 +56,26 @@ assert.equal(winter?.toISOString(), "2026-12-10T01:00:00.000Z");
 assert.equal(summer?.toISOString(), "2026-06-16T00:00:00.000Z");
 assert.equal(COMMUNICATION_TEMPLATES.some((item) => /covenant|fundraising/i.test(item.body)), false);
 
+const kids = composeOutboundSms("Shanah Kids: Please contact the Kids Ministry desk.");
+assert.match(kids.body, /^Shanah Kids:/);
+assert.equal(kids.body.includes(SMS_BRAND), false);
+assert.equal(kids.body.match(/Reply STOP/gi)?.length, 1);
+
 const root = process.cwd();
+const logo = readFileSync(join(root, "public/shanah-city-logo.png")).toString("base64");
+const card = buildChurchContactVcard(logo);
+assert.match(card, /FN:SHANAH CITY/);
+assert.match(card, /ORG:Shanah City Church/);
+assert.match(card, /TEL;TYPE=CELL:\+16626868894/);
+assert.match(card, /EMAIL;TYPE=INTERNET:admin@shanahcity.org/);
+assert.match(card, /URL:https:\/\/shanahcity.org/);
+assert.match(card, /PHOTO;ENCODING=b;TYPE=PNG:/);
+assert.equal(card.includes("720-278-3175"), false);
+assert.equal(card.includes("7202783175"), false);
+for (const line of card.split("\r\n")) assert.ok(line.length <= 75, line.slice(0, 40));
+const contactRoute = readFileSync(join(root, "src/app/api/church-contact/route.ts"), "utf8");
+assert.doesNotMatch(contactRoute, /prisma|Messages\.json|recordSmsConsent/);
+
 const route = readFileSync(join(root, "src/app/api/admin/communications/route.ts"), "utf8");
 assert.doesNotMatch(route, /Messages\.json/);
 assert.doesNotMatch(route, /sendPastorTestSms/);

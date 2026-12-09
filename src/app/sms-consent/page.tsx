@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SaveChurchContact } from "@/components/communications/SaveChurchContact";
 import { SmsConsentForm } from "@/components/sms/SmsConsentForm";
 import { SMS_CONSENT_DISCLOSURE_TEXT } from "@/lib/sms-consent-copy";
 import { site } from "@/lib/site";
@@ -35,6 +36,8 @@ export default function SmsConsentPage() {
       </section>
 
       <SmsConsentForm />
+
+      <SaveChurchContact />
 
       <section className="space-y-3 border-t border-[#e5dfd4] pt-8 text-sm leading-relaxed text-[#667085]">
         <h2 className="text-lg font-semibold text-[#17191c]">In-person opt-in (Sunday or guest visit)</h2>
