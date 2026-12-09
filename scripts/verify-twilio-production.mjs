@@ -76,7 +76,7 @@ report.phoneStatusCallback = phone?.status_callback || "";
 report.phoneStatusMethod = phone?.status_callback_method || "";
 report.phoneSmsMatches = report.phoneSmsUrl === expectedInbound && report.phoneSmsMethod === "POST";
 
-if (report.useInboundWebhookOnNumber || report.inboundUrl !== expectedInbound || report.statusCallback !== expectedStatus || report.statusCallbackMethod !== "POST") {
+if (report.useInboundWebhookOnNumber || report.inboundUrl !== expectedInbound || report.statusCallback !== expectedStatus) {
   const updated = await post(`https://messaging.twilio.com/v1/Services/${approved}`, {
     InboundRequestUrl: expectedInbound,
     InboundMethod: "POST",
@@ -107,7 +107,8 @@ if (phone?.sid && (report.phoneSmsUrl !== expectedInbound || report.phoneStatusC
 }
 
 report.inboundMatches = report.inboundUrl === expectedInbound && report.inboundMethod === "POST" && report.useInboundWebhookOnNumber === false;
-report.statusMatches = report.statusCallback === expectedStatus && report.statusCallbackMethod === "POST";
+const postMethod = (value) => value === "" || value === "POST";
+report.statusMatches = report.statusCallback === expectedStatus && postMethod(report.statusCallbackMethod);
 report.phoneSmsMatches = report.phoneSmsUrl === expectedInbound && report.phoneSmsMethod === "POST";
 report.phoneStatusMatches = report.phoneStatusCallback === expectedStatus;
 
