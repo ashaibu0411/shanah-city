@@ -119,7 +119,7 @@ export function CovenantMember({ sample }: { sample: boolean }) {
       </section>
       <section className="fin-panel">
         <button className="fin-secondary" type="button" onClick={() => void post("community")}>{partnership?.communityOptIn ? "You are in the family" : "Join the Covenant Partners family"}</button>
-        {partnership?.groupId ? <a className="fin-secondary" href={`/groups/${partnership.groupId}`}>Open the family</a> : null}
+        {partnership?.communityOptIn ? <a className="fin-secondary" href="/community/covenant">Community</a> : null}
         <a className="fin-secondary" href="mailto:finance@shanahcity.org">Contact the Finance Team</a>
         <button className="fin-secondary" type="button" onClick={() => void post("correction", { note: "Please review my latest contribution." })}>Request a correction</button>
         <label>How we reach you

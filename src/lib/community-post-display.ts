@@ -1,3 +1,5 @@
+import { COVENANT_GROUP_ID } from "@/lib/covenant-partners/logic";
+import { COVENANT_WELCOME_CONTENT } from "@/lib/covenant-community-privacy";
 import type { CommunityPost } from "@/lib/member-types";
 import { communityPostDisplayParts, communityPostDisplayText } from "@/lib/community-ui-utils";
 
@@ -7,6 +9,8 @@ export type CommunityPostVisualType =
   | "testimony"
   | "update"
   | "event"
+  | "welcome"
+  | "announcement"
   | "urgent";
 
 export type CommunityPostDisplayContent = {
@@ -92,12 +96,15 @@ export function prepareCommunityPostDisplay(
 }
 
 export function communityPostVisualType(
-  post: Pick<CommunityPost, "type" | "content">,
+  post: Pick<CommunityPost, "type" | "content" | "targetGroupId">,
   options?: { isUrgentAlert?: boolean },
 ): CommunityPostVisualType {
   if (options?.isUrgentAlert) return "urgent";
   if (post.type === "prayer") return "prayer";
   if (post.type === "general") return "update";
+  if (post.type === "announcement" && post.targetGroupId === COVENANT_GROUP_ID) {
+    return post.content.trim() === COVENANT_WELCOME_CONTENT ? "welcome" : "announcement";
+  }
   if (post.type === "announcement") return "event";
   if (post.type === "praise") {
     if (
@@ -123,6 +130,10 @@ export function communityPostVisualTypeLabel(type: CommunityPostVisualType): str
       return "Update";
     case "event":
       return "Event";
+    case "welcome":
+      return "Welcome";
+    case "announcement":
+      return "Announcement";
     case "urgent":
       return "Urgent alert";
     default:

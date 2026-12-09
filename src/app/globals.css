@@ -5035,6 +5035,12 @@ html.dark .community-comment-reaction-btn-active {
   color: #0f766e;
 }
 
+.community-post-type-badge--welcome,
+.community-post-type-badge--announcement {
+  background: color-mix(in srgb, #c9a66b 22%, var(--color-bg-soft));
+  color: #6b5428;
+}
+
 .community-post-type-badge--urgent {
   background: color-mix(in srgb, #dc2626 14%, var(--color-bg-soft));
   color: #b91c1c;

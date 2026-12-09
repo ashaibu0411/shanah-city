@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { COVENANT_COMMUNITY_AUTHOR, COVENANT_WELCOME_CONTENT } from "@/lib/covenant-community-privacy";
 import { FinanceAuthError, type FinanceActor } from "@/lib/finance-team/access-server";
 import { allowsFinanceAction, type FinanceAction } from "@/lib/finance-team/roles";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
@@ -375,19 +376,25 @@ async function ensureCovenantGroup(actor: FinanceActor) {
       updatedAt: new Date(),
     },
   });
-  await prisma.communityPost.create({
-    data: {
-      id: id("cpost"),
-      author: "Shanah City",
-      authorId: actor.user.id,
-      campusId: "colorado",
-      content: "Welcome to Covenant Partners. This is a private place for encouragement, prayer, testimonies, and the vision of Shanah City. Contribution amounts and balances are never shared here.",
-      timeAgo: "Just now",
-      type: "announcement",
-      targetGroupId: COVENANT_GROUP_ID,
-      targetGroupName: "Covenant Partners",
-    },
+  const welcome = await prisma.communityPost.findFirst({
+    where: { targetGroupId: COVENANT_GROUP_ID, content: COVENANT_WELCOME_CONTENT },
+    select: { id: true },
   });
+  if (!welcome) {
+    await prisma.communityPost.create({
+      data: {
+        id: id("cpost"),
+        author: COVENANT_COMMUNITY_AUTHOR,
+        authorId: null,
+        campusId: "colorado",
+        content: COVENANT_WELCOME_CONTENT,
+        timeAgo: "Just now",
+        type: "announcement",
+        targetGroupId: COVENANT_GROUP_ID,
+        targetGroupName: "Covenant Partners",
+      },
+    });
+  }
   return prisma.group.findUnique({ where: { id: COVENANT_GROUP_ID } });
 }
 

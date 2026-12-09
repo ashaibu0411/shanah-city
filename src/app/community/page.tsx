@@ -13,6 +13,7 @@ import { enrichCommunityPostsForViewer } from "@/lib/community-comment-reaction-
 import { getCommunityPostsForViewer } from "@/lib/member-server";
 import { getPollsForViewer } from "@/lib/poll-server";
 import { getGroups } from "@/lib/group-server";
+import { COVENANT_GROUP_ID } from "@/lib/covenant-partners/logic";
 import { groupHasMinistryHub } from "@/lib/group-ministry-hub-types";
 import type { CommunityFeedFilter } from "@/lib/community-ui-utils";
 import { cookies } from "next/headers";
@@ -32,6 +33,7 @@ export default async function CommunityPage({
 }) {
   const params = await searchParams;
   const groupId = params.group?.trim() || "";
+  if (groupId === COVENANT_GROUP_ID) redirect("/community/covenant");
   const initialFilter = parseFeedFilter(params.filter?.trim());
 
   const cookieStore = await cookies();

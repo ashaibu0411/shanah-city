@@ -11,6 +11,8 @@ const BADGE_CLASS: Record<CommunityPostVisualType, string> = {
   testimony: "community-post-type-badge--testimony",
   update: "community-post-type-badge--update",
   event: "community-post-type-badge--event",
+  welcome: "community-post-type-badge--welcome",
+  announcement: "community-post-type-badge--announcement",
   urgent: "community-post-type-badge--urgent",
 };
 
@@ -19,7 +21,7 @@ export function CommunityPostTypeBadge({
   isUrgentAlert = false,
   className = "",
 }: {
-  post: Pick<CommunityPost, "type" | "content">;
+  post: Pick<CommunityPost, "type" | "content" | "targetGroupId">;
   isUrgentAlert?: boolean;
   className?: string;
 }) {
