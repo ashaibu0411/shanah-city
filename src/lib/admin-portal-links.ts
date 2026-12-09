@@ -5,6 +5,7 @@ export type AdminPortalPermissions = {
   canAccessFinanceTeam?: boolean;
   canAccessMarriageCounselorAssignments?: boolean;
   canManageAttendance?: boolean;
+  canManageCertificates?: boolean;
 };
 
 export const ADMIN_PORTAL_LINKS = [
@@ -81,6 +82,12 @@ export const ADMIN_PORTAL_LINKS = [
     adminOnly: true,
   },
   {
+    href: "/admin/certificates",
+    label: "Certificates",
+    description: "Baby dedication certificates, private history, and print settings",
+    certificatesAllowed: true,
+  },
+  {
     href: "/finance",
     label: "Finance Workspace",
     description: "Offerings, gifts, reports, Covenant Partners, and finance team access",
@@ -124,7 +131,8 @@ export function canAccessAdminPortal(permissions: AdminPortalPermissions) {
     permissions.canManageAdmin ||
     permissions.canReviewMinistryReports ||
     permissions.canAccessFinance ||
-    Boolean(permissions.canManageAttendance)
+    Boolean(permissions.canManageAttendance) ||
+    Boolean(permissions.canManageCertificates)
   );
 }
 
@@ -132,6 +140,9 @@ export function filterAdminPortalLinks(permissions: AdminPortalPermissions) {
   return ADMIN_PORTAL_LINKS.filter((link) => {
     if ("attendanceAllowed" in link && link.attendanceAllowed) {
       return Boolean(permissions.canManageAttendance);
+    }
+    if ("certificatesAllowed" in link && link.certificatesAllowed) {
+      return Boolean(permissions.canManageCertificates);
     }
     if ("marriageCounselorAssignmentsAllowed" in link && link.marriageCounselorAssignmentsAllowed) {
       return Boolean(permissions.canAccessMarriageCounselorAssignments);

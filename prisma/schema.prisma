@@ -3466,3 +3466,69 @@ model AttendanceAuditEvent {
 
   @@index([createdAt])
 }
+
+model CertificateTemplate {
+  id            String   @id
+  type          String   @unique
+  version       Int      @default(1)
+  wording       Json
+  updatedAt     DateTime
+  updatedById   String
+  updatedByName String
+}
+
+model CertificatePrintProfile {
+  id            String   @id
+  paper         String
+  mode          String
+  alignment     Json
+  updatedAt     DateTime
+  updatedById   String
+  updatedByName String
+
+  @@unique([paper, mode])
+}
+
+model CertificateRecord {
+  id               String   @id
+  type             String
+  reference        String
+  version          Int
+  status           String
+  childName        String
+  dedicationDate   String
+  officiantName    String
+  paper            String
+  mode             String
+  templateVersion  Int      @default(1)
+  snapshot         Json
+  pdf              Bytes
+  notes            String   @default("")
+  idempotencyKey   String?  @unique
+  batchId          String?
+  supersedesId     String?
+  supersededById   String?
+  issuedById       String
+  issuedByName     String
+  issuedAt         DateTime
+  voidReason       String?
+  voidedById       String?
+  voidedAt         DateTime?
+
+  @@unique([reference, version])
+  @@index([status, issuedAt])
+  @@index([childName])
+  @@index([batchId])
+}
+
+model CertificateAudit {
+  id            String   @id
+  certificateId String
+  action        String
+  reason        String   @default("")
+  actorId       String
+  actorName     String
+  createdAt     DateTime @default(now())
+
+  @@index([certificateId])
+}

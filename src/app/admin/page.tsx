@@ -7,6 +7,7 @@ import { canAccessFinance } from "@/lib/finance-access-server";
 import { canReviewMinistryReports } from "@/lib/ministry-report-access-server";
 import { canAccessAdminPortal } from "@/lib/admin-portal-links";
 import { userCanOpenAttendanceAdmin } from "@/lib/attendance-access-server";
+import { canManageCertificates } from "@/lib/certificates/access-server";
 
 export default async function AdminPortalPage() {
   const cookieStore = await cookies();
@@ -17,11 +18,12 @@ export default async function AdminPortalPage() {
     redirect("/sign-in?next=/admin");
   }
 
-  const [isAdmin, isPastoral, canFinance, canAttendance] = await Promise.all([
+  const [isAdmin, isPastoral, canFinance, canAttendance, certificates] = await Promise.all([
     canManageAsAdmin(user),
     canReviewMinistryReports(user),
     canAccessFinance(user),
     userCanOpenAttendanceAdmin(user),
+    canManageCertificates(user),
   ]);
 
   if (
@@ -30,6 +32,7 @@ export default async function AdminPortalPage() {
       canReviewMinistryReports: isPastoral,
       canAccessFinance: canFinance,
       canManageAttendance: canAttendance,
+      canManageCertificates: certificates,
     })
   ) {
     redirect("/");

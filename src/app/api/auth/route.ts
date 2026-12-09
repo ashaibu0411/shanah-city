@@ -79,6 +79,7 @@ const unauthenticatedPermissions = {
   canAccessAskShepherd: false,
   canModerateMiracleWall: false,
   canManageAttendance: false,
+  canManageCertificates: false,
 };
 
 function unauthenticatedAuthResponse(clearSessionCookie: boolean) {
