@@ -183,6 +183,43 @@ export function canAutoAllocate(input: {
   return { ok: true as const, reason: "matched" };
 }
 
+export function enrollmentMonthStart(startDate: string) {
+  return `${startDate.slice(0, 7)}-01`;
+}
+
+export function classifyCovenantGift(input: {
+  partnerStatus: PartnershipStatus | string;
+  partnerUserId: string | null;
+  donorUserId: string | null;
+  emailMatch: boolean;
+  fund: string;
+  verified: boolean;
+  reversed: boolean;
+  creditCents: number;
+  givenOn: string;
+  periodKey: string;
+  alreadyAllocated: boolean;
+  excludedTest: boolean;
+}) {
+  if (input.excludedTest) return { disposition: "excluded" as const, reason: "excluded_test" };
+  if (input.alreadyAllocated) return { disposition: "allocated" as const, reason: "already_allocated" };
+  if (input.partnerStatus !== "active") return { disposition: "excluded" as const, reason: "inactive" };
+  if (input.reversed) return { disposition: "excluded" as const, reason: "reversed" };
+  const giftPeriod = input.givenOn.slice(0, 7);
+  if (giftPeriod !== input.periodKey) return { disposition: "excluded" as const, reason: giftPeriod < input.periodKey ? "earlier_month" : "other_month" };
+  if (input.donorUserId && input.partnerUserId && input.donorUserId !== input.partnerUserId) return { disposition: "excluded" as const, reason: "other_member" };
+  if (input.fund && !isTitheFund(input.fund)) return { disposition: "excluded" as const, reason: "not_tithe" };
+  if (!input.donorUserId || !input.partnerUserId) {
+    return input.emailMatch
+      ? { disposition: "review" as const, reason: "identity" }
+      : { disposition: "excluded" as const, reason: "not_linked" };
+  }
+  if (!isTitheFund(input.fund)) return { disposition: "excluded" as const, reason: "not_tithe" };
+  if (!input.verified) return { disposition: "review" as const, reason: "unverified" };
+  if (input.creditCents <= 0) return { disposition: "excluded" as const, reason: "no_credit" };
+  return { disposition: "eligible" as const, reason: "matched" };
+}
+
 export function canChooseAllocationMonth(input: { giftPeriod: string; requestedPeriod: string; canChooseMonth: boolean }) {
   if (input.requestedPeriod === input.giftPeriod) return { ok: true as const, reason: "same_month" };
   if (!input.canChooseMonth) return { ok: false as const, reason: "month_locked" };

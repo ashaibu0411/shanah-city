@@ -301,6 +301,10 @@ async function recordStripeGift(input: {
     recordedByName: "Online giving",
   });
 
+  void import("@/lib/covenant-partners/server")
+    .then((covenant) => covenant.syncGivingRecord(record.id))
+    .catch((error) => console.error("[covenant] stripe sync skipped", error));
+
   void sendGivingThankYou(record)
     .then(async (result) => {
       if (result.sent) {

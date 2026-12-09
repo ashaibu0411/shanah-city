@@ -14,6 +14,8 @@ import {
   approvedTemplateBody,
   allocationDecision,
   canAutoAllocate,
+  classifyCovenantGift,
+  enrollmentMonthStart,
   COVENANT_GROUP_ID,
   commitmentOn,
   csvCell,
@@ -255,7 +257,25 @@ export async function getCovenantPartner(actor: FinanceActor, partnershipId: str
   const month = partnerPeriods(partner, periodKey);
   const year = periodKey.slice(0, 4);
   const annualCents = partner.allocations.filter((row) => row.periodKey.startsWith(year) && row.status === "applied").reduce((sum, row) => sum + row.amountCents, 0);
-  return { ...partner, month, annualCents, anniversary: `${monthLabel(partner.startDate.slice(0, 7)).split(" ")[0]} ${partner.startDate.slice(0, 4)}` };
+  const givingIds = partner.allocations.map((row) => row.givingRecordId).filter((value): value is string => Boolean(value));
+  const contributionIds = partner.allocations.map((row) => row.contributionId).filter((value): value is string => Boolean(value));
+  const [gifts, financeRows] = await Promise.all([
+    givingIds.length ? prisma.givingRecord.findMany({ where: { id: { in: givingIds } } }) : Promise.resolve([]),
+    contributionIds.length ? prisma.financeContribution.findMany({ where: { id: { in: contributionIds } } }) : Promise.resolve([]),
+  ]);
+  const allocations = partner.allocations.map((row) => {
+    const gift = gifts.find((item) => item.id === row.givingRecordId);
+    const finance = financeRows.find((item) => item.id === row.contributionId);
+    const reference = gift?.stripeInvoiceId || gift?.stripeSessionId || gift?.anedotDonationId || finance?.reference || "";
+    return {
+      ...row,
+      givenOn: gift?.givenOn || finance?.givenOn || "",
+      method: gift?.method || finance?.method || row.source,
+      fund: gift?.fund || "",
+      reference: reference ? reference.slice(-8) : "",
+    };
+  });
+  return { ...partner, allocations, month, annualCents, anniversary: `${monthLabel(partner.startDate.slice(0, 7)).split(" ")[0]} ${partner.startDate.slice(0, 4)}` };
 }
 
 function cleanName(value: string) {
@@ -475,7 +495,7 @@ export async function addCovenantCommitment(actor: FinanceActor, partnershipId: 
   return row;
 }
 
-export async function allocateCovenantGift(actor: FinanceActor, input: { partnershipId: string; givingRecordId?: string | null; contributionId?: string | null; periodKey?: string | null; reason?: string | null; rejectExisting?: boolean }) {
+export async function allocateCovenantGift(actor: FinanceActor, input: { partnershipId: string; givingRecordId?: string | null; contributionId?: string | null; periodKey?: string | null; reason?: string | null; rejectExisting?: boolean; appreciate?: boolean }) {
   assertCovenant(actor, "covenant_allocate");
   assertWrites();
   const partner = await prisma.covenantPartnership.findUnique({ where: { id: input.partnershipId }, include: { commitments: true, allocations: true } });
@@ -511,7 +531,7 @@ export async function allocateCovenantGift(actor: FinanceActor, input: { partner
     reason: input.reason ?? "",
   });
   if (!month.ok) throw new CovenantInputError(month.reason === "reason_required" ? "Enter a reason for a past month or a different commitment month." : month.reason === "month_locked" ? "Only a finance administrator can apply a gift to a different month." : "Choose the commitment month.");
-  return applyAllocation(actor, partner, { ...gift, creditCents, periodKey: requested, appreciate: month.appreciate, reason: input.reason ?? "" });
+  return applyAllocation(actor, partner, { ...gift, creditCents, periodKey: requested, appreciate: input.appreciate === false ? false : month.appreciate, reason: input.reason ?? "" });
 }
 
 async function findAllocation(givingRecordId: string | null, contributionId: string | null) {
@@ -553,21 +573,25 @@ async function loadGift(input: { givingRecordId?: string | null; contributionId?
     };
   }
   if (!input.contributionId) throw new CovenantInputError("Choose a gift to allocate.");
-  const contribution = await prisma.financeContribution.findUnique({ where: { id: input.contributionId }, include: { allocations: true } });
+  const contribution = await prisma.financeContribution.findUnique({ where: { id: input.contributionId }, include: { allocations: true, adjustments: true } });
   if (!contribution) throw new CovenantInputError("Gift not found.");
   const tithe = contribution.allocations.find((row) => isTitheFund(row.fundKey));
+  const effective = contribution.amountCents + contribution.adjustments.reduce((sum, row) => sum + row.deltaCents, 0);
+  const credit = !tithe || contribution.amountCents <= 0 || contribution.status === "reversed" || effective <= 0
+    ? 0
+    : Math.max(0, Math.round((tithe.amountCents / contribution.amountCents) * effective));
   return {
     givingRecordId: tithe?.givingRecordId ?? null,
     contributionId: contribution.id,
     userId: contribution.userId,
-    amount: (tithe?.amountCents ?? contribution.amountCents) / 100,
-    amountCents: tithe?.amountCents ?? contribution.amountCents,
-    effectiveAmount: null as number | null,
+    amount: credit / 100,
+    amountCents: credit,
+    effectiveAmount: credit / 100,
     fund: tithe?.fundKey ?? "",
     source: contribution.method,
     givenOn: contribution.givenOn,
     notes: contribution.notes,
-    verified: contribution.status === "verified",
+    verified: contribution.status === "verified" && credit > 0,
   };
 }
 
@@ -665,27 +689,211 @@ async function applyAllocation(actor: FinanceActor, partner: { id: string; userI
 }
 
 export async function matchPartnerGifts(actor: FinanceActor, partnershipId: string) {
-  assertCovenant(actor, "covenant_allocate");
   const partner = await prisma.covenantPartnership.findUnique({ where: { id: partnershipId } });
-  if (!partner?.userId || partner.status !== "active") return { matched: 0 };
-  const end = monthBounds(denverClock().periodKey).end;
-  const records = await prisma.givingRecord.findMany({
-    where: { userId: partner.userId, fund: { in: ["tithe", "tithes"] }, givenOn: { gte: partner.startDate, lte: end } },
-  });
+  if (!partner) throw new CovenantInputError("Partnership not found.");
+  return reconcilePartnerContributions(actor, partnershipId, periodKeyFromDate(partner.startDate));
+}
+
+const RECONCILE_REASON = "Reconciled existing contributions for this commitment month.";
+
+function referenceTail(value: string | null | undefined) {
+  const text = value?.trim() ?? "";
+  return text ? text.slice(-8) : "";
+}
+
+function systemActor(name: string): FinanceActor {
+  return { user: { id: "covenant", name }, isAdmin: true, roles: [] } as unknown as FinanceActor;
+}
+
+type MonthCandidate = {
+  id: string;
+  givingRecordId: string | null;
+  contributionId: string | null;
+  name: string;
+  givenOn: string;
+  amountCents: number;
+  method: string;
+  fund: string;
+  reference: string;
+  disposition: "allocated" | "eligible" | "review" | "excluded";
+  reason: string;
+};
+
+async function collectMonthCandidates(partner: { id: string; userId: string | null; inviteEmail: string | null; status: string }, periodKey: string) {
+  const bounds = monthBounds(periodKey);
+  const email = partner.inviteEmail?.trim().toLowerCase() || "";
+  if (!partner.userId && !email) return [];
   const excluded = await excludedTestGiftIds();
-  let matched = 0;
+  const [records, contributions, allocations] = await Promise.all([
+    prisma.givingRecord.findMany({
+      where: {
+        givenOn: { gte: bounds.start, lte: bounds.end },
+        OR: [
+          ...(partner.userId ? [{ userId: partner.userId }] : []),
+          ...(email ? [{ userId: null, donorEmail: { equals: email, mode: "insensitive" as const } }] : []),
+        ],
+      },
+    }),
+    partner.userId
+      ? prisma.financeContribution.findMany({
+          where: { userId: partner.userId, givenOn: { gte: bounds.start, lte: bounds.end } },
+          include: { allocations: true, adjustments: true },
+        })
+      : Promise.resolve([]),
+    prisma.covenantAllocation.findMany({
+      where: { status: { not: "void" } },
+      select: { givingRecordId: true, contributionId: true, amountCents: true, status: true, periodKey: true },
+    }),
+  ]);
+  const taken = new Set(allocations.filter((row) => row.status === "applied").flatMap((row) => [row.givingRecordId, row.contributionId].filter((value): value is string => Boolean(value))));
+  const rows: MonthCandidate[] = [];
+  const seenGiving = new Set<string>();
   for (const record of records) {
-    if (excluded.has(record.id)) continue;
-    const before = await prisma.covenantAllocation.findUnique({ where: { givingRecordId: record.id } });
-    if (before) continue;
+    seenGiving.add(record.id);
+    const ledger = record.source === "anedot"
+      ? await prisma.givingAnedotDonationLedger.findUnique({ where: { givingRecordId: record.id } })
+      : null;
+    const split = splitProcessorGift({
+      amount: Number(record.amount),
+      effectiveAmount: record.effectiveAmount == null ? null : Number(record.effectiveAmount),
+      grossAmount: ledger?.grossAmount,
+      netAmount: ledger?.netAmount,
+      feeAmount: ledger?.feeAmount,
+      reversalStatus: record.anedotReversalStatus,
+    });
+    const emailMatch = Boolean(email && record.donorEmail?.trim().toLowerCase() === email);
+    const decision = classifyCovenantGift({
+      partnerStatus: partner.status,
+      partnerUserId: partner.userId,
+      donorUserId: record.userId,
+      emailMatch,
+      fund: record.fund,
+      verified: split.status !== "reversed" && split.contributionCents > 0,
+      reversed: split.status === "reversed",
+      creditCents: split.contributionCents,
+      givenOn: record.givenOn,
+      periodKey,
+      alreadyAllocated: taken.has(record.id),
+      excludedTest: excluded.has(record.id),
+    });
+    rows.push({
+      id: record.id,
+      givingRecordId: record.id,
+      contributionId: null,
+      name: record.donorName,
+      givenOn: record.givenOn,
+      amountCents: split.contributionCents,
+      method: record.method || record.source,
+      fund: record.fund,
+      reference: referenceTail(record.stripeInvoiceId || record.stripeSessionId || record.anedotDonationId),
+      disposition: decision.disposition,
+      reason: decision.reason,
+    });
+  }
+  for (const contribution of contributions) {
+    const tithe = contribution.allocations.find((line) => isTitheFund(line.fundKey));
+    if (tithe?.givingRecordId && seenGiving.has(tithe.givingRecordId)) continue;
+    const effective = contribution.amountCents + contribution.adjustments.reduce((sum, row) => sum + row.deltaCents, 0);
+    const credit = !tithe || contribution.amountCents <= 0 ? 0 : Math.max(0, Math.round((tithe.amountCents / contribution.amountCents) * effective));
+    const decision = classifyCovenantGift({
+      partnerStatus: partner.status,
+      partnerUserId: partner.userId,
+      donorUserId: contribution.userId,
+      emailMatch: true,
+      fund: tithe?.fundKey ?? contribution.allocations[0]?.fundKey ?? "",
+      verified: contribution.status === "verified" && credit > 0,
+      reversed: contribution.status === "reversed" || effective <= 0,
+      creditCents: credit,
+      givenOn: contribution.givenOn,
+      periodKey,
+      alreadyAllocated: taken.has(contribution.id) || Boolean(tithe?.givingRecordId && taken.has(tithe.givingRecordId)),
+      excludedTest: excluded.has(contribution.id),
+    });
+    rows.push({
+      id: contribution.id,
+      givingRecordId: tithe?.givingRecordId ?? null,
+      contributionId: contribution.id,
+      name: contribution.donorName,
+      givenOn: contribution.givenOn,
+      amountCents: credit,
+      method: contribution.method,
+      fund: tithe?.fundKey ?? "",
+      reference: referenceTail(contribution.reference),
+      disposition: decision.disposition,
+      reason: decision.reason,
+    });
+  }
+  return rows.sort((a, b) => a.givenOn.localeCompare(b.givenOn) || a.id.localeCompare(b.id));
+}
+
+function summarizeCandidates(rows: MonthCandidate[], commitmentCents: number) {
+  const eligibleCents = rows.filter((row) => row.disposition === "eligible" || row.disposition === "allocated").reduce((sum, row) => sum + row.amountCents, 0);
+  return {
+    rows,
+    eligibleCents,
+    allocatedCents: rows.filter((row) => row.disposition === "allocated").reduce((sum, row) => sum + row.amountCents, 0),
+    newCents: rows.filter((row) => row.disposition === "eligible").reduce((sum, row) => sum + row.amountCents, 0),
+    reviewCount: rows.filter((row) => row.disposition === "review").length,
+    commitmentCents,
+    remainingCents: Math.max(0, commitmentCents - eligibleCents),
+    fulfilled: commitmentCents > 0 && eligibleCents >= commitmentCents,
+    exceededCents: Math.max(0, eligibleCents - commitmentCents),
+  };
+}
+
+export async function previewEnrollmentContributions(actor: FinanceActor, userId: string, startDate: string, commitmentCents = DEFAULT_COMMITMENT_CENTS) {
+  assertCovenant(actor, "covenant_read");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) throw new CovenantInputError("Choose a start date.");
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true } });
+  if (!user) return summarizeCandidates([], commitmentCents);
+  const periodKey = periodKeyFromDate(startDate);
+  const rows = await collectMonthCandidates({ id: "", userId: user.id, inviteEmail: user.email, status: "active" }, periodKey);
+  return { periodKey, monthStart: enrollmentMonthStart(startDate), ...summarizeCandidates(rows, commitmentCents) };
+}
+
+export async function reconcilePartnerContributions(actor: FinanceActor, partnershipId: string, periodKey = denverClock().periodKey) {
+  assertCovenant(actor, "covenant_allocate");
+  assertWrites();
+  if (!/^\d{4}-\d{2}$/.test(periodKey)) throw new CovenantInputError("Choose the commitment month.");
+  if (periodKey < denverClock().periodKey && !allows(actor, "covenant_manage")) throw new CovenantInputError("Only a finance administrator can reconcile an earlier month.");
+  const partner = await prisma.covenantPartnership.findUnique({ where: { id: partnershipId }, include: { commitments: true } });
+  if (!partner) throw new CovenantInputError("Partnership not found.");
+  const before = await collectMonthCandidates(partner, periodKey);
+  let matched = 0;
+  for (const row of before) {
+    if (row.disposition !== "eligible") continue;
     try {
-      await allocateCovenantGift(actor, { partnershipId, givingRecordId: record.id });
+      await allocateCovenantGift(actor, {
+        partnershipId,
+        givingRecordId: row.givingRecordId,
+        contributionId: row.givingRecordId ? null : row.contributionId,
+        periodKey,
+        reason: RECONCILE_REASON,
+        appreciate: false,
+      });
       matched += 1;
-    } catch {
-      matched += 0;
+    } catch (error) {
+      console.error("[covenant] reconcile skipped", error instanceof Error ? error.message : error);
     }
   }
-  return { matched };
+  const after = await collectMonthCandidates(partner, periodKey);
+  const commitmentCents = commitmentOn(partner.commitments, monthBounds(periodKey).end);
+  await audit(actor, "covenant_reconcile", partnershipId, `Reconciled ${periodKey}. ${matched} contribution${matched === 1 ? "" : "s"} allocated.`);
+  return { matched, periodKey, ...summarizeCandidates(after, commitmentCents) };
+}
+
+export async function syncGivingRecord(givingRecordId: string) {
+  try {
+    const record = await prisma.givingRecord.findUnique({ where: { id: givingRecordId } });
+    if (!record?.userId || !isTitheFund(record.fund)) return;
+    if (periodKeyFromDate(record.givenOn) !== denverClock().periodKey) return;
+    if ((await excludedTestGiftIds()).has(record.id)) return;
+    const partner = await prisma.covenantPartnership.findFirst({ where: { userId: record.userId, status: "active" } });
+    if (!partner) return;
+    await allocateCovenantGift(systemActor("Giving"), { partnershipId: partner.id, givingRecordId: record.id });
+  } catch (error) {
+    console.error("[covenant] giving sync skipped", error instanceof Error ? error.message : error);
+  }
 }
 
 export async function covenantMemberPreview(actor: FinanceActor, userId: string) {
@@ -921,13 +1129,18 @@ export async function syncVerifiedContribution(contributionId: string) {
       await allocateCovenantGift(actor, { partnershipId: partner.id, contributionId: contribution.id, periodKey: hold.periodKey, reason: hold.note || "Verified reported payment." });
       return;
     }
-    if (!partner || !contribution.offPlatformIntentId || !tithe) return;
+    if (hold && hold.status !== "void") return;
+    if (!partner || !tithe || tithe.amountCents <= 0) return;
+    if (periodKeyFromDate(contribution.givenOn) !== denverClock().periodKey) return;
+    const excluded = await excludedTestGiftIds();
+    if (excluded.has(contribution.id) || (tithe.givingRecordId && excluded.has(tithe.givingRecordId))) return;
     const actor = { user: { id: contribution.recordedBy, name: contribution.recordedByName }, isAdmin: true, roles: [] } as unknown as FinanceActor;
     await allocateCovenantGift(actor, {
       partnershipId: partner.id,
       contributionId: contribution.id,
+      givingRecordId: tithe.givingRecordId,
       periodKey: periodKeyFromDate(contribution.givenOn),
-      reason: "Verified reported payment.",
+      reason: "Verified tithe applied to the active Covenant Partnership.",
     });
   } catch (error) {
     console.error("[covenant] sync skipped", error instanceof Error ? error.message : error);
@@ -954,7 +1167,7 @@ export async function syncContributionCorrection(contributionId: string) {
 
 export async function covenantQueue(actor: FinanceActor) {
   assertCovenant(actor, "covenant_read");
-  const partners = await prisma.covenantPartnership.findMany({ where: { status: "active", userId: { not: null } }, select: { id: true, userId: true, inviteName: true } });
+  const partners = await prisma.covenantPartnership.findMany({ where: { status: "active", userId: { not: null } }, select: { id: true, userId: true, inviteName: true, inviteEmail: true } });
   const userIds = partners.map((partner) => partner.userId).filter((value): value is string => Boolean(value));
   const intents = userIds.length
     ? await prisma.givingHubOffPlatformIntent.findMany({ where: { userId: { in: userIds }, status: "pending_finance" }, orderBy: { createdAt: "desc" }, take: 40 })
@@ -971,6 +1184,10 @@ export async function covenantQueue(actor: FinanceActor) {
       fund: intent.fund,
     })),
     review: review.map((row) => ({ id: row.id, name: row.partnership.inviteName, amountCents: row.amountCents, periodKey: row.periodKey })),
+    needsReview: (await Promise.all(partners.map(async (partner) => {
+      const rows = await collectMonthCandidates({ id: partner.id, userId: partner.userId, inviteEmail: partner.inviteEmail, status: "active" }, denverClock().periodKey);
+      return rows.filter((row) => row.disposition === "review").map((row) => ({ ...row, partnershipId: partner.id, partnerName: partner.inviteName }));
+    }))).flat(),
   };
 }
 

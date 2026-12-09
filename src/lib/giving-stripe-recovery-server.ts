@@ -354,6 +354,12 @@ export async function applyTargetedCheckoutGiftRecovery(input: {
     };
   }
 
+  if (txResult.kind === "recorded" || txResult.kind === "already_recorded") {
+    await import("@/lib/covenant-partners/server")
+      .then((covenant) => covenant.syncGivingRecord(txResult.recordId))
+      .catch((error) => console.error("[covenant] stripe recovery sync skipped", error));
+  }
+
   if (txResult.kind === "already_recorded") {
     return {
       ok: true,

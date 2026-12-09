@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatCents } from "@/lib/finance-team/money";
 import { denverIsoDate, formatFinanceDay } from "@/lib/finance-team/periods";
-import { monthLabel, shiftPeriod } from "@/lib/covenant-partners/logic";
+import { commitmentLabel, monthLabel, shiftPeriod } from "@/lib/covenant-partners/logic";
 import { FinanceEmailSuggest, FinanceMemberSearch } from "@/components/finance-team/FinanceMemberSearch";
 import type { FinanceMemberMatch } from "@/lib/finance-team/member-search";
 
@@ -78,11 +78,13 @@ type PartnerDetail = {
   anniversary: string;
   annualCents: number;
   month: { commitmentCents: number; receivedCents: number; remainingCents: number; fulfillment: string; label?: string };
-  allocations: { id: string; amountCents: number; periodKey: string; status: string; source: string }[];
+  allocations: { id: string; amountCents: number; periodKey: string; status: string; source: string; givenOn?: string; method?: string; fund?: string; reference?: string }[];
   messages: { id: string; kind: string; status: string; periodKey: string | null; channel?: string; createdAt?: string; body?: string; error?: string | null }[];
 };
 
 type QueueIntent = { id: string; name: string; methodKey: string; amount: number; fund: string; partnershipId?: string };
+type ReviewGift = { id: string; partnerName: string; givenOn: string; amountCents: number; method: string; fund: string; reason: string };
+type EnrollPreview = { commitmentCents: number; eligibleCents: number; remainingCents: number; fulfilled: boolean; exceededCents: number; matched?: number; rows: { id: string; givenOn: string; amountCents: number; method: string; fund: string; reference: string; disposition: string; reason: string }[] };
 type GiftMatch = { id: string; kind: "giving" | "contribution"; amountCents: number; method: string; givenOn: string; reference: string | null; fund: string; inServiceCount: boolean };
 type ServiceCountChoice = { id: string; serviceDate: string; serviceKey: string; status: string };
 type MessageRow = { id: string; name: string; kind: string; channel: string; status: string; periodKey: string | null; error: string | null; test?: boolean; createdAt?: string; sentAt?: string | null; body?: string };
@@ -241,6 +243,9 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
   }, [onNav, profile, tab, step, enrollDirty, enrolledName, go]);
   const [messages, setMessages] = useState<MessageRow[]>([]);
   const [intents, setIntents] = useState<QueueIntent[]>([]);
+  const [needsReview, setNeedsReview] = useState<ReviewGift[]>([]);
+  const [enrollPreview, setEnrollPreview] = useState<EnrollPreview | null>(null);
+  const [reconcileReport, setReconcileReport] = useState<EnrollPreview | null>(null);
   const [nextAmount, setNextAmount] = useState("250.00");
   const [nextDate, setNextDate] = useState(() => (sample ? "2027-01-01" : nextMonthStart()));
   const [reloadKey, setReloadKey] = useState(0);
@@ -289,6 +294,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
         if (body.report?.partners) setPartners(body.report.partners);
         if (body.intents) {
           setIntents(body.intents);
+          setNeedsReview(body.needsReview ?? []);
           setQueueNote(body.intents.length ? `${body.intents.length} reported payments are waiting for a match.` : "No reported Zelle or Cash App payments are waiting.");
         }
         if (body.messages) setMessages(body.messages);
@@ -326,6 +332,18 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
         setReady(true);
       });
   }, [sample, tab, period, reloadKey]);
+
+  useEffect(() => {
+    if (sample || tab !== "enroll" || step !== 3 || !selected) {
+      setEnrollPreview(null);
+      return;
+    }
+    const commitmentCents = Math.round(Number(amount || 0) * 100);
+    void fetch(`/api/finance/covenant?view=enroll-preview&userId=${encodeURIComponent(selected.id)}&start=${encodeURIComponent(startDate)}&commitmentCents=${commitmentCents}`, { cache: "no-store" })
+      .then((response) => response.json())
+      .then((body) => setEnrollPreview(body.preview ?? null))
+      .catch(() => setEnrollPreview(null));
+  }, [sample, tab, step, selected, startDate, amount]);
 
   async function enroll(event: React.FormEvent) {
     event.preventDefault();
@@ -731,6 +749,17 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
               <p>{selected?.name || inviteEmail || "New invite"}</p>
               <p className="fin-meta">{formatCents(Math.round(Number(amount || 0) * 100))} each month from {formatFinanceDay(startDate)}. Preferred day {preferredDay}. {kind}. {channel}.</p>
               <p className="fin-meta">Enrollment creates the partnership and the private page. It does not authorize a recurring payment, and it does not send a welcome while automation is off.</p>
+              {enrollPreview ? (
+                <>
+                  <p className="fin-meta">Monthly commitment {formatCents(enrollPreview.commitmentCents)}</p>
+                  <p className="fin-meta">Existing verified tithe contributions {formatCents(enrollPreview.eligibleCents)}</p>
+                  <p className="fin-meta">Remaining commitment {formatCents(enrollPreview.remainingCents)}</p>
+                  <p className="fin-meta">Initial partnership status {commitmentLabel({ status: "active", received: enrollPreview.eligibleCents, commitment: enrollPreview.commitmentCents, started: true, monthClosed: false })}</p>
+                  {enrollPreview.rows.map((row) => (
+                    <p key={row.id} className="fin-meta">{formatFinanceDay(row.givenOn)} {formatCents(row.amountCents)} {row.method} {row.fund || "unclassified"}. {reasonLabel(row.reason)}</p>
+                  ))}
+                </>
+              ) : selected ? <p className="fin-meta">Checking this month's contributions.</p> : null}
             </>
           ) : null}
           <button className="fin-primary" type="submit">{step < 3 ? "Continue" : "Activate partnership"}</button>
@@ -754,11 +783,26 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
               <p className="fin-amount" style={{ color: "var(--fin-ink)" }}>{formatCents(profile.month.receivedCents)}</p>
               <p className="fin-meta">Amount received</p>
               <p className="fin-meta">Remaining commitment {formatCents(profile.month.remainingCents)}</p>
+              {profile.month.receivedCents > profile.month.commitmentCents ? <p className="fin-meta">Additional contribution {formatCents(profile.month.receivedCents - profile.month.commitmentCents)}. This stays in {monthName} and is not carried forward.</p> : null}
               <div className="fin-progress" aria-hidden="true"><i style={{ width: `${profile.month.commitmentCents > 0 ? Math.min(100, Math.round((profile.month.receivedCents / profile.month.commitmentCents) * 100)) : 0}%`, background: "#1a2240" }} /></div>
               <p className="fin-meta">This year {formatCents(profile.annualCents)}</p>
               <div className="fin-actions-row">
                 <button className="fin-primary" type="button" onClick={() => { setGiftMode("record"); setGiftMonth(period || giftMonth); if (!sample) void fetch("/api/finance/team?view=sheets", { cache: "no-store" }).then((response) => response.json()).then((body) => setServiceCounts(body.counts ?? [])).catch(() => setServiceCounts([])); }}>Record Covenant Contribution</button>
                 <button className="fin-secondary" type="button" onClick={() => { setGiftMode("match"); setMatches([]); }}>Match Existing Contribution</button>
+                <button className="fin-secondary" type="button" onClick={() => {
+                  if (sample) { setMessage("Sample preview. This does not allocate a gift."); return; }
+                  void fetch("/api/finance/covenant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reconcile", partnershipId: profile.id, periodKey: period || undefined }) })
+                    .then(async (response) => {
+                      const body = await response.json();
+                      setTone(response.ok ? "ok" : "error");
+                      setMessage(response.ok ? `Reconciled. ${formatCents(body.eligibleCents)} is allocated. Remaining commitment ${formatCents(body.remainingCents)}.` : body.error || "Could not reconcile.");
+                      if (response.ok) {
+                        setReconcileReport(body);
+                        setReloadKey((value) => value + 1);
+                        await openPartner(profile.id);
+                      }
+                    });
+                }}>Reconcile Existing Contributions</button>
               </div>
               {giftMode === "record" ? (
                 <form onSubmit={(event) => {
@@ -852,10 +896,21 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
                 </form>
               ) : null}
               {profile.reversalReview ? <p className="fin-meta">A refund reduced a gift. Review this partnership before another reminder goes out.</p> : null}
+              {reconcileReport ? (
+                <>
+                  <h2>Reconciliation</h2>
+                  <p className="fin-meta">Allocated this month {formatCents(reconcileReport.eligibleCents)}. Newly allocated {reconcileReport.matched ?? 0}. Remaining {formatCents(reconcileReport.remainingCents)}.</p>
+                  {reconcileReport.rows.filter((row) => row.disposition !== "allocated").map((row) => (
+                    <p key={row.id} className="fin-meta">{formatFinanceDay(row.givenOn)} {formatCents(row.amountCents)} {row.method}. {reasonLabel(row.reason)}</p>
+                  ))}
+                </>
+              ) : null}
               <h2>Contribution history</h2>
               {profile.allocations.length ? profile.allocations.map((row) => (
                 <div key={row.id}>
-                  <p className="fin-meta">{monthLabel(row.periodKey)} · {row.source} · {formatCents(row.amountCents)} · {row.status}</p>
+                  <p>{formatCents(row.amountCents)} {row.method || row.source}</p>
+                  <p className="fin-meta">{row.givenOn ? formatFinanceDay(row.givenOn) : monthLabel(row.periodKey)}. {row.fund || "Tithe"}. Commitment month {monthLabel(row.periodKey)}. {row.status === "applied" ? "Allocated" : row.status}. {row.reference ? `Reference ending ${row.reference}` : "No processor reference"}.</p>
+                  {row.givenOn ? <a className="fin-secondary" href={`/finance/activity?date=${encodeURIComponent(row.givenOn)}`}>Open in Activity</a> : null}
                   {row.status !== "void" ? <button className="fin-secondary" type="button" onClick={() => void partnerAction("correct-allocation", { allocationId: row.id, correction: "void", reason: correctionReason })}>Remove from partnership</button> : null}
                 </div>
               )) : <p className="fin-meta">No gifts are linked yet.</p>}
@@ -968,6 +1023,9 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
           <h2>Contributions</h2>
           <p className="fin-meta">Reported Cash App and Zelle payments stay awaiting verification until Finance matches them to money actually received. They do not count toward a commitment before that.</p>
           <p>{queueNote || (ready ? "No reported payments are waiting." : "Loading the review queue.")}</p>
+          {needsReview.map((row) => (
+            <p key={row.id} className="fin-meta">{row.partnerName} {formatFinanceDay(row.givenOn)} {formatCents(row.amountCents)} {row.method}. {reasonLabel(row.reason)} This gift is waiting for review.</p>
+          ))}
           {intents.map((intent) => (
             <div key={intent.id}>
               <p className="fin-meta">{intent.name} reported {intent.methodKey} for {intent.fund}. {formatCents(Math.round(intent.amount * 100))} is awaiting verification.</p>
@@ -1193,6 +1251,25 @@ function errorLabel(error: string) {
     sms_not_allowed: "Text messages are not approved.",
   };
   return labels[error] || error;
+}
+
+function reasonLabel(reason: string) {
+  const labels: Record<string, string> = {
+    matched: "Eligible verified tithe",
+    already_allocated: "Already allocated",
+    earlier_month: "Earlier month. Not applied automatically",
+    other_month: "Outside the selected month",
+    other_member: "Belongs to another member",
+    not_tithe: "Not tithe",
+    not_linked: "Member identity is not established",
+    identity: "Needs a confirmed member match",
+    unverified: "Payment is not verified",
+    reversed: "Refunded or reversed",
+    excluded_test: "Excluded test transaction",
+    no_credit: "No tithe amount remains",
+    inactive: "Partnership is not active",
+  };
+  return labels[reason] || reason;
 }
 
 function denverStamp(value: string) {
