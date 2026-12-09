@@ -213,6 +213,26 @@ html.dark .finance-shell {
   color: rgba(255, 255, 255, 0.62);
 }
 
+.fin-app-return {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 0 4px;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.fin-app-return:focus-visible {
+  outline: 2px solid #d7b56d;
+  outline-offset: 3px;
+}
+img.fin-avatar {
+  object-fit: cover;
+  padding: 0;
+}
+
 .fin-hero-top {
   display: flex;
   align-items: center;

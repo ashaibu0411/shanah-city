@@ -4,7 +4,7 @@ import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { communityPostMediaItems } from "@/lib/community-post-media";
 import { communityPosterAccess } from "@/lib/community-poster";
 import { openCommunityPoster } from "@/lib/community-poster-server";
-import { listVisibleCommunityPosts } from "@/lib/member-server";
+import { communityPostReadable, getCommunityPostById } from "@/lib/member-server";
 
 export const runtime = "nodejs";
 
@@ -27,8 +27,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Thumbnail not found." }, { status: 404 });
   }
 
-  const posts = await listVisibleCommunityPosts(user.id);
-  const post = posts.find((entry) => entry.id === postId);
+  const loaded = await getCommunityPostById(postId);
+  const post = loaded && (await communityPostReadable(loaded, user.id)) ? loaded : null;
   const item = post
     ? communityPostMediaItems(post).find((entry) => entry.type === "video" && entry.url === mediaUrl)
     : undefined;

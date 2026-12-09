@@ -58,6 +58,14 @@ function ShareIcon() {
   );
 }
 
+function LockIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden className="h-3.5 w-3.5 fill-current opacity-70">
+      <path d="M8 1.5a3.25 3.25 0 0 0-3.25 3.25V7H4a1.5 1.5 0 0 0-1.5 1.5v5A1.5 1.5 0 0 0 4 15h8a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 12 7h-.75V4.75A3.25 3.25 0 0 0 8 1.5Zm-1.75 3.25a1.75 1.75 0 1 1 3.5 0V7h-3.5V4.75Z" />
+    </svg>
+  );
+}
+
 function GlobeIcon() {
   return (
     <svg viewBox="0 0 16 16" aria-hidden className="h-3.5 w-3.5 fill-current opacity-60">
@@ -488,10 +496,12 @@ export function CommunityPostCard({
     setReplyingTo(null);
   }
 
+  const privateAudience = Boolean(post.targetGroupId);
   const audienceLabel = useMemo(() => {
+    if (post.targetGroupId === "group-covenant-partners") return "Private · Covenant Partners";
     if (post.targetGroupName) return post.targetGroupName;
     return campus.name;
-  }, [campus.name, post.targetGroupName]);
+  }, [campus.name, post.targetGroupId, post.targetGroupName]);
 
   async function submitComment() {
     if (loading || !commentDraft.trim()) return;
@@ -949,7 +959,9 @@ export function CommunityPostCard({
               ·
             </span>
             <span className="min-w-0 truncate">{audienceLabel}</span>
-            <GlobeIcon />
+            <span aria-label={privateAudience ? "Private community" : "Public community"}>
+              {privateAudience ? <LockIcon /> : <GlobeIcon />}
+            </span>
           </p>
         </div>
       </header>

@@ -1,3 +1,5 @@
+import { canAccessCovenantCommunity } from "@/lib/covenant-community-access";
+import { isCovenantCommunityPost } from "@/lib/covenant-community-privacy";
 import { presentCommunityPostForViewer } from "@/lib/community-poster";
 import { isConfirmedCommunityQaContent } from "@/lib/community-qa-content";
 import type { Comment, CommunityPost, UnavailabilityRequest } from "@/lib/member-types";
@@ -25,9 +27,13 @@ function withoutConfirmedQaPosts(posts: CommunityPost[]) {
   );
 }
 
-/** Posts this viewer may see, with storage poster URLs still attached. */
+function withoutCovenantCommunityPosts(posts: CommunityPost[]) {
+  return posts.filter((post) => !isCovenantCommunityPost(post));
+}
+
+/** Posts this viewer may see on the general Community feed. Covenant Partners posts are never included. */
 export async function listVisibleCommunityPosts(viewerId?: string | null) {
-  const posts = withoutConfirmedQaPosts(await getCommunityPosts());
+  const posts = withoutCovenantCommunityPosts(withoutConfirmedQaPosts(await getCommunityPosts()));
   if (!viewerId) {
     return posts.filter((post) => !post.targetGroupId);
   }
@@ -42,6 +48,20 @@ export async function listVisibleCommunityPosts(viewerId?: string | null) {
     if (!post.targetGroupId) return true;
     return groupIds.includes(post.targetGroupId);
   });
+}
+
+export async function listCovenantCommunityPosts(viewerId?: string | null) {
+  if (!(await canAccessCovenantCommunity(viewerId))) return [];
+  return withoutConfirmedQaPosts(await getCommunityPosts()).filter((post) => isCovenantCommunityPost(post));
+}
+
+export async function communityPostReadable(
+  post: Pick<CommunityPost, "id" | "targetGroupId">,
+  viewerId?: string | null,
+) {
+  if (isCovenantCommunityPost(post)) return canAccessCovenantCommunity(viewerId);
+  const visible = await listVisibleCommunityPosts(viewerId);
+  return visible.some((entry) => entry.id === post.id);
 }
 
 export async function getCommunityPostsForViewer(viewerId?: string | null) {
