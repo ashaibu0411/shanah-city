@@ -94,4 +94,4 @@ export const DEFAULT_WORDING: CertificateWording = {
 export const OFFICIAL_LOGO_ASSET = "public/shanah-city-logo.png";
 
 /** Artwork used for newly issued certificates. Reprints keep their stored PDF. */
-export const CERTIFICATE_LAYOUT_VERSION = 2;
+export const CERTIFICATE_LAYOUT_VERSION = 3;

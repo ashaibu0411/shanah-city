@@ -70,7 +70,10 @@ export async function issueBabyDedication(input: {
   const draft = normalizeDraft(input.draft);
   const problem = validateDraft(draft);
   if (problem) throw new CertificateRuleError(problem);
-  const reference = input.reference ?? makeReference(draft.dedicationDate, input.id);
+  const requested = input.reference?.trim() ?? "";
+  const reference = requested && !/^preview$/i.test(requested)
+    ? requested
+    : makeReference(draft.dedicationDate, input.id);
   const version = input.version ?? 1;
   const snapshot = snapshotFor(draft, reference, version);
   const pdf = await input.render(snapshot);
