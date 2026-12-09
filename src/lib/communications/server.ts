@@ -1,30 +1,19 @@
 import { prisma } from "@/lib/db";
 import { isSeniorPastorUser } from "@/lib/anedot-pastor";
 import { canManageAsAdmin } from "@/lib/admin-access-server";
-import { inspectSmsConsent, normalizeUsPhone, smsTransportConfigured } from "@/lib/sms-server";
+import { communicationsSmsProvider, inspectSmsConsent, normalizeUsPhone, smsTransportConfigured } from "@/lib/sms-server";
 import { smsSegmentCount } from "@/lib/sms-policy";
 import { COMMUNICATION_AUDIENCES, audienceByKey, dedupeIds, idsFromJson } from "@/lib/communications/audiences";
-import { campaignSaveStatus, canCancelCampaign, resolveCommunicationsAccess, transmissionPermissions, type CommunicationsAccess } from "@/lib/communications/access";
-import { planDispatch, recipientFromConsent, type DispatchRecipient } from "@/lib/communications/dispatch";
+import { campaignSaveStatus, canCancelCampaign, liveSendAllowed, resolveCommunicationsAccess, sendScopeForAudience, transmissionPermissions, type CommunicationsAccess, type SendScope, type TransmissionEnv } from "@/lib/communications/access";
+import { executeDispatch, planDispatch, recipientFromConsent, type DispatchRecipient, type SmsProvider } from "@/lib/communications/dispatch";
 import { estimateCampaignCents, evaluateSpend } from "@/lib/communications/spend";
+import { denverLocalToDate, nextWeeklyDenver, scheduleDecision } from "@/lib/communications/schedule";
 import { COMMUNICATION_TEMPLATES } from "@/lib/communications/templates";
-import { SMS_SEGMENT_USD, composeOutboundSms, communicationsSchedulerEnabled, communicationsTransmissionEnabled } from "@/lib/communications/sms-compose";
+import { SMS_SEGMENT_USD, composeOutboundSms, communicationsBulkEnabled, communicationsGroupEnabled, communicationsIndividualEnabled, communicationsSchedulerEnabled } from "@/lib/communications/sms-compose";
+
+export { denverLocalToDate };
 
 const CHANNELS = ["sms", "push", "email", "whatsapp"] as const;
-
-export function denverLocalToDate(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
-  const probe = new Date(`${value}:00Z`);
-  if (Number.isNaN(probe.getTime())) return null;
-  const name = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", timeZoneName: "shortOffset" })
-    .formatToParts(probe)
-    .find((part) => part.type === "timeZoneName")?.value ?? "";
-  const offset = name.replace("GMT", "");
-  if (!/^[+-]\d{1,2}$/.test(offset)) return null;
-  const normalized = `${offset.slice(0, 1)}${offset.slice(1).padStart(2, "0")}:00`;
-  const date = new Date(`${value}:00${normalized}`);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
 
 function presentPhone(phone: string | null, full: boolean) {
   if (!phone) return "";
@@ -165,46 +154,63 @@ function formatDenverDay(date: Date) {
   return new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", month: "short", day: "numeric", year: "numeric" }).format(date);
 }
 
-async function monthSpendCents(db: Pick<typeof prisma, "smsDelivery" | "communicationCampaign">) {
+function deliveryCents(row: { bodyPreview: string; providerPriceUnits: number | null }) {
+  if (row.providerPriceUnits && row.providerPriceUnits > 0) return Math.ceil(row.providerPriceUnits / 100);
+  return estimateCampaignCents(1, smsSegmentCount(row.bodyPreview).segments);
+}
+
+async function monthSpendCents(db: Pick<typeof prisma, "smsDelivery" | "communicationCampaign">, excludeCampaignId?: string) {
   const range = denverMonthRange();
   const deliveries = await db.smsDelivery.findMany({
     where: range.start && range.end ? { queuedAt: { gte: range.start, lt: range.end } } : {},
-    select: { bodyPreview: true, status: true },
+    select: { bodyPreview: true, status: true, providerPriceUnits: true },
   });
   let spentCents = 0;
   let reservedCents = 0;
   for (const row of deliveries) {
-    const cents = estimateCampaignCents(1, smsSegmentCount(row.bodyPreview).segments);
+    const cents = deliveryCents(row);
     if (row.status === "queued" || row.status === "sending") reservedCents += cents;
     else if (row.status !== "suppressed") spentCents += cents;
   }
   const scheduled = await db.communicationCampaign.findMany({
-    where: { status: "scheduled" },
-    select: { audienceSummary: true },
+    where: { status: { in: ["scheduled", "reserving"] } },
+    select: { id: true, audienceSummary: true },
   });
   for (const row of scheduled) {
+    if (row.id === excludeCampaignId) continue;
     const summary = row.audienceSummary as { conservativeCents?: unknown };
     if (typeof summary?.conservativeCents === "number" && summary.conservativeCents > 0) reservedCents += summary.conservativeCents;
   }
   return { spentCents, reservedCents };
 }
 
-function transmissionEnv() {
+const CONTROL_KEYS = ["smsPaused", "smsGroupDisabled", "smsBulkDisabled", "smsScheduleDisabled"] as const;
+
+async function readControls() {
+  const rows = await prisma.communicationSetting.findMany({ where: { key: { in: [...CONTROL_KEYS] } } });
+  const values = new Map(rows.map((row) => [row.key, row.value]));
+  const on = (key: string) => values.get(key) === "true";
+  return { paused: on("smsPaused"), groupDisabled: on("smsGroupDisabled"), bulkDisabled: on("smsBulkDisabled"), scheduleDisabled: on("smsScheduleDisabled") };
+}
+
+function transmissionEnv(controls: Awaited<ReturnType<typeof readControls>>, limitApproved: boolean): TransmissionEnv {
   return {
-    transmissionEnabled: communicationsTransmissionEnabled({
-      COMMUNICATIONS_TRANSMISSION_ENABLED: process.env.COMMUNICATIONS_TRANSMISSION_ENABLED,
-      SMS_SENDING_ENABLED: process.env.SMS_SENDING_ENABLED,
-    }),
-    schedulerEnabled: communicationsSchedulerEnabled({
-      COMMUNICATIONS_SCHEDULER_ENABLED: process.env.COMMUNICATIONS_SCHEDULER_ENABLED,
-    }),
+    individualEnabled: communicationsIndividualEnabled({ COMMUNICATIONS_INDIVIDUAL_ENABLED: process.env.COMMUNICATIONS_INDIVIDUAL_ENABLED }),
+    groupEnabled: communicationsGroupEnabled({ COMMUNICATIONS_GROUP_ENABLED: process.env.COMMUNICATIONS_GROUP_ENABLED }),
+    bulkEnabled: communicationsBulkEnabled({ COMMUNICATIONS_BULK_ENABLED: process.env.COMMUNICATIONS_BULK_ENABLED }),
+    schedulerEnabled: communicationsSchedulerEnabled({ COMMUNICATIONS_SCHEDULER_ENABLED: process.env.COMMUNICATIONS_SCHEDULER_ENABLED }),
+    paused: controls.paused,
+    limitApproved,
+    groupDisabled: controls.groupDisabled,
+    bulkDisabled: controls.bulkDisabled,
+    scheduleDisabled: controls.scheduleDisabled,
   };
 }
 
 export async function communicationsOverview(userId: string) {
   const { access, groups } = await loadCommunicationsAccess(userId);
   if (!access.allowed) return { access, error: "Communications access required." };
-  const [campaigns, deliveries, optedOut, recent, span, limit, spend] = await Promise.all([
+  const [campaigns, deliveries, optedOut, recent, span, limit, spend, controls] = await Promise.all([
     prisma.communicationCampaign.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.smsDelivery.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.smsContactState.count({ where: { optedOut: true } }),
@@ -212,14 +218,16 @@ export async function communicationsOverview(userId: string) {
     prisma.smsDelivery.aggregate({ _min: { queuedAt: true }, _max: { queuedAt: true } }),
     spendLimitCents(),
     monthSpendCents(prisma),
+    readControls(),
   ]);
-  const flags = transmissionEnv();
+  const flags = transmissionEnv(controls, limit !== null);
   const budget = evaluateSpend({ limitCents: limit, spentCents: spend.spentCents, reservedCents: spend.reservedCents, campaignCents: 0 });
   return {
     access,
     audiences: visibleAudiences(access, groups),
-    transmissionEnabled: flags.transmissionEnabled,
+    transmissionEnabled: flags.individualEnabled || flags.groupEnabled || flags.bulkEnabled,
     schedulerEnabled: flags.schedulerEnabled,
+    controls: flags,
     smsConnected: smsTransportConfigured(),
     permissions: transmissionPermissions(access.role, flags),
     periodLabel: span._min.queuedAt && span._max.queuedAt ? `${formatDenverDay(span._min.queuedAt)} – ${formatDenverDay(span._max.queuedAt)}` : "No recorded messages",
@@ -248,6 +256,9 @@ export async function saveCommunicationCampaign(userId: string, input: {
   channels: string[];
   requestedStatus: string;
   scheduledFor?: string;
+  recurrence?: string;
+  recurrenceWeekday?: number;
+  recurrenceTime?: string;
 }) {
   const { access, groups } = await loadCommunicationsAccess(userId);
   if (!access.canCompose) throw new Error("You can prepare messages only for a ministry you lead.");
@@ -264,9 +275,17 @@ export async function saveCommunicationCampaign(userId: string, input: {
   const summary = await summarizeAudience(access, groups, input.audienceKey, input.memberId ?? "");
   const estimateCents = estimateCampaignCents(summary.eligibleSms, preview.segments);
   const status = campaignSaveStatus(input.requestedStatus, access.role);
-  const scheduledFor = status === "scheduled" ? denverLocalToDate(input.scheduledFor ?? "") : null;
-  if (status === "scheduled" && !scheduledFor) throw new Error("Enter a Denver date and time.");
-  const audienceSummary = { ...summary, segments: preview.segments, conservativeCents: estimateCents };
+  const weekly = input.recurrence === "weekly";
+  if (weekly && (!Number.isInteger(input.recurrenceWeekday) || (input.recurrenceWeekday ?? -1) < 0 || (input.recurrenceWeekday ?? -1) > 6 || !/^\d{2}:\d{2}$/.test(input.recurrenceTime ?? ""))) {
+    throw new Error("Choose a Denver weekday and time. No service reminder is created automatically.");
+  }
+  const scheduledFor = input.requestedStatus === "scheduled"
+    ? weekly
+      ? nextWeeklyDenver(Number(input.recurrenceWeekday), input.recurrenceTime ?? "", new Date())
+      : denverLocalToDate(input.scheduledFor ?? "")
+    : null;
+  if (input.requestedStatus === "scheduled" && !scheduledFor) throw new Error("Enter a Denver date and time.");
+  const audienceSummary = { ...summary, segments: preview.segments, conservativeCents: estimateCents, memberId: input.memberId ?? "" };
   const campaign = await prisma.$transaction(async (tx) => {
     if (status === "scheduled") await assertWithinSpendLimit(tx, estimateCents);
     return tx.communicationCampaign.create({
@@ -281,6 +300,9 @@ export async function saveCommunicationCampaign(userId: string, input: {
         audienceSummary,
         status,
         scheduledFor,
+        recurrence: weekly ? "weekly" : null,
+        recurrenceWeekday: weekly ? Number(input.recurrenceWeekday) : null,
+        recurrenceTime: weekly ? input.recurrenceTime ?? null : null,
         createdBy: userId,
       },
     });
@@ -288,11 +310,11 @@ export async function saveCommunicationCampaign(userId: string, input: {
   return { campaign, duplicate: false, willSend: false, schedulerEnabled: false };
 }
 
-async function assertWithinSpendLimit(tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0], estimateCents: number) {
+async function assertWithinSpendLimit(tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0], estimateCents: number, excludeCampaignId?: string) {
   await tx.$queryRaw`SELECT "key" FROM "CommunicationSetting" WHERE "key" = 'smsSpendLimitCents' FOR UPDATE`;
   const limit = await spendLimitCents();
   if (limit === null) return;
-  const spend = await monthSpendCents(tx);
+  const spend = await monthSpendCents(tx, excludeCampaignId);
   const decision = evaluateSpend({ limitCents: limit, spentCents: spend.spentCents, reservedCents: spend.reservedCents, campaignCents: estimateCents });
   if (!decision.allowed) throw new Error(decision.blockReason ?? "This message would exceed the approved monthly SMS limit.");
 }
@@ -316,7 +338,7 @@ export async function approveCommunicationCampaign(userId: string, id: string) {
     if (nextStatus === "scheduled") {
       const summary = row.audienceSummary as { conservativeCents?: unknown };
       const estimateCents = typeof summary.conservativeCents === "number" ? summary.conservativeCents : 0;
-      await assertWithinSpendLimit(tx, estimateCents);
+      await assertWithinSpendLimit(tx, estimateCents, row.id);
     }
     return tx.communicationCampaign.update({
       where: { id },
@@ -360,14 +382,17 @@ export async function reviewOutboundSms(userId: string, input: { body: string; a
   });
   const limit = await spendLimitCents();
   const spend = await monthSpendCents(prisma);
-  const permissions = transmissionPermissions(access.role, transmissionEnv());
+  const controls = await readControls();
+  const permissions = transmissionPermissions(access.role, transmissionEnv(controls, limit !== null));
+  const audience = audienceByKey(input.audienceKey);
+  const kind = sendScopeForAudience(audience?.kind ?? "group", report.summary.eligibleSms);
   const plan = planDispatch({
     rawBody: input.body,
     recipients: report.recipients,
     prior: prior.map((row) => ({ idempotencyKey: row.idempotencyKey, phone: row.phone, status: row.status, providerSid: row.messageSid })),
     campaignKey: key,
-    authorized: false,
-    kind: input.audienceKey === "individual" ? "individual" : "bulk",
+    authorized: true,
+    kind,
     permissions,
     spend: { limitCents: limit, spentCents: spend.spentCents, reservedCents: spend.reservedCents },
   });
@@ -387,9 +412,179 @@ export async function reviewOutboundSms(userId: string, input: { body: string; a
     warning: plan.warning,
     overLimit: plan.overLimit,
     limitActive: limit !== null,
+    scope: kind,
+    readyToSend: plan.transmit,
     willSend: false as const,
-    reason: "Sending is disabled until the Senior Pastor authorizes transmission.",
+    reason: plan.reason ?? "Review complete. Sending still requires a separate confirmation.",
   };
+}
+
+export async function transmitCommunicationCampaign(userId: string, input: { id: string; confirm: boolean }, provider?: SmsProvider | null) {
+  const { access, groups } = await loadCommunicationsAccess(userId);
+  const row = await prisma.communicationCampaign.findUnique({ where: { id: input.id } });
+  if (!row || row.status === "cancelled" || row.status === "paused" || row.status === "submitted" || row.status === "reserving") {
+    return { willSend: false, reason: row?.status === "submitted" ? "This message was already submitted to Twilio and cannot be recalled." : "That message is not ready to send." };
+  }
+  if (row.status === "pending_approval") return { willSend: false, reason: "Approval does not send a message. Confirm transmission separately." };
+  if (!access.canViewAllAudiences && row.createdBy !== userId) return { willSend: false, reason: "You can send only your own prepared message." };
+  const report = await loadAudienceReport(access, groups, row.audienceKey, "");
+  const audience = audienceByKey(row.audienceKey);
+  const audienceScope = sendScopeForAudience(audience?.kind ?? "group", report.summary.eligibleSms);
+  const limit = await spendLimitCents();
+  const controls = await readControls();
+  if (controls.paused) return { willSend: false, reason: "Communications Center SMS is paused." };
+  if (limit === null) return { willSend: false, reason: "Save an approved monthly SMS limit before sending." };
+  const env = transmissionEnv(controls, true);
+  const permissions = transmissionPermissions(access.role, env);
+  const gate = liveSendAllowed({
+    role: access.role,
+    scope: "individual",
+    audienceScope,
+    confirmed: input.confirm === true,
+    transportConfigured: smsTransportConfigured(),
+    permissions,
+  });
+  if (!gate.ok) return { willSend: false, reason: gate.reason };
+  const memberId = row.audienceKey === "individual" ? recipientId(row.audienceSummary) : "";
+  const fresh = memberId ? await loadAudienceReport(access, groups, row.audienceKey, memberId) : report;
+  const prior = await prisma.smsDelivery.findMany({
+    where: { idempotencyKey: { startsWith: `${row.id}:` } },
+    select: { idempotencyKey: true, phone: true, status: true, messageSid: true },
+  });
+  const spend = await monthSpendCents(prisma);
+  const plan = planDispatch({
+    rawBody: row.body,
+    recipients: fresh.recipients,
+    prior: prior.map((item) => ({ idempotencyKey: item.idempotencyKey, phone: item.phone, status: item.status, providerSid: item.messageSid })),
+    campaignKey: row.id,
+    authorized: true,
+    kind: audienceScope,
+    permissions,
+    spend: { limitCents: limit, spentCents: spend.spentCents, reservedCents: spend.reservedCents },
+  });
+  if (!plan.transmit) return { willSend: false, reason: plan.reason, estimatedCents: plan.estimatedCents, eligible: plan.eligible.length, excluded: plan.excluded.length };
+  const reserved = await prisma.$transaction(async (tx) => {
+    await assertWithinSpendLimit(tx, plan.estimatedCents, row.id);
+    const updated = await tx.communicationCampaign.updateMany({
+      where: { id: row.id, status: { in: ["draft", "scheduled"] } },
+      data: { status: "reserving" },
+    });
+    return updated.count === 1;
+  });
+  if (!reserved) return { willSend: false, reason: "This message is already being sent." };
+  const result = await executeDispatch(plan, provider ?? communicationsSmsProvider());
+  const handedOff = result.submitted.some((item) => item.status === "queued" || item.status === "ambiguous");
+  await prisma.communicationCampaign.update({
+    where: { id: row.id },
+    data: { status: handedOff ? "submitted" : "draft" },
+  });
+  return {
+    willSend: result.transmitted,
+    reason: result.transmitted ? "Submitted to Twilio. A message already accepted by Twilio cannot be recalled." : (result.reason ?? "Twilio did not accept the message."),
+    submitted: result.submitted.length,
+  };
+}
+
+function recipientId(summary: unknown) {
+  const value = summary as { memberId?: unknown };
+  return typeof value?.memberId === "string" ? value.memberId : "";
+}
+
+export async function setCommunicationControl(userId: string, key: string, enabled: boolean) {
+  const { access } = await loadCommunicationsAccess(userId);
+  if (!access.canEditSettings) throw new Error("Only the Senior Pastor can change communication controls.");
+  if (!CONTROL_KEYS.includes(key as typeof CONTROL_KEYS[number])) throw new Error("That control is not available.");
+  return prisma.communicationSetting.upsert({
+    where: { key },
+    create: { key, value: enabled ? "true" : "false", updatedBy: userId },
+    update: { value: enabled ? "true" : "false", updatedBy: userId },
+  });
+}
+
+export async function cancelPendingCampaigns(userId: string) {
+  const { access } = await loadCommunicationsAccess(userId);
+  if (!access.canEditSettings) throw new Error("Only the Senior Pastor can cancel pending campaigns.");
+  const result = await prisma.communicationCampaign.updateMany({
+    where: { status: { in: ["draft", "scheduled", "pending_approval", "paused", "reserving"] } },
+    data: { status: "cancelled", cancelledAt: new Date() },
+  });
+  return { cancelled: result.count, note: "Messages already accepted by Twilio stay with the carrier and cannot be recalled." };
+}
+
+export async function communicationScheduleHistory(userId: string) {
+  const { access } = await loadCommunicationsAccess(userId);
+  if (!access.allowed) throw new Error("Communications access required.");
+  return prisma.communicationScheduleRun.findMany({ orderBy: { createdAt: "desc" }, take: 30 });
+}
+
+/** Scheduled execution stays off unless COMMUNICATIONS_SCHEDULER_ENABLED is exactly "true". */
+export async function runDueCommunications(now = new Date()) {
+  const schedulerEnabled = communicationsSchedulerEnabled({ COMMUNICATIONS_SCHEDULER_ENABLED: process.env.COMMUNICATIONS_SCHEDULER_ENABLED });
+  if (!schedulerEnabled) return { executed: 0, skipped: 0, reason: "Scheduled execution is disabled." };
+  const controls = await readControls();
+  if (controls.paused || controls.scheduleDisabled) return { executed: 0, skipped: 0, reason: "The Senior Pastor has disabled scheduled messaging." };
+  const due = await prisma.communicationCampaign.findMany({
+    where: { status: "scheduled", scheduledFor: { lte: now } },
+    orderBy: { scheduledFor: "asc" },
+    take: 20,
+  });
+  let executed = 0;
+  let skipped = 0;
+  for (const row of due) {
+    if (!row.scheduledFor) continue;
+    const occurrenceKey = row.scheduledFor.toISOString();
+    const existing = await prisma.communicationScheduleRun.findUnique({
+      where: { campaignId_occurrenceKey: { campaignId: row.id, occurrenceKey } },
+    });
+    const decision = scheduleDecision({
+      dueAt: row.scheduledFor,
+      now,
+      staleMinutes: row.staleAfterMinutes || 90,
+      enabled: true,
+      alreadyRan: Boolean(existing),
+    });
+    if (decision === "wait") continue;
+    if (decision !== "run") {
+      await recordScheduleRun(row.id, occurrenceKey, decision, "The occurrence was not sent.");
+      await advanceSchedule(row, now);
+      skipped += 1;
+      continue;
+    }
+    const claimed = await recordScheduleRun(row.id, occurrenceKey, "started", "Consent and spending are checked immediately before submission.");
+    if (!claimed) {
+      skipped += 1;
+      continue;
+    }
+    const pastorId = row.approvedBy || row.createdBy;
+    const result = await transmitCommunicationCampaign(pastorId, { id: row.id, confirm: true });
+    await prisma.communicationScheduleRun.update({
+      where: { campaignId_occurrenceKey: { campaignId: row.id, occurrenceKey } },
+      data: { status: result.willSend ? "submitted" : "blocked", detail: result.reason ?? "Submitted." },
+    });
+    if (row.recurrence === "weekly") await advanceSchedule(row, now);
+    if (result.willSend) executed += 1;
+    else skipped += 1;
+  }
+  return { executed, skipped, reason: null };
+}
+
+async function recordScheduleRun(campaignId: string, occurrenceKey: string, status: string, detail: string) {
+  try {
+    await prisma.communicationScheduleRun.create({ data: { campaignId, occurrenceKey, status, detail } });
+    return true;
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2002") return false;
+    throw error;
+  }
+}
+
+async function advanceSchedule(row: { id: string; recurrence: string | null; recurrenceWeekday: number | null; recurrenceTime: string | null }, now: Date) {
+  if (row.recurrence === "weekly" && row.recurrenceWeekday !== null && row.recurrenceTime) {
+    const next = nextWeeklyDenver(row.recurrenceWeekday, row.recurrenceTime, now);
+    await prisma.communicationCampaign.update({ where: { id: row.id }, data: { status: "scheduled", scheduledFor: next } });
+    return;
+  }
+  await prisma.communicationCampaign.update({ where: { id: row.id }, data: { status: "skipped" } });
 }
 
 export async function communicationTemplates(userId: string) {

@@ -1,12 +1,29 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { transmissionPermissions } from "../src/lib/communications/access";
+import { liveSendAllowed, sendScopeForAudience, transmissionPermissions, type TransmissionEnv } from "../src/lib/communications/access";
 import { executeDispatch, planDispatch, recipientFromConsent, type SmsProvider } from "../src/lib/communications/dispatch";
 import { claimBudget, estimateCampaignCents, evaluateSpend, parseProviderPriceUnits, SUGGESTED_MONTHLY_LIMIT_CENTS } from "../src/lib/communications/spend";
+import { denverLocalToDate, nextWeeklyDenver, scheduleDecision } from "../src/lib/communications/schedule";
+import { runDueCommunications } from "../src/lib/communications/server";
 import { resolvePageBackLink } from "../src/lib/page-back-navigation";
 
-const permissions = { canSendIndividual: true, canSendBulk: true };
+function gates(overrides: Partial<TransmissionEnv> = {}): TransmissionEnv {
+  return {
+    individualEnabled: false,
+    groupEnabled: false,
+    bulkEnabled: false,
+    schedulerEnabled: false,
+    paused: false,
+    limitApproved: false,
+    groupDisabled: false,
+    bulkDisabled: false,
+    scheduleDisabled: false,
+    ...overrides,
+  };
+}
+
+const permissions = { canSendIndividual: true, canSendGroup: true, canSendBulk: true };
 const spend = { limitCents: SUGGESTED_MONTHLY_LIMIT_CENTS, spentCents: 0, reservedCents: 0 };
 const person = recipientFromConsent({
   id: "member-1",
@@ -107,16 +124,67 @@ const permanent = planDispatch({
 assert.equal(permanent.eligible.length, 0);
 assert.match(permanent.held[0]?.reason ?? "", /Permanent failure/);
 
-const leader = transmissionPermissions("ministry_leader", { transmissionEnabled: true, schedulerEnabled: true });
+const leader = transmissionPermissions("ministry_leader", gates({ individualEnabled: true, groupEnabled: true, bulkEnabled: true, schedulerEnabled: true, limitApproved: true }));
 assert.equal(leader.canPrepare, true);
 assert.equal(leader.canSendIndividual, false);
 assert.equal(leader.canSendBulk, false);
 assert.equal(leader.canScheduleSend, false);
 assert.equal(leader.approvalTransmits, false);
-const pastorOff = transmissionPermissions("senior_pastor", { transmissionEnabled: false, schedulerEnabled: false });
+const pastorOff = transmissionPermissions("senior_pastor", gates({ limitApproved: true }));
 assert.equal(pastorOff.canSendIndividual, false);
 assert.equal(pastorOff.canManageSpend, true);
 assert.equal(pastorOff.approvalTransmits, false);
+const individualOnly = transmissionPermissions("senior_pastor", gates({ individualEnabled: true, limitApproved: true }));
+assert.equal(individualOnly.canSendIndividual, true);
+assert.equal(individualOnly.canSendGroup, false);
+assert.equal(individualOnly.canSendBulk, false);
+assert.equal(individualOnly.canScheduleSend, false);
+const blockedBulk = planDispatch({
+  rawBody: "Join us this Sunday for our Celebration Service.",
+  recipients: [person],
+  prior: [],
+  campaignKey: "camp-bulk",
+  authorized: true,
+  kind: "bulk",
+  permissions: { canSendIndividual: true, canSendGroup: false, canSendBulk: false },
+  spend,
+});
+assert.equal(blockedBulk.transmit, false);
+const noLimit = planDispatch({
+  rawBody: "Join us this Sunday for our Celebration Service.",
+  recipients: [person],
+  prior: [],
+  campaignKey: "camp-limit",
+  authorized: true,
+  kind: "individual",
+  permissions,
+  spend: { limitCents: null, spentCents: 0, reservedCents: 0 },
+});
+assert.equal(noLimit.transmit, false);
+assert.match(noLimit.reason ?? "", /approved monthly SMS limit/);
+assert.equal(sendScopeForAudience("individual", 1), "individual");
+assert.equal(sendScopeForAudience("group", 10), "group");
+assert.equal(sendScopeForAudience("group", 40), "bulk");
+assert.equal(sendScopeForAudience("members", 1), "bulk");
+const denied = liveSendAllowed({
+  role: "administrator",
+  scope: "individual",
+  audienceScope: "individual",
+  confirmed: true,
+  transportConfigured: true,
+  permissions: transmissionPermissions("administrator", gates({ individualEnabled: true, limitApproved: true })),
+});
+assert.equal(denied.ok, false);
+const due = new Date("2026-12-13T01:00:00.000Z");
+assert.equal(scheduleDecision({ dueAt: due, now: due, staleMinutes: 90, enabled: false, alreadyRan: false }), "disabled");
+assert.equal(scheduleDecision({ dueAt: due, now: new Date(due.getTime() + 10 * 60 * 1000), staleMinutes: 90, enabled: true, alreadyRan: true }), "skip_duplicate");
+assert.equal(scheduleDecision({ dueAt: due, now: new Date(due.getTime() + 91 * 60 * 1000), staleMinutes: 90, enabled: true, alreadyRan: false }), "skip_stale");
+assert.equal(scheduleDecision({ dueAt: due, now: new Date(due.getTime() + 10 * 60 * 1000), staleMinutes: 90, enabled: true, alreadyRan: false }), "run");
+const winterWeekly = nextWeeklyDenver(0, "18:00", new Date("2026-12-09T00:00:00.000Z"));
+assert.equal(winterWeekly?.toISOString(), denverLocalToDate("2026-12-13T18:00")?.toISOString());
+const summerWeekly = nextWeeklyDenver(0, "18:00", new Date("2026-06-10T00:00:00.000Z"));
+assert.equal(summerWeekly?.toISOString(), denverLocalToDate("2026-06-14T18:00")?.toISOString());
+assert.notEqual(winterWeekly?.toISOString(), summerWeekly?.toISOString());
 
 const first = claimBudget({ limitCents: 2500, spentCents: 0, reservedCents: 0 }, 2000);
 assert.equal(first.granted, true);
@@ -137,7 +205,13 @@ assert.equal(resolvePageBackLink("/admin/communications"), null);
 assert.equal(resolvePageBackLink("/admin/certificates")?.label, "Back to admin");
 
 const route = readFileSync(join(process.cwd(), "src/app/api/admin/communications/route.ts"), "utf8");
-assert.doesNotMatch(route, /executeDispatch|Messages\.json|TWILIO_AUTH_TOKEN/);
+assert.doesNotMatch(route, /Messages\.json|TWILIO_AUTH_TOKEN/);
+assert.match(route, /transmitCommunicationCampaign/);
+const sender = readFileSync(join(process.cwd(), "src/lib/sms-server.ts"), "utf8");
+assert.equal(sender.split("Messages.json").length - 1, 1);
+assert.match(sender, /communicationsSmsProvider/);
+const vercel = readFileSync(join(process.cwd(), "vercel.json"), "utf8");
+assert.equal(vercel.includes("communications-schedule"), false);
 const finance = readFileSync(join(process.cwd(), "src/lib/finance-team/workspace-server.ts"), "utf8");
 const covenant = readFileSync(join(process.cwd(), "src/lib/covenant-partners/server.ts"), "utf8");
 assert.match(finance, /FINANCE_SMS_ACK_APPROVED !== "true"/);
@@ -153,6 +227,34 @@ async function runProvider() {
   const ambiguousSend = await executeDispatch(ambiguous, provider);
   assert.equal(ambiguousSend.transmitted, false);
   assert.equal(calls.length, 1);
+  const failedPlan = planDispatch({
+    rawBody: "Join us this Sunday for our Celebration Service.",
+    recipients: [person],
+    prior: [],
+    campaignKey: "camp-fail",
+    authorized: true,
+    kind: "individual",
+    permissions,
+    spend,
+  });
+  const failing: SmsProvider = { async send() { return { failed: true, errorCode: "30007" }; } };
+  const failedSend = await executeDispatch(failedPlan, failing);
+  assert.equal(failedSend.submitted[0]?.status, "failed");
+  assert.equal(failedSend.transmitted, false);
+  const heldFailure = planDispatch({
+    rawBody: "Join us this Sunday for our Celebration Service.",
+    recipients: [person],
+    prior: [{ idempotencyKey: "camp-fail:+16626868894", phone: person.phone, status: "failed", providerSid: null }],
+    campaignKey: "camp-fail",
+    authorized: true,
+    kind: "individual",
+    permissions,
+    spend,
+  });
+  assert.equal(heldFailure.eligible.length, 0);
+  const scheduler = await runDueCommunications();
+  assert.equal(scheduler.executed, 0);
+  assert.match(scheduler.reason ?? "", /disabled/);
 }
 
 void runProvider().then(() => {

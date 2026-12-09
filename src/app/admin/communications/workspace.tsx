@@ -41,6 +41,9 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
   const [memberResults, setMemberResults] = useState<MemberHit[]>([]);
   const [selectedMember, setSelectedMember] = useState<{ id: string; name: string } | null>(null);
   const [review, setReview] = useState<Review | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const [recurrence, setRecurrence] = useState("once");
+  const [weekday, setWeekday] = useState("");
   const current = (SECTIONS as readonly string[]).includes(section) ? section : "";
   const href = (key: string) => (key ? `/admin/communications?section=${key}` : "/admin/communications");
 
@@ -109,6 +112,42 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
     }
   }
 
+  function savePrepared(transmit: boolean) {
+    if (saving.current) return;
+    if (transmit && !confirmed) return;
+    if (current === "schedule" && recurrence === "weekly" && weekday === "") {
+      setError("Choose a weekday. No service reminder is created automatically.");
+      return;
+    }
+    const key = saveKey || crypto.randomUUID();
+    if (!saveKey) setSaveKey(key);
+    saving.current = true;
+    const payload = {
+      idempotencyKey: key,
+      title: title || "Church message",
+      subject,
+      body,
+      audienceKey,
+      memberId: selectedMember?.id ?? "",
+      channels,
+      requestedStatus: current === "schedule" ? "scheduled" : "draft",
+      scheduledFor: recurrence === "weekly" ? "" : when,
+      recurrence: recurrence === "weekly" ? "weekly" : "",
+      recurrenceWeekday: weekday === "" ? -1 : Number(weekday),
+      recurrenceTime: recurrence === "weekly" ? when : "",
+    };
+    void post("save", payload).then(async (saved) => {
+      if (!transmit) {
+        setSaveKey("");
+        setReview(null);
+        setError(saved.duplicate ? "This draft was already saved." : role === "ministry_leader" || (current === "schedule" && role !== "senior_pastor") ? "Submitted for approval. It will not be sent." : "Saved. It will not be sent.");
+        return;
+      }
+      const sent = await post("transmit", { id: saved.campaign?.id, confirm: true });
+      setError(sent.willSend ? "Submitted to Twilio. A message already accepted cannot be recalled." : String(sent.reason ?? "Sending is disabled."));
+    }).catch((reason) => setError(reason instanceof Error ? reason.message : "Unable to save.")).finally(() => { saving.current = false; });
+  }
+
   function editCampaign(row: { title: string; subject?: string; body?: string; audienceKey?: string; scheduledFor?: string | null }) {
     setTitle(row.title);
     setSubject(row.subject ?? "");
@@ -162,49 +201,36 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
               subject={subject}
               setSubject={setSubject}
               body={body}
-              setBody={setBody}
+              setBody={(value) => { setConfirmed(false); setBody(value); }}
               audienceKey={audienceKey}
-              setAudienceKey={setAudienceKey}
+              setAudienceKey={(value) => { setConfirmed(false); setAudienceKey(value); }}
               audiences={audiences}
               channels={channels}
               setChannels={setChannels}
               when={when}
-              setWhen={setWhen}
+              setWhen={(value) => { setConfirmed(false); setWhen(value); }}
               memberQuery={memberQuery}
               setMemberQuery={setMemberQuery}
               memberResults={memberResults}
               selectedMember={selectedMember}
-              setSelectedMember={setSelectedMember}
+              setSelectedMember={(value) => { setConfirmed(false); setSelectedMember(value); }}
               review={review}
+              confirmed={confirmed}
+              setConfirmed={setConfirmed}
+              recurrence={recurrence}
+              setRecurrence={setRecurrence}
+              weekday={weekday}
+              setWeekday={setWeekday}
               onReview={async () => {
                 const payload = await post("review", { body, audienceKey, memberId: selectedMember?.id ?? "", campaignKey: saveKey || "preview" });
                 setReview(payload);
               }}
               saving={saving.current}
-              onSave={() => {
-                if (saving.current) return;
-                const key = saveKey || crypto.randomUUID();
-                if (!saveKey) setSaveKey(key);
-                saving.current = true;
-                void post("save", {
-                  idempotencyKey: key,
-                  title: title || "Church message",
-                  subject,
-                  body,
-                  audienceKey,
-                  memberId: selectedMember?.id ?? "",
-                  channels,
-                  requestedStatus: current === "schedule" ? "scheduled" : "draft",
-                  scheduledFor: when,
-                }).then((payload) => {
-                  setSaveKey("");
-                  setReview(null);
-                  setError(payload.duplicate ? "This draft was already saved." : role === "ministry_leader" || (current === "schedule" && role !== "senior_pastor") ? "Submitted for approval. It will not be sent." : "Saved. It will not be sent.");
-                }).catch((reason) => setError(reason instanceof Error ? reason.message : "Unable to save.")).finally(() => { saving.current = false; });
-              }}
+              onSave={() => savePrepared(false)}
+              onTransmit={() => savePrepared(true)}
             />
           ) : null}
-          {current === "schedule" ? <Campaigns data={data} loading={loading} canApprove={canApprove} onAction={campaignAction} onEdit={editCampaign} /> : null}
+          {current === "schedule" ? <><Campaigns data={data} loading={loading} canApprove={canApprove} onAction={campaignAction} onEdit={editCampaign} /><ScheduleHistory /></> : null}
           {current === "audience" ? <Audience data={data} loading={loading} audienceKey={audienceKey} onChange={setAudienceKey} /> : null}
           {current === "templates" ? <Templates data={data} loading={loading} canEdit={canManageTemplates} onError={setError} /> : null}
           {current === "history" || current === "delivery" ? <History data={data} loading={loading} canApprove={canApprove} onAction={campaignAction} onEdit={editCampaign} delivery={current === "delivery"} filter={filter} /> : null}
@@ -224,6 +250,18 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
                 <>
                   <label className="comm-field">SMS spending limit in cents<input inputMode="numeric" value={limit} placeholder="2500" onChange={(event) => setLimit(event.target.value)} /></label>
                   <button className="comm-button" type="submit" disabled={limit.trim() === ""}>Save limit</button>
+                  <p className="comm-muted">Current month: ${((Number((data.spend as { spentCents?: number } | undefined)?.spentCents ?? 0)) / 100).toFixed(2)}. Reserved: ${((Number((data.spend as { reservedCents?: number } | undefined)?.reservedCents ?? 0)) / 100).toFixed(2)}. Remaining: {(data.spend as { limitActive?: boolean; remainingCents?: number | null } | undefined)?.limitActive ? `$${((Number((data.spend as { remainingCents?: number }).remainingCents ?? 0)) / 100).toFixed(2)}` : "No active limit"}.</p>
+                  {(data.spend as { warning?: string | null } | undefined)?.warning ? <p className="comm-alert" role="status">Monthly SMS spending has reached {String((data.spend as { warning?: string }).warning)}% of the approved limit.</p> : null}
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsPaused", enabled: true }).then(() => setError("Communications Center SMS is paused. Messages already accepted by Twilio cannot be recalled."))}>Pause all Communications Center SMS</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsPaused", enabled: false }).then(() => setError("Pause cleared. Sending stays off until its own flag is enabled."))}>Resume Communications Center SMS</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsGroupDisabled", enabled: true }).then(() => setError("Small-group messaging is disabled. Individual sending is unchanged."))}>Disable small-group messaging</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsBulkDisabled", enabled: true }).then(() => setError("Bulk messaging is disabled. Individual sending is unchanged."))}>Disable bulk messaging</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsScheduleDisabled", enabled: true }).then(() => setError("Scheduled messaging is disabled. Individual sending is unchanged."))}>Disable scheduled messaging</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("cancel-pending", {}).then((payload) => setError(`${payload.cancelled ?? 0} pending campaigns cancelled. ${payload.note ?? ""}`))}>Cancel pending campaigns</button>
+                  <p className="comm-muted">Clearing a lock does not enable sending. Each scope still needs its own server flag. Messages already submitted to Twilio cannot reliably be recalled.</p>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsGroupDisabled", enabled: false }).then(() => setError("Small-group lock cleared. The group flag is still off."))}>Allow small-group messaging again</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsBulkDisabled", enabled: false }).then(() => setError("Bulk lock cleared. The bulk flag is still off."))}>Allow bulk messaging again</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsScheduleDisabled", enabled: false }).then(() => setError("Schedule lock cleared. Scheduled execution is still off."))}>Allow scheduled messaging again</button>
                 </>
               ) : <p className="comm-muted">The Senior Pastor sets the spending limit.</p>}
             </form>
@@ -471,6 +509,7 @@ function Campaigns({ data, loading, canApprove, onAction, onEdit }: { data: Reco
             <p>Status: {row.status}</p>
             {row.preview ? <p className="comm-preview">{row.preview}</p> : null}
             {row.scheduledFor ? <p>Denver time: {new Date(row.scheduledFor).toLocaleString("en-US", { timeZone: "America/Denver" })}</p> : null}
+            {row.status === "submitted" ? <p className="comm-muted">Submitted to Twilio. It cannot be recalled from here.</p> : null}
             {row.status === "draft" || row.status === "scheduled" || row.status === "pending_approval" || row.status === "paused" ? <button className="comm-button secondary" type="button" onClick={() => onAction("cancel", row.id)}>Cancel</button> : null}
             {row.status === "scheduled" ? <button className="comm-button secondary" type="button" onClick={() => onAction("pause", row.id)}>Pause</button> : null}
             {row.status === "paused" ? <button className="comm-button secondary" type="button" onClick={() => onAction("resume", row.id)}>Resume</button> : null}
@@ -538,6 +577,27 @@ function Consent({ data, loading, query, onQuery, filter }: { data: Record<strin
   );
 }
 
+function ScheduleHistory() {
+  const [runs, setRuns] = useState<{ id: string; status: string; detail: string; createdAt: string }[]>([]);
+  useEffect(() => {
+    void fetch("/api/admin/communications?view=schedule-history", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((payload) => setRuns(Array.isArray(payload.runs) ? payload.runs : []))
+      .catch(() => setRuns([]));
+  }, []);
+  return (
+    <section className="comm-page">
+      <h2>Execution history</h2>
+      <p className="comm-muted">Scheduled execution is off. A missed reminder is skipped instead of sent late.</p>
+      <ul className="comm-list">
+        {runs.length === 0 ? <li>No scheduled messages have run.</li> : runs.map((run) => (
+          <li key={run.id}><strong>{run.status}</strong><p>{run.detail}</p><p>{new Date(run.createdAt).toLocaleString("en-US", { timeZone: "America/Denver" })}</p></li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Usage({ data, loading }: { data: Record<string, unknown>; loading: boolean }) {
   return (
     <section className="comm-page">
@@ -557,6 +617,7 @@ function Usage({ data, loading }: { data: Record<string, unknown>; loading: bool
       <p>Monthly spending: ${(Number(data.spentCents ?? 0) / 100).toFixed(2)}</p>
       <p>Reserved for queued messages: ${(Number(data.reservedCents ?? 0) / 100).toFixed(2)}</p>
       <p>Remaining budget: {data.limitActive ? `$${(Number(data.remainingCents ?? 0) / 100).toFixed(2)}` : "No monthly limit is active. A suggested starting budget is $25."}</p>
+      {data.warning === "50" || data.warning === "75" || data.warning === "90" ? <p className="comm-alert" role="status">Monthly SMS spending has reached {String(data.warning)}% of the approved limit.</p> : null}
       <p>Actual provider cost: {String(data.actualCost ?? "Not reported")}</p>
       <p className="comm-muted">{String(data.estimateNote ?? "")}</p>
     </section>

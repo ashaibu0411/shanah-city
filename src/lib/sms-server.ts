@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { SMS_CONSENT_CAMPAIGN_SCOPE, SMS_CONSENT_DISCLOSURE_VERSION } from "@/lib/sms-consent-copy";
 import { composeOutboundSms } from "@/lib/communications/sms-compose";
 import { parseProviderPriceUnits } from "@/lib/communications/spend";
+import type { SmsProvider } from "@/lib/communications/dispatch";
 import {
   classifySmsKeyword,
   mapTwilioMessageStatus,
@@ -240,6 +241,101 @@ export async function inspectSmsConsent(phoneInput: string) {
   return { phone, consented: await documentedConsent(phone), optedOut: Boolean(state?.optedOut) };
 }
 
+type TwilioPost =
+  | { outcome: "accepted"; sid: string; status: "queued" | "sending" | "sent" | "delivered" | "undelivered" | "failed" }
+  | { outcome: "rejected"; errorCode: string | null }
+  | { outcome: "ambiguous" };
+
+/** The only outbound Twilio request. Pastor tests and Communications Center both use it. */
+export async function postTwilioMessage(to: string, body: string): Promise<TwilioPost> {
+  if (!smsTransportConfigured()) return { outcome: "rejected", errorCode: null };
+  const sid = process.env.TWILIO_ACCOUNT_SID ?? "";
+  const token = process.env.TWILIO_AUTH_TOKEN ?? "";
+  const service = process.env.TWILIO_MESSAGING_SERVICE_SID ?? "";
+  const base = (process.env.TWILIO_WEBHOOK_BASE_URL ?? "").replace(/\/$/, "");
+  if (!sid || !token || !service || !base) return { outcome: "rejected", errorCode: null };
+  let payload: { sid?: string; status?: string; code?: number } | null = null;
+  let ok = false;
+  try {
+    const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({
+        To: to,
+        MessagingServiceSid: service,
+        Body: body,
+        StatusCallback: `${base}/api/twilio/status`,
+        StatusCallbackMethod: "POST",
+      }),
+    });
+    ok = response.ok;
+    payload = await response.json().catch(() => null);
+  } catch {
+    return { outcome: "ambiguous" };
+  }
+  const rawSid = payload?.sid ?? "";
+  const messageSid = rawSid.startsWith("SM") || rawSid.startsWith("MM") ? rawSid : null;
+  if (!ok || !messageSid) return { outcome: "rejected", errorCode: payload?.code ? String(payload.code).slice(0, 16) : null };
+  const mapped = mapTwilioMessageStatus(payload?.status ?? "") ?? "queued";
+  return { outcome: "accepted", sid: messageSid, status: mapped === "suppressed" ? "failed" : mapped };
+}
+
+/** Reserves one delivery row, then uses the shared Twilio sender. A second call with the same key does not submit again. */
+export function communicationsSmsProvider(): SmsProvider {
+  return {
+    async send(message) {
+      if (!smsTransportConfigured()) return { failed: true, errorCode: null };
+      const existing = await prisma.smsDelivery.findUnique({ where: { idempotencyKey: message.idempotencyKey } });
+      if (existing?.messageSid) return { sid: existing.messageSid };
+      if (existing && (existing.status === "failed" || existing.status === "undelivered" || existing.status === "suppressed")) {
+        return { failed: true, errorCode: existing.errorCode };
+      }
+      if (existing) return { ambiguous: true };
+      if (!existing) {
+        try {
+          await prisma.smsDelivery.create({
+            data: {
+              idempotencyKey: message.idempotencyKey,
+              phone: message.phone,
+              purpose: "communication",
+              bodyPreview: message.body.slice(0, 320),
+              status: "queued",
+              source: "communications",
+            },
+          });
+        } catch (error) {
+          if (uniqueConflict(error)) return { ambiguous: true };
+          throw error;
+        }
+      }
+      const posted = await postTwilioMessage(message.phone, message.body);
+      if (posted.outcome === "ambiguous") {
+        await prisma.smsDelivery.update({ where: { idempotencyKey: message.idempotencyKey }, data: { status: "sending" } });
+        return { ambiguous: true };
+      }
+      if (posted.outcome === "rejected") {
+        await prisma.smsDelivery.update({
+          where: { idempotencyKey: message.idempotencyKey },
+          data: { status: "failed", errorCode: posted.errorCode, failedAt: new Date() },
+        });
+        return { failed: true, errorCode: posted.errorCode };
+      }
+      await prisma.smsDelivery.update({
+        where: { idempotencyKey: message.idempotencyKey },
+        data: {
+          messageSid: posted.sid,
+          status: posted.status,
+          sentAt: posted.status === "sent" || posted.status === "delivered" ? new Date() : null,
+        },
+      });
+      return { sid: posted.sid };
+    },
+  };
+}
+
 /**
  * One Senior Pastor test message. This does not use the automatic-sending flag.
  * Finance, Covenant, and ministry jobs stay on canSendSms, which remains false while that flag is off.
@@ -293,37 +389,10 @@ export async function sendPastorTestSms(input: { phone: string; purpose: string;
     const raced = await prisma.smsDelivery.findUnique({ where: { idempotencyKey: key } });
     return { sent: Boolean(raced?.messageSid) && raced?.status !== "failed", status: raced?.status ?? "queued", messageSid: raced?.messageSid ?? null, errorCode: raced?.errorCode ?? null, error: null, duplicate: true };
   }
-  const sid = process.env.TWILIO_ACCOUNT_SID ?? "";
-  const token = process.env.TWILIO_AUTH_TOKEN ?? "";
-  const service = process.env.TWILIO_MESSAGING_SERVICE_SID ?? "";
-  const base = (process.env.TWILIO_WEBHOOK_BASE_URL ?? "").replace(/\/$/, "");
-  let payload: { sid?: string; status?: string; code?: number } | null = null;
-  let ok = false;
-  try {
-    const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        To: consent.phone,
-        MessagingServiceSid: service,
-        Body: body,
-        StatusCallback: `${base}/api/twilio/status`,
-        StatusCallbackMethod: "POST",
-      }),
-    });
-    ok = response.ok;
-    payload = await response.json().catch(() => null);
-  } catch {
-    payload = null;
-  }
-  const rawSid = payload?.sid ?? "";
-  const messageSid = rawSid.startsWith("SM") || rawSid.startsWith("MM") ? rawSid : null;
-  const mapped = mapTwilioMessageStatus(payload?.status ?? "") ?? (ok ? "queued" : "failed");
-  const status = ok && messageSid ? mapped : "failed";
-  const errorCode = payload?.code ? String(payload.code).slice(0, 16) : null;
+  const posted = await postTwilioMessage(consent.phone, body);
+  const messageSid = posted.outcome === "accepted" ? posted.sid : null;
+  const status = posted.outcome === "accepted" ? posted.status : "failed";
+  const errorCode = posted.outcome === "rejected" ? posted.errorCode : null;
   await prisma.smsDelivery.update({
     where: { id: reservedId },
     data: {
@@ -334,7 +403,7 @@ export async function sendPastorTestSms(input: { phone: string; purpose: string;
       failedAt: status === "failed" || status === "undelivered" ? new Date() : null,
     },
   });
-  if (!ok || !messageSid) {
+  if (posted.outcome !== "accepted" || !messageSid) {
     return { sent: false as const, status: "failed" as const, messageSid, errorCode, error: errorCode ? `Twilio did not accept the message (${errorCode}).` : "Twilio did not accept the message.", duplicate: false };
   }
   return { sent: true as const, status, messageSid, errorCode: null, error: null, duplicate: false };
