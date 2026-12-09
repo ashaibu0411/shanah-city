@@ -73,8 +73,15 @@ body[data-finance-workspace="true"] main.app-main {
 .fin-scroll {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   overflow: auto;
-  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  scroll-padding-top: 12px;
+  scroll-padding-bottom: calc(120px + env(safe-area-inset-bottom));
+  padding-bottom: calc(120px + env(safe-area-inset-bottom));
+}
+.fin-column:has(.fin-toast) .fin-scroll {
+  scroll-padding-bottom: calc(210px + env(safe-area-inset-bottom));
+  padding-bottom: calc(210px + env(safe-area-inset-bottom));
 }
 
 .fin-side { display: none; }
@@ -93,9 +100,9 @@ html.dark .finance-shell {
 .finance-shell { font-size: 16px; line-height: 1.45; }
 
 .fin-record-head {
-  position: static;
-  z-index: 2;
-  flex: none;
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
   background: var(--fin-bg);
 }
 .fin-page-title h1 {
@@ -393,7 +400,7 @@ button.fin-row { width: 100%; border: 0; background: transparent; color: inherit
 .fin-icon.violet { background: #7a5af8; }
 .fin-icon.rose { background: #e15b78; }
 
-.fin-amount-sm { font-size: 15px; font-weight: 650; letter-spacing: -0.02em; color: var(--fin-ink); }
+.fin-amount-sm { flex: 0 0 auto; font-size: 15px; font-weight: 650; letter-spacing: -0.02em; color: var(--fin-ink); white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
 .fin-up { color: #1f9d6a; font-size: 13px; }
 
 .fin-page {
@@ -510,8 +517,18 @@ html.dark .fin-sticky { background: #f4f6fb; color: #12182c; }
 }
 .fin-bar-label { margin-top: 8px; color: rgba(255,255,255,0.7); font-size: 13px; text-align: center; }
 
-.fin-row > span:nth-child(2) { min-width: 0; flex: 1; }
-.fin-row p { overflow-wrap: anywhere; }
+.fin-row { min-width: 0; align-items: flex-start; }
+.fin-row > .fin-row-copy { flex: 1 1 auto; min-width: 0; }
+.fin-row > .fin-amount-sm,
+.fin-row > .fin-row-end { flex: 0 0 auto; margin-left: auto; }
+.fin-row p, .fin-row strong { overflow-wrap: anywhere; }
+.fin-amount-sm { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.fin-score { min-width: 0; }
+.fin-score strong,
+.fin-alloc-list p strong,
+.fin-recon-line p strong { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fin-hero .fin-amount,
+.fin-receipt .fin-amount { max-width: 100%; overflow-wrap: anywhere; font-size: clamp(1.7rem, 9vw, 2.125rem); }
 
 .fin-balance {
   display: grid;
@@ -931,6 +948,43 @@ html.dark .fin-pdf-stage { background: #070b16; }
   display: grid;
   gap: 12px;
 }
+.fin-filter-search { margin-top: 4px; }
+.fin-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 10px;
+  align-items: end;
+}
+.fin-filter-bar label { margin-top: 8px; }
+.fin-filter-bar .fin-filter-button {
+  grid-column: 1 / -1;
+  width: auto;
+  min-height: 44px;
+  margin-top: 0;
+  justify-self: start;
+  padding: 0 16px;
+}
+.fin-filter-layer { position: fixed; inset: 0; z-index: 80; }
+.fin-filter-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 81;
+  max-height: min(85dvh, 680px);
+  overflow: auto;
+  padding: 8px max(16px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: var(--fin-card);
+  border-top: 1px solid var(--fin-line);
+}
+.fin-txn { width: 100%; padding: 12px 0; border-bottom: 1px solid var(--fin-line); }
+.fin-txn-date {
+  margin: 18px 0 0;
+  color: var(--fin-muted);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
 .fin-receipt-provider {
   margin: 0 0 4px;
   color: var(--fin-navy);
@@ -1037,7 +1091,15 @@ html.dark .fin-tabs button.is-on { background: #f4f6fb; color: #12182c; }
   .fin-side-return { margin-top: auto; }
   .fin-scroll { padding-bottom: 2rem; }
   .fin-dock { display: none; }
-  .fin-record-head { position: static; }
+  .fin-record-head { position: relative; }
+  .fin-filter-sheet {
+    left: auto;
+    right: 24px;
+    bottom: 24px;
+    width: min(420px, calc(100% - 48px));
+    border: 1px solid var(--fin-line);
+    border-radius: 16px;
+  }
   .fin-recon-table-wrap { display: block; overflow-x: auto; }
   .fin-recon-cards { display: none; }
   .fin-dock-sheet {
