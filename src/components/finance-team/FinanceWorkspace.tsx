@@ -42,7 +42,7 @@ const MORE = [
 
 const METHODS = ["cash", "cashapp", "zelle", "venmo", "check", "other"] as const;
 const COUNT_METHODS = ["cash", "cashapp", "zelle", "venmo", "check"] as const;
-const METHOD_LABELS: Record<string, string> = { cash: "Cash", cashapp: "Cash App", zelle: "Zelle", venmo: "Venmo", check: "Check", other: "Other", stripe: "Stripe · Card", anedot: "Anedot · Card" };
+const METHOD_LABELS: Record<string, string> = { cash: "Cash", cashapp: "Cash App", zelle: "Zelle", venmo: "Venmo", check: "Check", bank: "Bank transfer", other: "Other", stripe: "Stripe · Card", anedot: "Anedot · Card" };
 const RECONCILIATION_LABELS: Record<string, string> = { approved: "Service count approved", open: "Service count still open", none: "No service count for this period" };
 
 function providerLabel(method: string, paymentSource?: string | null) {
@@ -90,6 +90,23 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
   const [confirmDuplicate, setConfirmDuplicate] = useState(false);
   const [donorKind, setDonorKind] = useState("member");
   const [selectedPerson, setSelectedPerson] = useState<FinanceMemberMatch | null>(sample ? { id: "sample-member", name: "Ada Mensah", firstName: "Ada", lastName: "Mensah", email: "ada@example.com", phone: "3035550100", avatarUrl: null } : null);
+  const [covenantPreview, setCovenantPreview] = useState<{ name: string; commitmentCents: number; receivedCents: number; remainingCents: number; periodKey: string; label?: string } | null>(sample ? { name: "Ada Mensah", commitmentCents: 25000, receivedCents: 10000, remainingCents: 15000, periodKey: "2026-12", label: "Partially fulfilled" } : null);
+  const [applyCovenant, setApplyCovenant] = useState(false);
+  const [covenantMonth, setCovenantMonth] = useState(sample ? "2026-12" : "");
+  const [covenantReason, setCovenantReason] = useState("");
+  useEffect(() => {
+    if (sample || !selectedPerson?.id) {
+      if (!sample) setCovenantPreview(null);
+      return;
+    }
+    void fetch(`/api/finance/covenant?view=member&userId=${encodeURIComponent(selectedPerson.id)}`, { cache: "no-store" })
+      .then((response) => response.json())
+      .then((body) => {
+        setCovenantPreview(body.partnership ?? null);
+        if (body.partnership?.periodKey) setCovenantMonth(body.partnership.periodKey);
+      })
+      .catch(() => setCovenantPreview(null));
+  }, [sample, selectedPerson?.id]);
   const [donorName, setDonorName] = useState(sample ? "Ada Mensah" : "");
   const [donorEmail, setDonorEmail] = useState(sample ? "ada@example.com" : "");
   const [donorPhone, setDonorPhone] = useState("");
@@ -589,6 +606,9 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
             confirmDuplicate,
             serviceCountId: serviceCountId || null,
             offPlatformIntentId: intentId || null,
+            applyToCovenant: Boolean(applyCovenant && covenantPreview),
+            covenantPeriodKey: covenantMonth,
+            covenantReason,
             allocations: allocationLines.map((line) => ({ fundKey: line.fundKey, amount: (Math.max(line.amountCents, 0) / 100).toFixed(2) })),
           });
         }}>
@@ -707,6 +727,19 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
                   {intents.map((intent) => <option key={intent.id} value={intent.id}>{intent.member?.name || "Member"} · {METHOD_LABELS[intent.methodKey] ?? intent.methodKey} · ${Number(intent.amount).toFixed(2)}</option>)}
                 </select>
               </label>
+              {covenantPreview ? (
+                <>
+                  <label className="fin-check"><input type="checkbox" checked={applyCovenant} onChange={(event) => setApplyCovenant(event.target.checked)} /> Apply this tithe toward Covenant Partnership</label>
+                  {applyCovenant ? (
+                    <>
+                      <p className="fin-meta">{covenantPreview.name}. Monthly commitment {formatCents(covenantPreview.commitmentCents)}. Contributed {formatCents(covenantPreview.receivedCents)}. Remaining {formatCents(covenantPreview.remainingCents)}. {covenantPreview.label || "Awaiting contribution"}.</p>
+                      <p className="fin-meta">Only the tithe portion of a split gift counts. Offerings and Building Fund stay in their own funds.</p>
+                      <label>Commitment month<input type="month" value={covenantMonth} onChange={(event) => setCovenantMonth(event.target.value)} /></label>
+                      <label>Reason, required for a past month<textarea value={covenantReason} onChange={(event) => setCovenantReason(event.target.value)} rows={2} /></label>
+                    </>
+                  ) : null}
+                </>
+              ) : null}
               <label className="fin-check"><input type="checkbox" checked={confirmDuplicate} onChange={(event) => setConfirmDuplicate(event.target.checked)} /> This reference is a separate gift</label>
               <label>Notes<textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} /></label>
             </>

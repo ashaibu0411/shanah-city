@@ -189,6 +189,52 @@ export function canChooseAllocationMonth(input: { giftPeriod: string; requestedP
   return { ok: true as const, reason: "authorized_month" };
 }
 
+const OFFLINE_METHOD_ALIASES: Record<string, string> = {
+  cashapp: "cashapp",
+  zelle: "zelle",
+  cash: "cash",
+  check: "check",
+  cheque: "check",
+  bank: "bank",
+  banktransfer: "bank",
+  wire: "bank",
+  other: "other",
+};
+
+export function normalizeOfflineMethod(method: string) {
+  const key = method.toLowerCase().replace(/[\s_-]/g, "");
+  return OFFLINE_METHOD_ALIASES[key] ?? null;
+}
+
+export function eligibleTitheCents(lines: { fundKey: string; amountCents: number }[], verified: boolean) {
+  if (!verified) return 0;
+  return lines.reduce((sum, line) => (isTitheFund(line.fundKey) ? sum + line.amountCents : sum), 0);
+}
+
+/** A gift already inside a service count is classified. It does not become a second income entry. */
+export function offlineIncomeRule(linkedToServiceCount: boolean) {
+  return linkedToServiceCount ? "classify" as const : "record" as const;
+}
+
+export function allocationDecision(input: {
+  giftPeriod: string;
+  requestedPeriod: string;
+  currentPeriod: string;
+  canChooseMonth: boolean;
+  reason: string;
+}) {
+  if (!/^\d{4}-\d{2}$/.test(input.requestedPeriod)) return { ok: false as const, reason: "month" as const };
+  const month = canChooseAllocationMonth({
+    giftPeriod: input.giftPeriod,
+    requestedPeriod: input.requestedPeriod,
+    canChooseMonth: input.canChooseMonth,
+  });
+  if (!month.ok) return month;
+  const needsReason = input.requestedPeriod !== input.giftPeriod || input.requestedPeriod < input.currentPeriod;
+  if (needsReason && input.reason.trim().length < 8) return { ok: false as const, reason: "reason_required" as const };
+  return { ok: true as const, appreciate: input.requestedPeriod === input.currentPeriod };
+}
+
 export function appreciationKind(beforeCents: number, afterCents: number, commitmentCents: number): "fulfilled" | "partial" | null {
   if (afterCents <= beforeCents || commitmentCents <= 0) return null;
   if (beforeCents >= commitmentCents) return null;

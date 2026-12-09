@@ -120,6 +120,7 @@ export async function POST(request: Request) {
         confirmSplit: Boolean(body.confirmSplit),
         offPlatformIntentId: body.offPlatformIntentId ? String(body.offPlatformIntentId) : null,
         serviceCountId: body.serviceCountId ? String(body.serviceCountId) : null,
+        covenantApply: body.applyToCovenant && body.covenantPeriodKey ? { periodKey: String(body.covenantPeriodKey), reason: body.covenantReason ? String(body.covenantReason) : "" } : null,
       });
       return json({ contribution: saved });
     }

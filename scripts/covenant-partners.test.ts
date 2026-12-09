@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import { buildContributionReport } from "../src/lib/finance-team/reports";
+import { reconcileBatch } from "../src/lib/finance-team/reconciliation";
 import { allowsFinanceAction } from "../src/lib/finance-team/roles";
 import {
+  allocationDecision,
   appreciationKind,
+  eligibleTitheCents,
+  normalizeOfflineMethod,
+  offlineIncomeRule,
   approvedTemplateBody,
   canAutoAllocate,
   canChooseAllocationMonth,
@@ -121,6 +126,38 @@ assert.equal(allowsFinanceAction({ roles: ["viewer"], isAdmin: false, action: "c
 assert.equal(allowsFinanceAction({ roles: ["entry"], isAdmin: false, action: "covenant_allocate" }), true);
 assert.equal(allowsFinanceAction({ roles: ["entry"], isAdmin: false, action: "covenant_message" }), false);
 assert.equal(allowsFinanceAction({ roles: ["director"], isAdmin: false, action: "covenant_manage" }), true);
+assert.equal(normalizeOfflineMethod("Cash App"), "cashapp");
+assert.equal(normalizeOfflineMethod("bank transfer"), "bank");
+assert.equal(normalizeOfflineMethod("cheque"), "check");
+assert.equal(eligibleTitheCents([{ fundKey: "tithe", amountCents: 10000 }, { fundKey: "building", amountCents: 5000 }], true), 10000);
+assert.equal(eligibleTitheCents([{ fundKey: "tithe", amountCents: 10000 }], false), 0);
+assert.equal(offlineIncomeRule(true), "classify");
+assert.equal(offlineIncomeRule(false), "record");
+const mixed = receivedCents([
+  { periodKey: "2026-12", amountCents: 10000, status: "applied" },
+  { periodKey: "2026-12", amountCents: 5000, status: "applied" },
+  { periodKey: "2026-12", amountCents: 7500, status: "applied" },
+  { periodKey: "2026-12", amountCents: 2500, status: "applied" },
+], "2026-12");
+assert.equal(mixed, 25000);
+assert.equal(remainingCents(mixed, 25000, "active"), 0);
+assert.equal(fulfillmentOf(mixed, 25000, "active"), "fulfilled");
+assert.equal(receivedCents([{ periodKey: "2026-12", amountCents: 25000, status: "void" }], "2026-12"), 0);
+assert.equal(allocationDecision({ giftPeriod: "2026-11", requestedPeriod: "2026-11", currentPeriod: "2026-12", canChooseMonth: true, reason: "" }).ok, false);
+const historical = allocationDecision({ giftPeriod: "2026-11", requestedPeriod: "2026-11", currentPeriod: "2026-12", canChooseMonth: true, reason: "Prior tithe" });
+assert.equal(historical.ok, true);
+if (historical.ok) assert.equal(historical.appreciate, false);
+const currentMonth = allocationDecision({ giftPeriod: "2026-12", requestedPeriod: "2026-12", currentPeriod: "2026-12", canChooseMonth: false, reason: "" });
+assert.equal(currentMonth.ok, true);
+if (currentMonth.ok) assert.equal(currentMonth.appreciate, true);
+assert.equal(appreciationKind(25000, 30000, 25000), null);
+const countedCash = reconcileBatch(
+  [{ fundKey: "tithe", method: "cash", amountCents: 25000 }],
+  [{ id: "cash", method: "cash", fundKey: "tithe", amountCents: 7500, status: "verified" }],
+);
+assert.equal(countedCash.incomeCents, 25000);
+assert.equal(countedCash.namedCents, 7500);
+assert.equal(allowsFinanceAction({ roles: ["counter"], isAdmin: false, action: "covenant_allocate" }), false);
 assert.equal(allowsFinanceAction({ roles: ["counter"], isAdmin: false, action: "covenant_read" }), false);
 assert.equal(allowsFinanceAction({ roles: ["entry"], isAdmin: false, action: "covenant_manage" }), false);
 assert.equal(remainingCents(10000, 25000, "paused"), 0);

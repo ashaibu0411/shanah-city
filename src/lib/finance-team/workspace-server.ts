@@ -109,7 +109,7 @@ function effectiveCents(amountCents: number, deltas: number[]) {
 export async function recordContribution(
   actor: FinanceActor,
   draft: ContributionDraft,
-  options: { requestedStatus?: EntryStatus; confirmDuplicate?: boolean; confirmSplit?: boolean; offPlatformIntentId?: string | null; serviceCountId?: string | null },
+  options: { requestedStatus?: EntryStatus; confirmDuplicate?: boolean; confirmSplit?: boolean; offPlatformIntentId?: string | null; serviceCountId?: string | null; covenantApply?: { periodKey: string; reason?: string } | null },
 ) {
   assertFinanceAction(actor, "record");
   assertWritesAllowed();
@@ -133,6 +133,22 @@ export async function recordContribution(
   }
   const error = validateContributionDraft(draft, funds);
   if (error) throw new FinanceInputError(error);
+  if (options.covenantApply?.periodKey) {
+    const [{ allocationDecision, denverClock, periodKeyFromDate }, { allowsFinanceAction }] = await Promise.all([
+      import("@/lib/covenant-partners/logic"),
+      import("@/lib/finance-team/roles"),
+    ]);
+    const decision = allocationDecision({
+      giftPeriod: periodKeyFromDate(draft.givenOn),
+      requestedPeriod: options.covenantApply.periodKey,
+      currentPeriod: denverClock().periodKey,
+      canChooseMonth: actor.isAdmin || allowsFinanceAction({ roles: actor.roles, isAdmin: false, action: "covenant_manage" }),
+      reason: options.covenantApply.reason ?? "",
+    });
+    if (!decision.ok) {
+      throw new FinanceInputError(decision.reason === "reason_required" ? "Enter a reason for a past month or a different commitment month." : "Only a finance administrator can apply a gift to a different month.");
+    }
+  }
   const existing = await prisma.financeContribution.findMany({
     where: {
       OR: [
@@ -211,12 +227,17 @@ export async function recordContribution(
 
   await audit(actor, "record", "contribution", created.id, `Recorded ${donorName} ${draft.method}`, undefined, { status, amountCents: draft.amountCents });
   if (status === "verified") {
-    await publishVerifiedContribution(actor, created.id);
+    await publishVerifiedContribution(actor, created.id, { skipCovenant: Boolean(options.covenantApply) });
+  }
+  if (options.covenantApply?.periodKey) {
+    const covenant = await import("@/lib/covenant-partners/server");
+    if (status === "verified") await covenant.applyRecordedTithe(actor, created.id, options.covenantApply.periodKey, options.covenantApply.reason);
+    else await covenant.holdCovenantContribution(actor, created.id, options.covenantApply.periodKey, options.covenantApply.reason);
   }
   return prisma.financeContribution.findUnique({ where: { id: created.id }, include: { allocations: true, acknowledgments: true } });
 }
 
-async function publishVerifiedContribution(actor: FinanceActor, contributionId: string) {
+async function publishVerifiedContribution(actor: FinanceActor, contributionId: string, options?: { skipCovenant?: boolean }) {
   const contribution = await prisma.financeContribution.findUnique({
     where: { id: contributionId },
     include: { allocations: true, adjustments: true },
@@ -258,9 +279,11 @@ async function publishVerifiedContribution(actor: FinanceActor, contributionId: 
     }
   }
   await deliverAcknowledgment(contribution.id, 0);
-  await import("@/lib/covenant-partners/server")
-    .then((covenant) => covenant.syncVerifiedContribution(contribution.id))
-    .catch((error) => console.error("[covenant] sync skipped", error));
+  if (!options?.skipCovenant) {
+    await import("@/lib/covenant-partners/server")
+      .then((covenant) => covenant.syncVerifiedContribution(contribution.id))
+      .catch((error) => console.error("[covenant] sync skipped", error));
+  }
   return contribution;
 }
 
@@ -548,6 +571,9 @@ export async function correctContribution(actor: FinanceActor, contributionId: s
     });
   }
   await audit(actor, input.kind, "contribution", contributionId, input.reason.trim(), { amountCents: contribution.amountCents }, plan);
+  await import("@/lib/covenant-partners/server")
+    .then((covenant) => covenant.syncContributionCorrection(contributionId))
+    .catch((error) => console.error("[covenant] correction sync skipped", error));
   return { effectiveCents: plan.effectiveCents, status: plan.nextStatus };
 }
 
