@@ -20,6 +20,8 @@ type Preview = {
   segments: number;
   encoding: string;
   consent: { consented: boolean; optedOut: boolean };
+  estimatedUsd?: number;
+  estimateNote?: string;
   notice?: string;
   messageSid?: string | null;
   status?: string;
@@ -50,8 +52,10 @@ export default function SmsPastorTest() {
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendingEnabled, setSendingEnabled] = useState(false);
+  const [sendKey, setSendKey] = useState("");
+  const [confirmResend, setConfirmResend] = useState(false);
   const kids = kind.startsWith("kids_");
-  const canSend = Boolean(sendingEnabled && preview?.consent.consented && !preview.consent.optedOut && consentConfirmed && !loading && !sending);
+  const canSend = Boolean(sendingEnabled && sendKey && preview?.consent.consented && !preview.consent.optedOut && consentConfirmed && !loading && !sending);
 
   function loadHistory() {
     void fetch("/api/admin/sms-test")
@@ -72,6 +76,9 @@ export default function SmsPastorTest() {
     setLoading(true);
     setError("");
     setPreview(null);
+    setConfirmResend(false);
+    const nextKey = crypto.randomUUID();
+    setSendKey(nextKey);
     try {
       const response = await fetch("/api/admin/sms-test", {
         method: "POST",
@@ -96,7 +103,7 @@ export default function SmsPastorTest() {
       const response = await fetch("/api/admin/sms-test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "send", kind, phone, title, detail, consentConfirmed }),
+        body: JSON.stringify({ action: "send", kind, phone, title, detail, consentConfirmed, idempotencyKey: confirmResend ? crypto.randomUUID() : sendKey, confirmResend }),
       });
       const data = await response.json();
       if (data?.body) setPreview(data);
@@ -144,6 +151,10 @@ export default function SmsPastorTest() {
         </>}
         {kids && <p className="rounded-lg bg-sand-100 p-3 text-sm">Kids Ministry texts use a fixed note to contact the desk. They do not include a child’s name, health details, or pickup code, and they do not replace an emergency call.</p>}
         <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-1" checked={confirmResend} onChange={(event) => setConfirmResend(event.target.checked)} />
+          <span>I am intentionally sending this same message again.</span>
+        </label>
+        <label className="flex items-start gap-3 text-sm">
           <input type="checkbox" className="mt-1" checked={consentConfirmed} onChange={(event) => setConsentConfirmed(event.target.checked)} />
           <span>I confirm this person has documented SMS consent for this purpose. Membership alone is not consent.</span>
         </label>
@@ -157,8 +168,12 @@ export default function SmsPastorTest() {
         <h2 className="font-display text-xl font-semibold">Message preview</h2>
         <p className="whitespace-pre-wrap rounded-xl bg-sand-100 p-4 text-sm">{preview.body}</p>
         <p className="text-sm">Recipient: {preview.phone}</p>
-        <p className="text-sm">Purpose: {preview.purpose} · Segments: {preview.segments} ({preview.encoding})</p>
-        <p className="text-sm">Documented consent: {preview.consent.consented ? "Yes" : "No"} · Opted out: {preview.consent.optedOut ? "Yes" : "No"}</p>
+        <p className="text-sm">Purpose: {preview.purpose}</p>
+        <p className="text-sm">Segments: {preview.segments} ({preview.encoding})</p>
+        <p className="text-sm">Estimated cost: {typeof preview.estimatedUsd === "number" ? `$${preview.estimatedUsd.toFixed(4)} before carrier fees` : "Not calculated"}</p>
+        <p className="text-sm">The subject stays on the test record and is not repeated in the text.</p>
+        <p className="text-sm">Documented consent: {preview.consent.consented ? "Yes" : "No"}</p>
+        <p className="text-sm">Opted out: {preview.consent.optedOut ? "Yes" : "No"}</p>
         <p className="text-sm">Twilio Message SID: {preview.messageSid ?? "not created"}</p>
         <p className="text-sm">Delivery status: {preview.sent ? `${preview.status ?? "queued"} — carrier acceptance is not delivery` : "not sent"}</p>
         {preview.errorCode ? <p className="text-sm">Error: {preview.errorCode}</p> : null}

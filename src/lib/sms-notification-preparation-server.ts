@@ -1,3 +1,4 @@
+import { composeOutboundSms } from "@/lib/communications/sms-compose";
 import { canSendSms, normalizeUsPhone, safeKidsSmsBody } from "@/lib/sms-server";
 
 /**
@@ -17,8 +18,13 @@ export type ShanahSmsKind =
 type SmsDraft = {
   kind: ShanahSmsKind;
   phone: string;
+  subject: string;
   body: string;
   purpose: "marketing" | "transactional";
+  segments: number;
+  encoding: "gsm" | "unicode";
+  estimatedUsd: number;
+  estimateNote: string;
 };
 
 function safePlainText(value: string, max: number): string {
@@ -35,26 +41,21 @@ export function buildShanahSmsDraft(input: {
   if (!phone) throw new Error("Valid US mobile number required.");
   const title = safePlainText(input.title ?? "", 70);
   const detail = safePlainText(input.detail ?? "", 240);
-  if (input.kind.startsWith("kids_")) {
-    // Do not include child names, medical details, incident details or pickup credentials.
-    const type = input.kind === "kids_checkin" ? "checkin" : input.kind === "kids_checkout" ? "checkout" : "contact";
-    return { kind: input.kind, phone, body: safeKidsSmsBody(type), purpose: "transactional" };
-  }
-  if (!title || !detail) throw new Error("Title and message are required.");
-  const category = input.kind === "announcement"
-    ? "Church announcement"
-    : input.kind === "service_reminder"
-      ? "Service reminder"
-      : input.kind === "event_reminder"
-        ? "Upcoming event"
-        : input.kind === "ministry_update"
-          ? "Ministry update"
-          : "Visitor follow-up";
+  const source = input.kind.startsWith("kids_")
+    ? safeKidsSmsBody(input.kind === "kids_checkin" ? "checkin" : input.kind === "kids_checkout" ? "checkout" : "contact")
+    : detail;
+  if (!input.kind.startsWith("kids_") && (!title || !detail)) throw new Error("Title and message are required.");
+  const composed = composeOutboundSms(source);
   return {
     kind: input.kind,
     phone,
-    purpose: "marketing",
-    body: `Shanah City — ${category}: ${title}. ${detail} Reply STOP to opt out or HELP for help.`,
+    subject: title,
+    purpose: input.kind.startsWith("kids_") ? "transactional" : "marketing",
+    body: composed.body,
+    segments: composed.segments,
+    encoding: composed.encoding,
+    estimatedUsd: composed.estimatedUsd,
+    estimateNote: composed.estimateNote,
   };
 }
 

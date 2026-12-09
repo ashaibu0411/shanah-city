@@ -2954,6 +2954,7 @@ model SmsDelivery {
   status       String
   errorCode    String?
   source       String
+  idempotencyKey String? @unique
   queuedAt     DateTime  @default(now())
   sentAt       DateTime?
   deliveredAt  DateTime?
@@ -2969,6 +2970,48 @@ model SmsWebhookReceipt {
   id        String   @id @default(cuid())
   dedupeKey String   @unique
   createdAt DateTime @default(now())
+}
+
+/** Reusable copy for the Communications Center. Covenant fundraising is intentionally absent. */
+model CommunicationTemplate {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  title     String
+  subject   String
+  body      String
+  purpose   String
+  updatedBy String
+  updatedAt DateTime @updatedAt
+}
+
+/** A prepared communication. Saving a schedule does not submit it to a provider. */
+model CommunicationCampaign {
+  id              String    @id @default(cuid())
+  idempotencyKey  String    @unique
+  title           String
+  subject         String
+  body            String
+  preview         String
+  channels        Json
+  audienceKey     String
+  audienceSummary Json
+  status          String
+  scheduledFor    DateTime?
+  createdBy       String
+  approvedBy      String?
+  approvedAt      DateTime?
+  cancelledAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([status, scheduledFor])
+}
+
+model CommunicationSetting {
+  key       String   @id
+  value     String
+  updatedBy String
+  updatedAt DateTime @updatedAt
 }
 
 /** WhatsApp consent is independent of SMS consent and must be explicitly recorded. */

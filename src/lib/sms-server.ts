@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { SMS_CONSENT_CAMPAIGN_SCOPE, SMS_CONSENT_DISCLOSURE_VERSION } from "@/lib/sms-consent-copy";
+import { composeOutboundSms } from "@/lib/communications/sms-compose";
 import {
   classifySmsKeyword,
   mapTwilioMessageStatus,
@@ -230,20 +231,54 @@ export async function inspectSmsConsent(phoneInput: string) {
  * One Senior Pastor test message. This does not use the automatic-sending flag.
  * Finance, Covenant, and ministry jobs stay on canSendSms, which remains false while that flag is off.
  */
-export async function sendPastorTestSms(input: { phone: string; purpose: string; body: string }) {
+export async function sendPastorTestSms(input: { phone: string; purpose: string; body: string; idempotencyKey: string; confirmResend?: boolean }) {
   if (!pastorSmsTestEnabled()) {
-    return { sent: false as const, status: "blocked" as const, messageSid: null, errorCode: null, error: "Test sending is not authorized. Automatic SMS remains disabled." };
+    return { sent: false as const, status: "blocked" as const, messageSid: null, errorCode: null, error: "Test sending is not authorized. Automatic SMS remains disabled.", duplicate: false };
+  }
+  const key = input.idempotencyKey.trim();
+  if (!/^[A-Za-z0-9_-]{8,80}$/.test(key)) {
+    return { sent: false as const, status: "refused" as const, messageSid: null, errorCode: null, error: "Preview the message again before sending.", duplicate: false };
   }
   const consent = await inspectSmsConsent(input.phone);
   if (!consent.phone || !consent.consented || consent.optedOut) {
-    return { sent: false as const, status: "refused" as const, messageSid: null, errorCode: null, error: "Documented SMS consent is required, and an opted-out number cannot be texted." };
+    return { sent: false as const, status: "refused" as const, messageSid: null, errorCode: null, error: "Documented SMS consent is required, and an opted-out number cannot be texted.", duplicate: false };
   }
-  const body = input.body.trim();
-  if (!body || body.length > 1600) {
-    return { sent: false as const, status: "refused" as const, messageSid: null, errorCode: null, error: "The test message is empty or too long." };
+  const composed = composeOutboundSms(input.body);
+  const body = composed.body;
+  if (body.length > 1600) {
+    return { sent: false as const, status: "refused" as const, messageSid: null, errorCode: null, error: "The test message is too long.", duplicate: false };
+  }
+  const existing = await prisma.smsDelivery.findUnique({ where: { idempotencyKey: key } });
+  if (existing) {
+    return { sent: Boolean(existing.messageSid) && existing.status !== "failed", status: existing.status, messageSid: existing.messageSid, errorCode: existing.errorCode, error: null, duplicate: true };
+  }
+  const prior = await prisma.smsDelivery.findFirst({
+    where: { phone: consent.phone, bodyPreview: body.slice(0, 320), source: "pastor_test", status: { in: ["queued", "sending", "sent", "delivered"] } },
+    orderBy: { queuedAt: "desc" },
+  });
+  if (prior && input.confirmResend !== true) {
+    return { sent: false as const, status: "refused" as const, messageSid: prior.messageSid, errorCode: null, error: "This message was already sent to this number. Confirm an intentional resend.", duplicate: false };
   }
   if (!smsTransportConfigured()) {
-    return { sent: false as const, status: "refused" as const, messageSid: null, errorCode: null, error: "Twilio is not fully configured for this test." };
+    return { sent: false as const, status: "refused" as const, messageSid: null, errorCode: null, error: "Twilio is not fully configured for this test.", duplicate: false };
+  }
+  let reservedId = "";
+  try {
+    const reserved = await prisma.smsDelivery.create({
+      data: {
+        idempotencyKey: key,
+        phone: consent.phone,
+        purpose: input.purpose.slice(0, 40),
+        bodyPreview: body.slice(0, 320),
+        status: "queued",
+        source: "pastor_test",
+      },
+    });
+    reservedId = reserved.id;
+  } catch (error) {
+    if (!uniqueConflict(error)) throw error;
+    const raced = await prisma.smsDelivery.findUnique({ where: { idempotencyKey: key } });
+    return { sent: Boolean(raced?.messageSid) && raced?.status !== "failed", status: raced?.status ?? "queued", messageSid: raced?.messageSid ?? null, errorCode: raced?.errorCode ?? null, error: null, duplicate: true };
   }
   const sid = process.env.TWILIO_ACCOUNT_SID ?? "";
   const token = process.env.TWILIO_AUTH_TOKEN ?? "";
@@ -276,27 +311,20 @@ export async function sendPastorTestSms(input: { phone: string; purpose: string;
   const mapped = mapTwilioMessageStatus(payload?.status ?? "") ?? (ok ? "queued" : "failed");
   const status = ok && messageSid ? mapped : "failed";
   const errorCode = payload?.code ? String(payload.code).slice(0, 16) : null;
-  try {
-    await prisma.smsDelivery.create({
-      data: {
-        messageSid,
-        phone: consent.phone,
-        purpose: input.purpose.slice(0, 40),
-        bodyPreview: body.slice(0, 320),
-        status,
-        errorCode,
-        source: "pastor_test",
-        sentAt: status === "sent" || status === "delivered" ? new Date() : null,
-        failedAt: status === "failed" || status === "undelivered" ? new Date() : null,
-      },
-    });
-  } catch (error) {
-    if (!(uniqueConflict(error) && messageSid)) throw error;
-  }
+  await prisma.smsDelivery.update({
+    where: { id: reservedId },
+    data: {
+      messageSid,
+      status,
+      errorCode,
+      sentAt: status === "sent" || status === "delivered" ? new Date() : null,
+      failedAt: status === "failed" || status === "undelivered" ? new Date() : null,
+    },
+  });
   if (!ok || !messageSid) {
-    return { sent: false as const, status: "failed" as const, messageSid, errorCode, error: errorCode ? `Twilio did not accept the message (${errorCode}).` : "Twilio did not accept the message." };
+    return { sent: false as const, status: "failed" as const, messageSid, errorCode, error: errorCode ? `Twilio did not accept the message (${errorCode}).` : "Twilio did not accept the message.", duplicate: false };
   }
-  return { sent: true as const, status, messageSid, errorCode: null, error: null };
+  return { sent: true as const, status, messageSid, errorCode: null, error: null, duplicate: false };
 }
 
 /** No outbound transport is enabled here; the sending pipeline must be separately reviewed. */
