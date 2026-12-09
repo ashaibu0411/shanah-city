@@ -9,7 +9,7 @@ import {
   reconciliationRetriesExhausted,
   type AutomaticReconciliationStatus,
 } from "@/lib/finance-team/processor-auto";
-import { settlementSame, storedFromDraft, type StoredSettlement } from "@/lib/finance-team/processor-reconciliation";
+import { ANEDOT_GIVING_CREDIT_CORRECTION, preserveAuthorizedGivingCredit, settlementSame, storedFromDraft, type StoredSettlement } from "@/lib/finance-team/processor-reconciliation";
 import { draftForGivingRecord, storeAutomaticSettlement } from "@/lib/finance-team/processor-reconciliation-server";
 
 const HOLD = new Set<AutomaticReconciliationStatus>(["requires_review", "test_transaction", "manually_reconciled"]);
@@ -114,7 +114,10 @@ async function processJob(job: { id: string; givingRecordId: string; attempt: nu
   }
   const decision = decideAutomaticSettlement(draft.line);
   const stored = await readStored(job.givingRecordId);
-  const next = storedFromDraft(draft);
+  const draftNext = storedFromDraft(draft);
+  const next = stored && await givingCreditLocked(job.givingRecordId)
+    ? preserveAuthorizedGivingCredit(stored, draftNext)
+    : draftNext;
   const manual = stored && (stored && await settlementMode(job.givingRecordId)) !== "automatic";
   if (stored && manual && !settlementSame(stored, next)) {
     await finishJob(job.id, "requires_review", "stored_figures_differ");
@@ -143,6 +146,22 @@ async function processJob(job: { id: string; givingRecordId: string; attempt: nu
   await storeAutomaticSettlement({ ...next, action: stored ? "update" : "create" });
   await finishJob(job.id, decision.status, null);
   return stored ? "updated" as const : "stored" as const;
+}
+
+async function givingCreditLocked(givingRecordId: string) {
+  const [audit, settlement] = await Promise.all([
+    prisma.financeAuditEvent.findFirst({
+      where: { action: ANEDOT_GIVING_CREDIT_CORRECTION, entityId: givingRecordId },
+      select: { id: true },
+    }),
+    prisma.givingProcessorSettlement.findUnique({ where: { givingRecordId }, select: { details: true } }),
+  ]);
+  const details = settlement?.details;
+  const marked = Boolean(
+    details && typeof details === "object" && !Array.isArray(details)
+    && (details as { givingCreditCorrection?: string }).givingCreditCorrection === ANEDOT_GIVING_CREDIT_CORRECTION,
+  );
+  return Boolean(audit) || marked;
 }
 
 async function settlementMode(givingRecordId: string) {

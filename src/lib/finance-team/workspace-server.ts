@@ -837,11 +837,19 @@ async function financeTransactions(): Promise<FinanceActivityTransaction[]> {
   const linked = new Set(links.map((row) => row.givingRecordId).filter((value): value is string => Boolean(value)));
   const processors = records.filter((record) => !linked.has(record.id) && !excluded.has(record.id));
   const donationIds = processors.map((record) => record.anedotDonationId).filter((value): value is string => Boolean(value));
-  const [ledgers, events, reversals, settlementRows] = await Promise.all([
-    prisma.givingAnedotDonationLedger.findMany({ where: { givingRecordId: { in: processors.map((record) => record.id) } } }),
+  const processorIds = processors.map((record) => record.id);
+  const [ledgers, events, reversals, settlementRows, creditCorrections] = await Promise.all([
+    prisma.givingAnedotDonationLedger.findMany({ where: { givingRecordId: { in: processorIds } } }),
     donationIds.length ? prisma.givingAnedotWebhookEvent.findMany({ where: { anedotDonationId: { in: donationIds } }, orderBy: { createdAt: "asc" } }) : Promise.resolve([]),
     donationIds.length ? prisma.givingAnedotAdjustment.findMany({ where: { anedotDonationId: { in: donationIds } }, orderBy: { createdAt: "asc" } }) : Promise.resolve([]),
-    settlementsFor(processors.map((record) => record.id)),
+    settlementsFor(processorIds),
+    processorIds.length
+      ? prisma.financeAuditEvent.findMany({
+        where: { action: "anedot_giving_credit_correction", entityId: { in: processorIds } },
+        orderBy: { createdAt: "asc" },
+        select: { entityId: true, summary: true, createdAt: true, actorName: true },
+      })
+      : Promise.resolve([]),
   ]);
   const intentIds = ledgers.map((row) => row.intentId).filter((value): value is string => Boolean(value));
   const intents = intentIds.length
@@ -930,6 +938,9 @@ async function financeTransactions(): Promise<FinanceActivityTransaction[]> {
         { label: "Gift recorded", at: record.createdAt.toISOString() },
         ...eventRows.map((event) => ({ label: event.eventType.replace(/_/g, " "), at: event.createdAt.toISOString() })),
         ...reversalRows.map((event) => ({ label: event.eventType.replace(/_/g, " "), at: event.createdAt.toISOString() })),
+        ...creditCorrections
+          .filter((event) => event.entityId === record.id)
+          .map((event) => ({ label: `${event.summary} Authorized by ${event.actorName}.`, at: event.createdAt.toISOString() })),
       ],
     });
   }
@@ -1059,7 +1070,7 @@ async function automaticQueue() {
 
 async function reconciliationApprovalHistory() {
   return prisma.financeAuditEvent.findMany({
-    where: { action: "processor_reconciliation_approved" },
+    where: { action: { in: ["processor_reconciliation_approved", "anedot_giving_credit_correction"] } },
     orderBy: { createdAt: "desc" },
     take: 20,
     select: { id: true, actorId: true, actorName: true, summary: true, createdAt: true, after: true },

@@ -12,6 +12,7 @@ import {
   sampleProcessorPreview,
   settlementApprovalError,
   SETTLEMENT_APPROVAL_PHRASE,
+  preserveAuthorizedGivingCredit,
   settlementWritePlan,
   stripeSettlementDraft,
   summarizePreview,
@@ -477,5 +478,33 @@ const accepted = stripeSettlementDraft({
 assert.equal(accepted.line.verification, "full");
 assert.equal(accepted.line.dateRule, "exception");
 assert.equal(accepted.line.reason, null);
+
+const corrected = {
+  givingRecordId: "give-2b8e",
+  source: "anedot" as const,
+  contributionCents: 100,
+  chargedCents: 134,
+  donorCoveredFeeCents: 34,
+  processorFeeCents: 34,
+  churchAbsorbedFeeCents: 0,
+  refundCents: 0,
+  adjustmentCents: null,
+  netProceedsCents: 100,
+  balanceStatus: null,
+  payoutStatus: "not_confirmed" as const,
+  balanceTransactionId: null,
+  payoutId: null,
+};
+const restoredGross = preserveAuthorizedGivingCredit(corrected, { ...corrected, contributionCents: 134, donorCoveredFeeCents: 0, churchAbsorbedFeeCents: 34, netProceedsCents: 100 });
+assert.equal(restoredGross.contributionCents, 100);
+assert.equal(restoredGross.donorCoveredFeeCents, 34);
+assert.equal(restoredGross.churchAbsorbedFeeCents, 0);
+const payoutUpdate = preserveAuthorizedGivingCredit(corrected, { ...corrected, contributionCents: 134, payoutStatus: "paid", payoutId: "po_later" });
+assert.equal(payoutUpdate.contributionCents, 100);
+assert.equal(payoutUpdate.payoutStatus, "paid");
+assert.equal(payoutUpdate.payoutId, "po_later");
+const refunded = preserveAuthorizedGivingCredit(corrected, { ...corrected, contributionCents: 0, refundCents: 100, netProceedsCents: 0 });
+assert.equal(refunded.contributionCents, 0);
+assert.equal(refunded.refundCents, 100);
 
 console.log("finance processor reconciliation ok");
