@@ -397,6 +397,8 @@
 .community-premium-v8 .community-post-type-badge--praise,
 .community-premium-v8 .community-post-type-badge--testimony,
 .community-premium-v8 .community-post-type-badge--update,
+.community-premium-v8 .community-post-type-badge--welcome,
+.community-premium-v8 .community-post-type-badge--announcement,
 .community-premium-v8 .community-post-type-badge--event {
   border-radius: 0;
   background: transparent;

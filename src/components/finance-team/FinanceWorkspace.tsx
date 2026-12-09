@@ -7,6 +7,7 @@ import { countableFunds, findCatalogFund, fundKeyFromLabel, fundLabel, reorderCu
 import { CASH_DENOMINATIONS, cashDenominationCheck, denominationTotal } from "@/lib/finance-team/reconciliation";
 import { allocationError } from "@/lib/finance-team/entry";
 import { centsFromInput, formatCents, presentRecordedTotal, sumCents } from "@/lib/finance-team/money";
+import { recentDonorLabel, uniqueRecentDonors } from "@/lib/finance-team/recent-donors";
 import { denverIsoDate, formatFinanceDay, formatFinanceRange, formatFinanceTimestamp, lastMonthAnchor, lastWeekAnchor, periodRange } from "@/lib/finance-team/periods";
 import { FINANCE_THANK_YOU } from "@/lib/finance-team/acknowledgments";
 import { CovenantPartners } from "@/components/finance-team/CovenantPartners";
@@ -977,7 +978,7 @@ function FinanceDock({ section, sample, scope, canManageAccess, canViewReconcili
         <div className="fin-dock-sheet" id="fin-manage">
           <Link className="fin-manage-link" href="/" onClick={closeIfOpen}>
             <span className="fin-row-icon"><Icon name="church" /></span>
-            <span>Back to Shanah City</span>
+            <span>Return to Church App</span>
           </Link>
           {items.map(([key, label]) => (
             <Link key={key} className="fin-manage-link" href={hrefFor(key, sample)} onClick={closeIfOpen}>
@@ -1041,9 +1042,15 @@ function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, re
       : PRIMARY;
   const moreItems = managementItems(scope, canManageAccess, canViewReconciliation);
   const showDonors = !countsOnly && !accessOnly && (sample || scope === "full");
+  const donors = uniqueRecentDonors(recent).slice(0, 8);
+  const donorNames = donors.map((donor) => donor.donorName);
   return (
     <div className="fin-home">
       <section className="fin-hero">
+        <Link className="fin-app-return" href="/">
+          <span className="fin-nav-arrow" aria-hidden="true">←</span>
+          Church App
+        </Link>
         <div className="fin-hero-top">
           <p className="fin-kicker">Shanah City</p>
           <span className="fin-chip">{accessOnly ? "Access" : countsOnly ? "Counts" : "This week"}</span>
@@ -1084,10 +1091,10 @@ function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, re
           <section className="fin-panel">
             <div className="fin-panel-head"><h2>Recent donors</h2><Link className="fin-link" href={hrefFor("donors", sample)}>See all</Link></div>
             <div className="fin-people">
-              {recent.slice(0, 4).map((row) => (
-                <Link key={row.id} className="fin-person" href={hrefFor("donors", sample)}>
-                  <span className="fin-avatar">{initials(row.donorName)}</span>
-                  {row.donorName.split(" ")[0]}
+              {donors.map((row) => (
+                <Link key={row.userId || row.donorKey || row.id} className="fin-person" href={row.userId ? hrefFor("donors", sample, { member: row.userId }) : hrefFor("donors", sample)}>
+                  <DonorAvatar userId={row.userId} name={row.donorName} />
+                  {recentDonorLabel(row.donorName, donorNames)}
                 </Link>
               ))}
             </div>
@@ -1960,6 +1967,21 @@ function initials(name: string) {
   return name.split(" ").slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase();
 }
 
+function DonorAvatar({ userId, name }: { userId?: string | null; name: string }) {
+  const [photo, setPhoto] = useState(Boolean(userId));
+  if (userId && photo) {
+    return (
+      <img
+        className="fin-avatar"
+        alt=""
+        src={`/api/profile/avatar?userId=${encodeURIComponent(userId)}`}
+        onError={() => setPhoto(false)}
+      />
+    );
+  }
+  return <span className="fin-avatar">{initials(name)}</span>;
+}
+
 function titleFor(section: string) {
   return ({ record: "Record a gift", count: "Sunday count", sheets: "Service counts", pending: "Pending review", activity: "Activity", reconcile: "Processor Reconciliation", reconciliation: "Processor Reconciliation", "service-counts/reconciliation": "Service Count Reconciliation", donors: "Donors", thanks: "Thank-you", reports: "Contribution Reports", statements: "Statements", settings: "Finance settings", categories: "Offering categories", covenant: "Covenant Partners", access: "Finance Team Access" } as Record<string, string>)[section] ?? "Finance";
 }
@@ -1986,7 +2008,7 @@ type IntentChoice = {
   member?: { name: string; displayName?: string | null; email: string; phone?: string | null } | null;
 };
 type GiftAllocation = { fundKey: string; amountCents: number };
-type GiftRow = { id: string; donorName: string; method: string; fundKey?: string; amountCents: number; userId?: string | null; status?: string; allocations?: GiftAllocation[] };
+type GiftRow = { id: string; donorName: string; method: string; fundKey?: string; amountCents: number; userId?: string | null; donorEmail?: string | null; donorKey?: string | null; givenOn?: string; occurredAt?: string; status?: string; allocations?: GiftAllocation[] };
 type SavedGift = {
   id: string;
   donorName: string;
@@ -2166,10 +2188,12 @@ function sampleActivity(): ActivityRow[] {
 
 function sampleGifts(): GiftRow[] {
   return [
-    { id: "g1", donorName: "Ada Mensah", method: "zelle", fundKey: "tithe", amountCents: 50000, userId: "sample-member", allocations: [{ fundKey: "tithe", amountCents: 25000 }, { fundKey: "offering", amountCents: 10000 }, { fundKey: "building", amountCents: 15000 }] },
-    { id: "g2", donorName: "Jordan Cole", method: "zelle", fundKey: "offering", amountCents: 7500, userId: "sample-jordan" },
-    { id: "g3", donorName: "Anonymous", method: "cash", fundKey: "offering", amountCents: 30000 },
-    { id: "g4", donorName: "Ruth Boateng", method: "check", fundKey: "missions", amountCents: 20000 },
+    { id: "g1", donorName: "Ada Mensah", method: "zelle", fundKey: "tithe", amountCents: 50000, userId: "sample-member", givenOn: "2026-12-06", status: "verified", allocations: [{ fundKey: "tithe", amountCents: 25000 }, { fundKey: "offering", amountCents: 10000 }, { fundKey: "building", amountCents: 15000 }] },
+    { id: "g1b", donorName: "Ada Mensah", method: "cash", fundKey: "tithe", amountCents: 1000, userId: "sample-member", givenOn: "2026-12-05", status: "verified" },
+    { id: "g2", donorName: "Jordan Cole", method: "zelle", fundKey: "offering", amountCents: 7500, userId: "sample-jordan", givenOn: "2026-12-04", status: "verified" },
+    { id: "g3", donorName: "Anonymous", method: "cash", fundKey: "offering", amountCents: 30000, givenOn: "2026-12-06", status: "verified" },
+    { id: "g4", donorName: "Ruth Boateng", method: "check", fundKey: "missions", amountCents: 20000, givenOn: "2026-12-03", status: "verified" },
+    { id: "g5", donorName: "Ada Mensah", method: "check", fundKey: "offering", amountCents: 4000, donorEmail: "guest-ada@example.com", givenOn: "2026-12-02", status: "verified" },
   ];
 }
 

@@ -28,14 +28,16 @@ import {
   deleteCommentFromPost,
   deleteCommunityPost,
   getCommentOnPost,
+  communityPostReadable,
   getCommunityPostById,
   getCommunityPostsForViewer,
-  listVisibleCommunityPosts,
   updateCommentOnPost,
   updateCommunityPost,
 } from "@/lib/member-server";
 import { resolveMinistryHubCommunityTarget } from "@/lib/group-ministry-community-server";
 import { listCommunityPostsForApi } from "@/lib/community-posts-api-server";
+import { canAccessCovenantCommunity } from "@/lib/covenant-community-access";
+import { isCovenantCommunityPost } from "@/lib/covenant-community-privacy";
 import { notifyCommunityPost } from "@/lib/push-server";
 import { communityPreviewWritesBlocked, presentCommunityPostForViewer } from "@/lib/community-poster";
 import { isConfirmedCommunityQaAuthorEmail, isConfirmedCommunityQaContent } from "@/lib/community-qa-content";
@@ -113,8 +115,9 @@ async function finalizeCommunityPostForViewer(
 }
 
 async function viewerCanSeePost(postId: string, userId?: string | null) {
-  const posts = await listVisibleCommunityPosts(userId);
-  return posts.some((post) => post.id === postId);
+  const post = await getCommunityPostById(postId);
+  if (!post || isConfirmedCommunityQaContent(post)) return false;
+  return communityPostReadable(post, userId);
 }
 
 export async function GET(request: Request) {
@@ -169,7 +172,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Comment not found." }, { status: 404 });
     }
     const post = await finalizeCommunityPostForViewer(comment, user);
-    if (user && body.content) {
+    if (user && body.content && !isCovenantCommunityPost(targetPost)) {
       void notifyMemberMentions({
         authorId: user.id,
         authorName,
@@ -189,7 +192,7 @@ export async function POST(request: Request) {
 
     const postId = String(body.postId ?? "").trim();
     const commentId = String(body.commentId ?? "").trim();
-    if (!postId || !commentId) {
+    if (!postId || !commentId || !(await viewerCanSeePost(postId, user.id))) {
       return NextResponse.json({ error: "Comment not found." }, { status: 404 });
     }
 
@@ -241,6 +244,11 @@ export async function POST(request: Request) {
 
     if (!isPostReactionKind(kind)) {
       return NextResponse.json({ error: "Invalid reaction." }, { status: 400 });
+    }
+
+    const commentPostId = String(body.postId ?? "").trim();
+    if (!commentPostId || !(await viewerCanSeePost(commentPostId, user.id))) {
+      return NextResponse.json({ error: "Post not found." }, { status: 404 });
     }
 
     try {
@@ -311,7 +319,7 @@ export async function POST(request: Request) {
     }
 
     const post = await getCommunityPostById(postId);
-    if (!post) {
+    if (!post || !(await viewerCanSeePost(postId, user.id))) {
       return NextResponse.json({ error: "Post not found." }, { status: 404 });
     }
 
@@ -396,6 +404,9 @@ export async function POST(request: Request) {
 
   let targetGroupId = body.targetGroupId ? String(body.targetGroupId).trim() : undefined;
   let targetGroupName = body.targetGroupName ? String(body.targetGroupName).trim() : undefined;
+  if (isCovenantCommunityPost({ targetGroupId }) && !(await canAccessCovenantCommunity(user.id))) {
+    return NextResponse.json({ error: "This community is private." }, { status: 403 });
+  }
 
   if (postType === "announcement" && targetGroupId) {
     const groups = await getGroups();
@@ -438,16 +449,18 @@ export async function POST(request: Request) {
     createdAt: new Date().toISOString(),
   });
 
-  await notifyCommunityPost({
-    authorId: user.id,
-    authorName,
-    content: content || communityPostMediaSummary(mediaItems),
-    type: postType,
-    targetGroupId,
-    targetGroupName,
-  });
+  if (!isCovenantCommunityPost({ targetGroupId })) {
+    await notifyCommunityPost({
+      authorId: user.id,
+      authorName,
+      content: content || communityPostMediaSummary(mediaItems),
+      type: postType,
+      targetGroupId,
+      targetGroupName,
+    });
+  }
 
-  if (content) {
+  if (content && !isCovenantCommunityPost({ targetGroupId })) {
     void notifyMemberMentions({
       authorId: user.id,
       authorName,
