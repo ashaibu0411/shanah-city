@@ -10,6 +10,8 @@ import {
   offlineIncomeRule,
   approvedTemplateBody,
   canAutoAllocate,
+  classifyCovenantGift,
+  enrollmentMonthStart,
   canChooseAllocationMonth,
   commitmentOn,
   csvCell,
@@ -161,5 +163,16 @@ assert.equal(allowsFinanceAction({ roles: ["counter"], isAdmin: false, action: "
 assert.equal(allowsFinanceAction({ roles: ["counter"], isAdmin: false, action: "covenant_read" }), false);
 assert.equal(allowsFinanceAction({ roles: ["entry"], isAdmin: false, action: "covenant_manage" }), false);
 assert.equal(remainingCents(10000, 25000, "paused"), 0);
+assert.equal(enrollmentMonthStart("2026-12-07"), "2026-12-01");
+const sameMonthTithe = classifyCovenantGift({ partnerStatus: "active", partnerUserId: "member", donorUserId: "member", emailMatch: true, fund: "tithe", verified: true, reversed: false, creditCents: 25000, givenOn: "2026-12-02", periodKey: "2026-12", alreadyAllocated: false, excludedTest: false });
+assert.equal(sameMonthTithe.disposition, "eligible");
+const beforeEnrollmentStillCounts = classifyCovenantGift({ partnerStatus: "active", partnerUserId: "member", donorUserId: "member", emailMatch: true, fund: "tithe", verified: true, reversed: false, creditCents: 25000, givenOn: "2026-12-02", periodKey: "2026-12", alreadyAllocated: false, excludedTest: false });
+assert.equal(beforeEnrollmentStillCounts.reason, "matched");
+assert.equal(classifyCovenantGift({ partnerStatus: "active", partnerUserId: "member", donorUserId: "member", emailMatch: true, fund: "tithe", verified: true, reversed: false, creditCents: 25000, givenOn: "2026-11-13", periodKey: "2026-12", alreadyAllocated: false, excludedTest: false }).reason, "earlier_month");
+assert.equal(classifyCovenantGift({ partnerStatus: "active", partnerUserId: "member", donorUserId: "other", emailMatch: false, fund: "tithe", verified: true, reversed: false, creditCents: 25000, givenOn: "2026-12-02", periodKey: "2026-12", alreadyAllocated: false, excludedTest: false }).reason, "other_member");
+assert.equal(classifyCovenantGift({ partnerStatus: "active", partnerUserId: "member", donorUserId: "member", emailMatch: true, fund: "building", verified: true, reversed: false, creditCents: 100, givenOn: "2026-12-08", periodKey: "2026-12", alreadyAllocated: false, excludedTest: false }).reason, "not_tithe");
+assert.equal(classifyCovenantGift({ partnerStatus: "active", partnerUserId: "member", donorUserId: null, emailMatch: true, fund: "tithe", verified: true, reversed: false, creditCents: 25000, givenOn: "2026-12-08", periodKey: "2026-12", alreadyAllocated: false, excludedTest: false }).disposition, "review");
+assert.equal(classifyCovenantGift({ partnerStatus: "active", partnerUserId: "member", donorUserId: "member", emailMatch: true, fund: "tithe", verified: true, reversed: false, creditCents: 100, givenOn: "2026-12-07", periodKey: "2026-12", alreadyAllocated: true, excludedTest: false }).disposition, "allocated");
+assert.equal(classifyCovenantGift({ partnerStatus: "active", partnerUserId: "member", donorUserId: "member", emailMatch: true, fund: "tithe", verified: false, reversed: false, creditCents: 25000, givenOn: "2026-12-08", periodKey: "2026-12", alreadyAllocated: false, excludedTest: false }).disposition, "review");
 
 console.log("covenant-partners.test.ts OK");
