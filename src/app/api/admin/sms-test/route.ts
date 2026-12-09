@@ -77,7 +77,14 @@ export async function POST(request: Request) {
           error: "Test sending is not authorized. Automatic SMS remains disabled.",
         }, { status: 403 });
       }
-      const result = await sendPastorTestSms({ phone: draft.phone, purpose: draft.kind, body: draft.body });
+      const idempotencyKey = String(body.idempotencyKey ?? "");
+      const result = await sendPastorTestSms({
+        phone: draft.phone,
+        purpose: draft.kind,
+        body: draft.body,
+        idempotencyKey,
+        confirmResend: body.confirmResend === true,
+      });
       return NextResponse.json({
         ...draft,
         consent,
