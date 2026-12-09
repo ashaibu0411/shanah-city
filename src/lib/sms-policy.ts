@@ -96,6 +96,7 @@ export function messagingIdentityMatches(params: { accountSid?: string; messagin
   return true;
 }
 
+/** The pastor test is its own switch. It stays off while automatic SMS is enabled. */
 export function pastorTestSendingAuthorized(env: { SMS_SENDING_ENABLED?: string; SMS_PASTOR_TEST_SENDING?: string }) {
-  return env.SMS_SENDING_ENABLED === "true" && env.SMS_PASTOR_TEST_SENDING === "true";
+  return env.SMS_PASTOR_TEST_SENDING === "true" && env.SMS_SENDING_ENABLED !== "true";
 }

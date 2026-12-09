@@ -226,6 +226,79 @@ export async function inspectSmsConsent(phoneInput: string) {
   return { phone, consented: await documentedConsent(phone), optedOut: Boolean(state?.optedOut) };
 }
 
+/**
+ * One Senior Pastor test message. This does not use the automatic-sending flag.
+ * Finance, Covenant, and ministry jobs stay on canSendSms, which remains false while that flag is off.
+ */
+export async function sendPastorTestSms(input: { phone: string; purpose: string; body: string }) {
+  if (!pastorSmsTestEnabled()) {
+    return { sent: false as const, status: "blocked" as const, messageSid: null, errorCode: null, error: "Test sending is not authorized. Automatic SMS remains disabled." };
+  }
+  const consent = await inspectSmsConsent(input.phone);
+  if (!consent.phone || !consent.consented || consent.optedOut) {
+    return { sent: false as const, status: "refused" as const, messageSid: null, errorCode: null, error: "Documented SMS consent is required, and an opted-out number cannot be texted." };
+  }
+  const body = input.body.trim();
+  if (!body || body.length > 1600) {
+    return { sent: false as const, status: "refused" as const, messageSid: null, errorCode: null, error: "The test message is empty or too long." };
+  }
+  if (!smsTransportConfigured()) {
+    return { sent: false as const, status: "refused" as const, messageSid: null, errorCode: null, error: "Twilio is not fully configured for this test." };
+  }
+  const sid = process.env.TWILIO_ACCOUNT_SID ?? "";
+  const token = process.env.TWILIO_AUTH_TOKEN ?? "";
+  const service = process.env.TWILIO_MESSAGING_SERVICE_SID ?? "";
+  const base = (process.env.TWILIO_WEBHOOK_BASE_URL ?? "").replace(/\/$/, "");
+  let payload: { sid?: string; status?: string; code?: number } | null = null;
+  let ok = false;
+  try {
+    const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({
+        To: consent.phone,
+        MessagingServiceSid: service,
+        Body: body,
+        StatusCallback: `${base}/api/twilio/status`,
+        StatusCallbackMethod: "POST",
+      }),
+    });
+    ok = response.ok;
+    payload = await response.json().catch(() => null);
+  } catch {
+    payload = null;
+  }
+  const rawSid = payload?.sid ?? "";
+  const messageSid = rawSid.startsWith("SM") || rawSid.startsWith("MM") ? rawSid : null;
+  const mapped = mapTwilioMessageStatus(payload?.status ?? "") ?? (ok ? "queued" : "failed");
+  const status = ok && messageSid ? mapped : "failed";
+  const errorCode = payload?.code ? String(payload.code).slice(0, 16) : null;
+  try {
+    await prisma.smsDelivery.create({
+      data: {
+        messageSid,
+        phone: consent.phone,
+        purpose: input.purpose.slice(0, 40),
+        bodyPreview: body.slice(0, 320),
+        status,
+        errorCode,
+        source: "pastor_test",
+        sentAt: status === "sent" || status === "delivered" ? new Date() : null,
+        failedAt: status === "failed" || status === "undelivered" ? new Date() : null,
+      },
+    });
+  } catch (error) {
+    if (!(uniqueConflict(error) && messageSid)) throw error;
+  }
+  if (!ok || !messageSid) {
+    return { sent: false as const, status: "failed" as const, messageSid, errorCode, error: errorCode ? `Twilio did not accept the message (${errorCode}).` : "Twilio did not accept the message." };
+  }
+  return { sent: true as const, status, messageSid, errorCode: null, error: null };
+}
+
 /** No outbound transport is enabled here; the sending pipeline must be separately reviewed. */
 export function safeKidsSmsBody(kind: "checkin" | "checkout" | "contact") {
   if (kind === "checkin") return "Shanah Kids: Your child's check-in is confirmed. Contact the Kids Ministry desk for your private pickup instructions. Reply STOP to opt out or HELP for help.";
