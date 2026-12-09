@@ -26,6 +26,7 @@ type PartnerRow = {
   receivedCents: number;
   remainingCents: number;
   fulfillment: string;
+  label?: string;
   followUp?: boolean;
 };
 
@@ -175,6 +176,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
   const [quietEnd, setQuietEnd] = useState("8");
   const [cooldown, setCooldown] = useState("72");
   const [smsApproved, setSmsApproved] = useState(false);
+  const [flags, setFlags] = useState<Record<string, boolean>>({});
   const [templates, setTemplates] = useState<TemplateRow[]>([]);
   const [templateKey, setTemplateKey] = useState("gentle");
   const [draft, setDraft] = useState("");
@@ -204,6 +206,19 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
           setQuietEnd(String(body.settings.quietEnd));
           setCooldown(String(body.settings.cooldownHours));
           setSmsApproved(Boolean(body.settings.smsApproved));
+          setFlags({
+            monthOpen: Boolean(body.settings.monthOpen),
+            appreciation: Boolean(body.settings.appreciation),
+            midReminder: Boolean(body.settings.midReminder),
+            finalReminder: Boolean(body.settings.finalReminder),
+            fulfillment: Boolean(body.settings.fulfillment),
+            teamSummary: Boolean(body.settings.teamSummary),
+            welcome: Boolean(body.settings.welcome),
+            anniversary: Boolean(body.settings.anniversary),
+            email: Boolean(body.settings.emailDelivery),
+            inbox: Boolean(body.settings.inboxDelivery),
+            push: Boolean(body.settings.pushDelivery),
+          });
         }
         if (body.templates) {
           setTemplates(body.templates);
@@ -278,6 +293,17 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
           "covenant.quietEnd": quietEnd,
           "covenant.cooldownHours": cooldown,
           "covenant.smsApproved": smsApproved ? "on" : "off",
+          "covenant.monthOpen": flags.monthOpen ? "on" : "off",
+          "covenant.appreciation": flags.appreciation ? "on" : "off",
+          "covenant.midReminder": flags.midReminder ? "on" : "off",
+          "covenant.finalReminder": flags.finalReminder ? "on" : "off",
+          "covenant.fulfillment": flags.fulfillment ? "on" : "off",
+          "covenant.teamSummary": flags.teamSummary ? "on" : "off",
+          "covenant.welcome": flags.welcome ? "on" : "off",
+          "covenant.anniversary": flags.anniversary ? "on" : "off",
+          "covenant.email": flags.email ? "on" : "off",
+          "covenant.inbox": flags.inbox ? "on" : "off",
+          "covenant.push": flags.push ? "on" : "off",
         },
       }),
     });
@@ -359,6 +385,13 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
             </label>
             <p className="fin-kicker">{ready ? data?.label ?? "This month" : "Loading this month"}</p>
             <p className="fin-amount" style={{ color: "var(--fin-ink)" }}>{ready && data ? formatCents(data.actualCents) : "—"}</p>
+            <div className="fin-actions-row">
+              <button className="fin-primary" type="button" onClick={() => setTab("enroll")}>{ready && data && data.active === 0 ? "Enroll First Covenant Partner" : "Enroll partner"}</button>
+              <button className="fin-secondary" type="button" onClick={() => setTab("partners")}>Partner directory</button>
+              <button className="fin-secondary" type="button" onClick={() => setTab("reminders")}>Communications</button>
+              <button className="fin-secondary" type="button" onClick={() => setTab("reports")}>Reports</button>
+            </div>
+            {ready && data && data.active === 0 ? <p className="fin-meta">No Covenant Partners are enrolled. Giving to Covenant Partners on the public page does not create a partnership.</p> : null}
             <p className="fin-meta">Received toward monthly commitments</p>
             <div className="fin-progress" aria-hidden="true"><i style={{ width: `${Math.min(100, data?.fulfillmentPercent ?? 0)}%`, background: "var(--fin-navy)" }} /></div>
             <p className="fin-meta">{ready && data ? `${data.fulfillmentPercent}% of this month's commitments` : "Loading"}</p>
@@ -367,11 +400,11 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
           </section>
           <div className="fin-scores">
             <Score label="Active partners" value={ready && data ? String(data.active) : "—"} />
-            <Score label="Expected" value={ready && data ? formatCents(data.expectedCents) : "—"} />
-            <Score label="Still open" value={ready && data ? formatCents(data.remainingCents) : "—"} />
+            <Score label="Monthly commitment" value={ready && data ? formatCents(data.expectedCents) : "—"} />
+            <Score label="Remaining" value={ready && data ? formatCents(data.remainingCents) : "—"} />
             <Score label="Fulfilled" value={ready && data ? String(data.fulfilled) : "—"} />
-            <Score label="Partial" value={ready && data ? String(data.partial) : "—"} />
-            <Score label="Nothing yet" value={ready && data ? String(data.pending) : "—"} />
+            <Score label="Partially fulfilled" value={ready && data ? String(data.partial) : "—"} />
+            <Score label="Awaiting contribution" value={ready && data ? String(data.pending) : "—"} />
             <Score label="Paused" value={ready && data ? String(data.paused) : "—"} />
             <Score label="Needs a call" value={ready && data ? String(data.followUp) : "—"} />
           </div>
@@ -504,7 +537,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
                   <span>
                     <strong>{row.name}</strong>
                     <br />
-                    <span className="fin-meta">{row.fulfillment}. {formatCents(row.receivedCents)} of {formatCents(row.commitmentCents)}. {formatCents(row.remainingCents)} still open.</span>
+                    <span className="fin-meta">{row.label || row.fulfillment}. {formatCents(row.receivedCents)} of {formatCents(row.commitmentCents)}. {formatCents(row.remainingCents)} still open.</span>
                   </span>
                   <span>Open</span>
                 </button>
@@ -528,7 +561,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
       {tab === "reminders" ? (
         <section className="fin-panel">
           <h2>Reminders</h2>
-          <p className="fin-meta">The default Denver schedule is the 1st, the 10th, the 20th, and the 27th. A preferred giving date adds one reminder on that day. Fulfillment cancels the rest of the month. A refund flags the partnership for review instead of sending another reminder.</p>
+          <p className="fin-meta">Encouragement is ready for 8:00 AM Denver on the 1st. A mid-month reminder is ready on the 15th, and a final reminder on the 25th. The private Finance summary is ready at 9:00 AM Denver on the 1st for the month that just ended. Nothing is sent until each switch is turned on. A fulfilled month cancels the remaining reminders. A missed month is not carried forward.</p>
           <button className="fin-primary" type="button" disabled={sample} onClick={() => void fetch("/api/finance/covenant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "test", kind: "gentle" }) }).then(async (response) => { const body = await response.json(); setTone(response.ok ? "ok" : "error"); setMessage(response.ok ? "Test message sent to you in the app." : body.error || "Could not send."); })}>Send a test to me</button>
           {messages.length ? messages.map((row) => (
             <p key={row.id} className="fin-meta">{row.name}. {row.kind}. {row.channel}. {row.status}{row.error ? `. ${row.error}` : ""}.</p>
@@ -572,7 +605,22 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
             <input inputMode="numeric" value={cooldown} onChange={(event) => setCooldown(event.target.value)} />
           </label>
           <label className="fin-check"><input type="checkbox" checked={smsApproved} onChange={(event) => setSmsApproved(event.target.checked)} /> Allow partnership texts</label>
-          <label className="fin-check"><input type="checkbox" checked={automation} onChange={(event) => setAutomation(event.target.checked)} /> Send automatic reminders</label>
+          <label className="fin-check"><input type="checkbox" checked={automation} onChange={(event) => setAutomation(event.target.checked)} /> Master switch for partner messages</label>
+          {([
+            ["monthOpen", "New month encouragement"],
+            ["appreciation", "Contribution appreciation"],
+            ["midReminder", "Mid-month reminder"],
+            ["finalReminder", "Final monthly reminder"],
+            ["fulfillment", "Monthly fulfillment appreciation"],
+            ["teamSummary", "Monthly Finance Team summary"],
+            ["welcome", "Welcome and pause or resume notes"],
+            ["anniversary", "Anniversary appreciation"],
+            ["email", "Email delivery"],
+            ["inbox", "In-app delivery"],
+            ["push", "Device push delivery"],
+          ] as const).map(([key, label]) => (
+            <label key={key} className="fin-check"><input type="checkbox" checked={Boolean(flags[key])} onChange={(event) => setFlags((current) => ({ ...current, [key]: event.target.checked }))} /> {label}</label>
+          ))}
           <button className="fin-primary" type="submit" disabled={sample}>Save settings</button>
           <h2>Message templates</h2>
           <label>Template
@@ -582,13 +630,13 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
               const row = templates.find((item) => item.key === key);
               setDraft(row?.draftBody || row?.body || "");
             }}>
-              {["welcome", "month_open", "gentle", "partial", "fulfilled", "anniversary", "quarterly", "annual"].map((key) => <option key={key} value={key}>{key}</option>)}
+              {["welcome", "month_open", "gentle", "month_end", "partial", "fulfilled", "anniversary", "paused", "resumed", "quarterly", "annual"].map((key) => <option key={key} value={key}>{key}</option>)}
             </select>
           </label>
           <label>Message
             <textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={8} />
           </label>
-          <p className="fin-meta">Use [First Name] and [Month]. Approving a template is what gets sent. A draft is not sent.</p>
+          <p className="fin-meta">Use [First Name], [Full Name], [Month], [Commitment], [Contributed], [Remaining], [Contribution], [Link], [Church], and [Signature]. Approving a template is what gets sent. A draft is not sent. Push previews never include dollar amounts.</p>
           <button className="fin-secondary" type="button" disabled={sample} onClick={() => void fetch("/api/finance/covenant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "template", key: templateKey, draftBody: draft, approve: false }) }).then(async (response) => { const body = await response.json(); setTone(response.ok ? "ok" : "error"); setMessage(response.ok ? "Draft saved." : body.error || "Could not save the draft."); })}>Save draft</button>
           <button className="fin-secondary" type="button" disabled={sample} onClick={() => void fetch("/api/finance/covenant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "template", key: templateKey, draftBody: draft, approve: true }) }).then(async (response) => { const body = await response.json(); setTone(response.ok ? "ok" : "error"); setMessage(response.ok ? "Template approved." : body.error || "Could not approve the template."); })}>Approve template</button>
           <button className="fin-secondary" type="button" disabled={sample} onClick={() => void fetch("/api/finance/covenant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "family" }) }).then(async (response) => { const body = await response.json(); setTone(response.ok ? "ok" : "error"); setMessage(response.ok ? "The private Covenant Partners family is ready." : body.error || "Could not prepare the family."); })}>Prepare the family group</button>

@@ -90,9 +90,28 @@ export function receivedCents(rows: AllocationRow[], periodKey: string) {
 export function fulfillmentOf(received: number, commitment: number, status: PartnershipStatus) {
   if (status === "paused") return "paused" as const;
   if (status === "ended") return "ended" as const;
+  if (commitment > 0 && received > commitment) return "exceeded" as const;
   if (commitment > 0 && received >= commitment) return "fulfilled" as const;
   if (received > 0) return "partial" as const;
   return "pending" as const;
+}
+
+export function commitmentLabel(input: {
+  status: PartnershipStatus;
+  received: number;
+  commitment: number;
+  started: boolean;
+  monthClosed: boolean;
+}) {
+  if (input.status === "paused") return "Paused";
+  if (input.status === "ended") return "Ended";
+  if (!input.started) return "Not started";
+  if (input.commitment > 0 && input.received > input.commitment) return "Exceeded commitment";
+  if (input.commitment > 0 && input.received >= input.commitment) return "Fulfilled";
+  if (input.monthClosed && input.received > 0) return "Month closed — partially fulfilled";
+  if (input.monthClosed) return "Month closed — not fulfilled";
+  if (input.received > 0) return "Partially fulfilled";
+  return "Awaiting contribution";
 }
 
 export function remainingCents(received: number, commitment: number, status: PartnershipStatus) {
@@ -122,6 +141,7 @@ export function summarizeMonth(rows: PartnerMonth[]) {
     remainingCents: remaining,
     fulfillmentPercent: expectedCents === 0 ? 0 : Math.round((creditedCents / expectedCents) * 1000) / 10,
     fulfilled: active.filter((row) => row.commitmentCents > 0 && row.receivedCents >= row.commitmentCents).length,
+    exceeded: active.filter((row) => row.commitmentCents > 0 && row.receivedCents > row.commitmentCents).length,
     partial: active.filter((row) => row.receivedCents > 0 && row.receivedCents < row.commitmentCents).length,
     pending: active.filter((row) => row.receivedCents <= 0).length,
     followUp: rows.filter((row) => row.followUp && row.status === "active").length,
@@ -177,17 +197,22 @@ export function appreciationKind(beforeCents: number, afterCents: number, commit
 }
 
 export function scheduledKind(clock: { day: number; month: number; periodKey: string }, preferredDay: number): ReminderKind | null {
-  const last = monthBounds(clock.periodKey).last;
-  if (clock.day === last) return "team_followup";
   if (clock.day === 1) return "month_open";
   if (clock.month === 12 && clock.day === 28) return "annual";
-  if ([1, 4, 7, 10].includes(clock.month) && clock.day === 15) return "quarterly";
+  if (clock.day === 15) return "gentle";
+  if (clock.day === 25) return "month_end";
   const preferred = Math.min(28, Math.max(1, preferredDay));
-  if (clock.day === preferred && ![1, 10, 20, 27].includes(preferred)) return "preferred";
-  if (clock.day === 10) return "gentle";
-  if (clock.day === 20) return "personalized";
-  if (clock.day === 27) return "month_end";
+  if (clock.day === preferred && preferred !== 1 && preferred !== 15 && preferred !== 25 && preferred !== 28) return "preferred";
   return null;
+}
+
+/** The private Finance summary belongs to the previous month and waits until 9:00 AM Denver. */
+export function financeSummaryDue(clock: { day: number; hour: number }) {
+  return clock.day === 1 && clock.hour >= 9;
+}
+
+export function partnerMessageHour(hour: number) {
+  return hour >= 8;
 }
 
 export function anniversaryDue(startDate: string, isoDate: string) {
@@ -249,8 +274,79 @@ export function duplicateActivePartnership(
   });
 }
 
-export function renderTemplate(body: string, values: { firstName: string; month: string }) {
-  return body.replaceAll("[First Name]", values.firstName).replaceAll("[Month]", values.month);
+const TEMPLATE_TOKENS = new Set([
+  "First Name",
+  "Month",
+  "Full Name",
+  "Commitment",
+  "Contributed",
+  "Remaining",
+  "Contribution",
+  "Link",
+  "Church",
+  "Signature",
+  "firstName",
+  "fullName",
+  "month",
+  "commitment",
+  "contributed",
+  "remaining",
+  "contribution",
+  "link",
+  "church",
+  "signature",
+]);
+
+export function renderTemplate(body: string, values: {
+  firstName: string;
+  month: string;
+  fullName?: string;
+  commitment?: string;
+  contributed?: string;
+  remaining?: string;
+  contribution?: string;
+  link?: string;
+  church?: string;
+  signature?: string;
+}) {
+  const filled = {
+    "[First Name]": values.firstName,
+    "[Month]": values.month,
+    "[Full Name]": values.fullName ?? values.firstName,
+    "[Commitment]": values.commitment ?? "",
+    "[Contributed]": values.contributed ?? "",
+    "[Remaining]": values.remaining ?? "",
+    "[Contribution]": values.contribution ?? "",
+    "[Link]": values.link ?? "https://shanahcity.org/covenant",
+    "[Church]": values.church ?? "Shanah City",
+    "[Signature]": values.signature ?? "",
+    "{{firstName}}": values.firstName,
+    "{{fullName}}": values.fullName ?? values.firstName,
+    "{{month}}": values.month,
+    "{{commitment}}": values.commitment ?? "",
+    "{{contributed}}": values.contributed ?? "",
+    "{{remaining}}": values.remaining ?? "",
+    "{{contribution}}": values.contribution ?? "",
+    "{{link}}": values.link ?? "https://shanahcity.org/covenant",
+    "{{church}}": values.church ?? "Shanah City",
+    "{{signature}}": values.signature ?? "",
+  };
+  let next = body;
+  for (const [token, value] of Object.entries(filled)) next = next.replaceAll(token, value);
+  return next;
+}
+
+export function unresolvedPlaceholder(body: string) {
+  const brackets = [...body.matchAll(/\[([^\]]+)\]/g)].map((match) => match[1].trim());
+  const curls = [...body.matchAll(/\{\{\s*([^}]+?)\s*\}\}/g)].map((match) => match[1].trim());
+  const unknown = [...brackets, ...curls].filter((token) => !TEMPLATE_TOKENS.has(token));
+  if (unknown.length) return `Replace the placeholder ${unknown[0]} before this message can be saved.`;
+  return null;
+}
+
+export function renderedPlaceholderError(body: string) {
+  if (/\[[^\]]+\]|\{\{[^}]+\}\}/.test(body)) return "A message still has an empty placeholder.";
+  return null;
 }
 
 const BLOCKED_TEMPLATE = [/curse/i, /punish/i, /god will not bless/i, /withhold(?:ing)? (?:his |god's )?bless/i, /buy (?:a |the )?blessing/i];

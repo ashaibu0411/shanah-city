@@ -9,6 +9,8 @@ import {
   commitmentOn,
   csvCell,
   duplicateActivePartnership,
+  commitmentLabel,
+  financeSummaryDue,
   fulfillmentOf,
   inQuietHours,
   messageOmitsAmount,
@@ -16,7 +18,9 @@ import {
   partnerCreditCents,
   receivedCents,
   remainingCents,
+  renderedPlaceholderError,
   renderTemplate,
+  unresolvedPlaceholder,
   scheduledKind,
   shouldRetryDelivery,
   shouldSendReminder,
@@ -82,9 +86,17 @@ assert.equal(shouldRetryDelivery("failed", 3), false);
 assert.equal(inQuietHours(22), true);
 assert.equal(inQuietHours(10), false);
 assert.equal(scheduledKind({ day: 1, month: 12, periodKey: "2026-12" }, 5), "month_open");
-assert.equal(scheduledKind({ day: 10, month: 12, periodKey: "2026-12" }, 5), "gentle");
+assert.equal(scheduledKind({ day: 15, month: 12, periodKey: "2026-12" }, 5), "gentle");
+assert.equal(scheduledKind({ day: 25, month: 12, periodKey: "2026-12" }, 5), "month_end");
 assert.equal(scheduledKind({ day: 5, month: 12, periodKey: "2026-12" }, 5), "preferred");
-assert.equal(scheduledKind({ day: monthBounds("2026-12").last, month: 12, periodKey: "2026-12" }, 5), "team_followup");
+assert.equal(scheduledKind({ day: monthBounds("2026-12").last, month: 12, periodKey: "2026-12" }, 5), null);
+assert.equal(financeSummaryDue({ day: 1, hour: 9 }), true);
+assert.equal(financeSummaryDue({ day: 1, hour: 8 }), false);
+assert.equal(commitmentLabel({ status: "active", received: 25000, commitment: 25000, started: true, monthClosed: false }), "Fulfilled");
+assert.equal(commitmentLabel({ status: "active", received: 10000, commitment: 25000, started: true, monthClosed: true }), "Month closed — partially fulfilled");
+assert.equal(unresolvedPlaceholder("Hello [Blessing Code]") !== null, true);
+assert.equal(unresolvedPlaceholder("Hello [First Name]"), null);
+assert.equal(renderedPlaceholderError(renderTemplate("Hi [First Name]", { firstName: "Ada", month: "December 2026", signature: "Apostle Zaq Nombre" })), null);
 
 assert.equal(renderTemplate(templateFor("fulfilled"), { firstName: "Ada", month: "December 2026" }).includes("Ada"), true);
 assert.equal(renderTemplate(templateFor("fulfilled"), { firstName: "Ada", month: "December 2026" }).includes("December 2026"), true);
@@ -109,6 +121,8 @@ assert.equal(allowsFinanceAction({ roles: ["viewer"], isAdmin: false, action: "c
 assert.equal(allowsFinanceAction({ roles: ["entry"], isAdmin: false, action: "covenant_allocate" }), true);
 assert.equal(allowsFinanceAction({ roles: ["entry"], isAdmin: false, action: "covenant_message" }), false);
 assert.equal(allowsFinanceAction({ roles: ["director"], isAdmin: false, action: "covenant_manage" }), true);
+assert.equal(allowsFinanceAction({ roles: ["counter"], isAdmin: false, action: "covenant_read" }), false);
+assert.equal(allowsFinanceAction({ roles: ["entry"], isAdmin: false, action: "covenant_manage" }), false);
 assert.equal(remainingCents(10000, 25000, "paused"), 0);
 
 console.log("covenant-partners.test.ts OK");

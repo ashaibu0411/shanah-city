@@ -21,6 +21,8 @@ import {
   denverClock,
   duplicateActivePartnership,
   firstName,
+  commitmentLabel,
+  financeSummaryDue,
   fulfillmentOf,
   inQuietHours,
   isTitheFund,
@@ -32,6 +34,8 @@ import {
   projectedAnnualCents,
   receivedCents,
   remainingCents,
+  partnerMessageHour,
+  renderedPlaceholderError,
   renderTemplate,
   scheduledKind,
   shiftPeriod,
@@ -39,11 +43,12 @@ import {
   shouldSendReminder,
   summarizeMonth,
   templateLanguageError,
+  unresolvedPlaceholder,
   withinCooldown,
   type PartnershipStatus,
   type ReminderKind,
 } from "@/lib/covenant-partners/logic";
-import { pushBody, PUSH_TITLES, templateFor } from "@/lib/covenant-partners/templates";
+import { COVENANT_SIGNATURE, pushBody, PUSH_TITLES, templateFor } from "@/lib/covenant-partners/templates";
 import { renderFinancePdf } from "@/lib/finance-team/pdf-layout";
 import { formatCents } from "@/lib/finance-team/money";
 
@@ -66,6 +71,17 @@ function allows(actor: FinanceActor, action: FinanceAction) {
 
 function assertCovenant(actor: FinanceActor, action: FinanceAction) {
   if (!allows(actor, action)) throw new FinanceAuthError();
+}
+
+function dollars(cents: number) {
+  return `$${(cents / 100).toFixed(2)}`;
+}
+
+function reminderIsStale(kind: string, periodKey: string | null, clock: { periodKey: string; day: number }) {
+  if (!periodKey || periodKey.length !== 7) return false;
+  if (periodKey < clock.periodKey) return true;
+  const dueDay = kind === "month_open" ? 1 : kind === "gentle" || kind === "personalized" ? 15 : kind === "month_end" ? 25 : null;
+  return dueDay != null && clock.day > dueDay + 1;
 }
 
 function uniqueConflict(error: unknown) {
@@ -93,7 +109,38 @@ export async function covenantSettings() {
     quietEnd: Number(map.get("covenant.quietEnd") ?? 8),
     cooldownHours: Number(map.get("covenant.cooldownHours") ?? 72),
     smsApproved: map.get("covenant.smsApproved") === "on",
+    monthOpen: map.get("covenant.monthOpen") === "on",
+    appreciation: map.get("covenant.appreciation") === "on",
+    midReminder: map.get("covenant.midReminder") === "on",
+    finalReminder: map.get("covenant.finalReminder") === "on",
+    fulfillment: map.get("covenant.fulfillment") === "on",
+    teamSummary: map.get("covenant.teamSummary") === "on",
+    welcome: map.get("covenant.welcome") === "on",
+    anniversary: map.get("covenant.anniversary") === "on",
+    emailDelivery: map.get("covenant.email") === "on",
+    inboxDelivery: map.get("covenant.inbox") === "on",
+    pushDelivery: map.get("covenant.push") === "on",
   };
+}
+
+function kindAutomation(settings: Awaited<ReturnType<typeof covenantSettings>>, kind: string) {
+  if (!settings.automation) return false;
+  const enabled: Record<string, boolean> = {
+    month_open: settings.monthOpen,
+    gentle: settings.midReminder,
+    personalized: settings.midReminder,
+    month_end: settings.finalReminder,
+    preferred: settings.midReminder,
+    partial: settings.appreciation,
+    fulfilled: settings.fulfillment,
+    welcome: settings.welcome,
+    anniversary: settings.anniversary,
+    paused: settings.welcome,
+    resumed: settings.welcome,
+    annual: settings.anniversary,
+    team_followup: settings.teamSummary,
+  };
+  return enabled[kind] === true;
 }
 
 async function approvedBody(kind: string) {
@@ -118,6 +165,13 @@ function partnerPeriods(partner: {
     receivedCents: got,
     remainingCents: remainingCents(got, commitmentCents, status),
     fulfillment: fulfillmentOf(got, commitmentCents, status),
+    label: commitmentLabel({
+      status,
+      received: got,
+      commitment: commitmentCents,
+      started: partner.startDate <= bounds.end,
+      monthClosed: bounds.end < denverClock().isoDate,
+    }),
     followUp: partner.followUp,
     started: partner.startDate <= bounds.end,
   };
@@ -260,7 +314,8 @@ export async function enrollCovenantPartner(actor: FinanceActor, input: {
     throw error;
   }
   if (input.communityOptIn && user) await joinCovenantCommunity(actor, partnershipId);
-  await rememberMessage({ partnershipId, kind: "welcome", periodKey: periodKeyFromDate(input.startDate), automation: (await covenantSettings()).automation, name: inviteName, userId: user?.id ?? null, email: inviteEmail, phone: invitePhone, channel: String(input.preferredChannel || "push"), pushEnabled: input.pushEnabled !== false, emailEnabled: input.emailEnabled !== false, smsConsent: Boolean(input.smsConsent) });
+  const welcomeSettings = await covenantSettings();
+  await rememberMessage({ partnershipId, kind: "welcome", periodKey: periodKeyFromDate(input.startDate), automation: kindAutomation(welcomeSettings, "welcome"), name: inviteName, userId: user?.id ?? null, email: inviteEmail, phone: invitePhone, channel: String(input.preferredChannel || "push"), pushEnabled: input.pushEnabled !== false, emailEnabled: input.emailEnabled !== false, smsConsent: Boolean(input.smsConsent) });
   if (user) await matchPartnerGifts(actor, partnershipId);
   await audit(actor, "covenant_enroll", partnershipId, `Enrolled ${inviteName}`);
   return { id: partnershipId };
@@ -371,6 +426,24 @@ export async function setCovenantStatus(actor: FinanceActor, partnershipId: stri
       data: { status, endedAt: status === "ended" ? new Date() : null, remindersPaused: status === "ended" ? true : undefined },
     });
     await audit(actor, "covenant_status", partnershipId, `Status ${status}`);
+    if ((status === "paused" && current.status === "active") || (status === "active" && current.status === "paused")) {
+      const settings = await covenantSettings();
+      const kind = status === "paused" ? "paused" : "resumed";
+      await rememberMessage({
+        partnershipId,
+        kind,
+        periodKey: denverClock().isoDate,
+        automation: kindAutomation(settings, kind),
+        name: current.inviteName,
+        userId: current.userId,
+        email: current.inviteEmail,
+        phone: current.invitePhone,
+        channel: current.preferredChannel,
+        pushEnabled: current.pushEnabled,
+        emailEnabled: current.emailEnabled,
+        smsConsent: current.smsConsent,
+      });
+    }
     return updated;
   } catch (error) {
     if (uniqueConflict(error)) throw new CovenantInputError("Another active partnership already uses this member.");
@@ -534,7 +607,7 @@ async function applyAllocation(actor: FinanceActor, partner: { id: string; userI
       partnershipId: partner.id,
       kind,
       periodKey: gift.periodKey,
-      automation: settings.automation,
+      automation: kindAutomation(settings, kind),
       name: partner.inviteName,
       userId: partner.userId,
       email: partner.inviteEmail,
@@ -543,6 +616,10 @@ async function applyAllocation(actor: FinanceActor, partner: { id: string; userI
       pushEnabled: partner.pushEnabled,
       emailEnabled: partner.emailEnabled,
       smsConsent: partner.smsConsent,
+      commitment: dollars(commitment),
+      contributed: dollars(after),
+      remaining: dollars(Math.max(0, commitment - after)),
+      contribution: dollars(gift.creditCents),
     });
   }
   if (gift.notes && /monthly recurring/i.test(gift.notes) && (gift.source === "stripe" || gift.source === "anedot")) {
@@ -642,12 +719,33 @@ async function rememberMessage(input: {
   pushEnabled: boolean;
   emailEnabled: boolean;
   smsConsent: boolean;
+  commitment?: string;
+  contributed?: string;
+  remaining?: string;
+  contribution?: string;
 }) {
   const key = `covenant:${input.partnershipId}:${input.periodKey}:${input.kind}`;
   const labelKey = input.periodKey.length === 4 ? `${input.periodKey}-12` : input.periodKey;
-  const body = renderTemplate(await approvedBody(input.kind), { firstName: firstName(input.name), month: monthLabel(labelKey) });
-  const existing = await prisma.covenantMessage.findUnique({ where: { idempotencyKey: key } });
-  if (existing && !shouldRetryDelivery(existing.status, existing.attempts)) return existing;
+  const existingFirst = await prisma.covenantMessage.findUnique({ where: { idempotencyKey: key } });
+  if (existingFirst && !shouldRetryDelivery(existingFirst.status, existingFirst.attempts)) return existingFirst;
+  const body = renderTemplate(await approvedBody(input.kind), {
+    firstName: firstName(input.name),
+    fullName: input.name,
+    month: monthLabel(labelKey),
+    commitment: input.commitment,
+    contributed: input.contributed,
+    remaining: input.remaining,
+    contribution: input.contribution,
+    signature: COVENANT_SIGNATURE,
+  });
+  if (renderedPlaceholderError(body)) {
+    return prisma.covenantMessage.upsert({
+      where: { idempotencyKey: key },
+      update: { status: "skipped", error: "unresolved_placeholder" },
+      create: { id: id("cmsg"), partnershipId: input.partnershipId, kind: input.kind, channel: "push", periodKey: input.periodKey, status: "skipped", idempotencyKey: key, body, error: "unresolved_placeholder", recipient: input.userId || input.email },
+    });
+  }
+  const existing = existingFirst;
   const channel = input.channel === "email" || input.channel === "sms" || input.channel === "none" ? input.channel : "push";
   const row = existing ?? await prisma.covenantMessage.create({
     data: { id: id("cmsg"), partnershipId: input.partnershipId, kind: input.kind, channel, periodKey: input.periodKey, status: "held", idempotencyKey: key, body, recipient: input.userId || input.email },
@@ -667,13 +765,13 @@ async function deliverMessage(messageId: string, target: { userId: string | null
   }
   const pushText = pushBody(message.kind);
   try {
-    if ((message.channel === "push" || target.force) && target.userId && target.pushEnabled) {
+    if ((message.channel === "push" || target.force) && target.userId && target.pushEnabled && (target.force || settings.inboxDelivery || settings.pushDelivery)) {
       const payload = { title: PUSH_TITLES[message.kind] ?? "Covenant Partnership", body: messageOmitsAmount(pushText) ? pushText : "A private note is waiting in the app.", url: "/covenant" };
-      await recordPushInboxItem(target.userId, payload, message.idempotencyKey);
-      await sendPushToUsers([target.userId], payload, "announcements", { inboxDedupeKey: message.idempotencyKey });
+      if (target.force || settings.inboxDelivery) await recordPushInboxItem(target.userId, payload, message.idempotencyKey);
+      if (target.force || settings.pushDelivery) await sendPushToUsers([target.userId], payload, "announcements", { inboxDedupeKey: message.idempotencyKey });
       return prisma.covenantMessage.update({ where: { id: messageId }, data: { status: "sent", sentAt: new Date(), attempts: { increment: 1 }, error: null } });
     }
-    if (message.channel === "email" && target.email && target.emailEnabled) {
+    if (message.channel === "email" && target.email && target.emailEnabled && (target.force || settings.emailDelivery)) {
       const sent = await sendCovenantEmail(target.email, message.body, message.idempotencyKey);
       return prisma.covenantMessage.update({ where: { id: messageId }, data: { status: sent ? "sent" : "failed", sentAt: sent ? new Date() : null, attempts: { increment: 1 }, error: sent ? null : "email_not_delivered" } });
     }
@@ -685,7 +783,7 @@ async function deliverMessage(messageId: string, target: { userId: string | null
       const sent = await sendCovenantSms(phone, pushBody(message.kind));
       return prisma.covenantMessage.update({ where: { id: messageId }, data: { status: sent ? "sent" : "failed", sentAt: sent ? new Date() : null, attempts: { increment: 1 }, error: sent ? null : "sms_not_delivered" } });
     }
-    return prisma.covenantMessage.update({ where: { id: messageId }, data: { status: "held" } });
+    return prisma.covenantMessage.update({ where: { id: messageId }, data: { status: "skipped", error: "channel_disabled" } });
   } catch (error) {
     return prisma.covenantMessage.update({ where: { id: messageId }, data: { status: "failed", attempts: { increment: 1 }, error: error instanceof Error ? error.message : "delivery_failed" } });
   }
@@ -731,7 +829,12 @@ export async function processCovenantReminders(now = new Date()) {
   if (!inQuietHours(clock.hour, settings.quietStart, settings.quietEnd)) {
     const queued = await prisma.covenantMessage.findMany({ where: { status: "queued" }, include: { partnership: true }, take: 50 });
     for (const message of queued) {
-      if (!message.partnership || !settings.automation) continue;
+      if (reminderIsStale(message.kind, message.periodKey, clock)) {
+        await prisma.covenantMessage.update({ where: { id: message.id }, data: { status: "skipped", error: "stale" } });
+        skipped += 1;
+        continue;
+      }
+      if (!message.partnership || !settings.automation || !kindAutomation(settings, message.kind)) continue;
       await deliverMessage(message.id, {
         userId: message.partnership.userId,
         email: message.partnership.inviteEmail,
@@ -756,9 +859,9 @@ export async function processCovenantReminders(now = new Date()) {
       const decision = shouldSendReminder({
         kind: item,
         status: month.status,
-        fulfilled: month.fulfillment === "fulfilled",
+        fulfilled: month.fulfillment === "fulfilled" || month.fulfillment === "exceeded",
         remindersPaused: partner.remindersPaused,
-        automationEnabled: settings.automation,
+        automationEnabled: kindAutomation(settings, item) && partnerMessageHour(clock.hour),
         channelAllowed: partner.preferredChannel !== "none",
         unresolvedReport: partner.userId ? pendingUsers.has(partner.userId) : false,
         alreadySent: Boolean(await prisma.covenantMessage.findUnique({ where: { idempotencyKey: `covenant:${partner.id}:${clock.periodKey}:${item}` } })),
@@ -783,24 +886,30 @@ export async function processCovenantReminders(now = new Date()) {
         pushEnabled: partner.pushEnabled,
         emailEnabled: partner.emailEnabled,
         smsConsent: partner.smsConsent,
+        commitment: dollars(month.commitmentCents),
+        contributed: dollars(month.receivedCents),
+        remaining: dollars(month.remainingCents),
       });
       if (decision.send) sent += 1;
       else skipped += 1;
     }
   }
-  if (kind === "team_followup") {
-    const needing = partners.filter((partner) => partner.status === "active" && partnerPeriods(partner, clock.periodKey).fulfillment !== "fulfilled").length;
-    const key = `covenant:team:${clock.periodKey}:followup`;
+  if (financeSummaryDue(clock) && kindAutomation(settings, "team_followup")) {
+    const reportPeriod = shiftPeriod(clock.periodKey, -1);
+    const needing = partners.filter((partner) => partner.status === "active" && partnerPeriods(partner, reportPeriod).fulfillment !== "fulfilled" && partnerPeriods(partner, reportPeriod).fulfillment !== "exceeded").length;
+    const key = `covenant:team:${reportPeriod}:summary`;
     const existing = await prisma.covenantMessage.findUnique({ where: { idempotencyKey: key } });
-    if (!existing && needing > 0 && settings.automation) {
+    if (!existing) {
       const directors = await prisma.delegatedPermission.findMany({ where: { permission: "finance.director", active: true }, select: { userId: true } });
-      const body = `${needing} Covenant Partners still need a personal follow-up for ${monthLabel(clock.periodKey)}. Open Finance to review. Amounts stay in the finance workspace.`;
+      const pastor = await prisma.pastoralRoleSlot.findUnique({ where: { role: "senior_pastor" }, select: { userId: true } });
+      const recipients = [...new Set([pastor?.userId, ...directors.map((director) => director.userId)].filter((value): value is string => Boolean(value)))];
+      const body = `Covenant Partners summary for ${monthLabel(reportPeriod)} is ready. ${needing} active partnerships were not fulfilled. Open Finance for the private report. Individual amounts are not included here.`;
       await prisma.covenantMessage.create({ data: { id: id("cmsg"), kind: "team_followup", channel: "push", periodKey: clock.periodKey, status: "sent", idempotencyKey: key, body, sentAt: new Date() } });
-      const payload = { title: PUSH_TITLES.team_followup, body: pushBody("team_followup"), url: "/finance/covenant?tab=followup" };
-      for (const director of directors) {
-        await recordPushInboxItem(director.userId, payload, key);
+      const payload = { title: "Covenant Partners summary", body: "The private monthly Covenant Partners report is ready in Finance.", url: "/finance/covenant" };
+      for (const userId of recipients) {
+        await recordPushInboxItem(userId, payload, key);
       }
-      if (directors.length) await sendPushToUsers(directors.map((director) => director.userId), payload, "announcements", { inboxDedupeKey: key });
+      if (recipients.length) await sendPushToUsers(recipients, payload, "announcements", { inboxDedupeKey: key });
       sent += 1;
     }
   }
@@ -863,7 +972,7 @@ export async function sendCovenantPersonal(actor: FinanceActor, partnershipId: s
 }
 
 function COVENANT_TEMPLATES_KIND(kind: string) {
-  return ["welcome", "gentle", "partial", "fulfilled", "month_open", "anniversary"].includes(kind) ? kind : "gentle";
+  return ["welcome", "gentle", "month_end", "partial", "fulfilled", "month_open", "anniversary", "paused", "resumed"].includes(kind) ? kind : "gentle";
 }
 
 export async function saveCovenantTemplate(actor: FinanceActor, key: string, draftBody: string, approve: boolean) {
@@ -871,6 +980,8 @@ export async function saveCovenantTemplate(actor: FinanceActor, key: string, dra
   assertWrites();
   const language = templateLanguageError(draftBody);
   if (language) throw new CovenantInputError(language);
+  const placeholder = unresolvedPlaceholder(draftBody);
+  if (placeholder) throw new CovenantInputError(placeholder);
   if (draftBody.trim().length < 20) throw new CovenantInputError("Write the full message before saving.");
   const current = await prisma.covenantTemplate.findUnique({ where: { key } });
   const body = approve ? draftBody.trim() : (current?.body || templateFor(key));
@@ -886,7 +997,7 @@ export async function saveCovenantTemplate(actor: FinanceActor, key: string, dra
 export async function listCovenantTemplates(actor: FinanceActor) {
   assertCovenant(actor, "covenant_read");
   const rows = await prisma.covenantTemplate.findMany();
-  const keys = ["welcome", "month_open", "gentle", "partial", "fulfilled", "anniversary", "quarterly", "annual"];
+  const keys = ["welcome", "month_open", "gentle", "month_end", "partial", "fulfilled", "anniversary", "paused", "resumed", "quarterly", "annual"];
   return keys.map((key) => {
     const row = rows.find((item) => item.key === key);
     return { key, body: row?.body || templateFor(key), draftBody: row?.draftBody ?? "", approved: row?.approved !== false };
@@ -896,7 +1007,7 @@ export async function listCovenantTemplates(actor: FinanceActor) {
 export async function saveCovenantSettings(actor: FinanceActor, input: Record<string, string>) {
   assertCovenant(actor, "covenant_manage");
   assertWrites();
-  const allowed = ["covenant.automation", "covenant.defaultCents", "covenant.quietStart", "covenant.quietEnd", "covenant.cooldownHours", "covenant.smsApproved"] as const;
+  const allowed = ["covenant.automation", "covenant.defaultCents", "covenant.quietStart", "covenant.quietEnd", "covenant.cooldownHours", "covenant.smsApproved", "covenant.monthOpen", "covenant.appreciation", "covenant.midReminder", "covenant.finalReminder", "covenant.fulfillment", "covenant.teamSummary", "covenant.welcome", "covenant.anniversary", "covenant.email", "covenant.inbox", "covenant.push"] as const;
   for (const key of allowed) {
     if (input[key] == null) continue;
     await prisma.financeSetting.upsert({
@@ -935,7 +1046,7 @@ export async function covenantPdf(report: Awaited<ReturnType<typeof covenantRepo
     formatCents(partner.commitmentCents),
     formatCents(partner.receivedCents),
     formatCents(partner.remainingCents),
-    partner.fulfillment,
+    partner.label || partner.fulfillment,
   ]);
   return renderFinancePdf({
     title: "Covenant Partners report",
