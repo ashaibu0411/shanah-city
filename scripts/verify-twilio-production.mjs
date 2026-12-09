@@ -1,6 +1,8 @@
 /**
- * Read-only production check. Prints a status report and never prints credentials.
- * Fails the production build when Twilio auth, the approved messaging service, or the sender is missing.
+ * Production check. Prints a status report and never prints credentials.
+ * Aligns the SMS webhook URLs when they are not the production endpoints.
+ * It does not change voice or WhatsApp settings.
+ * Fails the production build when Twilio auth, the sender, or the SMS webhooks are not ready.
  */
 const sid = process.env.TWILIO_ACCOUNT_SID ?? "";
 const token = process.env.TWILIO_AUTH_TOKEN ?? "";
@@ -35,6 +37,16 @@ async function get(url) {
   return { status: response.status, json };
 }
 
+async function post(url, body) {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { Authorization: auth, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(body),
+  });
+  const json = await response.json().catch(() => null);
+  return { status: response.status, json };
+}
+
 const account = await get(`https://api.twilio.com/2010-04-01/Accounts/${sid}.json`);
 report.authOk = account.status === 200 && account.json?.status === "active";
 report.accountStatus = account.json?.status ?? null;
@@ -48,8 +60,7 @@ report.inboundMethod = svc.json?.inbound_method || "";
 report.fallbackUrl = svc.json?.fallback_url || "";
 report.statusCallback = svc.json?.status_callback || "";
 report.statusCallbackMethod = svc.json?.status_callback_method || "";
-report.inboundMatches = report.inboundUrl === expectedInbound && report.inboundMethod === "POST";
-report.statusMatches = report.statusCallback === expectedStatus && (!report.statusCallbackMethod || report.statusCallbackMethod === "POST");
+report.useInboundWebhookOnNumber = svc.json?.use_inbound_webhook_on_number === true;
 
 const numbers = await get(`https://messaging.twilio.com/v1/Services/${approved}/PhoneNumbers?PageSize=50`);
 const list = Array.isArray(numbers.json?.phone_numbers) ? numbers.json.phone_numbers : [];
@@ -65,9 +76,54 @@ report.phoneStatusCallback = phone?.status_callback || "";
 report.phoneStatusMethod = phone?.status_callback_method || "";
 report.phoneSmsMatches = report.phoneSmsUrl === expectedInbound && report.phoneSmsMethod === "POST";
 
+if (report.useInboundWebhookOnNumber || report.inboundUrl !== expectedInbound || report.statusCallback !== expectedStatus || report.statusCallbackMethod !== "POST") {
+  const updated = await post(`https://messaging.twilio.com/v1/Services/${approved}`, {
+    InboundRequestUrl: expectedInbound,
+    InboundMethod: "POST",
+    StatusCallback: expectedStatus,
+    StatusCallbackMethod: "POST",
+    UseInboundWebhookOnNumber: "false",
+  });
+  report.serviceUpdateHttp = updated.status;
+  report.useInboundWebhookOnNumber = updated.json?.use_inbound_webhook_on_number === true;
+  report.inboundUrl = updated.json?.inbound_request_url || report.inboundUrl;
+  report.inboundMethod = updated.json?.inbound_method || report.inboundMethod;
+  report.statusCallback = updated.json?.status_callback || report.statusCallback;
+  report.statusCallbackMethod = updated.json?.status_callback_method || report.statusCallbackMethod;
+}
+
+if (phone?.sid && (report.phoneSmsUrl !== expectedInbound || report.phoneStatusCallback !== expectedStatus || report.phoneSmsMethod !== "POST")) {
+  const updatedPhone = await post(`https://api.twilio.com/2010-04-01/Accounts/${sid}/IncomingPhoneNumbers/${phone.sid}.json`, {
+    SmsUrl: expectedInbound,
+    SmsMethod: "POST",
+    StatusCallback: expectedStatus,
+    StatusCallbackMethod: "POST",
+  });
+  report.phoneUpdateHttp = updatedPhone.status;
+  report.phoneSmsUrl = updatedPhone.json?.sms_url || report.phoneSmsUrl;
+  report.phoneSmsMethod = updatedPhone.json?.sms_method || report.phoneSmsMethod;
+  report.phoneStatusCallback = updatedPhone.json?.status_callback || report.phoneStatusCallback;
+  report.phoneStatusMethod = updatedPhone.json?.status_callback_method || report.phoneStatusMethod;
+}
+
+report.inboundMatches = report.inboundUrl === expectedInbound && report.inboundMethod === "POST" && report.useInboundWebhookOnNumber === false;
+report.statusMatches = report.statusCallback === expectedStatus && report.statusCallbackMethod === "POST";
+report.phoneSmsMatches = report.phoneSmsUrl === expectedInbound && report.phoneSmsMethod === "POST";
+report.phoneStatusMatches = report.phoneStatusCallback === expectedStatus;
+
 const campaign = await get(`https://messaging.twilio.com/v1/Services/${approved}/Compliance/Usa2p`);
 const campaigns = Array.isArray(campaign.json?.compliance) ? campaign.json.compliance : Array.isArray(campaign.json?.results) ? campaign.json.results : [];
 report.campaignHttp = campaign.status;
 report.campaignStatus = campaigns[0]?.campaign_status ?? campaigns[0]?.status ?? null;
 
-finish(Boolean(report.authOk && report.serviceSidMatches && report.senderRegistered && report.webhookBaseIsProduction && report.sendingEnabled === false));
+finish(Boolean(
+  report.authOk &&
+  report.serviceSidMatches &&
+  report.senderRegistered &&
+  report.webhookBaseIsProduction &&
+  report.sendingEnabled === false &&
+  report.inboundMatches &&
+  report.statusMatches &&
+  report.phoneSmsMatches &&
+  report.phoneStatusMatches
+));
