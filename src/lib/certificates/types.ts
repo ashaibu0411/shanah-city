@@ -73,6 +73,8 @@ export type CertificateSnapshot = BabyDedicationDraft & {
   paragraphs: string[];
   signatureLines: { role: SignatureRole; label: string; name: string }[];
   renderedAt: string;
+  /** Present on certificates issued with the refined artwork. */
+  layoutVersion?: number;
 };
 
 export const DEFAULT_OFFICIANT_NAME = "Apostle Zaq Nombre";
@@ -90,3 +92,6 @@ export const DEFAULT_WORDING: CertificateWording = {
 };
 
 export const OFFICIAL_LOGO_ASSET = "public/shanah-city-logo.png";
+
+/** Artwork used for newly issued certificates. Reprints keep their stored PDF. */
+export const CERTIFICATE_LAYOUT_VERSION = 2;

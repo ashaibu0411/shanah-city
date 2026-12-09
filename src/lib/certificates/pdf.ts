@@ -1,10 +1,11 @@
 import { readFileSync } from "fs";
 import path from "path";
 import fontkit from "@pdf-lib/fontkit";
-import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
+import { LineCapStyle, PDFDocument, degrees, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { mmToPt, paperPoints } from "@/lib/certificates/paper";
 import type { CertificateSnapshot, PrintAlignment, PrintMode } from "@/lib/certificates/types";
 import { OFFICIAL_LOGO_ASSET } from "@/lib/certificates/types";
+import { formatCertificateDate } from "@/lib/certificates/wording";
 
 const NAVY = rgb(0.063, 0.149, 0.29);
 const INK = rgb(0.09, 0.1, 0.12);
@@ -16,16 +17,24 @@ const LOGO_PATH = path.join(process.cwd(), OFFICIAL_LOGO_ASSET);
 const FONT_DIR = path.join(process.cwd(), "public/certificates/fonts");
 
 export function visibleCertificateLines(snapshot: CertificateSnapshot) {
+  const presented = snapshot.presentedBy.trim();
+  const presentation = presented
+    ? snapshot.wording.presentation.trim()
+    : snapshot.wording.presentation.trim().replace(/\s+by$/i, "");
   return [
     "CERTIFICATE OF",
     "BABY DEDICATION",
+    snapshot.wording.certifyLine.trim(),
     snapshot.childName,
-    ...snapshot.paragraphs,
-    snapshot.wording.scripture,
-    snapshot.wording.scriptureRef,
+    presentation,
+    presented,
+    `On ${formatCertificateDate(snapshot.dedicationDate)}, at Shanah City Church,`,
+    snapshot.wording.commitment.trim(),
+    snapshot.wording.scripture.trim(),
+    snapshot.wording.scriptureRef.trim(),
     ...snapshot.signatureLines.flatMap((line) => [line.name, line.label]),
-    snapshot.wording.footer,
-    snapshot.wording.footerRef,
+    snapshot.wording.footer.trim(),
+    snapshot.wording.footerRef.trim(),
     snapshot.reference,
   ].filter((line) => line.trim().length > 0);
 }
@@ -85,7 +94,7 @@ function contentBox(pageWidth: number, pageHeight: number, alignment: PrintAlign
   right = cx + halfW;
   top = cy + halfH;
   bottom = cy - halfH;
-  const edge = mode === "complete" ? 46 : 18;
+  const edge = mode === "complete" ? 50 : 18;
   left = Math.max(edge, Math.min(left, pageWidth - edge - 140));
   right = Math.min(pageWidth - edge, Math.max(right, left + 140));
   bottom = Math.max(edge, Math.min(bottom, pageHeight - edge - 180));
@@ -93,22 +102,54 @@ function contentBox(pageWidth: number, pageHeight: number, alignment: PrintAlign
   return { left, right, top, bottom, width: right - left };
 }
 
+/** Classical corner scroll. Origin is the outer corner; arms run along +x and +y. */
+const CORNER_FILIGREE = [
+  "M 4 62 A 58 58 0 0 0 62 4",
+  "M 10 52 A 42 42 0 0 0 52 10",
+  "M 16 42 A 26 26 0 0 0 42 16",
+].join(" ");
+
+const CORNER_LEAF = "M 26 26 C 36 18 44 28 34 38 C 30 32 26 32 26 26 Z";
+
 function drawOrnament(page: PDFPage, width: number, height: number) {
   page.drawRectangle({ x: 0, y: 0, width, height, color: IVORY });
-  page.drawRectangle({ x: 22, y: 22, width: width - 44, height: height - 44, borderColor: GOLD, borderWidth: 1.6 });
-  page.drawRectangle({ x: 30, y: 30, width: width - 60, height: height - 60, borderColor: GOLD, borderWidth: 0.6 });
+  const outer = 16;
+  const inner = 22.5;
+  page.drawRectangle({
+    x: outer,
+    y: outer,
+    width: width - outer * 2,
+    height: height - outer * 2,
+    borderColor: GOLD,
+    borderWidth: 1.2,
+  });
+  page.drawRectangle({
+    x: inner,
+    y: inner,
+    width: width - inner * 2,
+    height: height - inner * 2,
+    borderColor: GOLD,
+    borderWidth: 0.45,
+  });
+  const inset = 18;
   const corners = [
-    [46, height - 46],
-    [width - 46, height - 46],
-    [46, 46],
-    [width - 46, 46],
-  ] as const;
-  for (const [x, y] of corners) {
-    const r = 5;
-    page.drawLine({ start: { x, y: y + r }, end: { x: x + r, y }, thickness: 0.8, color: GOLD });
-    page.drawLine({ start: { x: x + r, y }, end: { x, y: y - r }, thickness: 0.8, color: GOLD });
-    page.drawLine({ start: { x, y: y - r }, end: { x: x - r, y }, thickness: 0.8, color: GOLD });
-    page.drawLine({ start: { x: x - r, y }, end: { x, y: y + r }, thickness: 0.8, color: GOLD });
+    { x: inset, y: height - inset, angle: 0 },
+    { x: width - inset, y: height - inset, angle: -90 },
+    { x: width - inset, y: inset, angle: 180 },
+    { x: inset, y: inset, angle: 90 },
+  ];
+  for (const corner of corners) {
+    const options = {
+      x: corner.x,
+      y: corner.y,
+      scale: 0.72,
+      rotate: degrees(corner.angle),
+      borderColor: GOLD,
+      borderWidth: 1.05,
+      borderLineCap: LineCapStyle.Round,
+    };
+    page.drawSvgPath(CORNER_FILIGREE, options);
+    page.drawSvgPath(CORNER_LEAF, { ...options, color: GOLD, borderWidth: 0 });
   }
 }
 
@@ -125,92 +166,235 @@ function drawCentered(page: PDFPage, text: string, font: PDFFont, size: number, 
 
 type Fonts = { script: PDFFont; serif: PDFFont; serifBold: PDFFont; italic: PDFFont };
 
+function drawTracked(page: PDFPage, text: string, font: PDFFont, size: number, y: number, color: ReturnType<typeof rgb>, box: { left: number; width: number }, tracking: number) {
+  const chars = Array.from(text);
+  const widths = chars.map((char) => font.widthOfTextAtSize(char, size));
+  const total = widths.reduce((sum, width) => sum + width, 0) + tracking * Math.max(0, chars.length - 1);
+  let x = box.left + Math.max(0, (box.width - total) / 2);
+  chars.forEach((char, index) => {
+    page.drawText(char, { x, y, size, font, color });
+    x += widths[index] + tracking;
+  });
+}
+
+function lineHeight(font: PDFFont, text: string, size: number, maxWidth: number) {
+  const fitted = fitSize(font, text, maxWidth, size, Math.max(8, size * 0.62));
+  const lines = font.widthOfTextAtSize(text, fitted) <= maxWidth ? [text] : wrap(font, text, fitted, maxWidth);
+  return lines.map((line) => {
+    let lineSize = fitted;
+    while (lineSize > 7.5 && font.widthOfTextAtSize(line, lineSize) > maxWidth) lineSize -= 0.4;
+    return { line, size: lineSize };
+  });
+}
+
+function stackHeight(lines: { size: number }[], leading: number) {
+  if (!lines.length) return 0;
+  return lines.reduce((sum, line, index) => sum + (index === 0 ? line.size : leading), 0);
+}
+
+function drawStack(page: PDFPage, lines: { line: string; size: number }[], font: PDFFont, color: ReturnType<typeof rgb>, box: { left: number; width: number }, top: number, leading: number) {
+  let baseline = top - (lines[0]?.size ?? 0);
+  for (const item of lines) {
+    drawCentered(page, item.line, font, item.size, baseline, color, box);
+    baseline -= leading;
+  }
+}
+
+function drawCross(page: PDFPage, cx: number, cy: number) {
+  page.drawLine({ start: { x: cx, y: cy - 3.8 }, end: { x: cx, y: cy + 7.4 }, thickness: 0.9, color: GOLD });
+  page.drawLine({ start: { x: cx - 3.5, y: cy + 3.1 }, end: { x: cx + 3.5, y: cy + 3.1 }, thickness: 0.9, color: GOLD });
+}
+
 function drawCertificate(page: PDFPage, fonts: Fonts, logo: PDFImage, snapshot: CertificateSnapshot, squeeze: number) {
   const { width, height } = page.getSize();
   if (snapshot.mode === "complete") drawOrnament(page, width, height);
   const box = contentBox(width, height, snapshot.alignment, snapshot.mode);
-  const logoHeight = mmToPt(snapshot.alignment.logoHeightMm) * snapshot.alignment.scale * squeeze;
-  const logoWidth = Math.min(box.width * 0.34, logoHeight * (logo.width / logo.height));
-  const drawnLogoHeight = logoWidth * (logo.height / logo.width);
-  page.drawImage(logo, {
-    x: box.left + (box.width - logoWidth) / 2,
-    y: box.top - drawnLogoHeight,
-    width: logoWidth,
-    height: drawnLogoHeight,
-  });
-
+  const measure = box.width - 12;
+  const presented = snapshot.presentedBy.trim();
+  const presentation = presented
+    ? snapshot.wording.presentation.trim()
+    : snapshot.wording.presentation.trim().replace(/\s+by$/i, "");
+  const dateLine = `On ${formatCertificateDate(snapshot.dedicationDate)}, at Shanah City Church,`;
+  const verseFont = pickFont(snapshot.wording.scripture, fonts.italic, fonts.serif);
+  const verse = supports(verseFont, `\u201C${snapshot.wording.scripture.trim()}\u201D`)
+    ? `\u201C${snapshot.wording.scripture.trim()}\u201D`
+    : `"${snapshot.wording.scripture.trim()}"`;
   const nameFont = pickFont(snapshot.childName, fonts.script, fonts.italic);
-  const nameSize = fitSize(nameFont, snapshot.childName, box.width - 8, 34 * squeeze, 16 * squeeze);
-  const nameLines = nameFont.widthOfTextAtSize(snapshot.childName, nameSize) <= box.width - 8
-    ? [snapshot.childName]
-    : wrap(nameFont, snapshot.childName, nameSize, box.width - 8);
-  const bodySize = 11 * squeeze;
-  const bodyLines = snapshot.paragraphs.flatMap((paragraph) => wrap(fonts.serif, paragraph, bodySize, box.width - 12));
-  const scriptureSize = 10.5 * squeeze;
-  const scriptureLines = wrap(fonts.italic, snapshot.wording.scripture, scriptureSize, box.width - 24);
+  const parentFont = pickFont(presented, fonts.italic, fonts.serif);
+  const bodySize = 12.5 * squeeze;
+  const bodyLeading = 18 * squeeze;
+  const titleSize = fitSize(fonts.serifBold, "BABY DEDICATION", measure, 31 * squeeze, 18 * squeeze);
+  const kicker = 12 * squeeze;
+  const nameLines = lineHeight(nameFont, snapshot.childName, 50 * squeeze, measure);
+  const nameLeading = Math.max(...nameLines.map((line) => line.size), 12) * 1.08;
+  const certifyLines = lineHeight(fonts.italic, snapshot.wording.certifyLine.trim(), 13 * squeeze, measure);
+  const presentationLines = lineHeight(fonts.serif, presentation, bodySize, measure);
+  const parentLines = presented ? lineHeight(parentFont, presented, 16.5 * squeeze, measure) : [];
+  const dateLines = lineHeight(fonts.serif, dateLine, bodySize, measure);
+  const commitmentLines = lineHeight(fonts.serif, snapshot.wording.commitment.trim(), bodySize, measure);
+  const scriptureLines = lineHeight(verseFont, verse, 13 * squeeze, measure - 28);
+  const scriptureLeading = 18.5 * squeeze;
+  const signatureNameSize = 12 * squeeze;
+  const signatureTitleSize = 10 * squeeze;
   const signatureRows = Math.max(1, Math.ceil(snapshot.signatureLines.length / 2));
-  const footerTop = box.bottom + 28 * squeeze;
-  const signatureTop = footerTop + signatureRows * 48 * squeeze;
-  let y = box.top - drawnLogoHeight - 18 * squeeze;
-  const needed = 16 + 28 + nameLines.length * (nameSize + 4) + bodyLines.length * (bodySize + 5) + scriptureLines.length * (scriptureSize + 3) + 36;
-  if (y - needed < signatureTop) return false;
+  const signatureRowHeight = signatureNameSize + signatureTitleSize + 28 * squeeze;
+  const footerSize = 8.5 * squeeze;
+  const footerRefSize = 7.5 * squeeze;
+  const footerBlock = footerSize + 4 * squeeze + footerRefSize;
+  const flowBottom = box.bottom + footerBlock + 10 * squeeze;
 
-  drawCentered(page, "CERTIFICATE OF", fonts.serif, 11 * squeeze, y, GOLD, box);
-  y -= 36 * squeeze;
-  const title = "BABY DEDICATION";
-  const titleSize = fitSize(fonts.serifBold, title, box.width - 8, 26 * squeeze, 16 * squeeze);
-  drawCentered(page, title, fonts.serifBold, titleSize, y, NAVY, box);
-  y -= titleSize + 20 * squeeze;
-  for (const line of nameLines) {
-    const size = fitSize(nameFont, line, box.width - 8, nameSize, 14 * squeeze);
-    drawCentered(page, line, nameFont, size, y, NAVY, box);
-    y -= size + 6;
-  }
-  y -= 6;
-  for (const line of bodyLines) {
-    drawCentered(page, line, fonts.serif, bodySize, y, INK, box);
-    y -= bodySize + 4;
-  }
-  y -= 8;
-  for (const line of scriptureLines) {
-    drawCentered(page, line, fonts.italic, scriptureSize, y, INK, box);
-    y -= scriptureSize + 2;
-  }
-  drawCentered(page, snapshot.wording.scriptureRef, fonts.serif, 9 * squeeze, y - 4, MUTED, box);
+  const logoHeight = mmToPt(snapshot.alignment.logoHeightMm) * snapshot.alignment.scale * squeeze * 1.16;
+  const logoWidth = Math.min(box.width * 0.4, logoHeight * (logo.width / logo.height));
+  const drawnLogoHeight = logoWidth * (logo.height / logo.width);
 
-  const lines = snapshot.signatureLines;
-  const colWidth = lines.length === 1 ? Math.min(220, box.width) : Math.min(230, (box.width - 24) / 2);
-  lines.forEach((line, index) => {
-    const row = Math.floor(index / 2);
-    const col = lines.length === 1 ? 0 : index % 2;
-    const rowY = signatureTop - row * 48 * squeeze;
-    const origin = lines.length === 1
-      ? box.left + (box.width - colWidth) / 2
-      : box.left + col * (box.width / 2) + (box.width / 2 - colWidth) / 2;
-    page.drawLine({
-      start: { x: origin, y: rowY },
-      end: { x: origin + colWidth, y: rowY },
-      thickness: 0.7,
-      color: GOLD,
+  type Piece = { height: number; draw: (top: number) => void };
+  const pieces: Piece[] = [
+    {
+      height: drawnLogoHeight,
+      draw: (top) => {
+        page.drawImage(logo, {
+          x: box.left + (box.width - logoWidth) / 2,
+          y: top - drawnLogoHeight,
+          width: logoWidth,
+          height: drawnLogoHeight,
+        });
+      },
+    },
+    {
+      height: kicker + 4 * squeeze + titleSize + 7 * squeeze,
+      draw: (top) => {
+        drawTracked(page, "CERTIFICATE OF", fonts.serif, kicker, top - kicker, GOLD, box, 1.55 * squeeze);
+        const titleBaseline = top - kicker - 4 * squeeze - titleSize;
+        drawCentered(page, "BABY DEDICATION", fonts.serifBold, titleSize, titleBaseline, NAVY, box);
+        const ruleY = titleBaseline - 6 * squeeze;
+        const ruleWidth = Math.min(148, box.width * 0.28);
+        page.drawLine({
+          start: { x: box.left + (box.width - ruleWidth) / 2, y: ruleY },
+          end: { x: box.left + (box.width + ruleWidth) / 2, y: ruleY },
+          thickness: 0.7,
+          color: GOLD,
+        });
+      },
+    },
+    {
+      height: stackHeight(certifyLines, bodyLeading),
+      draw: (top) => drawStack(page, certifyLines, fonts.italic, INK, box, top, bodyLeading),
+    },
+    {
+      height: stackHeight(nameLines, nameLeading),
+      draw: (top) => {
+        let baseline = top - nameLines[0].size;
+        for (const item of nameLines) {
+          drawCentered(page, item.line, nameFont, item.size, baseline, NAVY, box);
+          baseline -= nameLeading;
+        }
+      },
+    },
+    {
+      height: stackHeight(presentationLines, bodyLeading) + (parentLines.length ? 6 * squeeze + stackHeight(parentLines, 20 * squeeze) : 0),
+      draw: (top) => {
+        drawStack(page, presentationLines, fonts.serif, INK, box, top, bodyLeading);
+        if (!parentLines.length) return;
+        const parentTop = top - stackHeight(presentationLines, bodyLeading) - 6 * squeeze;
+        drawStack(page, parentLines, parentFont, NAVY, box, parentTop, 20 * squeeze);
+      },
+    },
+    {
+      height: stackHeight(dateLines, bodyLeading) + Math.max(2, bodyLeading - bodySize) + stackHeight(commitmentLines, bodyLeading),
+      draw: (top) => {
+        drawStack(page, dateLines, fonts.serif, INK, box, top, bodyLeading);
+        const dateBlock = stackHeight(dateLines, bodyLeading);
+        const commitmentTop = top - dateBlock - Math.max(2, bodyLeading - (commitmentLines[0]?.size ?? bodySize));
+        drawStack(page, commitmentLines, fonts.serif, INK, box, commitmentTop, bodyLeading);
+      },
+    },
+    {
+      height: 10 * squeeze + stackHeight(scriptureLines, scriptureLeading) + 16 * squeeze + 10 * squeeze,
+      draw: (top) => {
+        const ruleWidth = Math.min(72, box.width * 0.14);
+        const ruleY = top - 1;
+        page.drawLine({
+          start: { x: box.left + (box.width - ruleWidth) / 2, y: ruleY },
+          end: { x: box.left + (box.width + ruleWidth) / 2, y: ruleY },
+          thickness: 0.55,
+          color: GOLD,
+        });
+        const textTop = ruleY - 9 * squeeze;
+        drawStack(page, scriptureLines, verseFont, INK, box, textTop, scriptureLeading);
+        const refBaseline = textTop - stackHeight(scriptureLines, scriptureLeading) - 16 * squeeze;
+        drawCentered(page, snapshot.wording.scriptureRef.trim(), fonts.serif, 10.5 * squeeze, refBaseline, GOLD, box);
+      },
+    },
+  ];
+
+  if (snapshot.signatureLines.length) {
+    pieces.push({
+      height: signatureRows * signatureRowHeight + (signatureRows - 1) * 8 * squeeze,
+      draw: (top) => {
+        const lines = snapshot.signatureLines;
+        const colWidth = lines.length === 1 ? Math.min(220, box.width * 0.42) : Math.min(210, (box.width - 96) / 2);
+        lines.forEach((line, index) => {
+          const row = Math.floor(index / 2);
+          const col = lines.length === 1 ? 0 : index % 2;
+          const origin = lines.length === 1
+            ? box.left + (box.width - colWidth) / 2
+            : box.left + col * (box.width / 2) + (box.width / 2 - colWidth) / 2;
+          const rowTop = top - row * (signatureRowHeight + 8 * squeeze);
+          const lineY = rowTop - 2 * squeeze;
+          page.drawLine({
+            start: { x: origin, y: lineY },
+            end: { x: origin + colWidth, y: lineY },
+            thickness: 0.8,
+            color: GOLD,
+          });
+          const nameFontForLine = pickFont(line.name, fonts.serif, fonts.serif);
+          const fittedName = fitSize(nameFontForLine, line.name, colWidth - 4, signatureNameSize, 8 * squeeze);
+          const nameBaseline = lineY - 16 * squeeze;
+          drawCentered(page, line.name, nameFontForLine, fittedName, nameBaseline, NAVY, { left: origin, width: colWidth });
+          drawCentered(page, line.label, fonts.serif, signatureTitleSize, nameBaseline - 15 * squeeze, MUTED, { left: origin, width: colWidth });
+          const paired = lines.length > 1 && index % 2 === 0 && index + 1 < lines.length && Math.floor((index + 1) / 2) === row;
+          if (paired) {
+            const nextOrigin = box.left + (box.width / 2) + (box.width / 2 - colWidth) / 2;
+            const gap = nextOrigin - (origin + colWidth);
+            if (gap >= 16) drawCross(page, origin + colWidth + gap / 2, lineY);
+          }
+        });
+      },
     });
-    const nameFontForLine = pickFont(line.name, fonts.serif, fonts.serif);
-    const nameSize = fitSize(nameFontForLine, line.name, colWidth, 9 * squeeze, 7);
-    drawCentered(page, line.name, nameFontForLine, nameSize, rowY - 14, NAVY, { left: origin, width: colWidth });
-    drawCentered(page, line.label, fonts.serif, 8 * squeeze, rowY - 26, MUTED, { left: origin, width: colWidth });
-  });
+  }
 
-  drawCentered(page, snapshot.wording.footer, fonts.italic, 9 * squeeze, box.bottom + 16, NAVY, box);
-  drawCentered(page, snapshot.wording.footerRef, fonts.serif, 8 * squeeze, box.bottom + 4, MUTED, box);
-  const referenceFont = fonts.serif;
-  const reference = snapshot.reference;
-  page.drawText(reference, {
-    x: box.left,
-    y: Math.max(14, box.bottom - 16),
-    size: 7,
-    font: referenceFont,
-    color: MUTED,
-  });
-  return true;
+  const content = pieces.reduce((sum, piece) => sum + piece.height, 0);
+  const gaps = Math.max(1, pieces.length - 1);
+  const room = box.top - flowBottom - content;
+  if (room < -1) return false;
+  const gap = Math.min(22 * squeeze, room / gaps);
+  const slack = room - gap * gaps;
+  let cursor = box.top - slack / 2;
+  for (let index = 0; index < pieces.length; index += 1) {
+    pieces[index].draw(cursor);
+    cursor -= pieces[index].height;
+    if (index < pieces.length - 1) cursor -= gap;
+  }
+
+  const footerBaseline = box.bottom + footerRefSize + 5 * squeeze;
+  drawCentered(page, snapshot.wording.footer.trim(), fonts.italic, footerSize, footerBaseline + footerRefSize + 3 * squeeze, NAVY, box);
+  drawCentered(page, snapshot.wording.footerRef.trim(), fonts.serif, footerRefSize, footerBaseline, MUTED, box);
+  const reference = snapshot.reference.trim();
+  if (reference) {
+    const referenceWidth = fonts.serif.widthOfTextAtSize(reference, 7);
+    const footerWidth = fonts.italic.widthOfTextAtSize(snapshot.wording.footer.trim(), footerSize);
+    const footerLeft = box.left + (box.width - footerWidth) / 2;
+    if (box.left + referenceWidth + 12 < footerLeft) {
+      page.drawText(reference, {
+        x: box.left,
+        y: footerBaseline,
+        size: 7,
+        font: fonts.serif,
+        color: MUTED,
+      });
+    }
+  }
+  return cursor >= flowBottom - 1;
 }
 
 async function loadAssets(pdf: PDFDocument) {

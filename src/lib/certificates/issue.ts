@@ -1,4 +1,4 @@
-import type { BabyDedicationDraft, CertificateSnapshot } from "@/lib/certificates/types";
+import { CERTIFICATE_LAYOUT_VERSION, type BabyDedicationDraft, type CertificateSnapshot } from "@/lib/certificates/types";
 import { dedicationParagraphs, makeReference, presentedBy, signatureLines } from "@/lib/certificates/wording";
 import { normalizeDraft, validateDraft } from "@/lib/certificates/validate";
 
@@ -46,6 +46,7 @@ function snapshotFor(draft: BabyDedicationDraft, reference: string, version: num
     paragraphs: dedicationParagraphs(draft),
     signatureLines: signatureLines(draft),
     renderedAt: new Date().toISOString(),
+    layoutVersion: CERTIFICATE_LAYOUT_VERSION,
   };
 }
 

@@ -151,6 +151,13 @@ const replay = await issueBabyDedication({
 assert.equal(replay.replayed, true);
 assert.equal(replay.certificate.id, first.certificate.id);
 assert.equal(visibleCertificateLines(first.certificate.snapshot).join("\n").includes("Private admin note"), false);
+assert.equal(first.certificate.snapshot.layoutVersion, 2);
+const printed = visibleCertificateLines(first.certificate.snapshot);
+const certifyAt = printed.indexOf("This is to certify that");
+const childAt = printed.indexOf("Élise Ama");
+const presentationAt = printed.indexOf("Was lovingly presented and dedicated unto the Lord by");
+const parentAt = printed.indexOf("Ama Serwaa");
+assert.ok(certifyAt >= 0 && certifyAt < childAt && childAt < presentationAt && presentationAt < parentAt);
 
 async function expectPage(bytes: Uint8Array, width: number, height: number) {
   const pdf = await PDFDocument.load(bytes);

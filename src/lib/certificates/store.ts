@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import type { CertificateStore, StoredCertificate } from "@/lib/certificates/issue";
 import type { BabyDedicationDraft, CertificateSnapshot, PrintAlignment } from "@/lib/certificates/types";
-import { DEFAULT_WORDING } from "@/lib/certificates/types";
+import { CERTIFICATE_LAYOUT_VERSION, DEFAULT_WORDING } from "@/lib/certificates/types";
 import { clampAlignment } from "@/lib/certificates/paper";
 
 function bytesOf(value: Uint8Array | Buffer) {
@@ -73,7 +73,10 @@ export const certificateStore: CertificateStore = {
         officiantName: record.snapshot.officiantName,
         paper: record.snapshot.paper,
         mode: record.snapshot.mode,
-        templateVersion: (await prisma.certificateTemplate.findUnique({ where: { type: "baby_dedication" }, select: { version: true } }))?.version ?? 1,
+        templateVersion: Math.max(
+          (await prisma.certificateTemplate.findUnique({ where: { type: "baby_dedication" }, select: { version: true } }))?.version ?? 0,
+          CERTIFICATE_LAYOUT_VERSION,
+        ),
         snapshot: record.snapshot,
         pdf: bytesOf(record.pdf),
         notes: record.notes,
