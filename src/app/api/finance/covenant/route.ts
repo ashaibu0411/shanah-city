@@ -51,7 +51,7 @@ export async function GET(request: Request) {
     if (view === "member") return NextResponse.json({ partnership: await covenant.covenantMemberPreview(auth.actor, url.searchParams.get("userId") ?? "") });
     if (view === "gifts") return NextResponse.json({ gifts: await covenant.searchCovenantGifts(auth.actor, url.searchParams.get("id") ?? "", { reference: url.searchParams.get("reference") ?? "", method: url.searchParams.get("method") ?? "", givenOn: url.searchParams.get("givenOn") ?? "", amountCents: Number(url.searchParams.get("amountCents") ?? 0) || undefined, fund: url.searchParams.get("fund") ?? "" }) });
     if (view === "queue") return NextResponse.json(await covenant.covenantQueue(auth.actor));
-    if (view === "messages") return NextResponse.json({ messages: await covenant.listCovenantMessages(auth.actor) });
+    if (view === "messages") return NextResponse.json({ messages: await covenant.listCovenantMessages(auth.actor), settings: await covenant.covenantSettings(), overview: await covenant.covenantOverview(auth.actor, period) });
     if (view === "report") return NextResponse.json({ report: await covenant.covenantReport(auth.actor, period) });
     if (view === "settings") return NextResponse.json({ settings: await covenant.covenantSettings(), templates: await covenant.listCovenantTemplates(auth.actor) });
     return NextResponse.json({ error: "Unknown covenant view." }, { status: 404 });
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
     if (action === "record-gift") return NextResponse.json(await covenant.recordCovenantContribution(auth.actor, body));
     if (action === "match-gift") return NextResponse.json({ allocation: await covenant.allocateCovenantGift(auth.actor, { ...body, rejectExisting: true }) });
     if (action === "correct-allocation") return NextResponse.json({ allocation: await covenant.correctCovenantAllocation(auth.actor, String(body.allocationId ?? ""), { action: body.correction === "move" ? "move" : "void", periodKey: body.periodKey ? String(body.periodKey) : null, reason: String(body.reason ?? "") }) });
-    if (action === "test") return NextResponse.json(await covenant.sendCovenantTest(auth.actor, String(body.kind ?? "gentle")));
+    if (action === "test") return NextResponse.json(await covenant.sendCovenantTest(auth.actor, String(body.kind ?? "gentle"), String(body.channel ?? "inbox")));
     if (action === "note") return NextResponse.json(await covenant.sendCovenantPersonal(auth.actor, String(body.partnershipId ?? ""), String(body.note ?? "")));
     if (action === "family") return NextResponse.json(await covenant.openCovenantFamily(auth.actor));
     if (action === "template") return NextResponse.json({ template: await covenant.saveCovenantTemplate(auth.actor, String(body.key ?? ""), String(body.draftBody ?? ""), Boolean(body.approve)) });

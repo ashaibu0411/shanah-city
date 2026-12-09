@@ -67,6 +67,7 @@ body[data-finance-workspace="true"] main.app-main {
   flex: 1;
   min-width: 0;
   min-height: 0;
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 .fin-scroll {
@@ -421,6 +422,8 @@ button.fin-row { width: 100%; border: 0; background: transparent; color: inherit
 .finance-shell textarea {
   display: block;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   height: 52px;
   margin-top: 8px;
   padding: 0 16px;
@@ -578,19 +581,135 @@ html.dark .fin-sticky { background: #f4f6fb; color: #12182c; }
 .fin-member-card strong,
 .fin-member-card p { overflow-wrap: anywhere; }
 .fin-member-card img.fin-avatar { object-fit: cover; }
-.fin-covenant-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
-.fin-covenant-nav button {
-  min-height: 44px;
-  padding: 0 12px;
+.fin-covenant-subnav { display: none; }
+.fin-covenant-hero {
+  margin: 0 0 16px;
+  padding: 18px 16px;
+  border-radius: 16px;
+  color: #fff;
+}
+.fin-covenant-hero .fin-kicker,
+.fin-covenant-hero .fin-amount,
+.fin-covenant-hero p { color: #fff; }
+.fin-covenant-hero .fin-meta { color: rgba(255, 255, 255, 0.84); }
+.fin-covenant-hero .fin-progress { background: rgba(255, 255, 255, 0.22); }
+.fin-covenant-hero .fin-progress i { background: #d7b56d; }
+.fin-month-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 12px;
+}
+.fin-month-step strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  color: var(--fin-ink);
+  font-size: 16px;
+}
+.fin-month-step button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--fin-line);
+  border-radius: 12px;
+  background: var(--fin-card);
+  color: var(--fin-ink);
+  font-size: 22px;
+  line-height: 1;
+}
+.fin-partner {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 0;
   border: 0;
-  border-radius: 999px;
+  border-bottom: 1px solid var(--fin-line);
   background: transparent;
-  color: var(--fin-muted);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.fin-avatar-fallback {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #1a2240;
+  color: #fff;
+  font-weight: 650;
+}
+.fin-comm { padding: 14px 0; border-bottom: 1px solid var(--fin-line); }
+.fin-comm header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fin-menu summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.fin-toast {
+  position: fixed;
+  z-index: 76;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fff6e8;
+  color: #8a5a12;
+  box-shadow: 0 8px 24px rgba(16, 22, 43, 0.16);
+}
+.fin-toast.ok { background: #e7f6ee; color: #146c43; }
+.fin-toast button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: inherit;
   font: inherit;
   font-weight: 650;
 }
-.fin-covenant-nav button.is-current { background: var(--fin-navy); color: #fff; }
-html.dark .fin-covenant-nav button.is-current { color: #172033; }
+html.dark .fin-toast { background: #3a2d16; color: #f3d7a1; }
+html.dark .fin-toast.ok { background: #143326; color: #b7ebc9; }
+.fin-page, .fin-panel { min-width: 0; max-width: 100%; }
+@media (min-width: 1024px) {
+  .fin-covenant-subnav {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    margin: 0 0 16px;
+  }
+  .fin-covenant-subnav button {
+    flex: none;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--fin-muted);
+    font: inherit;
+    font-weight: 650;
+  }
+  .fin-covenant-subnav button.is-current { background: #1a2240; color: #fff; }
+  .fin-covenant-rows { display: none; }
+  .fin-toast { left: 264px; right: auto; bottom: 24px; width: min(420px, calc(100% - 288px)); }
+}
 html.dark .fin-progress { background: #2a3148; }
 
 .fin-row-icon {
