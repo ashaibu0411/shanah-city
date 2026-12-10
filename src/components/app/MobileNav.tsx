@@ -37,7 +37,9 @@ export function MobileNav() {
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-clay-400/20 to-transparent" />
       <ul className="app-mobile-inner mx-auto flex w-full items-stretch justify-around px-1 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-2">
         {tabs.map((item) => {
-          const active = pathname === item.href;
+          const active = item.href === "/"
+            ? pathname === "/"
+            : pathname === item.href || pathname.startsWith(`${item.href}/`);
           const iconName = navHrefToTabIcon(item.href);
           return (
             <li key={item.href} className="flex-1">

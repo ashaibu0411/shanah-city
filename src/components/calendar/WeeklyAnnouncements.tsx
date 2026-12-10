@@ -104,29 +104,29 @@ export function WeeklyAnnouncements({ website = false }: { website?: boolean }) 
     </div>
     <div className="grid gap-6 p-4 sm:p-7 lg:grid-cols-[1.05fr_.95fr]">
       <div>
-        <p className="text-xs font-extrabold uppercase tracking-[0.15em] text-[#0b74a5]">Church bulletin</p>
-        {loading ? <p className="mt-4 text-slate-600">Loading announcements…</p> : data?.bulletin?.published ? (
+        <p className="text-xs font-extrabold uppercase tracking-[0.15em] text-[#0b74a5] dark:text-sky-300">Church bulletin</p>
+        {loading ? <p className="mt-4 text-[var(--color-ink-muted)]">Loading announcements…</p> : data?.bulletin?.published ? (
           <div className="mt-3">
-            <h3 className="font-display text-xl font-bold leading-tight text-[#142d49] sm:text-2xl">{data.bulletin.title}</h3>
-            <p className="mt-2 text-xs font-semibold text-slate-600">{dateText(data.weekStart)} – {dateText(data.weekEnd)}</p>
+            <h3 className="font-display text-xl font-bold leading-tight text-[var(--color-ink)] sm:text-2xl">{data.bulletin.title}</h3>
+            <p className="mt-2 text-xs font-semibold text-[var(--color-ink-muted)]">{dateText(data.weekStart)} – {dateText(data.weekEnd)}</p>
             <ol className="mt-4 divide-y divide-[#e6dfd2] border-y border-[#e6dfd2]">
               {parseAnnouncements(data.bulletin.body).map((item,index)=><li key={index} className="flex items-start gap-3 py-4">
                 <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#f0e9dc] text-xs font-extrabold text-[#765c35]">{String(index+1).padStart(2,"0")}</span>
-                <div className="min-w-0 flex-1"><p className="break-words text-base font-bold leading-snug text-[#142d49]">{item.heading}</p>
-                  {(item.category || item.date || item.time) && <p className="mt-1 text-xs font-semibold text-[#765c35]">{[item.category, item.date ? eventDay(item.date) : "", item.time].filter(Boolean).join(" · ")}</p>}
-                  {item.details && <p className="mt-1 break-words text-sm leading-relaxed text-slate-700">{item.details}</p>}
+                <div className="min-w-0 flex-1"><p className="break-words text-base font-bold leading-snug text-[var(--color-ink)]">{item.heading}</p>
+                  {(item.category || item.date || item.time) && <p className="mt-1 text-xs font-semibold text-[#765c35] dark:text-[#e7c99a]">{[item.category, item.date ? eventDay(item.date) : "", item.time].filter(Boolean).join(" · ")}</p>}
+                  {item.details && <p className="mt-1 break-words text-sm leading-relaxed text-[var(--color-ink-muted)]">{item.details}</p>}
                 </div>
               </li>)}
             </ol>
-            <button type="button" onClick={shareBulletin} className="mt-4 rounded-lg border border-[#d8c9af] px-4 py-2 text-sm font-semibold text-[#142d49]">Share bulletin</button>
+            <button type="button" onClick={shareBulletin} className="mt-4 rounded-lg border border-[#d8c9af] px-4 py-2 text-sm font-semibold text-[var(--color-ink)]">Share bulletin</button>
           </div>
-        ) : <p className="mt-4 text-sm leading-7 text-slate-600">No weekly bulletin has been published yet. Check the upcoming events for this week.</p>}
+        ) : <p className="mt-4 text-sm leading-7 text-[var(--color-ink-muted)]">No weekly bulletin has been published yet. Check the upcoming events for this week.</p>}
         {!website && data?.canManage && !editing ? <button type="button" onClick={() => { setItems(parseAnnouncements(data?.bulletin?.body || "")); setTitle(data?.bulletin?.title || ""); setPublished(data?.bulletin?.published ?? true); setEditing(true); }} className="mt-6 rounded-full border border-[#0b6899] px-5 py-2.5 text-xs font-bold text-[#0b6899]">Edit weekly announcements</button> : null}
         {!website && data?.canManage && editing ? <div className="mt-6 space-y-3 rounded-2xl bg-[#f0f6fa] p-5">
-          <label className="block text-sm font-bold text-[#142d49]">Bulletin headline
+          <label className="block text-sm font-bold text-[var(--color-ink)]">Bulletin headline
             <input value={title} onChange={e=>setTitle(e.target.value)} maxLength={180} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-normal" placeholder="Announcements for this week"/>
           </label>
-          <div className="space-y-3 text-[#142d49]">
+          <div className="space-y-3 text-[var(--color-ink)]">
             {items.map((item,index)=>{
               const change = (patch: Partial<Announcement>) => setItems(old=>old.map((v,i)=>i===index?{...v,...patch}:v));
               const field = "mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-base";
@@ -143,13 +143,13 @@ export function WeeklyAnnouncements({ website = false }: { website?: boolean }) 
             <p className="text-xs">{body.length}/6000 characters</p>
           </div>
           <label className="flex items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={published} onChange={e=>setPublished(e.target.checked)}/> Publish to website and app</label>
-          <div className="flex flex-wrap gap-2"><button type="button" disabled={busy || body.length > 6000 || items.some(item=>!item.heading.trim())} onClick={save} className="rounded-full bg-[#086e9f] px-6 py-3 text-sm font-bold text-white disabled:opacity-50">{busy ? "Saving…" : "Save bulletin"}</button><button type="button" onClick={()=>setEditing(false)} className="rounded-full px-5 py-3 text-sm font-semibold text-slate-700">Cancel</button></div>
+          <div className="flex flex-wrap gap-2"><button type="button" disabled={busy || body.length > 6000 || items.some(item=>!item.heading.trim())} onClick={save} className="rounded-full bg-[#086e9f] px-6 py-3 text-sm font-bold text-white disabled:opacity-50">{busy ? "Saving…" : "Save bulletin"}</button><button type="button" onClick={()=>setEditing(false)} className="rounded-full px-5 py-3 text-sm font-semibold text-[var(--color-ink-muted)]">Cancel</button></div>
         </div> : null}
       </div>
-      <div className="rounded-2xl bg-[#edf5f9] p-6 sm:p-7">
-        <p className="text-xs font-extrabold uppercase tracking-[0.15em] text-[#0b74a5]">Coming up this week</p>
-        {loading ? <p className="mt-4 text-slate-600">Loading events…</p> : data?.events.length ? <div className="mt-5 space-y-4">{data.events.slice(0,7).map((event,i)=><div key={event.id+"-"+event.date} className={i>0?"border-t border-[#cbdde8] pt-4":""}><p className="text-xs font-extrabold text-[#0b719e]">{eventDay(event.date)}</p><p className="mt-1 font-display text-lg font-bold text-[#163650]">{event.title}</p><p className="mt-1 text-sm text-slate-600">{event.time}{event.location ? " · "+event.location : ""}</p></div>)}</div> : <p className="mt-4 text-sm leading-7 text-slate-600">No additional events are listed for this week. Join us Sunday at 10:00 AM.</p>}
-        <a href={website?"/events":"/calendar"} className="mt-7 inline-flex border-b-2 border-[#0b719e] pb-1 text-sm font-bold text-[#075882]">View full calendar ↗</a>
+      <div className="rounded-2xl bg-[var(--color-bg-soft)] p-6 sm:p-7">
+        <p className="text-xs font-extrabold uppercase tracking-[0.15em] text-[#0b74a5] dark:text-sky-300">Coming up this week</p>
+        {loading ? <p className="mt-4 text-[var(--color-ink-muted)]">Loading events…</p> : data?.events.length ? <div className="mt-5 space-y-4">{data.events.slice(0,7).map((event,i)=><div key={event.id+"-"+event.date} className={i>0?"border-t border-[#cbdde8] pt-4":""}><p className="text-xs font-extrabold text-[#0b719e] dark:text-sky-300">{eventDay(event.date)}</p><p className="mt-1 font-display text-lg font-bold text-[var(--color-ink)]">{event.title}</p><p className="mt-1 text-sm text-[var(--color-ink-muted)]">{event.time}{event.location ? " · "+event.location : ""}</p></div>)}</div> : <p className="mt-4 text-sm leading-7 text-[var(--color-ink-muted)]">No additional events are listed for this week. Join us Sunday at 10:00 AM.</p>}
+        <a href={website?"/events":"/calendar"} className="mt-7 inline-flex border-b-2 border-[#0b719e] pb-1 text-sm font-bold text-[#075882] dark:border-sky-300 dark:text-sky-200">View full calendar ↗</a>
       </div>
     </div>
     {error ? <p role="alert" className="mx-6 mb-5 text-sm font-semibold text-red-700">{error}</p> : null}
