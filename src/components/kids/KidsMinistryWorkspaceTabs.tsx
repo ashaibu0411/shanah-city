@@ -9,63 +9,78 @@ import type {
   KidsVolunteerProfile,
 } from "@/lib/kids-workspace-types";
 import type { KidsChildSearchResult } from "@/lib/kids-workspace-types";
-import type { KidsLesson, KidsRosterEntry } from "@/lib/kids-types";
+import type { KidsLesson } from "@/lib/kids-types";
+import type { KidsAttendanceSummary } from "@/lib/kids-server";
 import { Button, Card } from "@/components/ui";
 
 export function KidsTeacherHomeTab({
   service,
-  todayAssignment,
+  attendance,
   myLesson,
-  rosterForRoom,
-  headcount,
   onOpenCheckIn,
   onOpenRoster,
+  onOpenPickup,
+  onOpenContact,
 }: {
   service: string;
-  todayAssignment: KidsTeacherAssignment | null;
+  attendance: KidsAttendanceSummary;
   myLesson: KidsLesson | null;
-  rosterForRoom: KidsRosterEntry[];
-  headcount: { ageGroup: string; count: number }[];
   onOpenCheckIn: () => void;
   onOpenRoster: () => void;
+  onOpenPickup: () => void;
+  onOpenContact: () => void;
 }) {
-  const roomCount = todayAssignment
-    ? headcount.find((room) => room.ageGroup === todayAssignment.ageGroup)?.count ?? 0
-    : headcount.reduce((sum, room) => sum + room.count, 0);
-
   return (
-    <div className="space-y-4">
-      <Card className="border-[#dfceb0] bg-gradient-to-br from-[#faf5eb] to-white dark:border-slate-600 dark:from-slate-900 dark:to-slate-900">
-        <p className="text-xs font-bold uppercase tracking-wider text-[#85643d] dark:text-amber-200">
-          Today · {service}
-        </p>
-        <h2 className="mt-2 font-display text-2xl font-bold text-night-900 dark:text-white">
-          {todayAssignment
-            ? `Your room: ${todayAssignment.ageGroup}`
-            : "Teacher workspace"}
-        </h2>
-        <p className="mt-2 text-sm text-night-700 dark:text-slate-200">
-          {todayAssignment
-            ? `Role: ${todayAssignment.role.replaceAll("_", " ")} · ${todayAssignment.status.replaceAll("_", " ")}`
-            : "No classroom assignment for today yet. Leaders can assign you under Team."}
-        </p>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <StatCard label="In your room" value={String(roomCount)} />
-          <StatCard label="On roster" value={String(rosterForRoom.length)} />
-          <StatCard
-            label="Lesson"
-            value={myLesson?.status === "published" ? "Ready" : "Pending"}
-          />
+    <div className="kids-home">
+      <p className="kids-home-service">{service}</p>
+      <dl className="kids-stats">
+        <div>
+          <dt>{attendance.checkedInLabel}</dt>
+          <dd>{attendance.checkedIn}</dd>
         </div>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button className="min-h-12 flex-1 sm:flex-none" onClick={onOpenCheckIn}>
-            Quick check-in
-          </Button>
-          <Button variant="secondary" className="min-h-12" onClick={onOpenRoster}>
-            Open roster
-          </Button>
+        <div>
+          <dt>Awaiting pickup</dt>
+          <dd>{attendance.awaitingPickup}</dd>
         </div>
-      </Card>
+        <div>
+          <dt>Checked out</dt>
+          <dd>{attendance.checkedOut}</dd>
+        </div>
+        <div>
+          <dt>Classroom</dt>
+          <dd className="kids-stat-text">{attendance.assignmentLabel}</dd>
+        </div>
+        <div>
+          <dt>Guest arrivals</dt>
+          <dd>{attendance.guestArrivals}</dd>
+        </div>
+        <div>
+          <dt>Lesson</dt>
+          <dd className="kids-stat-text">{myLesson?.status === "published" ? "Ready" : "Pending"}</dd>
+        </div>
+      </dl>
+      <p className="kids-scope">{attendance.scopeNote}</p>
+      {attendance.assignmentValid ? (
+        <p className="kids-scope">Service-wide checked in: {attendance.serviceCheckedIn}.</p>
+      ) : null}
+      <div className="kids-actions" aria-label="Quick actions">
+        <button type="button" className="kids-action" onClick={onOpenCheckIn}>
+          <span className="kids-orb" aria-hidden="true">In</span>
+          <span>Check in</span>
+        </button>
+        <button type="button" className="kids-action" onClick={onOpenRoster}>
+          <span className="kids-orb" aria-hidden="true">Ro</span>
+          <span>Roster</span>
+        </button>
+        <button type="button" className="kids-action" onClick={onOpenPickup}>
+          <span className="kids-orb" aria-hidden="true">Up</span>
+          <span>Pickup</span>
+        </button>
+        <button type="button" className="kids-action" onClick={onOpenContact}>
+          <span className="kids-orb" aria-hidden="true">Pa</span>
+          <span>Contact Parent</span>
+        </button>
+      </div>
 
       {myLesson && (
         <Card>

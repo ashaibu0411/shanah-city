@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
-import { normalizeUsPhone } from "@/lib/sms-server";
+import { inspectSmsConsent, normalizeUsPhone } from "@/lib/sms-server";
 import { NextResponse } from "next/server";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import {
@@ -10,14 +10,17 @@ import {
 import {
   addKidsIncident,
   buildHeadcount,
+  describeRosterContact,
   filterActiveCheckIns,
   listKidsIncidents,
   listKidsLessons,
   markKidsIncidentNotified,
   publishKidsLesson,
   saveKidsLesson,
+  summarizeKidsAttendance,
   toRosterEntry,
 } from "@/lib/kids-server";
+import { denverServiceDay } from "@/lib/communications/kids-parent-notice";
 import { KIDS_AGE_GROUPS, KIDS_SERVICES, getWeekStarting } from "@/lib/kids-types";
 import { notifyKidsCheckIn, notifyKidsIncident, notifyKidsLessonPublished, notifyGuardianKidsCheckIn, notifyGuardianKidsCheckOut } from "@/lib/kids-notify-server";
 import { addKidCheckIn, getKidCheckIns } from "@/lib/member-server";
@@ -160,18 +163,47 @@ export async function GET(request: Request) {
   const active = filterActiveCheckIns(checkins, { service });
   const allRoster = active.map(toRosterEntry);
   const scopedEntries = filterRosterByScope(allRoster, scope);
-  const parentIds = scopedEntries.flatMap((entry) => entry.parentUserId ? [entry.parentUserId] : []);
-  const [parentRows, noticeRows] = await Promise.all([
-    parentIds.length ? prisma.user.findMany({ where: { id: { in: parentIds } }, select: { id: true, phone: true } }) : Promise.resolve([]),
+  const parentIds = [...new Set(scopedEntries.flatMap((entry) => entry.parentUserId ? [entry.parentUserId] : []))];
+  const smsEnabled = process.env.COMMUNICATIONS_KIDS_ENABLED === "true";
+  const [parentRows, noticeRows, pushSubs, nativeTokens] = await Promise.all([
+    parentIds.length ? prisma.user.findMany({ where: { id: { in: parentIds } }, select: { id: true, phone: true, pushEnabled: true } }) : Promise.resolve([]),
     scopedEntries.length ? prisma.kidsParentNotice.findMany({ where: { checkInId: { in: scopedEntries.map((entry) => entry.id) } }, orderBy: { createdAt: "desc" } }) : Promise.resolve([]),
+    parentIds.length ? prisma.pushSubscription.groupBy({ by: ["userId"], where: { userId: { in: parentIds } }, _count: { _all: true } }) : Promise.resolve([]),
+    parentIds.length ? prisma.nativePushToken.groupBy({ by: ["userId"], where: { userId: { in: parentIds } }, _count: { _all: true } }) : Promise.resolve([]),
   ]);
-  const parentPhones = new Map(parentRows.map((row) => [row.id, row.phone]));
-  const noticeByCheckIn = new Map<string, string>();
-  for (const notice of noticeRows) if (!noticeByCheckIn.has(notice.checkInId)) noticeByCheckIn.set(notice.checkInId, notice.status);
+  const parents = new Map(parentRows.map((row) => [row.id, row]));
+  const appUsers = new Set<string>([
+    ...pushSubs.map((row) => row.userId),
+    ...nativeTokens.map((row) => row.userId),
+  ]);
+  const latestNotice = new Map<string, { status: string; channel: string; kind: string }>();
+  for (const notice of noticeRows) {
+    if (!latestNotice.has(notice.checkInId)) {
+      latestNotice.set(notice.checkInId, { status: notice.status, channel: notice.channel, kind: notice.kind });
+    }
+  }
+  const consentByPhone = new Map<string, { consented: boolean; optedOut: boolean }>();
   for (const entry of scopedEntries) {
-    const raw = (entry.parentUserId && parentPhones.get(entry.parentUserId)) || entry.authorizedPickup?.find((contact) => contact.phone)?.phone || "";
-    entry.parentPhone = normalizeUsPhone(raw) || undefined;
-    entry.parentNotice = noticeByCheckIn.get(entry.id);
+    const parent = entry.parentUserId ? parents.get(entry.parentUserId) : undefined;
+    const raw = parent?.phone || entry.authorizedPickup?.find((contact) => contact.phone)?.phone || "";
+    const phone = normalizeUsPhone(raw) || undefined;
+    entry.parentPhone = phone;
+    const notice = latestNotice.get(entry.id);
+    entry.parentNotice = notice?.status;
+    entry.parentNoticeChannel = notice?.channel;
+    entry.parentNoticeKind = notice?.kind;
+    if (phone && !consentByPhone.has(phone)) {
+      const consent = await inspectSmsConsent(phone);
+      consentByPhone.set(phone, { consented: Boolean(consent.consented), optedOut: Boolean(consent.optedOut) });
+    }
+    const consent = phone ? consentByPhone.get(phone) : undefined;
+    entry.contact = describeRosterContact({
+      appAvailable: Boolean(entry.parentUserId && parent?.pushEnabled !== false && appUsers.has(entry.parentUserId)),
+      smsEnabled,
+      hasPhone: Boolean(phone),
+      consented: Boolean(consent?.consented),
+      optedOut: Boolean(consent?.optedOut),
+    });
   }
   const scopedRoster = await Promise.all(
     scopedEntries.map(async (entry) =>
@@ -198,7 +230,24 @@ export async function GET(request: Request) {
     : null;
   const rosterForRoom = todayAssignment
     ? scopedRoster.filter((entry) => entry.ageGroup === todayAssignment.ageGroup)
-    : scopedRoster;
+    : [];
+  const todayDenver = denverServiceDay(new Date().toISOString());
+  const checkedOut = checkins.filter(
+    (row) => row.service === service && row.checkedOutAt && denverServiceDay(row.checkedOutAt) === todayDenver,
+  );
+  const pickupIds = active.length
+    ? [...new Set((await prisma.kidsParentNotice.findMany({
+        where: { checkInId: { in: active.map((row) => row.id) }, kind: "pickup" },
+        select: { checkInId: true },
+      })).map((row) => row.checkInId))]
+    : [];
+  const attendance = summarizeKidsAttendance({
+    active: active.map((row) => ({ id: row.id, ageGroup: row.ageGroup, parentUserId: row.parentUserId })),
+    checkedOut: checkedOut.map((row) => ({ id: row.id, ageGroup: row.ageGroup, parentUserId: row.parentUserId })),
+    pickupIds,
+    confirmedAgeGroups: scope.confirmedAgeGroups,
+    canManage: scope.canManage,
+  });
 
   const incidents = scope.canManage
     ? await listKidsIncidents({ service, limit: 25 })
@@ -211,6 +260,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     roster: scopedRoster,
     rosterForRoom,
+    attendance,
     directory: scope.canManage ? buildDirectory(checkins) : [],
     headcount: buildHeadcount(active),
     lessons,

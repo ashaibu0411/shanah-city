@@ -1,12 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import type {
   KidsIncident,
   KidsLesson,
   KidsRosterEntry,
   KidsRoomHeadcount,
 } from "@/lib/kids-types";
+import type { KidsAttendanceSummary } from "@/lib/kids-server";
+import "@/components/kids/kids-workspace.css";
 import { KidsArrivalQueue } from "@/components/kids/KidsArrivalQueue";
 import { KidsParentAlerts } from "@/components/kids/KidsParentAlerts";
 import { Button, Card } from "@/components/ui";
@@ -49,18 +52,21 @@ type MinistryData = {
   safeguardingGuideUrl?: string;
   volunteers?: KidsVolunteerProfile[];
   myVolunteerProfile?: KidsVolunteerProfile | null;
+  attendance?: KidsAttendanceSummary;
 };
 
 const tabs = [
-  { id: "home", label: "Home" },
+  { id: "home", label: "Overview" },
   { id: "checkin", label: "Check in" },
   { id: "roster", label: "Roster" },
   { id: "pickup", label: "Pickup" },
   { id: "lessons", label: "Lessons" },
+  { id: "classrooms", label: "Classrooms" },
   { id: "team", label: "Team" },
   { id: "leader", label: "Leader" },
   { id: "training", label: "Training" },
   { id: "incidents", label: "Incidents" },
+  { id: "settings", label: "Settings" },
 ] as const;
 
 type TabId = (typeof tabs)[number]["id"];
@@ -74,6 +80,8 @@ export function KidsMinistryPanel({
 }) {
   const { user } = useAuth();
   const [tab, setTab] = useState<TabId>("home");
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [contactEntry, setContactEntry] = useState<KidsRosterEntry | null>(null);
   const [service, setService] = useState(initialService ?? "Sunday Morning");
   const [weekStarting, setWeekStarting] = useState(initialWeek ?? "");
   const [data, setData] = useState<MinistryData | null>(null);
@@ -147,6 +155,11 @@ export function KidsMinistryPanel({
   }, [load]);
 
   useEffect(() => {
+    document.body.setAttribute("data-kids-workspace", "true");
+    return () => document.body.removeAttribute("data-kids-workspace");
+  }, []);
+
+  useEffect(() => {
     const query = childSearch.trim();
     if (query.length < 1) {
       setRegisteredChildren([]);
@@ -175,7 +188,7 @@ export function KidsMinistryPanel({
     return () => window.clearInterval(id);
   }, [load]);
 
-  async function messageParent(entry: KidsRosterEntry, kind: "request" | "pickup" | "urgent") {
+  async function messageParent(entry: KidsRosterEntry, kind: "check_in" | "request" | "pickup" | "urgent" | "checkout") {
     setAlertingId(entry.id);
     setError(null);
     try {
@@ -184,7 +197,7 @@ export function KidsMinistryPanel({
       if (!response.ok) setError(result.error ?? "Unable to send notification.");
       else setMessage(result.deliveryNote || (result.notice?.status ?? "Parent notice recorded."));
     } catch { setError("Notification failed. Call the guardian directly."); }
-    finally { setAlertingId(""); }
+    finally { setAlertingId(""); setContactEntry(null); }
   }
 
   async function escalateToLead(entry: KidsRosterEntry) {
@@ -196,7 +209,7 @@ export function KidsMinistryPanel({
       if (!response.ok) setError(result.error ?? "Could not reach the ministry lead.");
       else setMessage(result.delivery?.sent ? "Private alert sent to Kids Ministry leadership. Call directly if immediate help is needed." : "Leader notification not confirmed. Contact leadership directly.");
     } catch { setError("Could not notify leadership. Call directly."); }
-    finally { setAlertingId(""); }
+    finally { setAlertingId(""); setContactEntry(null); }
   }
 
   async function teacherCheckIn() {
@@ -475,60 +488,38 @@ export function KidsMinistryPanel({
     setTab("pickup");
   }
 
+  const moreTabs = tabs.filter((item) =>
+    ["lessons", "classrooms", "team", "leader", "training", "incidents", "settings"].includes(item.id)
+    && (item.id !== "leader" || data?.canManageKidsMinistry),
+  );
+  const dockTab = ["home", "checkin", "roster", "pickup"].includes(tab) ? tab : "more";
+
+  function openTab(next: TabId) {
+    setTab(next);
+    setMoreOpen(false);
+    setContactEntry(null);
+  }
+
   return (
-    <div className="space-y-6">
-      <Card>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="text-sm">
-            <span className="mb-1 block text-night-600">Service</span>
-            <select
-              value={service}
-              onChange={(event) => setService(event.target.value)}
-              className="rounded-xl border border-night-900/10 bg-sand-50 px-3 py-2.5 text-sm"
-            >
+    <div className="kids-shell">
+      <header className="kids-hero">
+        <div className="kids-hero-top">
+          <Link className="kids-return" href="/">
+            <span aria-hidden="true">←</span>
+            Church App
+          </Link>
+          <label className="kids-service">
+            <span className="sr-only">Service</span>
+            <select value={service} onChange={(event) => setService(event.target.value)}>
               {(data?.services ?? ["Friday Evening", "Sunday Morning"]).map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
+                <option key={item} value={item}>{item}</option>
               ))}
             </select>
           </label>
-          <label className="text-sm">
-            <span className="mb-1 block text-night-600">Lesson week</span>
-            <input
-              type="date"
-              value={weekStarting}
-              onChange={(event) => setWeekStarting(event.target.value)}
-              className="rounded-xl border border-night-900/10 bg-sand-50 px-3 py-2.5 text-sm"
-            />
-          </label>
-          <Button variant="secondary" onClick={() => load()} disabled={loading}>
-            Refresh
-          </Button>
-          <p className="text-xs text-night-500 sm:ml-auto sm:self-center">
-            Roster updates automatically every 15 seconds.
-          </p>
         </div>
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          {tabs
-            .filter((item) => item.id !== "leader" || data?.canManageKidsMinistry)
-            .map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`rounded-full px-4 py-2 text-sm font-medium ${
-                tab === item.id
-                  ? "bg-night-900 text-white"
-                  : "bg-sand-100 text-night-700 hover:bg-sand-200"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </Card>
+        <h1>Shanah Kids</h1>
+      </header>
+      <div className="kids-scroll">
 
       {error && (
         <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
@@ -546,12 +537,27 @@ export function KidsMinistryPanel({
           {tab === "home" && (
             <KidsTeacherHomeTab
               service={service}
-              todayAssignment={data.todayAssignment ?? null}
+              attendance={data.attendance ?? {
+                checkedIn: 0,
+                checkedInLabel: "Service-wide",
+                awaitingPickup: 0,
+                checkedOut: 0,
+                guestArrivals: 0,
+                assignmentLabel: data.canManageKidsMinistry ? "Service oversight" : "None",
+                assignmentValid: false,
+                serviceCheckedIn: 0,
+                scopeNote: data.canManageKidsMinistry
+                  ? "These counts are service-wide. You are not assigned to one classroom."
+                  : "No classroom assignment. The checked-in count is service-wide and those children are not assigned to you.",
+              }}
               myLesson={data.myLesson ?? null}
-              rosterForRoom={data.rosterForRoom ?? data.roster}
-              headcount={data.headcount}
-              onOpenCheckIn={() => setTab("checkin")}
-              onOpenRoster={() => setTab("roster")}
+              onOpenCheckIn={() => openTab("checkin")}
+              onOpenRoster={() => openTab("roster")}
+              onOpenPickup={() => openTab("pickup")}
+              onOpenContact={() => {
+                if (data.roster.length === 1) setContactEntry(data.roster[0]);
+                else openTab("roster");
+              }}
             />
           )}
           {tab === "team" && user && (
@@ -586,10 +592,9 @@ export function KidsMinistryPanel({
           {tab === "checkin" && (
             <div className="space-y-4">
               <KidsArrivalQueue service={service} onCheckedIn={()=>void load({silent:true})} />
-              <Card className="border-[#dfceb0] bg-[#faf5eb] dark:border-slate-600 dark:bg-slate-900">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#85643d] dark:text-amber-200">Shanah Kids · Teacher station</p>
-                <h2 className="mt-2 font-display text-2xl font-bold text-night-900 dark:text-white">Welcome children into their rooms</h2>
-                <p className="mt-2 text-sm leading-6 text-night-700 dark:text-slate-200">Choose a returning child or add a new one. Confirm the guardian and authorized pickup adult before completing check-in.</p>
+              <Card>
+                <h2 className="text-lg font-bold text-night-900 dark:text-white">Rooms for this service</h2>
+                <p className="mt-2 text-sm leading-6 text-night-700 dark:text-slate-200">{data.attendance?.scopeNote}</p>
                 <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {data.headcount.map((item) => <div key={item.ageGroup} className="rounded-xl border border-[#e4d4b9] bg-white p-3 dark:border-slate-600 dark:bg-slate-800"><p className="text-xs font-semibold text-night-600 dark:text-slate-300">{item.ageGroup}</p><p className="mt-1 text-2xl font-bold text-night-900 dark:text-white">{item.count}</p></div>)}
                 </div>
@@ -670,7 +675,7 @@ export function KidsMinistryPanel({
           )}
           {tab === "roster" && (
             <div className="space-y-6">
-              <KidsParentAlerts roster={(data.rosterForRoom ?? data.roster).map(entry=>({id:entry.id,childName:entry.childName,parentPhone:entry.parentPhone,parentNotice:entry.parentNotice}))} />
+              <KidsParentAlerts showRosterActions={false} roster={data.roster.map(entry=>({id:entry.id,childName:entry.childName,parentPhone:entry.parentPhone,parentNotice:entry.parentNotice}))} />
               {data.roster.some((e) => e.hasAllergyAlert || e.hasMedicalAlert) && (
                 <Card className="border-amber-200 bg-amber-50">
                   <h2 className="font-display text-lg font-semibold text-amber-950">
@@ -694,102 +699,40 @@ export function KidsMinistryPanel({
                 </Card>
               )}
 
-              <Card>
-                <h2 className="font-display text-xl font-semibold text-night-900">
-                  Room headcount
-                </h2>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  {data.headcount.map((room) => (
-                    <div key={room.ageGroup} className="rounded-xl bg-sand-50 px-4 py-3">
-                      <p className="text-sm text-night-600">{room.ageGroup}</p>
-                      <p className="font-display text-2xl font-semibold text-night-900">
-                        {room.count}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-
-              <Card>
-                <h2 className="font-display text-xl font-semibold text-night-900">
-                  Active roster
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-night-700 dark:text-slate-200">
-                  For each child: request a guardian, call directly, or alert your ministry lead. App alerts are
-                  not proof of receipt. For emergencies, follow the church safety plan and call 911 when
-                  appropriate.
-                </p>
+              <ul className="kids-roster">
                 {data.roster.length === 0 ? (
-                  <p className="mt-3 text-sm text-night-500">No children checked in for this service.</p>
-                ) : (
-                  <ul className="mt-4 space-y-3">
-                    {[...data.roster]
-                      .sort((a, b) => {
-                        const score = (e: (typeof data.roster)[number]) =>
-                          (e.hasMedicalAlert ? 2 : 0) + (e.hasAllergyAlert ? 1 : 0);
-                        return score(b) - score(a);
-                      })
-                      .map((entry) => (
-                      <li
-                        key={entry.id}
-                        className={`rounded-xl border px-4 py-3 text-sm ${
-                          entry.hasMedicalAlert
-                            ? "border-red-200 bg-red-50/80"
-                            : entry.hasAllergyAlert
-                              ? "border-amber-200 bg-amber-50/80"
-                              : "border-night-900/5 bg-sand-50"
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <p className="font-semibold text-night-900">{entry.childName}</p>
-                            <p className="text-night-600">
-                              {entry.ageGroup} · Parent: {entry.parentName}
-                            </p>
-                            <p className="text-night-500">Code {entry.securityCode}</p>
-                            {(entry.hasAllergyAlert || entry.hasMedicalAlert) && (
-                              <div className="mt-2 flex flex-wrap gap-2">
-                                {entry.hasAllergyAlert && (
-                                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
-                                    Allergy: {entry.allergies}
-                                  </span>
-                                )}
-                                {entry.hasMedicalAlert && (
-                                  <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800">
-                                    Medical: {entry.medicalNotes}
-                                  </span>
-                                )}
-                              </div>
-                            )}
-                            {entry.authorizedPickup && entry.authorizedPickup.length > 0 && (
-                              <p className="mt-2 text-xs text-night-500">
-                                Authorized pickup:{" "}
-                                {entry.authorizedPickup.map((contact) => contact.name).join(", ")}
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex flex-wrap gap-2">
-                            <div className="flex flex-wrap gap-2">
-                              <Button variant="secondary" disabled={alertingId === entry.id} onClick={() => void messageParent(entry, "request")}>Request parent</Button>
-                              <Button variant="secondary" disabled={alertingId === entry.id} onClick={() => void messageParent(entry, "pickup")}>Pickup ready</Button>
-                              <Button variant="secondary" disabled={alertingId === entry.id} onClick={() => void messageParent(entry, "urgent")}>Urgent parent alert</Button>
-                            </div>
-                            {entry.parentNotice ? <p className="text-sm font-semibold text-night-700">{entry.parentNotice}</p> : null}
-                            <Button variant="secondary" disabled={alertingId === entry.id} onClick={() => void escalateToLead(entry)}>Alert ministry lead</Button>
-                            {entry.parentPhone ? <a className="inline-flex min-h-11 items-center rounded-xl border border-night-900/15 px-3 py-2 font-semibold text-night-900" href={`tel:${entry.parentPhone}`}>Call {entry.parentPhone}</a> : null}
-                            <Button variant="secondary" onClick={() => prefillPickup(entry)}>
-                              Verify pickup
-                            </Button>
-                            <Button variant="secondary" onClick={() => prefillIncident(entry)}>
-                              Log incident
-                            </Button>
-                          </div>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Card>
+                  <li className="kids-empty">
+                    {data.attendance?.assignmentValid || data.canManageKidsMinistry
+                      ? "No children checked in for this service."
+                      : "No classroom assignment. Checked-in children are not listed as your roster."}
+                  </li>
+                ) : [...data.roster]
+                  .sort((a, b) => {
+                    const score = (e: (typeof data.roster)[number]) =>
+                      (e.hasMedicalAlert ? 2 : 0) + (e.hasAllergyAlert ? 1 : 0);
+                    return score(b) - score(a);
+                  })
+                  .map((entry) => (
+                    <li key={entry.id} className={`kids-row${entry.hasMedicalAlert ? " is-medical" : entry.hasAllergyAlert ? " is-allergy" : ""}`}>
+                      <span className="kids-avatar" aria-hidden="true">{childInitials(entry.childName)}</span>
+                      <span className="kids-row-main">
+                        <span className="kids-row-name">{entry.childName}</span>
+                        <span className="kids-row-meta">{entry.ageGroup} · Checked in · {formatKidsTime(entry.checkedInAt)}</span>
+                        <span className="kids-row-meta">Code {entry.securityCode}</span>
+                        {(entry.hasAllergyAlert || entry.hasMedicalAlert) && (
+                          <span className="kids-row-meta">
+                            {entry.hasAllergyAlert ? `Allergy: ${entry.allergies}` : ""}
+                            {entry.hasAllergyAlert && entry.hasMedicalAlert ? " · " : ""}
+                            {entry.hasMedicalAlert ? `Medical: ${entry.medicalNotes}` : ""}
+                          </span>
+                        )}
+                      </span>
+                      <button type="button" className="kids-contact" onClick={() => setContactEntry(entry)}>
+                        Contact Parent
+                      </button>
+                    </li>
+                  ))}
+              </ul>
             </div>
           )}
 
@@ -831,8 +774,44 @@ export function KidsMinistryPanel({
             </Card>
           )}
 
+          {tab === "classrooms" && (
+            <Card>
+              <h2 className="font-display text-xl font-semibold text-night-900">
+                {data.attendance?.assignmentValid ? "Your classroom" : "Service-wide attendance"}
+              </h2>
+              <p className="mt-2 text-sm text-night-600">{data.attendance?.scopeNote}</p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {data.headcount.map((room) => (
+                  <div key={room.ageGroup} className="rounded-xl bg-sand-50 px-4 py-3">
+                    <p className="text-sm text-night-600">{room.ageGroup}</p>
+                    <p className="font-display text-2xl font-semibold text-night-900">{room.count}</p>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+
+          {tab === "settings" && (
+            <Card>
+              <h2 className="font-display text-xl font-semibold text-night-900">Settings</h2>
+              <p className="mt-2 text-sm text-night-700">Classroom: {data.attendance?.assignmentLabel ?? "None"}.</p>
+              <p className="mt-2 text-sm text-night-700">The roster refreshes every 15 seconds while this page is open.</p>
+              <p className="mt-2 text-sm text-night-700">Text messages to parents stay off until the church separately authorizes them. App notifications and telephone contact still follow each family's available channel.</p>
+              <Button className="mt-4" variant="secondary" onClick={() => load()} disabled={loading}>Refresh</Button>
+            </Card>
+          )}
+
           {tab === "lessons" && (
             <div className="space-y-6">
+              <label className="block text-sm font-semibold text-night-700">
+                Lesson week
+                <input
+                  type="date"
+                  value={weekStarting}
+                  onChange={(event) => setWeekStarting(event.target.value)}
+                  className="mt-1 block rounded-xl border border-night-900/10 bg-sand-50 px-3 py-2.5 text-sm"
+                />
+              </label>
               {data.canManageKidsMinistry && (
                 <Card>
                   <h2 className="font-display text-xl font-semibold text-night-900">
@@ -1064,6 +1043,106 @@ export function KidsMinistryPanel({
           )}
         </>
       )}
+      </div>
+      {moreOpen ? (
+        <>
+          <button type="button" className="kids-backdrop" aria-label="Close menu" onClick={() => setMoreOpen(false)} />
+          <div className="kids-sheet" id="kids-more">
+            {moreTabs.map((item) => (
+              <button key={item.id} type="button" className="kids-sheet-link" aria-current={tab === item.id ? "page" : undefined} onClick={() => openTab(item.id)}>
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+      {contactEntry ? (
+        <ContactParentSheet
+          entry={contactEntry}
+          busy={alertingId === contactEntry.id}
+          onClose={() => setContactEntry(null)}
+          onNotice={(kind) => void messageParent(contactEntry, kind)}
+          onLead={() => void escalateToLead(contactEntry)}
+          onPickup={() => prefillPickup(contactEntry)}
+          onIncident={() => prefillIncident(contactEntry)}
+        />
+      ) : null}
+      <nav className="kids-dock" aria-label="Shanah Kids">
+        {([
+          ["home", "Overview"],
+          ["checkin", "Check in"],
+          ["roster", "Roster"],
+          ["pickup", "Pickup"],
+        ] as const).map(([id, label]) => (
+          <button key={id} type="button" className="kids-dock-tab" aria-current={dockTab === id ? "page" : undefined} onClick={() => openTab(id)}>
+            {label}
+          </button>
+        ))}
+        <button type="button" className="kids-dock-tab" aria-expanded={moreOpen} aria-current={dockTab === "more" ? "page" : undefined} aria-controls="kids-more" onClick={() => setMoreOpen((open) => !open)}>
+          More
+        </button>
+      </nav>
     </div>
+  );
+}
+
+function childInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return (parts[0]?.[0] ?? "?").concat(parts[1]?.[0] ?? "").toUpperCase();
+}
+
+function formatKidsTime(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", hour: "numeric", minute: "2-digit" }).format(date);
+}
+
+function ContactParentSheet({
+  entry,
+  busy,
+  onClose,
+  onNotice,
+  onLead,
+  onPickup,
+  onIncident,
+}: {
+  entry: KidsRosterEntry;
+  busy: boolean;
+  onClose: () => void;
+  onNotice: (kind: "check_in" | "request" | "pickup" | "urgent" | "checkout") => void;
+  onLead: () => void;
+  onPickup: () => void;
+  onIncident: () => void;
+}) {
+  const contact = entry.contact;
+  return (
+    <>
+      <button type="button" className="kids-backdrop" aria-label="Close parent contact" onClick={onClose} />
+      <section className="kids-sheet" role="dialog" aria-labelledby="kids-contact-title">
+        <h2 id="kids-contact-title">Contact {entry.parentName}</h2>
+        <p className="kids-sheet-note">{entry.childName} · {entry.ageGroup}</p>
+        <ul className="kids-channel">
+          <li>App notifications: {contact?.appAvailable ? "available" : "not available"}</li>
+          <li>Text messages: {contact?.smsTransmission === "ready" ? "ready" : "off until the church authorizes them"}</li>
+          <li>Text consent: {contact?.smsConsent === "documented" ? "documented" : contact?.smsConsent === "required" ? "required" : "no phone on file"}</li>
+          <li>Telephone: {contact?.callAvailable ? "available" : "no number on file"}</li>
+          <li>Latest notice: {entry.parentNotice ?? "none recorded"}{entry.parentNoticeChannel ? ` · ${entry.parentNoticeChannel}` : ""}</li>
+        </ul>
+        <button type="button" className="kids-sheet-link" disabled={busy} onClick={() => onNotice("check_in")}>Check-in confirmation</button>
+        <button type="button" className="kids-sheet-link" disabled={busy} onClick={() => onNotice("request")}>Request Parent</button>
+        <button type="button" className="kids-sheet-link" disabled={busy} onClick={() => onNotice("pickup")}>Ready for pickup</button>
+        <button type="button" className="kids-sheet-link" disabled={busy} onClick={() => onNotice("urgent")}>Urgent parental attention</button>
+        <button type="button" className="kids-sheet-link" disabled={busy} onClick={() => onNotice("checkout")}>Checkout confirmation</button>
+        <p className="kids-sheet-note">Checkout confirmation notifies the guardian. It does not release the child.</p>
+        {entry.parentPhone ? (
+          <a className="kids-sheet-link" href={`tel:${entry.parentPhone}`}>Call parent</a>
+        ) : (
+          <p className="kids-sheet-note">No parent telephone number is on file.</p>
+        )}
+        <button type="button" className="kids-sheet-link" disabled={busy} onClick={onLead}>Alert ministry lead</button>
+        <button type="button" className="kids-sheet-link" onClick={onPickup}>Verify pickup</button>
+        <button type="button" className="kids-sheet-link" onClick={onIncident}>Log incident</button>
+      </section>
+    </>
   );
 }
