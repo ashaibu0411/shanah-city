@@ -82,6 +82,7 @@ export type TransmissionEnv = {
   schedulerEnabled: boolean;
   paused: boolean;
   limitApproved: boolean;
+  individualDisabled: boolean;
   groupDisabled: boolean;
   bulkDisabled: boolean;
   scheduleDisabled: boolean;
@@ -108,7 +109,7 @@ export function transmissionPermissions(role: CommunicationsRole, env: Transmiss
     canPrepare: staff,
     canSubmitForApproval: role === "administrator" || role === "ministry_leader",
     canApprove: pastor,
-    canSendIndividual: open && env.individualEnabled,
+    canSendIndividual: open && env.individualEnabled && !env.individualDisabled,
     canSendGroup: open && env.groupEnabled && !env.groupDisabled,
     canSendBulk: open && env.bulkEnabled && !env.bulkDisabled,
     canScheduleSend: open && env.schedulerEnabled && !env.scheduleDisabled,
@@ -122,11 +123,13 @@ export function liveSendAllowed(input: {
   scope: SendScope;
   audienceScope: Exclude<SendScope, "scheduled">;
   confirmed: boolean;
+  confirmBulk?: boolean;
   transportConfigured: boolean;
   permissions: TransmissionPermissions;
 }) {
   if (input.role !== "senior_pastor") return { ok: false, reason: "Only the Senior Pastor can send." };
   if (!input.confirmed) return { ok: false, reason: "Confirm the exact message before sending." };
+  if (input.audienceScope === "bulk" && input.confirmBulk !== true) return { ok: false, reason: "Confirm the recipient count, exclusions, cost, and remaining budget before a large send." };
   if (!input.transportConfigured) return { ok: false, reason: "Twilio is not configured." };
   if (!input.permissions.canManageSpend) return { ok: false, reason: "Sending is disabled." };
   const audienceOk = input.audienceScope === "individual"

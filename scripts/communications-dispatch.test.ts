@@ -18,6 +18,7 @@ function gates(overrides: Partial<TransmissionEnv> = {}): TransmissionEnv {
     limitApproved: false,
     groupDisabled: false,
     bulkDisabled: false,
+    individualDisabled: false,
     scheduleDisabled: false,
     ...overrides,
   };
@@ -210,6 +211,30 @@ const denied = liveSendAllowed({
   permissions: transmissionPermissions("administrator", gates({ individualEnabled: true, limitApproved: true })),
 });
 assert.equal(denied.ok, false);
+const bulkUnconfirmed = liveSendAllowed({
+  role: "senior_pastor",
+  scope: "individual",
+  audienceScope: "bulk",
+  confirmed: true,
+  confirmBulk: false,
+  transportConfigured: true,
+  permissions: transmissionPermissions("senior_pastor", gates({ individualEnabled: true, bulkEnabled: true, limitApproved: true })),
+});
+assert.equal(bulkUnconfirmed.ok, false);
+assert.match(bulkUnconfirmed.reason ?? "", /remaining budget/);
+const bulkConfirmed = liveSendAllowed({
+  role: "senior_pastor",
+  scope: "individual",
+  audienceScope: "bulk",
+  confirmed: true,
+  confirmBulk: true,
+  transportConfigured: true,
+  permissions: transmissionPermissions("senior_pastor", gates({ individualEnabled: true, bulkEnabled: true, limitApproved: true })),
+});
+assert.equal(bulkConfirmed.ok, true);
+const individualPaused = transmissionPermissions("senior_pastor", gates({ individualEnabled: true, limitApproved: true, individualDisabled: true }));
+assert.equal(individualPaused.canSendIndividual, false);
+assert.equal(individualPaused.canSendGroup, false);
 const due = new Date("2026-12-13T01:00:00.000Z");
 assert.equal(scheduleDecision({ dueAt: due, now: due, staleMinutes: 90, enabled: false, alreadyRan: false }), "disabled");
 assert.equal(scheduleDecision({ dueAt: due, now: new Date(due.getTime() + 10 * 60 * 1000), staleMinutes: 90, enabled: true, alreadyRan: true }), "skip_duplicate");

@@ -53,6 +53,7 @@ export type DispatchPlan = {
   overLimit: boolean;
   transmit: boolean;
   reason: string | null;
+  purpose: "sms_individual" | "sms_group" | "sms_bulk";
 };
 
 function unresolved(prior: PriorSubmission) {
@@ -149,13 +150,14 @@ export function planDispatch(input: {
     overLimit: !decision.allowed,
     transmit,
     reason,
+    purpose: input.kind === "individual" ? "sms_individual" : input.kind === "group" ? "sms_group" : "sms_bulk",
   };
 }
 
 export type SmsSendResult = { sid: string } | { ambiguous: true } | { failed: true; errorCode: string | null };
 
 export type SmsProvider = {
-  send(message: { idempotencyKey: string; phone: string; body: string }): Promise<SmsSendResult>;
+  send(message: { idempotencyKey: string; phone: string; body: string; purpose: string }): Promise<SmsSendResult>;
 };
 
 export async function executeDispatch(plan: DispatchPlan, provider: SmsProvider | null) {
@@ -164,7 +166,7 @@ export async function executeDispatch(plan: DispatchPlan, provider: SmsProvider 
   }
   const submitted: { idempotencyKey: string; status: string; sid?: string }[] = [];
   for (const item of plan.eligible) {
-    const result = await provider.send({ idempotencyKey: item.idempotencyKey, phone: item.phone, body: plan.body });
+    const result = await provider.send({ idempotencyKey: item.idempotencyKey, phone: item.phone, body: plan.body, purpose: plan.purpose });
     if ("ambiguous" in result) {
       submitted.push({ idempotencyKey: item.idempotencyKey, status: "ambiguous" });
       continue;
