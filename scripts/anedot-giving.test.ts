@@ -17,7 +17,7 @@ import {
   parseAnedotWebhookJson,
 } from "../src/lib/anedot-payload";
 import { anedotFundForPageName, resolveAnedotFundToGivingFund } from "../src/lib/anedot-fund-map";
-import { anedotPastorReviewReady, anedotSourceCode, resolveAnedotCheckoutTarget } from "../src/lib/anedot-pages";
+import { anedotPastorReviewReady, anedotSourceCode, mainPageFundCheckout, resolveAnedotCheckoutTarget } from "../src/lib/anedot-pages";
 import { anedotPublicCheckoutAvailable } from "../src/lib/anedot-env";
 import { anedotPageAllowed } from "../src/lib/anedot-env";
 import {
@@ -277,6 +277,9 @@ assert.match(url, /frequency=monthly/);
 assert.match(url, /fund_ids=1001/);
 assert.match(url, /source_code=shanah_city_giving/);
 assert.match(url, /utm_content=intent-1/);
+assert.equal(mainPageFundCheckout("tithe", undefined).ok, true);
+assert.equal(mainPageFundCheckout("offering", undefined).ok, false);
+assert.equal(mainPageFundCheckout("offering", "2002").ok, true);
 assert.equal(anedotSourceCode("building"), "shanah_city_building_fund");
 assert.equal(anedotSourceCode("covenant"), "shanah_city_covenant_partners");
 assert.equal(resolveAnedotFundToGivingFund({ name: "Covenant Partners" }, {}), "tithe");

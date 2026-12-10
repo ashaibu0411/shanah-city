@@ -7,6 +7,7 @@ import { createAnedotGivingIntent } from "@/lib/anedot-intent-server";
 import {
   anedotPastorReviewReady,
   anedotSourceCode,
+  mainPageFundCheckout,
   resolveAnedotCheckoutTarget,
   type AnedotDestination,
 } from "@/lib/anedot-pages";
@@ -91,13 +92,18 @@ export async function POST(request: Request) {
   if (!target.ok) return NextResponse.json({ error: target.error }, { status: 409 });
 
   const fundMap = invertFundMap(parseAnedotFundAllowlist());
+  const fundAnedotIdentifier = target.destination === "main" ? fundMap[target.fund] : undefined;
+  if (target.destination === "main") {
+    const fundReady = mainPageFundCheckout(target.fund, fundAnedotIdentifier);
+    if (!fundReady.ok) return NextResponse.json({ error: fundReady.error }, { status: 409 });
+  }
   const result = await createAnedotGivingIntent({
     userId: pastor.id,
     amount,
     fund: target.fund,
     frequency,
     coverFees,
-    fundAnedotIdentifier: target.destination === "main" ? fundMap[target.fund] : undefined,
+    fundAnedotIdentifier,
     actionPageUrl: target.pageUrl,
     sourceCode: anedotSourceCode(target.destination),
   });

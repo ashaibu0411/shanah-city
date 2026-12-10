@@ -1,19 +1,28 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export function financeReceiptToken(contributionId: string, secret: string) {
-  if (!secret.trim() || !/^[A-Za-z0-9_-]{4,80}$/.test(contributionId)) return null;
-  const signature = createHmac("sha256", secret).update(contributionId).digest("base64url");
-  return `${contributionId}.${signature}`;
+const TOKEN_ID = /^[A-Za-z0-9_-]{4,80}$/;
+const TOKEN_EXP = /^\d{10}$/;
+/** Covers the following tax year. Voiding the contribution revokes the link. */
+export const FINANCE_RECEIPT_TTL_SECONDS = 60 * 60 * 24 * 730;
+
+/** Opaque HMAC token. The URL carries no donor name, email, phone, or member id. */
+export function financeReceiptToken(contributionId: string, secret: string, now = new Date()) {
+  if (!secret.trim() || !TOKEN_ID.test(contributionId)) return null;
+  const exp = Math.floor(now.getTime() / 1000) + FINANCE_RECEIPT_TTL_SECONDS;
+  const payload = `${contributionId}.${exp}`;
+  const signature = createHmac("sha256", secret).update(payload).digest("base64url");
+  return `${payload}.${signature}`;
 }
 
-export function readFinanceReceiptToken(token: string, secret: string) {
-  const separator = token.indexOf(".");
-  if (separator < 1 || !secret.trim()) return null;
-  const id = token.slice(0, separator);
-  const signature = token.slice(separator + 1);
-  const expected = createHmac("sha256", secret).update(id).digest("base64url");
-  const left = Buffer.from(expected);
-  const right = Buffer.from(signature);
+export function readFinanceReceiptToken(token: string, secret: string, now = new Date()) {
+  if (!secret.trim()) return null;
+  const [id, expRaw, signature, extra] = token.split(".");
+  if (!id || !expRaw || !signature || extra || !TOKEN_ID.test(id) || !TOKEN_EXP.test(expRaw)) return null;
+  const exp = Number(expRaw);
+  if (!Number.isSafeInteger(exp) || exp * 1000 <= now.getTime()) return null;
+  const expected = createHmac("sha256", secret).update(`${id}.${expRaw}`).digest("base64url");
+  const left = Buffer.from(signature);
+  const right = Buffer.from(expected);
   if (left.length !== right.length || !timingSafeEqual(left, right)) return null;
   return id;
 }

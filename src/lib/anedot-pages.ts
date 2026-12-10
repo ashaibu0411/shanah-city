@@ -71,3 +71,15 @@ export function resolveAnedotCheckoutTarget(input: {
   }
   return { ok: true, destination: input.destination, pageUrl, fund: input.fund };
 }
+
+/**
+ * The main Action Page records its own fund when no fund id is sent.
+ * Tithe matches that page. Any other fund needs its own Anedot id, or the checkout stays closed.
+ */
+export function mainPageFundCheckout(fund: GivingFund, fundIdentifier: string | undefined) {
+  if (fund === "tithe" || fundIdentifier?.trim()) return { ok: true as const };
+  return {
+    ok: false as const,
+    error: "This fund is not connected to its own Anedot classification, so the checkout was not opened.",
+  };
+}

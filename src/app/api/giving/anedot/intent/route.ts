@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { anedotPublicCheckoutAvailable, parseAnedotFundAllowlist } from "@/lib/anedot-env";
 import { createAnedotGivingIntent } from "@/lib/anedot-intent-server";
-import { anedotSourceCode, resolveAnedotCheckoutTarget, type AnedotDestination } from "@/lib/anedot-pages";
+import { anedotSourceCode, mainPageFundCheckout, resolveAnedotCheckoutTarget, type AnedotDestination } from "@/lib/anedot-pages";
 import {
   GIVING_CHECKOUT_FUNDS,
   GIVING_CHECKOUT_FREQUENCIES,
@@ -78,6 +78,10 @@ export async function POST(request: Request) {
 
   const fundMap = invertFundMap(parseAnedotFundAllowlist());
   const fundAnedotIdentifier = target.destination === "main" ? fundMap[target.fund] : undefined;
+  if (target.destination === "main") {
+    const fundReady = mainPageFundCheckout(target.fund, fundAnedotIdentifier);
+    if (!fundReady.ok) return NextResponse.json({ error: fundReady.error }, { status: 409 });
+  }
 
   const result = await createAnedotGivingIntent({
     userId: user?.id,

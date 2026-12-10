@@ -223,7 +223,7 @@ export function anedotReviewShouldAlert(existing: { alertedAt: Date | null } | n
 export function anedotReviewLabel(reason: string) {
   switch (reason) {
     case "fund_mismatch":
-      return "Completed payment is waiting. The fund does not match the checkout.";
+      return "Completed payment is waiting. The checkout fund and Anedot fund differ. Finance chooses the classification before anything is posted.";
     case "amount_mismatch":
       return "Completed payment is waiting. The amount does not match the checkout.";
     case "missing_amount":
