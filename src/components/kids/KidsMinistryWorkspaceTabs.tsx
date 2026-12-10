@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type {
   KidsAnnouncement,
   KidsLeaderSnapshot,
@@ -11,29 +11,51 @@ import type {
 import type { KidsChildSearchResult } from "@/lib/kids-workspace-types";
 import type { KidsLesson } from "@/lib/kids-types";
 import type { KidsAttendanceSummary } from "@/lib/kids-server";
+import { KidsTeamPanel } from "@/components/kids/KidsTeamPanel";
 import { Button, Card } from "@/components/ui";
 
 const ROOM_TINTS = ["#FDBA74", "#DCFCE7", "#DBEAFE", "#F3E8FF"];
+
+function KidsIcon({ name }: { name: "check" | "roster" | "pickup" | "parent" }) {
+  const common = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
+  if (name === "check") {
+    return <svg {...common}><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /><polyline points="10 17 15 12 10 7" /><line x1="15" x2="3" y1="12" y2="12" /></svg>;
+  }
+  if (name === "roster") {
+    return <svg {...common}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>;
+  }
+  if (name === "pickup") {
+    return <svg {...common}><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2" /><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2" /><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8" /><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" /></svg>;
+  }
+  return <svg {...common}><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /></svg>;
+}
 
 export function KidsTeacherHomeTab({
   service,
   attendance,
   rooms,
   myLesson,
+  canManage = false,
   onOpenCheckIn,
   onOpenRoster,
+  onOpenRoom,
   onOpenPickup,
   onOpenContact,
+  onOpenTeam,
 }: {
   service: string;
   attendance: KidsAttendanceSummary;
   rooms: { ageGroup: string; count: number }[];
   myLesson: KidsLesson | null;
+  canManage?: boolean;
   onOpenCheckIn: () => void;
   onOpenRoster: () => void;
+  onOpenRoom: (ageGroup: string) => void;
   onOpenPickup: () => void;
   onOpenContact: () => void;
+  onOpenTeam?: () => void;
 }) {
+  const lessonLabel = myLesson?.status === "published" ? "Lesson ready" : "Lesson pending";
   return (
     <div className="kids-home">
       <dl className="kids-stats">
@@ -49,49 +71,47 @@ export function KidsTeacherHomeTab({
           <dt>Checked out</dt>
           <dd>{attendance.checkedOut}</dd>
         </div>
-        <div>
-          <dt>Guests</dt>
-          <dd>{attendance.guestArrivals}</dd>
-        </div>
-        <div>
-          <dt>Classroom</dt>
-          <dd className="kids-stat-text">{attendance.assignmentLabel}</dd>
-        </div>
-        <div>
-          <dt>{service}</dt>
-          <dd className="kids-stat-text">{myLesson?.status === "published" ? "Lesson ready" : "Lesson pending"}</dd>
-        </div>
       </dl>
+      <ul className="kids-secondary">
+        <li><span>Classroom</span><strong>{attendance.assignmentLabel}</strong></li>
+        <li><span>{service}</span><strong>{lessonLabel}</strong></li>
+        <li><span>Guests</span><strong>{attendance.guestArrivals}</strong></li>
+      </ul>
       <p className="kids-scope">{attendance.scopeNote}</p>
       {attendance.assignmentValid ? (
         <p className="kids-scope">Service-wide checked in: {attendance.serviceCheckedIn}.</p>
       ) : null}
       <div className="kids-actions" aria-label="Quick actions">
         <button type="button" className="kids-action" onClick={onOpenCheckIn}>
-          <span className="kids-orb kids-orb-check" aria-hidden="true">In</span>
+          <span className="kids-orb kids-orb-check" aria-hidden="true"><KidsIcon name="check" /></span>
           <span>Check in</span>
         </button>
         <button type="button" className="kids-action" onClick={onOpenRoster}>
-          <span className="kids-orb kids-orb-roster" aria-hidden="true">Ro</span>
+          <span className="kids-orb kids-orb-roster" aria-hidden="true"><KidsIcon name="roster" /></span>
           <span>Roster</span>
         </button>
         <button type="button" className="kids-action" onClick={onOpenPickup}>
-          <span className="kids-orb kids-orb-pickup" aria-hidden="true">Up</span>
+          <span className="kids-orb kids-orb-pickup" aria-hidden="true"><KidsIcon name="pickup" /></span>
           <span>Pickup</span>
         </button>
         <button type="button" className="kids-action" onClick={onOpenContact}>
-          <span className="kids-orb kids-orb-parent" aria-hidden="true">Pa</span>
+          <span className="kids-orb kids-orb-parent" aria-hidden="true"><KidsIcon name="parent" /></span>
           <span>Contact Parent</span>
         </button>
       </div>
       <ul className="kids-rooms" aria-label="Classrooms">
         {rooms.map((room, index) => (
-          <li key={room.ageGroup} className="kids-room" style={{ background: ROOM_TINTS[index % ROOM_TINTS.length] }}>
-            <span>{room.ageGroup}</span>
-            <strong>{room.count}</strong>
+          <li key={room.ageGroup}>
+            <button type="button" className="kids-room" style={{ background: ROOM_TINTS[index % ROOM_TINTS.length] }} onClick={() => onOpenRoom(room.ageGroup)}>
+              <span>{room.ageGroup}</span>
+              <strong>{room.count}</strong>
+            </button>
           </li>
         ))}
       </ul>
+      {canManage && onOpenTeam ? (
+        <button type="button" className="kids-team-shortcut" onClick={onOpenTeam}>Ministry Team</button>
+      ) : null}
       {myLesson ? (
         <section className="kids-lesson">
           <h3>Current lesson</h3>
@@ -153,6 +173,7 @@ export function KidsRegisteredChildPicker({
 
 export function KidsTeamTab({
   assignments,
+  volunteers,
   myUserId,
   canManage,
   ageGroups,
@@ -161,8 +182,10 @@ export function KidsTeamTab({
   onConfirm,
   onRequestReplacement,
   onAssign,
+  onReload,
 }: {
   assignments: KidsTeacherAssignment[];
+  volunteers: KidsVolunteerProfile[];
   myUserId: string;
   canManage: boolean;
   ageGroups: string[];
@@ -170,11 +193,9 @@ export function KidsTeamTab({
   serviceDate: string;
   onConfirm: (id: string) => void;
   onRequestReplacement: (id: string) => void;
-  onAssign: (payload: { userId: string; ageGroup: string; role: string }) => void;
+  onAssign: (payload: { userId: string; ageGroup: string; role: string; serviceDate?: string }) => void;
+  onReload: () => Promise<void> | void;
 }) {
-  const [assignUserId, setAssignUserId] = useState("");
-  const [assignRoom, setAssignRoom] = useState(ageGroups[0] ?? "");
-  const [assignRole, setAssignRole] = useState("teacher");
   const mine = assignments.filter((row) => row.userId === myUserId);
 
   return (
@@ -210,146 +231,27 @@ export function KidsTeamTab({
       </Card>
 
       {canManage && (
+        <>
+        <KidsTeamPanel
+          volunteers={volunteers}
+          ageGroups={ageGroups}
+          service={service}
+          serviceDate={serviceDate}
+          onAssign={onAssign}
+          onReload={onReload}
+        />
         <Card>
-          <h2 className="text-lg font-bold text-night-900 dark:text-white">Assign teachers</h2>
-          <p className="mt-1 text-sm text-night-600">Date: {serviceDate} · {service}</p>
-          <AssignTeacherForm
-            assignUserId={assignUserId}
-            setAssignUserId={setAssignUserId}
-            assignRoom={assignRoom}
-            setAssignRoom={setAssignRoom}
-            assignRole={assignRole}
-            setAssignRole={setAssignRole}
-            ageGroups={ageGroups}
-            onAssign={() => {
-              if (!assignUserId.trim()) return;
-              onAssign({ userId: assignUserId.trim(), ageGroup: assignRoom, role: assignRole });
-              setAssignUserId("");
-            }}
-          />
-          <h3 className="mt-6 font-semibold text-night-900 dark:text-white">Coverage today</h3>
+          <h3 className="font-semibold text-night-900 dark:text-white">Coverage today</h3>
           <ul className="mt-2 space-y-2 text-sm">
             {assignments.map((row) => (
               <li key={row.id} className="rounded-lg bg-sand-50 px-3 py-2 dark:bg-slate-800">
-                {row.userName} · {row.ageGroup} · {row.role} ({row.status})
+                {row.userName}, {row.ageGroup}, {row.role} ({row.status})
               </li>
             ))}
           </ul>
         </Card>
+        </>
       )}
-    </div>
-  );
-}
-
-type MinistryMemberHit = {
-  id: string;
-  name: string;
-  email: string;
-  eligibleTeacher: boolean;
-  eligibleAssistant: boolean;
-};
-
-function AssignTeacherForm(props: {
-  assignUserId: string;
-  setAssignUserId: (value: string) => void;
-  assignRoom: string;
-  setAssignRoom: (value: string) => void;
-  assignRole: string;
-  setAssignRole: (value: string) => void;
-  ageGroups: string[];
-  onAssign: () => void;
-}) {
-  const [memberQuery, setMemberQuery] = useState("");
-  const [memberHits, setMemberHits] = useState<MinistryMemberHit[]>([]);
-  const [selectedMemberName, setSelectedMemberName] = useState("");
-
-  useEffect(() => {
-    const query = memberQuery.trim();
-    if (query.length < 2) {
-      setMemberHits([]);
-      return;
-    }
-    const timer = window.setTimeout(async () => {
-      const response = await fetch(
-        `/api/kids/ministry?memberSearch=${encodeURIComponent(query)}`,
-      );
-      const payload = await response.json();
-      if (response.ok) setMemberHits(payload.members ?? []);
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [memberQuery]);
-
-  return (
-    <div className="mt-3 grid gap-3 sm:grid-cols-2">
-      <div className="sm:col-span-2">
-        <label className="text-sm font-semibold">
-          Search team member
-          <input
-            value={memberQuery}
-            onChange={(e) => setMemberQuery(e.target.value)}
-            placeholder="Type first letters of name"
-            className="mt-1 block w-full rounded-xl border border-night-900/20 px-3 py-3 text-base"
-          />
-        </label>
-        {selectedMemberName && (
-          <p className="mt-2 text-sm text-night-700">
-            Selected: <strong>{selectedMemberName}</strong>
-          </p>
-        )}
-        {memberHits.length > 0 && (
-          <div className="mt-2 max-h-44 space-y-1 overflow-y-auto">
-            {memberHits.map((member) => (
-              <button
-                key={member.id}
-                type="button"
-                onClick={() => {
-                  props.setAssignUserId(member.id);
-                  setSelectedMemberName(member.name);
-                  setMemberQuery(member.name);
-                  setMemberHits([]);
-                }}
-                className="block w-full rounded-xl border border-night-900/10 bg-sand-50 px-3 py-2 text-left text-sm hover:bg-sand-100 dark:border-slate-600 dark:bg-slate-800"
-              >
-                <span className="block font-semibold">{member.name}</span>
-                <span className="text-xs text-night-600">
-                  {member.eligibleTeacher ? "Eligible lead teacher" : member.eligibleAssistant ? "Eligible assistant" : "Kids team member"}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      <label className="text-sm font-semibold">
-        Classroom
-        <select
-          value={props.assignRoom}
-          onChange={(e) => props.setAssignRoom(e.target.value)}
-          className="mt-1 block w-full rounded-xl border border-night-900/20 px-3 py-3 text-base"
-        >
-          {props.ageGroups.map((group) => (
-            <option key={group} value={group}>
-              {group}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="text-sm font-semibold">
-        Role
-        <select
-          value={props.assignRole}
-          onChange={(e) => props.setAssignRole(e.target.value)}
-          className="mt-1 block w-full rounded-xl border border-night-900/20 px-3 py-3 text-base"
-        >
-          <option value="teacher">Teacher</option>
-          <option value="assistant">Assistant</option>
-          <option value="substitute">Substitute</option>
-        </select>
-      </label>
-      <div className="flex items-end">
-        <Button className="min-h-12 w-full" onClick={props.onAssign}>
-          Assign
-        </Button>
-      </div>
     </div>
   );
 }

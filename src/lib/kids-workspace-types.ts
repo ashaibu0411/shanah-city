@@ -37,6 +37,10 @@ export type KidsVolunteerProfile = {
   safeguardingSelfAttestedAt?: string;
   safeguardingLeaderVerifiedAt?: string;
   availabilityNotes?: string;
+  /** Ministry access role. Classroom assignments stay on KidsTeacherAssignment. */
+  ministryRole?: string | null;
+  /** pending until safeguarding is verified. null means a legacy profile. */
+  accessStatus?: "pending" | "active" | "suspended" | "revoked" | null;
   updatedAt: string;
 };
 

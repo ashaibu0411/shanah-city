@@ -5,6 +5,10 @@ import { getGroupDetail, getGroups } from "@/lib/group-server";
 import { memberHasFullGroupAccess } from "@/lib/ministry-readiness-server";
 import { isUserInGroup } from "@/lib/media-group";
 import { isKidsMinistryGroup, KIDS_GROUP_ID } from "@/lib/kids-types";
+import { prisma } from "@/lib/db";
+import { useDatabase } from "@/lib/use-database";
+import { kidsLeaderCanManage, kidsWorkspaceAllowed, type KidsAccessProfile } from "@/lib/kids-team-access";
+import type { KidsVolunteerProfile } from "@/lib/kids-workspace-types";
 
 export { KIDS_GROUP_ID };
 
@@ -44,16 +48,39 @@ export async function userIsKidsMinistryAdmin(userId: string) {
   );
 }
 
+async function readKidsAccessProfile(userId: string): Promise<KidsAccessProfile> {
+  if (!useDatabase()) return null;
+  try {
+    const row = await prisma.kidsVolunteerProfile.findUnique({
+      where: { userId },
+      select: { ministryRole: true, accessStatus: true, safeguardingLeaderVerifiedAt: true },
+    });
+    if (!row) return null;
+    return {
+      ministryRole: row.ministryRole,
+      accessStatus: row.accessStatus as KidsVolunteerProfile["accessStatus"],
+      safeguardingLeaderVerifiedAt: row.safeguardingLeaderVerifiedAt?.toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function canAccessKidsMinistry(user: Pick<PublicMember, "id"> | null) {
   if (!user) return false;
   if (await canManageAsAdmin(user)) return true;
-  return userIsInKidsMinistryGroup(user.id);
+  const [profile, inGroup] = await Promise.all([
+    readKidsAccessProfile(user.id),
+    userIsInKidsMinistryGroup(user.id),
+  ]);
+  return kidsWorkspaceAllowed({ isAdmin: false, inGroup, profile });
 }
 
 export async function canManageKidsMinistry(user: PublicMember | null) {
   if (!user) return false;
   if (await canManageAsAdmin(user)) return true;
-  return userIsKidsMinistryAdmin(user.id);
+  if (await userIsKidsMinistryAdmin(user.id)) return true;
+  return kidsLeaderCanManage(await readKidsAccessProfile(user.id));
 }
 
 export async function getKidsMinistryPermissions(user: PublicMember | null) {

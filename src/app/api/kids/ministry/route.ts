@@ -57,10 +57,13 @@ import {
   resolveIncidentFromCheckIn,
   resolveKidsMinistryScope,
   sanitizeRosterEntry,
+  listAssignableKidsTeam,
   searchKidsMinistryMembers,
   verifyRegisteredChildForCheckIn,
   volunteerEligibleForAssignment,
 } from "@/lib/kids-ministry-policy-server";
+import { isKidsMinistryRole } from "@/lib/kids-team-access";
+import { searchChurchDirectory } from "@/lib/member-directory-server";
 import {
   enforceRateLimit,
   getClientIp,
@@ -135,6 +138,33 @@ export async function GET(request: Request) {
   const query = String(url.searchParams.get("memberSearch") ?? "").trim();
     if (query.length < 2) return NextResponse.json({ members: [] });
     return NextResponse.json({ members: await searchKidsMinistryMembers(query, 30) });
+  }
+
+  if (url.searchParams.has("directorySearch") || url.searchParams.has("approvedTeam")) {
+    if (!(await canManageKidsMinistry(user))) {
+      return NextResponse.json({ error: "Kids ministry admin access required." }, { status: 403 });
+    }
+    if (url.searchParams.has("approvedTeam")) {
+      return NextResponse.json({ members: await listAssignableKidsTeam() });
+    }
+    const query = String(url.searchParams.get("directorySearch") ?? "").trim();
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    if (query.length < 1) return NextResponse.json({ members: [], hasMore: false });
+    const directory = await searchChurchDirectory(query, offset);
+    const profiles = await listKidsVolunteerProfiles();
+    const byId = new Map(profiles.map((profile) => [profile.userId, profile]));
+    return NextResponse.json({
+      members: directory.members.map((member) => {
+        const profile = byId.get(member.id);
+        return {
+          ...member,
+          onTeam: Boolean(profile) && profile?.accessStatus !== "revoked",
+          teamStatus: profile?.accessStatus ?? (profile ? "legacy" : "none"),
+          ministryRole: profile?.ministryRole ?? null,
+        };
+      }),
+      hasMore: directory.hasMore,
+    });
   }
 
   const childSearch = url.searchParams.get("childSearch");
@@ -675,6 +705,10 @@ export async function POST(request: Request) {
     "remove-assignment",
     "save-volunteer",
     "publish-announcement",
+    "add-team-member",
+    "suspend-team-access",
+    "revoke-team-access",
+    "restore-team-access",
   ];
   if (manageRequired.includes(action) && !(await canManageKidsMinistry(user))) {
     return NextResponse.json({ error: "Kids ministry admin access required." }, { status: 403 });
@@ -838,19 +872,90 @@ export async function POST(request: Request) {
     const userName = await resolveVolunteerName(targetUserId);
     const now = new Date().toISOString();
     try {
+      const blocked = existing?.accessStatus === "suspended" || existing?.accessStatus === "revoked";
       const profile = await saveKidsVolunteerProfile({
         userId: targetUserId,
         userName,
         roles: existing?.roles ?? [],
+        ministryRole: existing?.ministryRole,
+        accessStatus: blocked ? existing?.accessStatus : "active",
         onboardingComplete: true,
         safeguardingSelfAttestedAt: existing?.safeguardingSelfAttestedAt ?? now,
         safeguardingLeaderVerifiedAt: now,
         updatedAt: now,
       });
-      return NextResponse.json({ profile });
+      return NextResponse.json({ profile, accessActivated: !blocked });
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : kidsWorkspaceStorageError() }, { status: 503 });
     }
+  }
+
+  if (action === "add-team-member") {
+    if (!kidsWorkspaceStorageReady()) {
+      return NextResponse.json({ error: kidsWorkspaceStorageError() }, { status: 503 });
+    }
+    const userId = String(body.userId ?? "").trim();
+    const ministryRole = String(body.ministryRole ?? "").trim();
+    if (!userId || !isKidsMinistryRole(ministryRole)) {
+      return NextResponse.json({ error: "Choose a directory member and a ministry role." }, { status: 400 });
+    }
+    const member = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, displayName: true },
+    });
+    if (!member) {
+      return NextResponse.json({ error: "Choose an existing member. New accounts are not created here." }, { status: 404 });
+    }
+    const existing = await getKidsVolunteerProfile(userId);
+    if (existing && existing.accessStatus !== "revoked") {
+      return NextResponse.json({
+        alreadyOnTeam: true,
+        profile: existing,
+        error: "This member is already on the Kids Ministry team.",
+      }, { status: 409 });
+    }
+    const now = new Date().toISOString();
+    try {
+      const profile = await saveKidsVolunteerProfile({
+        userId,
+        userName: member.displayName || member.name,
+        roles: existing?.roles?.length ? existing.roles : [ministryRole],
+        ministryRole,
+        accessStatus: "pending",
+        onboardingComplete: existing?.onboardingComplete ?? false,
+        safeguardingSelfAttestedAt: existing?.safeguardingSelfAttestedAt,
+        safeguardingLeaderVerifiedAt: existing?.safeguardingLeaderVerifiedAt,
+        availabilityNotes: existing?.availabilityNotes,
+        updatedAt: now,
+      });
+      return NextResponse.json({ profile, accessActivated: false });
+    } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : kidsWorkspaceStorageError() }, { status: 503 });
+    }
+  }
+
+  if (action === "suspend-team-access" || action === "revoke-team-access" || action === "restore-team-access") {
+    if (!kidsWorkspaceStorageReady()) {
+      return NextResponse.json({ error: kidsWorkspaceStorageError() }, { status: 503 });
+    }
+    const userId = String(body.userId ?? "").trim();
+    if (!userId) return NextResponse.json({ error: "Team member required." }, { status: 400 });
+    const existing = await getKidsVolunteerProfile(userId);
+    if (!existing) return NextResponse.json({ error: "That member is not on the Kids Ministry team." }, { status: 404 });
+    if (action === "restore-team-access" && !existing.safeguardingLeaderVerifiedAt) {
+      return NextResponse.json({ error: "Verify safeguarding before restoring access." }, { status: 400 });
+    }
+    const accessStatus = action === "suspend-team-access"
+      ? "suspended"
+      : action === "revoke-team-access"
+        ? "revoked"
+        : "active";
+    const profile = await saveKidsVolunteerProfile({
+      ...existing,
+      accessStatus,
+      updatedAt: new Date().toISOString(),
+    });
+    return NextResponse.json({ profile });
   }
 
   if (action === "publish-announcement") {

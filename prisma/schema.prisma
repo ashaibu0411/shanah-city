@@ -552,6 +552,8 @@ model KidsVolunteerProfile {
   safeguardingSelfAttestedAt    DateTime?
   safeguardingLeaderVerifiedAt  DateTime?
   availabilityNotes             String?
+  ministryRole                  String?
+  accessStatus                  String?
   updatedAt                     DateTime
 }
 

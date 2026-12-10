@@ -366,7 +366,7 @@ export function KidsMinistryPanel({
     }
   }
 
-  async function assignTeacher(payload: { userId: string; ageGroup: string; role: string }) {
+  async function assignTeacher(payload: { userId: string; ageGroup: string; role: string; serviceDate?: string }) {
     if (!data) return;
     try {
       await ministryAction({
@@ -375,7 +375,7 @@ export function KidsMinistryPanel({
         ageGroup: payload.ageGroup,
         role: payload.role,
         service,
-        serviceDate: data.serviceDate,
+        serviceDate: payload.serviceDate || data.serviceDate,
       });
       setMessage("Teacher assigned.");
       await load({ silent: true });
@@ -514,16 +514,16 @@ export function KidsMinistryPanel({
             <span aria-hidden="true">←</span>
             Church App
           </Link>
-          <label className="kids-service">
-            <span className="sr-only">Service</span>
-            <select value={service} onChange={(event) => setService(event.target.value)}>
-              {(data?.services ?? ["Friday Evening", "Sunday Morning"]).map((item) => (
-                <option key={item} value={item}>{item}</option>
-              ))}
-            </select>
-          </label>
         </div>
         <h1>Shanah Kids</h1>
+        <label className="kids-service">
+          <span className="sr-only">Service</span>
+          <select value={service} onChange={(event) => setService(event.target.value)}>
+            {(data?.services ?? ["Friday Evening", "Sunday Morning"]).map((item) => (
+              <option key={item} value={item}>{item}</option>
+            ))}
+          </select>
+        </label>
       </header>
       <div className="kids-scroll">
 
@@ -558,9 +558,12 @@ export function KidsMinistryPanel({
               }}
               rooms={data.headcount}
               myLesson={data.myLesson ?? null}
+              canManage={data.canManageKidsMinistry}
               onOpenCheckIn={() => openTab("checkin")}
-              onOpenRoster={() => openTab("roster")}
+              onOpenRoster={() => { setRosterRoom("all"); openTab("roster"); }}
+              onOpenRoom={(ageGroup) => { setRosterRoom(ageGroup); openTab("roster"); }}
               onOpenPickup={() => openTab("pickup")}
+              onOpenTeam={() => openTab("team")}
               onOpenContact={() => {
                 if (data.roster.length === 1) setContactEntry(data.roster[0]);
                 else openTab("roster");
@@ -578,6 +581,8 @@ export function KidsMinistryPanel({
               onConfirm={confirmAssignment}
               onRequestReplacement={requestReplacement}
               onAssign={assignTeacher}
+              volunteers={data.volunteers ?? []}
+              onReload={() => load({ silent: true })}
             />
           )}
           {tab === "leader" && data.canManageKidsMinistry && (
@@ -1120,13 +1125,13 @@ function RosterView({
       </div>
       {alerts.length > 0 ? (
         <details className="kids-safety">
-          <summary>Safety notes · {alerts.length}</summary>
+          <summary>Safety notes ({alerts.length})</summary>
           <ul>
             {alerts.map((entry) => (
               <li key={entry.id}>
                 <strong>{entry.childName}</strong>
-                {entry.hasAllergyAlert ? ` · Allergy: ${entry.allergies || "See details"}` : ""}
-                {entry.hasMedicalAlert ? ` · Medical: ${entry.medicalNotes || "See details"}` : ""}
+                {entry.hasAllergyAlert ? <span> Allergy: {entry.allergies || "See details"}</span> : null}
+                {entry.hasMedicalAlert ? <span> Medical: {entry.medicalNotes || "See details"}</span> : null}
               </li>
             ))}
           </ul>
@@ -1146,7 +1151,7 @@ function RosterView({
             <span className="kids-avatar" aria-hidden="true">{childInitials(entry.childName)}</span>
             <span className="kids-row-main">
               <span className="kids-row-name">{entry.childName}</span>
-              <span className="kids-row-meta">{entry.ageGroup} · {formatKidsTime(entry.checkedInAt)}</span>
+              <span className="kids-row-meta">{entry.ageGroup}, checked in {formatKidsTime(entry.checkedInAt)}</span>
               {(entry.hasAllergyAlert || entry.hasMedicalAlert) ? (
                 <span className="kids-row-meta">
                   {entry.hasAllergyAlert ? <span className="kids-flag kids-flag-allergy">Allergy</span> : null}

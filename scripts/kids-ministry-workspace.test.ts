@@ -192,8 +192,17 @@ assert.equal(contact.smsConsent, "documented");
 assert.equal(contact.callAvailable, true);
 
 const tabs = readFileSync("src/components/kids/KidsMinistryWorkspaceTabs.tsx", "utf8");
-assert.match(tabs, /memberSearch/);
-assert.match(tabs, /Type first letters of name/);
+const team = readFileSync("src/components/kids/KidsTeamPanel.tsx", "utf8");
+const kidsCss = readFileSync("src/components/kids/kids-workspace.css", "utf8");
+assert.match(team, /directorySearch/);
+assert.match(team, /Type first letters of name/);
+assert.match(team, /Add Team Member/);
+assert.match(api, /add-team-member/);
+assert.match(api, /searchChurchDirectory/);
+assert.match(kidsCss, /minmax\(0, 1fr\)/);
+assert.match(kidsCss, /padding-top: env\(safe-area-inset-top, 0px\)/);
+assert.doesNotMatch(kidsCss, /max-width: 10\.5rem/);
+assert.doesNotMatch(tabs, /aria-hidden="true">In</);
 
 const schema = readFileSync("prisma/schema.prisma", "utf8");
 assert.match(schema, /model KidsTeacherAssignment/);
