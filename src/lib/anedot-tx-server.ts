@@ -192,6 +192,49 @@ export async function txFindIntentByReference(tx: AnedotTx, reference: string) {
   return row;
 }
 
+export async function txSavePendingAnedotSettlement(
+  tx: AnedotTx,
+  input: {
+    anedotDonationId: string;
+    settlementAt: Date | null;
+    resourceId: string | null;
+    requestId: string | null;
+  },
+) {
+  const existing = await tx.givingAnedotPendingSettlement.findUnique({
+    where: { anedotDonationId: input.anedotDonationId },
+  });
+  if (!existing) {
+    return tx.givingAnedotPendingSettlement.create({
+      data: {
+        anedotDonationId: input.anedotDonationId,
+        settlementAt: input.settlementAt,
+        resourceId: input.resourceId,
+        requestId: input.requestId,
+      },
+    });
+  }
+  return tx.givingAnedotPendingSettlement.update({
+    where: { anedotDonationId: input.anedotDonationId },
+    data: {
+      settlementAt: existing.settlementAt ?? input.settlementAt,
+      resourceId: existing.resourceId ?? input.resourceId,
+      requestId: existing.requestId ?? input.requestId,
+    },
+  });
+}
+
+export async function txMarkPendingAnedotSettlementApplied(
+  tx: AnedotTx,
+  anedotDonationId: string,
+  appliedAt: Date,
+) {
+  await tx.givingAnedotPendingSettlement.updateMany({
+    where: { anedotDonationId, appliedAt: null },
+    data: { appliedAt },
+  });
+}
+
 export async function txUpsertAnedotLedger(
   tx: AnedotTx,
   input: {

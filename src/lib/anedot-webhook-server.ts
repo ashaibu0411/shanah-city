@@ -52,9 +52,18 @@ import {
   txFindGivingRecordByAnedotDonationId,
   txFindIntentByReference,
   txFinalizeAnedotWebhookDelivery,
+  txMarkPendingAnedotSettlementApplied,
   txReserveAnedotWebhookDelivery,
+  txSavePendingAnedotSettlement,
   txUpsertAnedotLedger,
 } from "@/lib/anedot-tx-server";
+import {
+  anedotSettlementAt,
+  anedotSettlementResourceId,
+  holdAnedotSettlement,
+  queueHeldAnedotSettlement,
+  settlementDateForLedger,
+} from "@/lib/anedot-settlement-queue";
 import { isAnedotWebhookTestRequest, verifyAnedotWebhookSignature } from "@/lib/anedot-webhook-signature";
 import { recordPushInboxItem } from "@/lib/push-inbox-server";
 import { reconciliationAlertRecipients } from "@/lib/finance-team/processor-auto-server";
@@ -111,10 +120,33 @@ async function rememberAnedotReview(
       throw error;
     }
   }
-  if (existing.reason === "webhook_recovery_failed" && data.reason !== existing.reason) {
+  if (
+    (existing.reason === "webhook_recovery_failed" || existing.reason === "settlement_waiting") &&
+    data.reason !== existing.reason
+  ) {
     await tx.givingAnedotReviewItem.update({
       where: { id: existing.id },
-      data: { reason: data.reason, status: data.status, providerFund: data.providerFund, grossAmount: data.grossAmount, netAmount: data.netAmount, feeAmount: data.feeAmount },
+      data: {
+        reason: data.reason,
+        status: data.status,
+        providerFund: data.providerFund,
+        grossAmount: data.grossAmount,
+        netAmount: data.netAmount,
+        feeAmount: data.feeAmount,
+        ...(existing.reason === "settlement_waiting"
+          ? {
+              intentId: data.intentId,
+              userId: data.userId,
+              donorName: data.donorName,
+              donorEmail: data.donorEmail ?? null,
+              intentFund: data.intentFund,
+              intentAmount: data.intentAmount,
+              eventType: data.eventType,
+              completedAt: data.completedAt,
+              windowState: data.windowState,
+            }
+          : {}),
+      },
     });
   } else if (data.status === "recovered" || (data.status === "noted" && existing.status === "open")) {
     await tx.givingAnedotReviewItem.update({
@@ -203,15 +235,19 @@ export async function processAnedotWebhook(input: {
     return { status: 422, outcome: "unsupported_currency" };
   }
 
-  if (eventType === "donation_settled" && anedotGrossAmountDollars(envelope) === null) {
-    const prior = await prisma.givingAnedotDonationLedger.findUnique({
-      where: { anedotDonationId: donationId },
-      select: { grossAmount: true },
-    });
-    if (prior?.grossAmount == null || prior.grossAmount <= 0) {
-      return { status: 409, outcome: "settlement_waiting" };
-    }
-  }
+  const webhookGross = anedotGrossAmountDollars(envelope);
+  const priorLedger = eventType === "donation_settled" && webhookGross === null
+    ? await prisma.givingAnedotDonationLedger.findUnique({
+        where: { anedotDonationId: donationId },
+        select: { grossAmount: true, givingRecordId: true },
+      })
+    : null;
+  const holdSettlement = holdAnedotSettlement({
+    eventType,
+    webhookGross,
+    ledgerGross: priorLedger?.grossAmount ?? null,
+    givingRecordId: priorLedger?.givingRecordId ?? null,
+  });
 
   let thankYouRecordId: string | null = null;
   let covenantRecordId: string | null = null;
@@ -220,6 +256,53 @@ export async function processAnedotWebhook(input: {
   let outcome = "ledger_updated";
 
   try {
+    if (holdSettlement) {
+      const held = await prisma.$transaction(async (tx) => {
+        const queued = await queueHeldAnedotSettlement({
+          reserve: () => txReserveAnedotWebhookDelivery(tx, {
+            requestId,
+            eventType,
+            anedotDonationId: donationId,
+            outcome: "processing",
+          }),
+          save: () => txSavePendingAnedotSettlement(tx, {
+            anedotDonationId: donationId,
+            settlementAt: anedotSettlementAt(envelope),
+            resourceId: anedotSettlementResourceId(envelope),
+            requestId,
+          }).then(() => undefined),
+          finalize: (outcome) => txFinalizeAnedotWebhookDelivery(tx, requestId, outcome),
+        });
+        if (queued.outcome !== "settlement_queued") return { ...queued, alert: false };
+        const review = await tx.givingAnedotReviewItem.findUnique({
+          where: { anedotDonationId: donationId },
+          select: { id: true },
+        });
+        if (review) return { ...queued, alert: false };
+        const alert = await rememberAnedotReview(tx, {
+          anedotDonationId: donationId,
+          intentId: null,
+          userId: null,
+          donorName: anedotDonorName(envelope),
+          donorEmail: normalizeGivingEmail(anedotDonorEmail(envelope)),
+          reason: "settlement_waiting",
+          status: "open",
+          intentFund: null,
+          providerFund: null,
+          intentAmount: null,
+          grossAmount: null,
+          netAmount: anedotNetAmountDollars(envelope),
+          feeAmount: anedotFeeAmountDollars(anedotDonationFromPayload(envelope)),
+          eventType,
+          completedAt: null,
+          windowState: "in_window",
+        });
+        return { ...queued, alert };
+      });
+      if (held.alert) await notifyAnedotReview(donationId, "settlement_waiting");
+      return { status: held.status, outcome: held.outcome, anedotDonationId: donationId };
+    }
+
     const result = await prisma.$transaction(async (tx) => {
       const reserved = await txReserveAnedotWebhookDelivery(tx, {
         requestId,
@@ -325,6 +408,14 @@ export async function processAnedotWebhook(input: {
         return { status: 422, outcome: disposition.reason, reviewAlert: null as null };
       }
       if (disposition.action === "queue") {
+        if (eventType === "donation_settled") {
+          await txSavePendingAnedotSettlement(tx, {
+            anedotDonationId: donationId,
+            settlementAt: anedotSettlementAt(envelope),
+            resourceId: anedotSettlementResourceId(envelope),
+            requestId,
+          });
+        }
         const reviewAlert = await rememberAnedotReview(tx, {
           anedotDonationId: donationId,
           intentId: intentRow?.id ?? null,
@@ -465,7 +556,13 @@ export async function processAnedotWebhook(input: {
         outcome = "awaiting_settlement";
       }
 
-      const settlementAt = donation?.settlement_date ? new Date(donation.settlement_date) : null;
+      const pendingSettlement = await tx.givingAnedotPendingSettlement.findUnique({
+        where: { anedotDonationId: donationId },
+      });
+      const settlementAt = settlementDateForLedger(
+        anedotSettlementAt(envelope) ?? (donation?.settlement_date ? new Date(donation.settlement_date) : null),
+        pendingSettlement,
+      );
       const payloadCommitment = typeof envelope.payload?.commitment_uid === "string" ? envelope.payload.commitment_uid.trim() : "";
       const commitmentUid = packAnedotSchedule(
         frequency,
@@ -493,6 +590,10 @@ export async function processAnedotWebhook(input: {
         lastEventType: eventType,
         lastEventAt: new Date(eventAtMs),
       });
+
+      if (givingRecordId && pendingSettlement && !pendingSettlement.appliedAt) {
+        await txMarkPendingAnedotSettlementApplied(tx, donationId, new Date());
+      }
 
       if (intentRow && reconciled.intentId && !intentRow.consumedAt && outcome === "gift_confirmed") {
         await tx.givingAnedotIntent.update({

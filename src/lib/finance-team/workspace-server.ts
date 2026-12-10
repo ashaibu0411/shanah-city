@@ -1037,7 +1037,7 @@ export async function financeDashboard(actor: FinanceActor) {
 
 async function anedotPaymentAlerts() {
   try {
-    return await prisma.givingAnedotReviewItem.findMany({
+    const rows = await prisma.givingAnedotReviewItem.findMany({
       where: { status: { in: ["open", "noted"] } },
       orderBy: { createdAt: "desc" },
       take: 20,
@@ -1055,6 +1055,15 @@ async function anedotPaymentAlerts() {
         anedotDonationId: true,
       },
     });
+    const ids = rows.map((row) => row.anedotDonationId);
+    const settlements = ids.length
+      ? await prisma.givingAnedotPendingSettlement.findMany({
+          where: { anedotDonationId: { in: ids } },
+          select: { anedotDonationId: true, settlementAt: true },
+        }).catch(() => [])
+      : [];
+    const settlementAt = new Map(settlements.map((row) => [row.anedotDonationId, row.settlementAt?.toISOString() ?? null]));
+    return rows.map((row) => ({ ...row, settlementAt: settlementAt.get(row.anedotDonationId) ?? null }));
   } catch {
     console.error("[finance-team] anedot review list unavailable");
     return [];

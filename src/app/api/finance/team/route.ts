@@ -5,6 +5,7 @@ import { FinanceAuthError, getFinanceActor } from "@/lib/finance-team/access-ser
 import { periodRange, previousRange } from "@/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
 import { acceptPaymentDateException, applyProcessorSettlement, excludeTestProcessorGift, previewProcessorSettlement, ProcessorSettlementError } from "@/lib/finance-team/processor-reconciliation-server";
+import { classifyAnedotReview } from "@/lib/finance-team/anedot-review-post";
 import { FinanceInputError } from "@/lib/finance-team/workspace-server";
 import * as finance from "@/lib/finance-team/workspace-server";
 import type { ContributionDraft } from "@/lib/finance-team/entry";
@@ -196,6 +197,9 @@ export async function POST(request: Request) {
     }
     if (action === "exclude-test-gift") {
       return json(await excludeTestProcessorGift(auth.actor, String(body.givingRecordId ?? ""), String(body.approval ?? "")));
+    }
+    if (action === "classify-anedot-review") {
+      return json(await classifyAnedotReview(auth.actor, String(body.donationId ?? ""), String(body.fund ?? "")));
     }
     if (action === "save-reconciliation-summary") {
       return json({ reconciliationSummary: await finance.saveProcessorSummarySchedule(auth.actor, Number(body.weekday), Number(body.hour)) });
