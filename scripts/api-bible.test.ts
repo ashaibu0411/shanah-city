@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { apiBiblePassageTarget, bibleUsageMonthKey, bibleUsageWarning, versesFromApiBibleHtml } from "../src/lib/bible/api-bible-passage";
+import { apiBiblePassageTarget, bibleUsagePeriod, bibleUsageWarning, versesFromApiBibleHtml } from "../src/lib/bible/api-bible-passage";
 import { translationAvailability } from "../src/lib/bible/bible-translations";
 
 assert.deepEqual(apiBiblePassageTarget("John 3:16"), { passageId: "JHN.3.16", path: "verses" });
@@ -22,7 +22,17 @@ assert.equal(bibleUsageWarning(3750), "75");
 assert.equal(bibleUsageWarning(4499), "75");
 assert.equal(bibleUsageWarning(4500), "90");
 assert.equal(bibleUsageWarning(5000), "exhausted");
-assert.equal(bibleUsageMonthKey(new Date("2026-12-10T06:30:00.000Z")), "2026-12");
+const beforeBillingDay = bibleUsagePeriod(new Date("2026-12-10T00:30:00.000Z"), 15);
+assert.equal(beforeBillingDay.key, "2026-11-15");
+assert.equal(beforeBillingDay.provisional, false);
+assert.equal(beforeBillingDay.resetsAt, "2026-12-15T00:00:00.000Z");
+const onBillingDay = bibleUsagePeriod(new Date("2026-12-15T00:00:00.000Z"), 15);
+assert.equal(onBillingDay.key, "2026-12-15");
+assert.equal(onBillingDay.resetsAt, "2027-01-15T00:00:00.000Z");
+const provisional = bibleUsagePeriod(new Date("2026-12-10T06:30:00.000Z"), null);
+assert.equal(provisional.provisional, true);
+assert.equal(provisional.key, "utc-2026-12");
+assert.equal(provisional.resetsAt, "2027-01-01T00:00:00.000Z");
 
 assert.equal(translationAvailability("KJV", false), "inApp");
 assert.equal(translationAvailability("NKJV", false), "waiting");
@@ -39,5 +49,15 @@ assert.match(server, /data\.bibleId !== edition\.bibleId/);
 assert.match(reader, /Selected, waiting for license confirmation/);
 assert.match(reader, /fumsV3\.min\.js/);
 assert.doesNotMatch(readFileSync("src/app/api/bible/passage/route.ts", "utf8"), /process\.env\.API_BIBLE_KEY/);
+for (const file of [
+  "src/components/give/GiveOnlineSection.tsx",
+  "src/app/covenant/page.tsx",
+  "src/app/church-site/giving/page.tsx",
+  "src/app/community/covenant/page.tsx",
+]) {
+  const source = readFileSync(file, "utf8");
+  assert.doesNotMatch(source, /api-bible|API_BIBLE|fetchBiblePassage/);
+}
+assert.doesNotMatch(server, /openai|anthropic|generateText/);
 
 console.log("api bible checks passed");

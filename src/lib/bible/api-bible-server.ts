@@ -13,7 +13,7 @@ import {
   API_BIBLE_MONTHLY_ALLOWANCE,
   apiBibleCopyrightedEnabled,
   apiBiblePassageTarget,
-  bibleUsageMonthKey,
+  bibleUsagePeriod,
   bibleUsageWarning,
   versesFromApiBibleHtml,
 } from "@/lib/bible/api-bible-passage";
@@ -141,14 +141,14 @@ async function readCache(cacheKey: string) {
 async function fetchUncached(reference: string, translationId: ApiBibleTranslationId, targetPassageId: string, path: "verses" | "passages" | "chapters", ip: string): Promise<BiblePassageResult> {
   const meta = getBibleTranslation(translationId);
   const burst = await enforceRateLimit(`bible-api:${ip}`, { limit: 30, windowSeconds: 600 });
-  const day = await enforceRateLimit(`bible-api-day:${ip}:${bibleUsageMonthKey()}`, { limit: 120, windowSeconds: 86_400 });
+  const day = await enforceRateLimit(`bible-api-day:${ip}:${bibleUsagePeriod().key}`, { limit: 120, windowSeconds: 86_400 });
   if (!burst.allowed || !day.allowed) {
     return unavailable(reference, translationId, `${meta.label} is pausing new requests from this device. The passage is still ${reference}. Read a public-domain translation here.`);
   }
-  const monthKey = bibleUsageMonthKey();
+  const monthKey = bibleUsagePeriod().key;
   const editions = await loadEditions(monthKey);
   if (editions === "quota") {
-    return unavailable(reference, translationId, `${meta.label} cannot be loaded because this month's ${API_BIBLE_MONTHLY_ALLOWANCE.toLocaleString("en-US")} request allowance is used. ${reference} is still the passage. This app does not buy a larger plan.`);
+    return unavailable(reference, translationId, `${meta.label} cannot be loaded because this billing period's ${API_BIBLE_MONTHLY_ALLOWANCE.toLocaleString("en-US")} request allowance is used. ${reference} is still the passage. The allowance resets at 00:00 UTC. This app does not buy a larger plan.`);
   }
   if (editions === "unavailable") {
     return unavailable(reference, translationId, `${meta.label} could not be confirmed with API.Bible. That wording is not shown under another translation's name.`);
@@ -159,7 +159,7 @@ async function fetchUncached(reference: string, translationId: ApiBibleTranslati
   }
   const reserved = await reserveRequest(monthKey);
   if (!reserved.allowed) {
-    return unavailable(reference, translationId, `${meta.label} cannot be loaded because this month's ${API_BIBLE_MONTHLY_ALLOWANCE.toLocaleString("en-US")} request allowance is used. ${reference} is still the passage. This app does not buy a larger plan.`);
+    return unavailable(reference, translationId, `${meta.label} cannot be loaded because this billing period's ${API_BIBLE_MONTHLY_ALLOWANCE.toLocaleString("en-US")} request allowance is used. ${reference} is still the passage. The allowance resets at 00:00 UTC. This app does not buy a larger plan.`);
   }
   const params = new URLSearchParams({
     "content-type": "html",
@@ -240,10 +240,13 @@ export async function fetchApiBiblePassage(reference: string, translationId: Bib
 }
 
 export async function bibleApiUsageReport(now = new Date()) {
-  const monthKey = bibleUsageMonthKey(now);
+  const period = bibleUsagePeriod(now);
   if (!useDatabase()) {
     return {
-      monthKey,
+      monthKey: period.key,
+      provisional: period.provisional,
+      billingDay: period.billingDay,
+      resetsAt: period.resetsAt,
       requestCount: 0,
       allowance: API_BIBLE_MONTHLY_ALLOWANCE,
       warning: "none" as const,
@@ -252,10 +255,13 @@ export async function bibleApiUsageReport(now = new Date()) {
       warned90At: null,
     };
   }
-  const row = await prisma.bibleApiUsageMonth.findUnique({ where: { monthKey } });
+  const row = await prisma.bibleApiUsageMonth.findUnique({ where: { monthKey: period.key } });
   const requestCount = row?.requestCount ?? 0;
   return {
-    monthKey,
+    monthKey: period.key,
+    provisional: period.provisional,
+    billingDay: period.billingDay,
+    resetsAt: period.resetsAt,
     requestCount,
     allowance: API_BIBLE_MONTHLY_ALLOWANCE,
     warning: bibleUsageWarning(requestCount),

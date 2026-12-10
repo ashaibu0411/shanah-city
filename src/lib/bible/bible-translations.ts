@@ -51,7 +51,7 @@ export const BIBLE_TRANSLATIONS: BibleTranslationMeta[] = [
     id: "NKJV",
     label: "New King James Version",
     inApp: false,
-    licenseNote: "The New King James Version stays out of this app until API.Bible confirms it may be read here alongside giving and the Building Fund.",
+    licenseNote: "The New King James Version is not being requested from API.Bible on this server.",
     bibleGatewayCode: "NKJV",
   },
   {
@@ -72,14 +72,14 @@ export const BIBLE_TRANSLATIONS: BibleTranslationMeta[] = [
     id: "NLT",
     label: "New Living Translation",
     inApp: false,
-    licenseNote: "The New Living Translation stays out of this app until API.Bible confirms it may be read here alongside giving and the Building Fund.",
+    licenseNote: "The New Living Translation is not being requested from API.Bible on this server.",
     bibleGatewayCode: "NLT",
   },
   {
     id: "AMP",
     label: "Amplified Bible",
     inApp: false,
-    licenseNote: "The Amplified Bible stays out of this app until API.Bible confirms it may be read here alongside giving and the Building Fund.",
+    licenseNote: "The Amplified Bible is not being requested from API.Bible on this server.",
     bibleGatewayCode: "AMP",
   },
   {

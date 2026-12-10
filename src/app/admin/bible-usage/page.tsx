@@ -25,7 +25,7 @@ export default async function BibleUsagePage() {
         <p className="text-sm font-semibold text-night-600 dark:text-sand-300">Shanah City · Senior Pastor</p>
         <h1 className="font-display text-3xl font-semibold">Scripture API usage</h1>
         <p className="text-sm leading-relaxed text-night-700 dark:text-sand-200">
-          API.Bible requests for the Denver month {report.monthKey}. Public-domain King James, World English, and American Standard passages are not counted here.
+          API.Bible resets this allowance at 00:00 UTC{report.billingDay ? ` on day ${report.billingDay} of the billing cycle` : ""}. The current period is {report.monthKey} and the next reset is {report.resetsAt}. Public-domain King James, World English, and American Standard passages are not counted here.
         </p>
       </header>
       <section className="rounded-2xl bg-white p-5 ring-1 ring-night-900/10 dark:bg-night-900 dark:ring-white/15">
@@ -36,6 +36,11 @@ export default async function BibleUsagePage() {
           <div className="h-full bg-clay-500" style={{ width: `${percent}%` }} />
         </div>
         <p className="mt-4 text-sm leading-relaxed" role="status">{warningCopy}</p>
+        {report.provisional ? (
+          <p className="mt-3 text-sm leading-relaxed">
+            The API.Bible dashboard billing day is not set on this server, so this count follows the UTC calendar month. It will follow the provider cycle after API_BIBLE_BILLING_DAY is set to the reset day shown in that dashboard. The plan is not upgraded from here.
+          </p>
+        ) : null}
       </section>
       <section className="space-y-3 text-sm leading-relaxed text-night-700 dark:text-sand-200">
         <p>

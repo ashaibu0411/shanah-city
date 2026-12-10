@@ -124,11 +124,41 @@ export function versesFromApiBibleHtml(html: string): { verse: number; text: str
 
 export const API_BIBLE_MONTHLY_ALLOWANCE = 5000;
 
-export function bibleUsageMonthKey(now = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", year: "numeric", month: "2-digit" }).formatToParts(now);
-  const year = parts.find((part) => part.type === "year")?.value ?? "0000";
-  const month = parts.find((part) => part.type === "month")?.value ?? "00";
-  return `${year}-${month}`;
+function daysInUtcMonth(year: number, monthIndex: number) {
+  return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+}
+
+/** API.Bible resets the 5,000-call allowance at 00:00 UTC on the app's billing day. */
+export function readApiBibleBillingDay(raw = process.env.API_BIBLE_BILLING_DAY) {
+  const day = Number(String(raw ?? "").trim());
+  if (!Number.isInteger(day) || day < 1 || day > 31) return null;
+  return day;
+}
+
+export function bibleUsagePeriod(now = new Date(), billingDay = readApiBibleBillingDay()) {
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth();
+  const date = now.getUTCDate();
+  if (billingDay == null) {
+    return {
+      key: `utc-${year}-${String(month + 1).padStart(2, "0")}`,
+      provisional: true,
+      billingDay: null,
+      resetsAt: new Date(Date.UTC(year, month + 1, 1)).toISOString(),
+    };
+  }
+  const inCurrentMonth = date >= Math.min(billingDay, daysInUtcMonth(year, month));
+  const start = new Date(Date.UTC(year, inCurrentMonth ? month : month - 1, 1));
+  const startDay = Math.min(billingDay, daysInUtcMonth(start.getUTCFullYear(), start.getUTCMonth()));
+  const periodStart = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), startDay));
+  const next = new Date(Date.UTC(periodStart.getUTCFullYear(), periodStart.getUTCMonth() + 1, 1));
+  const nextDay = Math.min(billingDay, daysInUtcMonth(next.getUTCFullYear(), next.getUTCMonth()));
+  return {
+    key: periodStart.toISOString().slice(0, 10),
+    provisional: false,
+    billingDay,
+    resetsAt: new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth(), nextDay)).toISOString(),
+  };
 }
 
 export function bibleUsageWarning(count: number): "none" | "75" | "90" | "exhausted" {
@@ -139,5 +169,6 @@ export function bibleUsageWarning(count: number): "none" | "75" | "90" | "exhaus
 }
 
 export function apiBibleCopyrightedEnabled() {
-  return process.env.API_BIBLE_COPYRIGHTED_ENABLED === "true";
+  if (process.env.API_BIBLE_COPYRIGHTED_ENABLED === "false") return false;
+  return Boolean(process.env.API_BIBLE_KEY?.trim());
 }
