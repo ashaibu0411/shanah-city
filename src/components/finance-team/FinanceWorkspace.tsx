@@ -586,6 +586,8 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
           canManageAccess={canManageAccess}
           canViewReconciliation={viewReconciliation}
           reviews={Array.isArray(data.anedotReviews) ? (data.anedotReviews as AnedotReviewRow[]) : []}
+          canClassify={!sample && data.canReconcileApprove === true}
+          onClassify={(donationId, fund) => void post({ action: "classify-anedot-review", donationId, fund })}
         />
       ) : null}
 
@@ -1046,13 +1048,28 @@ type AnedotReviewRow = {
   netAmount?: number | null;
   feeAmount?: number | null;
   anedotDonationId?: string;
+  settlementAt?: string | null;
 };
 
 function moneyLabel(value?: number | null) {
   return typeof value === "number" && Number.isFinite(value) ? `$${value.toFixed(2)}` : "—";
 }
 
-function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, ready, scope, canManageAccess, canViewReconciliation, reviews }: { sample: boolean; more: boolean; onMore: () => void; pending: number; recent: GiftRow[]; grossCents: number; weekLabel: string; ready: boolean; scope: string; canManageAccess: boolean; canViewReconciliation: boolean; reviews: AnedotReviewRow[] }) {
+function settlementLabel(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(date);
+}
+
+function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, ready, scope, canManageAccess, canViewReconciliation, reviews, canClassify, onClassify }: { sample: boolean; more: boolean; onMore: () => void; pending: number; recent: GiftRow[]; grossCents: number; weekLabel: string; ready: boolean; scope: string; canManageAccess: boolean; canViewReconciliation: boolean; reviews: AnedotReviewRow[]; canClassify: boolean; onClassify: (donationId: string, fund: "offering" | "tithe") => void }) {
   const countsOnly = scope === "counts";
   const accessOnly = scope === "access";
   const primary = countsOnly
@@ -1110,13 +1127,22 @@ function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, re
         <section className="fin-panel" aria-label="Anedot payment review">
           <h2>Anedot payments</h2>
           {reviews.map((item) => (
-            <p key={item.id}>
-              <strong>{anedotReviewLabel(item.reason)}</strong>
-              <span className="fin-meta">
-                {item.donorName || "Donor not verified"} · checkout {item.intentFund || "none"} · provider {item.providerFund || "unmapped"} · gift {moneyLabel(item.intentAmount)} · charged {moneyLabel(item.grossAmount)} · fee {moneyLabel(item.feeAmount)} · net {moneyLabel(item.netAmount)}
-                {item.anedotDonationId ? ` · ${item.anedotDonationId}` : ""}
-              </span>
-            </p>
+            <div key={item.id}>
+              <p>
+                <strong>{anedotReviewLabel(item.reason)}</strong>
+                <span className="fin-meta">
+                  {item.donorName || "Donor not verified"} · checkout {item.intentFund || "none"} · Anedot recorded {item.providerFund || "unmapped"} · gift {moneyLabel(item.intentAmount)} · charged {moneyLabel(item.grossAmount)} · fee {moneyLabel(item.feeAmount)} · net {moneyLabel(item.netAmount)}
+                  {item.anedotDonationId ? ` · ${item.anedotDonationId}` : ""}
+                </span>
+              </p>
+              {item.settlementAt ? <p className="fin-meta">Settlement {settlementLabel(item.settlementAt)} is stored. It attaches when this gift is posted.</p> : null}
+              {canClassify && item.status === "open" && item.anedotDonationId ? (
+                <div className="fin-actions-row">
+                  <button type="button" className="fin-primary" onClick={() => onClassify(item.anedotDonationId!, "offering")}>Post as offering</button>
+                  <button type="button" className="fin-secondary" onClick={() => onClassify(item.anedotDonationId!, "tithe")}>Post as tithe</button>
+                </div>
+              ) : null}
+            </div>
           ))}
         </section>
       ) : null}

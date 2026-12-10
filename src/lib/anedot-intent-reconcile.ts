@@ -236,6 +236,8 @@ export function anedotReviewLabel(reason: string) {
       return "Completed payment is waiting. This checkout was already used.";
     case "expired_checkout":
       return "Payment completed outside the checkout window. The matching gift was recorded.";
+    case "settlement_waiting":
+      return "Anedot settled this gift before the contribution was posted. The settlement is stored and will attach when Finance posts it.";
     case "webhook_recovery_failed":
       return "Anedot webhook recovery did not finish. The payment is waiting for review.";
     default:

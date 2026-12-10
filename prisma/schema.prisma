@@ -819,6 +819,17 @@ model GivingAnedotReviewItem {
   @@index([status, createdAt])
 }
 
+/** Authenticated settlement saved before the contribution can be posted. One row per donation. */
+model GivingAnedotPendingSettlement {
+  anedotDonationId String    @id
+  settlementAt     DateTime?
+  resourceId       String?
+  requestId        String?
+  appliedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
 /** Immutable Anedot reversal audit (never delete original GivingRecord). */
 model GivingAnedotAdjustment {
   id               String   @id
