@@ -172,3 +172,17 @@ export function apiBibleCopyrightedEnabled() {
   if (process.env.API_BIBLE_COPYRIGHTED_ENABLED === "false") return false;
   return Boolean(process.env.API_BIBLE_KEY?.trim());
 }
+
+type ApiBibleCatalogRow = { id?: string; abbreviation?: string; abbreviationLocal?: string };
+
+/** Match NKJV, NLT, or AMP exactly. API.Bible often puts the short code in abbreviationLocal. */
+export function matchApiBibleEdition(abbreviation: string, rows: ApiBibleCatalogRow[]) {
+  const wanted = abbreviation.trim().toUpperCase();
+  const matches = rows.filter((row) => {
+    const fields = [row.abbreviation, row.abbreviationLocal].map((value) => String(value ?? "").trim().toUpperCase());
+    return fields.includes(wanted);
+  });
+  if (matches.length !== 1) return null;
+  const bibleId = matches[0]?.id?.trim() || "";
+  return bibleId || null;
+}
