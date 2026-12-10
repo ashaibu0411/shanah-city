@@ -32,6 +32,10 @@ assert.equal(sortSermonsNewestFirst([older, newer])[0]?.id, newer.id);
 
 const page = readFileSync(path.join(process.cwd(), "src/app/page.tsx"), "utf8");
 assert.match(page, /mergeHomeSermonVideo\(null,\s*sermonVideos\)/);
+assert.match(page, /initialMobile/);
+const homeView = readFileSync(path.join(process.cwd(), "src/components/home/HomeView.tsx"), "utf8");
+assert.doesNotMatch(homeView, /bg-\[#061329\]/);
+assert.match(homeView, /layoutReady \? isMobileApp : initialMobile/);
 
 const merged = mergeHomeSermonVideo(null, [older, newer]);
 assert.equal(merged?.id, newer.id);

@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { getGalleryPhotos } from "@/lib/gallery-server";
 import { getGalleryVisibility } from "@/lib/gallery-types";
 import { getPhotoDisplayUrl, isExternalPhotoUrl, isPrivatePhotoUrl } from "@/lib/gallery-utils";
@@ -19,6 +20,8 @@ type HomePageProps = {
 
 export default async function HomePage({ searchParams }: HomePageProps) {
   const { alert } = await searchParams;
+  const userAgent = (await headers()).get("user-agent") ?? "";
+  const initialMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(userAgent);
   if (alert?.trim()) {
     redirect(`/alerts/${encodeURIComponent(alert.trim())}`);
   }
@@ -41,6 +44,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         churchImages={churchImages}
         latestSermon={mergeHomeSermonVideo(null, sermonVideos)}
         upcomingEventRows={upcomingEventRows}
+        initialMobile={initialMobile}
       />
     </Suspense>
   );
