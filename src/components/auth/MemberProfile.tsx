@@ -15,6 +15,7 @@ import { SaveChurchContact } from "@/components/communications/SaveChurchContact
 import { PushNotificationSettings } from "@/components/notifications/PushNotificationSettings";
 import { LeaderTrainingPanel } from "@/components/profile/LeaderTrainingPanel";
 import { ParticipationTypePicker } from "@/components/profile/ParticipationTypePicker";
+import { SaveActionButton } from "@/components/ui/SaveActionButton";
 import { Button, Card, PageHeader } from "@/components/ui";
 import type { MemberParticipationType } from "@/lib/member-participation";
 import {
@@ -41,6 +42,8 @@ export function MemberProfile() {
   const [displayName, setDisplayName] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [participationType, setParticipationType] = useState<MemberParticipationType>("member");
   const [participationMessage, setParticipationMessage] = useState<string | null>(null);
   const [participationSaving, setParticipationSaving] = useState(false);
@@ -60,6 +63,7 @@ export function MemberProfile() {
     text: string;
   } | null>(null);
   const [addingFamily, setAddingFamily] = useState(false);
+  const [familySaving, setFamilySaving] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -110,15 +114,22 @@ export function MemberProfile() {
   }
 
   async function saveProfile() {
-    const response = await fetch("/api/profile", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, displayName, phone, campusId: user!.campusId }),
-    });
-    const data = await response.json();
-    if (response.ok) {
-      setUser(data.user);
-      setMessage("Profile updated.");
+    setProfileSaving(true);
+    setProfileError(null);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, displayName, phone, campusId: user!.campusId }),
+      });
+      const data = await response.json();
+      if (response.ok) setUser(data.user);
+      else setProfileError(data.error ?? "Could not save your profile.");
+    } catch {
+      setProfileError("Could not save your profile.");
+    } finally {
+      setProfileSaving(false);
     }
   }
 
@@ -184,7 +195,10 @@ export function MemberProfile() {
 
   async function saveFamilyMember(memberId: string) {
     const member = user!.family.find((entry) => entry.id === memberId);
-    if (!member) return;
+    if (!member || familySaving) return;
+    setFamilySaving(true);
+    setFamilyFeedback(null);
+    try {
     const response = await fetch("/api/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -213,6 +227,13 @@ export function MemberProfile() {
       setPickupName("");
       setPickupPhone("");
       setMessage("Family member updated.");
+    } else {
+      setFamilyFeedback({ ok: false, text: data.error ?? "Could not save child info." });
+    }
+    } catch {
+      setFamilyFeedback({ ok: false, text: "Could not save child info." });
+    } finally {
+      setFamilySaving(false);
     }
   }
 
@@ -324,10 +345,17 @@ export function MemberProfile() {
                 className="rounded-xl border border-night-900/10 bg-sand-100 px-3 py-2 text-sm text-night-500"
               />
             </div>
+            {profileError ? <p className="mt-2.5 text-sm text-rose-700" role="alert">{profileError}</p> : null}
             {message && <p className="mt-2.5 text-sm text-emerald-700">{message}</p>}
-            <Button className="mt-3" onClick={saveProfile}>
-              Save profile
-            </Button>
+            <SaveActionButton
+              className="mt-3"
+              dirty={name !== user.name || displayName !== (user.displayName ?? "") || phone !== (user.phone ?? "")}
+              saving={profileSaving}
+              persisted
+              onClick={() => void saveProfile()}
+              saveLabel="Save profile"
+              savedLabel="Profile saved"
+            />
           </Card>
 
           <Card className={isMobileApp ? "!p-3.5" : ""}>
@@ -347,17 +375,18 @@ export function MemberProfile() {
                 name="profile-participationType"
               />
             </div>
-            {participationMessage ? (
-              <p className="mt-2 text-sm text-emerald-700">{participationMessage}</p>
+            {participationMessage && participationMessage !== "Connection type updated." ? (
+              <p className="mt-2 text-sm text-rose-700" role="alert">{participationMessage}</p>
             ) : null}
-            <Button
+            <SaveActionButton
               className="mt-3"
-              variant="secondary"
+              dirty={participationType !== (user.participationType ?? "member")}
+              saving={participationSaving}
+              persisted
               onClick={() => void saveParticipationType()}
-              disabled={participationSaving}
-            >
-              {participationSaving ? "Saving..." : "Save connection type"}
-            </Button>
+              saveLabel="Save connection type"
+              savedLabel="Connection saved"
+            />
             {!inAnyGroup ? (
               <p className="mt-3 text-sm text-night-600">
                 Browse{" "}
@@ -533,7 +562,23 @@ export function MemberProfile() {
                   />
                 </div>
                 <div className="mt-3 flex gap-2">
-                  <Button onClick={() => saveFamilyMember(editingMemberId)}>Save child info</Button>
+                  <SaveActionButton
+                    dirty={(() => {
+                      const member = user.family.find((entry) => entry.id === editingMemberId);
+                      if (!member) return false;
+                      return (
+                        childAllergies !== (member.allergies ?? "") ||
+                        childMedicalNotes !== (member.medicalNotes ?? "") ||
+                        pickupName !== (member.authorizedPickup?.[0]?.name ?? "") ||
+                        pickupPhone !== (member.authorizedPickup?.[0]?.phone ?? "")
+                      );
+                    })()}
+                    saving={familySaving}
+                    persisted={false}
+                    onClick={() => void saveFamilyMember(editingMemberId)}
+                    saveLabel="Save child info"
+                    savedLabel="Child info saved"
+                  />
                   <Button variant="secondary" onClick={() => setEditingMemberId(null)}>
                     Cancel
                   </Button>

@@ -1,6 +1,7 @@
 import {
   bibleGatewayPassageUrl,
   getBibleTranslation,
+  passageMatchesRequestedTranslation,
   type BibleTranslationId,
 } from "@/lib/bible/bible-translations";
 
@@ -15,7 +16,7 @@ export type BiblePassageResult =
       copyText: string;
     }
   | {
-      kind: "external";
+      kind: "unavailable";
       reference: string;
       translationId: BibleTranslationId;
       translationLabel: string;
@@ -27,8 +28,25 @@ type BibleApiResponse = {
   reference?: string;
   verses?: { verse: number; text: string }[];
   text?: string;
+  translation_id?: string;
   translation_name?: string;
 };
+
+function unavailable(
+  reference: string,
+  translationId: BibleTranslationId,
+  reason: string,
+): BiblePassageResult {
+  const meta = getBibleTranslation(translationId);
+  return {
+    kind: "unavailable",
+    reference,
+    translationId,
+    translationLabel: meta.label,
+    externalUrl: bibleGatewayPassageUrl(reference, translationId),
+    reason,
+  };
+}
 
 export async function fetchBiblePassage(
   passageQuery: string,
@@ -38,56 +56,50 @@ export async function fetchBiblePassage(
   const reference = passageQuery.trim();
 
   if (!meta.inApp || !meta.bibleApiCode) {
-    return {
-      kind: "external",
-      reference,
-      translationId,
-      translationLabel: meta.label,
-      externalUrl: bibleGatewayPassageUrl(reference, translationId),
-      reason: `${meta.label} is not licensed for in-app display. Open the exact passage externally.`,
-    };
+    return unavailable(reference, translationId, meta.licenseNote);
   }
 
   const url = `https://bible-api.com/${encodeURIComponent(reference)}?translation=${meta.bibleApiCode}`;
-  const response = await fetch(url, {
-    headers: { Accept: "application/json" },
-    next: { revalidate: 86_400 },
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers: { Accept: "application/json" },
+      next: { revalidate: 86_400 },
+    });
+  } catch {
+    return unavailable(reference, translationId, `${meta.label} could not be loaded. You are still in the reader.`);
+  }
 
   if (!response.ok) {
-    return {
-      kind: "external",
-      reference,
-      translationId,
-      translationLabel: meta.label,
-      externalUrl: bibleGatewayPassageUrl(reference, translationId),
-      reason: "Passage could not be loaded in-app.",
-    };
+    return unavailable(reference, translationId, `${meta.label} could not be loaded for this passage.`);
   }
 
   const payload = (await response.json()) as BibleApiResponse;
-  const verses = (payload.verses ?? []).map((v) => ({
-    verse: Number(v.verse),
-    text: String(v.text ?? "").trim(),
-  }));
-
-  if (!verses.length) {
-    return {
-      kind: "external",
+  if (!passageMatchesRequestedTranslation(meta.bibleApiCode, payload.translation_id)) {
+    return unavailable(
       reference,
       translationId,
-      translationLabel: meta.label,
-      externalUrl: bibleGatewayPassageUrl(reference, translationId),
-      reason: "Passage text was not available from the in-app provider.",
-    };
+      `The scripture provider did not return ${meta.label}. That wording is not shown under another translation's name.`,
+    );
   }
 
-  const copyText = verses.map((v) => `${v.verse} ${v.text}`).join("\n");
+  const verses = (payload.verses ?? [])
+    .map((verse) => ({
+      verse: Number(verse.verse),
+      text: String(verse.text ?? "").trim(),
+    }))
+    .filter((verse) => verse.text && Number.isFinite(verse.verse));
+
+  if (!verses.length) {
+    return unavailable(reference, translationId, `${meta.label} did not include text for this passage.`);
+  }
+
+  const copyText = verses.map((verse) => `${verse.verse} ${verse.text}`).join("\n");
   return {
     kind: "inApp",
     reference: payload.reference?.trim() || reference,
     translationId,
-    translationLabel: payload.translation_name?.trim() || meta.label,
+    translationLabel: meta.label,
     verses,
     copyText: `${payload.reference ?? reference} (${meta.label})\n\n${copyText}`,
   };

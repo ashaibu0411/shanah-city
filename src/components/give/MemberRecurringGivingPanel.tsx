@@ -12,7 +12,7 @@ function formatMoney(amount: number, currency: string) {
   return amount.toLocaleString(undefined, { style: "currency", currency });
 }
 
-export function MemberRecurringGivingPanel() {
+export function MemberRecurringGivingPanel({ variant = "full" }: { variant?: "full" | "summary" }) {
   const { user, loading } = useAuth();
   const [configured, setConfigured] = useState(false);
   const [subscriptions, setSubscriptions] = useState<RecurringGivingSubscriptionView[]>([]);
@@ -59,6 +59,20 @@ export function MemberRecurringGivingPanel() {
   }
 
   if (loading || !user) return null;
+
+  if (variant === "summary") {
+    return (
+      <p className="text-sm text-night-700 dark:text-sand-200">
+        {fetching
+          ? "Checking recurring gifts…"
+          : subscriptions.length === 0
+            ? "No active recurring gifts."
+            : subscriptions
+                .map((subscription) => `${formatMoney(subscription.amount, subscription.currency)} ${subscription.frequencyLabel.toLowerCase()} · ${subscription.fundLabel} · ${subscription.statusLabel}`)
+                .join("; ")}
+      </p>
+    );
+  }
 
   return (
     <div className="mt-4 border-t border-night-900/8 pt-4 dark:border-white/10">
@@ -123,7 +137,7 @@ export function MemberRecurringGivingPanel() {
           onClick={() => void openBillingPortal()}
           disabled={portalBusy || !configured}
         >
-          {portalBusy ? "Opening…" : "Manage or cancel in Stripe"}
+          {portalBusy ? "Opening…" : "Manage in Stripe"}
         </Button>
         <Button href="/give" variant="ghost" className="!px-0">
           Set up new gift

@@ -4,8 +4,9 @@
 
 - Scripture references in devotion body, legacy verse/reference/prayer, **Further Studies**, and prayer sections are auto-linked (no manual markup).
 - Default Bible translation: editor selection on the devotion, else markers in **Main Scripture** text, else **KJV** (never silent substitution).
-- **KJV** loads in-app via [bible-api.com](https://bible-api.com) (public domain).
-- **NKJV, NIV, ESV, NLT, AMP** open **Bible Gateway** for the exact translation when in-app text is not licensed.
+- **KJV, World English Bible, and American Standard Version** load in the reader via [bible-api.com](https://bible-api.com) (public domain). The returned translation id must match the request.
+- **NKJV, NIV, ESV, NLT, AMP, AMPC, and NASB** stay in the reader with a license explanation. Bible Gateway is an optional link, not an automatic redirect.
+- The member's translation choice is stored on the device. The passage does not change when the translation changes.
 
 ## Admin
 

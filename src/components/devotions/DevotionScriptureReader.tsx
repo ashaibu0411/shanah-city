@@ -5,12 +5,13 @@ import { createPortal } from "react-dom";
 import {
   BIBLE_TRANSLATIONS,
   type BibleTranslationId,
-  bibleGatewayPassageUrl,
   getBibleTranslation,
+  readPreferredBibleTranslation,
+  writePreferredBibleTranslation,
 } from "@/lib/bible/bible-translations";
 import type { ParsedScriptureReference } from "@/lib/bible/scripture-references";
 import type { BiblePassageResult } from "@/lib/bible/passage-fetch";
-import { Button } from "@/components/ui";
+import { Button, ExternalLink } from "@/components/ui";
 
 type DevotionScriptureReaderProps = {
   open: boolean;
@@ -35,14 +36,27 @@ export function DevotionScriptureReader({
   onNavigate,
 }: DevotionScriptureReaderProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const openedRef = useRef(false);
   const [translation, setTranslation] = useState<BibleTranslationId>(defaultTranslation);
   const [loading, setLoading] = useState(false);
   const [passage, setPassage] = useState<BiblePassageResult | null>(null);
   const [copyStatus, setCopyStatus] = useState("");
 
+  function chooseTranslation(next: BibleTranslationId) {
+    setTranslation(next);
+    writePreferredBibleTranslation(next);
+  }
+
   useEffect(() => {
-    setTranslation(defaultTranslation);
-  }, [defaultTranslation, activeRef?.id]);
+    if (!open) {
+      openedRef.current = false;
+      return;
+    }
+    if (openedRef.current) return;
+    openedRef.current = true;
+    const starting = defaultTranslation === "KJV" ? readPreferredBibleTranslation() ?? "KJV" : defaultTranslation;
+    setTranslation(starting);
+  }, [open, defaultTranslation]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -57,15 +71,18 @@ export function DevotionScriptureReader({
     setLoading(true);
     setPassage(null);
     void (async () => {
-      const params = new URLSearchParams({
-        ref: activeRef.passageQuery,
-        translation,
-      });
-      const response = await fetch(`/api/bible/passage?${params.toString()}`);
-      const data = (await response.json()) as BiblePassageResult;
-      if (!cancelled) {
-        setPassage(data);
-        setLoading(false);
+      try {
+        const params = new URLSearchParams({
+          ref: activeRef.passageQuery,
+          translation,
+        });
+        const response = await fetch(`/api/bible/passage?${params.toString()}`);
+        const data = (await response.json()) as BiblePassageResult;
+        if (!cancelled) setPassage(data);
+      } catch {
+        if (!cancelled) setPassage(null);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     })();
     return () => {
@@ -91,9 +108,6 @@ export function DevotionScriptureReader({
   if (!open || !activeRef || typeof document === "undefined") return null;
 
   const meta = getBibleTranslation(translation);
-  const externalUrl =
-    passage?.kind === "external" ? passage.externalUrl : bibleGatewayPassageUrl(activeRef.passageQuery, translation);
-  const showKjvInApp = !meta.inApp;
 
   return createPortal(
     <dialog
@@ -130,13 +144,12 @@ export function DevotionScriptureReader({
           Translation
           <select
             value={translation}
-            onChange={(event) => setTranslation(event.target.value as BibleTranslationId)}
+            onChange={(event) => chooseTranslation(event.target.value as BibleTranslationId)}
             className="mt-1 w-full min-h-11 rounded-xl border border-night-900/12 bg-white px-3 text-base text-night-900 dark:border-white/20 dark:bg-night-900 dark:text-sand-50"
           >
-            {BIBLE_TRANSLATIONS.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-                {!t.inApp ? " — opens in Bible Gateway" : ""}
+            {BIBLE_TRANSLATIONS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
               </option>
             ))}
           </select>
@@ -161,26 +174,31 @@ export function DevotionScriptureReader({
             ))}
           </article>
         ) : (
-          <div className="space-y-4 text-sm text-night-700 dark:text-sand-200">
-            <p>
-              {meta.label} is not stored in the app. Continue in Bible Gateway for the publisher&apos;s wording, or read
-              King James Version here.
-            </p>
+          <div className="space-y-4 text-sm leading-relaxed text-night-700 dark:text-sand-200">
+            <p>{passage?.kind === "unavailable" ? passage.reason : `${meta.label} is not available in the reader yet.`}</p>
+            <p>This passage stays on {activeRef.label}. Choose a translation that can be read here.</p>
             <div className="flex flex-col gap-2">
-              <Button href={externalUrl} className="min-h-12 w-full text-base font-semibold">
-                Read in {meta.id}
-              </Button>
-              {showKjvInApp ? (
+              {translation !== "KJV" ? (
+                <Button type="button" className="min-h-12 w-full text-base font-semibold" onClick={() => chooseTranslation("KJV")}>
+                  Read King James Version
+                </Button>
+              ) : null}
+              {translation !== "WEB" ? (
                 <Button
                   type="button"
                   variant="secondary"
                   className="min-h-12 w-full border-night-900/15 text-base font-semibold dark:border-white/25 dark:bg-night-900 dark:text-sand-50 dark:hover:bg-night-800"
-                  onClick={() => setTranslation("KJV")}
+                  onClick={() => chooseTranslation("WEB")}
                 >
-                  Read KJV here
+                  Read World English Bible
                 </Button>
               ) : null}
             </div>
+            {passage?.kind === "unavailable" ? (
+              <ExternalLink href={passage.externalUrl} className="inline-flex min-h-11 items-center text-sm font-semibold underline">
+                Open {meta.label} on Bible Gateway
+              </ExternalLink>
+            ) : null}
           </div>
         )}
       </div>

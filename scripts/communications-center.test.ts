@@ -99,6 +99,9 @@ assert.doesNotMatch(contactRoute, /prisma|Messages\.json|recordSmsConsent/);
 const contactButton = readFileSync(join(root, "src/components/communications/SaveChurchContact.tsx"), "utf8");
 assert.match(contactButton, /Download Contact/);
 assert.match(contactButton, /openChurchContact/);
+assert.match(contactButton, /Have you finished saving the Shanah City contact/);
+assert.match(contactButton, /Yes, I saved it/);
+assert.match(contactButton, /result !== "failed"/);
 assert.doesNotMatch(readFileSync(join(root, "src/app/admin/communications/workspace.tsx"), "utf8"), /href="\/api\/church-contact"/);
 
 const route = readFileSync(join(root, "src/app/api/admin/communications/route.ts"), "utf8");

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { SaveActionButton } from "@/components/ui/SaveActionButton";
 import { Button } from "@/components/ui";
 import { formatAnniversaryInputValue } from "@/lib/couple-anniversary-utils";
 import type { CoupleLinkView } from "@/lib/couple-link-types";
@@ -10,8 +11,11 @@ export function CoupleAccountLinkPanel() {
   const [pendingIncoming, setPendingIncoming] = useState<CoupleLinkView | null>(null);
   const [email, setEmail] = useState("");
   const [anniversaryDate, setAnniversaryDate] = useState("");
+  const [savedAnniversary, setSavedAnniversary] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [anniversaryError, setAnniversaryError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [anniversarySaving, setAnniversarySaving] = useState(false);
 
   async function loadStatus() {
     const response = await fetch("/api/couple-link");
@@ -19,7 +23,9 @@ export function CoupleAccountLinkPanel() {
     if (response.ok) {
       setLink(data.link ?? null);
       setPendingIncoming(data.pendingIncoming ?? null);
-      setAnniversaryDate(formatAnniversaryInputValue(data.link?.anniversaryDate));
+      const saved = formatAnniversaryInputValue(data.link?.anniversaryDate);
+      setSavedAnniversary(saved);
+      setAnniversaryDate(saved);
     }
   }
 
@@ -43,9 +49,43 @@ export function CoupleAccountLinkPanel() {
     }
     setLink(data.link ?? null);
     setPendingIncoming(data.pendingIncoming ?? null);
-    setAnniversaryDate(formatAnniversaryInputValue(data.link?.anniversaryDate));
+    const saved = formatAnniversaryInputValue(data.link?.anniversaryDate);
+    setSavedAnniversary(saved);
+    setAnniversaryDate(saved);
     setEmail("");
     setMessage("Saved.");
+  }
+
+  async function saveAnniversary() {
+    if (anniversarySaving || anniversaryDate === savedAnniversary) return;
+    if (!anniversaryDate) {
+      setAnniversaryError("Choose a date before saving.");
+      return;
+    }
+    setAnniversarySaving(true);
+    setAnniversaryError(null);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/couple-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "save_anniversary", anniversaryDate }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setAnniversaryError(data.error ?? "Could not save the anniversary.");
+        return;
+      }
+      const saved = formatAnniversaryInputValue(data.link?.anniversaryDate);
+      setLink(data.link ?? null);
+      setPendingIncoming(data.pendingIncoming ?? null);
+      setSavedAnniversary(saved);
+      setAnniversaryDate(saved);
+    } catch {
+      setAnniversaryError("Could not save the anniversary.");
+    } finally {
+      setAnniversarySaving(false);
+    }
   }
 
   return (
@@ -77,12 +117,15 @@ export function CoupleAccountLinkPanel() {
             />
           </label>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button
-              disabled={busy || !anniversaryDate}
-              onClick={() => runAction({ action: "save_anniversary", anniversaryDate })}
-            >
-              Save anniversary
-            </Button>
+            <SaveActionButton
+              dirty={anniversaryDate !== savedAnniversary}
+              saving={anniversarySaving}
+              persisted={Boolean(savedAnniversary)}
+              onClick={() => void saveAnniversary()}
+              saveLabel="Save anniversary"
+              savedLabel="Anniversary saved"
+            />
+            {anniversaryError ? <p className="w-full text-sm text-rose-700" role="alert">{anniversaryError}</p> : null}
             <Button
               variant="secondary"
               disabled={busy}
