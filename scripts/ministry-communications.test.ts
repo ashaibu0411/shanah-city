@@ -166,6 +166,7 @@ const vercel = readFileSync(join(process.cwd(), "vercel.json"), "utf8");
 assert.equal(vercel.includes("communications-schedule"), false);
 const kids = readFileSync(join(process.cwd(), "src/lib/kids-notify-server.ts"), "utf8");
 assert.match(kids, /COMMUNICATIONS_KIDS_ENABLED === "true"/);
+assert.match(kids, /kidsConsented/);
 assert.doesNotMatch(kids, /postTwilioMessage/);
 assert.match(kids, /kidsSmsPurpose/);
 assert.match(kids, /WhatsApp held/);

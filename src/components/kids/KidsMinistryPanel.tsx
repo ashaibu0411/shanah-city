@@ -13,6 +13,7 @@ import "@/components/kids/kids-workspace.css";
 import { KidsArrivalQueue } from "@/components/kids/KidsArrivalQueue";
 import { KidsParentAlerts } from "@/components/kids/KidsParentAlerts";
 import { Button, Card } from "@/components/ui";
+import { SMS_CONSENT_DISCLOSURE_TEXT } from "@/lib/sms-consent-copy";
 import { useAuth } from "@/components/auth/AuthProvider";
 import type { KidsChildSearchResult } from "@/lib/kids-workspace-types";
 import type {
@@ -660,7 +661,7 @@ export function KidsMinistryPanel({
                     </p>
                     <label className="flex items-start gap-2 text-sm leading-6 text-night-700 dark:text-slate-200">
                       <input type="checkbox" className="mt-1" checked={smsConsent} onChange={(event) => setSmsConsent(event.target.checked)} />
-                      <span>Optional: the guardian agreed to Shanah Kids text messages. Check-in and pickup do not require this consent.</span>
+                      <span>Optional and unchecked. Check-in does not require this. {SMS_CONSENT_DISCLOSURE_TEXT}</span>
                     </label>
                   </div>
                 )}

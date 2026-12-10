@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/db";
-import { SMS_CONSENT_CAMPAIGN_SCOPE, SMS_CONSENT_DISCLOSURE_VERSION } from "@/lib/sms-consent-copy";
+import { SMS_CONSENT_CAMPAIGN_SCOPE, SMS_CONSENT_DISCLOSURE_VERSION, smsConsentCoversKids } from "@/lib/sms-consent-copy";
 import { composeOutboundSms } from "@/lib/communications/sms-compose";
 import { parseProviderPriceUnits } from "@/lib/communications/spend";
 import type { SmsProvider } from "@/lib/communications/dispatch";
@@ -233,12 +233,20 @@ export async function canSendSms(phoneInput: string, purpose: "marketing" | "tra
   return documentedConsent(phone);
 }
 
-/** Consent report for the pastor test screen. It does not authorize sending. */
+/** Consent report. Kids coverage is read from the stored opt-in and is never added to an older record. */
 export async function inspectSmsConsent(phoneInput: string) {
   const phone = normalizeUsPhone(phoneInput);
-  if (!phone) return { phone: null, consented: false, optedOut: false };
+  if (!phone) return { phone: null, consented: false, optedOut: false, kidsConsented: false };
   const state = await prisma.smsContactState.findUnique({ where: { phone } });
-  return { phone, consented: await documentedConsent(phone), optedOut: Boolean(state?.optedOut) };
+  const consented = await documentedConsent(phone);
+  const optedOut = Boolean(state?.optedOut);
+  if (!consented || optedOut) return { phone, consented, optedOut, kidsConsented: false };
+  const consent = await prisma.smsConsentEvent.findFirst({
+    where: { phone, eventType: "web_opt_in" },
+    orderBy: { createdAt: "desc" },
+    select: { source: true, disclosureVersion: true },
+  });
+  return { phone, consented, optedOut, kidsConsented: smsConsentCoversKids(consent ?? {}) };
 }
 
 type TwilioPost =
