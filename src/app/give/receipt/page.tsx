@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { readFinanceReceiptToken } from "@/lib/finance-team/acknowledgments";
+import { readFinanceReceiptToken } from "@/lib/finance-team/receipt-link";
 
 export const dynamic = "force-dynamic";
 

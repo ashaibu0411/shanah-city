@@ -4,6 +4,7 @@ import { createGivingRecord } from "@/lib/giving-server";
 import { recordPushInboxItem } from "@/lib/push-inbox-server";
 import { sendPushToUsers } from "@/lib/push-server";
 import { inspectSmsConsent, normalizeUsPhone } from "@/lib/sms-server";
+import { financeReceiptUrl } from "@/lib/finance-team/receipt-link";
 import {
   acknowledgmentAlreadySettled,
   acknowledgmentBody,
@@ -11,7 +12,6 @@ import {
   chooseAcknowledgment,
   financeAckDedupeKey,
   financeMethodAllowsSms,
-  financeReceiptUrl,
   financeSmsAckEnabled,
   shouldAttemptAcknowledgment,
   smsThankYouBody,

@@ -6,11 +6,9 @@ import { whatsAppReplyDecision, whatsAppWindowOpen } from "../src/lib/communicat
 import {
   acknowledgmentAlreadySettled,
   financeMethodAllowsSms,
-  financeReceiptToken,
-  financeReceiptUrl,
   financeSmsAckEnabled,
-  readFinanceReceiptToken,
 } from "../src/lib/finance-team/acknowledgments";
+import { financeReceiptToken, financeReceiptUrl, readFinanceReceiptToken } from "../src/lib/finance-team/receipt-link";
 
 const now = new Date("2026-12-10T18:00:00.000Z");
 const recent = new Date(now.getTime() - 60 * 60 * 1000);

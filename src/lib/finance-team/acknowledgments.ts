@@ -1,5 +1,3 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
-
 export const FINANCE_THANK_YOU =
   "Thank you for your generous contribution to Shanah City. Your giving helps us advance the Kingdom of God and make a lasting impact in our community. We deeply appreciate your faithfulness and partnership. God bless you abundantly. — Shanah City Finance Team";
 
@@ -82,30 +80,6 @@ const SETTLED_ACK = new Set(["delivered", "accepted", "queued", "attempted"]);
 export function acknowledgmentAlreadySettled(statuses: string[], resend = 0) {
   if (resend > 0) return false;
   return statuses.some((status) => SETTLED_ACK.has(status));
-}
-
-export function financeReceiptToken(contributionId: string, secret: string) {
-  if (!secret.trim() || !/^[A-Za-z0-9_-]{4,80}$/.test(contributionId)) return null;
-  const signature = createHmac("sha256", secret).update(contributionId).digest("base64url");
-  return `${contributionId}.${signature}`;
-}
-
-export function readFinanceReceiptToken(token: string, secret: string) {
-  const separator = token.indexOf(".");
-  if (separator < 1 || !secret.trim()) return null;
-  const id = token.slice(0, separator);
-  const signature = token.slice(separator + 1);
-  const expected = createHmac("sha256", secret).update(id).digest("base64url");
-  const left = Buffer.from(expected);
-  const right = Buffer.from(signature);
-  if (left.length !== right.length || !timingSafeEqual(left, right)) return null;
-  return id;
-}
-
-export function financeReceiptUrl(contributionId: string, secret: string, origin = "https://shanahcity.org") {
-  const token = financeReceiptToken(contributionId, secret);
-  if (!token) return null;
-  return `${origin.replace(/\/$/, "")}/give/receipt?t=${encodeURIComponent(token)}`;
 }
 
 export function financeAckDedupeKey(contributionId: string) {
