@@ -404,6 +404,22 @@
     color: #fdba74 !important;
   }
 
+  html.dark main.app-main :is(.text-red-600, .text-red-700, .text-red-800, .text-red-900) {
+    color: #fecaca !important;
+  }
+
+  html.dark main.app-main :is(.text-slate-800, .text-slate-900) {
+    color: var(--color-ink) !important;
+  }
+
+  html.dark main.app-main :is(.text-slate-500, .text-slate-600, .text-slate-700) {
+    color: var(--color-ink-muted) !important;
+  }
+
+  html.dark main.app-main :is(.text-emerald-700, .text-emerald-800, .text-green-700, .text-green-800) {
+    color: #bbf7d0 !important;
+  }
+
   html.dark main.app-main [class*="border-violet-2"],
   html.dark main.app-main [class*="ring-violet-1"],
   html.dark main.app-main [class*="border-amber-2"],
@@ -7758,7 +7774,7 @@ html body.premium-home-v3-active .shanah-porcelain-home .ph4-give__icon {backgro
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-give__arrow {color:#fffdfb!important;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__image {object-position:center 42%!important;}
 html body .shanah-porcelain-home a.home-fasting-banner :is(.home-fasting-banner__kicker,.home-fasting-banner__title) {color:#fffdfb!important;}
-html body .shanah-porcelain-home a.home-fasting-banner .home-fasting-banner__action {background:#fffdfb!important;color:var(--sc-warm-ink)!important;border-radius:12px!important;}
+html body .shanah-porcelain-home a.home-fasting-banner .home-fasting-banner__action {background:#fffdfb!important;color:#2d2418!important;border-radius:12px!important;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile {background:var(--sc-warm-surface)!important;border:1px solid var(--sc-warm-border)!important;box-shadow:none!important;border-radius:16px!important;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile :is(.ph4-tile__image,.ph4-tile__scrim) {display:block!important;}
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-tile__label {color:var(--sc-warm-ink)!important;text-shadow:none!important;font-size:17px!important;font-weight:800!important;}
