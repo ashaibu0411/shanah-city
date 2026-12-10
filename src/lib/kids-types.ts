@@ -72,6 +72,14 @@ export type KidsRosterEntry = {
   checkedInAt: string;
   parentPhone?: string;
   parentNotice?: string;
+  parentNoticeChannel?: string;
+  parentNoticeKind?: string;
+  contact?: {
+    appAvailable: boolean;
+    smsTransmission: "disabled" | "ready";
+    smsConsent: "documented" | "required" | "none";
+    callAvailable: boolean;
+  };
   hasAllergyAlert: boolean;
   hasMedicalAlert: boolean;
 };

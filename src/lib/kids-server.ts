@@ -24,6 +24,21 @@ export const addKidsIncident = (incident: Parameters<typeof incidentJson.addKids
 export const markKidsIncidentNotified = (id: string) =>
   incidentStore().markKidsIncidentNotified(id);
 
+export function describeRosterContact(input: {
+  appAvailable: boolean;
+  smsEnabled: boolean;
+  hasPhone: boolean;
+  consented: boolean;
+  optedOut: boolean;
+}): NonNullable<KidsRosterEntry["contact"]> {
+  return {
+    appAvailable: input.appAvailable,
+    smsTransmission: input.smsEnabled ? "ready" : "disabled",
+    smsConsent: !input.hasPhone ? "none" : input.consented && !input.optedOut ? "documented" : "required",
+    callAvailable: input.hasPhone,
+  };
+}
+
 export function toRosterEntry(entry: KidCheckIn): KidsRosterEntry {
   return {
     id: entry.id,
@@ -40,6 +55,57 @@ export function toRosterEntry(entry: KidCheckIn): KidsRosterEntry {
     checkedInAt: entry.checkedInAt,
     hasAllergyAlert: Boolean(entry.allergies?.trim()),
     hasMedicalAlert: Boolean(entry.medicalNotes?.trim()),
+  };
+}
+
+export type KidsAttendanceRow = {
+  id: string;
+  ageGroup: string;
+  parentUserId?: string;
+};
+
+export type KidsAttendanceSummary = {
+  checkedIn: number;
+  checkedInLabel: "Your classroom" | "Service-wide";
+  awaitingPickup: number;
+  checkedOut: number;
+  guestArrivals: number;
+  assignmentLabel: string;
+  assignmentValid: boolean;
+  serviceCheckedIn: number;
+  scopeNote: string;
+};
+
+/** Classroom counts include a child only when the teacher has a confirmed assignment for that room. */
+export function summarizeKidsAttendance(input: {
+  active: KidsAttendanceRow[];
+  checkedOut: KidsAttendanceRow[];
+  pickupIds: string[];
+  confirmedAgeGroups: string[];
+  canManage: boolean;
+}): KidsAttendanceSummary {
+  const rooms = input.canManage ? [] : [...new Set(input.confirmedAgeGroups)];
+  const assigned = rooms.length > 0;
+  const inRoom = (row: KidsAttendanceRow) => rooms.includes(row.ageGroup);
+  const visibleActive = assigned ? input.active.filter(inRoom) : input.active;
+  const visibleOut = assigned ? input.checkedOut.filter(inRoom) : input.checkedOut;
+  const waiting = new Set(input.pickupIds);
+  const guests = visibleActive.filter((row) => !row.parentUserId).length;
+  const assignmentLabel = assigned ? rooms.join(", ") : input.canManage ? "Service oversight" : "None";
+  return {
+    checkedIn: visibleActive.length,
+    checkedInLabel: assigned ? "Your classroom" : "Service-wide",
+    awaitingPickup: visibleActive.filter((row) => waiting.has(row.id)).length,
+    checkedOut: visibleOut.length,
+    guestArrivals: guests,
+    assignmentLabel,
+    assignmentValid: assigned,
+    serviceCheckedIn: input.active.length,
+    scopeNote: assigned
+      ? `Classroom attendance is ${rooms.join(", ")}. Service-wide attendance is ${input.active.length}.`
+      : input.canManage
+        ? "These counts are service-wide. You are not assigned to one classroom."
+        : "No classroom assignment. The checked-in count is service-wide and those children are not assigned to you.",
   };
 }
 

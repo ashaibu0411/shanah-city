@@ -12,6 +12,7 @@ import {
 } from "../src/lib/kids-ministry-policy-server";
 import type { KidsAnnouncement } from "../src/lib/kids-workspace-types";
 import type { KidsRosterEntry } from "../src/lib/kids-types";
+import { describeRosterContact, summarizeKidsAttendance } from "../src/lib/kids-server";
 
 assert.equal(suggestAgeGroupFromBirthYear("2019"), "Elementary (6-11)");
 assert.match(getServiceDateLabel(new Date("2026-11-21T12:00:00Z")), /^\d{4}-\d{2}-\d{2}$/);
@@ -125,6 +126,66 @@ assert.match(panel, /KidsTeacherHomeTab/);
 assert.match(panel, /KidsRegisteredChildPicker/);
 assert.match(panel, /first letter of child's name/);
 assert.match(panel, /attest-safeguarding-training/);
+assert.match(panel, /Church App/);
+assert.match(panel, /Contact Parent/);
+assert.match(panel, /kids-dock/);
+assert.doesNotMatch(panel, /In your room/);
+assert.match(api, /summarizeKidsAttendance/);
+assert.doesNotMatch(readFileSync("src/components/kids/KidsMinistryWorkspaceTabs.tsx", "utf8"), /In your room/);
+
+const rows = [
+  { id: "a", ageGroup: "Preschool (3-5)", parentUserId: "p" },
+  { id: "b", ageGroup: "Nursery (0-2)" },
+];
+const unassigned = summarizeKidsAttendance({
+  active: rows,
+  checkedOut: [{ id: "c", ageGroup: "Preschool (3-5)" }],
+  pickupIds: ["a"],
+  confirmedAgeGroups: [],
+  canManage: false,
+});
+assert.equal(unassigned.checkedInLabel, "Service-wide");
+assert.equal(unassigned.assignmentValid, false);
+assert.equal(unassigned.assignmentLabel, "None");
+assert.equal(unassigned.checkedIn, 2);
+assert.equal(unassigned.guestArrivals, 1);
+assert.equal(unassigned.awaitingPickup, 1);
+assert.match(unassigned.scopeNote, /not assigned to you/);
+
+const classroom = summarizeKidsAttendance({
+  active: rows,
+  checkedOut: [],
+  pickupIds: [],
+  confirmedAgeGroups: ["Preschool (3-5)"],
+  canManage: false,
+});
+assert.equal(classroom.checkedInLabel, "Your classroom");
+assert.equal(classroom.checkedIn, 1);
+assert.equal(classroom.serviceCheckedIn, 2);
+assert.equal(classroom.guestArrivals, 0);
+
+const manager = summarizeKidsAttendance({
+  active: rows,
+  checkedOut: [],
+  pickupIds: [],
+  confirmedAgeGroups: ["Preschool (3-5)", "Nursery (0-2)"],
+  canManage: true,
+});
+assert.equal(manager.checkedInLabel, "Service-wide");
+assert.equal(manager.assignmentLabel, "Service oversight");
+assert.equal(manager.checkedIn, 2);
+
+const contact = describeRosterContact({
+  appAvailable: true,
+  smsEnabled: false,
+  hasPhone: true,
+  consented: true,
+  optedOut: false,
+});
+assert.equal(contact.appAvailable, true);
+assert.equal(contact.smsTransmission, "disabled");
+assert.equal(contact.smsConsent, "documented");
+assert.equal(contact.callAvailable, true);
 
 const tabs = readFileSync("src/components/kids/KidsMinistryWorkspaceTabs.tsx", "utf8");
 assert.match(tabs, /memberSearch/);
