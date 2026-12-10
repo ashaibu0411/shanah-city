@@ -55,6 +55,8 @@ type MinistryData = {
   attendance?: KidsAttendanceSummary;
 };
 
+const ROOM_TINTS = ["#FDBA74", "#DCFCE7", "#DBEAFE", "#F3E8FF"];
+
 const tabs = [
   { id: "home", label: "Overview" },
   { id: "checkin", label: "Check in" },
@@ -82,6 +84,10 @@ export function KidsMinistryPanel({
   const [tab, setTab] = useState<TabId>("home");
   const [moreOpen, setMoreOpen] = useState(false);
   const [contactEntry, setContactEntry] = useState<KidsRosterEntry | null>(null);
+  const [detailEntry, setDetailEntry] = useState<KidsRosterEntry | null>(null);
+  const [rosterQuery, setRosterQuery] = useState("");
+  const [rosterRoom, setRosterRoom] = useState("all");
+  const [rosterStatus, setRosterStatus] = useState("all");
   const [service, setService] = useState(initialService ?? "Sunday Morning");
   const [weekStarting, setWeekStarting] = useState(initialWeek ?? "");
   const [data, setData] = useState<MinistryData | null>(null);
@@ -550,6 +556,7 @@ export function KidsMinistryPanel({
                   ? "These counts are service-wide. You are not assigned to one classroom."
                   : "No classroom assignment. The checked-in count is service-wide and those children are not assigned to you.",
               }}
+              rooms={data.headcount}
               myLesson={data.myLesson ?? null}
               onOpenCheckIn={() => openTab("checkin")}
               onOpenRoster={() => openTab("roster")}
@@ -596,7 +603,7 @@ export function KidsMinistryPanel({
                 <h2 className="text-lg font-bold text-night-900 dark:text-white">Rooms for this service</h2>
                 <p className="mt-2 text-sm leading-6 text-night-700 dark:text-slate-200">{data.attendance?.scopeNote}</p>
                 <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {data.headcount.map((item) => <div key={item.ageGroup} className="rounded-xl border border-[#e4d4b9] bg-white p-3 dark:border-slate-600 dark:bg-slate-800"><p className="text-xs font-semibold text-night-600 dark:text-slate-300">{item.ageGroup}</p><p className="mt-1 text-2xl font-bold text-night-900 dark:text-white">{item.count}</p></div>)}
+                  {data.headcount.map((item, index) => <div key={item.ageGroup} className="kids-room" style={{ background: ROOM_TINTS[index % ROOM_TINTS.length] }}><span>{item.ageGroup}</span><strong>{item.count}</strong></div>)}
                 </div>
               </Card>
               <Card>
@@ -674,66 +681,20 @@ export function KidsMinistryPanel({
             </div>
           )}
           {tab === "roster" && (
-            <div className="space-y-6">
-              <KidsParentAlerts showRosterActions={false} roster={data.roster.map(entry=>({id:entry.id,childName:entry.childName,parentPhone:entry.parentPhone,parentNotice:entry.parentNotice}))} />
-              {data.roster.some((e) => e.hasAllergyAlert || e.hasMedicalAlert) && (
-                <Card className="border-amber-200 bg-amber-50">
-                  <h2 className="font-display text-lg font-semibold text-amber-950">
-                    Safety alerts active
-                  </h2>
-                  <p className="mt-1 text-sm text-amber-900">
-                    Review allergy and medical flags before releasing a child. Pickup requires the parent security
-                    code; verify identity against authorized pickup on the roster.
-                  </p>
-                  <ul className="mt-3 space-y-2 text-sm text-amber-950">
-                    {[...data.roster]
-                      .filter((e) => e.hasAllergyAlert || e.hasMedicalAlert)
-                      .map((entry) => (
-                        <li key={entry.id}>
-                          <span className="font-semibold">{entry.childName}</span> ({entry.ageGroup})
-                          {entry.hasAllergyAlert && ` — Allergy: ${entry.allergies}`}
-                          {entry.hasMedicalAlert && ` — Medical: ${entry.medicalNotes}`}
-                        </li>
-                      ))}
-                  </ul>
-                </Card>
-              )}
-
-              <ul className="kids-roster">
-                {data.roster.length === 0 ? (
-                  <li className="kids-empty">
-                    {data.attendance?.assignmentValid || data.canManageKidsMinistry
-                      ? "No children checked in for this service."
-                      : "No classroom assignment. Checked-in children are not listed as your roster."}
-                  </li>
-                ) : [...data.roster]
-                  .sort((a, b) => {
-                    const score = (e: (typeof data.roster)[number]) =>
-                      (e.hasMedicalAlert ? 2 : 0) + (e.hasAllergyAlert ? 1 : 0);
-                    return score(b) - score(a);
-                  })
-                  .map((entry) => (
-                    <li key={entry.id} className={`kids-row${entry.hasMedicalAlert ? " is-medical" : entry.hasAllergyAlert ? " is-allergy" : ""}`}>
-                      <span className="kids-avatar" aria-hidden="true">{childInitials(entry.childName)}</span>
-                      <span className="kids-row-main">
-                        <span className="kids-row-name">{entry.childName}</span>
-                        <span className="kids-row-meta">{entry.ageGroup} · Checked in · {formatKidsTime(entry.checkedInAt)}</span>
-                        <span className="kids-row-meta">Code {entry.securityCode}</span>
-                        {(entry.hasAllergyAlert || entry.hasMedicalAlert) && (
-                          <span className="kids-row-meta">
-                            {entry.hasAllergyAlert ? `Allergy: ${entry.allergies}` : ""}
-                            {entry.hasAllergyAlert && entry.hasMedicalAlert ? " · " : ""}
-                            {entry.hasMedicalAlert ? `Medical: ${entry.medicalNotes}` : ""}
-                          </span>
-                        )}
-                      </span>
-                      <button type="button" className="kids-contact" onClick={() => setContactEntry(entry)}>
-                        Contact Parent
-                      </button>
-                    </li>
-                  ))}
-              </ul>
-            </div>
+            <RosterView
+              roster={data.roster}
+              rooms={data.ageGroups}
+              canManage={data.canManageKidsMinistry}
+              assignmentValid={Boolean(data.attendance?.assignmentValid)}
+              query={rosterQuery}
+              room={rosterRoom}
+              status={rosterStatus}
+              onQuery={setRosterQuery}
+              onRoom={setRosterRoom}
+              onStatus={setRosterStatus}
+              onContact={setContactEntry}
+              onDetails={setDetailEntry}
+            />
           )}
 
           {tab === "pickup" && (
@@ -781,10 +742,10 @@ export function KidsMinistryPanel({
               </h2>
               <p className="mt-2 text-sm text-night-600">{data.attendance?.scopeNote}</p>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {data.headcount.map((room) => (
-                  <div key={room.ageGroup} className="rounded-xl bg-sand-50 px-4 py-3">
-                    <p className="text-sm text-night-600">{room.ageGroup}</p>
-                    <p className="font-display text-2xl font-semibold text-night-900">{room.count}</p>
+                {data.headcount.map((room, index) => (
+                  <div key={room.ageGroup} className="kids-room" style={{ background: ROOM_TINTS[index % ROOM_TINTS.length] }}>
+                    <span>{room.ageGroup}</span>
+                    <strong>{room.count}</strong>
                   </div>
                 ))}
               </div>
@@ -1067,6 +1028,9 @@ export function KidsMinistryPanel({
           onIncident={() => prefillIncident(contactEntry)}
         />
       ) : null}
+      {detailEntry ? (
+        <ChildDetailSheet entry={detailEntry} onClose={() => setDetailEntry(null)} onContact={() => { setContactEntry(detailEntry); setDetailEntry(null); }} />
+      ) : null}
       <nav className="kids-dock" aria-label="Shanah Kids">
         {([
           ["home", "Overview"],
@@ -1075,10 +1039,12 @@ export function KidsMinistryPanel({
           ["pickup", "Pickup"],
         ] as const).map(([id, label]) => (
           <button key={id} type="button" className="kids-dock-tab" aria-current={dockTab === id ? "page" : undefined} onClick={() => openTab(id)}>
+            <DockIcon name={id} />
             {label}
           </button>
         ))}
         <button type="button" className="kids-dock-tab" aria-expanded={moreOpen} aria-current={dockTab === "more" ? "page" : undefined} aria-controls="kids-more" onClick={() => setMoreOpen((open) => !open)}>
+          <DockIcon name="more" />
           More
         </button>
       </nav>
@@ -1086,9 +1052,159 @@ export function KidsMinistryPanel({
   );
 }
 
+function RosterView({
+  roster,
+  rooms,
+  canManage,
+  assignmentValid,
+  query,
+  room,
+  status,
+  onQuery,
+  onRoom,
+  onStatus,
+  onContact,
+  onDetails,
+}: {
+  roster: KidsRosterEntry[];
+  rooms: string[];
+  canManage: boolean;
+  assignmentValid: boolean;
+  query: string;
+  room: string;
+  status: string;
+  onQuery: (value: string) => void;
+  onRoom: (value: string) => void;
+  onStatus: (value: string) => void;
+  onContact: (entry: KidsRosterEntry) => void;
+  onDetails: (entry: KidsRosterEntry) => void;
+}) {
+  const alerts = roster.filter((entry) => entry.hasAllergyAlert || entry.hasMedicalAlert);
+  const needle = query.trim().toLowerCase();
+  const visible = roster
+    .filter((entry) => {
+      if (room !== "all" && entry.ageGroup !== room) return false;
+      if (status === "pickup" && entry.parentNoticeKind !== "pickup") return false;
+      if (status === "checked-in" && entry.parentNoticeKind === "pickup") return false;
+      if (!needle) return true;
+      const names = [entry.childName, entry.parentName, ...(entry.authorizedPickup ?? []).map((person) => person.name)];
+      return names.join(" ").toLowerCase().includes(needle);
+    })
+    .sort((a, b) => Number(b.hasMedicalAlert || b.hasAllergyAlert) - Number(a.hasMedicalAlert || a.hasAllergyAlert));
+
+  return (
+    <div>
+      <KidsParentAlerts showRosterActions={false} roster={roster.map((entry) => ({ id: entry.id, childName: entry.childName, parentPhone: entry.parentPhone, parentNotice: entry.parentNotice }))} />
+      <div className="kids-filters">
+        <label>
+          <span className="sr-only">Search children or parents</span>
+          <input value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Search child or parent" />
+        </label>
+        <div className="kids-filter-row">
+          <label>
+            <span className="sr-only">Classroom</span>
+            <select value={room} onChange={(event) => onRoom(event.target.value)}>
+              <option value="all">All classrooms</option>
+              {rooms.map((group) => <option key={group} value={group}>{group}</option>)}
+            </select>
+          </label>
+          <label>
+            <span className="sr-only">Status</span>
+            <select value={status} onChange={(event) => onStatus(event.target.value)}>
+              <option value="all">All checked in</option>
+              <option value="checked-in">Still in class</option>
+              <option value="pickup">Ready for pickup</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      {alerts.length > 0 ? (
+        <details className="kids-safety">
+          <summary>Safety notes · {alerts.length}</summary>
+          <ul>
+            {alerts.map((entry) => (
+              <li key={entry.id}>
+                <strong>{entry.childName}</strong>
+                {entry.hasAllergyAlert ? ` · Allergy: ${entry.allergies || "See details"}` : ""}
+                {entry.hasMedicalAlert ? ` · Medical: ${entry.medicalNotes || "See details"}` : ""}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      <ul className="kids-roster">
+        {visible.length === 0 ? (
+          <li className="kids-empty">
+            {needle || room !== "all" || status !== "all"
+              ? "No children match this search."
+              : assignmentValid || canManage
+                ? "No children checked in for this service."
+                : "No classroom assignment. Checked-in children are not listed as your roster."}
+          </li>
+        ) : visible.map((entry) => (
+          <li key={entry.id} className={`kids-card${entry.hasMedicalAlert ? " is-medical" : entry.hasAllergyAlert ? " is-allergy" : ""}`}>
+            <span className="kids-avatar" aria-hidden="true">{childInitials(entry.childName)}</span>
+            <span className="kids-row-main">
+              <span className="kids-row-name">{entry.childName}</span>
+              <span className="kids-row-meta">{entry.ageGroup} · {formatKidsTime(entry.checkedInAt)}</span>
+              {(entry.hasAllergyAlert || entry.hasMedicalAlert) ? (
+                <span className="kids-row-meta">
+                  {entry.hasAllergyAlert ? <span className="kids-flag kids-flag-allergy">Allergy</span> : null}
+                  {entry.hasMedicalAlert ? <span className="kids-flag kids-flag-medical">Medical</span> : null}
+                </span>
+              ) : null}
+            </span>
+            <span className="kids-card-actions">
+              <button type="button" className="kids-contact" onClick={() => onContact(entry)}>Contact Parent</button>
+              <button type="button" className="kids-detail" onClick={() => onDetails(entry)}>Child Details</button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ChildDetailSheet({
+  entry,
+  onClose,
+  onContact,
+}: {
+  entry: KidsRosterEntry;
+  onClose: () => void;
+  onContact: () => void;
+}) {
+  return (
+    <>
+      <button type="button" className="kids-backdrop" aria-label="Close child details" onClick={onClose} />
+      <section className="kids-sheet" role="dialog" aria-labelledby="kids-detail-title">
+        <h2 id="kids-detail-title">{entry.childName}</h2>
+        <p className="kids-sheet-note">{entry.ageGroup} · Checked in {formatKidsTime(entry.checkedInAt)}</p>
+        <p className="kids-sheet-note">Guardian: {entry.parentName}</p>
+        <p className="kids-sheet-note">Allergy: {entry.allergies?.trim() || "None recorded"}</p>
+        <p className="kids-sheet-note">Medical: {entry.medicalNotes?.trim() || "None recorded"}</p>
+        <p className="kids-sheet-note">
+          Authorized pickup: {(entry.authorizedPickup ?? []).map((person) => person.name).filter(Boolean).join(", ") || "See the guardian record"}
+        </p>
+        <p className="kids-sheet-note">Latest notice: {entry.parentNotice ?? "none recorded"}</p>
+        <button type="button" className="kids-act kids-act-peach" onClick={onContact}>Contact Parent</button>
+      </section>
+    </>
+  );
+}
+
 function childInitials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return (parts[0]?.[0] ?? "?").concat(parts[1]?.[0] ?? "").toUpperCase();
+}
+
+function DockIcon({ name }: { name: "home" | "checkin" | "roster" | "pickup" | "more" }) {
+  const common = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, "aria-hidden": true as const };
+  if (name === "home") return <svg {...common}><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z" /></svg>;
+  if (name === "checkin") return <svg {...common}><path d="M12 3v12" /><path d="m7 11 5 5 5-5" /><path d="M5 21h14" /></svg>;
+  if (name === "roster") return <svg {...common}><circle cx="9" cy="8" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><circle cx="17" cy="9" r="2.2" /><path d="M16 19a4.2 4.2 0 0 1 4.5-4" /></svg>;
+  if (name === "pickup") return <svg {...common}><rect x="4" y="7" width="16" height="12" rx="2" /><path d="M8 7V5h8v2" /></svg>;
+  return <svg {...common}><circle cx="6" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="18" cy="12" r="1.4" /></svg>;
 }
 
 function formatKidsTime(iso: string) {
@@ -1122,26 +1238,26 @@ function ContactParentSheet({
         <h2 id="kids-contact-title">Contact {entry.parentName}</h2>
         <p className="kids-sheet-note">{entry.childName} · {entry.ageGroup}</p>
         <ul className="kids-channel">
-          <li>App notifications: {contact?.appAvailable ? "available" : "not available"}</li>
+          <li>Authorized guardian: {entry.parentName}</li>
+          <li>Selected channel: {contact?.appAvailable ? "App notification" : contact?.callAvailable ? "Telephone" : "No channel on file"}</li>
           <li>Text messages: {contact?.smsTransmission === "ready" ? "ready" : "off until the church authorizes them"}</li>
           <li>Text consent: {contact?.smsConsent === "documented" ? "documented" : contact?.smsConsent === "required" ? "required" : "no phone on file"}</li>
-          <li>Telephone: {contact?.callAvailable ? "available" : "no number on file"}</li>
-          <li>Latest notice: {entry.parentNotice ?? "none recorded"}{entry.parentNoticeChannel ? ` · ${entry.parentNoticeChannel}` : ""}</li>
+          <li>Delivery: {entry.parentNotice ?? "none recorded"}{entry.parentNoticeChannel ? ` · ${entry.parentNoticeChannel}` : ""}</li>
         </ul>
-        <button type="button" className="kids-sheet-link" disabled={busy} onClick={() => onNotice("check_in")}>Check-in confirmation</button>
-        <button type="button" className="kids-sheet-link" disabled={busy} onClick={() => onNotice("request")}>Request Parent</button>
-        <button type="button" className="kids-sheet-link" disabled={busy} onClick={() => onNotice("pickup")}>Ready for pickup</button>
-        <button type="button" className="kids-sheet-link" disabled={busy} onClick={() => onNotice("urgent")}>Urgent parental attention</button>
-        <button type="button" className="kids-sheet-link" disabled={busy} onClick={() => onNotice("checkout")}>Checkout confirmation</button>
+        <button type="button" className="kids-act kids-act-sky" disabled={busy} onClick={() => onNotice("check_in")}>Check-in confirmation</button>
+        <button type="button" className="kids-act kids-act-peach" disabled={busy} onClick={() => onNotice("request")}>Request Parent</button>
+        <button type="button" className="kids-act kids-act-mint" disabled={busy} onClick={() => onNotice("pickup")}>Ready for pickup</button>
+        <button type="button" className="kids-act kids-act-urgent" disabled={busy} onClick={() => onNotice("urgent")}>Urgent attention</button>
+        <button type="button" className="kids-act kids-act-lavender" disabled={busy} onClick={() => onNotice("checkout")}>Checkout confirmation</button>
         <p className="kids-sheet-note">Checkout confirmation notifies the guardian. It does not release the child.</p>
         {entry.parentPhone ? (
-          <a className="kids-sheet-link" href={`tel:${entry.parentPhone}`}>Call parent</a>
+          <a className="kids-act kids-act-call" href={`tel:${entry.parentPhone}`}>Call parent</a>
         ) : (
           <p className="kids-sheet-note">No parent telephone number is on file.</p>
         )}
-        <button type="button" className="kids-sheet-link" disabled={busy} onClick={onLead}>Alert ministry lead</button>
-        <button type="button" className="kids-sheet-link" onClick={onPickup}>Verify pickup</button>
-        <button type="button" className="kids-sheet-link" onClick={onIncident}>Log incident</button>
+        <button type="button" className="kids-act" disabled={busy} onClick={onLead}>Alert ministry lead</button>
+        <button type="button" className="kids-act" onClick={onPickup}>Verify pickup</button>
+        <button type="button" className="kids-act" onClick={onIncident}>Log incident</button>
       </section>
     </>
   );

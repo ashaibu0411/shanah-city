@@ -18,7 +18,7 @@ export default async function KidsGuestQRPage() {
       </div>
       <p className="mt-4 font-mono text-sm">shanahcity.org/kids-guest</p>
       <ShareGuestQR url="https://shanahcity.org/kids-guest" label="Shanah Kids Guest Arrival" />
-      <Link href="/kids-guest" className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-[#1a2240] px-6 font-semibold text-white">Open guest form</Link>
+      <Link href="/kids-guest" className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-[#C2410C] px-6 font-semibold text-white">Open guest form</Link>
     </main>
     </KidsPageFrame>
   );

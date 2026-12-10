@@ -46,6 +46,7 @@ const activeCheckIn: KidCheckIn = {
   service: "Sunday Morning",
   securityCode: "654321",
   checkedInAt: new Date().toISOString(),
+  authorizedPickup: [{ name: "Approved Adult" }],
 };
 
 function scopeWithAssignments(rows: KidsTeacherAssignment[]): KidsMinistryScope {
@@ -124,12 +125,15 @@ const roster: KidsRosterEntry[] = [
     checkedInAt: new Date().toISOString(),
     medicalNotes: "private",
     hasMedicalAlert: true,
+    securityCode: "654321",
   },
 ];
 assert.equal(filterRosterByScope(roster, pendingOnlyScope).length, 0);
 assert.equal(filterRosterByScope(roster, confirmedSameRoom).length, 1);
 const redacted = sanitizeRosterEntry(filterRosterByScope(roster, confirmedSameRoom)[0]!, false);
 assert.notEqual(redacted.medicalNotes, "private");
+assert.equal(redacted.securityCode, "");
+assert.equal(sanitizeRosterEntry(roster[0]!, true).securityCode, "");
 
 let verifyMutations = 0;
 const deniedCheckout = await executeAuthorizedKidCheckout(
@@ -183,10 +187,30 @@ const badCode = await executeAuthorizedKidCheckout(
       return { checkin: activeCheckIn };
     },
   },
+  "Approved Adult",
+  true,
 );
 assert.equal(badCode.ok, false);
 assert.equal(badCode.status, 403);
 assert.equal(verifyMutations, 0, "checkout must not mutate when security code fails");
+
+verifyMutations = 0;
+const missingId = await executeAuthorizedKidCheckout(
+  activeCheckIn.id,
+  "654321",
+  confirmedTeacher.id,
+  confirmedTeacher,
+  confirmedSameRoom,
+  {
+    getKidCheckIns: async () => [activeCheckIn],
+    verifyCheckoutKid: async () => {
+      verifyMutations += 1;
+      return { checkin: { ...activeCheckIn, checkedOutAt: new Date().toISOString() } };
+    },
+  },
+);
+assert.equal(missingId.ok, false);
+assert.equal(verifyMutations, 0, "checkout must not mutate without photo ID and an approved adult name");
 
 verifyMutations = 0;
 const ok = await executeAuthorizedKidCheckout(
@@ -202,6 +226,8 @@ const ok = await executeAuthorizedKidCheckout(
       return { checkin: { ...activeCheckIn, checkedOutAt: new Date().toISOString() } };
     },
   },
+  "Approved Adult",
+  true,
 );
 assert.equal(ok.ok, true);
 assert.equal(verifyMutations, 1);

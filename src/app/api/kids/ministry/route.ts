@@ -404,7 +404,7 @@ export async function POST(request: Request) {
           entry.familyMemberId === familyMemberId,
       );
       if (duplicate) {
-        return NextResponse.json({ error: "This child is already checked in for this service.", checkin: duplicate }, { status: 409 });
+        return NextResponse.json({ error: "This child is already checked in for this service." }, { status: 409 });
       }
       const payload = buildRegisteredCheckInPayload({
         parent: verified.parent,
@@ -437,7 +437,7 @@ export async function POST(request: Request) {
         entry.parentName.toLowerCase() === parentName.toLowerCase(),
     );
     if (duplicate) {
-      return NextResponse.json({ error: "This child is already checked in for this service.", checkin: duplicate }, { status: 409 });
+      return NextResponse.json({ error: "This child is already checked in for this service." }, { status: 409 });
     }
     const entry = await addKidCheckIn({
       id: `kid-${randomUUID()}`,

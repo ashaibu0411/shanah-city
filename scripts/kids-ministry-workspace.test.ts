@@ -129,7 +129,11 @@ assert.match(panel, /attest-safeguarding-training/);
 assert.match(panel, /Church App/);
 assert.match(panel, /Contact Parent/);
 assert.match(panel, /kids-dock/);
+assert.match(panel, /Child Details/);
+assert.doesNotMatch(panel, /entry\.securityCode/);
 assert.doesNotMatch(panel, /In your room/);
+assert.match(readFileSync("src/components/kids/kids-workspace.css", "utf8"), /#c2410c/);
+assert.match(readFileSync("src/components/kids/kids-workspace.css", "utf8"), /#fff7ed/);
 assert.match(api, /summarizeKidsAttendance/);
 assert.doesNotMatch(readFileSync("src/components/kids/KidsMinistryWorkspaceTabs.tsx", "utf8"), /In your room/);
 

@@ -305,7 +305,7 @@ export function KidsCheckInPanel({ kiosk = false }: { kiosk?: boolean }) {
                 <div>
                   <p className="font-medium text-night-900">{entry.childName}</p>
                   <p className="text-night-500">
-                    {entry.ageGroup} · {entry.service} · Code {entry.securityCode ?? "----"}
+                    {entry.ageGroup} · {entry.service}
                   </p>
                   {entry.allergies && (
                     <p className="text-amber-700">Allergy: {entry.allergies}</p>
@@ -316,15 +316,6 @@ export function KidsCheckInPanel({ kiosk = false }: { kiosk?: boolean }) {
                 </div>
                 <div className="flex w-full flex-col gap-2 sm:w-auto">
                   <div className="flex gap-2">
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        setLastLabel(entry);
-                        printKidCheckInLabels(entry);
-                      }}
-                    >
-                      Reprint labels
-                    </Button>
                     <Button
                       variant="secondary"
                       onClick={() => {
