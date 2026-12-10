@@ -538,9 +538,9 @@ body.community-v6-light-shell:has(.community-premium-v8)[data-shell="mobile"] na
 }
 
 html.dark body.community-v6-light-shell:has(.community-premium-v8)[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock {
-  background: #221e19 !important;
-  background-color: #221e19 !important;
-  border-color: rgba(244, 239, 232, 0.16) !important;
+  background: #10264a !important;
+  background-color: #10264a !important;
+  border-color: rgba(201, 166, 107, 0.38) !important;
 }
 
 @media (max-width: 1023px) {
@@ -556,8 +556,8 @@ html.dark body.community-v6-light-shell:has(.community-premium-v8)[data-shell="m
 
   html.dark body:has(.community-premium-v8) nav.app-mobile-bottom-nav.mobile-bottom-nav,
   html.dark body:has(.community-premium-v8) nav.app-mobile-bottom-nav.mobile-bottom-nav::after {
-    background: #16130f !important;
-    background-color: #16130f !important;
+    background: #10264a !important;
+    background-color: #10264a !important;
   }
 }
 
