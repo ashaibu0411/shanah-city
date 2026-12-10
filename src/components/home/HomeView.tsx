@@ -17,6 +17,8 @@ type HomeViewProps = {
   churchImages: ChurchSocialImages;
   latestSermon?: SermonVideo | null;
   upcomingEventRows?: HomeUpcomingEventRow[];
+  /** From the request user agent, so a phone receives the home before JavaScript runs. */
+  initialMobile?: boolean;
 };
 
 export function HomeView({
@@ -25,6 +27,7 @@ export function HomeView({
   churchImages,
   latestSermon = null,
   upcomingEventRows = [],
+  initialMobile = false,
 }: HomeViewProps) {
   const { isMobileApp } = useAppShell();
   const [layoutReady, setLayoutReady] = useState(false);
@@ -41,18 +44,9 @@ export function HomeView({
     latestSermon,
     upcomingEventRows,
   };
+  const mobile = layoutReady ? isMobileApp : initialMobile;
 
-  if (!layoutReady) {
-    return (
-      <div
-        className="min-h-[40vh] bg-[#061329]"
-        aria-busy="true"
-        aria-label="Loading home"
-      />
-    );
-  }
-
-  if (isMobileApp) {
+  if (mobile) {
     return <PremiumHomeMobile {...shared} latestSermon={latestSermon} />;
   }
 

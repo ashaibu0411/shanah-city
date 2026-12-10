@@ -72,13 +72,13 @@ export default async function RootLayout({
   const publicHome = headerStore.get("x-shanah-public-home") === "1";
   const standalonePublic = headerStore.get("x-shanah-standalone-public") === "1";
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning style={{ background: "#f8f7f4" }}>
       <head>
         <meta name="theme-color" content="#f5f2e8" />
         <link rel="preload" as="image" href={bootLogoSrc} />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem(${JSON.stringify(APP_THEME_STORAGE_KEY)});if(t==="dark"){document.documentElement.classList.add("dark");document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark";var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#1b1409")}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem(${JSON.stringify(APP_THEME_STORAGE_KEY)});if(t==="dark"){document.documentElement.classList.add("dark");document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark";document.documentElement.style.background="#0c111b";var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#1b1409")}else{document.documentElement.style.background="#f8f7f4"}}catch(e){}})();`,
           }}
         />
         <style
@@ -89,6 +89,7 @@ export default async function RootLayout({
       </head>
       <body
         className={`${sans.variable} ${display.variable} ${homeHero.variable} ${couplesUi.variable} ${couplesDisplay.variable} font-sans`}
+        style={{ background: "#f8f7f4", color: "#191c24" }}
       >
         <script
           dangerouslySetInnerHTML={{
