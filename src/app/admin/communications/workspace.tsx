@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { SaveChurchContact } from "@/components/communications/SaveChurchContact";
 import { Composer, type MemberHit, type Review } from "./composer";
 import { WhatsAppInbox } from "./whatsapp-inbox";
 import "./communications.css";
@@ -288,7 +289,7 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
             {MORE.filter((key) => key !== "settings" || canEditSettings).map((key) => (
               <Link key={key} className="comm-row" href={href(key)} onClick={() => setMore(false)}><Icon name={key} /><span>{labelFor(key)}</span></Link>
             ))}
-            <a className="comm-row" href="/api/church-contact"><Icon name="contact" /><span>Save Church Contact</span></a>
+            <SaveChurchContact variant="row" icon={<Icon name="contact" />} />
           </div>
         ) : null}
         <nav className="comm-dock" aria-label="Communications">
@@ -414,11 +415,7 @@ function Dashboard({ href, data, loading, error }: { href: (key: string) => stri
             <span className="comm-chevron" aria-hidden="true">›</span>
           </Link>
         ))}
-        <a className="comm-row" href="/api/church-contact">
-          <span className="comm-row-icon"><Icon name="contact" /></span>
-          <span className="comm-row-copy"><p>Save Church Contact</p><small>Your phone asks before saving SHANAH CITY</small></span>
-          <span className="comm-chevron" aria-hidden="true">›</span>
-        </a>
+        <SaveChurchContact variant="row" icon={<Icon name="contact" />} />
         <Link className="comm-row" href={href("settings")}>
           <span className="comm-row-icon"><Icon name="settings" /></span>
           <span className="comm-row-copy"><p>Communication settings</p><small>Spending limit and review mode</small></span>
