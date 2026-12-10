@@ -20,7 +20,7 @@ import {
   summarizeKidsAttendance,
   toRosterEntry,
 } from "@/lib/kids-server";
-import { denverServiceDay } from "@/lib/communications/kids-parent-notice";
+import { denverServiceDay, kidsWhatsAppConfigured } from "@/lib/communications/kids-parent-notice";
 import { KIDS_AGE_GROUPS, KIDS_SERVICES, getWeekStarting } from "@/lib/kids-types";
 import { notifyKidsCheckIn, notifyKidsIncident, notifyKidsLessonPublished, notifyGuardianKidsCheckIn, notifyGuardianKidsCheckOut } from "@/lib/kids-notify-server";
 import { addKidCheckIn, getKidCheckIns } from "@/lib/member-server";
@@ -233,6 +233,28 @@ export async function GET(request: Request) {
       hasPhone: Boolean(phone),
       consented: Boolean(consent?.consented),
       optedOut: Boolean(consent?.optedOut),
+    });
+  }
+  const rosterPhones = [...new Set(scopedEntries.flatMap((entry) => entry.parentPhone ? [entry.parentPhone] : []))];
+  const whatsAppRows = rosterPhones.length
+    ? await prisma.whatsAppContactState.findMany({ where: { phone: { in: rosterPhones } } })
+    : [];
+  const whatsAppByPhone = new Map(whatsAppRows.map((row) => [row.phone, row]));
+  const whatsAppEnabled = process.env.COMMUNICATIONS_KIDS_WHATSAPP_ENABLED === "true"
+    && Boolean(process.env.TWILIO_WHATSAPP_SENDER?.trim())
+    && kidsWhatsAppConfigured(process.env.TWILIO_WHATSAPP_KIDS_TEMPLATE_SIDS);
+  for (const entry of scopedEntries) {
+    if (!entry.contact || !entry.parentPhone) continue;
+    const state = whatsAppByPhone.get(entry.parentPhone);
+    entry.contact = describeRosterContact({
+      appAvailable: entry.contact.appAvailable,
+      smsEnabled,
+      hasPhone: true,
+      consented: entry.contact.smsConsent === "documented",
+      optedOut: false,
+      whatsAppEnabled,
+      whatsAppConsented: Boolean(state?.optedIn),
+      whatsAppOptedOut: Boolean(state?.optedOutAt),
     });
   }
   const scopedRoster = await Promise.all(

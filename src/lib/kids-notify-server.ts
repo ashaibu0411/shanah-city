@@ -5,7 +5,8 @@ import type { KidsIncident, KidsLesson } from "@/lib/kids-types";
 import { getConfiguredKidsGroupId } from "@/lib/kids-access-server";
 import { getGroups } from "@/lib/group-server";
 import { isKidsMinistryGroup } from "@/lib/kids-types";
-import { chooseKidsChannel, denverServiceDay, kidsNoticeCopy, kidsNoticeKey, type KidsNoticeKind } from "@/lib/communications/kids-parent-notice";
+import { chooseKidsChannel, denverServiceDay, kidsNoticeCopy, kidsNoticeKey, kidsSmsPurpose, kidsWhatsAppConfigured, type KidsNoticeKind } from "@/lib/communications/kids-parent-notice";
+import { whatsAppWindowOpen } from "@/lib/communications/whatsapp-policy";
 import { inspectSmsConsent, normalizeUsPhone } from "@/lib/sms-server";
 
 async function getKidsTeamUserIds() {
@@ -107,17 +108,33 @@ export async function notifyParentForCheckIn(checkIn: KidCheckIn, kind: KidsNoti
     : [0, 0];
   const hasApp = Boolean(checkIn.parentUserId && parent?.pushEnabled !== false && (web > 0 || native > 0));
   const consent = phone ? await inspectSmsConsent(phone) : { consented: false, optedOut: false, phone: null };
+  const whatsAppState = phone ? await prisma.whatsAppContactState.findUnique({ where: { phone } }) : null;
+  const whatsAppConversation = phone ? await prisma.whatsAppConversation.findUnique({ where: { phone }, select: { lastInboundAt: true } }) : null;
+  const whatsAppTemplatesReady = kidsWhatsAppConfigured(process.env.TWILIO_WHATSAPP_KIDS_TEMPLATE_SIDS);
+  const whatsAppEnabled = process.env.COMMUNICATIONS_KIDS_WHATSAPP_ENABLED === "true"
+    && Boolean(process.env.TWILIO_WHATSAPP_SENDER?.trim())
+    && whatsAppTemplatesReady;
+  const controls = await prisma.communicationSetting.findMany({ where: { key: { in: ["smsPaused", "smsKidsDisabled", "smsWhatsappDisabled"] } } });
+  const paused = controls.some((row) => row.key === "smsPaused" && row.value === "true") || controls.some((row) => row.key === "smsKidsDisabled" && row.value === "true");
+  const whatsAppPaused = controls.some((row) => row.key === "smsWhatsappDisabled" && row.value === "true");
   const choice = chooseKidsChannel({
     hasAppChannel: hasApp,
     smsEnabled: process.env.COMMUNICATIONS_KIDS_ENABLED === "true",
-    paused: false,
+    paused,
     consented: Boolean(consent.consented),
     optedOut: Boolean(consent.optedOut),
     phone,
+    whatsAppEnabled: whatsAppEnabled && !whatsAppPaused,
+    whatsAppReady: whatsAppWindowOpen(whatsAppConversation?.lastInboundAt ?? null) || whatsAppTemplatesReady,
+    whatsAppConsented: Boolean(whatsAppState?.optedIn),
+    whatsAppOptedOut: Boolean(whatsAppState?.optedOutAt),
   });
   let status: string = choice.status;
   let channel = choice.channel;
-  if (choice.channel === "app" && checkIn.parentUserId) {
+  if (choice.channel === "whatsapp") {
+    status = "WhatsApp held";
+    channel = "whatsapp";
+  } else if (choice.channel === "app" && checkIn.parentUserId) {
     const sentence = kidsNoticeCopy(kind).replace(/^Shanah Kids:\s*/, "");
     const push = await sendPushToUsers([checkIn.parentUserId], { title: "Shanah Kids", body: sentence, url: "/kids-pickup" }, "kids").catch(() => ({ sent: 0 }));
     if (push.sent > 0) {
@@ -132,7 +149,7 @@ export async function notifyParentForCheckIn(checkIn: KidCheckIn, kind: KidsNoti
     const sent = await sendCategorySms({
       phone,
       body: kidsNoticeCopy(kind),
-      purpose: `kids_${kind}`,
+      purpose: kidsSmsPurpose(kind),
       idempotencyKey: key,
       category: "kids",
       enabled: process.env.COMMUNICATIONS_KIDS_ENABLED === "true",
@@ -147,7 +164,9 @@ export async function notifyParentForCheckIn(checkIn: KidCheckIn, kind: KidsNoti
   } catch {
     return { status, channel, consolidated: true, parentPhone: phone, deliveryNote: "Already notified for this family." };
   }
-  return { status, channel, consolidated: false, parentPhone: phone, deliveryNote: status };
+  const urgentNote = kind === "urgent" ? " Call the parent. The assistance screen is separate from this message." : "";
+  const heldNote = channel === "whatsapp" ? " WhatsApp sending stays off until the church sender and templates are approved." : "";
+  return { status, channel, consolidated: false, parentPhone: phone, deliveryNote: `${status}.${urgentNote}${heldNote}`.replace(/\s+/g, " ").trim() };
 }
 
 async function liveNoticeStatus(status: string, key: string) {

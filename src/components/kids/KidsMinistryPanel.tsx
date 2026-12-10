@@ -1247,6 +1247,7 @@ function ContactParentSheet({
           <li>Selected channel: {contact?.appAvailable ? "App notification" : contact?.callAvailable ? "Telephone" : "No channel on file"}</li>
           <li>Text messages: {contact?.smsTransmission === "ready" ? "ready" : "off until the church authorizes them"}</li>
           <li>Text consent: {contact?.smsConsent === "documented" ? "documented" : contact?.smsConsent === "required" ? "required" : "no phone on file"}</li>
+          <li>WhatsApp: {contact?.whatsApp === "ready" ? "ready" : contact?.whatsApp === "consent_required" ? "consent required" : contact?.whatsApp === "none" ? "no phone on file" : "off until the sender and templates are approved"}</li>
           <li>Delivery: {entry.parentNotice ?? "none recorded"}{entry.parentNoticeChannel ? ` · ${entry.parentNoticeChannel}` : ""}</li>
         </ul>
         <button type="button" className="kids-act kids-act-sky" disabled={busy} onClick={() => onNotice("check_in")}>Check-in confirmation</button>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { chooseKidsChannel, kidsNoticeCopy, kidsNoticeKey, kidsNoticeLeaks } from "../src/lib/communications/kids-parent-notice";
+import { chooseKidsChannel, kidsNoticeCopy, kidsNoticeKey, kidsNoticeLeaks, kidsSmsPurpose, kidsWhatsAppConfigured, kidsWhatsAppTransmissionEnabled } from "../src/lib/communications/kids-parent-notice";
 import { whatsAppReplyDecision, whatsAppWindowOpen } from "../src/lib/communications/whatsapp-policy";
 import {
   acknowledgmentAlreadySettled,
@@ -76,6 +76,43 @@ assert.equal(chooseKidsChannel({ hasAppChannel: false, smsEnabled: true, paused:
 const sms = chooseKidsChannel({ hasAppChannel: false, smsEnabled: true, paused: false, consented: true, optedOut: false, phone: "+16626868894" });
 assert.equal(sms.channel, "sms");
 assert.equal(sms.status, "SMS submitted");
+const preferredWhatsApp = chooseKidsChannel({
+  hasAppChannel: false,
+  smsEnabled: true,
+  paused: false,
+  consented: true,
+  optedOut: false,
+  phone: "+16626868894",
+  preference: "whatsapp",
+  whatsAppEnabled: false,
+  whatsAppConsented: true,
+});
+assert.equal(preferredWhatsApp.channel, "call");
+assert.notEqual(preferredWhatsApp.channel, "sms");
+const held = chooseKidsChannel({
+  hasAppChannel: false,
+  smsEnabled: true,
+  paused: false,
+  consented: true,
+  optedOut: false,
+  phone: "+16626868894",
+  preference: "whatsapp",
+  whatsAppEnabled: true,
+  whatsAppReady: true,
+  whatsAppConsented: true,
+});
+assert.equal(held.channel, "whatsapp");
+assert.equal(held.status, "WhatsApp held");
+assert.equal(kidsSmsPurpose("check_in"), "kids_checkin");
+assert.equal(kidsSmsPurpose("request"), "kids_contact");
+assert.equal(kidsSmsPurpose("pickup"), "kids_contact");
+assert.equal(kidsSmsPurpose("urgent"), "kids_contact");
+assert.equal(kidsSmsPurpose("checkout"), "kids_checkout");
+const templateList = ["check_in", "request", "pickup", "urgent", "checkout"].map((kind, index) => `${kind}=HX${index.toString(16).padStart(32, "a")}`).join(",");
+assert.equal(kidsWhatsAppConfigured(templateList), true);
+assert.equal(kidsWhatsAppConfigured("check_in=HXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), false);
+assert.equal(kidsWhatsAppTransmissionEnabled({}), false);
+assert.equal(kidsWhatsAppTransmissionEnabled({ COMMUNICATIONS_KIDS_WHATSAPP_ENABLED: "true", TWILIO_WHATSAPP_SENDER: "+17205550123", TWILIO_WHATSAPP_KIDS_TEMPLATE_SIDS: templateList }), true);
 
 const body = kidsNoticeCopy("pickup");
 assert.equal(kidsNoticeLeaks(body, ["Amina", "482913", "peanut"]), false);
@@ -119,5 +156,8 @@ const vercel = readFileSync(join(process.cwd(), "vercel.json"), "utf8");
 assert.equal(vercel.includes("communications-schedule"), false);
 const kids = readFileSync(join(process.cwd(), "src/lib/kids-notify-server.ts"), "utf8");
 assert.match(kids, /COMMUNICATIONS_KIDS_ENABLED === "true"/);
+assert.doesNotMatch(kids, /postTwilioMessage/);
+assert.match(kids, /kidsSmsPurpose/);
+assert.match(kids, /WhatsApp held/);
 
 console.log("ministry communications ok");
