@@ -31,7 +31,7 @@ export async function GET() {
   const checkins = await getKidCheckIns();
   const isTeacher = await canAccessKidsMinistry(user);
   const visible = isTeacher
-    ? checkins
+    ? checkins.map((entry) => ({ ...entry, securityCode: "" }))
     : checkins.filter((entry) => entry.parentUserId === user.id || entry.parentName === user.name);
 
   return NextResponse.json({ checkins: visible });
@@ -119,8 +119,7 @@ export async function POST(request: Request) {
   if (duplicate) {
     return NextResponse.json(
       {
-        error: `${childName} is already checked in for ${service}. Reprint labels from your check-in list or check out first.`,
-        checkin: duplicate,
+        error: `${childName} is already checked in for ${service}. Use the label already given to the guardian, or check out first.`,
       },
       { status: 409 },
     );

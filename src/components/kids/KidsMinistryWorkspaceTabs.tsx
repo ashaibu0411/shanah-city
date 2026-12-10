@@ -13,9 +13,12 @@ import type { KidsLesson } from "@/lib/kids-types";
 import type { KidsAttendanceSummary } from "@/lib/kids-server";
 import { Button, Card } from "@/components/ui";
 
+const ROOM_TINTS = ["#FDBA74", "#DCFCE7", "#DBEAFE", "#F3E8FF"];
+
 export function KidsTeacherHomeTab({
   service,
   attendance,
+  rooms,
   myLesson,
   onOpenCheckIn,
   onOpenRoster,
@@ -24,6 +27,7 @@ export function KidsTeacherHomeTab({
 }: {
   service: string;
   attendance: KidsAttendanceSummary;
+  rooms: { ageGroup: string; count: number }[];
   myLesson: KidsLesson | null;
   onOpenCheckIn: () => void;
   onOpenRoster: () => void;
@@ -32,7 +36,6 @@ export function KidsTeacherHomeTab({
 }) {
   return (
     <div className="kids-home">
-      <p className="kids-home-service">{service}</p>
       <dl className="kids-stats">
         <div>
           <dt>{attendance.checkedInLabel}</dt>
@@ -47,16 +50,16 @@ export function KidsTeacherHomeTab({
           <dd>{attendance.checkedOut}</dd>
         </div>
         <div>
+          <dt>Guests</dt>
+          <dd>{attendance.guestArrivals}</dd>
+        </div>
+        <div>
           <dt>Classroom</dt>
           <dd className="kids-stat-text">{attendance.assignmentLabel}</dd>
         </div>
         <div>
-          <dt>Guest arrivals</dt>
-          <dd>{attendance.guestArrivals}</dd>
-        </div>
-        <div>
-          <dt>Lesson</dt>
-          <dd className="kids-stat-text">{myLesson?.status === "published" ? "Ready" : "Pending"}</dd>
+          <dt>{service}</dt>
+          <dd className="kids-stat-text">{myLesson?.status === "published" ? "Lesson ready" : "Lesson pending"}</dd>
         </div>
       </dl>
       <p className="kids-scope">{attendance.scopeNote}</p>
@@ -65,46 +68,38 @@ export function KidsTeacherHomeTab({
       ) : null}
       <div className="kids-actions" aria-label="Quick actions">
         <button type="button" className="kids-action" onClick={onOpenCheckIn}>
-          <span className="kids-orb" aria-hidden="true">In</span>
+          <span className="kids-orb kids-orb-check" aria-hidden="true">In</span>
           <span>Check in</span>
         </button>
         <button type="button" className="kids-action" onClick={onOpenRoster}>
-          <span className="kids-orb" aria-hidden="true">Ro</span>
+          <span className="kids-orb kids-orb-roster" aria-hidden="true">Ro</span>
           <span>Roster</span>
         </button>
         <button type="button" className="kids-action" onClick={onOpenPickup}>
-          <span className="kids-orb" aria-hidden="true">Up</span>
+          <span className="kids-orb kids-orb-pickup" aria-hidden="true">Up</span>
           <span>Pickup</span>
         </button>
         <button type="button" className="kids-action" onClick={onOpenContact}>
-          <span className="kids-orb" aria-hidden="true">Pa</span>
+          <span className="kids-orb kids-orb-parent" aria-hidden="true">Pa</span>
           <span>Contact Parent</span>
         </button>
       </div>
-
-      {myLesson && (
-        <Card>
-          <h3 className="text-lg font-bold text-night-900 dark:text-white">Today&apos;s lesson</h3>
-          <p className="mt-1 font-semibold text-night-800 dark:text-slate-100">{myLesson.title}</p>
-          {myLesson.memoryVerse && (
-            <p className="mt-2 text-sm text-night-700 dark:text-slate-200">
-              Memory verse: {myLesson.memoryVerse}
-            </p>
-          )}
-          {myLesson.curriculum?.bibleStory && (
-            <p className="mt-2 text-sm text-night-600 dark:text-slate-300">
-              {myLesson.curriculum.bibleStory}
-            </p>
-          )}
-          {myLesson.curriculum?.preparationChecklist && myLesson.curriculum.preparationChecklist.length > 0 && (
-            <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-night-700 dark:text-slate-200">
-              {myLesson.curriculum.preparationChecklist.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      )}
+      <ul className="kids-rooms" aria-label="Classrooms">
+        {rooms.map((room, index) => (
+          <li key={room.ageGroup} className="kids-room" style={{ background: ROOM_TINTS[index % ROOM_TINTS.length] }}>
+            <span>{room.ageGroup}</span>
+            <strong>{room.count}</strong>
+          </li>
+        ))}
+      </ul>
+      {myLesson ? (
+        <section className="kids-lesson">
+          <h3>Current lesson</h3>
+          <p>{myLesson.title}</p>
+          {myLesson.memoryVerse ? <p>Memory verse: {myLesson.memoryVerse}</p> : null}
+          {myLesson.curriculum?.bibleStory ? <p>{myLesson.curriculum.bibleStory}</p> : null}
+        </section>
+      ) : null}
     </div>
   );
 }

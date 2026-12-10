@@ -100,9 +100,10 @@ export function assertAllowedAgeGroupValue(ageGroup: string) {
 }
 
 export function sanitizeRosterEntry(entry: KidsRosterEntry, allowSensitive: boolean): KidsRosterEntry {
-  if (allowSensitive) return entry;
+  const hiddenCode = { ...entry, securityCode: "" };
+  if (allowSensitive) return hiddenCode;
   return {
-    ...entry,
+    ...hiddenCode,
     medicalNotes: entry.hasMedicalAlert ? "Medical alert on file — see room lead." : undefined,
     allergies: entry.hasAllergyAlert ? "Allergy alert on file — see room lead." : undefined,
     authorizedPickup: entry.authorizedPickup?.map((contact) => ({
