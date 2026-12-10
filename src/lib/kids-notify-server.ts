@@ -1,9 +1,12 @@
+import { prisma } from "@/lib/db";
 import { sendPushToUsers } from "@/lib/push-server";
 import type { KidCheckIn } from "@/lib/member-types";
 import type { KidsIncident, KidsLesson } from "@/lib/kids-types";
 import { getConfiguredKidsGroupId } from "@/lib/kids-access-server";
 import { getGroups } from "@/lib/group-server";
 import { isKidsMinistryGroup } from "@/lib/kids-types";
+import { chooseKidsChannel, denverServiceDay, kidsNoticeCopy, kidsNoticeKey, type KidsNoticeKind } from "@/lib/communications/kids-parent-notice";
+import { inspectSmsConsent, normalizeUsPhone } from "@/lib/sms-server";
 
 async function getKidsTeamUserIds() {
   const configuredId = getConfiguredKidsGroupId();
@@ -76,27 +79,81 @@ export async function notifyKidsIncident(incident: KidsIncident) {
 
 /** Notify the linked guardian without exposing the pickup secret on the lock screen. */
 export async function notifyGuardianKidsCheckIn(checkIn: KidCheckIn) {
-  if (!checkIn.parentUserId) return { sent: 0, skipped: 1, configured: false };
-  return sendPushToUsers(
-    [checkIn.parentUserId],
-    {
-      title: "Shanah Kids — check-in confirmed",
-      body: "Check-in confirmed. Sign in to view your private pickup information.",
-      url: "/kids-pickup",
-    },
-    "kids",
-  );
+  return notifyParentForCheckIn(checkIn, "check_in");
 }
 
 export async function notifyGuardianKidsCheckOut(checkIn: KidCheckIn) {
-  if (!checkIn.parentUserId) return { sent: 0, skipped: 1, configured: false };
-  return sendPushToUsers(
-    [checkIn.parentUserId],
-    {
-      title: "Shanah Kids — checkout confirmed",
-      body: "Checkout confirmed. Sign in to view your Kids Ministry record.",
-      url: "/kids-pickup",
-    },
-    "kids",
-  );
+  return notifyParentForCheckIn(checkIn, "checkout");
+}
+
+export async function notifyParentForCheckIn(checkIn: KidCheckIn, kind: KidsNoticeKind) {
+  const day = denverServiceDay(checkIn.checkedInAt);
+  const parent = checkIn.parentUserId
+    ? await prisma.user.findUnique({ where: { id: checkIn.parentUserId }, select: { phone: true, pushEnabled: true } })
+    : null;
+  const pickupPhone = checkIn.authorizedPickup?.find((contact) => contact.phone)?.phone ?? "";
+  const phone = normalizeUsPhone(parent?.phone || pickupPhone);
+  const parentKey = phone || checkIn.parentUserId || checkIn.id;
+  const key = kidsNoticeKey({ kind, parentKey, service: checkIn.service, day });
+  const existing = await prisma.kidsParentNotice.findUnique({ where: { idempotencyKey: key } });
+  if (existing) {
+    return { status: await liveNoticeStatus(existing.status, key), channel: existing.channel, consolidated: true, parentPhone: phone, deliveryNote: "Already notified for this family." };
+  }
+  const [web, native] = checkIn.parentUserId
+    ? await Promise.all([
+      prisma.pushSubscription.count({ where: { userId: checkIn.parentUserId } }),
+      prisma.nativePushToken.count({ where: { userId: checkIn.parentUserId } }),
+    ])
+    : [0, 0];
+  const hasApp = Boolean(checkIn.parentUserId && parent?.pushEnabled !== false && (web > 0 || native > 0));
+  const consent = phone ? await inspectSmsConsent(phone) : { consented: false, optedOut: false, phone: null };
+  const choice = chooseKidsChannel({
+    hasAppChannel: hasApp,
+    smsEnabled: process.env.COMMUNICATIONS_KIDS_ENABLED === "true",
+    paused: false,
+    consented: Boolean(consent.consented),
+    optedOut: Boolean(consent.optedOut),
+    phone,
+  });
+  let status: string = choice.status;
+  let channel = choice.channel;
+  if (choice.channel === "app" && checkIn.parentUserId) {
+    const sentence = kidsNoticeCopy(kind).replace(/^Shanah Kids:\s*/, "");
+    const push = await sendPushToUsers([checkIn.parentUserId], { title: "Shanah Kids", body: sentence, url: "/kids-pickup" }, "kids").catch(() => ({ sent: 0 }));
+    if (push.sent > 0) {
+      status = "App notification sent";
+      channel = "app";
+    } else {
+      status = "Call parent";
+      channel = "call";
+    }
+  } else if (choice.channel === "sms" && phone) {
+    const { sendCategorySms } = await import("@/lib/communications/server");
+    const sent = await sendCategorySms({
+      phone,
+      body: kidsNoticeCopy(kind),
+      purpose: `kids_${kind}`,
+      idempotencyKey: key,
+      category: "kids",
+      enabled: process.env.COMMUNICATIONS_KIDS_ENABLED === "true",
+    });
+    status = sent.submitted ? "SMS submitted" : sent.status === "failed" ? "SMS failed" : "Call parent";
+    channel = sent.submitted ? "sms" : "call";
+  }
+  try {
+    await prisma.kidsParentNotice.create({
+      data: { idempotencyKey: key, checkInId: checkIn.id, kind, channel, status, phoneLast4: phone ? phone.slice(-4) : null },
+    });
+  } catch {
+    return { status, channel, consolidated: true, parentPhone: phone, deliveryNote: "Already notified for this family." };
+  }
+  return { status, channel, consolidated: false, parentPhone: phone, deliveryNote: status };
+}
+
+async function liveNoticeStatus(status: string, key: string) {
+  if (status !== "SMS submitted") return status;
+  const delivery = await prisma.smsDelivery.findUnique({ where: { idempotencyKey: key }, select: { status: true } });
+  if (delivery?.status === "delivered") return "SMS delivered";
+  if (delivery?.status === "failed" || delivery?.status === "undelivered") return "SMS failed";
+  return status;
 }

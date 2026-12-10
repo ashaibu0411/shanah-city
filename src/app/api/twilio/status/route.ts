@@ -15,6 +15,12 @@ export async function POST(request: Request) {
   }
   // WhatsApp delivery receipts stay on the WhatsApp channel and do not create SMS history.
   if ((params.From ?? "").startsWith("whatsapp:") || (params.To ?? "").startsWith("whatsapp:")) {
+    const { recordWhatsAppStatus } = await import("@/lib/communications/whatsapp-inbox");
+    await recordWhatsAppStatus({
+      messageSid: params.MessageSid ?? "",
+      status: params.MessageStatus ?? "",
+      errorCode: params.ErrorCode,
+    }).catch(() => null);
     return new Response(null, { status: 204 });
   }
   const result = await recordSmsDeliveryStatus({

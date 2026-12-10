@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { chooseKidsChannel, kidsNoticeCopy, kidsNoticeKey, kidsNoticeLeaks } from "../src/lib/communications/kids-parent-notice";
+import { whatsAppReplyDecision, whatsAppWindowOpen } from "../src/lib/communications/whatsapp-policy";
+import {
+  acknowledgmentAlreadySettled,
+  financeMethodAllowsSms,
+  financeReceiptToken,
+  financeReceiptUrl,
+  financeSmsAckEnabled,
+  readFinanceReceiptToken,
+} from "../src/lib/finance-team/acknowledgments";
+
+const now = new Date("2026-12-10T18:00:00.000Z");
+const recent = new Date(now.getTime() - 60 * 60 * 1000);
+const stale = new Date(now.getTime() - 25 * 60 * 60 * 1000);
+assert.equal(whatsAppWindowOpen(recent, now), true);
+assert.equal(whatsAppWindowOpen(stale, now), false);
+assert.equal(whatsAppWindowOpen(null, now), false);
+
+const blocked = whatsAppReplyDecision({
+  repliesEnabled: false,
+  senderConfigured: true,
+  paused: false,
+  whatsAppOptedIn: true,
+  whatsAppOptedOut: false,
+  lastInboundAt: recent,
+  now,
+  approvedTemplateSids: [],
+});
+assert.equal(blocked.ok, false);
+assert.match(blocked.reason ?? "", /SMS consent does not authorize/);
+
+const smsOnly = whatsAppReplyDecision({
+  repliesEnabled: true,
+  senderConfigured: true,
+  paused: false,
+  whatsAppOptedIn: false,
+  whatsAppOptedOut: false,
+  lastInboundAt: recent,
+  now,
+  approvedTemplateSids: [],
+});
+assert.equal(smsOnly.ok, false);
+
+const session = whatsAppReplyDecision({
+  repliesEnabled: true,
+  senderConfigured: true,
+  paused: false,
+  whatsAppOptedIn: true,
+  whatsAppOptedOut: false,
+  lastInboundAt: recent,
+  now,
+  approvedTemplateSids: [],
+});
+assert.equal(session.ok, true);
+assert.equal(session.mode, "session");
+
+const closed = whatsAppReplyDecision({
+  repliesEnabled: true,
+  senderConfigured: true,
+  paused: false,
+  whatsAppOptedIn: true,
+  whatsAppOptedOut: false,
+  lastInboundAt: stale,
+  now,
+  templateSid: "HXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  approvedTemplateSids: ["HXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+});
+assert.equal(closed.ok, true);
+assert.equal(closed.mode, "template");
+
+assert.equal(chooseKidsChannel({ hasAppChannel: true, smsEnabled: true, paused: false, consented: true, optedOut: false, phone: "+16626868894" }).status, "App notification sent");
+assert.equal(chooseKidsChannel({ hasAppChannel: false, smsEnabled: false, paused: false, consented: true, optedOut: false, phone: "+16626868894" }).status, "Call parent");
+assert.equal(chooseKidsChannel({ hasAppChannel: false, smsEnabled: true, paused: false, consented: false, optedOut: false, phone: "+16626868894" }).status, "SMS consent required");
+assert.equal(chooseKidsChannel({ hasAppChannel: false, smsEnabled: true, paused: false, consented: true, optedOut: true, phone: "+16626868894" }).status, "SMS consent required");
+const sms = chooseKidsChannel({ hasAppChannel: false, smsEnabled: true, paused: false, consented: true, optedOut: false, phone: "+16626868894" });
+assert.equal(sms.channel, "sms");
+assert.equal(sms.status, "SMS submitted");
+
+const body = kidsNoticeCopy("pickup");
+assert.equal(kidsNoticeLeaks(body, ["Amina", "482913", "peanut"]), false);
+assert.match(body, /^Shanah Kids:/);
+assert.equal(kidsNoticeKey({ kind: "check_in", parentKey: "+16626868894", service: "Sunday Morning", day: "2026-12-13" }), kidsNoticeKey({ kind: "check_in", parentKey: "+16626868894", service: "Sunday Morning", day: "2026-12-13" }));
+assert.notEqual(kidsNoticeKey({ kind: "check_in", parentKey: "+16626868894", service: "Sunday Morning", day: "2026-12-13" }), kidsNoticeKey({ kind: "checkout", parentKey: "+16626868894", service: "Sunday Morning", day: "2026-12-13" }));
+
+assert.equal(financeSmsAckEnabled({}), false);
+assert.equal(financeSmsAckEnabled({ FINANCE_SMS_ACK_APPROVED: "true" }), true);
+assert.equal(acknowledgmentAlreadySettled(["delivered"]), true);
+assert.equal(acknowledgmentAlreadySettled(["failed"]), false);
+assert.equal(acknowledgmentAlreadySettled(["delivered"], 1), false);
+assert.equal(financeMethodAllowsSms("cash"), true);
+assert.equal(financeMethodAllowsSms("Cash App"), true);
+assert.equal(financeMethodAllowsSms("bank transfer"), true);
+assert.equal(financeMethodAllowsSms("stripe"), true);
+assert.equal(financeMethodAllowsSms("anedot"), true);
+assert.equal(financeMethodAllowsSms("covenant"), false);
+const token = financeReceiptToken("fcon-1234", "receipt-secret");
+assert.ok(token);
+assert.equal(token?.includes("Anonymous"), false);
+assert.equal(token?.includes("donor"), false);
+assert.equal(readFinanceReceiptToken(token ?? "", "receipt-secret"), "fcon-1234");
+assert.equal(readFinanceReceiptToken(token ?? "", "other-secret"), null);
+const url = financeReceiptUrl("fcon-1234", "receipt-secret");
+assert.match(url ?? "", /\/give\/receipt\?t=/);
+assert.equal(url?.includes("@"), false);
+
+const sender = readFileSync(join(process.cwd(), "src/lib/sms-server.ts"), "utf8");
+assert.equal(sender.split("Messages.json").length - 1, 1);
+const finance = readFileSync(join(process.cwd(), "src/lib/finance-team/workspace-server.ts"), "utf8");
+assert.equal(finance.includes("Messages.json"), false);
+assert.equal(finance.includes("SMS_SENDING_ENABLED"), false);
+assert.match(finance, /FINANCE_SMS_ACK_APPROVED !== "true"/);
+assert.match(finance, /sendCategorySms/);
+const covenant = readFileSync(join(process.cwd(), "src/lib/covenant-partners/server.ts"), "utf8");
+assert.match(covenant, /SMS_SENDING_ENABLED !== "true"/);
+const route = readFileSync(join(process.cwd(), "src/app/api/admin/communications/route.ts"), "utf8");
+assert.doesNotMatch(route, /Messages\.json|TWILIO_AUTH_TOKEN/);
+const vercel = readFileSync(join(process.cwd(), "vercel.json"), "utf8");
+assert.equal(vercel.includes("communications-schedule"), false);
+const kids = readFileSync(join(process.cwd(), "src/lib/kids-notify-server.ts"), "utf8");
+assert.match(kids, /COMMUNICATIONS_KIDS_ENABLED === "true"/);
+
+console.log("ministry communications ok");

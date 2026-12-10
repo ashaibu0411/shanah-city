@@ -247,13 +247,21 @@ type TwilioPost =
   | { outcome: "ambiguous" };
 
 /** The only outbound Twilio request. Pastor tests and Communications Center both use it. */
-export async function postTwilioMessage(to: string, body: string): Promise<TwilioPost> {
+export async function postTwilioMessage(to: string, body: string, whatsappFrom?: string): Promise<TwilioPost> {
   if (!smsTransportConfigured()) return { outcome: "rejected", errorCode: null };
   const sid = process.env.TWILIO_ACCOUNT_SID ?? "";
   const token = process.env.TWILIO_AUTH_TOKEN ?? "";
   const service = process.env.TWILIO_MESSAGING_SERVICE_SID ?? "";
   const base = (process.env.TWILIO_WEBHOOK_BASE_URL ?? "").replace(/\/$/, "");
   if (!sid || !token || !service || !base) return { outcome: "rejected", errorCode: null };
+  const fields = new URLSearchParams({
+    To: whatsappFrom ? `whatsapp:${to}` : to,
+    MessagingServiceSid: service,
+    Body: body,
+    StatusCallback: `${base}/api/twilio/status`,
+    StatusCallbackMethod: "POST",
+  });
+  if (whatsappFrom) fields.set("From", `whatsapp:${whatsappFrom}`);
   let payload: { sid?: string; status?: string; code?: number } | null = null;
   let ok = false;
   try {
@@ -263,13 +271,7 @@ export async function postTwilioMessage(to: string, body: string): Promise<Twili
         Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}`,
         "Content-Type": "application/x-www-form-urlencoded",
       },
-      body: new URLSearchParams({
-        To: to,
-        MessagingServiceSid: service,
-        Body: body,
-        StatusCallback: `${base}/api/twilio/status`,
-        StatusCallbackMethod: "POST",
-      }),
+      body: fields,
     });
     ok = response.ok;
     payload = await response.json().catch(() => null);
@@ -293,7 +295,8 @@ export function communicationsSmsProvider(): SmsProvider {
       if (existing && (existing.status === "failed" || existing.status === "undelivered" || existing.status === "suppressed")) {
         return { failed: true, errorCode: existing.errorCode };
       }
-      if (existing) return { ambiguous: true };
+      const reserved = existing?.status === "reserving" && !existing.messageSid;
+      if (existing && !reserved) return { ambiguous: true };
       if (!existing) {
         try {
           await prisma.smsDelivery.create({
@@ -310,6 +313,8 @@ export function communicationsSmsProvider(): SmsProvider {
           if (uniqueConflict(error)) return { ambiguous: true };
           throw error;
         }
+      } else {
+        await prisma.smsDelivery.update({ where: { idempotencyKey: message.idempotencyKey }, data: { status: "queued" } });
       }
       const posted = await postTwilioMessage(message.phone, message.body);
       if (posted.outcome === "ambiguous") {

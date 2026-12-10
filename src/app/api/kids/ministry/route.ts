@@ -1,4 +1,6 @@
 import { cookies } from "next/headers";
+import { prisma } from "@/lib/db";
+import { normalizeUsPhone } from "@/lib/sms-server";
 import { NextResponse } from "next/server";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import {
@@ -158,6 +160,19 @@ export async function GET(request: Request) {
   const active = filterActiveCheckIns(checkins, { service });
   const allRoster = active.map(toRosterEntry);
   const scopedEntries = filterRosterByScope(allRoster, scope);
+  const parentIds = scopedEntries.flatMap((entry) => entry.parentUserId ? [entry.parentUserId] : []);
+  const [parentRows, noticeRows] = await Promise.all([
+    parentIds.length ? prisma.user.findMany({ where: { id: { in: parentIds } }, select: { id: true, phone: true } }) : Promise.resolve([]),
+    scopedEntries.length ? prisma.kidsParentNotice.findMany({ where: { checkInId: { in: scopedEntries.map((entry) => entry.id) } }, orderBy: { createdAt: "desc" } }) : Promise.resolve([]),
+  ]);
+  const parentPhones = new Map(parentRows.map((row) => [row.id, row.phone]));
+  const noticeByCheckIn = new Map<string, string>();
+  for (const notice of noticeRows) if (!noticeByCheckIn.has(notice.checkInId)) noticeByCheckIn.set(notice.checkInId, notice.status);
+  for (const entry of scopedEntries) {
+    const raw = (entry.parentUserId && parentPhones.get(entry.parentUserId)) || entry.authorizedPickup?.find((contact) => contact.phone)?.phone || "";
+    entry.parentPhone = normalizeUsPhone(raw) || undefined;
+    entry.parentNotice = noticeByCheckIn.get(entry.id);
+  }
   const scopedRoster = await Promise.all(
     scopedEntries.map(async (entry) =>
       sanitizeRosterEntry(entry, await canViewSensitiveChildData(user.id, scope, entry.ageGroup)),
@@ -265,14 +280,11 @@ export async function POST(request: Request) {
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : "Not authorized." }, { status: 403 });
     }
-    if (!entry.parentUserId) return NextResponse.json({ error: "This guardian is not linked to an app account. Call the verified pickup contact instead." }, { status: 409 });
-    const { sendPushToUsers } = await import("@/lib/push-server");
-    const delivery = await sendPushToUsers([entry.parentUserId], {
-      title: "Shanah Kids — please contact your child's teacher",
-      body: message,
-      url: "/profile",
-    }, "kids");
-    return NextResponse.json({ delivery });
+    const { notifyParentForCheckIn } = await import("@/lib/kids-notify-server");
+    const { kidsNoticeKind } = await import("@/lib/communications/kids-parent-notice");
+    const kind = kidsNoticeKind(String(body.kind ?? "")) ?? (message.toLowerCase().includes("immediately") ? "urgent" : "request");
+    const notice = await notifyParentForCheckIn(entry, kind);
+    return NextResponse.json({ delivery: { sent: notice.channel === "app" }, notice, parentPhone: notice.parentPhone, deliveryNote: notice.deliveryNote });
   }
 
   if (action === "escalate-to-lead") {
@@ -391,7 +403,11 @@ export async function POST(request: Request) {
       checkedInAt: new Date().toISOString(),
     });
     void notifyKidsCheckIn(entry);
-    // Guest check-ins have no verified linked app guardian to notify.
+    void notifyGuardianKidsCheckIn(entry);
+    if (body.smsConsent === true) {
+      const { recordSmsConsent } = await import("@/lib/sms-server");
+      await recordSmsConsent(pickupPhone, "kids-guest-checkin", undefined, parentName).catch(() => null);
+    }
     return NextResponse.json({ checkin: entry }, { status: 201 });
   }
 

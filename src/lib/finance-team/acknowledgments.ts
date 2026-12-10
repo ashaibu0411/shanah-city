@@ -1,3 +1,5 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
 export const FINANCE_THANK_YOU =
   "Thank you for your generous contribution to Shanah City. Your giving helps us advance the Kingdom of God and make a lasting impact in our community. We deeply appreciate your faithfulness and partnership. God bless you abundantly. — Shanah City Finance Team";
 
@@ -43,8 +45,67 @@ export function acknowledgmentKey(contributionId: string, channel: AckChannel, r
   return resend > 0 ? `ack:${contributionId}:${channel}:resend:${resend}` : `ack:${contributionId}:${channel}`;
 }
 
-export function smsThankYouBody(): string {
-  return `${FINANCE_THANK_YOU} Reply STOP to opt out or HELP for help.`;
+export const FINANCE_ACK_METHODS = new Set([
+  "cash",
+  "check",
+  "zelle",
+  "cashapp",
+  "cash_app",
+  "bank",
+  "banktransfer",
+  "bank_transfer",
+  "ach",
+  "wire",
+  "transfer",
+  "stripe",
+  "anedot",
+]);
+
+export function financeMethodAllowsSms(method: string) {
+  return FINANCE_ACK_METHODS.has(method.trim().toLowerCase().replace(/[\s-]/g, "_").replace(/_+/g, "_"));
+}
+
+/** Isolated from SMS_SENDING_ENABLED so Covenant Partner fundraising stays off. */
+export function financeSmsAckEnabled(env: { FINANCE_SMS_ACK_APPROVED?: string }) {
+  return env.FINANCE_SMS_ACK_APPROVED === "true";
+}
+
+export function smsThankYouBody(receiptUrl?: string | null): string {
+  const link = receiptUrl?.trim();
+  const receipt = link ? ` Receipt: ${link}` : "";
+  return `${FINANCE_THANK_YOU}${receipt}`;
+}
+
+const SETTLED_ACK = new Set(["delivered", "accepted", "queued", "attempted"]);
+
+/** A split, match, or reconciliation must not create a second acknowledgement. */
+export function acknowledgmentAlreadySettled(statuses: string[], resend = 0) {
+  if (resend > 0) return false;
+  return statuses.some((status) => SETTLED_ACK.has(status));
+}
+
+export function financeReceiptToken(contributionId: string, secret: string) {
+  if (!secret.trim() || !/^[A-Za-z0-9_-]{4,80}$/.test(contributionId)) return null;
+  const signature = createHmac("sha256", secret).update(contributionId).digest("base64url");
+  return `${contributionId}.${signature}`;
+}
+
+export function readFinanceReceiptToken(token: string, secret: string) {
+  const separator = token.indexOf(".");
+  if (separator < 1 || !secret.trim()) return null;
+  const id = token.slice(0, separator);
+  const signature = token.slice(separator + 1);
+  const expected = createHmac("sha256", secret).update(id).digest("base64url");
+  const left = Buffer.from(expected);
+  const right = Buffer.from(signature);
+  if (left.length !== right.length || !timingSafeEqual(left, right)) return null;
+  return id;
+}
+
+export function financeReceiptUrl(contributionId: string, secret: string, origin = "https://shanahcity.org") {
+  const token = financeReceiptToken(contributionId, secret);
+  if (!token) return null;
+  return `${origin.replace(/\/$/, "")}/give/receipt?t=${encodeURIComponent(token)}`;
 }
 
 export function financeAckDedupeKey(contributionId: string) {

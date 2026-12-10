@@ -3,12 +3,16 @@ import { prisma } from "@/lib/db";
 import { createGivingRecord } from "@/lib/giving-server";
 import { recordPushInboxItem } from "@/lib/push-inbox-server";
 import { sendPushToUsers } from "@/lib/push-server";
-import { canSendSms, normalizeUsPhone } from "@/lib/sms-server";
+import { inspectSmsConsent, normalizeUsPhone } from "@/lib/sms-server";
 import {
+  acknowledgmentAlreadySettled,
   acknowledgmentBody,
   acknowledgmentKey,
   chooseAcknowledgment,
   financeAckDedupeKey,
+  financeMethodAllowsSms,
+  financeReceiptUrl,
+  financeSmsAckEnabled,
   shouldAttemptAcknowledgment,
   smsThankYouBody,
   type AckPreference,
@@ -302,10 +306,20 @@ export async function verifyContribution(actor: FinanceActor, contributionId: st
 }
 
 async function deliverAcknowledgment(contributionId: string, resend: number) {
-  const contribution = await prisma.financeContribution.findUnique({ where: { id: contributionId } });
+  const contribution = await prisma.financeContribution.findUnique({ where: { id: contributionId }, include: { acknowledgments: true } });
   if (!contribution || contribution.status !== "verified") return null;
+  if (acknowledgmentAlreadySettled(contribution.acknowledgments.map((row) => row.status), resend)) {
+    return contribution.acknowledgments[0] ?? null;
+  }
   const phone = contribution.donorPhone ? normalizeUsPhone(contribution.donorPhone) : null;
-  const smsAllowed = Boolean(phone && (await canSendSms(phone, "marketing")) && process.env.FINANCE_SMS_ACK_APPROVED === "true");
+  const consent = phone ? await inspectSmsConsent(phone) : null;
+  const smsAllowed = Boolean(
+    phone &&
+    consent?.consented &&
+    !consent.optedOut &&
+    financeMethodAllowsSms(contribution.method) &&
+    financeSmsAckEnabled({ FINANCE_SMS_ACK_APPROVED: process.env.FINANCE_SMS_ACK_APPROVED }),
+  );
   const choice = chooseAcknowledgment({
     donorKind: contribution.donorKind as "member" | "non_app" | "anonymous",
     preference: (contribution.acknowledgmentPreference as AckPreference) || "auto",
@@ -349,10 +363,10 @@ async function deliverAcknowledgment(contributionId: string, resend: number) {
       });
     }
     if (choice.channel === "sms" && phone) {
-      if (process.env.FINANCE_SMS_ACK_APPROVED !== "true" || !(await canSendSms(phone, "marketing"))) {
+      if (process.env.FINANCE_SMS_ACK_APPROVED !== "true" || !smsAllowed) {
         return prisma.financeAcknowledgment.update({ where: { id: row.id }, data: { status: "skipped_no_consent" } });
       }
-      const sent = await sendThankYouSms(phone);
+      const sent = await sendThankYouSms(phone, contribution.id);
       return prisma.financeAcknowledgment.update({
         where: { id: row.id },
         data: { status: sent ? "accepted" : "failed", error: sent ? null : "sms_not_delivered", sentAt: sent ? new Date() : null },
@@ -384,18 +398,20 @@ async function sendThankYouEmail(to: string, name: string, idempotencyKey: strin
   return response.ok;
 }
 
-async function sendThankYouSms(phone: string) {
-  const sid = process.env.TWILIO_ACCOUNT_SID;
-  const token = process.env.TWILIO_AUTH_TOKEN;
-  const service = process.env.TWILIO_MESSAGING_SERVICE_SID;
-  if (!sid || !token || !service || process.env.SMS_SENDING_ENABLED !== "true") return false;
-  const body = new URLSearchParams({ To: phone, MessagingServiceSid: service, Body: smsThankYouBody() });
-  const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
-    method: "POST",
-    headers: { Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}`, "Content-Type": "application/x-www-form-urlencoded" },
-    body,
+async function sendThankYouSms(phone: string, contributionId: string) {
+  if (process.env.FINANCE_SMS_ACK_APPROVED !== "true") return false;
+  const { sendCategorySms } = await import("@/lib/communications/server");
+  const origin = process.env.TWILIO_WEBHOOK_BASE_URL || "https://shanahcity.org";
+  const receipt = financeReceiptUrl(contributionId, process.env.FINANCE_RECEIPT_LINK_SECRET ?? "", origin);
+  const result = await sendCategorySms({
+    phone,
+    body: smsThankYouBody(receipt),
+    purpose: "finance_ack",
+    idempotencyKey: `finance:${contributionId}`,
+    category: "finance",
+    enabled: true,
   });
-  return response.ok;
+  return result.submitted;
 }
 
 export async function resendAcknowledgment(actor: FinanceActor, contributionId: string) {

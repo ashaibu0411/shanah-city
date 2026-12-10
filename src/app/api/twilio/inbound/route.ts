@@ -35,14 +35,12 @@ export async function POST(request: Request) {
       });
     }
     if (phone) {
-      await prisma.whatsAppMessage.create({
-        data: {
-          phone,
-          direction: "in",
-          bodyPreview: (params.Body ?? "").slice(0, 320),
-          messageSid: (params.MessageSid ?? "").slice(0, 40) || null,
-          status: "received",
-        },
+      const { recordInboundWhatsApp } = await import("@/lib/communications/whatsapp-inbox");
+      await recordInboundWhatsApp({
+        phone,
+        body: params.Body ?? "",
+        messageSid: (params.MessageSid ?? "").slice(0, 40) || null,
+        profileName: params.ProfileName,
       }).catch(() => null);
     }
     return new Response("<Response></Response>", { headers: { "Content-Type": "text/xml", "Cache-Control": "no-store" } });
