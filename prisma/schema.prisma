@@ -366,6 +366,10 @@ model ChurchEvent {
   attendanceEnabled Boolean    @default(false)
   attendanceOpenTime String?
   attendanceCloseTime String?
+  featured         Boolean     @default(false)
+  archived         Boolean     @default(false)
+  presentation     Json?
+  outlookSnapshot  Json?
   createdAt        DateTime
   updatedAt        DateTime
   rsvps            EventRsvp[]
@@ -2946,6 +2950,40 @@ model WeeklyBulletin {
   published Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/// Structured weekly announcement. A linked event supplies the flyer unless flyerOverride is set.
+model WeeklyAnnouncement {
+  id            String    @id @default(cuid())
+  weekStart     String
+  eventId       String?
+  title         String
+  body          String    @db.Text
+  flyerUrl      String?
+  flyerOverride Boolean   @default(false)
+  sortOrder     Int       @default(0)
+  pinned        Boolean   @default(false)
+  status        String    @default("draft")
+  publishAt     DateTime?
+  expiresAt     DateTime?
+  createdBy     String?
+  updatedBy     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([weekStart, status, sortOrder])
+}
+
+model ContentAudit {
+  id        String   @id @default(cuid())
+  kind      String
+  targetId  String
+  action    String
+  actorId   String
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([kind, targetId, createdAt])
 }
 
 // One delivery claim per day and reminder slot prevents duplicate cron sends.

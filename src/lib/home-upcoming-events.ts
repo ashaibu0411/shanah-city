@@ -74,7 +74,7 @@ export function pickUpcomingHomeEventRows(events: ChurchEvent[], limit = 3): Hom
   const rows: HomeUpcomingEventRow[] = [];
 
   for (const event of events) {
-    if (event.published === false) continue;
+    if (event.published === false || event.archived) continue;
     if (isPrivateChurchCalendarEvent(event)) continue;
     const occurrenceDate = churchEventOccurrenceDate(event, todayKey);
     if (occurrenceDate) {
@@ -83,7 +83,11 @@ export function pickUpcomingHomeEventRows(events: ChurchEvent[], limit = 3): Hom
   }
 
   return rows
-    .sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate))
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.event.featured)) - Number(Boolean(a.event.featured)) ||
+        a.occurrenceDate.localeCompare(b.occurrenceDate),
+    )
     .slice(0, limit);
 }
 
@@ -160,7 +164,7 @@ export function pickAppHomeUpcomingEvents(events: ChurchEvent[], now = new Date(
   const rows: Array<HomeUpcomingEventRow & { startMs: number }> = [];
 
   for (const event of events) {
-    if (event.published === false) continue;
+    if (event.published === false || event.archived) continue;
     if (isPrivateChurchCalendarEvent(event)) continue;
     let chosen: { occurrenceDate: string; startMs: number } | null = null;
     for (const occurrenceDate of appHomeCandidateDates(event, todayKey)) {
@@ -176,6 +180,7 @@ export function pickAppHomeUpcomingEvents(events: ChurchEvent[], now = new Date(
   return rows
     .sort(
       (a, b) =>
+        Number(Boolean(b.event.featured)) - Number(Boolean(a.event.featured)) ||
         a.startMs - b.startMs ||
         a.event.title.localeCompare(b.event.title) ||
         a.event.id.localeCompare(b.event.id),

@@ -40,6 +40,27 @@ async function assertCanManageEvent(
   return null;
 }
 
+export async function GET() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE)?.value;
+  const user = await getUserFromSession(token);
+  if (!(await canManageChurchEvents(user))) {
+    return NextResponse.json({ error: "Admin Group access required." }, { status: 403 });
+  }
+  const { getEvents } = await import("@/lib/event-server");
+  const events = await getEvents({ includeUnpublished: true });
+  const flyers = [
+    ...new Set(
+      events.flatMap((event) =>
+        [event.artworkWideUrl, event.artworkBannerUrl, event.artworkSquareUrl].filter(
+          (url): url is string => Boolean(url?.trim()),
+        ),
+      ),
+    ),
+  ].slice(0, 40);
+  return NextResponse.json({ flyers });
+}
+
 export async function POST(request: Request) {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
@@ -68,7 +89,13 @@ export async function POST(request: Request) {
   try {
     const url = await saveContentArtwork(file, "event", eventId, variant);
     const field = artworkField(variant);
-    await updateEvent(eventId, { [field]: url });
+    const applyAll = formData.get("applyAll") === "1";
+    await updateEvent(
+      eventId,
+      applyAll
+        ? { artworkSquareUrl: url, artworkWideUrl: url, artworkBannerUrl: url }
+        : { [field]: url },
+    );
     revalidatePath("/calendar");
     revalidatePath("/");
     return NextResponse.json({ url, variant });
