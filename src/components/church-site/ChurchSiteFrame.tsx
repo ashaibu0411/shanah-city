@@ -66,7 +66,7 @@ export function ChurchSiteFrame({
         <small>© {new Date().getFullYear()} Shanah City Church</small>
         <div>
           <a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/sms-consent">SMS Consent</a>
-          <a href="https://shanah-city.vercel.app">Member Sign In</a>
+          <a href="/sign-in">Member Sign In</a>
         </div>
         <div>
           <a href={site.social.instagram[0].url}>Instagram</a>
