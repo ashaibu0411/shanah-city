@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { chooseKidsChannel, kidsNoticeCopy, kidsNoticeKey, kidsNoticeLeaks, kidsSmsPurpose, kidsWhatsAppConfigured, kidsWhatsAppTransmissionEnabled } from "../src/lib/communications/kids-parent-notice";
+import { chooseKidsChannel, KIDS_WHATSAPP_TEMPLATE_COPY, kidsNoticeCopy, kidsNoticeKey, kidsNoticeLeaks, kidsSmsPurpose, kidsWhatsAppConfigured, kidsWhatsAppTransmissionEnabled } from "../src/lib/communications/kids-parent-notice";
 import { whatsAppReplyDecision, whatsAppWindowOpen } from "../src/lib/communications/whatsapp-policy";
 import {
   acknowledgmentAlreadySettled,
   financeMethodAllowsSms,
   financeSmsAckEnabled,
 } from "../src/lib/finance-team/acknowledgments";
-import { financeReceiptToken, financeReceiptUrl, readFinanceReceiptToken } from "../src/lib/finance-team/receipt-link";
+import { FINANCE_RECEIPT_TTL_SECONDS, financeReceiptToken, financeReceiptUrl, readFinanceReceiptToken } from "../src/lib/finance-team/receipt-link";
 
 const now = new Date("2026-12-10T18:00:00.000Z");
 const recent = new Date(now.getTime() - 60 * 60 * 1000);
@@ -113,6 +113,12 @@ assert.equal(kidsWhatsAppConfigured(templateList), true);
 assert.equal(kidsWhatsAppConfigured("check_in=HXaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), false);
 assert.equal(kidsWhatsAppTransmissionEnabled({}), false);
 assert.equal(kidsWhatsAppTransmissionEnabled({ COMMUNICATIONS_KIDS_WHATSAPP_ENABLED: "true", TWILIO_WHATSAPP_SENDER: "+17205550123", TWILIO_WHATSAPP_KIDS_TEMPLATE_SIDS: templateList }), true);
+const namedTemplates = Object.keys(KIDS_WHATSAPP_TEMPLATE_COPY).map((name, index) => `${name}=HX${index.toString(16).padStart(32, "b")}`).join(",");
+assert.equal(kidsWhatsAppConfigured(namedTemplates), true);
+for (const copy of Object.values(KIDS_WHATSAPP_TEMPLATE_COPY)) {
+  assert.equal(kidsNoticeLeaks(copy, ["Amina", "482913", "peanut"]), false);
+  assert.match(copy, /^Shanah Kids:/);
+}
 
 const body = kidsNoticeCopy("pickup");
 assert.equal(kidsNoticeLeaks(body, ["Amina", "482913", "peanut"]), false);
@@ -137,6 +143,10 @@ assert.equal(token?.includes("Anonymous"), false);
 assert.equal(token?.includes("donor"), false);
 assert.equal(readFinanceReceiptToken(token ?? "", "receipt-secret"), "fcon-1234");
 assert.equal(readFinanceReceiptToken(token ?? "", "other-secret"), null);
+assert.equal(readFinanceReceiptToken(`${token?.slice(0, -1)}x`, "receipt-secret"), null);
+assert.equal(readFinanceReceiptToken("fcon-1234.signature", "receipt-secret"), null);
+const expired = financeReceiptToken("fcon-1234", "receipt-secret", new Date(Date.now() - (FINANCE_RECEIPT_TTL_SECONDS + 60) * 1000));
+assert.equal(readFinanceReceiptToken(expired ?? "", "receipt-secret"), null);
 const url = financeReceiptUrl("fcon-1234", "receipt-secret");
 assert.match(url ?? "", /\/give\/receipt\?t=/);
 assert.equal(url?.includes("@"), false);

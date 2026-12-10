@@ -19,6 +19,28 @@ export function kidsNoticeCopy(kind: KidsNoticeKind) {
   return `Shanah Kids: ${COPY[kind]}`;
 }
 
+/** Utility template bodies for Meta review. No child name, medical detail, or pickup code. */
+export const KIDS_WHATSAPP_TEMPLATE_COPY = {
+  kids_checkin_confirmation: `Shanah Kids: ${COPY.check_in}`,
+  kids_request_parent: `Shanah Kids: ${COPY.request}`,
+  kids_ready_for_pickup: `Shanah Kids: ${COPY.pickup}`,
+  kids_urgent_attention: `Shanah Kids: ${COPY.urgent}`,
+  kids_checkout_confirmation: `Shanah Kids: ${COPY.checkout}`,
+} as const;
+
+const WHATSAPP_TEMPLATE_KIND: Record<string, KidsNoticeKind> = {
+  check_in: "check_in",
+  kids_checkin_confirmation: "check_in",
+  request: "request",
+  kids_request_parent: "request",
+  pickup: "pickup",
+  kids_ready_for_pickup: "pickup",
+  urgent: "urgent",
+  kids_urgent_attention: "urgent",
+  checkout: "checkout",
+  kids_checkout_confirmation: "checkout",
+};
+
 export function kidsNoticeLeaks(body: string, secrets: string[]) {
   const haystack = body.toLowerCase();
   return secrets.some((secret) => secret.trim().length >= 3 && haystack.includes(secret.trim().toLowerCase()));
@@ -42,7 +64,7 @@ export function kidsWhatsAppTemplates(raw: string | undefined) {
   const templates = new Map<KidsNoticeKind, string>();
   for (const part of (raw ?? "").split(",")) {
     const [kindRaw, sidRaw] = part.split("=");
-    const kind = kidsNoticeKind((kindRaw ?? "").trim());
+    const kind = WHATSAPP_TEMPLATE_KIND[(kindRaw ?? "").trim()] ?? null;
     const sid = (sidRaw ?? "").trim();
     if (!kind || !/^HX[0-9a-f]{32}$/i.test(sid)) continue;
     templates.set(kind, sid);
