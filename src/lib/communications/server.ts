@@ -4,7 +4,7 @@ import { canManageAsAdmin } from "@/lib/admin-access-server";
 import { communicationsSmsProvider, inspectSmsConsent, normalizeUsPhone, smsTransportConfigured } from "@/lib/sms-server";
 import { smsSegmentCount } from "@/lib/sms-policy";
 import { COMMUNICATION_AUDIENCES, audienceByKey, dedupeIds, idsFromJson } from "@/lib/communications/audiences";
-import { campaignSaveStatus, canCancelCampaign, liveSendAllowed, resolveCommunicationsAccess, sendScopeForAudience, transmissionPermissions, type CommunicationsAccess, type SendScope, type TransmissionEnv } from "@/lib/communications/access";
+import { campaignSaveStatus, canCancelCampaign, dispatchKindForAudience, liveSendAllowed, resolveCommunicationsAccess, transmissionPermissions, type CommunicationsAccess, type SendScope, type TransmissionEnv } from "@/lib/communications/access";
 import { executeDispatch, planDispatch, recipientFromConsent, type DispatchRecipient, type SmsProvider } from "@/lib/communications/dispatch";
 import { estimateCampaignCents, evaluateSpend } from "@/lib/communications/spend";
 import { denverLocalToDate, nextWeeklyDenver, scheduleDecision } from "@/lib/communications/schedule";
@@ -385,7 +385,7 @@ export async function reviewOutboundSms(userId: string, input: { body: string; a
   const controls = await readControls();
   const permissions = transmissionPermissions(access.role, transmissionEnv(controls, limit !== null));
   const audience = audienceByKey(input.audienceKey);
-  const kind = sendScopeForAudience(audience?.kind ?? "group", report.summary.eligibleSms);
+  const kind = dispatchKindForAudience(audience?.kind ?? (groups.some((group) => group.id === input.audienceKey) ? "group" : null), report.summary.eligibleSms);
   const plan = planDispatch({
     rawBody: input.body,
     recipients: report.recipients,
@@ -429,7 +429,7 @@ export async function transmitCommunicationCampaign(userId: string, input: { id:
   if (!access.canViewAllAudiences && row.createdBy !== userId) return { willSend: false, reason: "You can send only your own prepared message." };
   const report = await loadAudienceReport(access, groups, row.audienceKey, "");
   const audience = audienceByKey(row.audienceKey);
-  const audienceScope = sendScopeForAudience(audience?.kind ?? "group", report.summary.eligibleSms);
+  const audienceScope = dispatchKindForAudience(audience?.kind ?? (groups.some((group) => group.id === row.audienceKey) ? "group" : null), report.summary.eligibleSms);
   const limit = await spendLimitCents();
   const controls = await readControls();
   if (controls.paused) return { willSend: false, reason: "Communications Center SMS is paused." };

@@ -1,3 +1,4 @@
+import { SMALL_GROUP_MAX } from "@/lib/communications/access";
 import { composeOutboundSms } from "@/lib/communications/sms-compose";
 import { estimateCampaignCents, evaluateSpend, type SpendWarning } from "@/lib/communications/spend";
 
@@ -118,19 +119,22 @@ export function planDispatch(input: {
     : input.kind === "group"
       ? input.permissions.canSendGroup
       : input.permissions.canSendBulk;
+  const overGroupCap = input.kind === "group" && eligible.length > SMALL_GROUP_MAX;
   const limitApproved = input.spend.limitCents !== null && input.spend.limitCents > 0;
-  const transmit = input.authorized && permitted && limitApproved && decision.allowed && eligible.length > 0;
+  const transmit = input.authorized && permitted && !overGroupCap && limitApproved && decision.allowed && eligible.length > 0;
   const reason = !input.authorized || !permitted
     ? "Sending is disabled."
-    : !limitApproved
-      ? "Save an approved monthly SMS limit before sending."
-      : !decision.allowed
-        ? decision.blockReason
-        : eligible.length === 0
-          ? held.length
-            ? "A previous submission still needs reconciliation."
-            : "No eligible recipients."
-          : null;
+    : overGroupCap
+      ? `Small-group messages are limited to ${SMALL_GROUP_MAX} eligible recipients.`
+      : !limitApproved
+        ? "Save an approved monthly SMS limit before sending."
+        : !decision.allowed
+          ? decision.blockReason
+          : eligible.length === 0
+            ? held.length
+              ? "A previous submission still needs reconciliation."
+              : "No eligible recipients."
+            : null;
 
   return {
     body: preview.body,

@@ -60,13 +60,19 @@ export function campaignSaveStatus(requested: string, role: CommunicationsRole) 
 
 export type SendScope = "individual" | "group" | "bulk" | "scheduled";
 
-/** Ministry groups at or below this size use the group gate. Larger audiences use the bulk gate. */
-export const SMALL_GROUP_MAX = 25;
+/** Eligible recipients allowed in one small-group send. A larger ministry group stays on the bulk gate. */
+export const SMALL_GROUP_MAX = 10;
 
 export function sendScopeForAudience(kind: string, eligibleCount: number): Exclude<SendScope, "scheduled"> {
   if (kind === "individual") return "individual";
   if (kind === "group" && eligibleCount <= SMALL_GROUP_MAX) return "group";
   return "bulk";
+}
+
+/** Ministry groups stay on the group gate so a list over the cap is refused directly. */
+export function dispatchKindForAudience(kind: string | null | undefined, eligibleCount: number): Exclude<SendScope, "scheduled"> {
+  if (kind === "group") return "group";
+  return sendScopeForAudience(kind ?? "members", eligibleCount);
 }
 
 export type TransmissionEnv = {
