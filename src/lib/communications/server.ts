@@ -216,8 +216,9 @@ export async function sendCategorySms(input: {
   if (input.category === "kids" && controls.kidsDisabled) return { submitted: false, status: "paused" as const, reason: "Kids Ministry SMS is paused." };
   if (input.category === "finance" && controls.financeDisabled) return { submitted: false, status: "paused" as const, reason: "Finance SMS is paused." };
   const consent = await inspectSmsConsent(input.phone);
-  if (!consent.phone || !consent.consented || consent.optedOut) {
-    return { submitted: false, status: "consent_required" as const, reason: "Documented SMS consent is required." };
+  const categoryConsent = input.category === "kids" ? consent.kidsConsented : consent.consented;
+  if (!consent.phone || !categoryConsent || consent.optedOut) {
+    return { submitted: false, status: "consent_required" as const, reason: input.category === "kids" ? "Children's ministry SMS consent is required." : "Documented SMS consent is required." };
   }
   const composed = composeOutboundSms(input.body);
     const cents = estimateCampaignCents(1, composed.segments);
@@ -306,7 +307,7 @@ export async function communicationsOverview(userId: string) {
       push: "Existing notification schedules stay in place. This center does not send them.",
       email: "Existing email delivery stays in place. This center does not send it.",
       whatsapp: "WhatsApp has its own inbox. Replies stay off until the sender and templates are confirmed.",
-      kids: "Kids Ministry uses the app first. Kids SMS stays off until it is separately authorized.",
+      kids: "Kids Ministry uses the app first. Kids SMS sends only when the recorded consent includes children's ministry notifications.",
       finance: "Finance acknowledgements use this spending lock. Finance SMS stays off until it is separately authorized.",
     },
   };

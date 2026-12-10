@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SMS_CONSENT_DISCLOSURE_TEXT, SMS_CONSENT_DISCLOSURE_VERSION } from "../src/lib/sms-consent-copy";
+import { SMS_CONSENT_CAMPAIGN_DESCRIPTION, SMS_CONSENT_CAMPAIGN_SID, SMS_CONSENT_DISCLOSURE_TEXT, SMS_CONSENT_DISCLOSURE_VERSION, SMS_KIDS_SAMPLE_MESSAGE, smsConsentCoversKids } from "../src/lib/sms-consent-copy";
 
 const root = process.cwd();
 
@@ -40,7 +40,14 @@ assert.match(footer, /href="\/sms-consent"/);
 
 assert.match(SMS_CONSENT_DISCLOSURE_TEXT, /Reply STOP/);
 assert.match(SMS_CONSENT_DISCLOSURE_TEXT, /not a condition of membership, account registration, donations, event participation or receiving church services/);
-assert.equal(SMS_CONSENT_DISCLOSURE_VERSION, "2026-12-01");
+assert.equal(SMS_CONSENT_DISCLOSURE_VERSION, "2026-12-10");
+assert.match(SMS_CONSENT_DISCLOSURE_TEXT, /children's ministry notifications, including check-in, checkout, pickup, and parent assistance/);
+assert.equal(SMS_CONSENT_CAMPAIGN_SID, "CM1d112aec97f24792a1064965d7df4ff2");
+assert.match(SMS_CONSENT_CAMPAIGN_DESCRIPTION, /children's ministry notifications/);
+assert.match(SMS_KIDS_SAMPLE_MESSAGE, /Reply STOP to unsubscribe/);
+assert.equal(smsConsentCoversKids({ disclosureVersion: "2026-12-01", source: "sms-consent-page|shanah-city-church-sms:announcements,events,ministry-updates,visitor-follow-up" }), false);
+assert.equal(smsConsentCoversKids({ disclosureVersion: "2026-12-10", source: "sms-consent-page|shanah-city-church-sms:announcements,events,ministry-updates,visitor-follow-up,childrens-ministry" }), true);
+assert.doesNotMatch(sms, /smsConsentEvent\.update/);
 assert.doesNotMatch(sms, /SMS consent checkbox is required/);
 
 console.log("sms-consent-compliance.test.ts OK");

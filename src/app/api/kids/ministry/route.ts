@@ -212,7 +212,7 @@ export async function GET(request: Request) {
       latestNotice.set(notice.checkInId, { status: notice.status, channel: notice.channel, kind: notice.kind });
     }
   }
-  const consentByPhone = new Map<string, { consented: boolean; optedOut: boolean }>();
+  const consentByPhone = new Map<string, { consented: boolean; optedOut: boolean; kidsConsented: boolean }>();
   for (const entry of scopedEntries) {
     const parent = entry.parentUserId ? parents.get(entry.parentUserId) : undefined;
     const raw = parent?.phone || entry.authorizedPickup?.find((contact) => contact.phone)?.phone || "";
@@ -224,14 +224,14 @@ export async function GET(request: Request) {
     entry.parentNoticeKind = notice?.kind;
     if (phone && !consentByPhone.has(phone)) {
       const consent = await inspectSmsConsent(phone);
-      consentByPhone.set(phone, { consented: Boolean(consent.consented), optedOut: Boolean(consent.optedOut) });
+      consentByPhone.set(phone, { consented: Boolean(consent.consented), optedOut: Boolean(consent.optedOut), kidsConsented: Boolean(consent.kidsConsented) });
     }
     const consent = phone ? consentByPhone.get(phone) : undefined;
     entry.contact = describeRosterContact({
       appAvailable: Boolean(entry.parentUserId && parent?.pushEnabled !== false && appUsers.has(entry.parentUserId)),
       smsEnabled,
       hasPhone: Boolean(phone),
-      consented: Boolean(consent?.consented),
+      consented: Boolean(consent?.kidsConsented),
       optedOut: Boolean(consent?.optedOut),
     });
   }

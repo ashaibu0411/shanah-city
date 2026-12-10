@@ -107,7 +107,7 @@ export async function notifyParentForCheckIn(checkIn: KidCheckIn, kind: KidsNoti
     ])
     : [0, 0];
   const hasApp = Boolean(checkIn.parentUserId && parent?.pushEnabled !== false && (web > 0 || native > 0));
-  const consent = phone ? await inspectSmsConsent(phone) : { consented: false, optedOut: false, phone: null };
+  const consent = phone ? await inspectSmsConsent(phone) : { consented: false, optedOut: false, kidsConsented: false, phone: null };
   const whatsAppState = phone ? await prisma.whatsAppContactState.findUnique({ where: { phone } }) : null;
   const whatsAppConversation = phone ? await prisma.whatsAppConversation.findUnique({ where: { phone }, select: { lastInboundAt: true } }) : null;
   const whatsAppTemplatesReady = kidsWhatsAppConfigured(process.env.TWILIO_WHATSAPP_KIDS_TEMPLATE_SIDS);
@@ -121,7 +121,7 @@ export async function notifyParentForCheckIn(checkIn: KidCheckIn, kind: KidsNoti
     hasAppChannel: hasApp,
     smsEnabled: process.env.COMMUNICATIONS_KIDS_ENABLED === "true",
     paused,
-    consented: Boolean(consent.consented),
+    consented: Boolean(consent.kidsConsented),
     optedOut: Boolean(consent.optedOut),
     phone,
     whatsAppEnabled: whatsAppEnabled && !whatsAppPaused,

@@ -1,6 +1,18 @@
-# Twilio A2P 10DLC — campaign message flow (do not resubmit until live verification)
+# Twilio A2P 10DLC — approved campaign evidence
 
-Prior rejection 30923 (forced consent) is addressed on `https://shanahcity.org/sms-consent`. Do not resubmit the campaign until the live page is verified.
+The Senior Pastor verified this campaign in the Twilio Console on December 10, 2026. Do not resubmit it.
+
+| Field | Verified value |
+| --- | --- |
+| Campaign | Shanah City - CHARITY |
+| Campaign SID | CM1d112aec97f24792a1064965d7df4ff2 |
+| Status | Approved |
+| Description | Messages include church announcements, service reminders, upcoming events, ministry updates, visitor follow-ups and children's ministry notifications. |
+| Sample message 4 | Shanah City Church Kids Ministry: Your attention is requested at the Kids Ministry check-in station. Please contact a team member. Reply STOP to unsubscribe. |
+
+Kids Ministry operational SMS uses `COMMUNICATIONS_KIDS_ENABLED`. A stored opt-in keeps its original disclosure version and scope. Children's ministry texts require the December 10, 2026 disclosure or the `childrens-ministry` scope token. `SMS_SENDING_ENABLED`, finance acknowledgements, Covenant Partner SMS, and WhatsApp stay off.
+
+Prior rejection 30923 (forced consent) remains addressed on `https://shanahcity.org/sms-consent`.
 
 ## Public URLs (production)
 
@@ -18,7 +30,7 @@ All pages are public: no sign-in, no app install, no member shell.
 Copy for campaign **message flow** field:
 
 ```
-1. Website form (primary): End users visit https://shanahcity.org/sms-consent. The Optional SMS Consent checkbox is unchecked by default. Privacy Policy and Terms of Service links are beside the disclosure. Subscribe to SMS records consent only when the box is checked. No thanks leaves the page without creating consent. A phone number alone is not consent. Disclosure version 2026-12-01. This form does not create an account, donation, event registration, or guest record.
+1. Website form (primary): End users visit https://shanahcity.org/sms-consent. The Optional SMS Consent checkbox is unchecked by default. Privacy Policy and Terms of Service links are beside the disclosure. Subscribe to SMS records consent only when the box is checked. No thanks leaves the page without creating consent. A phone number alone is not consent. Disclosure version 2026-12-10. This form does not create an account, donation, event registration, or guest record.
 
 2. Guest connection form (secondary, optional): On https://shanahcity.org/guest, users may leave the separate SMS checkbox unchecked and still submit. SMS consent is not required. When checked, consent is recorded with source guest-web-form.
 
@@ -31,11 +43,11 @@ Outbound marketing/campaign SMS remains disabled in production until campaign ap
 
 ## Consent disclosure (exact checkbox language)
 
-See `src/lib/sms-consent-copy.ts` — version `2026-12-01`.
+See `src/lib/sms-consent-copy.ts` — version `2026-12-10`.
 
 Checkbox wording:
 
-I agree to receive recurring text messages from Shanah City Church regarding church announcements, upcoming events, ministry updates, visitor follow-ups and ministry-related notifications. Message frequency varies. Message and data rates may apply. Reply STOP to unsubscribe or HELP for assistance. Consent to receive SMS messages is entirely voluntary and is not a condition of membership, account registration, donations, event participation or receiving church services.
+I agree to receive recurring text messages from Shanah City Church regarding church announcements, upcoming events, ministry updates, visitor follow-ups, and children's ministry notifications, including check-in, checkout, pickup, and parent assistance. Message frequency varies. Message and data rates may apply. Reply STOP to unsubscribe or HELP for assistance. Consent to receive SMS messages is entirely voluntary and is not a condition of membership, account registration, donations, event participation or receiving church services.
 
 ## Technical notes
 
