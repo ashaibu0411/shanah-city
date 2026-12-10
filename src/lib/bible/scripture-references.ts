@@ -224,9 +224,9 @@ export function findScriptureReferencesInList(texts: string[]): ParsedScriptureR
 /** Detect explicit translation markers in text (does not guess from wording). */
 export function detectTranslationFromText(text: string): BibleTranslationId | null {
   const haystack = text;
-  const paren = haystack.match(/\((?:version:?\s*)?(KJV|NKJV|NIV|ESV|NLT|AMP)\)/i);
+  const paren = haystack.match(/\((?:version:?\s*)?(KJV|NKJV|NIV|ESV|NLT|AMPC|AMP|NASB)\)/i);
   if (paren) return paren[1]!.toUpperCase() as BibleTranslationId;
-  const bracket = haystack.match(/\[(?:KJV|NKJV|NIV|ESV|NLT|AMP)\]/i);
+  const bracket = haystack.match(/\[(?:KJV|NKJV|NIV|ESV|NLT|AMPC|AMP|NASB)\]/i);
   if (bracket) return bracket[0].replace(/[\[\]]/g, "").toUpperCase() as BibleTranslationId;
 
   const named = [
@@ -235,14 +235,16 @@ export function detectTranslationFromText(text: string): BibleTranslationId | nu
     [/New International Version/i, "NIV"],
     [/English Standard Version/i, "ESV"],
     [/New Living Translation/i, "NLT"],
+    [/Amplified Bible, Classic Edition/i, "AMPC"],
     [/Amplified Bible/i, "AMP"],
+    [/New American Standard Bible/i, "NASB"],
   ] as const;
 
   for (const [re, id] of named) {
     if (re.test(haystack)) return id;
   }
 
-  const loose = haystack.match(/\b(KJV|NKJV|NIV|ESV|NLT|AMP)\b/);
+  const loose = haystack.match(/\b(KJV|NKJV|NIV|ESV|NLT|AMPC|AMP|NASB)\b/);
   if (loose) return loose[1]!.toUpperCase() as BibleTranslationId;
 
   return null;

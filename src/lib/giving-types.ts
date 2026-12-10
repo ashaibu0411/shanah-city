@@ -51,6 +51,9 @@ export type GivingRecord = {
   /** Fund amount when a donor-covered fee is stored separately from the charge. */
   contributionAmount?: number;
   coveredFeeAmount?: number;
+  /** Processor fee withheld from the gift, when the ledger reports it. */
+  processingFeeAmount?: number;
+  processingFeeKnown?: boolean;
   chargedAmount?: number;
   createdAt: string;
   updatedAt: string;

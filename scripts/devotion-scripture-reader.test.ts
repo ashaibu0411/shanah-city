@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { catalogDevotionScriptureReferences, resolveDevotionTranslation } from "../src/lib/bible/devotion-scripture";
 import { CANONICAL_BIBLE_BOOKS, detectTranslationFromText, findScriptureReferencesInText, splitScriptureReferences } from "../src/lib/bible/scripture-references";
-import { bibleGatewayPassageUrl, getBibleTranslation } from "../src/lib/bible/bible-translations";
+import { bibleGatewayPassageUrl, getBibleTranslation, passageMatchesRequestedTranslation } from "../src/lib/bible/bible-translations";
 
 assert.equal(findScriptureReferencesInText("Read John 3:16 and Romans 8:28 today.").length, 2);
 assert.equal(findScriptureReferencesInText("Further: 1 Cor 13:4-7; Psalms 23:1").length, 2);
@@ -32,7 +33,17 @@ const explicit = resolveDevotionTranslation({
 assert.equal(explicit, "ESV");
 
 assert.equal(getBibleTranslation("KJV").inApp, true);
+assert.equal(getBibleTranslation("WEB").inApp, true);
+assert.equal(getBibleTranslation("ASV").inApp, true);
 assert.equal(getBibleTranslation("NIV").inApp, false);
+assert.equal(getBibleTranslation("NKJV").inApp, false);
+assert.equal(getBibleTranslation("NASB").inApp, false);
+assert.equal(getBibleTranslation("ESV").inApp, false);
+assert.equal(getBibleTranslation("NLT").inApp, false);
+assert.equal(getBibleTranslation("AMP").inApp, false);
+assert.equal(passageMatchesRequestedTranslation("kjv", "kjv"), true);
+assert.equal(passageMatchesRequestedTranslation("niv", "kjv"), false);
+assert.equal(passageMatchesRequestedTranslation("kjv", ""), false);
 
 const DECEMBER_1_FURTHER_STUDIES = "Luke 1:34–38; Numbers 23:19; Romans 4:20–21.";
 const decemberRefs = findScriptureReferencesInText(DECEMBER_1_FURTHER_STUDIES);
@@ -114,5 +125,10 @@ assert.equal(
   bibleGatewayPassageUrl("Romans 4:20-21", "NIV"),
   "https://www.biblegateway.com/passage/?search=Romans+4%3A20-21&version=NIV",
 );
+const reader = readFileSync("src/components/devotions/DevotionScriptureReader.tsx", "utf8");
+assert.doesNotMatch(reader, /opens in Bible Gateway/);
+assert.match(reader, /writePreferredBibleTranslation/);
+assert.match(reader, /Open \{meta\.label\} on Bible Gateway/);
+assert.doesNotMatch(readFileSync("src/components/about/AboutScriptureCite.tsx", "utf8"), /biblegateway\.com/);
 
 console.log("devotion scripture reader tests OK");

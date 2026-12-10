@@ -615,7 +615,7 @@ assert.match(syncSource, /lock\.reason/);
 assert.match(syncSource, /if \(!lock\.acquired\)/);
 
 const historyUi = readFileSync(
-  path.join(process.cwd(), "src/components/give/MemberGivingHistory.tsx"),
+  path.join(process.cwd(), "src/components/give/use-member-giving.ts"),
   "utf8",
 );
 assert.doesNotMatch(historyUi, /setTimeout\(\(\) => loadHistory\(\), 4000\)/);

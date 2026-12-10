@@ -1,41 +1,42 @@
-import { bibleGatewayPassageUrl } from "@/lib/bible/bible-translations";
+import type { BibleTranslationId } from "@/lib/bible/bible-translations";
 import { findScriptureReferencesInText, type ParsedScriptureReference } from "@/lib/bible/scripture-references";
 
-export type AboutScriptureLinkPlan =
-  | { label: string; mode: "reader"; ref: ParsedScriptureReference }
-  | { label: string; mode: "external"; href: string };
-
-function compact(value: string) {
-  return value.toLowerCase().replace(/[–—-]/g, "-").replace(/\s+/g, "");
-}
+export type AboutScriptureLinkPlan = {
+  label: string;
+  mode: "reader";
+  ref: ParsedScriptureReference;
+  translation?: BibleTranslationId;
+};
 
 /** Split the existing belief citation line without changing its wording. */
 export function splitBeliefReferences(reference: string) {
   return reference.split(";").map((part) => part.trim()).filter(Boolean);
 }
 
+function readerReference(label: string): ParsedScriptureReference {
+  const found = findScriptureReferencesInText(label);
+  if (found[0]) return found[0];
+  const passageQuery = label.replace(/[–—]/g, "-").replace(/\s+/g, " ").trim();
+  return {
+    id: `about-${passageQuery.toLowerCase()}`,
+    raw: label,
+    label,
+    book: passageQuery,
+    chapter: 0,
+    passageQuery,
+  };
+}
+
 /**
- * Open a single KJV passage in the scripture reader.
- * Citations the reader cannot cover in full use the existing Bible Gateway link.
+ * Open every citation in the scripture reader.
+ * Copyrighted translations stay in the reader with an explanation instead of leaving the app.
  */
 export function planAboutScriptureLink(label: string, version?: "AMPC"): AboutScriptureLinkPlan {
   const trimmed = label.trim();
-  if (version === "AMPC") {
-    const params = new URLSearchParams({ search: trimmed, version: "AMPC" });
-    return {
-      label: trimmed,
-      mode: "external",
-      href: `https://www.biblegateway.com/passage/?${params.toString()}`,
-    };
-  }
-  const found = findScriptureReferencesInText(trimmed);
-  const ref = found.length === 1 ? found[0] : null;
-  if (ref && (compact(trimmed) === compact(ref.label) || compact(trimmed) === compact(ref.passageQuery))) {
-    return { label: trimmed, mode: "reader", ref };
-  }
   return {
     label: trimmed,
-    mode: "external",
-    href: bibleGatewayPassageUrl(trimmed.replace(/[–—]/g, "-"), "KJV"),
+    mode: "reader",
+    ref: readerReference(trimmed),
+    translation: version === "AMPC" ? "AMPC" : undefined,
   };
 }

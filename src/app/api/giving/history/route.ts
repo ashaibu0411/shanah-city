@@ -26,6 +26,8 @@ function presentMemberGift(
     ...record,
     contributionAmount: split.contributionCents / 100,
     coveredFeeAmount: split.coveredFeeCents / 100,
+    processingFeeAmount: split.withheldFeeCents / 100,
+    processingFeeKnown: split.churchFeeKnown,
     chargedAmount: split.chargedCents / 100,
     effectiveAmount: split.contributionCents / 100,
   };
