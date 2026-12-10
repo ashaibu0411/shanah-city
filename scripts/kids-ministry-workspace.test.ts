@@ -190,6 +190,7 @@ assert.equal(contact.appAvailable, true);
 assert.equal(contact.smsTransmission, "disabled");
 assert.equal(contact.smsConsent, "documented");
 assert.equal(contact.callAvailable, true);
+assert.equal(contact.whatsApp, "off");
 
 const tabs = readFileSync("src/components/kids/KidsMinistryWorkspaceTabs.tsx", "utf8");
 const team = readFileSync("src/components/kids/KidsTeamPanel.tsx", "utf8");
@@ -203,6 +204,14 @@ assert.match(kidsCss, /minmax\(0, 1fr\)/);
 assert.match(kidsCss, /padding-top: env\(safe-area-inset-top, 0px\)/);
 assert.doesNotMatch(kidsCss, /max-width: 10\.5rem/);
 assert.doesNotMatch(tabs, /aria-hidden="true">In</);
+
+const archive = readFileSync("prisma/migrations/20261210230000_kids_test_record_archive/migration.sql", "utf8");
+assert.match(archive, /Test child 1/);
+assert.match(archive, /Test child 2/);
+assert.match(archive, /'Test child'/);
+assert.match(archive, /"parentUserId" IS NULL/);
+assert.match(archive, /"familyMemberId" IS NULL/);
+assert.doesNotMatch(archive, /securityCode|medicalNotes|allergies/);
 
 const schema = readFileSync("prisma/schema.prisma", "utf8");
 assert.match(schema, /model KidsTeacherAssignment/);

@@ -3130,6 +3130,17 @@ model WhatsAppConversation {
   @@index([status, lastMessageAt])
 }
 
+/** Redacted record of removed Kids test data. Pickup codes, medical notes, and phone numbers are omitted. */
+model KidsTestRecordArchive {
+  id          String   @id
+  sourceTable String
+  sourceId    String   @unique
+  label       String
+  detail      String
+  occurredAt  DateTime
+  archivedAt  DateTime @default(now())
+}
+
 /** One parent notice per family, kind, and service day. Teachers read the status; the body stays off this row. */
 model KidsParentNotice {
   id             String   @id @default(cuid())

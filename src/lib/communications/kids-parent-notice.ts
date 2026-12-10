@@ -24,10 +24,54 @@ export function kidsNoticeLeaks(body: string, secrets: string[]) {
   return secrets.some((secret) => secret.trim().length >= 3 && haystack.includes(secret.trim().toLowerCase()));
 }
 
+export type KidsDigitalPreference = "sms" | "whatsapp";
+
 export type KidsChannelChoice = {
-  channel: "app" | "sms" | "call";
-  status: "App notification sent" | "SMS submitted" | "SMS consent required" | "Call parent";
+  channel: "app" | "sms" | "whatsapp" | "call";
+  status: "App notification sent" | "SMS submitted" | "WhatsApp held" | "SMS consent required" | "WhatsApp consent required" | "Call parent";
 };
+
+export function kidsSmsPurpose(kind: KidsNoticeKind) {
+  if (kind === "check_in") return "kids_checkin";
+  if (kind === "checkout") return "kids_checkout";
+  return "kids_contact";
+}
+
+/** Five approved utility templates, one per parent notice. SMS consent is not accepted here. */
+export function kidsWhatsAppTemplates(raw: string | undefined) {
+  const templates = new Map<KidsNoticeKind, string>();
+  for (const part of (raw ?? "").split(",")) {
+    const [kindRaw, sidRaw] = part.split("=");
+    const kind = kidsNoticeKind((kindRaw ?? "").trim());
+    const sid = (sidRaw ?? "").trim();
+    if (!kind || !/^HX[0-9a-f]{32}$/i.test(sid)) continue;
+    templates.set(kind, sid);
+  }
+  return templates;
+}
+
+export function kidsWhatsAppConfigured(raw: string | undefined) {
+  const templates = kidsWhatsAppTemplates(raw);
+  return KIDS_NOTICE_KINDS.every((kind) => templates.has(kind));
+}
+
+export function kidsWhatsAppTransmissionEnabled(env: {
+  COMMUNICATIONS_KIDS_WHATSAPP_ENABLED?: string;
+  TWILIO_WHATSAPP_SENDER?: string;
+  TWILIO_WHATSAPP_KIDS_TEMPLATE_SIDS?: string;
+}) {
+  return env.COMMUNICATIONS_KIDS_WHATSAPP_ENABLED === "true"
+    && Boolean(env.TWILIO_WHATSAPP_SENDER?.trim())
+    && kidsWhatsAppConfigured(env.TWILIO_WHATSAPP_KIDS_TEMPLATE_SIDS);
+}
+
+function smsChannelReady(input: { smsEnabled: boolean; paused: boolean; consented: boolean; optedOut: boolean; phone: string | null }) {
+  return Boolean(input.phone) && input.smsEnabled && !input.paused && input.consented && !input.optedOut;
+}
+
+function whatsAppChannelReady(input: { whatsAppEnabled?: boolean; whatsAppReady?: boolean; whatsAppConsented?: boolean; whatsAppOptedOut?: boolean; phone: string | null }) {
+  return Boolean(input.phone) && input.whatsAppEnabled === true && input.whatsAppReady === true && input.whatsAppConsented === true && input.whatsAppOptedOut !== true;
+}
 
 export function chooseKidsChannel(input: {
   hasAppChannel: boolean;
@@ -36,12 +80,30 @@ export function chooseKidsChannel(input: {
   consented: boolean;
   optedOut: boolean;
   phone: string | null;
+  preference?: KidsDigitalPreference | null;
+  whatsAppEnabled?: boolean;
+  whatsAppReady?: boolean;
+  whatsAppConsented?: boolean;
+  whatsAppOptedOut?: boolean;
 }): KidsChannelChoice {
   if (input.hasAppChannel) return { channel: "app", status: "App notification sent" };
   if (!input.phone) return { channel: "call", status: "Call parent" };
+  const sms = smsChannelReady(input);
+  const whatsapp = whatsAppChannelReady(input);
+  if (input.preference === "whatsapp") {
+    if (whatsapp) return { channel: "whatsapp", status: "WhatsApp held" };
+    if (input.whatsAppOptedOut || input.whatsAppConsented === false) return { channel: "call", status: "WhatsApp consent required" };
+    return { channel: "call", status: "Call parent" };
+  }
+  if (input.preference === "sms") {
+    if (sms) return { channel: "sms", status: "SMS submitted" };
+    if (!input.consented || input.optedOut) return { channel: "call", status: "SMS consent required" };
+    return { channel: "call", status: "Call parent" };
+  }
+  if (sms) return { channel: "sms", status: "SMS submitted" };
+  if (whatsapp) return { channel: "whatsapp", status: "WhatsApp held" };
   if (!input.consented || input.optedOut) return { channel: "call", status: "SMS consent required" };
-  if (!input.smsEnabled || input.paused) return { channel: "call", status: "Call parent" };
-  return { channel: "sms", status: "SMS submitted" };
+  return { channel: "call", status: "Call parent" };
 }
 
 /** One routine notice per parent, kind, service, and Denver day. Siblings share it. */

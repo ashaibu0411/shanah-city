@@ -30,11 +30,22 @@ export function describeRosterContact(input: {
   hasPhone: boolean;
   consented: boolean;
   optedOut: boolean;
+  whatsAppEnabled?: boolean;
+  whatsAppConsented?: boolean;
+  whatsAppOptedOut?: boolean;
 }): NonNullable<KidsRosterEntry["contact"]> {
+  const whatsApp = !input.hasPhone
+    ? "none"
+    : !input.whatsAppEnabled
+      ? "off"
+      : input.whatsAppConsented && !input.whatsAppOptedOut
+        ? "ready"
+        : "consent_required";
   return {
     appAvailable: input.appAvailable,
     smsTransmission: input.smsEnabled ? "ready" : "disabled",
     smsConsent: !input.hasPhone ? "none" : input.consented && !input.optedOut ? "documented" : "required",
+    whatsApp,
     callAvailable: input.hasPhone,
   };
 }

@@ -78,6 +78,7 @@ export type KidsRosterEntry = {
     appAvailable: boolean;
     smsTransmission: "disabled" | "ready";
     smsConsent: "documented" | "required" | "none";
+    whatsApp: "ready" | "consent_required" | "off" | "none";
     callAvailable: boolean;
   };
   hasAllergyAlert: boolean;
