@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { withDefaultEventArtwork } from "@/lib/event-default-artwork";
+import { readOutlookSnapshot, readPresentation } from "@/lib/event-presentation";
 import { upcomingEvents } from "@/lib/site";
 import type { ChurchEvent } from "@/lib/types";
 
@@ -33,6 +34,10 @@ type EventRecord = {
   attendanceEnabled: boolean;
   attendanceOpenTime: string | null;
   attendanceCloseTime: string | null;
+  featured: boolean;
+  archived: boolean;
+  presentation: unknown;
+  outlookSnapshot: unknown;
 };
 
 function mapEvent(record: EventRecord): ChurchEvent {
@@ -66,6 +71,10 @@ function mapEvent(record: EventRecord): ChurchEvent {
     attendanceEnabled: record.attendanceEnabled,
     attendanceOpenTime: record.attendanceOpenTime,
     attendanceCloseTime: record.attendanceCloseTime,
+    featured: record.featured,
+    archived: record.archived,
+    presentation: readPresentation(record.presentation),
+    outlookSnapshot: readOutlookSnapshot(record.outlookSnapshot),
   });
 }
 
@@ -178,11 +187,13 @@ export async function getEvents(options?: {
 
   const where: {
     published?: boolean;
+    archived?: boolean;
     groupId?: string | null;
   } = {};
 
   if (!options?.includeUnpublished) {
     where.published = true;
+    where.archived = false;
   }
 
   if (options?.groupId !== undefined) {
@@ -222,6 +233,10 @@ export async function createEvent(
       recurringWeekday: input.recurringWeekday ?? null,
       recurringMonthDay: input.recurringMonthDay ?? null,
       published: input.published ?? true,
+      featured: input.featured ?? false,
+      archived: input.archived ?? false,
+      presentation: input.presentation ?? undefined,
+      outlookSnapshot: input.outlookSnapshot ?? undefined,
       sortOrder: input.sortOrder ?? events.length,
       ...rsvp,
       ...attendanceDataFromInput(input),
@@ -260,14 +275,18 @@ export async function updateEvent(id: string, update: Partial<Omit<ChurchEvent, 
       artworkSquareUrl:
         update.artworkSquareUrl === undefined
           ? undefined
-          : update.artworkSquareUrl ?? null,
+          : update.artworkSquareUrl.trim() || null,
       artworkWideUrl:
-        update.artworkWideUrl === undefined ? undefined : update.artworkWideUrl ?? null,
+        update.artworkWideUrl === undefined ? undefined : update.artworkWideUrl.trim() || null,
       artworkBannerUrl:
         update.artworkBannerUrl === undefined
           ? undefined
-          : update.artworkBannerUrl ?? null,
+          : update.artworkBannerUrl.trim() || null,
       published: update.published,
+      featured: update.featured,
+      archived: update.archived,
+      presentation: update.presentation === undefined ? undefined : update.presentation,
+      outlookSnapshot: update.outlookSnapshot === undefined ? undefined : update.outlookSnapshot,
       sortOrder: update.sortOrder,
       ...rsvpDataFromInput(update, existing),
       ...attendanceDataFromInput(update, existing),
@@ -311,6 +330,10 @@ export async function upsertEvent(event: ChurchEvent) {
       artworkWideUrl: artwork.artworkWideUrl ?? null,
       artworkBannerUrl: artwork.artworkBannerUrl ?? null,
       published: event.published ?? true,
+      featured: event.featured ?? false,
+      archived: event.archived ?? false,
+      presentation: event.presentation ?? undefined,
+      outlookSnapshot: event.outlookSnapshot ?? undefined,
       sortOrder: event.sortOrder ?? 0,
       ...rsvp,
       ...attendanceDataFromInput(event, existing),
@@ -333,6 +356,10 @@ export async function upsertEvent(event: ChurchEvent) {
       artworkWideUrl: artwork.artworkWideUrl ?? null,
       artworkBannerUrl: artwork.artworkBannerUrl ?? null,
       published: event.published ?? true,
+      featured: event.featured,
+      archived: event.archived,
+      presentation: event.presentation === undefined ? undefined : event.presentation,
+      outlookSnapshot: event.outlookSnapshot === undefined ? undefined : event.outlookSnapshot,
       sortOrder: event.sortOrder,
       ...rsvp,
       ...attendanceDataFromInput(event, existing),

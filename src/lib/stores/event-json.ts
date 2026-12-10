@@ -46,7 +46,7 @@ export async function getEvents(options?: {
 
   const visible = options?.includeUnpublished
     ? events
-    : events.filter((event) => event.published !== false);
+    : events.filter((event) => event.published !== false && event.archived !== true);
   return visible.map((event) => withDefaultEventArtwork(event));
 }
 

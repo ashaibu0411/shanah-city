@@ -2,12 +2,23 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+type AnnouncementCard = {
+  id: string;
+  eventId: string | null;
+  title: string;
+  body: string;
+  flyerUrl: string;
+  flyerOverride: boolean;
+  pinned: boolean;
+  status: string;
+};
 type WeekResponse = {
   weekStart: string;
   weekEnd: string;
   canManage: boolean;
   bulletin: { title: string; body: string; published: boolean } | null;
-  events: Array<{id:string;title:string;date:string;time:string;location:string}>;
+  events: Array<{id:string;title:string;date:string;time:string;location:string;artwork?:string;theme?:string;doorsOpen?:string}>;
+  cards?: AnnouncementCard[];
 };
 function dateText(iso:string) {
   return new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", {month:"short",day:"numeric"});
@@ -104,6 +115,19 @@ export function WeeklyAnnouncements({ website = false }: { website?: boolean }) 
     </div>
     <div className="grid gap-6 p-4 sm:p-7 lg:grid-cols-[1.05fr_.95fr]">
       <div>
+        {(data?.cards ?? []).length ? <div className="mb-6 space-y-4">{data?.cards?.map((card) => <article key={card.id} className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+          {card.flyerUrl ? <img src={card.flyerUrl} alt="" className="mb-3 max-h-96 w-full rounded-xl object-contain" /> : null}
+          <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">{card.pinned ? "Pinned" : card.status === "published" ? "Announcement" : card.status}</p>
+          <h3 className="mt-1 font-display text-xl font-bold text-[var(--color-ink)]">{card.title}</h3>
+          {card.body ? <p className="mt-2 text-sm leading-6 text-[var(--color-ink-muted)]">{card.body}</p> : null}
+          {!website && data?.canManage ? <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="min-h-11 rounded-lg border border-[var(--color-border)] px-3 text-sm font-semibold" onClick={() => void fetch("/api/weekly-announcements/items", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: card.id, status: card.status === "published" ? "draft" : "published" }) }).then(() => reload())}>{card.status === "published" ? "Unpublish" : "Publish"}</button>
+            <button type="button" className="min-h-11 rounded-lg border border-[var(--color-border)] px-3 text-sm font-semibold" onClick={() => void fetch("/api/weekly-announcements/items", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: card.id, pinned: !card.pinned }) }).then(() => reload())}>{card.pinned ? "Unpin" : "Pin"}</button>
+            <button type="button" className="min-h-11 rounded-lg border border-[var(--color-border)] px-3 text-sm font-semibold" onClick={() => { const ids = (data?.cards ?? []).map((item) => item.id); const index = ids.indexOf(card.id); if (index <= 0) return; const next = [...ids]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; void fetch("/api/weekly-announcements/items", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order: next, offset }) }).then(() => reload()); }}>Move up</button>
+            <button type="button" className="min-h-11 rounded-lg px-3 text-sm font-semibold text-[var(--color-ink-muted)]" onClick={() => void fetch("/api/weekly-announcements/items", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: card.id, status: "archived" }) }).then(() => reload())}>Archive</button>
+          </div> : null}
+        </article>)}</div> : null}
+        {!website && data?.canManage ? <AnnouncementComposer offset={offset} events={data.events} onSaved={() => void reload()} /> : null}
         <p className="text-xs font-extrabold uppercase tracking-[0.15em] text-[#0b74a5] dark:text-sky-300">Church bulletin</p>
         {loading ? <p className="mt-4 text-[var(--color-ink-muted)]">Loading announcements…</p> : data?.bulletin?.published ? (
           <div className="mt-3">
@@ -148,11 +172,55 @@ export function WeeklyAnnouncements({ website = false }: { website?: boolean }) 
       </div>
       <div className="rounded-2xl bg-[var(--color-bg-soft)] p-6 sm:p-7">
         <p className="text-xs font-extrabold uppercase tracking-[0.15em] text-[#0b74a5] dark:text-sky-300">Coming up this week</p>
-        {loading ? <p className="mt-4 text-[var(--color-ink-muted)]">Loading events…</p> : data?.events.length ? <div className="mt-5 space-y-4">{data.events.slice(0,7).map((event,i)=><div key={event.id+"-"+event.date} className={i>0?"border-t border-[#cbdde8] pt-4":""}><p className="text-xs font-extrabold text-[#0b719e] dark:text-sky-300">{eventDay(event.date)}</p><p className="mt-1 font-display text-lg font-bold text-[var(--color-ink)]">{event.title}</p><p className="mt-1 text-sm text-[var(--color-ink-muted)]">{event.time}{event.location ? " · "+event.location : ""}</p></div>)}</div> : <p className="mt-4 text-sm leading-7 text-[var(--color-ink-muted)]">No additional events are listed for this week. Join us Sunday at 10:00 AM.</p>}
+        {loading ? <p className="mt-4 text-[var(--color-ink-muted)]">Loading events…</p> : data?.events.length ? <div className="mt-5 space-y-4">{data.events.slice(0,7).map((event,i)=><div key={event.id+"-"+event.date} className={i>0?"border-t border-[#cbdde8] pt-4":""}>{event.artwork ? <img src={event.artwork} alt="" className="mb-3 max-h-56 w-full rounded-xl object-contain" /> : null}<p className="text-xs font-extrabold text-[#0b719e] dark:text-sky-300">{eventDay(event.date)}</p><p className="mt-1 font-display text-lg font-bold text-[var(--color-ink)]">{event.title}</p>{event.theme ? <p className="mt-1 text-sm text-[var(--color-ink-muted)]">{event.theme}</p> : null}<p className="mt-1 text-sm text-[var(--color-ink-muted)]">{event.doorsOpen ? `Doors open at ${event.doorsOpen}` : event.time}{event.location ? " · "+event.location : ""}</p></div>)}</div> : <p className="mt-4 text-sm leading-7 text-[var(--color-ink-muted)]">No additional events are listed for this week. Join us Sunday at 10:00 AM.</p>}
         <a href={website?"/events":"/calendar"} className="mt-7 inline-flex border-b-2 border-[#0b719e] pb-1 text-sm font-bold text-[#075882] dark:border-sky-300 dark:text-sky-200">View full calendar ↗</a>
       </div>
     </div>
     {error ? <p role="alert" className="mx-6 mb-5 text-sm font-semibold text-red-700">{error}</p> : null}
     {notice ? <p role="status" className="mx-6 mb-5 text-sm font-semibold text-emerald-800">{notice}</p> : null}
   </section>;
+}
+
+function AnnouncementComposer({ offset, events, onSaved }: { offset: 0 | 1; events: WeekResponse["events"]; onSaved: () => void }) {
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [eventId, setEventId] = useState("");
+  const [status, setStatus] = useState("draft");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function save() {
+    setBusy(true);
+    setError("");
+    const response = await fetch("/api/weekly-announcements/items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ offset, title, body, eventId: eventId || null, status, flyerOverride: false }),
+    });
+    const result = await response.json().catch(() => ({}));
+    setBusy(false);
+    if (!response.ok) {
+      setError(result.error || "Could not save the announcement.");
+      return;
+    }
+    setTitle("");
+    setBody("");
+    setEventId("");
+    onSaved();
+  }
+  return <form className="mb-6 space-y-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-soft)] p-4" onSubmit={(submit) => { submit.preventDefault(); void save(); }}>
+    <p className="text-sm font-bold text-[var(--color-ink)]">New announcement card</p>
+    <p className="text-sm text-[var(--color-ink-muted)]">Choose a calendar event to reuse its flyer. Publishing does not send a message.</p>
+    <input value={title} onChange={(input) => setTitle(input.target.value)} placeholder="Title" className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-3 text-base text-[var(--color-ink)]" required />
+    <textarea value={body} onChange={(input) => setBody(input.target.value)} placeholder="Description" rows={3} className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-3 text-base text-[var(--color-ink)]" />
+    <select value={eventId} onChange={(input) => setEventId(input.target.value)} className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-3 text-base text-[var(--color-ink)]">
+      <option value="">Standalone announcement</option>
+      {events.map((event) => <option key={event.id + event.date} value={event.id}>{event.title}</option>)}
+    </select>
+    <select value={status} onChange={(input) => setStatus(input.target.value)} className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-3 text-base text-[var(--color-ink)]">
+      <option value="draft">Save draft</option>
+      <option value="published">Publish</option>
+    </select>
+    {error ? <p className="text-sm font-semibold text-red-700">{error}</p> : null}
+    <button type="submit" disabled={busy} className="min-h-11 rounded-xl bg-[#10264a] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Saving…" : "Save announcement"}</button>
+  </form>;
 }

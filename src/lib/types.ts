@@ -137,6 +137,10 @@ export type ChurchEvent = {
   attendanceEnabled?: boolean;
   attendanceOpenTime?: string | null;
   attendanceCloseTime?: string | null;
+  featured?: boolean;
+  archived?: boolean;
+  presentation?: import("@/lib/event-presentation").EventPresentation;
+  outlookSnapshot?: import("@/lib/event-presentation").OutlookSnapshot;
 };
 
 export type MeetingPlatform = "in-person" | "zoom" | "teams";

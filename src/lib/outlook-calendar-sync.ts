@@ -2,6 +2,7 @@ import { site } from "@/lib/site";
 import type { ChurchEvent } from "@/lib/types";
 import { deleteEvent, getEvents, upsertEvent } from "@/lib/event-server";
 import { isOutlookSyncedEventId, isPrivateChurchCalendarEvent } from "@/lib/calendar-utils";
+import { planOutlookSync } from "@/lib/event-presentation";
 import {
   outlookEventId,
   parseIcsEvents,
@@ -176,32 +177,21 @@ export async function syncOutlookChurchCalendar() {
   const incoming = parseIcsEvents(ics).flatMap(toChurchEvents);
   const existing = await getEvents({ includeUnpublished: true, groupId: null });
   const existingById = new Map(existing.map((event) => [event.id, event]));
-  const incomingIds = new Set(incoming.map((event) => event.id));
+  const plan = planOutlookSync(existing, incoming, isOutlookSyncedEventId);
 
   let created = 0;
   let updated = 0;
 
-  for (const event of incoming) {
+  for (const event of [...plan.upserts, ...plan.cancellations]) {
     const previous = existingById.get(event.id);
-    await upsertEvent({
-      ...event,
-      groupId: null,
-      groupName: null,
-      sortOrder: previous?.sortOrder ?? event.sortOrder,
-      // Outlook controls the schedule, but event artwork is edited locally.
-      // Keep it when the same Outlook event is synced again.
-      artworkSquareUrl: previous?.artworkSquareUrl ?? event.artworkSquareUrl,
-      artworkWideUrl: previous?.artworkWideUrl ?? event.artworkWideUrl,
-      artworkBannerUrl: previous?.artworkBannerUrl ?? event.artworkBannerUrl,
-    });
+    await upsertEvent({ ...event, groupId: event.groupId ?? null, groupName: event.groupName ?? null });
     if (previous) updated += 1;
     else created += 1;
   }
 
   let removed = 0;
-  for (const event of existing) {
-    if (!isOutlookSyncedEventId(event.id) || incomingIds.has(event.id)) continue;
-    const deleted = await deleteEvent(event.id);
+  for (const id of plan.removals) {
+    const deleted = await deleteEvent(id);
     if (deleted) removed += 1;
   }
 

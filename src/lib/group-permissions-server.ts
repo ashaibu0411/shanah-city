@@ -54,7 +54,12 @@ export async function canManageGroupEvents(user: PublicMember | null, groupId: s
 }
 
 export async function canManageChurchEvents(user: PublicMember | null) {
-  return canManageAsAdmin(user);
+  if (!user) return false;
+  if (await canManageAsAdmin(user)) return true;
+  const { isSeniorPastorUser } = await import("@/lib/anedot-pastor");
+  if (await isSeniorPastorUser(user.id)) return true;
+  const { canUseDelegatedPermission } = await import("@/lib/delegated-permissions-server");
+  return canUseDelegatedPermission(user, "events.manage");
 }
 
 export async function canViewStaffReports(user: PublicMember | null) {

@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import {
   canManageChurchEvents,
@@ -21,7 +22,9 @@ import { resolveRsvpGroupName } from "@/lib/event-rsvp-access-server";
 import { parseEventRsvpFields } from "@/lib/event-rsvp-utils";
 import { sendEventRsvpNotification } from "@/lib/event-rsvp-server";
 import type { ChurchEvent } from "@/lib/types";
+import { applyEventEdit } from "@/lib/event-presentation";
 import { noteCalendarAttendanceChange } from "@/lib/attendance-admin-server";
+import { recordContentAudit } from "@/lib/content-audit";
 
 function attendanceFieldsFromBody(body: Record<string, unknown>) {
   const touched =
@@ -208,8 +211,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ events, canManage });
   }
 
-  const events = await getEvents({ groupId: null });
   const canManage = await canManageChurchEvents(user);
+  const events = await getEvents({ groupId: null, includeUnpublished: canManage });
   return NextResponse.json({ events, canManage });
 }
 
@@ -255,7 +258,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: attendance.error }, { status: 400 });
   }
   const rsvpFields = await normalizeRsvpFields(body, input.groupId ?? null);
-  const event = await createEvent({ ...input, ...rsvpFields, ...attendance.fields });
+  let presentationPatch: Partial<ChurchEvent> = {};
+  try {
+    presentationPatch = applyEventEdit(
+      { ...input, id: "new", published: input.published, presentation: {} },
+      body,
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not save the event.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+  const event = await createEvent({
+    ...input,
+    ...rsvpFields,
+    ...attendance.fields,
+    ...presentationPatch,
+    published: presentationPatch.published ?? input.published,
+  });
+  await recordContentAudit({
+    kind: "event",
+    targetId: event.id,
+    action: event.published === false ? "draft" : "create",
+    actorId: user!.id,
+    detail: event.title,
+  });
   if (attendance.fields.attendanceEnabled) {
     await noteCalendarAttendanceChange(
       { id: user!.id, name: user!.name },
@@ -307,11 +333,19 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: attendance.error }, { status: 400 });
   }
 
+  let presentationPatch: Partial<ChurchEvent> = {};
+  try {
+    presentationPatch = applyEventEdit(existing, body);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not save the event.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+
   const event = await updateEvent(id, {
-    title: body.title ? String(body.title).trim() : undefined,
-    date: body.date ? String(body.date).trim() : undefined,
-    time: body.time ? String(body.time).trim() : undefined,
-    location: body.location ? String(body.location).trim() : undefined,
+    title: presentationPatch.title ?? (body.title ? String(body.title).trim() : undefined),
+    date: presentationPatch.date ?? (body.date ? String(body.date).trim() : undefined),
+    time: presentationPatch.time ?? (body.time ? String(body.time).trim() : undefined),
+    location: presentationPatch.location ?? (body.location ? String(body.location).trim() : undefined),
     campusId: body.campusId ? String(body.campusId) : undefined,
     groupId: body.groupId === null ? null : body.groupId ? String(body.groupId) : undefined,
     groupName:
@@ -326,7 +360,20 @@ export async function PATCH(request: Request) {
           : undefined,
     recurringMonthDay:
       body.recurringMonthDay === null ? null : body.recurringMonthDay != null ? Number(body.recurringMonthDay) : undefined,
-    published: body.published === false ? false : body.published === true ? true : undefined,
+    published:
+      presentationPatch.published !== undefined
+        ? presentationPatch.published
+        : body.published === false
+          ? false
+          : body.published === true
+            ? true
+            : undefined,
+    featured: presentationPatch.featured,
+    archived: presentationPatch.archived,
+    presentation: presentationPatch.presentation,
+    artworkWideUrl: body.artworkWideUrl === null ? "" : body.artworkWideUrl ? String(body.artworkWideUrl) : undefined,
+    artworkBannerUrl: body.artworkBannerUrl === null ? "" : body.artworkBannerUrl ? String(body.artworkBannerUrl) : undefined,
+    artworkSquareUrl: body.artworkSquareUrl === null ? "" : body.artworkSquareUrl ? String(body.artworkSquareUrl) : undefined,
     ...rsvpFields,
     ...attendance.fields,
   });
@@ -343,6 +390,23 @@ export async function PATCH(request: Request) {
     );
   }
 
+  await recordContentAudit({
+    kind: "event",
+    targetId: event.id,
+    action: body.resetField
+      ? "reset-outlook"
+      : event.archived
+        ? "archive"
+        : event.published === false
+          ? "unpublish"
+          : "update",
+    actorId: user!.id,
+    detail: event.title,
+  });
+  revalidatePath("/calendar");
+  revalidatePath("/");
+  revalidatePath("/church-site");
+  revalidatePath("/church-site/events");
   const notifyResult = await maybeNotifyRsvpAudience(event, existing, user!, body);
 
   if (
@@ -385,10 +449,26 @@ export async function DELETE(request: Request) {
     );
   }
 
+  if (id.startsWith("outlook-")) {
+    return NextResponse.json(
+      { error: "Outlook events stay linked to Outlook. Archive the event instead of deleting it." },
+      { status: 400 },
+    );
+  }
+
   const removed = await deleteEvent(id);
   if (!removed) {
     return NextResponse.json({ error: "Event not found." }, { status: 404 });
   }
 
+  await recordContentAudit({
+    kind: "event",
+    targetId: id,
+    action: "delete",
+    actorId: user!.id,
+    detail: existing.title,
+  });
+  revalidatePath("/calendar");
+  revalidatePath("/");
   return NextResponse.json({ ok: true });
 }

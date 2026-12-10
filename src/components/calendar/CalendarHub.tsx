@@ -22,6 +22,7 @@ import {
 import { EventRsvpBadge } from "@/components/calendar/EventRsvpBadge";
 import { useMyEventRsvps } from "@/components/calendar/useMyEventRsvps";
 import { EventShareTools } from "@/components/share/EventShareTools";
+import { ChurchEventEditor } from "@/components/calendar/ChurchEventEditor";
 import { isOutlookSyncedEventId } from "@/lib/calendar-utils";
 import { isPortraitEventArtwork } from "@/lib/event-artwork-frame";
 import { getZonedDateParts } from "@/lib/denver-time";
@@ -63,10 +64,30 @@ function EventDetailCard({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-sm font-medium text-sand-600">{event.date}</p>
-          <h3 className="mt-1 font-display text-lg font-semibold text-night-900">{event.title}</h3>
+          {event.presentation?.eventName ? (
+            <p className="text-sm font-semibold text-[var(--color-ink)]">{event.presentation.eventName}</p>
+          ) : null}
+          <h3 className="mt-1 font-display text-lg font-semibold text-night-900">{event.presentation?.displayTitle || event.title}</h3>
+          {event.presentation?.theme ? (
+            <p className="mt-1 text-sm text-[var(--color-ink-muted)]">{event.presentation.theme}</p>
+          ) : null}
           <p className="mt-1 text-sm text-night-600">
             {event.time} · {event.location}
           </p>
+          {event.presentation?.doorsOpen ? (
+            <p className="mt-1 text-sm text-[var(--color-ink)]">Doors open at {event.presentation.doorsOpen}</p>
+          ) : null}
+          {event.presentation?.scripture ? (
+            <p className="mt-1 text-sm text-[var(--color-ink-muted)]">{event.presentation.scripture}</p>
+          ) : null}
+          {event.presentation?.description ? (
+            <p className="mt-2 max-w-prose text-sm leading-6 text-[var(--color-ink)]">{event.presentation.description}</p>
+          ) : null}
+          {event.archived ? (
+            <p className="mt-2 text-xs font-bold uppercase tracking-wide text-night-500">Archived</p>
+          ) : event.published === false ? (
+            <p className="mt-2 text-xs font-bold uppercase tracking-wide text-night-500">Draft</p>
+          ) : null}
           {!event.rsvpEnabled && event.rsvpInstructions ? (
             <p className="mt-3 max-w-prose text-sm leading-6 text-night-700 dark:text-sand-100">
               {event.rsvpInstructions}
@@ -127,6 +148,9 @@ function EventDetailCard({
         onEventUpdated={onEventUpdated}
         onRsvpChanged={onRsvpChanged}
       />
+      {canManage && onEventUpdated ? (
+        <ChurchEventEditor event={event} onSaved={onEventUpdated} />
+      ) : null}
       {isOutlookSyncedEventId(event.id) ? null : canManage ? (
         <Button variant="secondary" className="mt-3" onClick={() => onRemove(event.id)}>
           Remove
