@@ -10,6 +10,7 @@ import { centsFromInput, formatCents, presentRecordedTotal, sumCents } from "@/l
 import { recentDonorLabel, uniqueRecentDonors } from "@/lib/finance-team/recent-donors";
 import { denverIsoDate, formatFinanceDay, formatFinanceRange, formatFinanceTimestamp, lastMonthAnchor, lastWeekAnchor, periodRange } from "@/lib/finance-team/periods";
 import { FINANCE_THANK_YOU } from "@/lib/finance-team/acknowledgments";
+import { anedotReviewLabel } from "@/lib/anedot-intent-reconcile";
 import { CovenantPartners } from "@/components/finance-team/CovenantPartners";
 import { FinanceEmailSuggest, FinanceGuestFields, FinanceMemberSearch } from "@/components/finance-team/FinanceMemberSearch";
 import { FinanceTeamAccess, type FinanceAccessMember } from "@/components/finance-team/FinanceTeamAccess";
@@ -584,6 +585,7 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
           scope={scope}
           canManageAccess={canManageAccess}
           canViewReconciliation={viewReconciliation}
+          reviews={Array.isArray(data.anedotReviews) ? (data.anedotReviews as AnedotReviewRow[]) : []}
         />
       ) : null}
 
@@ -1032,7 +1034,25 @@ function FinanceDock({ section, sample, scope, canManageAccess, canViewReconcili
   );
 }
 
-function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, ready, scope, canManageAccess, canViewReconciliation }: { sample: boolean; more: boolean; onMore: () => void; pending: number; recent: GiftRow[]; grossCents: number; weekLabel: string; ready: boolean; scope: string; canManageAccess: boolean; canViewReconciliation: boolean }) {
+type AnedotReviewRow = {
+  id: string;
+  reason: string;
+  status: string;
+  donorName?: string | null;
+  intentFund?: string | null;
+  providerFund?: string | null;
+  intentAmount?: number | null;
+  grossAmount?: number | null;
+  netAmount?: number | null;
+  feeAmount?: number | null;
+  anedotDonationId?: string;
+};
+
+function moneyLabel(value?: number | null) {
+  return typeof value === "number" && Number.isFinite(value) ? `$${value.toFixed(2)}` : "—";
+}
+
+function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, ready, scope, canManageAccess, canViewReconciliation, reviews }: { sample: boolean; more: boolean; onMore: () => void; pending: number; recent: GiftRow[]; grossCents: number; weekLabel: string; ready: boolean; scope: string; canManageAccess: boolean; canViewReconciliation: boolean; reviews: AnedotReviewRow[] }) {
   const countsOnly = scope === "counts";
   const accessOnly = scope === "access";
   const primary = countsOnly
@@ -1086,6 +1106,20 @@ function Home({ sample, more, onMore, pending, recent, grossCents, weekLabel, re
           ) : null}
         </div>
       </section>
+      {reviews.length ? (
+        <section className="fin-panel" aria-label="Anedot payment review">
+          <h2>Anedot payments</h2>
+          {reviews.map((item) => (
+            <p key={item.id}>
+              <strong>{anedotReviewLabel(item.reason)}</strong>
+              <span className="fin-meta">
+                {item.donorName || "Donor not verified"} · checkout {item.intentFund || "none"} · provider {item.providerFund || "unmapped"} · gift {moneyLabel(item.intentAmount)} · charged {moneyLabel(item.grossAmount)} · fee {moneyLabel(item.feeAmount)} · net {moneyLabel(item.netAmount)}
+                {item.anedotDonationId ? ` · ${item.anedotDonationId}` : ""}
+              </span>
+            </p>
+          ))}
+        </section>
+      ) : null}
       {showDonors ? (
         <div id="fin-activity">
           <section className="fin-panel">

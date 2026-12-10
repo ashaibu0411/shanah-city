@@ -761,6 +761,32 @@ model GivingAnedotWebhookEvent {
   @@index([anedotDonationId, createdAt(sort: Desc)])
 }
 
+/** Authenticated Anedot payments that could not be posted, or were posted outside the checkout window. One row per donation. */
+model GivingAnedotReviewItem {
+  id               String    @id @default(cuid())
+  anedotDonationId String    @unique
+  intentId         String?
+  userId           String?
+  donorName        String?
+  donorEmail       String?
+  reason           String
+  status           String    @default("open")
+  intentFund       String?
+  providerFund     String?
+  intentAmount     Float?
+  grossAmount      Float?
+  netAmount        Float?
+  feeAmount        Float?
+  eventType        String
+  completedAt      DateTime?
+  windowState      String?
+  alertedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([status, createdAt])
+}
+
 /** Immutable Anedot reversal audit (never delete original GivingRecord). */
 model GivingAnedotAdjustment {
   id               String   @id

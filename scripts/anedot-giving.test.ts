@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { buildAnedotHostedCheckoutUrl } from "../src/lib/anedot-checkout-url";
-import { anedotIntentContribution, reconcileAnedotIntent } from "../src/lib/anedot-intent-reconcile";
+import { readFileSync } from "node:fs";
+import { anedotCompletedAtMs } from "../src/lib/anedot-payload";
+import {
+  anedotIntentBindingWindow,
+  anedotIntentContribution,
+  anedotReviewShouldAlert,
+  disposeAnedotCompletedPayment,
+  reconcileAnedotIntent,
+} from "../src/lib/anedot-intent-reconcile";
 import { anedotCheckoutMayConfirm, anedotDonorCanSeeReturn } from "../src/lib/anedot-return";
 import {
   anedotConfirmPolicyForEvent,
@@ -304,6 +312,138 @@ const achSettled = JSON.stringify({
   },
 });
 assert.equal(verifyAnedotWebhookSignature(achSettled, createHmac("sha256", secret).update(achSettled).digest("hex"), secret), true);
+
+const completedAt = new Date("2026-12-08T23:23:59.000Z");
+const expiresAt = new Date("2026-12-08T23:53:28.097Z");
+const lateArrival = new Date("2026-12-10T01:12:13.000Z");
+const coveredIntent = {
+  id: "anedot-intent-1796772208097-pn3a04",
+  userId: "member-1",
+  amount: 1,
+  fund: "tithe",
+  expiresAt,
+  consumedAt: null,
+};
+const coveredPayment = {
+  webhookAmount: 1.34,
+  webhookNet: 1,
+  webhookFee: 0.34,
+  coverFees: true,
+  webhookFund: "tithe",
+  bindNewDonation: true,
+  requireVerifiedAmount: true,
+  completedAt,
+  verifiedDonor: true,
+  now: lateArrival,
+};
+
+const beforeExpiry = disposeAnedotCompletedPayment({
+  token: "valid",
+  intent: coveredIntent,
+  existingLedger: null,
+  ...coveredPayment,
+});
+assert.equal(beforeExpiry.action, "apply");
+if (beforeExpiry.action === "apply") {
+  assert.equal(beforeExpiry.outsideWindow, false);
+  assert.equal(beforeExpiry.reconciled.amount, 1);
+  assert.equal(beforeExpiry.reconciled.fund, "tithe");
+}
+assert.equal(anedotIntentBindingWindow({ expiresAt, completedAt, now: lateArrival }), "in_window");
+
+const duplicate = disposeAnedotCompletedPayment({
+  token: "valid",
+  intent: { ...coveredIntent, consumedAt: completedAt },
+  existingLedger: { userId: "member-1", fund: "tithe", grossAmount: 1.34, currency: "USD" },
+  ...coveredPayment,
+  bindNewDonation: false,
+});
+assert.equal(duplicate.action, "apply");
+
+const outside = disposeAnedotCompletedPayment({
+  token: "valid",
+  intent: coveredIntent,
+  existingLedger: null,
+  ...coveredPayment,
+  completedAt: new Date("2026-12-09T00:10:00.000Z"),
+});
+assert.equal(outside.action, "apply");
+if (outside.action === "apply") assert.equal(outside.outsideWindow, true);
+
+const invalidToken = disposeAnedotCompletedPayment({
+  token: "invalid",
+  intent: null,
+  existingLedger: null,
+  ...coveredPayment,
+});
+assert.deepEqual(invalidToken, { action: "reject", reason: "invalid_checkout_token" });
+
+const unknownDonor = disposeAnedotCompletedPayment({
+  token: "absent",
+  intent: null,
+  existingLedger: null,
+  webhookAmount: 25,
+  webhookFund: "tithe",
+  bindNewDonation: true,
+  requireVerifiedAmount: true,
+  completedAt,
+  verifiedDonor: false,
+  now: lateArrival,
+});
+assert.equal(unknownDonor.action, "queue");
+if (unknownDonor.action === "queue") assert.equal(unknownDonor.reason, "unknown_donor");
+
+const fundConflict = disposeAnedotCompletedPayment({
+  token: "valid",
+  intent: { ...coveredIntent, fund: "offering" },
+  existingLedger: null,
+  ...coveredPayment,
+});
+assert.equal(fundConflict.action, "queue");
+if (fundConflict.action === "queue") assert.equal(fundConflict.reason, "fund_mismatch");
+
+const amountConflict = disposeAnedotCompletedPayment({
+  token: "valid",
+  intent: coveredIntent,
+  existingLedger: null,
+  ...coveredPayment,
+  coverFees: false,
+  webhookAmount: 1.34,
+});
+assert.equal(amountConflict.action, "queue");
+if (amountConflict.action === "queue") assert.equal(amountConflict.reason, "amount_mismatch");
+
+const reversal = disposeAnedotCompletedPayment({
+  token: "valid",
+  intent: { ...coveredIntent, expiresAt: new Date("2026-12-08T23:00:00.000Z") },
+  existingLedger: { userId: "member-1", fund: "tithe", grossAmount: 1.34, currency: "USD" },
+  ...coveredPayment,
+  bindNewDonation: false,
+  completedAt: new Date("2026-12-09T02:00:00.000Z"),
+});
+assert.equal(reversal.action, "apply");
+
+const reusedCheckout = disposeAnedotCompletedPayment({
+  token: "valid",
+  intent: { ...coveredIntent, consumedAt: completedAt },
+  existingLedger: null,
+  ...coveredPayment,
+});
+assert.equal(reusedCheckout.action, "queue");
+if (reusedCheckout.action === "queue") assert.equal(reusedCheckout.reason, "unmatched");
+
+assert.equal(anedotReviewShouldAlert(null), true);
+assert.equal(anedotReviewShouldAlert({ alertedAt: null }), true);
+assert.equal(anedotReviewShouldAlert({ alertedAt: lateArrival }), false);
+assert.equal(anedotCompletedAtMs({ event: "donation_completed", payload: { created_at: "2026-12-08T23:23:59.000Z", date_iso8601: "2026-12-08" } }), Date.parse("2026-12-08T23:23:59.000Z"));
+assert.equal(anedotCompletedAtMs({ event: "donation_completed", payload: { date_iso8601: "2026-12-08" } }), null);
+
+const webhookSource = readFileSync("src/lib/anedot-webhook-server.ts", "utf8");
+assert.match(webhookSource, /invalid_signature/);
+assert.match(webhookSource, /queued_for_review/);
+assert.match(webhookSource, /if \(created\.created\)/);
+assert.match(webhookSource, /covenantRecordId = created\.record\.id/);
+assert.doesNotMatch(webhookSource, /allowExpiredIntent/);
 
 checkAnedotTestRequest()
   .then(() => {

@@ -175,6 +175,33 @@ export function anedotCurrencyCode(envelope: AnedotWebhookEnvelope): string | nu
   return "USD";
 }
 
+function timestampMs(value: unknown) {
+  if (typeof value !== "string" || !value.includes("T")) return null;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+/** Provider completion time. A date-only field is not treated as the moment the payment finished. */
+export function anedotCompletedAtMs(envelope: AnedotWebhookEnvelope): number | null {
+  const payload = envelope.payload;
+  if (!payload || typeof payload !== "object") return null;
+  const donation = payload.donation;
+  const donationRecord = donation && typeof donation === "object" ? (donation as Record<string, unknown>) : null;
+  const candidates = [
+    payload.created_at,
+    payload.processed_at,
+    payload.updated_at,
+    donationRecord?.created_at,
+    donationRecord?.updated_at,
+    payload.date_iso8601,
+  ];
+  for (const candidate of candidates) {
+    const parsed = timestampMs(candidate);
+    if (parsed != null) return parsed;
+  }
+  return null;
+}
+
 export function anedotEventAtMs(envelope: AnedotWebhookEnvelope): number {
   const payload = envelope.payload;
   if (!payload || typeof payload !== "object") return Date.now();

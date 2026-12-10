@@ -1022,6 +1022,7 @@ export async function financeDashboard(actor: FinanceActor) {
       reconciliationSummary: await reconciliationSummaryForDashboard(),
       reconciliationNotices: actor.isSeniorPastor ? await reconciliationNotices(actor.user.id) : [],
       approvalHistory: caps.canReconcileHistory ? await reconciliationApprovalHistory() : [],
+      anedotReviews: await anedotPaymentAlerts(),
     };
   }
   if (caps.scope === "access") {
@@ -1068,7 +1069,34 @@ export async function financeDashboard(actor: FinanceActor) {
     } : {}),
     reconciliationNotices: actor.isSeniorPastor ? await reconciliationNotices(actor.user.id) : [],
     approvalHistory: actorAllows(actor, "reconcile_history") ? await reconciliationApprovalHistory() : [],
+    anedotReviews: await anedotPaymentAlerts(),
   };
+}
+
+async function anedotPaymentAlerts() {
+  try {
+    return await prisma.givingAnedotReviewItem.findMany({
+      where: { status: { in: ["open", "noted"] } },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: {
+        id: true,
+        reason: true,
+        status: true,
+        donorName: true,
+        intentFund: true,
+        providerFund: true,
+        intentAmount: true,
+        grossAmount: true,
+        netAmount: true,
+        feeAmount: true,
+        anedotDonationId: true,
+      },
+    });
+  } catch {
+    console.error("[finance-team] anedot review list unavailable");
+    return [];
+  }
 }
 
 async function reconciliationSummaryForDashboard() {

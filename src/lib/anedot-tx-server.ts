@@ -30,7 +30,7 @@ export async function txCreateAnedotGivingRecord(
 ) {
   const now = new Date();
   try {
-    return await tx.givingRecord.create({
+    const record = await tx.givingRecord.create({
       data: {
         id: `give-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         userId: input.userId ?? null,
@@ -52,10 +52,11 @@ export async function txCreateAnedotGivingRecord(
         updatedAt: now,
       },
     });
+    return { record, created: true as const };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       const existing = await txFindGivingRecordByAnedotDonationId(tx, input.anedotDonationId);
-      if (existing) return existing;
+      if (existing) return { record: existing, created: false as const };
     }
     throw error;
   }
