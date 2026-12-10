@@ -4,13 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   BIBLE_TRANSLATIONS,
+  translationAvailability,
+  type BibleTranslationAvailability,
   type BibleTranslationId,
   getBibleTranslation,
   readPreferredBibleTranslation,
   writePreferredBibleTranslation,
 } from "@/lib/bible/bible-translations";
 import type { ParsedScriptureReference } from "@/lib/bible/scripture-references";
-import type { BiblePassageResult } from "@/lib/bible/passage-fetch";
+import type { BiblePassageResult } from "@/lib/bible/passage-types";
 import { Button, ExternalLink } from "@/components/ui";
 
 type DevotionScriptureReaderProps = {
@@ -41,11 +43,53 @@ export function DevotionScriptureReader({
   const [loading, setLoading] = useState(false);
   const [passage, setPassage] = useState<BiblePassageResult | null>(null);
   const [copyStatus, setCopyStatus] = useState("");
+  const [availability, setAvailability] = useState<Record<string, BibleTranslationAvailability>>(() =>
+    Object.fromEntries(BIBLE_TRANSLATIONS.map((item) => [item.id, translationAvailability(item.id, false)])),
+  );
 
   function chooseTranslation(next: BibleTranslationId) {
     setTranslation(next);
     writePreferredBibleTranslation(next);
   }
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    void fetch("/api/bible/translations", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((body) => {
+        if (cancelled || !Array.isArray(body.translations)) return;
+        const next: Record<string, BibleTranslationAvailability> = {};
+        for (const item of body.translations) {
+          if (item && typeof item.id === "string" && (item.availability === "inApp" || item.availability === "waiting" || item.availability === "external")) {
+            next[item.id] = item.availability;
+          }
+        }
+        if (Object.keys(next).length) setAvailability(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    const token = passage?.kind === "inApp" ? passage.fumsToken : undefined;
+    if (!token) return;
+    const win = window as Window & { fums?: (...args: unknown[]) => void; fumsData?: unknown[] };
+    win.fumsData = win.fumsData || [];
+    win.fums = win.fums || function fumsQueue(...args: unknown[]) {
+      win.fumsData?.push(args);
+    };
+    if (!document.querySelector("script[data-api-bible-fums]")) {
+      const loader = document.createElement("script");
+      loader.src = "https://pkg.api.bible/fumsV3.min.js";
+      loader.async = true;
+      loader.dataset.apiBibleFums = "true";
+      document.body.appendChild(loader);
+    }
+    win.fums("trackView", token);
+  }, [passage]);
 
   useEffect(() => {
     if (!open) {
@@ -147,11 +191,23 @@ export function DevotionScriptureReader({
             onChange={(event) => chooseTranslation(event.target.value as BibleTranslationId)}
             className="mt-1 w-full min-h-11 rounded-xl border border-night-900/12 bg-white px-3 text-base text-night-900 dark:border-white/20 dark:bg-night-900 dark:text-sand-50"
           >
-            {BIBLE_TRANSLATIONS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
+            <optgroup label="In this app">
+              {BIBLE_TRANSLATIONS.filter((item) => availability[item.id] === "inApp").map((item) => (
+                <option key={item.id} value={item.id}>{item.label}</option>
+              ))}
+            </optgroup>
+            {BIBLE_TRANSLATIONS.some((item) => availability[item.id] === "waiting") ? (
+              <optgroup label="Selected, waiting for license confirmation">
+                {BIBLE_TRANSLATIONS.filter((item) => availability[item.id] === "waiting").map((item) => (
+                  <option key={item.id} value={item.id}>{item.label}</option>
+                ))}
+              </optgroup>
+            ) : null}
+            <optgroup label="Not shown in this app">
+              {BIBLE_TRANSLATIONS.filter((item) => availability[item.id] === "external").map((item) => (
+                <option key={item.id} value={item.id}>{item.label}</option>
+              ))}
+            </optgroup>
           </select>
         </label>
       </header>
@@ -172,6 +228,14 @@ export function DevotionScriptureReader({
                 <span>{verse.text}</span>
               </p>
             ))}
+            {passage.copyright ? <p className="text-xs leading-relaxed text-night-600 dark:text-sand-300">{passage.copyright}</p> : null}
+            {passage.provider === "api.bible" ? (
+              <p className="text-xs leading-relaxed text-night-600 dark:text-sand-300">
+                <a className="font-semibold underline" href="https://api.bible" rel="noreferrer">API.Bible</a>
+                {" "}
+                <a className="font-semibold underline" href="/bible/copyright">Copyright</a>
+              </p>
+            ) : null}
           </article>
         ) : (
           <div className="space-y-4 text-sm leading-relaxed text-night-700 dark:text-sand-200">
