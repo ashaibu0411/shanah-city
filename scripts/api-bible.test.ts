@@ -1,12 +1,21 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { apiBiblePassageTarget, bibleUsagePeriod, bibleUsageWarning, versesFromApiBibleHtml } from "../src/lib/bible/api-bible-passage";
+import { apiBiblePassageTarget, bibleUsagePeriod, bibleUsageWarning, matchApiBibleEdition, versesFromApiBibleHtml } from "../src/lib/bible/api-bible-passage";
 import { translationAvailability } from "../src/lib/bible/bible-translations";
 
 assert.deepEqual(apiBiblePassageTarget("John 3:16"), { passageId: "JHN.3.16", path: "verses" });
 assert.deepEqual(apiBiblePassageTarget("John 3:16-18"), { passageId: "JHN.3.16-JHN.3.18", path: "passages" });
 assert.deepEqual(apiBiblePassageTarget("Psalms 23"), { passageId: "PSA.23", path: "chapters" });
 assert.equal(apiBiblePassageTarget("not a passage"), null);
+assert.equal(matchApiBibleEdition("NKJV", [{ id: "63097d2a0a2f7db3-01", abbreviation: "engNKJV", abbreviationLocal: "NKJV" }]), "63097d2a0a2f7db3-01");
+assert.equal(matchApiBibleEdition("AMP", [
+  { id: "amp-classic", abbreviation: "AMPC", abbreviationLocal: "AMPC" },
+  { id: "amp-current", abbreviation: "engAMP", abbreviationLocal: "AMP" },
+]), "amp-current");
+assert.equal(matchApiBibleEdition("NKJV", [
+  { id: "one", abbreviationLocal: "NKJV" },
+  { id: "two", abbreviation: "NKJV" },
+]), null);
 
 const html = `<p><span data-number="16" class="v">16</span>Sample wording for verse sixteen.</p><p><span data-number="17" class="v">17</span>Sample wording for verse seventeen. <span class="note">A note that must not appear.</span></p>`;
 const verses = versesFromApiBibleHtml(html);
@@ -46,6 +55,8 @@ const reader = readFileSync("src/components/devotions/DevotionScriptureReader.ts
 assert.match(server, /API_BIBLE_KEY/);
 assert.doesNotMatch(reader, /API_BIBLE_KEY/);
 assert.match(server, /data\.bibleId !== edition\.bibleId/);
+assert.match(server, /matchApiBibleEdition/);
+assert.match(server, /API\.Bible list failed status=\$\{listed\.status\}/);
 assert.match(reader, /Selected, waiting for license confirmation/);
 assert.match(reader, /fumsV3\.min\.js/);
 assert.doesNotMatch(readFileSync("src/app/api/bible/passage/route.ts", "utf8"), /process\.env\.API_BIBLE_KEY/);

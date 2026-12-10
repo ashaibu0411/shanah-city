@@ -15,6 +15,7 @@ import {
   apiBiblePassageTarget,
   bibleUsagePeriod,
   bibleUsageWarning,
+  matchApiBibleEdition,
   versesFromApiBibleHtml,
 } from "@/lib/bible/api-bible-passage";
 
@@ -23,6 +24,8 @@ const CACHE_MS = 14 * 24 * 60 * 60 * 1000;
 const EDITION_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
 const EDITION_MISS_MS = 6 * 60 * 60 * 1000;
 const inFlight = new Map<string, Promise<BiblePassageResult>>();
+let editionsInFlight: Promise<Map<string, EditionRow> | "quota" | "unavailable"> | null = null;
+let listCooldownUntil = 0;
 
 type EditionRow = { abbreviation: string; bibleId: string; name: string; copyright: string; checkedAt: Date };
 
@@ -83,36 +86,63 @@ async function reserveRequest(monthKey: string) {
 
 async function apiGet(path: string) {
   const key = process.env.API_BIBLE_KEY?.trim();
-  if (!key) return { ok: false as const, status: 0, body: null };
+  if (!key) return { ok: false as const, status: 0, body: null, bytes: 0, contentType: "" };
   const response = await fetch(`${API_ROOT}${path}`, {
     headers: { "api-key": key, Accept: "application/json" },
     cache: "no-store",
   });
+  const bytes = Number(response.headers.get("content-length") || 0);
+  const contentType = response.headers.get("content-type") || "";
   const body = await response.json().catch(() => null);
-  return { ok: response.ok, status: response.status, body };
+  return { ok: response.ok, status: response.status, body, bytes, contentType };
 }
 
 async function loadEditions(monthKey: string): Promise<Map<string, EditionRow> | "quota" | "unavailable"> {
+  if (editionsInFlight) return editionsInFlight;
+  editionsInFlight = loadEditionsOnce(monthKey).finally(() => {
+    editionsInFlight = null;
+  });
+  return editionsInFlight;
+}
+
+async function loadEditionsOnce(monthKey: string): Promise<Map<string, EditionRow> | "quota" | "unavailable"> {
   const stored = await prisma.bibleApiEdition.findMany();
   const fresh = stored.length === 3 && stored.every((row) => {
     const age = Date.now() - row.checkedAt.getTime();
     return row.bibleId ? age < EDITION_FRESH_MS : age < EDITION_MISS_MS;
   });
   if (fresh) return new Map(stored.map((row) => [row.abbreviation, row]));
+  if (Date.now() < listCooldownUntil) return "unavailable";
   const reserved = await reserveRequest(monthKey);
   if (!reserved.allowed) return "quota";
-  const listed = await apiGet("/bibles?language=eng&include-full-details=true");
-  if (!listed.ok || !listed.body || !Array.isArray((listed.body as { data?: unknown }).data)) return "unavailable";
-  const data = (listed.body as { data: { id?: string; abbreviation?: string; name?: string; copyright?: string }[] }).data;
+  const listed = await apiGet("/bibles?language=eng");
+  const data = listed.body && typeof listed.body === "object" ? (listed.body as { data?: unknown }).data : null;
+  if (!listed.ok || !Array.isArray(data)) {
+    listCooldownUntil = Date.now() + 10 * 60 * 1000;
+    console.error(`API.Bible list failed status=${listed.status} bytes=${listed.bytes} type=${listed.contentType.slice(0, 40)} parsed=${Boolean(listed.body)}`);
+    return "unavailable";
+  }
+  const catalog = data.flatMap((row) => {
+    if (!row || typeof row !== "object") return [];
+    const item = row as { id?: unknown; abbreviation?: unknown; abbreviationLocal?: unknown; name?: unknown; copyright?: unknown };
+    return [{
+      id: typeof item.id === "string" ? item.id : "",
+      abbreviation: typeof item.abbreviation === "string" ? item.abbreviation : "",
+      abbreviationLocal: typeof item.abbreviationLocal === "string" ? item.abbreviationLocal : "",
+      name: typeof item.name === "string" ? item.name : "",
+      copyright: typeof item.copyright === "string" ? item.copyright : "",
+    }];
+  });
   const wanted = ["NKJV", "NLT", "AMP"];
   const now = new Date();
   const rows: EditionRow[] = wanted.map((abbreviation) => {
-    const match = data.find((row) => String(row.abbreviation ?? "").toUpperCase() === abbreviation);
+    const bibleId = matchApiBibleEdition(abbreviation, catalog) || "";
+    const match = bibleId ? catalog.find((row) => row.id.trim() === bibleId) : undefined;
     return {
       abbreviation,
-      bibleId: match?.id?.trim() || "",
-      name: match?.name?.trim() || abbreviation,
-      copyright: match?.copyright?.trim() || "",
+      bibleId,
+      name: match?.name.trim() || abbreviation,
+      copyright: match?.copyright.trim() || "",
       checkedAt: now,
     };
   });
