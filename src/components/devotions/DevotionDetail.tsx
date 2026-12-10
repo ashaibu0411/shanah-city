@@ -63,7 +63,7 @@ function DevotionMobileReaderHeader({
 }) {
   return (
     <MobilePremiumFrame variant="surface" className="mobile-devotion-reader-header mb-4">
-      <div className="flex min-h-[4.75rem] items-stretch bg-gradient-to-br from-white via-sand-50/80 to-clay-50/40">
+      <div className="flex min-h-[4.75rem] items-stretch bg-gradient-to-br from-white via-sand-50/80 to-clay-50/40 dark:from-[var(--color-bg-soft)] dark:via-[var(--color-surface)] dark:to-[var(--color-bg-muted)]">
         <div className="relative w-[4.75rem] shrink-0">
           <DevotionCoverArt devotion={devotion} variant="square" className="h-full min-h-[4.75rem]" />
           <div
@@ -73,14 +73,14 @@ function DevotionMobileReaderHeader({
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col justify-center px-4 py-3">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-clay-700">
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-clay-700 dark:text-clay-200">
             {eyebrow} · {devotion.date} · {devotion.readingTime}
           </p>
-          <h1 className="mt-1 font-display text-[1.15rem] font-semibold leading-snug tracking-tight text-night-900">
+          <h1 className="mt-1 font-display text-[1.15rem] font-semibold leading-snug tracking-tight text-night-900 dark:text-sand-50">
             {devotion.title}
           </h1>
           {devotion.reference ? (
-            <p className="mt-1 text-xs text-night-500">{devotion.reference}</p>
+            <p className="mt-1 text-xs text-night-500 dark:text-sand-300">{devotion.reference}</p>
           ) : null}
         </div>
       </div>

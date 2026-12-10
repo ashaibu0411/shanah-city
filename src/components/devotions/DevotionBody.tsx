@@ -21,7 +21,7 @@ export function DevotionBody({
   return (
     <div className={className}>
       {(devotion.verse || devotion.reference) && (
-        <blockquote className="border-l-4 border-sand-400 pl-4 italic text-night-700">
+        <blockquote className="border-l-4 border-sand-400 pl-4 italic text-night-700 dark:text-sand-200">
           {devotion.verse ? (
             <>
               &ldquo;
@@ -30,7 +30,7 @@ export function DevotionBody({
             </>
           ) : null}
           {devotion.reference ? (
-            <footer className="mt-2 not-italic text-sm font-semibold text-night-500">
+            <footer className="mt-2 not-italic text-sm font-semibold text-night-500 dark:text-sand-300">
               — <ScriptureAwareRichText text={devotion.reference} className="inline" />
             </footer>
           ) : null}
@@ -44,8 +44,8 @@ export function DevotionBody({
       ) : null}
 
       {devotion.prayer ? (
-        <div className="mt-4 rounded-xl bg-sand-50 p-3 text-sm text-night-600">
-          <span className="font-semibold text-night-800">Prayer: </span>
+        <div className="mt-4 rounded-xl bg-sand-50 p-3 text-sm text-night-600 dark:bg-[var(--color-bg-soft)] dark:text-sand-200">
+          <span className="font-semibold text-night-800 dark:text-sand-50">Prayer: </span>
           <ScriptureAwareRichText text={devotion.prayer} className="inline" />
         </div>
       ) : null}
