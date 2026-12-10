@@ -14,6 +14,11 @@ assert.match(css, /color: #f4efe4 !important;/);
 assert.doesNotMatch(css.slice(darkAt), /background: #f8f5ef !important;/);
 
 const layout = readFileSync(path.join(process.cwd(), "src/app/layout.tsx"), "utf8");
+assert.match(css, /--color-ink-soft: #5e646d;/);
+assert.match(css, /html:not\(\.dark\) :is\(\.text-night-400, \.text-night-500\)/);
+assert.match(css, /\.text-slate-950/);
+assert.match(css, /\.text-emerald-950/);
+assert.match(css, /\.bg-slate-100/);
 assert.match(layout, /html\.dark body\{background:#0c111b!important;color:#f7f5f0!important\}/);
 assert.match(layout, /style=\{\{ background: "#f8f7f4", color: "#191c24" \}\}/);
 
