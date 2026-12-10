@@ -7856,22 +7856,14 @@ html body[data-shell] .shanah-porcelain-home.shanah-porcelain-home .premium-stor
 
 /* Shared mobile dock. Safe-area padding is included in its fixed height. */
 html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .app-mobile-inner{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;height:100%!important;min-height:0!important;padding:0!important;gap:2px!important;align-items:stretch!important;}
-html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .mobile-nav-icon-shell{width:24px!important;height:22px!important;min-height:0!important;padding:0!important;display:grid!important;place-items:center!important;}
+html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .mobile-nav-icon-shell{position:relative!important;width:24px!important;height:22px!important;min-height:0!important;padding:0!important;display:grid!important;place-items:center!important;}
 html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .mobile-nav-icon-shell svg,html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock svg.mobile-nav-icon{width:22px!important;height:22px!important;}
 html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .mobile-nav-label{font-size:12px!important;font-weight:600!important;line-height:14px!important;margin:0!important;padding:0!important;white-space:nowrap!important;}
 
-html.dark body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock {
-  background: #211c18 !important;
-  background-color: #211c18 !important;
-  opacity: 1 !important;
-}
 html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock {
   position: fixed !important;
   box-sizing: border-box;
-  background: #f8f5ef !important;
-  background-color: #f8f5ef !important;
   opacity: 1 !important;
-  border-color: var(--color-border) !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   inset: auto 0 0 !important;
@@ -7883,6 +7875,16 @@ html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--
   padding: 0.18rem max(0.5rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(0.5rem, env(safe-area-inset-left)) !important;
   border-radius: 0 !important;
   border-width: 1px 0 0 !important;
+}
+html:not(.dark) body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock {
+  background: #f8f5ef !important;
+  background-color: #f8f5ef !important;
+  border-color: var(--color-border) !important;
+}
+html.dark body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock {
+  background: #10264a !important;
+  background-color: #10264a !important;
+  border-color: rgba(201, 166, 107, 0.38) !important;
 }
 
 html body[data-shell="mobile"] nav.app-mobile-bottom-nav--dock::after {
@@ -7902,8 +7904,11 @@ html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--
   gap: 0.18rem !important;
 }
 
-html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .mobile-nav-link.is-active {
+html:not(.dark) body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .mobile-nav-link.is-active {
   background: var(--color-bg-soft) !important;
+}
+html.dark body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .mobile-nav-link.is-active {
+  background: rgba(201, 166, 107, 0.18) !important;
 }
 
 html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock .mobile-nav-link .mobile-nav-icon-shell {
@@ -7912,9 +7917,45 @@ html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--
   box-shadow: none !important;
 }
 
-html body[data-shell="mobile"]
+html:not(.dark) body[data-shell="mobile"]
   nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock
   :is(.mobile-nav-link.is-active, .mobile-nav-link:not(.is-active))
   :is(svg, .mobile-nav-label, .mobile-nav-icon-shell) {
   color: var(--color-ink) !important;
+}
+html.dark body[data-shell="mobile"]
+  nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock
+  .mobile-nav-link:not(.is-active)
+  :is(svg, .mobile-nav-label, .mobile-nav-icon-shell) {
+  color: #f4efe4 !important;
+}
+html.dark body[data-shell="mobile"]
+  nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock
+  .mobile-nav-link.is-active
+  :is(svg, .mobile-nav-label, .mobile-nav-icon-shell) {
+  color: #c9a66b !important;
+}
+html.dark body[data-shell="mobile"] nav.app-mobile-bottom-nav .mobile-nav-icon-shell {
+  position: relative;
+}
+html.dark body {
+  background-color: #0c111b !important;
+  color: #f7f5f0 !important;
+}
+html.dark :is([class~="text-[#17191c]"], [class~="text-[#10264a]"], [class~="text-[#191c24]"], [class~="text-[#2d2418]"]) {
+  color: var(--color-ink) !important;
+}
+html.dark :is([class~="text-[#667085]"], [class~="text-[#536a84]"]) {
+  color: var(--color-ink-muted) !important;
+}
+html.dark :is([class~="bg-[#f8f7f4]"], [class~="bg-[#f8f5ef]"], [class~="bg-[#fbf7ef]"], [class~="bg-[#fffdfb]"], [class~="bg-[#ffffff]"]) {
+  background-color: var(--color-bg) !important;
+}
+html.dark :is([class~="border-[#e5dfd4]"], [class~="border-[#dbe4ef]"]) {
+  border-color: var(--color-border) !important;
+}
+html.dark .devotion-cover-art__background,
+html.dark .ph4-tile__image,
+html.dark .ph4-hero__image {
+  filter: none !important;
 }

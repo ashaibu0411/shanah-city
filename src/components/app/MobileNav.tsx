@@ -77,17 +77,17 @@ export function MobileNav() {
             }`}
           >
             <span
-              className={`mobile-nav-icon-shell flex items-center justify-center transition ${
+              className={`mobile-nav-icon-shell relative flex items-center justify-center transition ${
                 moreActive ? `${premiumTeal.navActive} is-active` : premiumTeal.navIdle
               }`}
             >
               <MobileTabIcon name="more" className="mobile-nav-icon h-5 w-5" />
+              {messageUnread > 0 ? (
+                <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold leading-none text-white">
+                  {messageUnread > 99 ? "99+" : messageUnread}
+                </span>
+              ) : null}
             </span>
-            {messageUnread > 0 ? (
-              <span className="absolute right-[22%] top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
-                {messageUnread > 99 ? "99+" : messageUnread}
-              </span>
-            ) : null}
             <span className="mobile-nav-label">More</span>
           </button>
         </li>

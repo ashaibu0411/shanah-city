@@ -78,12 +78,12 @@ export default async function RootLayout({
         <link rel="preload" as="image" href={bootLogoSrc} />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem(${JSON.stringify(APP_THEME_STORAGE_KEY)});if(t==="dark"){document.documentElement.classList.add("dark");document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark";document.documentElement.style.background="#0c111b";var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#1b1409")}else{document.documentElement.style.background="#f8f7f4"}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem(${JSON.stringify(APP_THEME_STORAGE_KEY)});var m=document.querySelector('meta[name="theme-color"]');if(t==="dark"){document.documentElement.classList.add("dark");document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark";document.documentElement.style.background="#0c111b";if(m)m.setAttribute("content","#0c111b")}else{document.documentElement.style.background="#f8f7f4";if(m)m.setAttribute("content","#f5f2e8")}}catch(e){}})();`,
           }}
         />
         <style
           dangerouslySetInnerHTML={{
-            __html: `#native-boot-splash{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:#f5f2e8;pointer-events:none}html.native-app-boot #native-boot-splash{display:flex}html.native-app-boot #native-boot-splash img{display:block;width:min(58vw,280px);height:auto}`,
+            __html: `#native-boot-splash{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:#f5f2e8;pointer-events:none}html.native-app-boot #native-boot-splash{display:flex}html.native-app-boot #native-boot-splash img{display:block;width:min(58vw,280px);height:auto}html.dark body{background:#0c111b!important;color:#f7f5f0!important}`,
           }}
         />
       </head>
