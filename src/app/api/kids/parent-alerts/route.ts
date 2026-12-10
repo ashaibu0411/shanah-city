@@ -9,7 +9,8 @@ import {getKidCheckIns} from "@/lib/member-server";
 import {resolveKidsMinistryScope,assertActiveCheckInScope} from "@/lib/kids-ministry-policy-server";
 import {getServiceDateLabel} from "@/lib/kids-workspace-server";
 import {sendPushToUsers} from "@/lib/push-server";
-import {site} from "@/lib/site";
+import {notifyParentForCheckIn} from "@/lib/kids-notify-server";
+import {kidsNoticeKind} from "@/lib/communications/kids-parent-notice";
 import {getGroups} from "@/lib/group-server";
 import {isMediaGroup} from "@/lib/media-group";
 import {enforceRateLimit,getClientIp,rateLimitResponse} from "@/lib/rate-limit-server";
@@ -35,23 +36,16 @@ export async function POST(request:Request){
   if(existing)return NextResponse.json({alert:{id:existing.id,displayCode:existing.displayCode,status:existing.status},existing:true});
   let alert;try{alert=await prisma.kidsParentAlert.create({data:{checkInId,displayCode:"K-"+randomInt(100000,999999),requestedById:a.user.id,expiresAt:new Date(Date.now()+15*60000)}})}catch{return NextResponse.json({error:"Please retry creating the alert"},{status:409})}
   await prisma.kidsParentAlertAudit.create({data:{alertId:alert.id,action:"requested",actorId:a.user.id}});
-  if(checkin.parentUserId){await sendPushToUsers([checkin.parentUserId],{title:"Shanah Kids — parent assistance requested",body:"Please come to the Shanah Kids check-in desk or contact the Kids Ministry team.",url:"/profile"},"kids").catch(()=>null)}
-  return NextResponse.json({alert:{id:alert.id,displayCode:alert.displayCode,status:alert.status},deliveryNote:checkin.parentUserId?"App alert attempted; delivery and reading are not guaranteed.":"No linked app guardian; contact the verified pickup guardian directly."},{status:201});
+  const notice=await notifyParentForCheckIn(checkin,"request");
+  return NextResponse.json({alert:{id:alert.id,displayCode:alert.displayCode,status:alert.status},deliveryNote:notice.deliveryNote,parentPhone:notice.parentPhone,noticeStatus:notice.status},{status:201});
  }
  if(action==="contact"){
   if(!a.kids)return NextResponse.json({error:"Kids access required"},{status:403});
   const checkInId=String(b?.checkInId||"");const checkin=(await getKidCheckIns()).find(x=>x.id===checkInId&&!x.checkedOutAt);
   if(!checkin)return NextResponse.json({error:"Active check-in not found"},{status:404});
   try{const scope=await resolveKidsMinistryScope(a.user,checkin.service,getServiceDateLabel());await assertActiveCheckInScope(a.user,checkin,scope)}catch{return NextResponse.json({error:"Room access denied"},{status:403})}
-  if(checkin.parentUserId){await sendPushToUsers([checkin.parentUserId],{title:"Shanah Kids — parent assistance requested",body:"Please come to the Shanah Kids check-in desk or contact the Kids Ministry team.",url:"/profile"},"kids").catch(()=>null)}
-  const kidsSms=process.env.COMMUNICATIONS_KIDS_ENABLED==="true";
-  const desk = `Desk ${site.phone}. No text was sent.`;
-  const deliveryNote = kidsSms
-    ? `Kids SMS is not sent from this button. ${checkin.parentUserId ? "App notification attempted." : "Call the verified guardian."} ${desk}`
-    : checkin.parentUserId
-      ? `App notification attempted. Kids SMS is off. ${desk}`
-      : `No app channel. Kids SMS is off. Call the verified guardian. ${desk}`;
-  return NextResponse.json({willSend:false,deliveryNote,smsEnabled:kidsSms});
+  const notice=await notifyParentForCheckIn(checkin,kidsNoticeKind(String(b?.kind||""))??"request");
+  return NextResponse.json({willSend:notice.channel==="sms",deliveryNote:notice.deliveryNote,parentPhone:notice.parentPhone,noticeStatus:notice.status,smsEnabled:process.env.COMMUNICATIONS_KIDS_ENABLED==="true"});
  }
  const id=String(b?.id||"");const alert=await prisma.kidsParentAlert.findUnique({where:{id}});
  if(!alert)return NextResponse.json({error:"Alert not found"},{status:404});

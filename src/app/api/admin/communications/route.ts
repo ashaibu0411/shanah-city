@@ -52,7 +52,7 @@ export async function GET(request: Request) {
     }
     if (view === "search") return NextResponse.json({ members: await searchCommunicationMembers(current.user.id, url.searchParams.get("q") ?? "") });
     if (view === "schedule-history") return NextResponse.json({ runs: await communicationScheduleHistory(current.user.id) });
-    if (view === "whatsapp") return NextResponse.json(await communicationWhatsAppInbox(current.user.id, url.searchParams.get("q") ?? ""));
+    if (view === "whatsapp") return NextResponse.json(await communicationWhatsAppInbox(current.user.id, url.searchParams.get("q") ?? "", url.searchParams.get("phone") ?? ""));
     return NextResponse.json({ error: "Unknown view." }, { status: 404 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to load communications." }, { status: 400 });
@@ -97,7 +97,22 @@ export async function POST(request: Request) {
       });
       return NextResponse.json({ ...review, willSend: false });
     }
-    if (body.action === "whatsapp-reply") return NextResponse.json({ willSend: false, reason: "WhatsApp sending is not enabled. SMS consent does not authorize a WhatsApp message." });
+    if (body.action === "whatsapp-reply" || body.action === "whatsapp-update") {
+      const inbox = await import("@/lib/communications/whatsapp-inbox");
+      if (body.action === "whatsapp-update") {
+        return NextResponse.json(await inbox.updateWhatsAppConversation(current.user.id, current.access, {
+          phone: String(body.phone ?? ""),
+          status: String(body.status ?? ""),
+          assign: body.assign === "me" || body.assign === "clear" ? body.assign : undefined,
+          notes: typeof body.notes === "string" ? body.notes : undefined,
+        }));
+      }
+      return NextResponse.json(await inbox.replyToWhatsApp(current.access, {
+        phone: String(body.phone ?? ""),
+        body: String(body.body ?? ""),
+        templateSid: String(body.templateSid ?? ""),
+      }));
+    }
     if (body.action === "transmit") {
       const result = await transmitCommunicationCampaign(current.user.id, { id: String(body.id ?? ""), confirm: body.confirm === true, confirmBulk: body.confirmBulk === true });
       return NextResponse.json(result);

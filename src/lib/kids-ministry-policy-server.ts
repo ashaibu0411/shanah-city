@@ -109,6 +109,8 @@ export function sanitizeRosterEntry(entry: KidsRosterEntry, allowSensitive: bool
       name: contact.name,
       relationship: contact.relationship,
     })),
+    parentPhone: entry.parentPhone,
+    parentNotice: entry.parentNotice,
   };
 }
 

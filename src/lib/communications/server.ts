@@ -169,7 +169,7 @@ async function monthSpendCents(db: Pick<typeof prisma, "smsDelivery" | "communic
   let reservedCents = 0;
   for (const row of deliveries) {
     const cents = deliveryCents(row);
-    if (row.status === "queued" || row.status === "sending") reservedCents += cents;
+    if (row.status === "queued" || row.status === "sending" || row.status === "reserving") reservedCents += cents;
     else if (row.status !== "suppressed") spentCents += cents;
   }
   const scheduled = await db.communicationCampaign.findMany({
@@ -200,6 +200,60 @@ async function readControls() {
     whatsappDisabled: on("smsWhatsappDisabled"),
     financeDisabled: on("smsFinanceDisabled"),
   };
+}
+
+export async function sendCategorySms(input: {
+  phone: string;
+  body: string;
+  purpose: string;
+  idempotencyKey: string;
+  category: "kids" | "finance";
+  enabled: boolean;
+}) {
+  if (!input.enabled) return { submitted: false, status: "disabled" as const, reason: "This category is not authorized." };
+  const controls = await readControls();
+  if (controls.paused) return { submitted: false, status: "paused" as const, reason: "All SMS transmission is paused." };
+  if (input.category === "kids" && controls.kidsDisabled) return { submitted: false, status: "paused" as const, reason: "Kids Ministry SMS is paused." };
+  if (input.category === "finance" && controls.financeDisabled) return { submitted: false, status: "paused" as const, reason: "Finance SMS is paused." };
+  const consent = await inspectSmsConsent(input.phone);
+  if (!consent.phone || !consent.consented || consent.optedOut) {
+    return { submitted: false, status: "consent_required" as const, reason: "Documented SMS consent is required." };
+  }
+  const composed = composeOutboundSms(input.body);
+    const cents = estimateCampaignCents(1, composed.segments);
+  const reserved = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT value FROM "CommunicationSetting" WHERE key = 'smsSpendLimitCents' FOR UPDATE`;
+    const limitRow = await tx.communicationSetting.findUnique({ where: { key: "smsSpendLimitCents" } });
+    const limit = Number(limitRow?.value ?? "");
+    if (!Number.isFinite(limit) || limit <= 0) return false;
+    const spend = await monthSpendCents(tx, undefined);
+    const decision = evaluateSpend({ limitCents: limit, spentCents: spend.spentCents, reservedCents: spend.reservedCents, campaignCents: cents });
+    if (!decision.allowed) return false;
+    await tx.smsDelivery.create({
+      data: {
+        idempotencyKey: input.idempotencyKey,
+        phone: consent.phone!,
+        purpose: input.purpose.slice(0, 40),
+        bodyPreview: composed.body.slice(0, 320),
+        status: "reserving",
+        source: "communications",
+      },
+    });
+    return true;
+  }).catch((error: unknown) => {
+    if (typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2002") return "duplicate" as const;
+    throw error;
+  });
+  if (reserved === "duplicate") return { submitted: false, status: "duplicate" as const, reason: "This message was already reserved." };
+  if (!reserved) return { submitted: false, status: "spend_blocked" as const, reason: "Save an approved monthly SMS limit before sending, or this message would exceed it." };
+  const result = await communicationsSmsProvider().send({
+    idempotencyKey: input.idempotencyKey,
+    phone: consent.phone,
+    body: composed.body,
+    purpose: input.purpose,
+  });
+  if ("sid" in result || "ambiguous" in result) return { submitted: true, status: "ambiguous" in result ? "ambiguous" as const : "submitted" as const, reason: null };
+  return { submitted: false, status: "failed" as const, reason: "Twilio did not accept the message." };
 }
 
 function transmissionEnv(controls: Awaited<ReturnType<typeof readControls>>, limitApproved: boolean): TransmissionEnv {
@@ -248,10 +302,12 @@ export async function communicationsOverview(userId: string) {
     deliveries: Object.fromEntries(deliveries.map((row) => [row.status, row._count._all])),
     optedOut,
     channels: {
-      sms: "Requires documented consent. Bulk sending is off.",
+      sms: "Individual, group, and confirmed bulk SMS stay available to the Senior Pastor.",
       push: "Existing notification schedules stay in place. This center does not send them.",
       email: "Existing email delivery stays in place. This center does not send it.",
-      whatsapp: "WhatsApp remains on its current setup and is not sent from here.",
+      whatsapp: "WhatsApp has its own inbox. Replies stay off until the sender and templates are confirmed.",
+      kids: "Kids Ministry uses the app first. Kids SMS stays off until it is separately authorized.",
+      finance: "Finance acknowledgements use this spending lock. Finance SMS stays off until it is separately authorized.",
     },
   };
 }
@@ -522,29 +578,10 @@ export async function cancelPendingCampaigns(userId: string) {
   return { cancelled: result.count, note: "Messages already accepted by Twilio stay with the carrier and cannot be recalled." };
 }
 
-export async function communicationWhatsAppInbox(userId: string, query: string) {
+export async function communicationWhatsAppInbox(userId: string, query: string, selectedPhone = "") {
   const { access } = await loadCommunicationsAccess(userId);
-  if (!access.allowed) throw new Error("Communications access required.");
-  const needle = query.trim().toLowerCase();
-  const rows = await prisma.whatsAppMessage.findMany({ orderBy: { createdAt: "desc" }, take: 40 });
-  return {
-    sendingEnabled: false,
-    note: "WhatsApp uses the church texting number. SMS consent does not authorize WhatsApp, and replies stay off.",
-    messages: rows.flatMap((row) => {
-      const phone = access.canViewPhones ? row.phone : `ending ${row.phone.slice(-4)}`;
-      const haystack = `${phone} ${row.bodyPreview}`.toLowerCase();
-      if (needle && !haystack.includes(needle)) return [];
-      return [{
-        id: row.id,
-        phone,
-        direction: row.direction,
-        bodyPreview: row.bodyPreview,
-        status: row.status,
-        assignedTo: row.assignedTo,
-        createdAt: row.createdAt,
-      }];
-    }),
-  };
+  const { communicationWhatsAppInbox: loadInbox } = await import("@/lib/communications/whatsapp-inbox");
+  return loadInbox(userId, access, query, selectedPhone);
 }
 
 export async function communicationScheduleHistory(userId: string) {
@@ -714,8 +751,14 @@ export async function consentDirectory(userId: string, query: string) {
 export async function communicationUsage(userId: string) {
   const { access } = await loadCommunicationsAccess(userId);
   if (!access.canViewPhones) throw new Error("Usage is limited to church administrators.");
-  const rows = await prisma.smsDelivery.findMany({ select: { status: true, bodyPreview: true, providerPriceUnits: true } });
+  const rows = await prisma.smsDelivery.findMany({ select: { status: true, bodyPreview: true, providerPriceUnits: true, purpose: true } });
   const totals = { prepared: rows.length, queued: 0, sent: 0, delivered: 0, undelivered: 0, failed: 0, suppressed: 0, segments: 0 };
+  const byCategory: Record<string, { count: number; failed: number; cents: number }> = {
+    sms: { count: 0, failed: 0, cents: 0 },
+    whatsapp: { count: 0, failed: 0, cents: 0 },
+    kids: { count: 0, failed: 0, cents: 0 },
+    finance: { count: 0, failed: 0, cents: 0 },
+  };
   let reportedUnits = 0;
   let reportedCount = 0;
   for (const row of rows) {
@@ -730,7 +773,15 @@ export async function communicationUsage(userId: string) {
       reportedUnits += row.providerPriceUnits;
       reportedCount += 1;
     }
+    const bucket = row.purpose.startsWith("kids") ? "kids" : row.purpose.startsWith("finance") ? "finance" : row.purpose.startsWith("whatsapp") ? "whatsapp" : "sms";
+    byCategory[bucket].count += 1;
+    if (row.status === "failed" || row.status === "undelivered") byCategory[bucket].failed += 1;
+    if (row.status !== "suppressed") byCategory[bucket].cents += deliveryCents(row);
   }
+  const whatsappFailed = await prisma.whatsAppMessage.count({ where: { status: { in: ["failed", "undelivered"] } } });
+  const whatsappCount = await prisma.whatsAppMessage.count();
+  byCategory.whatsapp.count += whatsappCount;
+  byCategory.whatsapp.failed += whatsappFailed;
   const optedOut = await prisma.smsContactState.count({ where: { optedOut: true } });
   const limit = await spendLimitCents();
   const spend = await monthSpendCents(prisma);
@@ -743,6 +794,7 @@ export async function communicationUsage(userId: string) {
     actualCost: reportedCount
       ? `Twilio reported $${(reportedUnits / 10000).toFixed(4)} on ${reportedCount} of ${rows.length} messages.`
       : "Twilio did not report a price on these messages.",
+    byCategory,
     estimateNote: "The conservative total adds a carrier-fee allowance to Twilio's published US long-code rate. It is not an invoice.",
     spendLimitCents: limit,
     ...spend,

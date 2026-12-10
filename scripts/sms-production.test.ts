@@ -72,7 +72,9 @@ assert.match(covenant, /settings\.smsApproved/);
 
 const finance = readFileSync(join(root, "src/lib/finance-team/workspace-server.ts"), "utf8");
 assert.match(finance, /FINANCE_SMS_ACK_APPROVED !== "true"/);
-assert.match(finance, /SMS_SENDING_ENABLED !== "true"/);
+assert.match(finance, /sendCategorySms/);
+assert.doesNotMatch(finance, /SMS_SENDING_ENABLED/);
+assert.doesNotMatch(finance, /Messages\.json/);
 
 const verify = readFileSync(join(root, "scripts/verify-twilio-production.mjs"), "utf8");
 assert.match(verify, /JSON\.stringify\(report\)/);

@@ -91,6 +91,7 @@ export function KidsMinistryPanel({
   const [room, setRoom] = useState<string>("Preschool (3-5)");
   const [pickupName, setPickupName] = useState("");
   const [pickupPhone, setPickupPhone] = useState("");
+  const [smsConsent, setSmsConsent] = useState(false);
   const [checkinNotes, setCheckinNotes] = useState("");
   const [allergies, setAllergies] = useState("");
   const [medicalNotes, setMedicalNotes] = useState("");
@@ -174,15 +175,14 @@ export function KidsMinistryPanel({
     return () => window.clearInterval(id);
   }, [load]);
 
-  async function messageParent(entry: KidsRosterEntry, message: string) {
-    if (!entry.parentUserId) { setError("No linked guardian app account. Please call the verified pickup contact."); return; }
+  async function messageParent(entry: KidsRosterEntry, kind: "request" | "pickup" | "urgent") {
     setAlertingId(entry.id);
     setError(null);
     try {
-      const response = await fetch("/api/kids/ministry", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "message-parent", id: entry.id, message }) });
+      const response = await fetch("/api/kids/ministry", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "message-parent", id: entry.id, kind, message: "Parent notice" }) });
       const result = await response.json();
       if (!response.ok) setError(result.error ?? "Unable to send notification.");
-      else setMessage(result.delivery?.sent ? "Parent alert sent to the app. Not a read receipt — call if urgent." : "Push delivery not confirmed. Please call the guardian.");
+      else setMessage(result.deliveryNote || (result.notice?.status ?? "Parent notice recorded."));
     } catch { setError("Notification failed. Call the guardian directly."); }
     finally { setAlertingId(""); }
   }
@@ -217,6 +217,7 @@ export function KidsMinistryPanel({
           service,
           pickupName,
           pickupPhone,
+          smsConsent,
           notes: checkinNotes,
           allergies,
           medicalNotes,
@@ -235,6 +236,7 @@ export function KidsMinistryPanel({
       setGuardianName("");
       setPickupName("");
       setPickupPhone("");
+      setSmsConsent(false);
       setCheckinNotes("");
       setAllergies("");
       setMedicalNotes("");
@@ -635,9 +637,15 @@ export function KidsMinistryPanel({
                     Registered child linked to guardian records. Pickup contacts load from the family profile on check-in.
                   </p>
                 ) : (
-                  <p className="mt-3 text-sm leading-6 text-night-600 dark:text-slate-200">
-                    Guest check-in: confirm guardian and authorized pickup contact before completing check-in.
-                  </p>
+                  <div className="mt-3 space-y-2">
+                    <p className="text-sm leading-6 text-night-600 dark:text-slate-200">
+                      Guest check-in: confirm guardian and authorized pickup contact before completing check-in.
+                    </p>
+                    <label className="flex items-start gap-2 text-sm leading-6 text-night-700 dark:text-slate-200">
+                      <input type="checkbox" className="mt-1" checked={smsConsent} onChange={(event) => setSmsConsent(event.target.checked)} />
+                      <span>Optional: the guardian agreed to Shanah Kids text messages. Check-in and pickup do not require this consent.</span>
+                    </label>
+                  </div>
                 )}
                 <p className="mt-2 text-sm leading-6 text-night-600 dark:text-slate-200">At pickup, verify the adult&apos;s identity and matching security code before releasing the child.</p>
                 <Button
@@ -662,7 +670,7 @@ export function KidsMinistryPanel({
           )}
           {tab === "roster" && (
             <div className="space-y-6">
-              <KidsParentAlerts roster={(data.rosterForRoom ?? data.roster).map(entry=>({id:entry.id,childName:entry.childName,securityCode:entry.securityCode}))} />
+              <KidsParentAlerts roster={(data.rosterForRoom ?? data.roster).map(entry=>({id:entry.id,childName:entry.childName,parentPhone:entry.parentPhone,parentNotice:entry.parentNotice}))} />
               {data.roster.some((e) => e.hasAllergyAlert || e.hasMedicalAlert) && (
                 <Card className="border-amber-200 bg-amber-50">
                   <h2 className="font-display text-lg font-semibold text-amber-950">
@@ -761,12 +769,14 @@ export function KidsMinistryPanel({
                             )}
                           </div>
                           <div className="flex flex-wrap gap-2">
-                            {entry.parentUserId && <div className="flex flex-wrap gap-2">
-                              <Button variant="secondary" disabled={alertingId === entry.id} onClick={() => void messageParent(entry, "Please come to the Shanah Kids check-in desk when you can.")}>Request parent</Button>
-                              <Button variant="secondary" disabled={alertingId === entry.id} onClick={() => void messageParent(entry, "Please contact the Shanah Kids teacher immediately.")}>Urgent parent alert</Button>
-                            </div>}
+                            <div className="flex flex-wrap gap-2">
+                              <Button variant="secondary" disabled={alertingId === entry.id} onClick={() => void messageParent(entry, "request")}>Request parent</Button>
+                              <Button variant="secondary" disabled={alertingId === entry.id} onClick={() => void messageParent(entry, "pickup")}>Pickup ready</Button>
+                              <Button variant="secondary" disabled={alertingId === entry.id} onClick={() => void messageParent(entry, "urgent")}>Urgent parent alert</Button>
+                            </div>
+                            {entry.parentNotice ? <p className="text-sm font-semibold text-night-700">{entry.parentNotice}</p> : null}
                             <Button variant="secondary" disabled={alertingId === entry.id} onClick={() => void escalateToLead(entry)}>Alert ministry lead</Button>
-                            {entry.authorizedPickup?.[0]?.phone && <a className="inline-flex min-h-10 items-center rounded-xl border border-night-900/15 px-3 py-2 font-semibold text-night-900" href={`tel:${entry.authorizedPickup[0].phone.replace(/[^+0-9]/g, "")}`}>Call guardian</a>}
+                            {entry.parentPhone ? <a className="inline-flex min-h-11 items-center rounded-xl border border-night-900/15 px-3 py-2 font-semibold text-night-900" href={`tel:${entry.parentPhone}`}>Call {entry.parentPhone}</a> : null}
                             <Button variant="secondary" onClick={() => prefillPickup(entry)}>
                               Verify pickup
                             </Button>

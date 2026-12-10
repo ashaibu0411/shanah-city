@@ -4,19 +4,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Composer, type MemberHit, type Review } from "./composer";
+import { WhatsAppInbox } from "./whatsapp-inbox";
 import "./communications.css";
 
-const SECTIONS = ["", "compose", "schedule", "audience", "templates", "history", "consent", "delivery", "usage", "settings", "sms", "push", "email", "whatsapp"] as const;
+const SECTIONS = ["", "compose", "schedule", "audience", "templates", "history", "consent", "delivery", "usage", "settings", "sms", "push", "email", "whatsapp", "kids", "finance"] as const;
 const DOCK = ["", "compose", "audience", "history"] as const;
-const MORE = ["schedule", "templates", "consent", "delivery", "usage", "settings", "sms", "push", "email", "whatsapp"] as const;
+const MORE = ["schedule", "templates", "consent", "delivery", "usage", "settings", "sms", "whatsapp", "kids", "finance", "push", "email"] as const;
 
 type Summary = { selected: number; eligibleSms: number; optedOut: number; missingPhone: number; missingEmail: number; estimatedUsd: number };
 
 const CHANNEL_COPY: Record<string, { name: string; short: string; detail: string }> = {
-  sms: { name: "SMS", short: "Bulk sending is off", detail: "Documented consent is required. This center can prepare a message, and it does not transmit bulk SMS." },
+  sms: { name: "SMS", short: "Individual, group, and bulk", detail: "The Senior Pastor confirms every send. Bulk sends show the recipient count, exclusions, cost, and remaining budget." },
   push: { name: "Push notifications", short: "Existing schedules stay in place", detail: "Push schedules already in the app stay where they are. This center does not send them." },
   email: { name: "Email", short: "Existing email stays in place", detail: "Church email continues on its current path. This center does not send email." },
-  whatsapp: { name: "WhatsApp", short: "Not sent from here", detail: "WhatsApp remains on its current setup. Choosing it on a draft does not send a WhatsApp message." },
+  whatsapp: { name: "WhatsApp", short: "Separate from SMS", detail: "The inbox keeps WhatsApp conversations apart from SMS. Replies stay off until the sender and templates are confirmed." },
+  kids: { name: "Kids Ministry", short: "App first, SMS off", detail: "Teachers contact parents from the Kids dashboard. App notifications go first. Kids SMS stays off until it is separately authorized." },
+  finance: { name: "Finance", short: "Acknowledgements prepared", detail: "Giving acknowledgements share the SMS spending lock. Finance SMS stays off until the Twilio campaign is confirmed to cover receipts." },
 };
 
 export default function CommunicationsWorkspace({ section, role, canApprove, canEditSettings, canManageTemplates, filter = "" }: { section: string; role: string; canApprove: boolean; canEditSettings: boolean; canManageTemplates: boolean; filter?: string }) {
@@ -243,10 +246,10 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
           {current === "settings" ? (
             <form className="comm-page" onSubmit={(event) => {
               event.preventDefault();
-              void post("settings", { spendLimitCents: Number(limit) }).then(() => setError("Spending limit saved. Sending is still off.")).catch((reason) => setError(reason instanceof Error ? reason.message : "Unable to save."));
+              void post("settings", { spendLimitCents: Number(limit) }).then(() => setError("Spending limit saved.")).catch((reason) => setError(reason instanceof Error ? reason.message : "Unable to save."));
             }}>
               <h2>Settings</h2>
-              <p className="comm-muted">Role: {role}. Bulk transmission and scheduled delivery remain off. {canApprove ? "You can approve drafts. Approval does not send them." : "You can prepare a draft and submit it for approval."}</p>
+              <p className="comm-muted">Role: {role}. Scheduled delivery remains off. {canApprove ? "You can approve drafts. Approval does not send them." : "You can prepare a draft and submit it for approval."}</p>
               <p className="comm-muted">A suggested starting budget is $25. It is not turned on until you save a limit. Enter 0 to remove an active limit.</p>
               {typeof data.spendLimitCents === "number" ? <p>Active monthly limit: ${(data.spendLimitCents / 100).toFixed(2)}</p> : <p>No monthly SMS limit is active.</p>}
               {canEditSettings ? (
@@ -264,9 +267,15 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
                   <button className="comm-button secondary" type="button" onClick={() => void post("cancel-pending", {}).then((payload) => setError(`${payload.cancelled ?? 0} pending campaigns cancelled. ${payload.note ?? ""}`))}>Cancel pending campaigns</button>
                   <p className="comm-muted">Clearing a lock does not enable sending. Each scope still needs its own server flag. Messages already submitted to Twilio cannot reliably be recalled.</p>
                   <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsIndividualDisabled", enabled: false }).then(() => setError("Individual lock cleared. The individual flag is unchanged."))}>Allow individual messaging again</button>
-                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsGroupDisabled", enabled: false }).then(() => setError("Small-group lock cleared. The group flag is still off."))}>Allow small-group messaging again</button>
-                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsBulkDisabled", enabled: false }).then(() => setError("Bulk lock cleared. The bulk flag is still off."))}>Allow bulk messaging again</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsGroupDisabled", enabled: false }).then(() => setError("Small-group lock cleared. The group flag is unchanged."))}>Allow small-group messaging again</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsBulkDisabled", enabled: false }).then(() => setError("Bulk lock cleared. The bulk flag is unchanged."))}>Allow bulk messaging again</button>
                   <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsScheduleDisabled", enabled: false }).then(() => setError("Schedule lock cleared. Scheduled execution is still off."))}>Allow scheduled messaging again</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsKidsDisabled", enabled: true }).then(() => setError("Kids Ministry SMS is paused."))}>Pause Kids Ministry SMS</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsKidsDisabled", enabled: false }).then(() => setError("Kids lock cleared. Kids SMS stays off until its flag is authorized."))}>Allow Kids Ministry SMS again</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsFinanceDisabled", enabled: true }).then(() => setError("Finance SMS is paused."))}>Pause Finance SMS</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsFinanceDisabled", enabled: false }).then(() => setError("Finance lock cleared. Finance SMS stays off until its flag is authorized."))}>Allow Finance SMS again</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsWhatsappDisabled", enabled: true }).then(() => setError("WhatsApp replies are paused."))}>Pause WhatsApp</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsWhatsappDisabled", enabled: false }).then(() => setError("WhatsApp lock cleared. Replies stay off until the sender is confirmed."))}>Allow WhatsApp again</button>
                 </>
               ) : <p className="comm-muted">The Senior Pastor sets the spending limit.</p>}
             </form>
@@ -310,7 +319,7 @@ function denverInput(iso: string) {
 function labelFor(key: string) {
   const labels: Record<string, string> = {
     compose: "Compose", schedule: "Schedule", audience: "Audience", templates: "Templates", history: "History",
-    consent: "Consent", delivery: "Delivery", usage: "Usage", settings: "Settings", sms: "SMS", push: "Push", email: "Email", whatsapp: "WhatsApp",
+    consent: "Consent", delivery: "Delivery", usage: "Usage", settings: "Settings", sms: "SMS", push: "Push", email: "Email", whatsapp: "WhatsApp", kids: "Kids", finance: "Finance",
   };
   return labels[key] ?? key;
 }
@@ -417,33 +426,6 @@ function Dashboard({ href, data, loading, error }: { href: (key: string) => stri
         </Link>
       </section>
     </>
-  );
-}
-
-function WhatsAppInbox() {
-  const [data, setData] = useState<{ note?: string; messages?: { id: string; phone: string; direction: string; bodyPreview: string; status: string; createdAt: string }[] }>({});
-  const [query, setQuery] = useState("");
-  useEffect(() => {
-    const handle = window.setTimeout(() => {
-      void fetch(`/api/admin/communications?view=whatsapp&q=${encodeURIComponent(query)}`, { cache: "no-store" })
-        .then((response) => response.json())
-        .then((payload) => setData(payload))
-        .catch(() => setData({}));
-    }, 200);
-    return () => window.clearTimeout(handle);
-  }, [query]);
-  const messages = Array.isArray(data.messages) ? data.messages : [];
-  return (
-    <section className="comm-page">
-      <h2>WhatsApp</h2>
-      <p className="comm-muted">{data.note ?? "WhatsApp replies are off."}</p>
-      <label className="comm-field">Search contacts<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, number, or message" /></label>
-      <ul className="comm-list">
-        {messages.length === 0 ? <li>No WhatsApp messages have been recorded.</li> : messages.map((row) => (
-          <li key={row.id}><strong>{row.direction === "in" ? "Incoming" : "Outgoing"}</strong><p>{row.phone}</p><p>{row.bodyPreview}</p><p>{row.status} · {new Date(row.createdAt).toLocaleString("en-US", { timeZone: "America/Denver" })}</p></li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -563,11 +545,15 @@ function History({ data, loading, canApprove, onAction, onEdit, delivery, filter
       <h2>{title}</h2>
       <p className="comm-muted">Sent and delivered are separate. A carrier acceptance is not delivery. Permanent failures are not retried.</p>
       {loading && messages.length === 0 ? <p>Loading messages</p> : null}
-      {["sms_individual", "sms_group", "sms_bulk", "communication", "announcement", "kids_checkin", "kids_checkout", "kids_contact", "whatsapp", "finance"].map((purpose) => {
-        const rows = messages.filter((row) => row.purpose === purpose);
+      {([
+        ["sms", "SMS", (purpose: string) => !purpose.startsWith("kids") && !purpose.startsWith("finance") && !purpose.startsWith("whatsapp")],
+        ["whatsapp", "WhatsApp", (purpose: string) => purpose.startsWith("whatsapp")],
+        ["kids", "Kids Ministry", (purpose: string) => purpose.startsWith("kids")],
+        ["finance", "Finance acknowledgements", (purpose: string) => purpose.startsWith("finance")],
+      ] as const).map(([key, label, match]) => {
+        const rows = messages.filter((row) => match(row.purpose));
         if (!rows.length) return null;
-        const label = purpose === "sms_individual" ? "Individual SMS" : purpose === "sms_group" ? "Group SMS" : purpose === "sms_bulk" ? "Bulk SMS" : purpose.startsWith("kids_") ? "Kids Ministry" : purpose === "whatsapp" ? "WhatsApp" : purpose === "finance" ? "Finance acknowledgements" : purpose;
-        return <div key={purpose}><h3>{label}</h3><ul className="comm-list">{rows.map((row) => (
+        return <div key={key}><h3>{label}</h3><ul className="comm-list">{rows.map((row) => (
           <li key={row.id}>
             <strong>{row.purpose}</strong>
             <p>Status: {row.status}</p>
@@ -656,6 +642,14 @@ function Usage({ data, loading }: { data: Record<string, unknown>; loading: bool
       {data.warning === "50" || data.warning === "75" || data.warning === "90" ? <p className="comm-alert" role="status">Monthly SMS spending has reached {String(data.warning)}% of the approved limit.</p> : null}
       <p>Actual provider cost: {String(data.actualCost ?? "Not reported")}</p>
       <p className="comm-muted">{String(data.estimateNote ?? "")}</p>
+      {data.byCategory && typeof data.byCategory === "object" ? (
+        <div>
+          <h3>By purpose</h3>
+          {Object.entries(data.byCategory as Record<string, { count?: number; failed?: number; cents?: number }>).map(([key, item]) => (
+            <p key={key}>{key}: {item.count ?? 0} messages, {item.failed ?? 0} failed, ${((item.cents ?? 0) / 100).toFixed(2)}</p>
+          ))}
+        </div>
+      ) : null}
     </section>
   );
 }

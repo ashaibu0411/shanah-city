@@ -70,6 +70,8 @@ export type KidsRosterEntry = {
   authorizedPickup?: AuthorizedPickupContact[];
   securityCode: string;
   checkedInAt: string;
+  parentPhone?: string;
+  parentNotice?: string;
   hasAllergyAlert: boolean;
   hasMedicalAlert: boolean;
 };
