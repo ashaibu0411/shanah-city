@@ -23,7 +23,7 @@
     --color-surface: #ffffff;
     --color-ink: #191c24;
     --color-ink-muted: #666b75;
-    --color-ink-soft: #8b9099;
+    --color-ink-soft: #5e646d;
     --color-border: #e8e5df;
     --premium-navy: #10264a;
     --premium-gold: #c9a66b;
@@ -408,7 +408,7 @@
     color: #fecaca !important;
   }
 
-  html.dark main.app-main :is(.text-slate-800, .text-slate-900) {
+  html.dark main.app-main :is(.text-slate-800, .text-slate-900, .text-slate-950) {
     color: var(--color-ink) !important;
   }
 
@@ -416,8 +416,28 @@
     color: var(--color-ink-muted) !important;
   }
 
-  html.dark main.app-main :is(.text-emerald-700, .text-emerald-800, .text-green-700, .text-green-800) {
+  html.dark main.app-main :is(
+      .text-emerald-700,
+      .text-emerald-800,
+      .text-emerald-900,
+      .text-emerald-950,
+      .text-green-700,
+      .text-green-800,
+      .text-green-900
+    ) {
     color: #bbf7d0 !important;
+  }
+
+  html.dark main.app-main :is(.text-blue-800, .text-blue-900, .text-blue-950) {
+    color: #bfdbfe !important;
+  }
+
+  html.dark main.app-main :is(.text-orange-800, .text-orange-900, .text-orange-950) {
+    color: #fdba74 !important;
+  }
+
+  html.dark main.app-main :is(.bg-slate-50, .bg-slate-100, .bg-slate-200, .bg-blue-50, .bg-blue-100, .bg-emerald-100, .bg-orange-100) {
+    background-color: var(--color-bg-soft) !important;
   }
 
   html.dark main.app-main [class*="border-violet-2"],
@@ -7969,6 +7989,9 @@ html.dark :is([class~="bg-[#f8f7f4]"], [class~="bg-[#f8f5ef]"], [class~="bg-[#fb
 }
 html.dark :is([class~="border-[#e5dfd4]"], [class~="border-[#dbe4ef]"]) {
   border-color: var(--color-border) !important;
+}
+html:not(.dark) :is(.text-night-400, .text-night-500) {
+  color: #6f5b42 !important;
 }
 html.dark .devotion-cover-art__background,
 html.dark .ph4-tile__image,

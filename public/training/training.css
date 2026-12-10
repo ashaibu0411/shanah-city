@@ -315,6 +315,30 @@ table.data td strong {
   font-weight: 700;
 }
 
+html.dark .sheet {
+  background: var(--bg) !important;
+  color: var(--ink) !important;
+}
+
+html.dark .sheet :where(h1, h2, h3, p, li, div, strong) {
+  color: var(--ink) !important;
+}
+
+html.dark .sheet .brand,
+html.dark .sheet .footer button {
+  color: var(--accent) !important;
+}
+
+html.dark .sheet .card-list a {
+  background: var(--soft) !important;
+  color: var(--ink) !important;
+}
+
+html.dark .sheet .card-list a span,
+html.dark .sheet .path {
+  color: var(--muted) !important;
+}
+
 @media (max-width: 700px) {
   .grid {
     grid-template-columns: 1fr;
