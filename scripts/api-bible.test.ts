@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { apiBiblePassageTarget, bibleUsagePeriod, bibleUsageWarning, matchApiBibleEdition, versesFromApiBibleHtml } from "../src/lib/bible/api-bible-passage";
+import { apiBiblePassageTarget, bibleUsagePeriod, bibleUsageWarning, matchApiBibleEdition, readApiBibleKey, sanitizedProviderDetail, versesFromApiBibleHtml } from "../src/lib/bible/api-bible-passage";
 import { translationAvailability } from "../src/lib/bible/bible-translations";
 
 assert.deepEqual(apiBiblePassageTarget("John 3:16"), { passageId: "JHN.3.16", path: "verses" });
@@ -56,7 +56,17 @@ assert.match(server, /API_BIBLE_KEY/);
 assert.doesNotMatch(reader, /API_BIBLE_KEY/);
 assert.match(server, /data\.bibleId !== edition\.bibleId/);
 assert.match(server, /matchApiBibleEdition/);
-assert.match(server, /API\.Bible list failed status=\$\{listed\.status\}/);
+assert.match(server, /API\.Bible list failed/);
+assert.match(server, /sanitizedProviderDetail/);
+assert.doesNotMatch(server, /\$\{listed\.key\.key\}|\$\{shape\.key\}/);
+const quoted = readApiBibleKey("  \"abc def\"  ");
+assert.equal(quoted.key, "abcdef");
+assert.equal(quoted.wrappedInQuotes, true);
+assert.equal(quoted.hadOuterWhitespace, true);
+assert.equal(quoted.hadInternalWhitespace, true);
+assert.equal(quoted.charset, "token");
+assert.equal(sanitizedProviderDetail({ statusCode: 403, error: "Forbidden", message: "The API key is not authorized to retrieve this information." }, "secret-value"), "statusCode=403 error=Forbidden message=The API key is not authorized to retrieve this information.");
+assert.equal(sanitizedProviderDetail({ message: "token abcdefghijklmnopqrstuvwxyz123456" }), "message=redacted");
 assert.match(reader, /Selected, waiting for license confirmation/);
 assert.match(reader, /fumsV3\.min\.js/);
 assert.doesNotMatch(readFileSync("src/app/api/bible/passage/route.ts", "utf8"), /process\.env\.API_BIBLE_KEY/);

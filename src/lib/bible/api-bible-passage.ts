@@ -168,9 +168,47 @@ export function bibleUsageWarning(count: number): "none" | "75" | "90" | "exhaus
   return "none";
 }
 
+export function readApiBibleKey(raw = process.env.API_BIBLE_KEY) {
+  const original = String(raw ?? "");
+  let value = original.trim().replace(/^\uFEFF/, "");
+  const wrappedInQuotes = value.length >= 2 && ((value.startsWith("\"") && value.endsWith("\"")) || (value.startsWith("'") && value.endsWith("'")));
+  if (wrappedInQuotes) value = value.slice(1, -1).trim();
+  const hadInternalWhitespace = /\s/.test(value);
+  value = value.replace(/\s+/g, "");
+  const charset = value.length === 0 ? "empty" : /^[A-Za-z0-9._~-]+$/.test(value) ? "token" : "other";
+  return {
+    key: value,
+    length: value.length,
+    hadOuterWhitespace: original !== original.trim(),
+    wrappedInQuotes,
+    hadInternalWhitespace,
+    charset,
+  };
+}
+
+/** Provider error text only. Long tokens and the API key are not included. */
+export function sanitizedProviderDetail(body: unknown, secret = "") {
+  if (!body || typeof body !== "object") return "unparsed";
+  const record = body as Record<string, unknown>;
+  const parts: string[] = [];
+  for (const field of ["statusCode", "error", "message", "code"]) {
+    const value = record[field];
+    if (typeof value === "number" && Number.isFinite(value)) {
+      parts.push(`${field}=${value}`);
+      continue;
+    }
+    if (typeof value !== "string") continue;
+    let text = value.replace(/\s+/g, " ").trim().slice(0, 160);
+    if (!text) continue;
+    if ((secret && text.includes(secret)) || /[A-Za-z0-9_-]{24,}/.test(text)) text = "redacted";
+    parts.push(`${field}=${text}`);
+  }
+  return parts.join(" ") || "no-message";
+}
+
 export function apiBibleCopyrightedEnabled() {
   if (process.env.API_BIBLE_COPYRIGHTED_ENABLED === "false") return false;
-  return Boolean(process.env.API_BIBLE_KEY?.trim());
+  return readApiBibleKey().length > 0;
 }
 
 type ApiBibleCatalogRow = { id?: string; abbreviation?: string; abbreviationLocal?: string };

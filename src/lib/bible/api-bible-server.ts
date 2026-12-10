@@ -16,6 +16,8 @@ import {
   bibleUsagePeriod,
   bibleUsageWarning,
   matchApiBibleEdition,
+  readApiBibleKey,
+  sanitizedProviderDetail,
   versesFromApiBibleHtml,
 } from "@/lib/bible/api-bible-passage";
 
@@ -84,17 +86,22 @@ async function reserveRequest(monthKey: string) {
   return { allowed: true as const, count };
 }
 
-async function apiGet(path: string) {
-  const key = process.env.API_BIBLE_KEY?.trim();
-  if (!key) return { ok: false as const, status: 0, body: null, bytes: 0, contentType: "" };
-  const response = await fetch(`${API_ROOT}${path}`, {
-    headers: { "api-key": key, Accept: "application/json" },
-    cache: "no-store",
-  });
+async function apiGet(path: string, acceptJson = true) {
+  const loaded = readApiBibleKey();
+  if (!loaded.key) return { ok: false as const, status: 0, body: null, bytes: 0, contentType: "", key: loaded };
+  const headers: Record<string, string> = { "api-key": loaded.key };
+  if (acceptJson) headers.Accept = "application/json";
+  const response = await fetch(`${API_ROOT}${path}`, { headers, cache: "no-store" });
   const bytes = Number(response.headers.get("content-length") || 0);
   const contentType = response.headers.get("content-type") || "";
   const body = await response.json().catch(() => null);
-  return { ok: response.ok, status: response.status, body, bytes, contentType };
+  return { ok: response.ok, status: response.status, body, bytes, contentType, key: loaded };
+}
+
+function listFailureLine(label: string, listed: { status: number; bytes: number; contentType: string; body: unknown; key: ReturnType<typeof readApiBibleKey> }) {
+  const detail = sanitizedProviderDetail(listed.body, listed.key.key);
+  const shape = listed.key;
+  return `${label} status=${listed.status} bytes=${listed.bytes} type=${listed.contentType.slice(0, 40)} detail=${detail} keyLength=${shape.length} quotes=${shape.wrappedInQuotes} outerSpace=${shape.hadOuterWhitespace} innerSpace=${shape.hadInternalWhitespace} charset=${shape.charset}`;
 }
 
 async function loadEditions(monthKey: string): Promise<Map<string, EditionRow> | "quota" | "unavailable"> {
@@ -115,11 +122,20 @@ async function loadEditionsOnce(monthKey: string): Promise<Map<string, EditionRo
   if (Date.now() < listCooldownUntil) return "unavailable";
   const reserved = await reserveRequest(monthKey);
   if (!reserved.allowed) return "quota";
-  const listed = await apiGet("/bibles?language=eng");
+  let listed = await apiGet("/bibles?language=eng");
+  if (listed.status === 403) {
+    const retry = await reserveRequest(monthKey);
+    if (retry.allowed) {
+      const plain = await apiGet("/bibles", false);
+      console.error(listFailureLine("API.Bible list language=eng", listed));
+      console.error(listFailureLine("API.Bible list plain", plain));
+      if (plain.ok) listed = plain;
+    }
+  }
   const data = listed.body && typeof listed.body === "object" ? (listed.body as { data?: unknown }).data : null;
   if (!listed.ok || !Array.isArray(data)) {
     listCooldownUntil = Date.now() + 10 * 60 * 1000;
-    console.error(`API.Bible list failed status=${listed.status} bytes=${listed.bytes} type=${listed.contentType.slice(0, 40)} parsed=${Boolean(listed.body)}`);
+    console.error(listFailureLine("API.Bible list failed", listed));
     return "unavailable";
   }
   const catalog = data.flatMap((row) => {
