@@ -42,6 +42,7 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
   const [selectedMember, setSelectedMember] = useState<{ id: string; name: string } | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [bulkConfirmed, setBulkConfirmed] = useState(false);
   const [recurrence, setRecurrence] = useState("once");
   const [weekday, setWeekday] = useState("");
   const current = (SECTIONS as readonly string[]).includes(section) ? section : "";
@@ -143,7 +144,7 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
         setError(saved.duplicate ? "This draft was already saved." : role === "ministry_leader" || (current === "schedule" && role !== "senior_pastor") ? "Submitted for approval. It will not be sent." : "Saved. It will not be sent.");
         return;
       }
-      const sent = await post("transmit", { id: saved.campaign?.id, confirm: true });
+      const sent = await post("transmit", { id: saved.campaign?.id, confirm: true, confirmBulk: bulkConfirmed });
       setError(sent.willSend ? "Submitted to Twilio. A message already accepted cannot be recalled." : String(sent.reason ?? "Sending is disabled."));
     }).catch((reason) => setError(reason instanceof Error ? reason.message : "Unable to save.")).finally(() => { saving.current = false; });
   }
@@ -217,6 +218,8 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
               review={review}
               confirmed={confirmed}
               setConfirmed={setConfirmed}
+              bulkConfirmed={bulkConfirmed}
+              setBulkConfirmed={setBulkConfirmed}
               recurrence={recurrence}
               setRecurrence={setRecurrence}
               weekday={weekday}
@@ -236,7 +239,7 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
           {current === "history" || current === "delivery" ? <History data={data} loading={loading} canApprove={canApprove} onAction={campaignAction} onEdit={editCampaign} delivery={current === "delivery"} filter={filter} /> : null}
           {current === "consent" ? <Consent data={data} loading={loading} query={query} onQuery={setQuery} filter={filter} /> : null}
           {current === "usage" ? <Usage data={data} loading={loading} /> : null}
-          {CHANNEL_COPY[current] ? <ChannelPage id={current} /> : null}
+          {current === "whatsapp" ? <WhatsAppInbox /> : CHANNEL_COPY[current] ? <ChannelPage id={current} /> : null}
           {current === "settings" ? (
             <form className="comm-page" onSubmit={(event) => {
               event.preventDefault();
@@ -254,11 +257,13 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
                   {(data.spend as { warning?: string | null } | undefined)?.warning ? <p className="comm-alert" role="status">Monthly SMS spending has reached {String((data.spend as { warning?: string }).warning)}% of the approved limit.</p> : null}
                   <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsPaused", enabled: true }).then(() => setError("Communications Center SMS is paused. Messages already accepted by Twilio cannot be recalled."))}>Pause all Communications Center SMS</button>
                   <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsPaused", enabled: false }).then(() => setError("Pause cleared. Sending stays off until its own flag is enabled."))}>Resume Communications Center SMS</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsIndividualDisabled", enabled: true }).then(() => setError("Individual messaging is disabled. Messages already accepted by Twilio cannot be recalled."))}>Disable individual messaging</button>
                   <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsGroupDisabled", enabled: true }).then(() => setError("Small-group messaging is disabled. Individual sending is unchanged."))}>Disable small-group messaging</button>
                   <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsBulkDisabled", enabled: true }).then(() => setError("Bulk messaging is disabled. Individual sending is unchanged."))}>Disable bulk messaging</button>
                   <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsScheduleDisabled", enabled: true }).then(() => setError("Scheduled messaging is disabled. Individual sending is unchanged."))}>Disable scheduled messaging</button>
                   <button className="comm-button secondary" type="button" onClick={() => void post("cancel-pending", {}).then((payload) => setError(`${payload.cancelled ?? 0} pending campaigns cancelled. ${payload.note ?? ""}`))}>Cancel pending campaigns</button>
                   <p className="comm-muted">Clearing a lock does not enable sending. Each scope still needs its own server flag. Messages already submitted to Twilio cannot reliably be recalled.</p>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsIndividualDisabled", enabled: false }).then(() => setError("Individual lock cleared. The individual flag is unchanged."))}>Allow individual messaging again</button>
                   <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsGroupDisabled", enabled: false }).then(() => setError("Small-group lock cleared. The group flag is still off."))}>Allow small-group messaging again</button>
                   <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsBulkDisabled", enabled: false }).then(() => setError("Bulk lock cleared. The bulk flag is still off."))}>Allow bulk messaging again</button>
                   <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsScheduleDisabled", enabled: false }).then(() => setError("Schedule lock cleared. Scheduled execution is still off."))}>Allow scheduled messaging again</button>
@@ -415,6 +420,33 @@ function Dashboard({ href, data, loading, error }: { href: (key: string) => stri
   );
 }
 
+function WhatsAppInbox() {
+  const [data, setData] = useState<{ note?: string; messages?: { id: string; phone: string; direction: string; bodyPreview: string; status: string; createdAt: string }[] }>({});
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      void fetch(`/api/admin/communications?view=whatsapp&q=${encodeURIComponent(query)}`, { cache: "no-store" })
+        .then((response) => response.json())
+        .then((payload) => setData(payload))
+        .catch(() => setData({}));
+    }, 200);
+    return () => window.clearTimeout(handle);
+  }, [query]);
+  const messages = Array.isArray(data.messages) ? data.messages : [];
+  return (
+    <section className="comm-page">
+      <h2>WhatsApp</h2>
+      <p className="comm-muted">{data.note ?? "WhatsApp replies are off."}</p>
+      <label className="comm-field">Search contacts<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, number, or message" /></label>
+      <ul className="comm-list">
+        {messages.length === 0 ? <li>No WhatsApp messages have been recorded.</li> : messages.map((row) => (
+          <li key={row.id}><strong>{row.direction === "in" ? "Incoming" : "Outgoing"}</strong><p>{row.phone}</p><p>{row.bodyPreview}</p><p>{row.status} · {new Date(row.createdAt).toLocaleString("en-US", { timeZone: "America/Denver" })}</p></li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function ChannelPage({ id }: { id: string }) {
   const item = CHANNEL_COPY[id];
   return (
@@ -531,8 +563,11 @@ function History({ data, loading, canApprove, onAction, onEdit, delivery, filter
       <h2>{title}</h2>
       <p className="comm-muted">Sent and delivered are separate. A carrier acceptance is not delivery. Permanent failures are not retried.</p>
       {loading && messages.length === 0 ? <p>Loading messages</p> : null}
-      <ul className="comm-list">
-        {!loading && messages.length === 0 ? <li>No messages match this report.</li> : messages.map((row) => (
+      {["sms_individual", "sms_group", "sms_bulk", "communication", "announcement", "kids_checkin", "kids_checkout", "kids_contact", "whatsapp", "finance"].map((purpose) => {
+        const rows = messages.filter((row) => row.purpose === purpose);
+        if (!rows.length) return null;
+        const label = purpose === "sms_individual" ? "Individual SMS" : purpose === "sms_group" ? "Group SMS" : purpose === "sms_bulk" ? "Bulk SMS" : purpose.startsWith("kids_") ? "Kids Ministry" : purpose === "whatsapp" ? "WhatsApp" : purpose === "finance" ? "Finance acknowledgements" : purpose;
+        return <div key={purpose}><h3>{label}</h3><ul className="comm-list">{rows.map((row) => (
           <li key={row.id}>
             <strong>{row.purpose}</strong>
             <p>Status: {row.status}</p>
@@ -541,8 +576,9 @@ function History({ data, loading, canApprove, onAction, onEdit, delivery, filter
             <p>Segments: {row.segments}</p>
             {row.errorCode ? <p>Error: {row.errorCode}</p> : null}
           </li>
-        ))}
-      </ul>
+        ))}</ul></div>;
+      })}
+      {!loading && messages.length === 0 ? <p>No messages match this report.</p> : null}
       <Campaigns data={data} loading={loading} canApprove={canApprove} onAction={onAction} onEdit={onEdit} />
     </section>
   );

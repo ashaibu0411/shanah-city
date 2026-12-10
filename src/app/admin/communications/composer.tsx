@@ -21,6 +21,8 @@ export type Review = {
   overLimit: boolean;
   limitActive: boolean;
   willSend: boolean;
+  readyToSend?: boolean;
+  scope?: string;
   reason: string;
 };
 
@@ -55,6 +57,8 @@ type ComposerProps = {
   onTransmit: () => void;
   confirmed: boolean;
   setConfirmed: (value: boolean) => void;
+  bulkConfirmed: boolean;
+  setBulkConfirmed: (value: boolean) => void;
   recurrence: string;
   setRecurrence: (value: string) => void;
   weekday: string;
@@ -189,6 +193,11 @@ export function Composer(props: ComposerProps) {
               <p>SMS segments: {props.review.segments}</p>
               <p>Estimated total cost: {dollars(props.review.estimatedCents)}</p>
               <p>Remaining monthly budget: {props.review.limitActive ? dollars(props.review.remainingCents) : "No monthly limit is active"}</p>
+              {!["individual", "members", "visitors", "parents"].includes(props.audienceKey) ? <p>Small groups are limited to 10 eligible recipients.</p> : null}
+              {props.review.readyToSend === false ? <p className="comm-alert" role="alert">{props.review.reason}</p> : null}
+              {props.review.scope === "bulk" || ["members", "visitors", "parents"].includes(props.audienceKey) ? (
+                <label className="comm-checks"><input type="checkbox" checked={props.bulkConfirmed} onChange={(event) => props.setBulkConfirmed(event.target.checked)} />I confirm this large send: {props.review.eligible} eligible, {props.review.excluded} excluded, {dollars(props.review.estimatedCents)} estimated, {props.review.limitActive ? dollars(props.review.remainingCents) : "no active limit"} remaining.</label>
+              ) : null}
               {props.mode === "schedule" ? <p>Scheduled time: {props.when || "Not chosen"} {props.recurrence === "weekly" ? "(weekly, America/Denver)" : "(America/Denver)"}</p> : null}
             </>
           ) : <p className="comm-muted">Go back one step to refresh the exact message and cost.</p>}
@@ -196,7 +205,7 @@ export function Composer(props: ComposerProps) {
           {props.review?.overLimit && props.mode === "schedule" ? <p className="comm-alert" role="alert">Scheduling is blocked because the projected cost exceeds the approved limit. You can still save a draft.</p> : null}
           <label className="comm-checks"><input type="checkbox" checked={props.confirmed} onChange={(event) => props.setConfirmed(event.target.checked)} />I confirm this exact message, audience, and cost.</label>
           <button type="button" className="comm-button" disabled={props.saving || !props.confirmed || (props.review?.overLimit === true && props.mode === "schedule" && props.role === "senior_pastor")} onClick={props.onSave}>{saveLabel}</button>
-          {props.role === "senior_pastor" && props.mode === "compose" ? <button type="button" className="comm-button secondary" disabled={props.saving || !props.confirmed} onClick={props.onTransmit}>Confirm and send</button> : null}
+          {props.role === "senior_pastor" && props.mode === "compose" ? <button type="button" className="comm-button secondary" disabled={props.saving || !props.confirmed || !props.review || props.review.readyToSend === false || ((props.review.scope === "bulk" || ["members", "visitors", "parents"].includes(props.audienceKey)) && !props.bulkConfirmed)} onClick={props.onTransmit}>Confirm and send</button> : null}
         </>
       ) : null}
       <div>

@@ -12,6 +12,7 @@ import {
   setCommunicationControl,
   cancelPendingCampaigns,
   communicationScheduleHistory,
+  communicationWhatsAppInbox,
   communicationHistory,
   communicationTemplates,
   communicationsOverview,
@@ -51,6 +52,7 @@ export async function GET(request: Request) {
     }
     if (view === "search") return NextResponse.json({ members: await searchCommunicationMembers(current.user.id, url.searchParams.get("q") ?? "") });
     if (view === "schedule-history") return NextResponse.json({ runs: await communicationScheduleHistory(current.user.id) });
+    if (view === "whatsapp") return NextResponse.json(await communicationWhatsAppInbox(current.user.id, url.searchParams.get("q") ?? ""));
     return NextResponse.json({ error: "Unknown view." }, { status: 404 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to load communications." }, { status: 400 });
@@ -95,8 +97,9 @@ export async function POST(request: Request) {
       });
       return NextResponse.json({ ...review, willSend: false });
     }
+    if (body.action === "whatsapp-reply") return NextResponse.json({ willSend: false, reason: "WhatsApp sending is not enabled. SMS consent does not authorize a WhatsApp message." });
     if (body.action === "transmit") {
-      const result = await transmitCommunicationCampaign(current.user.id, { id: String(body.id ?? ""), confirm: body.confirm === true });
+      const result = await transmitCommunicationCampaign(current.user.id, { id: String(body.id ?? ""), confirm: body.confirm === true, confirmBulk: body.confirmBulk === true });
       return NextResponse.json(result);
     }
     if (body.action === "control") {

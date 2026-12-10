@@ -3041,6 +3041,20 @@ model WhatsAppContactState {
   updatedAt DateTime @updatedAt
 }
 
+/** Inbound WhatsApp on the church number. SMS consent does not create these rows. */
+model WhatsAppMessage {
+  id           String   @id @default(cuid())
+  phone        String
+  direction    String
+  bodyPreview  String
+  messageSid   String?
+  status       String
+  assignedTo   String?
+  createdAt    DateTime @default(now())
+
+  @@index([phone, createdAt])
+}
+
 model LiveStreamReminder {
   userId     String
   scheduleId String

@@ -58,7 +58,7 @@ assert.equal(canCancelCampaign("paused"), true);
 assert.equal(canCancelCampaign("completed"), false);
 const pastorSend = transmissionPermissions("senior_pastor", {
   individualEnabled: false, groupEnabled: false, bulkEnabled: false, schedulerEnabled: false,
-  paused: false, limitApproved: true, groupDisabled: false, bulkDisabled: false, scheduleDisabled: false,
+  paused: false, limitApproved: true, individualDisabled: false, groupDisabled: false, bulkDisabled: false, scheduleDisabled: false,
 });
 assert.equal(pastorSend.canSendIndividual, false);
 assert.equal(pastorSend.canSendBulk, false);

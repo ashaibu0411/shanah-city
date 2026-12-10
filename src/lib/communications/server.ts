@@ -4,7 +4,7 @@ import { canManageAsAdmin } from "@/lib/admin-access-server";
 import { communicationsSmsProvider, inspectSmsConsent, normalizeUsPhone, smsTransportConfigured } from "@/lib/sms-server";
 import { smsSegmentCount } from "@/lib/sms-policy";
 import { COMMUNICATION_AUDIENCES, audienceByKey, dedupeIds, idsFromJson } from "@/lib/communications/audiences";
-import { campaignSaveStatus, canCancelCampaign, liveSendAllowed, resolveCommunicationsAccess, sendScopeForAudience, transmissionPermissions, type CommunicationsAccess, type SendScope, type TransmissionEnv } from "@/lib/communications/access";
+import { campaignSaveStatus, canCancelCampaign, dispatchKindForAudience, liveSendAllowed, resolveCommunicationsAccess, transmissionPermissions, type CommunicationsAccess, type SendScope, type TransmissionEnv } from "@/lib/communications/access";
 import { executeDispatch, planDispatch, recipientFromConsent, type DispatchRecipient, type SmsProvider } from "@/lib/communications/dispatch";
 import { estimateCampaignCents, evaluateSpend } from "@/lib/communications/spend";
 import { denverLocalToDate, nextWeeklyDenver, scheduleDecision } from "@/lib/communications/schedule";
@@ -184,13 +184,22 @@ async function monthSpendCents(db: Pick<typeof prisma, "smsDelivery" | "communic
   return { spentCents, reservedCents };
 }
 
-const CONTROL_KEYS = ["smsPaused", "smsGroupDisabled", "smsBulkDisabled", "smsScheduleDisabled"] as const;
+const CONTROL_KEYS = ["smsPaused", "smsIndividualDisabled", "smsGroupDisabled", "smsBulkDisabled", "smsScheduleDisabled", "smsKidsDisabled", "smsWhatsappDisabled", "smsFinanceDisabled"] as const;
 
 async function readControls() {
   const rows = await prisma.communicationSetting.findMany({ where: { key: { in: [...CONTROL_KEYS] } } });
   const values = new Map(rows.map((row) => [row.key, row.value]));
   const on = (key: string) => values.get(key) === "true";
-  return { paused: on("smsPaused"), groupDisabled: on("smsGroupDisabled"), bulkDisabled: on("smsBulkDisabled"), scheduleDisabled: on("smsScheduleDisabled") };
+  return {
+    paused: on("smsPaused"),
+    individualDisabled: on("smsIndividualDisabled"),
+    groupDisabled: on("smsGroupDisabled"),
+    bulkDisabled: on("smsBulkDisabled"),
+    scheduleDisabled: on("smsScheduleDisabled"),
+    kidsDisabled: on("smsKidsDisabled"),
+    whatsappDisabled: on("smsWhatsappDisabled"),
+    financeDisabled: on("smsFinanceDisabled"),
+  };
 }
 
 function transmissionEnv(controls: Awaited<ReturnType<typeof readControls>>, limitApproved: boolean): TransmissionEnv {
@@ -201,6 +210,7 @@ function transmissionEnv(controls: Awaited<ReturnType<typeof readControls>>, lim
     schedulerEnabled: communicationsSchedulerEnabled({ COMMUNICATIONS_SCHEDULER_ENABLED: process.env.COMMUNICATIONS_SCHEDULER_ENABLED }),
     paused: controls.paused,
     limitApproved,
+    individualDisabled: controls.individualDisabled,
     groupDisabled: controls.groupDisabled,
     bulkDisabled: controls.bulkDisabled,
     scheduleDisabled: controls.scheduleDisabled,
@@ -385,7 +395,7 @@ export async function reviewOutboundSms(userId: string, input: { body: string; a
   const controls = await readControls();
   const permissions = transmissionPermissions(access.role, transmissionEnv(controls, limit !== null));
   const audience = audienceByKey(input.audienceKey);
-  const kind = sendScopeForAudience(audience?.kind ?? "group", report.summary.eligibleSms);
+  const kind = dispatchKindForAudience(audience?.kind ?? (groups.some((group) => group.id === input.audienceKey) ? "group" : null), report.summary.eligibleSms);
   const plan = planDispatch({
     rawBody: input.body,
     recipients: report.recipients,
@@ -419,7 +429,7 @@ export async function reviewOutboundSms(userId: string, input: { body: string; a
   };
 }
 
-export async function transmitCommunicationCampaign(userId: string, input: { id: string; confirm: boolean }, provider?: SmsProvider | null) {
+export async function transmitCommunicationCampaign(userId: string, input: { id: string; confirm: boolean; confirmBulk?: boolean }, provider?: SmsProvider | null) {
   const { access, groups } = await loadCommunicationsAccess(userId);
   const row = await prisma.communicationCampaign.findUnique({ where: { id: input.id } });
   if (!row || row.status === "cancelled" || row.status === "paused" || row.status === "submitted" || row.status === "reserving") {
@@ -429,7 +439,7 @@ export async function transmitCommunicationCampaign(userId: string, input: { id:
   if (!access.canViewAllAudiences && row.createdBy !== userId) return { willSend: false, reason: "You can send only your own prepared message." };
   const report = await loadAudienceReport(access, groups, row.audienceKey, "");
   const audience = audienceByKey(row.audienceKey);
-  const audienceScope = sendScopeForAudience(audience?.kind ?? "group", report.summary.eligibleSms);
+  const audienceScope = dispatchKindForAudience(audience?.kind ?? (groups.some((group) => group.id === row.audienceKey) ? "group" : null), report.summary.eligibleSms);
   const limit = await spendLimitCents();
   const controls = await readControls();
   if (controls.paused) return { willSend: false, reason: "Communications Center SMS is paused." };
@@ -441,6 +451,7 @@ export async function transmitCommunicationCampaign(userId: string, input: { id:
     scope: "individual",
     audienceScope,
     confirmed: input.confirm === true,
+    confirmBulk: input.confirmBulk === true,
     transportConfigured: smsTransportConfigured(),
     permissions,
   });
@@ -509,6 +520,31 @@ export async function cancelPendingCampaigns(userId: string) {
     data: { status: "cancelled", cancelledAt: new Date() },
   });
   return { cancelled: result.count, note: "Messages already accepted by Twilio stay with the carrier and cannot be recalled." };
+}
+
+export async function communicationWhatsAppInbox(userId: string, query: string) {
+  const { access } = await loadCommunicationsAccess(userId);
+  if (!access.allowed) throw new Error("Communications access required.");
+  const needle = query.trim().toLowerCase();
+  const rows = await prisma.whatsAppMessage.findMany({ orderBy: { createdAt: "desc" }, take: 40 });
+  return {
+    sendingEnabled: false,
+    note: "WhatsApp uses the church texting number. SMS consent does not authorize WhatsApp, and replies stay off.",
+    messages: rows.flatMap((row) => {
+      const phone = access.canViewPhones ? row.phone : `ending ${row.phone.slice(-4)}`;
+      const haystack = `${phone} ${row.bodyPreview}`.toLowerCase();
+      if (needle && !haystack.includes(needle)) return [];
+      return [{
+        id: row.id,
+        phone,
+        direction: row.direction,
+        bodyPreview: row.bodyPreview,
+        status: row.status,
+        assignedTo: row.assignedTo,
+        createdAt: row.createdAt,
+      }];
+    }),
+  };
 }
 
 export async function communicationScheduleHistory(userId: string) {

@@ -34,6 +34,17 @@ export async function POST(request: Request) {
         update: { optedIn: false, optedOutAt: new Date() },
       });
     }
+    if (phone) {
+      await prisma.whatsAppMessage.create({
+        data: {
+          phone,
+          direction: "in",
+          bodyPreview: (params.Body ?? "").slice(0, 320),
+          messageSid: (params.MessageSid ?? "").slice(0, 40) || null,
+          status: "received",
+        },
+      }).catch(() => null);
+    }
     return new Response("<Response></Response>", { headers: { "Content-Type": "text/xml", "Cache-Control": "no-store" } });
   }
   const identity = messagingIdentityMatches(

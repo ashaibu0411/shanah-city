@@ -1,3 +1,4 @@
+import { SMALL_GROUP_MAX } from "@/lib/communications/access";
 import { composeOutboundSms } from "@/lib/communications/sms-compose";
 import { estimateCampaignCents, evaluateSpend, type SpendWarning } from "@/lib/communications/spend";
 
@@ -52,6 +53,7 @@ export type DispatchPlan = {
   overLimit: boolean;
   transmit: boolean;
   reason: string | null;
+  purpose: "sms_individual" | "sms_group" | "sms_bulk";
 };
 
 function unresolved(prior: PriorSubmission) {
@@ -118,19 +120,22 @@ export function planDispatch(input: {
     : input.kind === "group"
       ? input.permissions.canSendGroup
       : input.permissions.canSendBulk;
+  const overGroupCap = input.kind === "group" && eligible.length > SMALL_GROUP_MAX;
   const limitApproved = input.spend.limitCents !== null && input.spend.limitCents > 0;
-  const transmit = input.authorized && permitted && limitApproved && decision.allowed && eligible.length > 0;
+  const transmit = input.authorized && permitted && !overGroupCap && limitApproved && decision.allowed && eligible.length > 0;
   const reason = !input.authorized || !permitted
     ? "Sending is disabled."
-    : !limitApproved
-      ? "Save an approved monthly SMS limit before sending."
-      : !decision.allowed
-        ? decision.blockReason
-        : eligible.length === 0
-          ? held.length
-            ? "A previous submission still needs reconciliation."
-            : "No eligible recipients."
-          : null;
+    : overGroupCap
+      ? `Small-group messages are limited to ${SMALL_GROUP_MAX} eligible recipients.`
+      : !limitApproved
+        ? "Save an approved monthly SMS limit before sending."
+        : !decision.allowed
+          ? decision.blockReason
+          : eligible.length === 0
+            ? held.length
+              ? "A previous submission still needs reconciliation."
+              : "No eligible recipients."
+            : null;
 
   return {
     body: preview.body,
@@ -145,13 +150,14 @@ export function planDispatch(input: {
     overLimit: !decision.allowed,
     transmit,
     reason,
+    purpose: input.kind === "individual" ? "sms_individual" : input.kind === "group" ? "sms_group" : "sms_bulk",
   };
 }
 
 export type SmsSendResult = { sid: string } | { ambiguous: true } | { failed: true; errorCode: string | null };
 
 export type SmsProvider = {
-  send(message: { idempotencyKey: string; phone: string; body: string }): Promise<SmsSendResult>;
+  send(message: { idempotencyKey: string; phone: string; body: string; purpose: string }): Promise<SmsSendResult>;
 };
 
 export async function executeDispatch(plan: DispatchPlan, provider: SmsProvider | null) {
@@ -160,7 +166,7 @@ export async function executeDispatch(plan: DispatchPlan, provider: SmsProvider 
   }
   const submitted: { idempotencyKey: string; status: string; sid?: string }[] = [];
   for (const item of plan.eligible) {
-    const result = await provider.send({ idempotencyKey: item.idempotencyKey, phone: item.phone, body: plan.body });
+    const result = await provider.send({ idempotencyKey: item.idempotencyKey, phone: item.phone, body: plan.body, purpose: plan.purpose });
     if ("ambiguous" in result) {
       submitted.push({ idempotencyKey: item.idempotencyKey, status: "ambiguous" });
       continue;

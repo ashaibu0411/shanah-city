@@ -300,7 +300,7 @@ export function communicationsSmsProvider(): SmsProvider {
             data: {
               idempotencyKey: message.idempotencyKey,
               phone: message.phone,
-              purpose: "communication",
+              purpose: message.purpose || "communication",
               bodyPreview: message.body.slice(0, 320),
               status: "queued",
               source: "communications",

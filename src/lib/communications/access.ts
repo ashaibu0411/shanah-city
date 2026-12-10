@@ -60,13 +60,19 @@ export function campaignSaveStatus(requested: string, role: CommunicationsRole) 
 
 export type SendScope = "individual" | "group" | "bulk" | "scheduled";
 
-/** Ministry groups at or below this size use the group gate. Larger audiences use the bulk gate. */
-export const SMALL_GROUP_MAX = 25;
+/** Eligible recipients allowed in one small-group send. A larger ministry group stays on the bulk gate. */
+export const SMALL_GROUP_MAX = 10;
 
 export function sendScopeForAudience(kind: string, eligibleCount: number): Exclude<SendScope, "scheduled"> {
   if (kind === "individual") return "individual";
   if (kind === "group" && eligibleCount <= SMALL_GROUP_MAX) return "group";
   return "bulk";
+}
+
+/** Ministry groups stay on the group gate so a list over the cap is refused directly. */
+export function dispatchKindForAudience(kind: string | null | undefined, eligibleCount: number): Exclude<SendScope, "scheduled"> {
+  if (kind === "group") return "group";
+  return sendScopeForAudience(kind ?? "members", eligibleCount);
 }
 
 export type TransmissionEnv = {
@@ -76,6 +82,7 @@ export type TransmissionEnv = {
   schedulerEnabled: boolean;
   paused: boolean;
   limitApproved: boolean;
+  individualDisabled: boolean;
   groupDisabled: boolean;
   bulkDisabled: boolean;
   scheduleDisabled: boolean;
@@ -102,7 +109,7 @@ export function transmissionPermissions(role: CommunicationsRole, env: Transmiss
     canPrepare: staff,
     canSubmitForApproval: role === "administrator" || role === "ministry_leader",
     canApprove: pastor,
-    canSendIndividual: open && env.individualEnabled,
+    canSendIndividual: open && env.individualEnabled && !env.individualDisabled,
     canSendGroup: open && env.groupEnabled && !env.groupDisabled,
     canSendBulk: open && env.bulkEnabled && !env.bulkDisabled,
     canScheduleSend: open && env.schedulerEnabled && !env.scheduleDisabled,
@@ -116,11 +123,13 @@ export function liveSendAllowed(input: {
   scope: SendScope;
   audienceScope: Exclude<SendScope, "scheduled">;
   confirmed: boolean;
+  confirmBulk?: boolean;
   transportConfigured: boolean;
   permissions: TransmissionPermissions;
 }) {
   if (input.role !== "senior_pastor") return { ok: false, reason: "Only the Senior Pastor can send." };
   if (!input.confirmed) return { ok: false, reason: "Confirm the exact message before sending." };
+  if (input.audienceScope === "bulk" && input.confirmBulk !== true) return { ok: false, reason: "Confirm the recipient count, exclusions, cost, and remaining budget before a large send." };
   if (!input.transportConfigured) return { ok: false, reason: "Twilio is not configured." };
   if (!input.permissions.canManageSpend) return { ok: false, reason: "Sending is disabled." };
   const audienceOk = input.audienceScope === "individual"

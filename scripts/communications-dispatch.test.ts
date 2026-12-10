@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { liveSendAllowed, sendScopeForAudience, transmissionPermissions, type TransmissionEnv } from "../src/lib/communications/access";
+import { dispatchKindForAudience, liveSendAllowed, sendScopeForAudience, transmissionPermissions, type TransmissionEnv } from "../src/lib/communications/access";
 import { executeDispatch, planDispatch, recipientFromConsent, type SmsProvider } from "../src/lib/communications/dispatch";
 import { claimBudget, estimateCampaignCents, evaluateSpend, parseProviderPriceUnits, SUGGESTED_MONTHLY_LIMIT_CENTS } from "../src/lib/communications/spend";
 import { denverLocalToDate, nextWeeklyDenver, scheduleDecision } from "../src/lib/communications/schedule";
@@ -18,6 +18,7 @@ function gates(overrides: Partial<TransmissionEnv> = {}): TransmissionEnv {
     limitApproved: false,
     groupDisabled: false,
     bulkDisabled: false,
+    individualDisabled: false,
     scheduleDisabled: false,
     ...overrides,
   };
@@ -164,8 +165,43 @@ assert.equal(noLimit.transmit, false);
 assert.match(noLimit.reason ?? "", /approved monthly SMS limit/);
 assert.equal(sendScopeForAudience("individual", 1), "individual");
 assert.equal(sendScopeForAudience("group", 10), "group");
-assert.equal(sendScopeForAudience("group", 40), "bulk");
+assert.equal(sendScopeForAudience("group", 11), "bulk");
 assert.equal(sendScopeForAudience("members", 1), "bulk");
+assert.equal(dispatchKindForAudience("group", 11), "group");
+const groupPeople = Array.from({ length: 11 }, (_, index) => recipientFromConsent({
+  id: `group-${index}`,
+  phone: `+1720555${1000 + index}`,
+  optedOut: false,
+  suppressed: false,
+  optInAt: "2026-11-30T16:24:33.718Z",
+  stopAt: null,
+}));
+const groupPermissions = { canSendIndividual: true, canSendGroup: true, canSendBulk: false };
+const capped = planDispatch({
+  rawBody: "Join us this Sunday for our Celebration Service.",
+  recipients: groupPeople,
+  prior: [],
+  campaignKey: "camp-group-cap",
+  authorized: true,
+  kind: "group",
+  permissions: groupPermissions,
+  spend,
+});
+assert.equal(capped.eligible.length, 11);
+assert.equal(capped.transmit, false);
+assert.match(capped.reason ?? "", /10 eligible recipients/);
+const smallGroup = planDispatch({
+  rawBody: "Join us this Sunday for our Celebration Service.",
+  recipients: groupPeople.slice(0, 10),
+  prior: [],
+  campaignKey: "camp-group",
+  authorized: true,
+  kind: "group",
+  permissions: groupPermissions,
+  spend,
+});
+assert.equal(smallGroup.transmit, true);
+assert.equal(smallGroup.eligible.length, 10);
 const denied = liveSendAllowed({
   role: "administrator",
   scope: "individual",
@@ -175,6 +211,30 @@ const denied = liveSendAllowed({
   permissions: transmissionPermissions("administrator", gates({ individualEnabled: true, limitApproved: true })),
 });
 assert.equal(denied.ok, false);
+const bulkUnconfirmed = liveSendAllowed({
+  role: "senior_pastor",
+  scope: "individual",
+  audienceScope: "bulk",
+  confirmed: true,
+  confirmBulk: false,
+  transportConfigured: true,
+  permissions: transmissionPermissions("senior_pastor", gates({ individualEnabled: true, bulkEnabled: true, limitApproved: true })),
+});
+assert.equal(bulkUnconfirmed.ok, false);
+assert.match(bulkUnconfirmed.reason ?? "", /remaining budget/);
+const bulkConfirmed = liveSendAllowed({
+  role: "senior_pastor",
+  scope: "individual",
+  audienceScope: "bulk",
+  confirmed: true,
+  confirmBulk: true,
+  transportConfigured: true,
+  permissions: transmissionPermissions("senior_pastor", gates({ individualEnabled: true, bulkEnabled: true, limitApproved: true })),
+});
+assert.equal(bulkConfirmed.ok, true);
+const individualPaused = transmissionPermissions("senior_pastor", gates({ individualEnabled: true, limitApproved: true, individualDisabled: true }));
+assert.equal(individualPaused.canSendIndividual, false);
+assert.equal(individualPaused.canSendGroup, false);
 const due = new Date("2026-12-13T01:00:00.000Z");
 assert.equal(scheduleDecision({ dueAt: due, now: due, staleMinutes: 90, enabled: false, alreadyRan: false }), "disabled");
 assert.equal(scheduleDecision({ dueAt: due, now: new Date(due.getTime() + 10 * 60 * 1000), staleMinutes: 90, enabled: true, alreadyRan: true }), "skip_duplicate");
