@@ -50,6 +50,8 @@ export const saveKidsVolunteerProfile = async (
       profile.safeguardingSelfAttestedAt ?? existing?.safeguardingSelfAttestedAt,
     safeguardingLeaderVerifiedAt:
       profile.safeguardingLeaderVerifiedAt ?? existing?.safeguardingLeaderVerifiedAt,
+    ministryRole: profile.ministryRole !== undefined ? profile.ministryRole : existing?.ministryRole,
+    accessStatus: profile.accessStatus !== undefined ? profile.accessStatus : existing?.accessStatus,
   };
   return workspaceDb.saveKidsVolunteerProfile(merged);
 };

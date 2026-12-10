@@ -20,6 +20,8 @@ import type {
   KidsTeacherRole,
   KidsVolunteerProfile,
 } from "@/lib/kids-workspace-types";
+import { isAssignableKidsProfile } from "@/lib/kids-team-access";
+import { presentMember } from "@/lib/finance-team/member-search";
 
 export type KidsMinistryScope = {
   canManage: boolean;
@@ -137,9 +139,27 @@ export async function getKidsVolunteerProfile(userId: string): Promise<KidsVolun
 }
 
 export async function volunteerEligibleForAssignment(userId: string, role: KidsTeacherRole) {
-  if (!(await userIsInKidsMinistryGroup(userId))) return false;
+  void role;
   const profile = await getKidsVolunteerProfile(userId);
-  return Boolean(profile?.safeguardingLeaderVerifiedAt);
+  if (profile?.accessStatus === "suspended" || profile?.accessStatus === "revoked") return false;
+  if (!profile?.safeguardingLeaderVerifiedAt) return false;
+  if (profile.accessStatus === "active" || profile.accessStatus == null) return true;
+  return userIsInKidsMinistryGroup(userId);
+}
+
+export async function listAssignableKidsTeam() {
+  if (!kidsWorkspaceStorageReady()) return [];
+  const profiles = (await listKidsVolunteerProfiles()).filter(isAssignableKidsProfile);
+  if (!profiles.length) return [];
+  const users = await prisma.user.findMany({
+    where: { id: { in: profiles.map((profile) => profile.userId) } },
+    select: { id: true, name: true, displayName: true, email: true, phone: true, avatarUrl: true },
+  });
+  const byId = new Map(profiles.map((profile) => [profile.userId, profile]));
+  return users.map((row) => ({
+    ...presentMember(row),
+    ministryRole: byId.get(row.id)?.ministryRole ?? null,
+  }));
 }
 
 export async function verifyRegisteredChildForCheckIn(parentUserId: string, familyMemberId: string) {

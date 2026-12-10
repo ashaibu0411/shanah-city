@@ -107,6 +107,8 @@ export async function listKidsVolunteerProfiles() {
       safeguardingSelfAttestedAt: record.safeguardingSelfAttestedAt?.toISOString(),
       safeguardingLeaderVerifiedAt: record.safeguardingLeaderVerifiedAt?.toISOString(),
       availabilityNotes: record.availabilityNotes ?? undefined,
+      ministryRole: record.ministryRole,
+      accessStatus: record.accessStatus as KidsVolunteerProfile["accessStatus"],
       updatedAt: record.updatedAt.toISOString(),
     }),
   );
@@ -130,6 +132,8 @@ export async function saveKidsVolunteerProfile(profile: KidsVolunteerProfile) {
         ? new Date(profile.safeguardingLeaderVerifiedAt)
         : null,
       availabilityNotes: profile.availabilityNotes,
+      ministryRole: profile.ministryRole ?? null,
+      accessStatus: profile.accessStatus ?? null,
       updatedAt: new Date(profile.updatedAt),
     },
     update: {
@@ -146,6 +150,8 @@ export async function saveKidsVolunteerProfile(profile: KidsVolunteerProfile) {
         ? new Date(profile.safeguardingLeaderVerifiedAt)
         : null,
       availabilityNotes: profile.availabilityNotes,
+      ministryRole: profile.ministryRole ?? null,
+      accessStatus: profile.accessStatus ?? null,
       updatedAt: new Date(profile.updatedAt),
     },
   });
@@ -158,6 +164,8 @@ export async function saveKidsVolunteerProfile(profile: KidsVolunteerProfile) {
     safeguardingSelfAttestedAt: record.safeguardingSelfAttestedAt?.toISOString(),
     safeguardingLeaderVerifiedAt: record.safeguardingLeaderVerifiedAt?.toISOString(),
     availabilityNotes: record.availabilityNotes ?? undefined,
+    ministryRole: record.ministryRole,
+    accessStatus: record.accessStatus as KidsVolunteerProfile["accessStatus"],
     updatedAt: record.updatedAt.toISOString(),
   };
 }

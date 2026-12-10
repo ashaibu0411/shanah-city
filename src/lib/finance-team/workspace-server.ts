@@ -33,7 +33,8 @@ import { canonicalFundKey, findCatalogFund, fundKeyFromLabel, SYSTEM_FUNDS, vali
 import { centsFromLegacyFloat, dollarsFromCents } from "@/lib/finance-team/money";
 import { presentRecordedFees, splitProcessorGift } from "@/lib/finance-team/processor-gift";
 import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, legacySheetsAsBatches } from "@/lib/finance-team/history";
-import { presentMember, rankMemberMatches } from "@/lib/finance-team/member-search";
+import { presentMember } from "@/lib/finance-team/member-search";
+import { searchChurchDirectory } from "@/lib/member-directory-server";
 import { denverIsoDate, denverWeek, formatWeekLabel } from "@/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
 import { classifiedTestGifts, processorReconciliationStatus } from "@/lib/finance-team/processor-reconciliation-server";
@@ -721,48 +722,9 @@ export async function contributionReport(actor: FinanceActor, start: string, end
   return buildContributionReport({ start, end, gifts, batches, processors, restrictedFunds: restricted, previousGrossCents: previousGross });
 }
 
-const memberSelect = { id: true, name: true, displayName: true, email: true, phone: true, avatarUrl: true } as const;
-
-async function userIdsByPhoneDigits(digits: string) {
-  if (digits.length < 1) return [] as string[];
-  const prefix = `${digits}%`;
-  const contains = digits.length >= 3 ? `%${digits}%` : prefix;
-  const rows = await prisma.$queryRaw<{ id: string }[]>`
-    SELECT id FROM "User"
-    WHERE phone IS NOT NULL
-      AND (
-        regexp_replace(phone, '[^0-9]', '', 'g') LIKE ${prefix}
-        OR regexp_replace(phone, '[^0-9]', '', 'g') LIKE ${contains}
-      )
-    LIMIT 40
-  `;
-  return rows.map((row) => row.id);
-}
-
 export async function searchMembers(actor: FinanceActor, query: string, offset = 0) {
   assertAnyFinanceAction(actor, ["read", "manage_team"]);
-  const q = query.trim().slice(0, 80);
-  const start = Number.isInteger(offset) && offset >= 0 && offset <= 72 ? offset : 0;
-  if (q.length < 1) return { members: [], hasMore: false };
-  const digits = q.replace(/\D/g, "");
-  const textWhere = {
-    OR: [
-      { name: { startsWith: q, mode: "insensitive" as const } },
-      { displayName: { startsWith: q, mode: "insensitive" as const } },
-      { email: { startsWith: q, mode: "insensitive" as const } },
-      { name: { contains: ` ${q}`, mode: "insensitive" as const } },
-      { displayName: { contains: ` ${q}`, mode: "insensitive" as const } },
-      ...(q.length >= 3 ? [{ email: { contains: q, mode: "insensitive" as const } }, { phone: { contains: q } }] : []),
-    ],
-  };
-  const [named, phoneIds] = await Promise.all([
-    prisma.user.findMany({ where: textWhere, select: memberSelect, take: 40 }),
-    userIdsByPhoneDigits(digits),
-  ]);
-  const missing = phoneIds.filter((id) => !named.some((row) => row.id === id));
-  const extra = missing.length ? await prisma.user.findMany({ where: { id: { in: missing } }, select: memberSelect }) : [];
-  const ranked = rankMemberMatches(q, [...named, ...extra]);
-  return { members: ranked.slice(start, start + 8).map(presentMember), hasMore: start + 8 < ranked.length };
+  return searchChurchDirectory(query, offset);
 }
 
 export async function searchGuestDonors(actor: FinanceActor, query: string) {
@@ -1618,7 +1580,7 @@ export async function listTeam(actor: FinanceActor) {
   });
   const userIds = [...new Set(grants.map((grant) => grant.userId))];
   const users = userIds.length
-    ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: memberSelect })
+    ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true, displayName: true, email: true, phone: true, avatarUrl: true } })
     : [];
   const byUser = new Map(users.map((user) => [user.id, user]));
   const members = userIds.flatMap((userId) => {
