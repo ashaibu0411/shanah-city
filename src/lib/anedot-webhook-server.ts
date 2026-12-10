@@ -12,7 +12,7 @@ import {
   anedotLifecycleRank,
   anedotShouldApplyLifecycleTransition,
 } from "@/lib/anedot-lifecycle";
-import { reconcileAnedotIntent } from "@/lib/anedot-intent-reconcile";
+import { anedotReviewLabel, anedotReviewShouldAlert, disposeAnedotCompletedPayment } from "@/lib/anedot-intent-reconcile";
 import {
   anedotAccountAccepted,
   anedotAccountUid as uidFromPayload,
@@ -24,6 +24,7 @@ import {
   anedotDonorEmail,
   anedotDonorName,
   anedotEventAmountDollars,
+  anedotCompletedAtMs,
   anedotEventAtMs,
   anedotEventType,
   anedotFeeAmountDollars,
@@ -55,6 +56,9 @@ import {
   txUpsertAnedotLedger,
 } from "@/lib/anedot-tx-server";
 import { isAnedotWebhookTestRequest, verifyAnedotWebhookSignature } from "@/lib/anedot-webhook-signature";
+import { recordPushInboxItem } from "@/lib/push-inbox-server";
+import { reconciliationAlertRecipients } from "@/lib/finance-team/processor-auto-server";
+import { Prisma } from "@prisma/client";
 
 export type AnedotWebhookProcessResult = {
   status: number;
@@ -71,6 +75,66 @@ function requiresVerifiedAmount(eventType: string, existingRecordId: string | nu
     return !existingRecordId;
   }
   return false;
+}
+
+async function rememberAnedotReview(
+  tx: Prisma.TransactionClient,
+  data: {
+    anedotDonationId: string;
+    intentId: string | null;
+    userId: string | null;
+    donorName: string | null;
+    donorEmail?: string | null;
+    reason: string;
+    status: string;
+    intentFund: string | null;
+    providerFund: string | null;
+    intentAmount: number | null;
+    grossAmount: number | null;
+    netAmount: number | null;
+    feeAmount: number | null;
+    eventType: string;
+    completedAt: Date | null;
+    windowState: string;
+  },
+) {
+  const existing = await tx.givingAnedotReviewItem.findUnique({
+    where: { anedotDonationId: data.anedotDonationId },
+    select: { id: true, alertedAt: true, status: true, reason: true },
+  });
+  if (!existing) {
+    try {
+      await tx.givingAnedotReviewItem.create({ data: { ...data, donorEmail: data.donorEmail ?? null } });
+      return true;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return false;
+      throw error;
+    }
+  }
+  if (existing.reason === "webhook_recovery_failed" && data.reason !== existing.reason) {
+    await tx.givingAnedotReviewItem.update({
+      where: { id: existing.id },
+      data: { reason: data.reason, status: data.status, providerFund: data.providerFund, grossAmount: data.grossAmount, netAmount: data.netAmount, feeAmount: data.feeAmount },
+    });
+  } else if (data.status === "recovered" || (data.status === "noted" && existing.status === "open")) {
+    await tx.givingAnedotReviewItem.update({
+      where: { id: existing.id },
+      data: { status: data.status, reason: data.reason },
+    });
+  }
+  return anedotReviewShouldAlert(existing);
+}
+
+async function notifyAnedotReview(donationId: string, reason: string) {
+  const recipients = await reconciliationAlertRecipients();
+  const payload = { title: "Anedot payment needs review", body: anedotReviewLabel(reason), url: "/finance" };
+  for (const userId of recipients) {
+    await recordPushInboxItem(userId, payload, `finance-anedot-review:${donationId}`).catch(() => undefined);
+  }
+  await prisma.givingAnedotReviewItem.update({
+    where: { anedotDonationId: donationId },
+    data: { alertedAt: new Date() },
+  }).catch(() => undefined);
 }
 
 export async function processAnedotWebhook(input: {
@@ -211,19 +275,22 @@ export async function processAnedotWebhook(input: {
       const verifyAmount = requiresVerifiedAmount(eventType, existingRecordId);
 
       const intentRef = anedotIntentReferenceFromPayload(envelope);
-      const intentRow =
-        bindNew && intentRef ? await txFindIntentByReference(tx, intentRef) : null;
-
-      let allowExpiredIntent = false;
-      if (intentRow && intentRow.expiresAt.getTime() < Date.now()) {
-        const priorRejection = await tx.givingAnedotWebhookEvent.findFirst({
-          where: { anedotDonationId: donationId, outcome: "rejected_amount_mismatch" },
+      const intentRow = intentRef ? await txFindIntentByReference(tx, intentRef) : null;
+      const token = !intentRef ? "absent" : intentRow ? "valid" : "invalid";
+      const completedAtMs = anedotCompletedAtMs(envelope);
+      const completedAt = completedAtMs == null ? null : new Date(completedAtMs);
+      let emailUserId: string | null = null;
+      const donorEmail = normalizeGivingEmail(anedotDonorEmail(envelope));
+      if (donorEmail) {
+        const people = await tx.user.findMany({
+          where: { email: { equals: donorEmail, mode: "insensitive" } },
           select: { id: true },
+          take: 2,
         });
-        allowExpiredIntent = Boolean(priorRejection);
+        emailUserId = singleMemberMatch(people.map((person) => person.id));
       }
-
-      const reconciled = reconcileAnedotIntent({
+      const disposition = disposeAnedotCompletedPayment({
+        token,
         intent: intentRow
           ? {
               id: intentRow.id,
@@ -249,27 +316,39 @@ export async function processAnedotWebhook(input: {
         webhookFund: fundSlug,
         bindNewDonation: bindNew,
         requireVerifiedAmount: verifyAmount,
-        allowExpiredIntent,
+        completedAt,
+        verifiedDonor: Boolean(intentRow?.userId || emailUserId || existingLedger?.userId),
       });
 
-      if (!reconciled.ok) {
-        await txFinalizeAnedotWebhookDelivery(tx, requestId, `rejected_${reconciled.reason}`);
-        return { status: 422, outcome: reconciled.reason };
+      if (disposition.action === "reject") {
+        await txFinalizeAnedotWebhookDelivery(tx, requestId, `rejected_${disposition.reason}`);
+        return { status: 422, outcome: disposition.reason, reviewAlert: null as null };
+      }
+      if (disposition.action === "queue") {
+        const reviewAlert = await rememberAnedotReview(tx, {
+          anedotDonationId: donationId,
+          intentId: intentRow?.id ?? null,
+          userId: intentRow?.userId ?? null,
+          donorName: anedotDonorName(envelope),
+          donorEmail,
+          reason: disposition.reason,
+          status: "open",
+          intentFund: intentRow?.fund ?? null,
+          providerFund: fundSlug,
+          intentAmount: intentRow?.amount ?? null,
+          grossAmount: gross,
+          netAmount,
+          feeAmount,
+          eventType,
+          completedAt,
+          windowState: disposition.windowState,
+        });
+        await txFinalizeAnedotWebhookDelivery(tx, requestId, "queued_for_review");
+        return { status: 200, outcome: "queued_for_review", reviewAlert: reviewAlert ? { donationId, reason: disposition.reason } : null };
       }
 
-      let ownerUserId =
-        reconciled.userId ?? existingLedger?.userId ?? intentRow?.userId ?? null;
-      if (!ownerUserId) {
-        const email = normalizeGivingEmail(anedotDonorEmail(envelope));
-        if (email) {
-          const people = await tx.user.findMany({
-            where: { email: { equals: email, mode: "insensitive" } },
-            select: { id: true },
-            take: 2,
-          });
-          ownerUserId = singleMemberMatch(people.map((person) => person.id));
-        }
-      }
+      const reconciled = disposition.reconciled;
+      let ownerUserId = reconciled.userId ?? existingLedger?.userId ?? intentRow?.userId ?? emailUserId ?? null;
       const confirmedFund = resolveIntentFundOrNull(reconciled.fund);
       if (bindNew && !confirmedFund) {
         await txFinalizeAnedotWebhookDelivery(tx, requestId, "rejected_invalid_fund");
@@ -322,7 +401,7 @@ export async function processAnedotWebhook(input: {
       ].filter(Boolean).join(" ");
 
       if (mutation.kind === "create" && confirmedFund) {
-        const record = await txCreateAnedotGivingRecord(tx, {
+        const created = await txCreateAnedotGivingRecord(tx, {
           anedotDonationId: donationId,
           grossAmount: mutation.grossAmount,
           effectiveAmount: mutation.effectiveAmount,
@@ -334,12 +413,16 @@ export async function processAnedotWebhook(input: {
           givenOn: anedotGivenOnDateKey(envelope),
           notes: reversalNote(giftNote),
         });
-        givingRecordId = record.id;
+        givingRecordId = created.record.id;
         ledgerEffective = mutation.effectiveAmount;
-        thankYouRecordId = record.id;
-        reconcileRecordId = record.id;
-        covenantRecordId = record.id;
-        outcome = "gift_confirmed";
+        if (created.created) {
+          thankYouRecordId = created.record.id;
+          reconcileRecordId = created.record.id;
+          covenantRecordId = created.record.id;
+          outcome = "gift_confirmed";
+        } else {
+          outcome = "gift_already_confirmed";
+        }
       } else if (mutation.kind === "confirm_settlement" && givingRecordId) {
         reconcileRecordId = givingRecordId;
         reconcileReopen = true;
@@ -411,15 +494,44 @@ export async function processAnedotWebhook(input: {
         lastEventAt: new Date(eventAtMs),
       });
 
-      if (intentRow && reconciled.intentId && !intentRow.consumedAt) {
+      if (intentRow && reconciled.intentId && !intentRow.consumedAt && outcome === "gift_confirmed") {
         await tx.givingAnedotIntent.update({
           where: { id: intentRow.id },
           data: { consumedAt: new Date() },
         });
       }
 
+      let reviewAlert: { donationId: string; reason: string } | null = null;
+      if (outcome === "gift_confirmed") {
+        await tx.givingAnedotReviewItem.updateMany({
+          where: { anedotDonationId: donationId, status: "open" },
+          data: { status: "recovered" },
+        });
+      }
+      if (disposition.outsideWindow && outcome === "gift_confirmed") {
+        const alert = await rememberAnedotReview(tx, {
+          anedotDonationId: donationId,
+          intentId: intentRow?.id ?? null,
+          userId: ownerUserId,
+          donorName: anedotDonorName(envelope),
+          donorEmail,
+          reason: "expired_checkout",
+          status: "noted",
+          intentFund: intentRow?.fund ?? null,
+          providerFund: fundSlug,
+          intentAmount: intentRow?.amount ?? null,
+          grossAmount: gross,
+          netAmount,
+          feeAmount,
+          eventType,
+          completedAt,
+          windowState: disposition.windowState,
+        });
+        if (alert) reviewAlert = { donationId, reason: "expired_checkout" };
+      }
+
       await txFinalizeAnedotWebhookDelivery(tx, requestId, outcome);
-      return { status: 200, outcome };
+      return { status: 200, outcome, reviewAlert };
     });
 
     if (reconcileRecordId) {
@@ -436,9 +548,21 @@ export async function processAnedotWebhook(input: {
         .catch((error) => console.error("[covenant] anedot sync skipped", error));
     }
 
-    return { ...result, anedotDonationId: donationId };
+    const reviewAlert = "reviewAlert" in result ? result.reviewAlert : null;
+    if (reviewAlert) await notifyAnedotReview(reviewAlert.donationId, reviewAlert.reason);
+    return { status: result.status, outcome: result.outcome, anedotDonationId: donationId };
   } catch (error) {
     console.error("Anedot webhook ledger error:", error);
+    const existing = await prisma.givingAnedotReviewItem.findUnique({
+      where: { anedotDonationId: donationId },
+      select: { id: true, alertedAt: true },
+    }).catch(() => null);
+    if (!existing) {
+      await prisma.givingAnedotReviewItem.create({
+        data: { anedotDonationId: donationId, reason: "webhook_recovery_failed", status: "open", eventType },
+      }).catch(() => undefined);
+      if (anedotReviewShouldAlert(existing)) await notifyAnedotReview(donationId, "webhook_recovery_failed").catch(() => undefined);
+    }
     return { status: 500, outcome: "ledger_error" };
   }
 }

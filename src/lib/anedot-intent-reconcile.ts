@@ -66,6 +66,8 @@ export function reconcileAnedotIntent(input: {
   requireVerifiedAmount: boolean;
   /** A donation Anedot already delivered, rejected only because the covered fee was included in the total. */
   allowExpiredIntent?: boolean;
+  /** Completed provider payments are not rejected because the checkout session later expired. */
+  completedPayment?: boolean;
   now?: Date;
 }): AnedotIntentReconcileResult {
   const now = input.now ?? new Date();
@@ -105,7 +107,12 @@ export function reconcileAnedotIntent(input: {
     };
   }
 
-  if (input.bindNewDonation && input.intent.expiresAt.getTime() < now.getTime() && !input.allowExpiredIntent) {
+  if (
+    input.bindNewDonation &&
+    !input.completedPayment &&
+    input.intent.expiresAt.getTime() < now.getTime() &&
+    !input.allowExpiredIntent
+  ) {
     return { ok: false, reason: "intent_expired" };
   }
 
@@ -129,4 +136,109 @@ export function reconcileAnedotIntent(input: {
     amount,
     intentId: input.intent.id,
   };
+}
+
+/** Judge the checkout window at the provider completion time, never at webhook arrival. */
+export function anedotIntentBindingWindow(input: {
+  expiresAt: Date;
+  completedAt: Date | null;
+  now?: Date;
+}): "in_window" | "outside_window" | "unknown_completion" {
+  const now = input.now ?? new Date();
+  if (input.completedAt) {
+    return input.completedAt.getTime() <= input.expiresAt.getTime() ? "in_window" : "outside_window";
+  }
+  if (now.getTime() <= input.expiresAt.getTime()) return "in_window";
+  return "unknown_completion";
+}
+
+const QUEUEABLE_REASONS = new Set(["fund_mismatch", "amount_mismatch", "missing_amount", "unmapped_fund"]);
+
+export type AnedotPaymentDisposition =
+  | { action: "apply"; reconciled: Extract<AnedotIntentReconcileResult, { ok: true }>; outsideWindow: boolean; windowState: string }
+  | { action: "queue"; reason: string; outsideWindow: boolean; windowState: string }
+  | { action: "reject"; reason: string };
+
+export function disposeAnedotCompletedPayment(input: {
+  token: "absent" | "valid" | "invalid";
+  intent: AnedotIntentSnapshot | null;
+  existingLedger: AnedotExistingLedgerSnapshot | null;
+  webhookAmount: number | null;
+  webhookNet?: number | null;
+  webhookFee?: number | null;
+  coverFees?: boolean;
+  webhookFund: string | null;
+  bindNewDonation: boolean;
+  requireVerifiedAmount: boolean;
+  completedAt: Date | null;
+  verifiedDonor: boolean;
+  now?: Date;
+}): AnedotPaymentDisposition {
+  const now = input.now ?? new Date();
+  const windowState = input.intent
+    ? anedotIntentBindingWindow({ expiresAt: input.intent.expiresAt, completedAt: input.completedAt, now })
+    : "in_window";
+  const outsideWindow = windowState === "outside_window";
+  const reconciled = reconcileAnedotIntent({
+    intent: input.intent,
+    existingLedger: input.existingLedger,
+    webhookAmount: input.webhookAmount,
+    webhookNet: input.webhookNet,
+    webhookFee: input.webhookFee,
+    coverFees: input.coverFees,
+    webhookFund: input.webhookFund,
+    bindNewDonation: input.bindNewDonation,
+    requireVerifiedAmount: input.requireVerifiedAmount,
+    completedPayment: true,
+    now,
+  });
+
+  if (input.existingLedger) {
+    if (!reconciled.ok) return { action: "reject", reason: reconciled.reason };
+    return { action: "apply", reconciled, outsideWindow: false, windowState: "in_window" };
+  }
+  if (input.token === "invalid") return { action: "reject", reason: "invalid_checkout_token" };
+  if (!reconciled.ok) {
+    if (reconciled.reason === "intent_expired") {
+      return { action: "queue", reason: "expired_checkout", outsideWindow: true, windowState };
+    }
+    if (QUEUEABLE_REASONS.has(reconciled.reason)) {
+      return { action: "queue", reason: reconciled.reason, outsideWindow, windowState };
+    }
+    return { action: "reject", reason: reconciled.reason };
+  }
+  if (input.bindNewDonation && input.intent?.consumedAt && !input.existingLedger) {
+    return { action: "queue", reason: "unmatched", outsideWindow, windowState };
+  }
+  if (input.bindNewDonation && !input.intent && !input.verifiedDonor) {
+    return { action: "queue", reason: "unknown_donor", outsideWindow: false, windowState };
+  }
+  return { action: "apply", reconciled, outsideWindow, windowState };
+}
+
+export function anedotReviewShouldAlert(existing: { alertedAt: Date | null } | null) {
+  return !existing?.alertedAt;
+}
+
+export function anedotReviewLabel(reason: string) {
+  switch (reason) {
+    case "fund_mismatch":
+      return "Completed payment is waiting. The fund does not match the checkout.";
+    case "amount_mismatch":
+      return "Completed payment is waiting. The amount does not match the checkout.";
+    case "missing_amount":
+      return "Completed payment is waiting. The amount was not verified.";
+    case "unmapped_fund":
+      return "Completed payment is waiting. The fund was not recognized.";
+    case "unknown_donor":
+      return "Completed payment is waiting. No verified donor or checkout is attached.";
+    case "unmatched":
+      return "Completed payment is waiting. This checkout was already used.";
+    case "expired_checkout":
+      return "Payment completed outside the checkout window. The matching gift was recorded.";
+    case "webhook_recovery_failed":
+      return "Anedot webhook recovery did not finish. The payment is waiting for review.";
+    default:
+      return "Completed Anedot payment is waiting for Finance review.";
+  }
 }
