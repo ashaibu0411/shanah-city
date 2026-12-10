@@ -51,7 +51,7 @@ export const BIBLE_TRANSLATIONS: BibleTranslationMeta[] = [
     id: "NKJV",
     label: "New King James Version",
     inApp: false,
-    licenseNote: "Thomas Nelson has not licensed the New King James Version for display in this app.",
+    licenseNote: "The New King James Version stays out of this app until API.Bible confirms it may be read here alongside giving and the Building Fund.",
     bibleGatewayCode: "NKJV",
   },
   {
@@ -72,14 +72,14 @@ export const BIBLE_TRANSLATIONS: BibleTranslationMeta[] = [
     id: "NLT",
     label: "New Living Translation",
     inApp: false,
-    licenseNote: "Tyndale has not licensed the New Living Translation for display in this app.",
+    licenseNote: "The New Living Translation stays out of this app until API.Bible confirms it may be read here alongside giving and the Building Fund.",
     bibleGatewayCode: "NLT",
   },
   {
     id: "AMP",
     label: "Amplified Bible",
     inApp: false,
-    licenseNote: "The Lockman Foundation has not licensed the Amplified Bible for display in this app.",
+    licenseNote: "The Amplified Bible stays out of this app until API.Bible confirms it may be read here alongside giving and the Building Fund.",
     bibleGatewayCode: "AMP",
   },
   {
@@ -141,4 +141,20 @@ export function bibleGatewayPassageUrl(reference: string, translationId: BibleTr
 export function passageMatchesRequestedTranslation(requestedCode: string, returnedId?: string | null) {
   if (!returnedId?.trim()) return false;
   return returnedId.trim().toLowerCase() === requestedCode.trim().toLowerCase();
+}
+
+export const API_BIBLE_TRANSLATION_IDS = ["NKJV", "NLT", "AMP"] as const;
+export type ApiBibleTranslationId = (typeof API_BIBLE_TRANSLATION_IDS)[number];
+
+export function isApiBibleTranslation(id: BibleTranslationId): id is ApiBibleTranslationId {
+  return (API_BIBLE_TRANSLATION_IDS as readonly string[]).includes(id);
+}
+
+export type BibleTranslationAvailability = "inApp" | "waiting" | "external";
+
+/** Copyrighted API.Bible translations stay waiting until the server flag is on. */
+export function translationAvailability(id: BibleTranslationId, copyrightedEnabled: boolean): BibleTranslationAvailability {
+  if (getBibleTranslation(id).inApp) return "inApp";
+  if (isApiBibleTranslation(id)) return copyrightedEnabled ? "inApp" : "waiting";
+  return "external";
 }

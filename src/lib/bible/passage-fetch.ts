@@ -1,28 +1,14 @@
 import {
   bibleGatewayPassageUrl,
   getBibleTranslation,
+  isApiBibleTranslation,
   passageMatchesRequestedTranslation,
   type BibleTranslationId,
 } from "@/lib/bible/bible-translations";
+import { fetchApiBiblePassage } from "@/lib/bible/api-bible-server";
+import type { BiblePassageResult, BiblePassageVerse } from "@/lib/bible/passage-types";
 
-export type BiblePassageVerse = { verse: number; text: string };
-export type BiblePassageResult =
-  | {
-      kind: "inApp";
-      reference: string;
-      translationId: BibleTranslationId;
-      translationLabel: string;
-      verses: BiblePassageVerse[];
-      copyText: string;
-    }
-  | {
-      kind: "unavailable";
-      reference: string;
-      translationId: BibleTranslationId;
-      translationLabel: string;
-      externalUrl: string;
-      reason: string;
-    };
+export type { BiblePassageResult, BiblePassageVerse };
 
 type BibleApiResponse = {
   reference?: string;
@@ -51,9 +37,14 @@ function unavailable(
 export async function fetchBiblePassage(
   passageQuery: string,
   translationId: BibleTranslationId,
+  ip = "unknown",
 ): Promise<BiblePassageResult> {
   const meta = getBibleTranslation(translationId);
   const reference = passageQuery.trim();
+
+  if (isApiBibleTranslation(translationId)) {
+    return fetchApiBiblePassage(reference, translationId, ip);
+  }
 
   if (!meta.inApp || !meta.bibleApiCode) {
     return unavailable(reference, translationId, meta.licenseNote);

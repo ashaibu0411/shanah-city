@@ -419,6 +419,36 @@ model RateLimitEntry {
   resetAt DateTime
 }
 
+/// Monthly API.Bible request count. Copyrighted verse text is not stored here.
+model BibleApiUsageMonth {
+  monthKey     String    @id
+  requestCount Int       @default(0)
+  warned75At   DateTime?
+  warned90At   DateTime?
+  updatedAt    DateTime
+}
+
+/// Publisher passage cache. Rows must be refreshed within 30 days.
+model BiblePassageCache {
+  cacheKey      String   @id
+  translationId String
+  passageId     String
+  reference     String
+  verses        Json
+  copyright     String
+  bibleId       String
+  fetchedAt     DateTime
+}
+
+/// Last confirmed Bible id for NKJV, NLT, or AMP. An empty bibleId means the account could not open it.
+model BibleApiEdition {
+  abbreviation String   @id
+  bibleId      String
+  name         String
+  copyright    String
+  checkedAt    DateTime
+}
+
 model PushSubscription {
   id           String   @id
   userId       String

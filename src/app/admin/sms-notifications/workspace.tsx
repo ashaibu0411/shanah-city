@@ -52,7 +52,7 @@ export default function SmsNotificationsWorkspace({ pastorTest = false }: { past
     <section className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
       <strong>Automatic sending is off.</strong> The charity campaign is approved, and this page still cannot send SMS or WhatsApp. WhatsApp keeps its own sender, consent and templates.
     </section>
-    {pastorTest ? <p className="text-sm"><a className="font-semibold text-blue-800 underline" href="/admin/sms-test">Open the Senior Pastor SMS test</a>. A test is not sent until you authorize it.</p> : null}
+    {pastorTest ? <p className="text-sm"><a className="font-semibold text-blue-800 underline" href="/admin/sms-test">Open the Senior Pastor SMS test</a>. A test is not sent until you authorize it. <a className="font-semibold text-blue-800 underline" href="/admin/bible-usage">Scripture API usage</a> shows the monthly API.Bible allowance.</p> : null}
     <form onSubmit={prepare} className="space-y-4 rounded-2xl border border-night-900/15 bg-white p-5">
       <label className="block space-y-1 text-sm font-semibold">Delivery channel
         <select className="w-full rounded-lg border p-3" value={channel} onChange={e => { setChannel(e.target.value as "sms" | "whatsapp"); setPreview(null); }}>
