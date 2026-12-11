@@ -89,6 +89,7 @@ export type BirthdayPerson = {
   guardianConsent: boolean;
   privacyException: boolean;
   avatarUrl?: string | null;
+  pushEnabled?: boolean;
 };
 
 export function celebrationDisplayName(person: Pick<BirthdayPerson, "name" | "displayName">) {
@@ -102,6 +103,24 @@ export function celebrationInitials(name: string) {
   const first = parts[0]?.[0] ?? "";
   const last = parts.length > 1 ? parts[parts.length - 1]?.[0] ?? "" : "";
   return `${first}${last}`.toUpperCase() || "S";
+}
+
+/** The member id encoded in a celebration post. One post is created per member. */
+export function birthdayCelebrationMemberId(postId: string) {
+  const match = /^birthday-\d{4}-(.+)$/.exec(postId);
+  const userId = match?.[1]?.trim() ?? "";
+  return userId || null;
+}
+
+/** Current profile photo. Avatar files stay on the member profile; this only points at them. */
+export function celebrationPortraitUrl(userId: string, avatarUrl?: string | null) {
+  const trimmed = avatarUrl?.trim() ?? "";
+  if (!userId || !trimmed || trimmed.includes("@")) return null;
+  if (trimmed.startsWith("avatar:") || trimmed.startsWith("blob:")) {
+    return `/api/profile/avatar?userId=${encodeURIComponent(userId)}`;
+  }
+  if (trimmed.startsWith("/") || trimmed.startsWith("https://")) return trimmed;
+  return null;
 }
 
 export function parishEligibility(person: BirthdayPerson): { ok: true } | { ok: false; reason: string } {
@@ -239,7 +258,7 @@ export function planBirthdayCelebrations(input: {
     const name = celebrationDisplayName(person);
     const template = chooseBirthdayMessage(input.templates, used, `${person.userId}:${year}`);
     used.push(template.id);
-    const avatar = person.avatarUrl && !person.avatarUrl.includes("@") ? person.avatarUrl : null;
+    const avatar = celebrationPortraitUrl(person.userId, person.avatarUrl);
     posts.push({
       userId: person.userId,
       year,

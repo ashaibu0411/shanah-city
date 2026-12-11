@@ -22,6 +22,20 @@ type Person = {
   celebrationDate: string | null;
 };
 
+type ProfileCampaign = {
+  title: string;
+  message: string;
+  action: string;
+  href: string;
+  stats: { parishMembers: number; completed: number; missing: number; completionPercent: number; recipients: number; privacyExceptions: number };
+  incomplete: { userId: string; name: string; pushEnabled: boolean }[];
+  approvedBy: string | null;
+  initialSentAt: string | null;
+  followUpDueAt: string | null;
+  totals: { sent: number; failed: number; cancelled: number; pending: number };
+  notices: { id: string; name: string; kind: string; status: string; reason: string | null; pushSent: number; inboxRecorded: boolean; createdAt: string }[];
+};
+
 type Snapshot = {
   today: string;
   publishing: boolean;
@@ -32,6 +46,7 @@ type Snapshot = {
   stats: { members: number; localMembers: number; withBirthday: number; missingBirthday: number; privacyExceptions: number; eligible: number };
   celebrations: { id: string; displayName: string; year: number; status: string; reason: string | null }[];
   audits: { id: string; action: string; detail: string; createdAt: string }[];
+  profileCampaign?: ProfileCampaign;
 };
 
 const sampleSnapshot = (): Snapshot => ({
@@ -49,17 +64,31 @@ const sampleSnapshot = (): Snapshot => ({
   stats: { members: 2, localMembers: 2, withBirthday: 1, missingBirthday: 1, privacyExceptions: 0, eligible: 1 },
   celebrations: [],
   audits: [{ id: "a1", action: "preview", detail: "Previewed Ama Boateng.", createdAt: "2026-12-10T14:00:00.000Z" }],
+  profileCampaign: {
+    title: "We Want to Celebrate You! 🎉",
+    message: "As we prepare for our 2027 Year of Expansion, we look forward to celebrating every member of our Shanah City family. Please update your profile with your birth month and day so we can celebrate your special day.",
+    action: "Update My Profile",
+    href: "/profile#birthday",
+    stats: { parishMembers: 2, completed: 1, missing: 1, completionPercent: 50, recipients: 1, privacyExceptions: 0 },
+    incomplete: [{ userId: "missing", name: "Kwame Mensah", pushEnabled: true }],
+    approvedBy: null,
+    initialSentAt: null,
+    followUpDueAt: null,
+    totals: { sent: 0, failed: 0, cancelled: 0, pending: 0 },
+    notices: [],
+  },
 });
 
 export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
   const [data, setData] = useState<Snapshot | null>(sample ? sampleSnapshot() : null);
   const [note, setNote] = useState(sample ? "Sample records. Nothing is published." : "");
-  const [preview, setPreview] = useState<{ name: string; message: string; invitation: string } | null>(
+  const [preview, setPreview] = useState<{ name: string; message: string; invitation: string; userId?: string } | null>(
     sample
       ? { name: "Ama Boateng", message: sampleSnapshot().templates[0].body, invitation: BIRTHDAY_INVITATION }
       : null,
   );
   const [month, setMonth] = useState("12");
+  const [directoryQuery, setDirectoryQuery] = useState("");
 
   useEffect(() => {
     if (sample) return;
@@ -83,8 +112,16 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
       body: JSON.stringify(body),
     });
     const payload = await response.json().catch(() => null);
-    setNote(response.ok ? "Saved. Celebrations are not emailed or texted." : payload?.error || payload?.blocked || "Could not save.");
-    if (body.action === "preview" && payload?.card) setPreview(payload.card);
+    if (body.action === "send-profile-campaign") {
+      setNote(response.ok
+        ? `Initial reminder sent to ${payload?.sent ?? 0} members. ${payload?.failed ?? 0} could not be delivered. No text or email was sent.`
+        : payload?.error || "Could not send.");
+    } else {
+      setNote(response.ok ? "Saved. Celebrations are not emailed or texted." : payload?.error || payload?.blocked || "Could not save.");
+    }
+    if (body.action === "preview" && payload?.card) {
+      setPreview({ ...payload.card, userId: payload.person?.userId });
+    }
     if (response.ok && body.action !== "preview") {
       const next = await fetch("/api/admin/birthdays", { cache: "no-store" }).then((item) => item.json());
       if (next.people) setData(next);
@@ -128,6 +165,8 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
           </div>
         ))}
       </section>
+
+      {data.profileCampaign ? <ProfileCampaignPanel campaign={data.profileCampaign} query={directoryQuery} onQuery={setDirectoryQuery} onSend={() => void post({ action: "send-profile-campaign", confirm: "send" })} /> : null}
 
       <section className="space-y-3">
         <h2 className="font-display text-xl font-semibold">Today and upcoming</h2>
@@ -179,7 +218,7 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
         <section className="space-y-3">
           <h2 className="font-display text-xl font-semibold">Preview</h2>
           <p className="text-sm text-night-600 dark:text-sand-300">{BIRTHDAY_HEADING} A preview is not a Community post.</p>
-          <BirthdayCelebrationCard name={preview.name} message={preview.message} invitation={preview.invitation} />
+          <BirthdayCelebrationCard name={preview.name} message={preview.message} invitation={preview.invitation} memberId={preview.userId} />
         </section>
       ) : null}
 
@@ -195,6 +234,95 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
       </section>
       <p className="text-sm" role="status">{note}</p>
     </div>
+  );
+}
+
+function ProfileCampaignPanel({
+  campaign,
+  query,
+  onQuery,
+  onSend,
+}: {
+  campaign: ProfileCampaign;
+  query: string;
+  onQuery: (value: string) => void;
+  onSend: () => void;
+}) {
+  const filtered = campaign.incomplete.filter((person) => person.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const due = campaign.followUpDueAt ? new Date(campaign.followUpDueAt).toLocaleString("en-US", { timeZone: "America/Denver", dateStyle: "medium", timeStyle: "short" }) : null;
+  return (
+    <section className="space-y-4">
+      <h2 className="font-display text-xl font-semibold">Profile completion</h2>
+      <p className="max-w-2xl text-sm leading-relaxed text-night-700 dark:text-sand-200">
+        One in-app notice and one push go to active Aurora members who have push turned on and have not saved a birth month and day.
+        A follow-up is sent seven days later only if the birthday is still missing. Nothing is texted or emailed.
+        The homepage reminder stays until the profile is complete.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          ["Eligible Aurora members", campaign.stats.parishMembers],
+          ["Completed birthdays", campaign.stats.completed],
+          ["Missing birthday", campaign.stats.missing],
+          ["Completion", `${campaign.stats.completionPercent}%`],
+        ].map(([label, value]) => (
+          <div key={String(label)} className="rounded-2xl bg-white px-4 py-3 ring-1 ring-night-900/10 dark:bg-night-900 dark:ring-white/10">
+            <p className="text-sm text-night-600 dark:text-sand-300">{label}</p>
+            <p className="font-display text-3xl font-semibold">{value}</p>
+          </div>
+        ))}
+      </div>
+      <div className="rounded-2xl bg-white p-4 ring-1 ring-night-900/10 dark:bg-night-900 dark:ring-white/10">
+        <h3 className="font-semibold">Notification preview</h3>
+        <p className="mt-3 text-sm font-semibold">{campaign.title}</p>
+        <p className="mt-2 text-sm leading-relaxed">{campaign.message}</p>
+        <p className="mt-3 text-sm">Action: {campaign.action}</p>
+        <p className="text-sm text-night-600 dark:text-sand-300">Opens {campaign.href}</p>
+        <p className="mt-3 text-sm font-semibold">Eligible recipients with push on: {campaign.stats.recipients}</p>
+        <p className="mt-1 text-sm text-night-600 dark:text-sand-300">
+          {campaign.stats.missing - campaign.stats.recipients} eligible members have push turned off. They still see the homepage reminder.
+        </p>
+        {campaign.initialSentAt ? (
+          <p className="mt-3 text-sm">The initial reminder was sent. It will not be sent again.</p>
+        ) : (
+          <button type="button" className="mt-4 min-h-11 rounded-full bg-night-900 px-4 text-sm font-semibold text-sand-50 dark:bg-sand-50 dark:text-night-900" onClick={onSend}>
+            Approve and send the initial notification
+          </button>
+        )}
+      </div>
+      <div className="space-y-2">
+        <label className="block text-sm font-semibold">Incomplete members
+          <input
+            value={query}
+            onChange={(event) => onQuery(event.target.value)}
+            placeholder="Search by name"
+            className="mt-1 min-h-11 w-full rounded-xl border border-night-900/15 bg-transparent px-3 font-normal dark:border-white/15"
+          />
+        </label>
+        {filtered.length === 0 ? <p className="text-sm text-night-600 dark:text-sand-300">No incomplete members match this search.</p> : null}
+        <ul className="divide-y divide-night-900/10 rounded-2xl bg-white ring-1 ring-night-900/10 dark:divide-white/10 dark:bg-night-900 dark:ring-white/10">
+          {filtered.map((person) => (
+            <li key={person.userId} className="flex items-center justify-between gap-3 px-4 py-3">
+              <p className="font-semibold">{person.name}</p>
+              <p className="text-sm text-night-600 dark:text-sand-300">{person.pushEnabled ? "Push on" : "Push off"}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="space-y-1 text-sm">
+        <h3 className="font-semibold">Follow-up reminder</h3>
+        {due ? <p>Due {due} Denver time.</p> : <p>Not scheduled until the initial reminder is sent.</p>}
+        <p>Pending {campaign.totals.pending}. Sent {campaign.totals.sent}. Failed {campaign.totals.failed}. Cancelled {campaign.totals.cancelled}.</p>
+      </div>
+      <div className="space-y-1">
+        <h3 className="font-semibold">Delivery history</h3>
+        {campaign.notices.length === 0 ? <p className="text-sm text-night-600 dark:text-sand-300">No reminders have been sent.</p> : null}
+        {campaign.notices.map((notice) => (
+          <p key={notice.id} className="text-sm text-night-700 dark:text-sand-200">
+            {notice.name}. {notice.kind}. {notice.status}{notice.reason ? `, ${notice.reason.replaceAll("_", " ")}` : ""}. In-app {notice.inboxRecorded ? "saved" : "not saved"}. Push devices {notice.pushSent}.
+          </p>
+        ))}
+      </div>
+    </section>
   );
 }
 

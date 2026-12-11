@@ -443,7 +443,7 @@ export async function sendPushToUsersWithAnyPreference(
 export async function sendPushToUsersWithPushEnabled(
   userIds: string[],
   payload: { title: string; body: string; url: string },
-  options?: { recentDeviceWindowDays?: number },
+  options?: { recentDeviceWindowDays?: number; inboxDedupeKey?: string },
 ) {
   return dispatchPushToUsers(userIds, payload, (prefs) => preferenceMatchesPushEnabled(prefs), false, false, undefined, options);
 }

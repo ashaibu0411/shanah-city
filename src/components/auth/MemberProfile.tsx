@@ -92,6 +92,11 @@ export function MemberProfile() {
   }, [user, loading, router, setCampusId]);
 
   useEffect(() => {
+    if (window.location.hash !== "#birthday") return;
+    document.getElementById("birthday")?.scrollIntoView({ block: "start" });
+  }, []);
+
+  useEffect(() => {
     if (!user) return;
     let cancelled = false;
     const participation = user.participationType ?? "member";
@@ -461,7 +466,7 @@ export function MemberProfile() {
                 disabled
                 className="rounded-xl border border-night-900/10 bg-sand-100 px-3 py-2 text-sm text-night-500"
               />
-              <label id="birthday" className="block space-y-1">
+              <label id="birthday" className="block scroll-mt-28 space-y-1">
                 <span className="text-xs font-medium text-night-600">Birth month</span>
                 <select
                   className="w-full min-h-11 rounded-xl border border-night-900/10 bg-white px-3 py-2 text-sm dark:border-white/15 dark:bg-transparent"

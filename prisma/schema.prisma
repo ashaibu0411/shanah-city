@@ -134,6 +134,22 @@ model BirthdayAuditEvent {
   @@index([createdAt])
 }
 
+/// One initial profile reminder and one follow-up. The initial send waits for pastoral approval.
+model BirthdayProfileNotice {
+  id            String    @id @default(cuid())
+  userId        String
+  kind          String
+  status        String
+  reason        String?
+  pushSent      Int       @default(0)
+  inboxRecorded Boolean   @default(false)
+  dueAt         DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@unique([userId, kind])
+  @@index([kind, status, dueAt])
+}
+
 model ActivityLog {
   id        String   @id
   userId    String

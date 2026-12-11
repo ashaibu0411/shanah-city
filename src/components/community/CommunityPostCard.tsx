@@ -30,7 +30,7 @@ import {
 } from "@/components/community/CommunityPostIcons";
 import { CommunityAvatar } from "@/components/community/CommunityAvatar";
 import { BirthdayCelebrationCard } from "@/components/birthday/BirthdayCelebrationCard";
-import { isBirthdayCelebrationPost, parseBirthdayCelebration } from "@/lib/birthday-center";
+import { birthdayCelebrationMemberId, isBirthdayCelebrationPost, parseBirthdayCelebration } from "@/lib/birthday-center";
 import { CommunityMediaCarousel } from "@/components/community/CommunityMediaCarousel";
 import { CommunityPostShareSheet } from "@/components/community/CommunityPostShareSheet";
 import { canManageCommunityPostClient } from "@/lib/community-post-access";
@@ -775,11 +775,13 @@ export function CommunityPostCard({
   };
 
   const parsedBirthday = birthday ? parseBirthdayCelebration(post.content) : null;
+  const birthdayMemberId = birthday ? birthdayCelebrationMemberId(post.id) : null;
   const bodyBlock = parsedBirthday ? (
     <BirthdayCelebrationCard
       name={parsedBirthday.name}
       message={parsedBirthday.message}
       invitation={parsedBirthday.invitation}
+      memberId={birthdayMemberId}
       photoUrl={portrait}
     />
   ) : (
@@ -1134,7 +1136,7 @@ export function CommunityPostCard({
                     void submitComment();
                   }
                 }}
-                placeholder="Write a comment…"
+                placeholder={parsedBirthday ? "Leave a birthday wish" : "Write a comment…"}
                 className="community-post-inline-comment-input"
                 aria-label="Write a comment"
               />
@@ -1156,6 +1158,7 @@ export function CommunityPostCard({
               name={parsedBirthday.name}
               message={parsedBirthday.message}
               invitation={parsedBirthday.invitation}
+              memberId={birthdayMemberId}
               photoUrl={portrait}
             />
           ) : (

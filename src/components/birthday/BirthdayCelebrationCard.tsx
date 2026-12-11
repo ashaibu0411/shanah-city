@@ -1,17 +1,55 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { BIRTHDAY_HEADING, celebrationInitials } from "@/lib/birthday-center";
+
+const portraitCache = new Map<string, string>();
 
 export function BirthdayCelebrationCard({
   name,
   message,
   invitation,
+  memberId,
   photoUrl,
 }: {
   name: string;
   message: string;
   invitation: string;
+  memberId?: string | null;
   photoUrl?: string | null;
 }) {
   const initials = celebrationInitials(name);
+  const [liveUrl, setLiveUrl] = useState<string | null>(memberId ? portraitCache.get(memberId) ?? null : null);
+  const [liveFailed, setLiveFailed] = useState(false);
+
+  useEffect(() => {
+    if (!memberId || portraitCache.has(memberId)) return;
+    const controller = new AbortController();
+    let cancelled = false;
+    void fetch(`/api/profile/avatar?userId=${encodeURIComponent(memberId)}`, { signal: controller.signal })
+      .then(async (response) => {
+        const type = response.headers.get("content-type") ?? "";
+        if (!response.ok || !type.startsWith("image/")) throw new Error("No profile photo.");
+        return response.blob();
+      })
+      .then((blob) => {
+        if (cancelled || !blob.type.startsWith("image/") || blob.size < 32) return;
+        const objectUrl = URL.createObjectURL(blob);
+        portraitCache.set(memberId, objectUrl);
+        setLiveUrl(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setLiveFailed(true);
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [memberId]);
+
+  const stored = photoUrl && !photoUrl.startsWith("avatar:") && !photoUrl.startsWith("blob:") ? photoUrl : null;
+  const src = liveUrl || (liveFailed || !memberId ? stored : null);
+
   return (
     <section
       className="overflow-hidden rounded-2xl border border-[#c9a66b]/60 bg-[#f7f4ee] text-[#1a2240] dark:border-[#c9a66b]/40 dark:bg-[#10264a] dark:text-[#f8f7f4]"
@@ -23,11 +61,19 @@ export function BirthdayCelebrationCard({
         </p>
       </div>
       <div className="flex flex-col items-center px-5 py-6 text-center">
-        {photoUrl ? (
-          <img src={photoUrl} alt="" className="h-24 w-24 rounded-full object-cover ring-2 ring-[#c9a66b]" />
+        {src ? (
+          <img
+            src={src}
+            alt=""
+            className="h-32 w-32 rounded-full object-cover ring-4 ring-[#c9a66b]"
+            onError={() => {
+              if (memberId) portraitCache.delete(memberId);
+              setLiveFailed(true);
+            }}
+          />
         ) : (
           <div
-            className="flex h-24 w-24 items-center justify-center rounded-full bg-[#10264a] font-display text-2xl text-[#c9a66b] ring-2 ring-[#c9a66b]/70"
+            className="flex h-32 w-32 items-center justify-center rounded-full bg-[#e7c98a] font-display text-3xl font-semibold text-[#10264a] ring-4 ring-[#c9a66b]"
             aria-hidden
           >
             {initials}
