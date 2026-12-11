@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chooseKidsChannel, KIDS_WHATSAPP_TEMPLATE_COPY, kidsNoticeCopy, kidsNoticeKey, kidsNoticeLeaks, kidsSmsPurpose, kidsWhatsAppConfigured, kidsWhatsAppTransmissionEnabled } from "../src/lib/communications/kids-parent-notice";
-import { memberMatchForPhone, memberNameForPhone, whatsAppKeyword, whatsAppKeywordGrantsConsent, whatsAppRecentDuplicate, whatsAppReplyDecision, whatsAppSpendDecision, whatsAppTemplateBoard, whatsAppWindowOpen } from "../src/lib/communications/whatsapp-policy";
+import { memberMatchForPhone, memberNameForPhone, whatsAppKeyword, whatsAppKeywordGrantsConsent, whatsAppRecentDuplicate, whatsAppReplyDecision, whatsAppSpendDecision, whatsAppTemplateBoard, whatsAppWindowOpen, whatsAppWindowRemaining } from "../src/lib/communications/whatsapp-policy";
 import { PASTOR_COMMUNICATIONS_AUTHORIZATION } from "../src/lib/communications/pastor-authorization";
 import { smsThankYouBody } from "../src/lib/finance-team/acknowledgments";
 import {
@@ -18,6 +18,8 @@ const stale = new Date(now.getTime() - 25 * 60 * 60 * 1000);
 assert.equal(whatsAppWindowOpen(recent, now), true);
 assert.equal(whatsAppWindowOpen(stale, now), false);
 assert.equal(whatsAppWindowOpen(null, now), false);
+assert.equal(whatsAppWindowRemaining(new Date(now.getTime() + (23 * 60 + 40) * 60 * 1000), now), "23h 40m left");
+assert.equal(whatsAppWindowRemaining(new Date(now.getTime() - 1000), now), null);
 
 const blocked = whatsAppReplyDecision({
   repliesEnabled: false,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { whatsAppWindowRemaining } from "@/lib/communications/whatsapp-policy";
 
 type TemplateRow = { key: string; label: string; sid: string; state: string };
 
@@ -89,13 +90,21 @@ function receipt(status: string) {
   return "";
 }
 
-function Avatar({ name, initials, userId }: { name: string; initials: string; userId?: string | null }) {
+function Avatar({ name, initials, userId, compact = false }: { name: string; initials: string; userId?: string | null; compact?: boolean }) {
   const [photo, setPhoto] = useState(Boolean(userId));
+  const className = compact ? "wa-avatar is-compact" : "wa-avatar";
   return photo && userId ? (
-    <img className="wa-avatar" src={`/api/profile/avatar?userId=${encodeURIComponent(userId)}`} alt="" onError={() => setPhoto(false)} />
+    <img className={className} src={`/api/profile/avatar?userId=${encodeURIComponent(userId)}`} alt="" onError={() => setPhoto(false)} />
   ) : (
-    <span className="wa-avatar" aria-hidden="true">{initials || name.slice(0, 1)}</span>
+    <span className={className} aria-hidden="true">{initials || name.slice(0, 1)}</span>
   );
+}
+
+function Receipt({ status }: { status: string }) {
+  const label = receipt(status);
+  if (!label) return null;
+  const marks = status === "read" || status === "delivered" ? "✓✓" : status === "sent" ? "✓" : "";
+  return <span className={`wa-receipt is-${status}`}>{marks ? <span aria-hidden="true">{marks}</span> : null}{marks ? <span className="wa-sr">{label}</span> : label}</span>;
 }
 
 function TemplateBoardView({ board }: { board?: TemplateBoard }) {
@@ -137,9 +146,12 @@ export function WhatsAppInbox({ preview }: { preview?: Inbox }) {
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [pinned, setPinned] = useState(true);
   const [unseen, setUnseen] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const [keyboard, setKeyboard] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
-  const seenCount = useRef(preview?.thread?.messages.length ?? 0);
+  const seenCount = useRef(0);
+  const sendLock = useRef(false);
 
   useEffect(() => {
     if (preview) return;
@@ -158,12 +170,19 @@ export function WhatsAppInbox({ preview }: { preview?: Inbox }) {
   }, [query, phone, banner, preview]);
 
   useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
     const view = window.visualViewport;
     if (!view) return;
     const sync = () => {
       const offset = Math.max(0, window.innerHeight - view.height - view.offsetTop);
-      document.documentElement.style.setProperty("--wa-keyboard", `${offset}px`);
+      document.documentElement.style.setProperty("--wa-keyboard", `${Math.round(offset)}px`);
+      setKeyboard(offset > 80);
     };
+    sync();
     view.addEventListener("resize", sync);
     view.addEventListener("scroll", sync);
     return () => {
@@ -183,14 +202,25 @@ export function WhatsAppInbox({ preview }: { preview?: Inbox }) {
   const count = thread?.messages.length ?? 0;
 
   useEffect(() => {
+    seenCount.current = 0;
+    setPinned(true);
+    setUnseen(0);
+  }, [phone]);
+
+  useEffect(() => {
     const node = scroller.current;
-    if (!node) return;
-    if (pinned || count > seenCount.current) {
-      if (pinned) node.scrollTop = node.scrollHeight;
-      else setUnseen((value) => value + Math.max(0, count - seenCount.current));
-    }
+    if (!node || !thread) return;
+    const added = count - seenCount.current;
+    const shouldStick = pinned || seenCount.current === 0;
     seenCount.current = count;
-  }, [count, pinned, phone]);
+    if (shouldStick) {
+      const frame = window.requestAnimationFrame(() => {
+        node.scrollTop = node.scrollHeight;
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+    if (added > 0) setUnseen((value) => value + added);
+  }, [count, pinned, phone, thread]);
 
   function growComposer() {
     const node = composer.current;
@@ -205,7 +235,8 @@ export function WhatsAppInbox({ preview }: { preview?: Inbox }) {
       return;
     }
     if (action === "whatsapp-reply") {
-      if (sending) return;
+      if (sendLock.current) return;
+      sendLock.current = true;
       setSending(true);
     }
     try {
@@ -219,7 +250,10 @@ export function WhatsAppInbox({ preview }: { preview?: Inbox }) {
       setBanner(reason);
       if (action === "whatsapp-reply" && payload.willSend) setReply("");
     } finally {
-      setSending(false);
+      if (action === "whatsapp-reply") {
+        sendLock.current = false;
+        setSending(false);
+      }
     }
   }
 
@@ -265,15 +299,19 @@ export function WhatsAppInbox({ preview }: { preview?: Inbox }) {
         </ul>
       </div>
       {thread ? (
-        <div className="wa-thread">
+        <div className="wa-thread" data-keyboard={keyboard ? "true" : "false"}>
           <header className="wa-thread-head">
-            <button type="button" className="wa-back" onClick={() => { setPhone(""); setDetails(false); }}>Back</button>
-            <Avatar name={thread.name} initials={thread.initials} userId={thread.userId} />
+            <button type="button" className="wa-icon wa-back" aria-label="Back" onClick={() => { setPhone(""); setDetails(false); }}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+            </button>
+            <Avatar compact name={thread.name} initials={thread.initials} userId={thread.userId} />
             <div className="wa-copy">
               <strong>{thread.name}</strong>
-              <small>{thread.windowOpen ? "Service window open" : "Service window closed"}</small>
+              <small>{thread.windowOpen ? (whatsAppWindowRemaining(thread.windowExpiresAt, new Date(now)) ?? "Window open") : "Window closed"}</small>
             </div>
-            <button type="button" onClick={() => { setDetails((value) => !value); setTemplatesOpen(false); }}>{details ? "Hide details" : "Details"}</button>
+            <button type="button" className="wa-icon" aria-label={details ? "Hide details" : "Details"} aria-pressed={details} onClick={() => { setDetails((value) => !value); setTemplatesOpen(false); }}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 11v5M12 8h.01" /></svg>
+            </button>
           </header>
           {banner ? <p className="wa-banner" role="status">{banner}</p> : null}
           <div
@@ -289,7 +327,6 @@ export function WhatsAppInbox({ preview }: { preview?: Inbox }) {
             {thread.messages.map((row, index) => {
               const previous = thread.messages[index - 1];
               const showDay = !previous || dayLabel(previous.createdAt) !== dayLabel(row.createdAt);
-              const state = receipt(row.status);
               return (
                 <div key={row.id}>
                   {showDay ? <p className="wa-day">{dayLabel(row.createdAt)}</p> : null}
@@ -297,7 +334,7 @@ export function WhatsAppInbox({ preview }: { preview?: Inbox }) {
                     <p>{row.body}</p>
                     <small>
                       <time dateTime={row.createdAt}>{clock(row.createdAt)}</time>
-                      {state ? ` ${state}` : ""}
+                      <Receipt status={row.status} />
                     </small>
                     {row.canRetry ? <button type="button" disabled={sending || !thread.canReply} onClick={() => void post("whatsapp-reply", { body: row.body, templateSid: template })}>Retry</button> : null}
                   </article>
@@ -317,10 +354,12 @@ export function WhatsAppInbox({ preview }: { preview?: Inbox }) {
                 </label>
               ) : <p>The 24-hour window is closed. An approved template is required before another message can be sent.</p>
             ) : null}
-            <label className="wa-write">Message
-              <textarea ref={composer} rows={1} value={reply} placeholder="Write a reply" disabled={!thread.canReply || sending} onChange={(event) => { setReply(event.target.value); growComposer(); }} />
-            </label>
-            <button type="submit" disabled={!thread.canReply || sending || reply.trim().length < 1 || (windowClosed && !template)}>{sending ? "Sending" : "Send"}</button>
+            <div className="wa-compose-row">
+              <textarea ref={composer} rows={1} aria-label="Message" value={reply} placeholder="Message" disabled={!thread.canReply || sending} onChange={(event) => { setReply(event.target.value); growComposer(); }} />
+              <button className="wa-send" type="submit" aria-label={sending ? "Sending" : "Send"} disabled={!thread.canReply || sending || reply.trim().length < 1 || (windowClosed && !template)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12M13 6l6 6-6 6" /></svg>
+              </button>
+            </div>
             {thread.replyReason ? <p>{thread.replyReason}</p> : null}
           </form>
         </div>
@@ -339,7 +378,7 @@ export function WhatsAppInbox({ preview }: { preview?: Inbox }) {
             <dl>
               <div><dt>WhatsApp consent</dt><dd>{thread.consent ?? "WhatsApp consent required"}</dd></div>
               <div><dt>Opt-out</dt><dd>{thread.optedOut ? "Opted out" : "Not opted out"}</dd></div>
-              <div><dt>Service window</dt><dd>{thread.windowOpen ? "Open" : "Closed"}{thread.windowExpiresAt ? `. Expires ${dayLabel(thread.windowExpiresAt)} ${clock(thread.windowExpiresAt)} Denver` : ""}</dd></div>
+              <div><dt>Service window</dt><dd>{thread.windowOpen ? (whatsAppWindowRemaining(thread.windowExpiresAt, new Date(now)) ?? "Open") : "Closed"}{thread.windowExpiresAt ? `. Expires ${dayLabel(thread.windowExpiresAt)} ${clock(thread.windowExpiresAt)} Denver` : ""}</dd></div>
               <div><dt>Status</dt><dd>{thread.status}</dd></div>
               <div><dt>Assigned</dt><dd>{thread.assignedName ?? "Unassigned"}</dd></div>
             </dl>
