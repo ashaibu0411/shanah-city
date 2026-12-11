@@ -3,7 +3,7 @@ import { canManageAsAdmin } from "@/lib/admin-access-server";
 import { getUsers } from "@/lib/auth-server";
 import { authorizeCronRequest } from "@/lib/cron-auth";
 import { prisma } from "@/lib/db";
-import { fastingGuideDay, fastingGuideNotifySlotDue } from "@/lib/fasting-guide-2026";
+import { fastingGuideDay, fastingGuideNotifySlotDue, fastingGuideSlotYieldsToUpperRoom } from "@/lib/fasting-guide-2026";
 import { fastingGuidePushPayload } from "@/lib/fasting-guide-notify-payload";
 import { isFastingGuideReminderEnabled } from "@/lib/fasting-guide-reminder-config-server";
 import {
@@ -70,6 +70,9 @@ async function run() {
   const slot = fastingGuideNotifySlotDue();
   if (!slot) {
     return NextResponse.json({ skipped: true, reason: "outside_daily_denver_window" });
+  }
+  if (fastingGuideSlotYieldsToUpperRoom(slot)) {
+    return NextResponse.json({ skipped: true, reason: "upper_room_prayer_chain", ...slot });
   }
 
   if (!(await isFastingGuideReminderEnabled(slot.kind))) {

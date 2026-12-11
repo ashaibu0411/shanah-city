@@ -4,6 +4,7 @@ import { AppHomePromos } from "@/components/home/AppHomePromos";
 import { HomeQuickAccess } from "@/components/home/HomeQuickAccess";
 import { MiracleWallHomeSection } from "@/components/home/MiracleWallHomeSection";
 import { PrayerHomeBanner } from "@/components/meetings/PrayerHomeBanner";
+import { UpperRoomHomeCard } from "@/components/upper-room/UpperRoomHomeCard";
 import { AboutShanahHomeLink } from "@/components/home/premium/AboutShanahHomeLink";
 
 import Link from "next/link";
@@ -55,6 +56,7 @@ export function PremiumHomeMobile({
         <PremiumHomeV4Hero firstName={firstName} campusLabel={campus.city} editorial heroV3 />
         <HomeQuickAccess />
         <AppHomePromos>
+          <UpperRoomHomeCard />
           <PrayerHomeBanner variant="mobile" />
           <Link href="/fasting-prayer-2027" className="home-fasting-banner">
             <span className="home-fasting-banner__copy">

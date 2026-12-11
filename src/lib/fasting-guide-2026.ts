@@ -96,6 +96,11 @@ export function fastingGuideNotifySlotDue(
   return null;
 }
 
+/** Day 12 evening reminders would collide with the Upper Room prayer chain. The morning booklet reminder stays. */
+export function fastingGuideSlotYieldsToUpperRoom(slot: { day: number; kind: FastingGuideNotifyKind }) {
+  return slot.day === 12 && (slot.kind === "prayer_6pm" || slot.kind === "prayer_8pm" || slot.kind === "prayer_midnight");
+}
+
 /** Legacy helper — morning guide only. */
 export function fastingGuideNotifyDue(reference = new Date()) {
   const slot = fastingGuideNotifySlotDue(reference);

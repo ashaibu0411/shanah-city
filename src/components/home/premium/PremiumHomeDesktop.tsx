@@ -6,6 +6,7 @@ import { MiracleWallHomeSection } from "@/components/home/MiracleWallHomeSection
 import { site } from "@/lib/site";
 import { homeTimeGreeting } from "@/lib/home-premium";
 import { PrayerHomeBanner } from "@/components/meetings/PrayerHomeBanner";
+import { UpperRoomHomeCard } from "@/components/upper-room/UpperRoomHomeCard";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AboutShanahHomeLink } from "@/components/home/premium/AboutShanahHomeLink";
@@ -76,6 +77,7 @@ export function PremiumHomeDesktop({
           <HomeQuickAccess />
         </div>
         <AppHomePromos>
+          <div className="px-6 lg:px-16"><UpperRoomHomeCard /></div>
           {urgentAlerts.length > 0 ? <UrgentNewsHomeStrip alerts={urgentAlerts} highlightAlertId={highlightAlertId} variant="desktop" /> : null}
           <MiracleWallHomeSection className="px-6 lg:px-16" />
           <div className="px-6 lg:px-16">
@@ -110,6 +112,7 @@ export function PremiumHomeDesktop({
       <PremiumHomeHero variant="desktop" firstName={firstName} />
       <HomeQuickAccess />
       <AppHomePromos>
+        <UpperRoomHomeCard />
         <PrayerHomeBanner variant="desktop" />
         {urgentAlerts.length > 0 ? (
           <UrgentNewsHomeStrip

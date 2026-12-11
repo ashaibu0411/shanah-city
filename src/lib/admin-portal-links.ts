@@ -101,6 +101,12 @@ export const ADMIN_PORTAL_LINKS = [
     financeWorkspace: true,
   },
   {
+    href: "/admin/upper-room",
+    label: "Upper Room prayer chain",
+    description: "Tonight’s seven-hour guide, leaders, and live schedule",
+    adminOnly: true,
+  },
+  {
     href: "/admin/prayer-schedule",
     label: "Schedule rotations",
     description: "Prayer, preaching, and opening prayer leader schedules",

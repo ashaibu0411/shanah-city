@@ -26,7 +26,9 @@ export function recurringLiveSchedules(now=new Date(),days=21):LiveStreamSchedul
   const dateKey=`${p.year}-${p.month}-${p.day}`;
   const rules=dateKey==="2026-11-25"
     ? [{weekday:3,hour:19,minute:0,title:"Glory Encounter Service"}]
-    : dateKey==="2026-11-27" ? [] : DEFAULT_WEEKLY_SERVICES;
+    : dateKey==="2026-11-27" ? []
+    : dateKey==="2026-12-11" ? DEFAULT_WEEKLY_SERVICES.filter((rule)=>rule.weekday!==5)
+    : DEFAULT_WEEKLY_SERVICES;
   for(const rule of rules){
    if(weekdays[rule.weekday]!==p.weekday)continue;
    const startsAt=denverToUtc(year,month,day,rule.hour,rule.minute).toISOString();
