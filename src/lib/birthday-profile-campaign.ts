@@ -1,4 +1,4 @@
-import { LOCAL_PARISH_CAMPUS, profileBirthdayMissing, type ParishStanding } from "@/lib/birthday-center";
+import { LOCAL_PARISH_CAMPUS, parishEligibility, profileBirthdayMissing, type ParishStanding } from "@/lib/birthday-center";
 
 export const BIRTHDAY_PROFILE_TITLE = "We Want to Celebrate You! 🎉";
 export const BIRTHDAY_PROFILE_MESSAGE =
@@ -15,6 +15,8 @@ export type CollectionPerson = {
   month: number | null;
   day: number | null;
   privacyException: boolean;
+  isMinor?: boolean;
+  guardianConsent?: boolean;
   pushEnabled: boolean;
 };
 
@@ -104,18 +106,34 @@ export function planFollowUpNotices(input: {
 
 export function profileCompletionStats(people: CollectionPerson[]) {
   const parish = people.filter((person) => auroraParishMember(person).ok);
+  const recorded = parish.filter((person) => !profileBirthdayMissing(person.month, person.day));
+  const missing = parish.filter((person) => profileBirthdayMissing(person.month, person.day));
   const exceptions = parish.filter((person) => person.privacyException);
-  const counted = parish.filter((person) => !person.privacyException);
-  const completed = counted.filter((person) => !profileBirthdayMissing(person.month, person.day));
-  const missing = counted.filter((person) => profileBirthdayMissing(person.month, person.day));
+  const awaitingGuardian = recorded.filter((person) => Boolean(person.isMinor) && !person.guardianConsent);
+  const celebrationEligible = parish.filter((person) => parishEligibility({
+    userId: person.userId,
+    name: "Member",
+    campusId: person.campusId,
+    participationType: person.participationType,
+    standing: person.standing,
+    month: person.month,
+    day: person.day,
+    shareInCommunity: false,
+    notifyInApp: false,
+    isMinor: Boolean(person.isMinor),
+    guardianConsent: Boolean(person.guardianConsent),
+    privacyException: person.privacyException,
+  }).ok);
   const recipients = people.filter((person) => profileCampaignRecipient(person).ok);
-  const completionPercent = counted.length ? Math.round((completed.length / counted.length) * 100) : 0;
+  const completionPercent = parish.length ? Math.round((recorded.length / parish.length) * 100) : 0;
   return {
     parishMembers: parish.length,
-    completed: completed.length,
+    completed: recorded.length,
     missing: missing.length,
     completionPercent,
     recipients: recipients.length,
     privacyExceptions: exceptions.length,
+    celebrationEligible: celebrationEligible.length,
+    awaitingGuardian: awaitingGuardian.length,
   };
 }

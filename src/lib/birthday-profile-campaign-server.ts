@@ -37,6 +37,8 @@ export function collectionPeople(people: BirthdayPerson[]): CollectionPerson[] {
     month: person.month,
     day: person.day,
     privacyException: person.privacyException,
+    isMinor: person.isMinor,
+    guardianConsent: person.guardianConsent,
     pushEnabled: Boolean(person.pushEnabled),
   }));
 }

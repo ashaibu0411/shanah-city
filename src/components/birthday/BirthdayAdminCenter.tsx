@@ -33,7 +33,7 @@ type ProfileCampaign = {
   message: string;
   action: string;
   href: string;
-  stats: { parishMembers: number; completed: number; missing: number; completionPercent: number; recipients: number; privacyExceptions: number };
+  stats: { parishMembers: number; completed: number; missing: number; completionPercent: number; recipients: number; privacyExceptions: number; celebrationEligible: number; awaitingGuardian: number };
   incomplete: { userId: string; name: string; pushEnabled: boolean }[];
   approvedBy: string | null;
   initialSentAt: string | null;
@@ -76,7 +76,7 @@ const sampleSnapshot = (): Snapshot => ({
     message: "As we prepare for our 2027 Year of Expansion, we look forward to celebrating every member of our Shanah City family. Please update your profile with your birth month and day so we can celebrate your special day.",
     action: "Update My Profile",
     href: "/profile#birthday",
-    stats: { parishMembers: 3, completed: 1, missing: 2, completionPercent: 33, recipients: 2, privacyExceptions: 0 },
+    stats: { parishMembers: 3, completed: 1, missing: 2, completionPercent: 33, recipients: 2, privacyExceptions: 0, celebrationEligible: 1, awaitingGuardian: 0 },
     incomplete: [
       { userId: "missing", name: "Kwame Mensah", pushEnabled: true },
       { userId: "efua", name: "Efua Owusu", pushEnabled: true },
@@ -266,12 +266,17 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
       </header>
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {[
+        {(data.profileCampaign ? [
+          ["Active Aurora members", data.profileCampaign.stats.parishMembers],
+          ["Recorded birthdays", data.profileCampaign.stats.completed],
+          ["Missing birthdays", data.profileCampaign.stats.missing],
+          ["Eligible to celebrate", data.profileCampaign.stats.celebrationEligible],
+        ] : [
           ["With a birthday", data.stats.withBirthday],
           ["Missing birthday", data.stats.missingBirthday],
           ["Eligible to celebrate", data.stats.eligible],
           ["Privacy exceptions", data.stats.privacyExceptions],
-        ].map(([label, value]) => (
+        ]).map(([label, value]) => (
           <div key={String(label)} className="rounded-2xl bg-white px-4 py-3 ring-1 ring-night-900/10 dark:bg-night-900 dark:ring-white/10">
             <p className="text-sm text-night-600 dark:text-sand-300">{label}</p>
             <p className="font-display text-3xl font-semibold">{value}</p>
@@ -371,12 +376,16 @@ function ProfileCampaignPanel({
         One in-app notice and one push go to active Aurora members who have push turned on and have not saved a birth month and day.
         A follow-up is sent seven days later only if the birthday is still missing. Nothing is texted or emailed.
         The homepage reminder stays until the profile is complete.
+        A recorded birthday stays recorded when a privacy exception or missing guardian permission keeps that member out of the celebration.
+      </p>
+      <p className="text-sm text-night-700 dark:text-sand-200">
+        Eligible to celebrate: {campaign.stats.celebrationEligible}. Confidential privacy exceptions: {campaign.stats.privacyExceptions}. Awaiting guardian permission: {campaign.stats.awaitingGuardian}.
       </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          ["Eligible Aurora members", campaign.stats.parishMembers],
-          ["Completed birthdays", campaign.stats.completed],
-          ["Missing birthday", campaign.stats.missing],
+          ["Active Aurora members", campaign.stats.parishMembers],
+          ["Recorded birthdays", campaign.stats.completed],
+          ["Missing birthdays", campaign.stats.missing],
           ["Completion", `${campaign.stats.completionPercent}%`],
         ].map(([label, value]) => (
           <div key={String(label)} className="rounded-2xl bg-white px-4 py-3 ring-1 ring-night-900/10 dark:bg-night-900 dark:ring-white/10">
