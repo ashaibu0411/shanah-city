@@ -10,7 +10,7 @@ The Senior Pastor verified this campaign in the Twilio Console on December 10, 2
 | Description | Messages include church announcements, service reminders, upcoming events, ministry updates, visitor follow-ups and children's ministry notifications. |
 | Sample message 4 | Shanah City Church Kids Ministry: Your attention is requested at the Kids Ministry check-in station. Please contact a team member. Reply STOP to unsubscribe. |
 
-Kids Ministry operational SMS uses `COMMUNICATIONS_KIDS_ENABLED`. A stored opt-in keeps its original disclosure version and scope. Children's ministry texts require the December 10, 2026 disclosure or the `childrens-ministry` scope token. `SMS_SENDING_ENABLED`, finance acknowledgements, Covenant Partner SMS, and WhatsApp stay off.
+Kids Ministry operational SMS uses `COMMUNICATIONS_KIDS_ENABLED`. A stored opt-in keeps its original disclosure version and scope. Children's ministry texts require the December 10, 2026 disclosure or the `childrens-ministry` scope token. `SMS_SENDING_ENABLED` stays unset. The Senior Pastor's December 11, 2026 operating authorization is recorded separately in `docs/COMMUNICATIONS_PASTOR_AUTHORIZATION.md`. That document is not an additional Twilio approval.
 
 Prior rejection 30923 (forced consent) remains addressed on `https://shanahcity.org/sms-consent`.
 

@@ -12,6 +12,7 @@ type Conversation = {
   lastMessageAt: string;
   windowOpen: boolean;
   assignedToMe: boolean;
+  member?: boolean;
 };
 
 type ThreadMessage = { id: string; direction: string; body: string; status: string; createdAt: string };
@@ -102,6 +103,7 @@ export function WhatsAppInbox({ preview }: { preview?: Inbox }) {
                 <span className="wa-avatar" aria-hidden="true">{row.initials}</span>
                 <span className="wa-copy">
                   <strong>{row.name}</strong>
+                  {row.member ? <small>Member</small> : null}
                   <small>{row.preview || "No message yet"}</small>
                 </span>
                 <span className="wa-meta">

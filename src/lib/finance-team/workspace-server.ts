@@ -4,6 +4,9 @@ import { createGivingRecord } from "@/lib/giving-server";
 import { recordPushInboxItem } from "@/lib/push-inbox-server";
 import { sendPushToUsers } from "@/lib/push-server";
 import { inspectSmsConsent, normalizeUsPhone } from "@/lib/sms-server";
+import { denverParts } from "@/lib/communications/schedule";
+import { PASTOR_AUTHORIZATION_AT } from "@/lib/communications/pastor-authorization";
+import { inQuietHours } from "@/lib/covenant-partners/logic";
 import { financeReceiptUrl } from "@/lib/finance-team/receipt-link";
 import {
   acknowledgmentAlreadySettled,
@@ -369,6 +372,9 @@ async function deliverAcknowledgment(contributionId: string, resend: number) {
       if (process.env.FINANCE_SMS_ACK_APPROVED !== "true" || !smsAllowed) {
         return prisma.financeAcknowledgment.update({ where: { id: row.id }, data: { status: "skipped_no_consent" } });
       }
+      if (inQuietHours(Number(denverParts(new Date()).hour), 21, 8)) {
+        return prisma.financeAcknowledgment.update({ where: { id: row.id }, data: { status: "queued", error: "quiet_hours" } });
+      }
       const sent = await sendThankYouSms(phone, contribution.id);
       return prisma.financeAcknowledgment.update({
         where: { id: row.id },
@@ -415,6 +421,33 @@ async function sendThankYouSms(phone: string, contributionId: string) {
     enabled: true,
   });
   return result.submitted;
+}
+
+/** Sends only thank-you texts that waited for quiet hours after the pastor authorization. It does not create gifts or replay earlier ones. */
+export async function releaseQueuedFinanceSms(now = new Date()) {
+  if (process.env.FINANCE_SMS_ACK_APPROVED !== "true") return { released: 0, waiting: false };
+  if (inQuietHours(Number(denverParts(now).hour), 21, 8)) return { released: 0, waiting: true };
+  const rows = await prisma.financeAcknowledgment.findMany({
+    where: { status: "queued", channel: "sms", error: "quiet_hours", createdAt: { gte: PASTOR_AUTHORIZATION_AT } },
+    take: 20,
+    orderBy: { createdAt: "asc" },
+  });
+  let released = 0;
+  for (const row of rows) {
+    const contribution = await prisma.financeContribution.findUnique({ where: { id: row.contributionId }, select: { donorPhone: true, status: true } });
+    const phone = contribution?.donorPhone ? normalizeUsPhone(contribution.donorPhone) : null;
+    if (!phone || contribution?.status !== "verified") {
+      await prisma.financeAcknowledgment.update({ where: { id: row.id }, data: { status: "skipped", error: "not_eligible" } });
+      continue;
+    }
+    const sent = await sendThankYouSms(phone, row.contributionId);
+    await prisma.financeAcknowledgment.update({
+      where: { id: row.id },
+      data: { status: sent ? "accepted" : "failed", error: sent ? null : "sms_not_delivered", sentAt: sent ? new Date() : null },
+    });
+    if (sent) released += 1;
+  }
+  return { released, waiting: false };
 }
 
 export async function resendAcknowledgment(actor: FinanceActor, contributionId: string) {

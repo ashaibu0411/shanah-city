@@ -55,3 +55,52 @@ export function whatsAppReplyDecision(input: {
   }
   return { ok: false, mode: "blocked" as const, reason: "That WhatsApp template is not on the approved list." };
 }
+
+const WHATSAPP_STOP = new Set(["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"]);
+
+/** STOP suppresses WhatsApp only. START and HELP never restore consent and never touch SMS consent. */
+export function whatsAppKeyword(body: string): "stop" | "start" | "help" | null {
+  const word = body.trim().toUpperCase();
+  if (WHATSAPP_STOP.has(word)) return "stop";
+  if (word === "START" || word === "UNSTOP") return "start";
+  if (word === "HELP" || word === "INFO") return "help";
+  return null;
+}
+
+export function whatsAppKeywordGrantsConsent(keyword: ReturnType<typeof whatsAppKeyword>) {
+  void keyword;
+  return false;
+}
+
+function usDigits(value: string) {
+  const raw = value.replace(/\D/g, "");
+  if (raw.length === 11 && raw.startsWith("1")) return raw.slice(1);
+  if (raw.length === 10) return raw;
+  return "";
+}
+
+export function memberNameForPhone(phone: string, people: { name: string; displayName?: string | null; phone: string | null }[]) {
+  const target = usDigits(phone);
+  if (!target) return null;
+  const person = people.find((row) => usDigits(row.phone ?? "") === target);
+  const name = (person?.displayName || person?.name || "").trim();
+  return name || null;
+}
+
+/** Separate from the SMS budget. A missing saved limit uses the same $25 ceiling. */
+export function whatsAppSpendDecision(input: { limitCents: number; spentCents: number; nextCents: number }) {
+  const limit = input.limitCents > 0 ? input.limitCents : 0;
+  const projected = Math.max(0, input.spentCents) + Math.max(0, input.nextCents);
+  const allowed = limit > 0 && projected <= limit;
+  return {
+    allowed,
+    reason: allowed ? null : "This reply would exceed the monthly WhatsApp limit.",
+  };
+}
+
+export function whatsAppRecentDuplicate(input: { body: string; recentBody: string | null; recentAt: Date | null; now?: Date; windowMs?: number }) {
+  if (!input.recentBody || !input.recentAt) return false;
+  if (input.recentBody.trim() !== input.body.trim()) return false;
+  const now = input.now ?? new Date();
+  return now.getTime() - input.recentAt.getTime() < (input.windowMs ?? 120_000);
+}
