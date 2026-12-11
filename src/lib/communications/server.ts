@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { useDatabase } from "@/lib/use-database";
 import { isSeniorPastorUser } from "@/lib/anedot-pastor";
 import { canManageAsAdmin } from "@/lib/admin-access-server";
 import { communicationsSmsProvider, inspectSmsConsent, normalizeUsPhone, smsTransportConfigured } from "@/lib/sms-server";
@@ -26,6 +27,16 @@ async function consented(phone: string) {
 }
 
 export async function loadCommunicationsAccess(userId: string) {
+  if (!useDatabase()) {
+    const [seniorPastor, administrator] = await Promise.all([
+      isSeniorPastorUser(userId),
+      canManageAsAdmin({ id: userId }),
+    ]);
+    return {
+      access: resolveCommunicationsAccess({ signedIn: true, seniorPastor, administrator, ledGroupIds: [] }),
+      groups: [] as { id: string; name: string; memberIds: unknown; adminIds: unknown }[],
+    };
+  }
   const [seniorPastor, administrator, groups] = await Promise.all([
     isSeniorPastorUser(userId),
     canManageAsAdmin({ id: userId }),

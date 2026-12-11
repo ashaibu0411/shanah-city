@@ -82,6 +82,15 @@
     color-scheme: dark;
   }
 
+  .app-main :is(input, select, textarea) {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .app-main .grid > * {
+    min-width: 0;
+  }
+
   body {
     background-color: var(--color-bg);
     color: var(--color-ink);

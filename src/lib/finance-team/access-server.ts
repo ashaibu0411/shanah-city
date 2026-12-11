@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { canManageAsAdmin } from "@/lib/admin-access-server";
+import { useDatabase } from "@/lib/use-database";
 import type { PublicMember } from "@/lib/auth-types";
 import { isSeniorPastor } from "@/lib/marriage-counselor-assignment-authority";
 import {
@@ -36,14 +37,16 @@ export async function getFinanceActor(user: PublicMember | null): Promise<Financ
   const [isAdmin, senior, grants] = await Promise.all([
     canManageAsAdmin(user),
     isSeniorPastor(user).catch(() => false),
-    prisma.delegatedPermission.findMany({
-      where: {
-        userId: user.id,
-        active: true,
-        permission: { in: [...Object.values(FINANCE_ROLE_PERMISSION), FINANCE_ACCESS_ADMIN_PERMISSION, ...financeReconcilePermissionKeys()] },
-      },
-      select: { permission: true },
-    }),
+    useDatabase()
+      ? prisma.delegatedPermission.findMany({
+          where: {
+            userId: user.id,
+            active: true,
+            permission: { in: [...Object.values(FINANCE_ROLE_PERMISSION), FINANCE_ACCESS_ADMIN_PERMISSION, ...financeReconcilePermissionKeys()] },
+          },
+          select: { permission: true },
+        })
+      : Promise.resolve([]),
   ]);
   const roles = grants
     .map((grant) => roleFromPermission(grant.permission))

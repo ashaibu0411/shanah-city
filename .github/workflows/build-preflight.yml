@@ -25,4 +25,5 @@ jobs:
       - run: npm ci
       - run: npm run test:vercel:cron
       - run: npm run test:fasting:guide
+      - run: npm run test:theme:qa
       - run: npx tsc --noEmit

@@ -26,7 +26,7 @@ export function TopBar() {
 
   return (
     <header className="app-topbar-premium sticky top-0 z-40 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 md:px-6">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 md:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Link href="/" className="flex shrink-0 items-center gap-2">
             <BrandLogo size="md" priority />
@@ -41,7 +41,7 @@ export function TopBar() {
           )}
         </div>
 
-        <div className="flex items-center gap-2 md:gap-4">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 md:gap-3">
           <ThemeControl variant="desktop" />
           <TextSizeControl variant="desktop" />
           <CampusSelector />
@@ -74,7 +74,7 @@ export function TopBar() {
 
           <ExternalLink
             href={site.website}
-            className="hidden rounded-full border border-night-900/15 px-3 py-1.5 text-xs font-semibold text-night-700 transition hover:bg-white dark:hover:bg-white/10 lg:inline-flex"
+            className="hidden rounded-full border border-night-900/15 px-3 py-1.5 text-xs font-semibold text-night-700 transition hover:bg-white dark:hover:bg-white/10 xl:inline-flex"
           >
             shanahcity.org
           </ExternalLink>

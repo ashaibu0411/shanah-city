@@ -1,0 +1,37 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const port = process.env.THEME_QA_PORT ?? "3107";
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${port}`;
+
+export default defineConfig({
+  testDir: "e2e",
+  testMatch: "theme-responsive-qa.spec.ts",
+  fullyParallel: true,
+  forbidOnly: Boolean(process.env.CI),
+  workers: process.env.CI ? 2 : 2,
+  timeout: 120_000,
+  retries: process.env.CI ? 1 : 0,
+  outputDir: "test-results/playwright-theme-qa",
+  reporter: [["list"]],
+  globalSetup: "./scripts/e2e-theme-qa-setup.ts",
+  globalTeardown: "./scripts/theme-qa-report.ts",
+  use: {
+    baseURL,
+    trace: "off",
+    screenshot: "only-on-failure",
+    ...devices["Desktop Chrome"],
+  },
+  webServer: process.env.PLAYWRIGHT_BASE_URL
+    ? undefined
+    : {
+        command: "node scripts/e2e-webserver.cjs",
+        url: baseURL,
+        reuseExistingServer: false,
+        timeout: 180_000,
+        env: {
+          ...process.env,
+          E2E_PORT: port,
+          PORT: port,
+        },
+      },
+});
