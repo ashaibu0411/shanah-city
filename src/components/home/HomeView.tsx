@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useAppShell } from "@/components/app/AppShellContext";
+import { BirthdayProfileReminder } from "@/components/birthday/BirthdayProfileReminder";
 import { PremiumHomeDesktop } from "@/components/home/premium/PremiumHomeDesktop";
 import { PremiumHomeMobile } from "@/components/home/premium/PremiumHomeMobile";
 import { useUrgentAlertHighlight } from "@/components/home/useUrgentAlertHighlight";
@@ -47,8 +48,18 @@ export function HomeView({
   const mobile = layoutReady ? isMobileApp : initialMobile;
 
   if (mobile) {
-    return <PremiumHomeMobile {...shared} latestSermon={latestSermon} />;
+    return (
+      <>
+        <BirthdayProfileReminder />
+        <PremiumHomeMobile {...shared} latestSermon={latestSermon} />
+      </>
+    );
   }
 
-  return <PremiumHomeDesktop publicPhotos={publicPhotos} {...shared} latestSermon={latestSermon} />;
+  return (
+    <>
+      <BirthdayProfileReminder />
+      <PremiumHomeDesktop publicPhotos={publicPhotos} {...shared} latestSermon={latestSermon} />
+    </>
+  );
 }

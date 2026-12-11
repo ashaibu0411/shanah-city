@@ -6,6 +6,7 @@ export type AdminPortalPermissions = {
   canAccessMarriageCounselorAssignments?: boolean;
   canManageAttendance?: boolean;
   canManageCertificates?: boolean;
+  canManageBirthdays?: boolean;
 };
 
 export const ADMIN_PORTAL_LINKS = [
@@ -82,6 +83,12 @@ export const ADMIN_PORTAL_LINKS = [
     adminOnly: true,
   },
   {
+    href: "/admin/birthdays",
+    label: "Birthday Celebration Center",
+    description: "Local parish birthdays, sharing permissions, templates, and held publishing",
+    birthdaysAllowed: true,
+  },
+  {
     href: "/admin/certificates",
     label: "Certificates",
     description: "Baby dedication certificates, private history, and print settings",
@@ -132,7 +139,8 @@ export function canAccessAdminPortal(permissions: AdminPortalPermissions) {
     permissions.canReviewMinistryReports ||
     permissions.canAccessFinance ||
     Boolean(permissions.canManageAttendance) ||
-    Boolean(permissions.canManageCertificates)
+    Boolean(permissions.canManageCertificates) ||
+    Boolean(permissions.canManageBirthdays)
   );
 }
 
@@ -143,6 +151,9 @@ export function filterAdminPortalLinks(permissions: AdminPortalPermissions) {
     }
     if ("certificatesAllowed" in link && link.certificatesAllowed) {
       return Boolean(permissions.canManageCertificates);
+    }
+    if ("birthdaysAllowed" in link && link.birthdaysAllowed) {
+      return Boolean(permissions.canManageBirthdays);
     }
     if ("marriageCounselorAssignmentsAllowed" in link && link.marriageCounselorAssignmentsAllowed) {
       return Boolean(permissions.canAccessMarriageCounselorAssignments);

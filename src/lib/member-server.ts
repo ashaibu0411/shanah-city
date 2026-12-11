@@ -1,3 +1,6 @@
+import { canSeeBirthdayCelebration, isBirthdayCelebrationPost } from "@/lib/birthday-center";
+import { isSeniorPastor } from "@/lib/marriage-counselor-assignment-authority";
+import { parseMemberParticipationType } from "@/lib/member-participation";
 import { canAccessCovenantCommunity } from "@/lib/covenant-community-access";
 import { isCovenantCommunityPost } from "@/lib/covenant-community-privacy";
 import { presentCommunityPostForViewer } from "@/lib/community-poster";
@@ -35,16 +38,23 @@ function withoutCovenantCommunityPosts(posts: CommunityPost[]) {
 export async function listVisibleCommunityPosts(viewerId?: string | null) {
   const posts = withoutCovenantCommunityPosts(withoutConfirmedQaPosts(await getCommunityPosts()));
   if (!viewerId) {
-    return posts.filter((post) => !post.targetGroupId);
+    return posts.filter((post) => !post.targetGroupId && !isBirthdayCelebrationPost(post));
   }
 
   const viewer = await getUserById(viewerId);
-  if (viewer && (await canManageAsAdmin(viewer))) {
-    return posts;
-  }
+  const admin = Boolean(viewer && ((await canManageAsAdmin(viewer)) || (await isSeniorPastor(viewer))));
+  const visible = posts.filter((post) => {
+    if (!isBirthdayCelebrationPost(post)) return true;
+    return canSeeBirthdayCelebration(viewer ? {
+      campusId: viewer.campusId,
+      participationType: parseMemberParticipationType(viewer.participationType),
+      admin,
+    } : null);
+  });
+  if (admin) return visible;
 
   const groupIds = await getMemberGroupIds(viewerId);
-  return posts.filter((post) => {
+  return visible.filter((post) => {
     if (!post.targetGroupId) return true;
     return groupIds.includes(post.targetGroupId);
   });

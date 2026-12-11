@@ -1,0 +1,457 @@
+import { randomUUID } from "crypto";
+import { isSeniorPastorUser } from "@/lib/anedot-pastor";
+import {
+  BIRTHDAY_AUTHOR,
+  DEFAULT_BIRTHDAY_MESSAGES,
+  LOCAL_PARISH_CAMPUS,
+  birthdayPublishingEnabled,
+  buildCelebrationContent,
+  celebrationDate,
+  celebrationDisplayName,
+  chooseBirthdayMessage,
+  parseBirthdayCelebration,
+  parishEligibility,
+  planBirthdayCelebrations,
+  profileBirthdayMissing,
+  validBirthday,
+  type BirthdayPerson,
+  type BirthdayTemplate,
+  type Feb29Policy,
+  type ParishStanding,
+} from "@/lib/birthday-center";
+import { canUseDelegatedPermission } from "@/lib/delegated-permissions-server";
+import { prisma } from "@/lib/db";
+import { denverIsoDate } from "@/lib/finance-team/periods";
+import { recordPushInboxItem } from "@/lib/push-inbox-server";
+import type { PublicMember } from "@/lib/auth-types";
+
+export async function canManageBirthdays(user: Pick<PublicMember, "id"> | null) {
+  if (!user) return false;
+  if (await isSeniorPastorUser(user.id)) return true;
+  return canUseDelegatedPermission(user as PublicMember, "birthdays.manage");
+}
+
+export async function readBirthdayPreferences(userId: string) {
+  const row = await prisma.memberBirthday.findUnique({ where: { userId } });
+  return {
+    month: row?.month ?? null,
+    day: row?.day ?? null,
+    shareInCommunity: row?.shareInCommunity ?? false,
+    notifyInApp: row?.notifyInApp ?? false,
+    isMinor: row?.isMinor ?? false,
+    guardianConsent: row?.guardianConsent ?? false,
+    complete: !profileBirthdayMissing(row?.month, row?.day),
+  };
+}
+
+export async function saveOwnBirthday(
+  userId: string,
+  input: { month: number; day: number; shareInCommunity?: boolean; notifyInApp?: boolean; isMinor?: boolean },
+) {
+  if (!validBirthday(input.month, input.day)) {
+    throw new Error("Birth month and day are required.");
+  }
+  const current = await prisma.memberBirthday.findUnique({ where: { userId } });
+  const isMinor = Boolean(input.isMinor);
+  const guardianConsent = current?.guardianConsent ?? false;
+  const share = Boolean(input.shareInCommunity) && !(isMinor && !guardianConsent);
+  const saved = await prisma.memberBirthday.upsert({
+    where: { userId },
+    create: {
+      userId,
+      month: input.month,
+      day: input.day,
+      shareInCommunity: share,
+      notifyInApp: Boolean(input.notifyInApp),
+      isMinor,
+      guardianConsent,
+    },
+    update: {
+      month: input.month,
+      day: input.day,
+      shareInCommunity: share,
+      notifyInApp: Boolean(input.notifyInApp),
+      isMinor,
+    },
+  });
+  return readBirthdayPreferences(saved.userId);
+}
+
+function standingOf(value: string | undefined): ParishStanding {
+  if (value === "inactive" || value === "suspended") return value;
+  return "active";
+}
+
+function policyOf(value: string | undefined): Feb29Policy {
+  if (value === "february-28" || value === "skip") return value;
+  return "march-1";
+}
+
+async function audit(actorId: string, action: string, detail: string) {
+  await prisma.birthdayAuditEvent.create({
+    data: { actorId, action, detail },
+  });
+}
+
+async function loadCenterRecords() {
+  const [users, birthdays, standings, templates, settings, celebrations, audits] = await Promise.all([
+    prisma.user.findMany({
+      select: {
+        id: true,
+        name: true,
+        displayName: true,
+        campusId: true,
+        participationType: true,
+        avatarUrl: true,
+      },
+    }),
+    prisma.memberBirthday.findMany(),
+    prisma.memberParishStanding.findMany(),
+    prisma.birthdayMessageTemplate.findMany({ orderBy: { sortOrder: "asc" } }),
+    prisma.birthdaySetting.findMany(),
+    prisma.birthdayCelebration.findMany({ orderBy: { createdAt: "desc" }, take: 200 }),
+    prisma.birthdayAuditEvent.findMany({ orderBy: { createdAt: "desc" }, take: 40 }),
+  ]);
+  return { users, birthdays, standings, templates, settings, celebrations, audits };
+}
+
+function peopleFrom(records: Awaited<ReturnType<typeof loadCenterRecords>>): BirthdayPerson[] {
+  const birthdays = new Map(records.birthdays.map((row) => [row.userId, row]));
+  const standings = new Map(records.standings.map((row) => [row.userId, row.standing]));
+  return records.users.map((user) => {
+    const birthday = birthdays.get(user.id);
+    return {
+      userId: user.id,
+      name: user.name,
+      displayName: user.displayName,
+      campusId: user.campusId,
+      participationType: user.participationType,
+      standing: standingOf(standings.get(user.id)),
+      month: birthday?.month ?? null,
+      day: birthday?.day ?? null,
+      shareInCommunity: birthday?.shareInCommunity ?? false,
+      notifyInApp: birthday?.notifyInApp ?? false,
+      isMinor: birthday?.isMinor ?? false,
+      guardianConsent: birthday?.guardianConsent ?? false,
+      avatarUrl: user.avatarUrl,
+    };
+  });
+}
+
+function templatesFrom(rows: { id: string; body: string; active: boolean }[]): BirthdayTemplate[] {
+  if (!rows.length) {
+    return DEFAULT_BIRTHDAY_MESSAGES.map((body, index) => ({ id: `m${String(index + 1).padStart(2, "0")}`, body, active: true }));
+  }
+  return rows;
+}
+
+export async function birthdayCenterSnapshot(today = denverIsoDate()) {
+  const records = await loadCenterRecords();
+  const people = peopleFrom(records);
+  const settings = new Map(records.settings.map((row) => [row.key, row.value]));
+  const policy = policyOf(settings.get("feb29"));
+  const paused = settings.get("paused") === "true";
+  const year = Number(today.slice(0, 4));
+  const described = people.map((person) => {
+    const parish = parishEligibility(person);
+    const date = person.month && person.day ? celebrationDate(person.month, person.day, year, policy) : null;
+    return {
+      userId: person.userId,
+      name: celebrationDisplayName(person),
+      campusId: person.campusId,
+      participationType: person.participationType,
+      standing: person.standing,
+      month: person.month,
+      day: person.day,
+      shareInCommunity: person.shareInCommunity,
+      notifyInApp: person.notifyInApp,
+      isMinor: person.isMinor,
+      guardianConsent: person.guardianConsent,
+      eligible: parish.ok,
+      reason: parish.ok ? "eligible" : parish.reason,
+      celebrationDate: date,
+    };
+  });
+  const localMembers = described.filter((person) => person.campusId === LOCAL_PARISH_CAMPUS && person.participationType === "member");
+  const withBirthday = described.filter((person) => person.month && person.day);
+  return {
+    today,
+    publishing: birthdayPublishingEnabled(today),
+    paused,
+    policy,
+    templates: templatesFrom(records.templates).map((template) => ({
+      ...template,
+      sortOrder: records.templates.find((row) => row.id === template.id)?.sortOrder ?? 0,
+    })),
+    people: described,
+    stats: {
+      members: described.length,
+      localMembers: localMembers.length,
+      withBirthday: withBirthday.length,
+      missingBirthday: described.length - withBirthday.length,
+      sharing: described.filter((person) => person.shareInCommunity).length,
+      eligible: described.filter((person) => person.eligible).length,
+    },
+    celebrations: records.celebrations.map((row) => ({
+      id: row.id,
+      userId: row.userId,
+      year: row.year,
+      status: row.status,
+      displayName: row.displayName,
+      reason: row.reason,
+      publishedAt: row.publishedAt?.toISOString() ?? null,
+    })),
+    audits: records.audits.map((row) => ({
+      id: row.id,
+      action: row.action,
+      detail: row.detail,
+      createdAt: row.createdAt.toISOString(),
+    })),
+  };
+}
+
+export async function previewCelebration(actorId: string, userId: string, today = denverIsoDate()) {
+  const snapshot = await birthdayCenterSnapshot(today);
+  const person = snapshot.people.find((entry) => entry.userId === userId);
+  if (!person) return { error: "Member not found." as const };
+  const template = chooseBirthdayMessage(snapshot.templates, [], `${person.userId}:preview`);
+  const card = person.month && person.day
+    ? parseBirthdayCelebration(buildCelebrationContent(person.name, template.body))
+    : null;
+  await audit(actorId, "preview", `Previewed ${person.name}. Nothing was published.`);
+  return {
+    person,
+    blocked: birthdayPublishingEnabled(today) ? null : "disabled_until_2027-01-01",
+    skipped: person.eligible ? null : person.reason,
+    card,
+    wouldPublish: Boolean(person.eligible && person.celebrationDate === today && birthdayPublishingEnabled(today)),
+  };
+}
+
+export async function publishBirthdayRun(input: {
+  actorId: string;
+  mode: "automatic" | "manual";
+  manualUserId?: string;
+  now?: Date;
+}) {
+  const now = input.now ?? new Date();
+  const today = denverIsoDate(now);
+  const hour = Number(new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Denver",
+    hour: "numeric",
+    hourCycle: "h23",
+  }).format(now));
+  if (!birthdayPublishingEnabled(today)) {
+    if (input.mode === "manual") await audit(input.actorId, "publish_blocked", "Manual publishing is off until January 1, 2027.");
+    return { published: 0, blocked: "disabled_until_2027-01-01" as const, posts: [] as string[] };
+  }
+
+  const records = await loadCenterRecords();
+  const settings = new Map(records.settings.map((row) => [row.key, row.value]));
+  const plan = planBirthdayCelebrations({
+    today,
+    hour,
+    paused: settings.get("paused") === "true",
+    policy: policyOf(settings.get("feb29")),
+    mode: input.mode,
+    manualUserId: input.manualUserId,
+    templates: templatesFrom(records.templates),
+    usedTemplateIds: records.celebrations.filter((row) => row.year === Number(today.slice(0, 4)) && row.templateId).map((row) => row.templateId!),
+    existing: records.celebrations.map((row) => ({ userId: row.userId, year: row.year, status: row.status })),
+    people: peopleFrom(records),
+  });
+  if (plan.blocked) {
+    await audit(input.actorId, "publish_blocked", plan.blocked);
+    return { published: 0, blocked: plan.blocked, posts: [] as string[] };
+  }
+
+  const posts: string[] = [];
+  for (const planned of plan.posts) {
+    const fresh = await prisma.memberBirthday.findUnique({ where: { userId: planned.userId } });
+    const user = await prisma.user.findUnique({
+      where: { id: planned.userId },
+      select: { id: true, name: true, displayName: true, campusId: true, participationType: true, avatarUrl: true },
+    });
+    const standing = await prisma.memberParishStanding.findUnique({ where: { userId: planned.userId } });
+    if (!user || !fresh) continue;
+    const person: BirthdayPerson = {
+      userId: user.id,
+      name: user.name,
+      displayName: user.displayName,
+      campusId: user.campusId,
+      participationType: user.participationType,
+      standing: standingOf(standing?.standing),
+      month: fresh.month,
+      day: fresh.day,
+      shareInCommunity: fresh.shareInCommunity,
+      notifyInApp: fresh.notifyInApp,
+      isMinor: fresh.isMinor,
+      guardianConsent: fresh.guardianConsent,
+      avatarUrl: user.avatarUrl,
+    };
+    const recheck = planBirthdayCelebrations({
+      today,
+      hour: 7,
+      paused: false,
+      policy: policyOf(settings.get("feb29")),
+      mode: "manual",
+      manualUserId: person.userId,
+      templates: templatesFrom(records.templates),
+      usedTemplateIds: [],
+      existing: [],
+      people: [person],
+    });
+    if (!recheck.posts.length) {
+      await prisma.birthdayCelebration.upsert({
+        where: { userId_year: { userId: person.userId, year: planned.year } },
+        create: {
+          id: randomUUID(),
+          userId: person.userId,
+          year: planned.year,
+          status: "skipped",
+          reason: recheck.skipped[0]?.reason ?? "ineligible",
+          displayName: planned.displayName,
+          attemptedAt: now,
+        },
+        update: { status: "skipped", reason: recheck.skipped[0]?.reason ?? "ineligible", attemptedAt: now },
+      });
+      continue;
+    }
+    const current = recheck.posts[0];
+    try {
+      await prisma.$transaction(async (tx) => {
+        const existing = await tx.birthdayCelebration.findUnique({
+          where: { userId_year: { userId: current.userId, year: current.year } },
+        });
+        if (existing?.status === "published" || existing?.status === "publishing") {
+          throw new Error("duplicate");
+        }
+        const already = await tx.communityPost.findUnique({ where: { id: current.postId } });
+        if (!already) {
+          await tx.communityPost.create({
+            data: {
+              id: current.postId,
+              author: BIRTHDAY_AUTHOR,
+              authorId: null,
+              campusId: LOCAL_PARISH_CAMPUS,
+              content: current.content,
+              mediaUrl: current.avatarUrl,
+              mediaType: current.avatarUrl ? "image" : null,
+              timeAgo: "Today",
+              type: "praise",
+              reactions: 0,
+              createdAt: now,
+            },
+          });
+        }
+        if (existing) {
+          await tx.birthdayCelebration.update({
+            where: { id: existing.id },
+            data: {
+              status: "published",
+              postId: current.postId,
+              templateId: current.templateId,
+              displayName: current.displayName,
+              reason: null,
+              attemptedAt: now,
+              publishedAt: now,
+            },
+          });
+        } else {
+          await tx.birthdayCelebration.create({
+            data: {
+              id: randomUUID(),
+              userId: current.userId,
+              year: current.year,
+              status: "published",
+              postId: current.postId,
+              templateId: current.templateId,
+              displayName: current.displayName,
+              attemptedAt: now,
+              publishedAt: now,
+            },
+          });
+        }
+      });
+      posts.push(current.postId);
+      if (current.notifyInApp) {
+        await recordPushInboxItem(
+          current.userId,
+          { title: "Happy birthday", body: "Your church family can celebrate with you in Community today.", url: "/community" },
+          `birthday-inbox:${current.year}:${current.userId}`,
+        );
+      }
+      await audit(input.actorId, "published", `Published ${current.displayName} for ${current.year}.`);
+    } catch (error) {
+      const duplicate = error instanceof Error && error.message === "duplicate";
+      if (!duplicate) {
+        await prisma.birthdayCelebration.upsert({
+          where: { userId_year: { userId: current.userId, year: current.year } },
+          create: {
+            id: randomUUID(),
+            userId: current.userId,
+            year: current.year,
+            status: "failed",
+            reason: "publish_failed",
+            displayName: current.displayName,
+            attemptedAt: now,
+          },
+          update: { status: "failed", reason: "publish_failed", attemptedAt: now },
+        });
+        await audit(input.actorId, "publish_failed", current.displayName);
+      }
+    }
+  }
+  return { published: posts.length, blocked: null, posts };
+}
+
+export async function saveBirthdayTemplate(actorId: string, id: string, body: string) {
+  const text = body.trim();
+  if (text.length < 12 || text.length > 400) throw new Error("Write a short celebration message.");
+  if (/@|phone|years old|\b19\d{2}\b|\b20\d{2}\b/i.test(text)) throw new Error("Keep ages, years, and contact details out of the message.");
+  await prisma.birthdayMessageTemplate.update({ where: { id }, data: { body: text, updatedBy: actorId } });
+  await audit(actorId, "template", `Updated message ${id}.`);
+}
+
+export async function saveBirthdayOperations(actorId: string, input: { policy?: string; paused?: boolean }) {
+  if (input.policy) {
+    const policy = policyOf(input.policy);
+    await prisma.birthdaySetting.upsert({
+      where: { key: "feb29" },
+      create: { key: "feb29", value: policy, updatedBy: actorId },
+      update: { value: policy, updatedBy: actorId },
+    });
+    await audit(actorId, "feb29", policy);
+  }
+  if (typeof input.paused === "boolean") {
+    await prisma.birthdaySetting.upsert({
+      where: { key: "paused" },
+      create: { key: "paused", value: input.paused ? "true" : "false", updatedBy: actorId },
+      update: { value: input.paused ? "true" : "false", updatedBy: actorId },
+    });
+    await audit(actorId, input.paused ? "pause" : "resume", input.paused ? "Automation paused." : "Automation resumed.");
+  }
+}
+
+export async function saveParishStanding(actorId: string, userId: string, standing: string) {
+  const next = standingOf(standing);
+  if (standing !== "active" && standing !== "inactive" && standing !== "suspended") {
+    throw new Error("Choose active, inactive, or suspended.");
+  }
+  await prisma.memberParishStanding.upsert({
+    where: { userId },
+    create: { userId, standing: next, updatedBy: actorId },
+    update: { standing: next, updatedBy: actorId },
+  });
+  await audit(actorId, "standing", `${userId} ${next}`);
+}
+
+export async function saveGuardianConsent(actorId: string, userId: string, consent: boolean) {
+  const row = await prisma.memberBirthday.findUnique({ where: { userId } });
+  if (!row) throw new Error("This member has not saved a birthday yet.");
+  await prisma.memberBirthday.update({
+    where: { userId },
+    data: { guardianConsent: consent, shareInCommunity: consent ? row.shareInCommunity : false },
+  });
+  await audit(actorId, "guardian", `${userId} ${consent ? "granted" : "withdrawn"}`);
+}

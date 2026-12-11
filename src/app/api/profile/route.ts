@@ -18,6 +18,7 @@ import {
   rateLimitResponse,
 } from "@/lib/rate-limit-server";
 import { createFamilyMemberId } from "@/lib/family-member-id";
+import { saveOwnBirthday } from "@/lib/birthday-server";
 import { parseMemberParticipationType } from "@/lib/member-participation";
 import type { FamilyMember } from "@/lib/auth-types";
 
@@ -96,6 +97,27 @@ export async function PATCH(request: Request) {
   if (body.action === "remove_family") {
     const member = await removeFamilyMember(user.id, body.memberId);
     return NextResponse.json({ user: member ? toPublicMember(member) : null });
+  }
+
+  if (body.userId && String(body.userId) !== user.id) {
+    return NextResponse.json({ error: "You can only update your own profile." }, { status: 403 });
+  }
+
+  if (body.birthMonth !== undefined || body.birthDay !== undefined) {
+    try {
+      await saveOwnBirthday(user.id, {
+        month: Number(body.birthMonth),
+        day: Number(body.birthDay),
+        shareInCommunity: Boolean(body.shareInCommunity),
+        notifyInApp: Boolean(body.notifyInApp),
+        isMinor: Boolean(body.isMinor),
+      });
+    } catch (error) {
+      return NextResponse.json(
+        { error: error instanceof Error ? error.message : "Birth month and day are required." },
+        { status: 400 },
+      );
+    }
   }
 
   const updated = await updateUserProfile(user.id, {

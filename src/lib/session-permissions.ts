@@ -17,6 +17,7 @@ import { getTemperamentShepherdingHubPermissions } from "@/lib/temperament-sheph
 import { getAskShepherdSessionPermission } from "@/lib/ask-shepherd-access-server";
 import { canModerateMiracleWall } from "@/lib/miracle-wall-access-server";
 import { userCanOpenAttendanceAdmin } from "@/lib/attendance-access-server";
+import { canManageBirthdays } from "@/lib/birthday-server";
 import { canManageCertificates } from "@/lib/certificates/access-server";
 import type { PublicMember } from "@/lib/auth-types";
 
@@ -47,6 +48,7 @@ const defaultPermissions = {
   canModerateMiracleWall: false,
   canManageAttendance: false,
   canManageCertificates: false,
+  canManageBirthdays: false,
 };
 
 export async function getSessionPermissions(user: PublicMember | null) {
@@ -73,6 +75,7 @@ export async function getSessionPermissions(user: PublicMember | null) {
     moderateMiracleWall,
     attendanceAdmin,
     certificates,
+    birthdays,
   ] = await Promise.all([
     getGalleryUploadPermissions(user),
     getDevotionWritePermissions(user),
@@ -92,6 +95,7 @@ export async function getSessionPermissions(user: PublicMember | null) {
     canModerateMiracleWall(user),
     userCanOpenAttendanceAdmin(user),
     canManageCertificates(user),
+    canManageBirthdays(user),
   ]);
 
   return {
@@ -116,5 +120,6 @@ export async function getSessionPermissions(user: PublicMember | null) {
     canModerateMiracleWall: moderateMiracleWall,
     canManageAttendance: attendanceAdmin,
     canManageCertificates: certificates,
+    canManageBirthdays: birthdays,
   };
 }

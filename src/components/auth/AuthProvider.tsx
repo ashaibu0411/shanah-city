@@ -39,6 +39,7 @@ type AuthPermissions = {
   canModerateMiracleWall: boolean;
   canManageAttendance: boolean;
   canManageCertificates: boolean;
+  canManageBirthdays: boolean;
 };
 
 type AuthContextValue = {
@@ -78,6 +79,7 @@ const defaultPermissions: AuthPermissions = {
   canModerateMiracleWall: false,
   canManageAttendance: false,
   canManageCertificates: false,
+  canManageBirthdays: false,
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);

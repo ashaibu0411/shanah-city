@@ -67,12 +67,67 @@ model Session {
   expiresAt DateTime
 }
 
-/// Month and day only. Automated birthday posts stay off until 2027-01-01.
+/// Month and day only. Year is never stored. Publishing stays off until 2027-01-01.
 model MemberBirthday {
+  userId           String   @id
+  month            Int
+  day              Int
+  shareInCommunity Boolean  @default(false)
+  notifyInApp      Boolean  @default(false)
+  isMinor          Boolean  @default(false)
+  guardianConsent  Boolean  @default(false)
+  updatedAt        DateTime @updatedAt
+}
+
+/// Verified parish standing. Eligibility never uses device location.
+model MemberParishStanding {
   userId    String   @id
-  month     Int
-  day       Int
+  standing  String   @default("active")
+  updatedBy String?
   updatedAt DateTime @updatedAt
+}
+
+model BirthdayMessageTemplate {
+  id        String   @id
+  body      String
+  active    Boolean  @default(true)
+  sortOrder Int
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+
+model BirthdaySetting {
+  key       String   @id
+  value     String
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+
+model BirthdayCelebration {
+  id          String    @id
+  userId      String
+  year        Int
+  status      String
+  postId      String?
+  templateId  String?
+  reason      String?
+  displayName String
+  attemptedAt DateTime?
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, year])
+  @@index([status, year])
+}
+
+model BirthdayAuditEvent {
+  id        String   @id @default(cuid())
+  actorId   String
+  action    String
+  detail    String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model ActivityLog {
