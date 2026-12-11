@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BirthdayCelebrationCard } from "@/components/birthday/BirthdayCelebrationCard";
 import { BirthdayDirectory } from "@/components/birthday/BirthdayDirectory";
 import { birthdayEntryMessage, birthdaySourceLabel, formatBirthdayLabel, planAdministrativeBirthday } from "@/lib/birthday-admin-entry";
-import { BIRTHDAY_HEADING, BIRTHDAY_INVITATION, BIRTHDAY_MONTHS, celebrationDate, celebrationDisplayName, parishEligibility } from "@/lib/birthday-center";
+import { BIRTHDAY_HEADING, BIRTHDAY_INVITATION, BIRTHDAY_MONTHS, celebrationDate, celebrationDisplayName, describeBirthdayPublisher, parishEligibility, upcomingCelebrationEntries, type BirthdayPerson } from "@/lib/birthday-center";
 import { collectionEligibility, profileCompletionStats } from "@/lib/birthday-profile-campaign";
 
 type Person = {
@@ -42,34 +42,81 @@ type ProfileCampaign = {
   notices: { id: string; name: string; kind: string; status: string; reason: string | null; pushSent: number; inboxRecorded: boolean; createdAt: string }[];
 };
 
+type CelebrationRow = {
+  id: string;
+  userId: string;
+  displayName: string;
+  year: number;
+  status: string;
+  reason: string | null;
+  attemptCount?: number;
+  attemptedAt?: string | null;
+  publishedAt?: string | null;
+};
+
+type PublisherStatus = {
+  schedulerEnabled: boolean;
+  launchDate: string;
+  publishTime: string;
+  timeZone: string;
+  headline: string;
+  paused: boolean;
+  nextRunAt: string;
+  lastAutomaticRunAt: string | null;
+  lastAutomaticRunStatus: string | null;
+  lastSuccessfulRunAt: string | null;
+  upcoming: { userId: string; name: string; celebrationDate: string }[];
+};
+
 type Snapshot = {
   today: string;
   publishing: boolean;
   paused: boolean;
   policy: string;
+  publisher: PublisherStatus;
   templates: { id: string; body: string; active: boolean }[];
   people: Person[];
   stats: { members: number; localMembers: number; withBirthday: number; missingBirthday: number; privacyExceptions: number; eligible: number };
-  celebrations: { id: string; displayName: string; year: number; status: string; reason: string | null }[];
+  celebrations: CelebrationRow[];
   audits: { id: string; action: string; detail: string; createdAt: string; actorName?: string | null; memberName?: string | null; previousValue?: string | null; newValue?: string | null; informationSource?: string | null }[];
   profileCampaign?: ProfileCampaign;
 };
+
+const samplePeople = (): Person[] => [
+  { userId: "local", name: "Ama Boateng", email: "ama@example.com", phone: "720-555-0101", informationSource: "church_records", campusId: "colorado", participationType: "member", standing: "active", month: 12, day: 10, shareInCommunity: true, notifyInApp: true, isMinor: false, guardianConsent: false, privacyException: false, eligible: true, reason: "eligible", celebrationDate: "2026-12-10" },
+  { userId: "missing", name: "Kwame Mensah", email: "kwame@example.com", phone: "303-555-0199", campusId: "colorado", participationType: "member", standing: "active", month: null, day: null, shareInCommunity: false, notifyInApp: false, isMinor: false, guardianConsent: false, privacyException: false, eligible: false, reason: "missing_birthday", celebrationDate: null },
+  { userId: "efua", name: "Efua Owusu", email: "efua@example.com", phone: "303-555-0142", campusId: "colorado", participationType: "member", standing: "active", month: null, day: null, shareInCommunity: false, notifyInApp: false, isMinor: false, guardianConsent: false, privacyException: false, eligible: false, reason: "missing_birthday", celebrationDate: null },
+];
+
+function samplePublisher(people: Person[], paused: boolean): PublisherStatus {
+  const described = people.map((person) => ({ ...person, standing: person.standing === "inactive" || person.standing === "suspended" ? person.standing : "active" })) as BirthdayPerson[];
+  return {
+    ...describeBirthdayPublisher({
+      today: "2026-12-10",
+      now: new Date("2026-12-10T18:00:00.000Z"),
+      paused,
+      lastAutomaticRunAt: null,
+      lastAutomaticRunStatus: null,
+      lastSuccessfulRunAt: null,
+    }),
+    upcoming: upcomingCelebrationEntries(described, "2026-12-10", "march-1").slice(0, 8),
+  };
+}
 
 const sampleSnapshot = (): Snapshot => ({
   today: "2026-12-10",
   publishing: false,
   paused: false,
   policy: "march-1",
+  publisher: samplePublisher(samplePeople(), false),
   templates: [
     { id: "m01", body: "May the Lord bless you and keep you, and give you peace in this new year of life.", active: true },
   ],
-  people: [
-    { userId: "local", name: "Ama Boateng", email: "ama@example.com", phone: "720-555-0101", informationSource: "church_records", campusId: "colorado", participationType: "member", standing: "active", month: 12, day: 10, shareInCommunity: true, notifyInApp: true, isMinor: false, guardianConsent: false, privacyException: false, eligible: true, reason: "eligible", celebrationDate: "2026-12-10" },
-    { userId: "missing", name: "Kwame Mensah", email: "kwame@example.com", phone: "303-555-0199", campusId: "colorado", participationType: "member", standing: "active", month: null, day: null, shareInCommunity: false, notifyInApp: false, isMinor: false, guardianConsent: false, privacyException: false, eligible: false, reason: "missing_birthday", celebrationDate: null },
-    { userId: "efua", name: "Efua Owusu", email: "efua@example.com", phone: "303-555-0142", campusId: "colorado", participationType: "member", standing: "active", month: null, day: null, shareInCommunity: false, notifyInApp: false, isMinor: false, guardianConsent: false, privacyException: false, eligible: false, reason: "missing_birthday", celebrationDate: null },
-  ],
+  people: samplePeople(),
   stats: { members: 3, localMembers: 3, withBirthday: 1, missingBirthday: 2, privacyExceptions: 0, eligible: 1 },
-  celebrations: [],
+  celebrations: [
+    { id: "sample-failed", userId: "local", displayName: "Ama Boateng", year: 2027, status: "failed", reason: "publish_failed", attemptCount: 1, attemptedAt: "2027-01-01T14:05:00.000Z", publishedAt: null },
+  ],
   audits: [{ id: "a1", action: "birthday_recorded", actorName: "Senior Pastor", memberName: "Ama Boateng", previousValue: "missing", newValue: "December 10", informationSource: "church_records", detail: "Ama Boateng: December 10 recorded. Source: Existing church records.", createdAt: "2026-12-10T14:00:00.000Z" }],
   profileCampaign: {
     title: "We Want to Celebrate You! 🎉",
@@ -121,6 +168,13 @@ function applySampleBirthday(
   const withBirthday = people.filter((person) => person.month && person.day).length;
   return {
     ...current,
+    publisher: {
+      ...current.publisher,
+      upcoming: upcomingCelebrationEntries(people.map((person) => ({
+        ...person,
+        standing: person.standing === "inactive" || person.standing === "suspended" ? person.standing : "active",
+      })) as BirthdayPerson[], current.today, current.policy === "february-28" || current.policy === "skip" ? current.policy : "march-1").slice(0, 8),
+    },
     people,
     stats: {
       ...current.stats,
@@ -180,6 +234,19 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
 
   async function post(body: Record<string, unknown>) {
     if (sample) {
+      if (body.action === "operations" && typeof body.paused === "boolean") {
+        const paused = body.paused;
+        setData((current) => current ? { ...current, paused, publisher: { ...current.publisher, paused } } : current);
+        setNote(paused ? "Sample only. Automatic publishing would stay paused. Nothing was published." : "Sample only. Automatic publishing would resume. Nothing was published.");
+        return;
+      }
+      if (body.action === "preview") {
+        const person = data?.people.find((item) => item.userId === body.userId) ?? data?.publisher.upcoming.find((item) => item.userId === body.userId);
+        const name = person && "name" in person ? person.name : "Member";
+        setPreview({ name, message: data?.templates[0]?.body ?? "", invitation: BIRTHDAY_INVITATION, userId: String(body.userId ?? "") });
+        setNote("Sample preview. Nothing was published.");
+        return;
+      }
       setNote("Sample only. This was not saved and nothing was published.");
       return;
     }
@@ -284,6 +351,15 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
         ))}
       </section>
 
+      <PublisherPanel
+        publisher={data.publisher}
+        publishing={data.publishing}
+        celebrations={data.celebrations}
+        onPause={() => void post({ action: "operations", paused: !data.paused })}
+        onPreview={(userId) => void post({ action: "preview", userId })}
+        onRecover={(userId) => void post({ action: "publish", userId })}
+      />
+
       <BirthdayDirectory people={data.people} onRecord={recordBirthday} />
 
       {data.profileCampaign ? <ProfileCampaignPanel campaign={data.profileCampaign} query={directoryQuery} onQuery={setDirectoryQuery} onSend={() => void post({ action: "send-profile-campaign", confirm: "send" })} /> : null}
@@ -307,7 +383,7 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-display text-xl font-semibold">February 29 and automation</h2>
+        <h2 className="font-display text-xl font-semibold">February 29</h2>
         <div className="flex flex-wrap gap-3">
           <label className="text-sm font-semibold">February 29
             <select className="ml-2 min-h-11 rounded-lg border border-night-900/15 bg-transparent px-3 dark:border-white/15" value={data.policy} onChange={(event) => void post({ action: "operations", policy: event.target.value })}>
@@ -316,9 +392,6 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
               <option value="skip">Skip non-leap years</option>
             </select>
           </label>
-          <button type="button" className="min-h-11 rounded-full bg-night-900 px-4 text-sm font-semibold text-sand-50 dark:bg-sand-50 dark:text-night-900" onClick={() => void post({ action: "operations", paused: !data.paused })}>
-            {data.paused ? "Resume automation" : "Pause automation"}
-          </button>
         </div>
       </section>
 
@@ -338,11 +411,7 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
       ) : null}
 
       <section className="space-y-2">
-        <h2 className="font-display text-xl font-semibold">History</h2>
-        {data.celebrations.length === 0 ? <p className="text-sm text-night-600 dark:text-sand-300">No celebrations have been published.</p> : null}
-        {data.celebrations.map((row) => (
-          <p key={row.id} className="text-sm">{row.displayName} · {row.year} · {row.status}{row.reason ? ` · ${row.reason}` : ""}</p>
-        ))}
+        <h2 className="font-display text-xl font-semibold">Office history</h2>
         {data.audits.map((row) => (
           <p key={row.id} className="text-sm text-night-600 dark:text-sand-300">
             {row.previousValue
@@ -353,6 +422,99 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
       </section>
       <p className="text-sm" role="status">{note}</p>
     </div>
+  );
+}
+
+function formatDenver(value: string | null) {
+  if (!value) return "Not yet";
+  return `${new Date(value).toLocaleString("en-US", { timeZone: "America/Denver", dateStyle: "full", timeStyle: "short" })} Denver`;
+}
+
+function formatCelebrationDay(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  return `${BIRTHDAY_MONTHS[(month || 1) - 1] ?? "Month"} ${day}, ${year}`;
+}
+
+function lastRunCopy(status: string | null) {
+  if (status === "waiting_for_launch") return "Checked. Publishing stays off until January 1, 2027.";
+  if (status === "none_today") return "No eligible birthdays that morning.";
+  if (status === "published") return "Celebrations published.";
+  if (status === "failed") return "A celebration failed and can be recovered.";
+  if (status === "paused") return "The scheduler ran and left publishing paused.";
+  return "No scheduler check has been recorded yet.";
+}
+
+function PublisherPanel({
+  publisher,
+  publishing,
+  celebrations,
+  onPause,
+  onPreview,
+  onRecover,
+}: {
+  publisher: PublisherStatus;
+  publishing: boolean;
+  celebrations: CelebrationRow[];
+  onPause: () => void;
+  onPreview: (userId: string) => void;
+  onRecover: (userId: string) => void;
+}) {
+  const history = celebrations.filter((row) => row.status === "published");
+  const failed = celebrations.filter((row) => row.status === "failed");
+  const facts = [
+    ["Scheduler", publisher.schedulerEnabled ? "Enabled" : "Not enabled"],
+    ["Scheduled launch date", "January 1, 2027"],
+    ["Daily publishing time", `${publisher.publishTime} ${publisher.timeZone}`],
+    ["Next scheduled execution", formatDenver(publisher.nextRunAt)],
+    ["Last scheduler check", `${formatDenver(publisher.lastAutomaticRunAt)}. ${lastRunCopy(publisher.lastAutomaticRunStatus)}`],
+    ["Last successful execution", formatDenver(publisher.lastSuccessfulRunAt)],
+  ];
+  return (
+    <section className="space-y-4">
+      <h2 className="font-display text-xl font-semibold">Automatic publisher</h2>
+      <p className="text-sm font-semibold">{publisher.headline}</p>
+      {publisher.paused ? <p className="text-sm text-night-700 dark:text-sand-200">Automatic publishing is paused. The schedule stays in place.</p> : null}
+      <dl className="space-y-2 text-sm">
+        {facts.map(([label, value]) => (
+          <div key={label} className="border-b border-night-900/10 py-2 dark:border-white/10">
+            <dt className="text-night-600 dark:text-sand-300">{label}</dt>
+            <dd className="mt-1">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <button type="button" className="min-h-11 rounded-full bg-night-900 px-4 text-sm font-semibold text-sand-50 dark:bg-sand-50 dark:text-night-900" onClick={onPause}>
+        {publisher.paused ? "Resume automatic publishing" : "Pause automatic publishing"}
+      </button>
+      <div className="space-y-2">
+        <h3 className="font-semibold">Upcoming eligible birthdays</h3>
+        {publisher.upcoming.length === 0 ? <p className="text-sm text-night-600 dark:text-sand-300">No eligible birthdays are on the calendar yet.</p> : null}
+        {publisher.upcoming.map((person) => (
+          <div key={person.userId} className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <p>{person.name}, {formatCelebrationDay(person.celebrationDate)}</p>
+            <button type="button" className="min-h-11 rounded-full px-3 text-sm font-semibold underline" onClick={() => onPreview(person.userId)}>Preview upcoming celebration</button>
+          </div>
+        ))}
+      </div>
+      <div className="space-y-2">
+        <h3 className="font-semibold">Publishing history</h3>
+        {history.length === 0 ? <p className="text-sm text-night-600 dark:text-sand-300">No celebrations have been published.</p> : null}
+        {history.map((row) => (
+          <p key={row.id} className="text-sm">{row.displayName}, {row.year}. Published {formatDenver(row.publishedAt ?? null)}.</p>
+        ))}
+      </div>
+      <div className="space-y-2">
+        <h3 className="font-semibold">Failed publications</h3>
+        {failed.length === 0 ? <p className="text-sm text-night-600 dark:text-sand-300">No failed celebrations.</p> : null}
+        {failed.map((row) => (
+          <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <p>{row.displayName}, {row.year}. {row.attemptCount ?? 1} attempt{(row.attemptCount ?? 1) === 1 ? "" : "s"}. Last try {formatDenver(row.attemptedAt ?? null)}.</p>
+            <button type="button" className="min-h-11 rounded-full bg-night-900 px-4 text-sm font-semibold text-sand-50 disabled:opacity-50 dark:bg-sand-50 dark:text-night-900" disabled={!publishing} onClick={() => onRecover(row.userId)}>
+              {publishing ? "Recover celebration" : "Recovery opens January 1, 2027"}
+            </button>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

@@ -9,11 +9,14 @@ import {
   celebrationDate,
   celebrationDisplayName,
   chooseBirthdayMessage,
+  denverDateKey,
+  describeBirthdayPublisher,
   parseBirthdayCelebration,
   parishEligibility,
   automaticCelebrationShare,
   planBirthdayCelebrations,
   profileBirthdayMissing,
+  upcomingCelebrationEntries,
   validBirthday,
   type BirthdayPerson,
   type BirthdayTemplate,
@@ -221,6 +224,17 @@ export async function birthdayCenterSnapshot(today = denverIsoDate()) {
     publishing: birthdayPublishingEnabled(today),
     paused,
     policy,
+    publisher: {
+      ...describeBirthdayPublisher({
+        today,
+        now: new Date(),
+        paused,
+        lastAutomaticRunAt: settings.get("lastAutomaticRunAt") ?? null,
+        lastAutomaticRunStatus: settings.get("lastAutomaticRunStatus") ?? null,
+        lastSuccessfulRunAt: settings.get("lastSuccessfulRunAt") ?? null,
+      }),
+      upcoming: upcomingCelebrationEntries(people, today, policy).slice(0, 8),
+    },
     templates: templatesFrom(records.templates).map((template) => ({
       ...template,
       sortOrder: records.templates.find((row) => row.id === template.id)?.sortOrder ?? 0,
@@ -241,6 +255,8 @@ export async function birthdayCenterSnapshot(today = denverIsoDate()) {
       status: row.status,
       displayName: row.displayName,
       reason: row.reason,
+      attemptCount: row.attemptCount,
+      attemptedAt: row.attemptedAt?.toISOString() ?? null,
       publishedAt: row.publishedAt?.toISOString() ?? null,
     })),
     audits: records.audits.map((row) => ({
@@ -293,29 +309,41 @@ export async function publishBirthdayRun(input: {
   }).format(now));
   if (!birthdayPublishingEnabled(today)) {
     if (input.mode === "manual") await audit(input.actorId, "publish_blocked", "Manual publishing is off until January 1, 2027.");
-    return { published: 0, blocked: "disabled_until_2027-01-01" as const, posts: [] as string[] };
+    else await rememberLaunchWatch(now, today);
+    return { published: 0, failed: 0, blocked: "disabled_until_2027-01-01" as const, posts: [] as string[] };
   }
 
   const records = await loadCenterRecords();
   const settings = new Map(records.settings.map((row) => [row.key, row.value]));
+  const policy = policyOf(settings.get("feb29"));
+  const people = peopleFrom(records);
+  const year = Number(today.slice(0, 4));
   const plan = planBirthdayCelebrations({
     today,
     hour,
     paused: settings.get("paused") === "true",
-    policy: policyOf(settings.get("feb29")),
+    policy,
     mode: input.mode,
     manualUserId: input.manualUserId,
     templates: templatesFrom(records.templates),
-    usedTemplateIds: records.celebrations.filter((row) => row.year === Number(today.slice(0, 4)) && row.templateId).map((row) => row.templateId!),
+    usedTemplateIds: records.celebrations.filter((row) => row.year === year && row.templateId).map((row) => row.templateId!),
     existing: records.celebrations.map((row) => ({ userId: row.userId, year: row.year, status: row.status })),
-    people: peopleFrom(records),
+    people,
   });
+  if (plan.blocked === "outside_schedule") {
+    return { published: 0, failed: 0, blocked: plan.blocked, posts: [] as string[] };
+  }
+  if (plan.blocked === "paused" && input.mode === "automatic") {
+    await rememberAutomaticRun(now, "paused", false);
+    return { published: 0, failed: 0, blocked: "paused" as const, posts: [] as string[] };
+  }
   if (plan.blocked) {
     await audit(input.actorId, "publish_blocked", plan.blocked);
-    return { published: 0, blocked: plan.blocked, posts: [] as string[] };
+    return { published: 0, failed: 0, blocked: plan.blocked, posts: [] as string[] };
   }
 
   const posts: string[] = [];
+  let failed = 0;
   for (const planned of plan.posts) {
     const fresh = await prisma.memberBirthday.findUnique({ where: { userId: planned.userId } });
     const user = await prisma.user.findUnique({
@@ -340,19 +368,22 @@ export async function publishBirthdayRun(input: {
       privacyException: fresh.privacyException,
       avatarUrl: user.avatarUrl,
     };
+    const sameDay = person.month != null && person.day != null && celebrationDate(person.month, person.day, planned.year, policy) === today;
     const recheck = planBirthdayCelebrations({
       today,
       hour: 7,
       paused: false,
-      policy: policyOf(settings.get("feb29")),
+      policy,
       mode: "manual",
       manualUserId: person.userId,
       templates: templatesFrom(records.templates),
       usedTemplateIds: [],
-      existing: [],
+      existing: sameDay ? [] : [{ userId: person.userId, year: planned.year, status: "failed" }],
       people: [person],
     });
     if (!recheck.posts.length) {
+      const reason = recheck.skipped[0]?.reason ?? "ineligible";
+      if (reason === "not_today" || reason === "duplicate") continue;
       await prisma.birthdayCelebration.upsert({
         where: { userId_year: { userId: person.userId, year: planned.year } },
         create: {
@@ -388,6 +419,7 @@ export async function publishBirthdayRun(input: {
               content: current.content,
               mediaUrl: current.avatarUrl,
               mediaType: current.avatarUrl ? "image" : null,
+              mediaItems: [],
               timeAgo: "Today",
               type: "praise",
               reactions: 0,
@@ -406,6 +438,7 @@ export async function publishBirthdayRun(input: {
               reason: null,
               attemptedAt: now,
               publishedAt: now,
+              attemptCount: (existing?.attemptCount ?? 0) + 1,
             },
           });
         } else {
@@ -420,6 +453,7 @@ export async function publishBirthdayRun(input: {
               displayName: current.displayName,
               attemptedAt: now,
               publishedAt: now,
+              attemptCount: 1,
             },
           });
         }
@@ -436,6 +470,10 @@ export async function publishBirthdayRun(input: {
     } catch (error) {
       const duplicate = error instanceof Error && error.message === "duplicate";
       if (!duplicate) {
+        const prior = await prisma.birthdayCelebration.findUnique({
+          where: { userId_year: { userId: current.userId, year: current.year } },
+        });
+        const attempts = (prior?.attemptCount ?? 0) + 1;
         await prisma.birthdayCelebration.upsert({
           where: { userId_year: { userId: current.userId, year: current.year } },
           create: {
@@ -446,14 +484,77 @@ export async function publishBirthdayRun(input: {
             reason: "publish_failed",
             displayName: current.displayName,
             attemptedAt: now,
+            attemptCount: attempts,
           },
-          update: { status: "failed", reason: "publish_failed", attemptedAt: now },
+          update: { status: "failed", reason: "publish_failed", attemptedAt: now, attemptCount: attempts },
         });
-        await audit(input.actorId, "publish_failed", current.displayName);
+        failed += 1;
+        await audit(input.actorId, "publish_failed", `${current.displayName}. Attempt ${attempts}.`, { subjectUserId: current.userId });
       }
     }
   }
-  return { published: posts.length, blocked: null, posts };
+  for (const skip of plan.skipped) {
+    if (skip.reason === "not_today" || skip.reason === "duplicate" || skip.reason === "feb29_skipped") continue;
+    const person = people.find((item) => item.userId === skip.userId);
+    if (!person?.month || !person.day) continue;
+    const date = celebrationDate(person.month, person.day, year, policy);
+    if (date !== today) continue;
+    const existing = await prisma.birthdayCelebration.findUnique({
+      where: { userId_year: { userId: person.userId, year } },
+    });
+    if (existing && (existing.status === "published" || existing.status === "publishing" || existing.status === "failed")) continue;
+    if (existing?.status === "skipped" && existing.reason === skip.reason) continue;
+    const name = celebrationDisplayName(person);
+    await prisma.birthdayCelebration.upsert({
+      where: { userId_year: { userId: person.userId, year } },
+      create: {
+        id: randomUUID(),
+        userId: person.userId,
+        year,
+        status: "skipped",
+        reason: skip.reason,
+        displayName: name,
+        attemptedAt: now,
+        attemptCount: 0,
+      },
+      update: { status: "skipped", reason: skip.reason, attemptedAt: now },
+    });
+    await audit(input.actorId, "skipped", `${name}: ${skip.reason}`, { subjectUserId: person.userId });
+  }
+  if (input.mode === "automatic") {
+    const status = failed > 0 ? "failed" : posts.length > 0 ? "published" : "none_today";
+    await rememberAutomaticRun(now, status, failed === 0);
+  }
+  return { published: posts.length, failed, blocked: null, posts };
+}
+
+async function rememberAutomaticRun(now: Date, status: string, successful: boolean) {
+  const stamp = now.toISOString();
+  await prisma.birthdaySetting.upsert({
+    where: { key: "lastAutomaticRunAt" },
+    create: { key: "lastAutomaticRunAt", value: stamp, updatedBy: "cron" },
+    update: { value: stamp, updatedBy: "cron" },
+  });
+  await prisma.birthdaySetting.upsert({
+    where: { key: "lastAutomaticRunStatus" },
+    create: { key: "lastAutomaticRunStatus", value: status, updatedBy: "cron" },
+    update: { value: status, updatedBy: "cron" },
+  });
+  if (!successful) return;
+  await prisma.birthdaySetting.upsert({
+    where: { key: "lastSuccessfulRunAt" },
+    create: { key: "lastSuccessfulRunAt", value: stamp, updatedBy: "cron" },
+    update: { value: stamp, updatedBy: "cron" },
+  });
+}
+
+async function rememberLaunchWatch(now: Date, today: string) {
+  const [stamp, status] = await Promise.all([
+    prisma.birthdaySetting.findUnique({ where: { key: "lastAutomaticRunAt" } }),
+    prisma.birthdaySetting.findUnique({ where: { key: "lastAutomaticRunStatus" } }),
+  ]);
+  if (stamp?.value && status?.value === "waiting_for_launch" && denverDateKey(new Date(stamp.value)) === today) return;
+  await rememberAutomaticRun(now, "waiting_for_launch", false);
 }
 
 export async function saveBirthdayTemplate(actorId: string, id: string, body: string) {
