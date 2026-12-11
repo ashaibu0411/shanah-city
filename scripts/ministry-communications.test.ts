@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chooseKidsChannel, KIDS_WHATSAPP_TEMPLATE_COPY, kidsNoticeCopy, kidsNoticeKey, kidsNoticeLeaks, kidsSmsPurpose, kidsWhatsAppConfigured, kidsWhatsAppTransmissionEnabled } from "../src/lib/communications/kids-parent-notice";
-import { memberNameForPhone, whatsAppKeyword, whatsAppKeywordGrantsConsent, whatsAppRecentDuplicate, whatsAppReplyDecision, whatsAppSpendDecision, whatsAppWindowOpen } from "../src/lib/communications/whatsapp-policy";
+import { memberMatchForPhone, memberNameForPhone, whatsAppKeyword, whatsAppKeywordGrantsConsent, whatsAppRecentDuplicate, whatsAppReplyDecision, whatsAppSpendDecision, whatsAppTemplateBoard, whatsAppWindowOpen } from "../src/lib/communications/whatsapp-policy";
 import { PASTOR_COMMUNICATIONS_AUTHORIZATION } from "../src/lib/communications/pastor-authorization";
 import { smsThankYouBody } from "../src/lib/finance-team/acknowledgments";
 import {
@@ -180,6 +180,15 @@ assert.equal(whatsAppKeywordGrantsConsent("help"), false);
 assert.equal(whatsAppKeywordGrantsConsent("stop"), false);
 assert.equal(memberNameForPhone("+1 (662) 686-8894", [{ name: "Ada Mensah", phone: "6626868894" }]), "Ada Mensah");
 assert.equal(memberNameForPhone("+16626868894", [{ name: "Other", phone: "7202783175" }]), null);
+assert.equal(memberMatchForPhone("+17205550111", [
+  { id: "older", name: "Alex Example", displayName: "Example Two", phone: "7205550111" },
+  { id: "named", name: "Alex Example", displayName: "Man A Gad", phone: "(720) 555-0111" },
+], "Man A Gad")?.userId, "named");
+const board = whatsAppTemplateBoard({ approvedSids: [], kidsConfigured: "" });
+assert.equal(board.unconfigured.length, 5);
+assert.equal(board.approved.length, 0);
+assert.equal(board.pending.length, 0);
+assert.equal(board.rejected.length, 0);
 assert.equal(whatsAppSpendDecision({ limitCents: 2500, spentCents: 2490, nextCents: 20 }).allowed, false);
 assert.equal(whatsAppRecentDuplicate({ body: "Hello", recentBody: "Hello", recentAt: new Date("2026-12-11T22:00:00Z"), now: new Date("2026-12-11T22:00:30Z") }), true);
 assert.match(PASTOR_COMMUNICATIONS_AUTHORIZATION.carrierApproval, /No later carrier approval/);

@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import type { CommunicationsAccess } from "@/lib/communications/access";
 import { estimateCampaignCents, SUGGESTED_MONTHLY_LIMIT_CENTS } from "@/lib/communications/spend";
 import { denverLocalToDate, denverParts } from "@/lib/communications/schedule";
-import { contactInitials, memberNameForPhone, whatsAppRecentDuplicate, whatsAppReplyDecision, whatsAppSpendDecision, whatsAppTemplates, whatsAppWindowOpen } from "@/lib/communications/whatsapp-policy";
+import { contactInitials, memberMatchForPhone, whatsAppRecentDuplicate, whatsAppReplyDecision, whatsAppSpendDecision, whatsAppTemplateBoard, whatsAppTemplates, whatsAppWindowOpen, WHATSAPP_WINDOW_MS } from "@/lib/communications/whatsapp-policy";
 import { normalizeUsPhone, postTwilioMessage, smsTransportConfigured } from "@/lib/sms-server";
 
 function senderPhone() {
@@ -79,15 +79,22 @@ export async function communicationWhatsAppInbox(userId: string, access: Communi
   const conversations = await prisma.whatsAppConversation.findMany({ orderBy: { lastMessageAt: "desc" }, take: 80 });
   const phones = conversations.map((row) => row.phone);
   const people = phones.length
-    ? await prisma.user.findMany({ where: { phone: { not: null } }, select: { name: true, displayName: true, phone: true }, take: 500 })
+    ? await prisma.user.findMany({ where: { phone: { not: null } }, select: { id: true, name: true, displayName: true, phone: true }, take: 500 })
     : [];
+  const staffIds = [...new Set(conversations.map((row) => row.assignedTo).filter((id): id is string => Boolean(id)))];
+  const staff = staffIds.length
+    ? await prisma.user.findMany({ where: { id: { in: staffIds } }, select: { id: true, name: true, displayName: true } })
+    : [];
+  const staffName = new Map(staff.map((person) => [person.id, (person.displayName || person.name).trim()]));
+  const memberFor = (phone: string, preferred?: string | null) => memberMatchForPhone(phone, people, preferred);
   const latest = phones.length
     ? await prisma.whatsAppMessage.findMany({ where: { phone: { in: phones } }, orderBy: { createdAt: "desc" }, take: 400 })
     : [];
   const preview = new Map<string, string>();
   for (const row of latest) if (!preview.has(row.phone)) preview.set(row.phone, row.bodyPreview);
   const visible = conversations.filter((row) => {
-    const haystack = `${row.contactName ?? ""} ${row.phone} ${preview.get(row.phone) ?? ""}`.toLowerCase();
+    const member = memberFor(row.phone, row.contactName);
+    const haystack = `${member?.name ?? ""} ${row.contactName ?? ""} ${row.phone} ${preview.get(row.phone) ?? ""}`.toLowerCase();
     return !needle || haystack.includes(needle);
   });
   const selected = normalizeUsPhone(selectedPhone);
@@ -108,15 +115,22 @@ export async function communicationWhatsAppInbox(userId: string, access: Communi
       lastInboundAt: conversation?.lastInboundAt ?? null,
       approvedTemplateSids: whatsAppTemplates(process.env.TWILIO_WHATSAPP_TEMPLATE_SIDS),
     });
+    const member = memberFor(selected, conversation?.contactName);
+    const inboundAt = conversation?.lastInboundAt ?? null;
     thread = {
       phone: selected,
-      name: memberNameForPhone(selected, people) || conversation?.contactName || "WhatsApp contact",
-      member: Boolean(memberNameForPhone(selected, people)),
-      initials: contactInitials(conversation?.contactName),
+      name: member?.name || conversation?.contactName || "WhatsApp contact",
+      member: Boolean(member),
+      userId: member?.userId || null,
+      initials: contactInitials(member?.name || conversation?.contactName),
       status: conversation?.status ?? "open",
       assignedTo: conversation?.assignedTo ?? null,
+      assignedName: conversation?.assignedTo ? staffName.get(conversation.assignedTo) ?? "Staff member" : null,
       notes: conversation?.notes ?? "",
-      windowOpen: whatsAppWindowOpen(conversation?.lastInboundAt ?? null),
+      windowOpen: whatsAppWindowOpen(inboundAt),
+      windowExpiresAt: inboundAt ? new Date(inboundAt.getTime() + WHATSAPP_WINDOW_MS).toISOString() : null,
+      consent: consent?.optedIn ? "Consent on file" : "WhatsApp consent required",
+      optedOut: Boolean(consent && !consent.optedIn && consent.optedOutAt),
       canReply: decision.ok,
       replyReason: decision.reason,
       messages: messages.map((row) => ({
@@ -125,6 +139,8 @@ export async function communicationWhatsAppInbox(userId: string, access: Communi
         body: row.bodyPreview,
         status: row.status,
         createdAt: row.createdAt,
+        messageSid: row.messageSid,
+        canRetry: row.direction === "out" && (row.status === "failed" || row.status === "undelivered"),
       })),
     };
   }
@@ -134,20 +150,28 @@ export async function communicationWhatsAppInbox(userId: string, access: Communi
       ? "The confirmed Shanah City WhatsApp sender is on file. A reply inside 24 hours needs separate WhatsApp consent. Outside that window, an approved template is required. Automated WhatsApp notices stay off. SMS consent does not authorize a WhatsApp message."
       : "WhatsApp is separate from SMS. SMS consent does not authorize a WhatsApp message.",
     unread: visible.reduce((sum, row) => sum + row.unreadCount, 0),
-    templates: whatsAppTemplates(process.env.TWILIO_WHATSAPP_TEMPLATE_SIDS),
-    conversations: visible.map((row) => ({
+    templates: whatsAppTemplateBoard({
+      approvedSids: whatsAppTemplates(process.env.TWILIO_WHATSAPP_TEMPLATE_SIDS),
+      kidsConfigured: process.env.TWILIO_WHATSAPP_KIDS_TEMPLATE_SIDS,
+    }),
+    conversations: visible.map((row) => {
+      const member = memberFor(row.phone, row.contactName);
+      return {
       phone: maskPhone(row.phone, true),
-      name: memberNameForPhone(row.phone, people) || row.contactName || "WhatsApp contact",
-      member: Boolean(memberNameForPhone(row.phone, people)),
-      initials: contactInitials(row.contactName),
+      name: member?.name || row.contactName || row.phone,
+      member: Boolean(member),
+      userId: member?.userId || null,
+      initials: contactInitials(member?.name || row.contactName),
       status: row.status,
       unread: row.unreadCount,
       assignedTo: row.assignedTo,
+      assignedName: row.assignedTo ? staffName.get(row.assignedTo) ?? "Staff member" : null,
       assignedToMe: row.assignedTo === userId,
       preview: preview.get(row.phone) ?? "",
       lastMessageAt: row.lastMessageAt,
       windowOpen: whatsAppWindowOpen(row.lastInboundAt),
-    })),
+    };
+    }),
     thread,
   };
 }
