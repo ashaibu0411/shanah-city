@@ -120,6 +120,7 @@ model BirthdayCelebration {
   displayName String
   attemptedAt DateTime?
   publishedAt DateTime?
+  attemptCount Int      @default(0)
   createdAt   DateTime  @default(now())
 
   @@unique([userId, year])

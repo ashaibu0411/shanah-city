@@ -1,16 +1,20 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import {
+  BIRTHDAY_CRON_SCHEDULE,
   BIRTHDAY_HEADING,
   DEFAULT_BIRTHDAY_MESSAGES,
   birthdayCelebrationMemberId,
+  birthdayPublisherHeadline,
   birthdayPublishResult,
   buildCelebrationContent,
   canSeeBirthdayCelebration,
   celebrationPortraitUrl,
   chooseBirthdayMessage,
+  nextBirthdayPublishAt,
   parishEligibility,
   planBirthdayCelebrations,
+  upcomingCelebrationEntries,
   validBirthday,
   type BirthdayPerson,
 } from "../src/lib/birthday-center";
@@ -254,7 +258,9 @@ const signup = fs.readFileSync("src/components/auth/AuthForms.tsx", "utf8");
 assert.match(signup, /sign-up-birth-month/);
 assert.match(signup, /BIRTHDAY_AUTOMATIC_NOTICE/);
 assert.equal(signup.includes("Keep my birthday private"), false);
-assert.match(vercel, /5,20,35 13,14 \* \* \*/);
+assert.match(vercel, /0,5,20,35 13,14 \* \* \*/);
+assert.match(vercel, new RegExp(BIRTHDAY_CRON_SCHEDULE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+assert.equal(vercel.includes("5,20,35,50 8,9 12 12 *"), true);
 const church = fs.readFileSync("src/app/church-site/page.tsx", "utf8");
 assert.equal(church.includes(BIRTHDAY_HEADING), false);
 const adminRoute = fs.readFileSync("src/app/api/admin/birthdays/route.ts", "utf8");
@@ -266,11 +272,152 @@ assert.match(migration, /privacyException/);
 assert.match(migration, /"celebrationPolicy" = 'chosen'/);
 assert.equal(/SET\s+"shareInCommunity"/i.test(migration), false);
 assert.match(server, /mediaUrl: current\.avatarUrl/);
+assert.match(server, /mediaItems: \[\]/);
+assert.match(server, /attemptCount/);
+assert.match(server, /rememberLaunchWatch/);
+assert.equal(/sendPush|twilio|nodemailer|resend\(|whatsapp/i.test(server), false);
 const card = fs.readFileSync("src/components/birthday/BirthdayCelebrationCard.tsx", "utf8");
 assert.match(card, /\/api\/profile\/avatar\?userId=/);
 assert.match(card, /bg-\[#e7c98a\]/);
 const feed = fs.readFileSync("src/components/community/CommunityPostCard.tsx", "utf8");
 assert.match(feed, /memberId=\{birthdayMemberId\}/);
 assert.match(feed, /Leave a birthday wish/);
+
+const eve = planBirthdayCelebrations({
+  today: "2026-12-31",
+  hour: 7,
+  paused: false,
+  policy: "march-1",
+  mode: "automatic",
+  templates,
+  usedTemplateIds: [],
+  existing: [],
+  people: [person({ userId: "eve", name: "Eve Member", month: 12, day: 31 })],
+});
+assert.equal(eve.blocked, "disabled_until_2027-01-01");
+assert.equal(eve.posts.length, 0);
+
+const launchMorning = planBirthdayCelebrations({
+  today: "2027-01-01",
+  hour: 7,
+  paused: false,
+  policy: "march-1",
+  mode: "automatic",
+  templates,
+  usedTemplateIds: [],
+  existing: [],
+  people: [
+    person({ userId: "one", name: "Ama Boateng", month: 1, day: 1, avatarUrl: "avatar:one" }),
+    person({ userId: "two", name: "Kofi Mensah", month: 1, day: 1 }),
+    person({ userId: "private", name: "Private Member", month: 1, day: 1, privacyException: true }),
+  ],
+});
+assert.equal(launchMorning.blocked, null);
+assert.equal(launchMorning.posts.length, 2);
+assert.notEqual(launchMorning.posts[0].postId, launchMorning.posts[1].postId);
+assert.equal(launchMorning.posts[0].avatarUrl, "/api/profile/avatar?userId=one");
+assert.equal(launchMorning.posts[1].avatarUrl, null);
+assert.equal(launchMorning.skipped.some((row) => row.reason === "privacy_exception"), true);
+
+const repeated = planBirthdayCelebrations({
+  today: "2027-01-01",
+  hour: 7,
+  paused: false,
+  policy: "march-1",
+  mode: "automatic",
+  templates,
+  usedTemplateIds: [],
+  existing: [
+    { userId: "one", year: 2027, status: "published" },
+    { userId: "two", year: 2027, status: "published" },
+  ],
+  people: [
+    person({ userId: "one", name: "Ama Boateng", month: 1, day: 1 }),
+    person({ userId: "two", name: "Kofi Mensah", month: 1, day: 1 }),
+  ],
+});
+assert.equal(repeated.posts.length, 0);
+assert.equal(repeated.skipped.filter((row) => row.reason === "duplicate").length, 2);
+
+const retry = planBirthdayCelebrations({
+  today: "2027-01-01",
+  hour: 7,
+  paused: false,
+  policy: "march-1",
+  mode: "automatic",
+  templates,
+  usedTemplateIds: [],
+  existing: [{ userId: "one", year: 2027, status: "failed" }],
+  people: [person({ userId: "one", name: "Ama Boateng", month: 1, day: 1 })],
+});
+assert.equal(retry.posts.length, 1);
+assert.equal(retry.posts[0].postId, "birthday-2027-one");
+
+const missed = planBirthdayCelebrations({
+  today: "2027-01-01",
+  hour: 7,
+  paused: false,
+  policy: "march-1",
+  mode: "automatic",
+  templates,
+  usedTemplateIds: [],
+  existing: [{ userId: "eve", year: 2026, status: "failed" }],
+  people: [person({ userId: "eve", name: "Eve Member", month: 12, day: 31 })],
+});
+assert.equal(missed.posts.length, 0);
+
+const recover = planBirthdayCelebrations({
+  today: "2027-01-02",
+  hour: 15,
+  paused: false,
+  policy: "march-1",
+  mode: "manual",
+  manualUserId: "one",
+  templates,
+  usedTemplateIds: [],
+  existing: [{ userId: "one", year: 2027, status: "failed" }],
+  people: [person({ userId: "one", name: "Ama Boateng", month: 1, day: 1 })],
+});
+assert.equal(recover.blocked, null);
+assert.equal(recover.posts.length, 1);
+
+const noBackfill = planBirthdayCelebrations({
+  today: "2027-01-02",
+  hour: 7,
+  paused: false,
+  policy: "march-1",
+  mode: "automatic",
+  templates,
+  usedTemplateIds: [],
+  existing: [{ userId: "one", year: 2027, status: "failed" }],
+  people: [person({ userId: "one", name: "Ama Boateng", month: 1, day: 1 })],
+});
+assert.equal(noBackfill.posts.length, 0);
+
+assert.equal(birthdayPublisherHeadline("2026-12-31"), "Scheduled to launch January 1, 2027.");
+assert.equal(birthdayPublisherHeadline("2027-01-01"), "Automatic birthday celebrations active.");
+assert.equal(nextBirthdayPublishAt(new Date("2026-12-11T18:00:00.000Z")).toISOString(), "2027-01-01T14:00:00.000Z");
+assert.equal(nextBirthdayPublishAt(new Date("2026-12-31T14:00:00.000Z")).toISOString(), "2027-01-01T14:00:00.000Z");
+assert.equal(nextBirthdayPublishAt(new Date("2027-01-01T13:30:00.000Z")).toISOString(), "2027-01-01T14:00:00.000Z");
+assert.equal(nextBirthdayPublishAt(new Date("2027-01-01T14:02:00.000Z")).toISOString(), "2027-01-01T14:05:00.000Z");
+assert.equal(nextBirthdayPublishAt(new Date("2027-01-01T14:40:00.000Z")).toISOString(), "2027-01-02T14:00:00.000Z");
+assert.equal(nextBirthdayPublishAt(new Date("2027-07-15T12:00:00.000Z")).toISOString(), "2027-07-15T13:00:00.000Z");
+assert.equal(nextBirthdayPublishAt(new Date("2027-07-15T13:10:00.000Z")).toISOString(), "2027-07-15T13:20:00.000Z");
+assert.equal(nextBirthdayPublishAt(new Date("2027-07-15T14:00:00.000Z")).toISOString(), "2027-07-16T13:00:00.000Z");
+
+const upcoming = upcomingCelebrationEntries([
+  person({ userId: "ama", name: "Ama Boateng", month: 12, day: 31 }),
+  person({ userId: "private", name: "Private Member", month: 1, day: 2, privacyException: true }),
+  person({ userId: "guest", name: "Guest Friend", participationType: "guest", month: 1, day: 1 }),
+], "2026-12-11", "march-1");
+assert.equal(upcoming.length, 1);
+assert.equal(upcoming[0].celebrationDate, "2027-12-31");
+
+const center = fs.readFileSync("src/components/birthday/BirthdayAdminCenter.tsx", "utf8");
+assert.match(center, /Automatic publisher/);
+assert.match(center, /Preview upcoming celebration/);
+assert.match(center, /Pause automatic publishing/);
+assert.match(center, /Resume automatic publishing/);
+assert.match(center, /Recovery opens January 1, 2027/);
 
 console.log("birthday-celebration.test.ts OK");

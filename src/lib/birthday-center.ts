@@ -1,4 +1,9 @@
 export const BIRTHDAY_PUBLISH_ON = "2027-01-01";
+export const BIRTHDAY_PUBLISH_HOUR = 7;
+export const BIRTHDAY_TIME_ZONE = "America/Denver";
+/** UTC hours 13 and 14 cover 7:00 AM Denver in both standard time and daylight time. */
+export const BIRTHDAY_CRON_SCHEDULE = "0,5,20,35 13,14 * * *";
+const BIRTHDAY_CRON_MINUTES = [0, 5, 20, 35] as const;
 export const BIRTHDAY_HEADING = "THERE IS A BIRTHDAY IN THE HOUSE!";
 export const BIRTHDAY_INVITATION =
   "The church family is invited to celebrate with wishes, prayers, and thanks.";
@@ -43,6 +48,105 @@ export const DEFAULT_BIRTHDAY_MESSAGES = [
 
 export function birthdayPublishingEnabled(today: string) {
   return today >= BIRTHDAY_PUBLISH_ON;
+}
+
+function denverParts(now: Date) {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: BIRTHDAY_TIME_ZONE,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+  const parts = Object.fromEntries(formatter.formatToParts(now).map((part) => [part.type, part.value]));
+  return {
+    year: Number(parts.year),
+    month: Number(parts.month),
+    day: Number(parts.day),
+    hour: Number(parts.hour),
+    minute: Number(parts.minute),
+    second: Number(parts.second),
+  };
+}
+
+export function denverDateKey(now: Date) {
+  const parts = denverParts(now);
+  return `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
+}
+
+function denverWallTimeToUtc(year: number, month: number, day: number, hour: number, minute: number) {
+  const guess = Date.UTC(year, month - 1, day, hour, minute, 0);
+  const parts = denverParts(new Date(guess));
+  const observed = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+  return new Date(guess - (observed - guess));
+}
+
+function shiftDateKey(key: string, days: number) {
+  const [year, month, day] = key.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+/** Next 7:00 AM America/Denver run that is allowed to publish. Retries stay inside that hour. */
+export function nextBirthdayPublishAt(now: Date) {
+  const parts = denverParts(now);
+  const today = denverDateKey(now);
+  if (today >= BIRTHDAY_PUBLISH_ON && parts.hour === BIRTHDAY_PUBLISH_HOUR) {
+    const minute = BIRTHDAY_CRON_MINUTES.find((value) => value > parts.minute || (value === parts.minute && parts.second === 0));
+    if (minute !== undefined) return denverWallTimeToUtc(parts.year, parts.month, parts.day, BIRTHDAY_PUBLISH_HOUR, minute);
+  }
+  let key = parts.hour > BIRTHDAY_PUBLISH_HOUR || (parts.hour === BIRTHDAY_PUBLISH_HOUR && (parts.minute > 0 || parts.second > 0))
+    ? shiftDateKey(today, 1)
+    : today;
+  if (key < BIRTHDAY_PUBLISH_ON) key = BIRTHDAY_PUBLISH_ON;
+  const [year, month, day] = key.split("-").map(Number);
+  return denverWallTimeToUtc(year, month, day, BIRTHDAY_PUBLISH_HOUR, 0);
+}
+
+export function birthdayPublisherHeadline(today: string) {
+  return birthdayPublishingEnabled(today)
+    ? "Automatic birthday celebrations active."
+    : "Scheduled to launch January 1, 2027.";
+}
+
+export function describeBirthdayPublisher(input: {
+  today: string;
+  now: Date;
+  paused: boolean;
+  lastAutomaticRunAt: string | null;
+  lastAutomaticRunStatus: string | null;
+  lastSuccessfulRunAt: string | null;
+}) {
+  return {
+    schedulerEnabled: true,
+    launchDate: BIRTHDAY_PUBLISH_ON,
+    publishTime: "7:00 AM",
+    timeZone: BIRTHDAY_TIME_ZONE,
+    headline: birthdayPublisherHeadline(input.today),
+    paused: input.paused,
+    nextRunAt: nextBirthdayPublishAt(input.now).toISOString(),
+    lastAutomaticRunAt: input.lastAutomaticRunAt,
+    lastAutomaticRunStatus: input.lastAutomaticRunStatus,
+    lastSuccessfulRunAt: input.lastSuccessfulRunAt,
+  };
+}
+
+export function upcomingCelebrationEntries(people: BirthdayPerson[], today: string, policy: Feb29Policy) {
+  const year = Number(today.slice(0, 4));
+  const rows: { userId: string; name: string; celebrationDate: string }[] = [];
+  for (const person of people) {
+    if (person.month == null || person.day == null) continue;
+    if (!parishEligibility(person).ok) continue;
+    let date = celebrationDate(person.month, person.day, year, policy);
+    if (!date || date < today || date < BIRTHDAY_PUBLISH_ON) {
+      date = celebrationDate(person.month, person.day, year + 1, policy);
+    }
+    if (!date || date < BIRTHDAY_PUBLISH_ON) continue;
+    rows.push({ userId: person.userId, name: celebrationDisplayName(person), celebrationDate: date });
+  }
+  return rows.sort((left, right) => left.celebrationDate.localeCompare(right.celebrationDate) || left.name.localeCompare(right.name));
 }
 
 export function validBirthday(month: number, day: number) {
@@ -227,7 +331,7 @@ export function planBirthdayCelebrations(input: {
   if (input.mode === "automatic" && input.paused) {
     return { posts: [] as PlannedCelebration[], skipped: [] as { userId: string; reason: string }[], blocked: "paused" as const };
   }
-  if (input.mode === "automatic" && input.hour !== 7) {
+  if (input.mode === "automatic" && input.hour !== BIRTHDAY_PUBLISH_HOUR) {
     return { posts: [] as PlannedCelebration[], skipped: [] as { userId: string; reason: string }[], blocked: "outside_schedule" as const };
   }
 
@@ -245,15 +349,20 @@ export function planBirthdayCelebrations(input: {
       continue;
     }
     const date = celebrationDate(person.month!, person.day!, year, input.policy);
+    const prior = input.existing.find((row) => row.userId === person.userId && row.year === year);
+    const recoverFailed = input.mode === "manual"
+      && prior?.status === "failed"
+      && date != null
+      && date >= BIRTHDAY_PUBLISH_ON
+      && date <= input.today;
     if (!date) {
       skipped.push({ userId: person.userId, reason: "feb29_skipped" });
       continue;
     }
-    if (date !== input.today) {
+    if (date !== input.today && !recoverFailed) {
       skipped.push({ userId: person.userId, reason: "not_today" });
       continue;
     }
-    const prior = input.existing.find((row) => row.userId === person.userId && row.year === year);
     if (prior && (prior.status === "published" || prior.status === "publishing")) {
       skipped.push({ userId: person.userId, reason: "duplicate" });
       continue;
