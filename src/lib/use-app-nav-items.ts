@@ -39,6 +39,7 @@ type NavPermissions = {
   canModerateMiracleWall: boolean;
   canManageAttendance: boolean;
   canManageCertificates?: boolean;
+  canManageBirthdays?: boolean;
 };
 
 function insertAfterGroups(items: AppNavItem[], ...toInsert: AppNavItem[]): AppNavItem[] {
@@ -180,6 +181,7 @@ export function buildAppNavItems(
       canAccessFinance: permissions.canAccessFinance,
       canManageAttendance: permissions.canManageAttendance,
       canManageCertificates: permissions.canManageCertificates,
+      canManageBirthdays: permissions.canManageBirthdays,
     })
   ) {
     const profileIndex = items.findIndex((item) => item.href === "/profile");

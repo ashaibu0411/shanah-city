@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
-import { birthdayPublishResult, validBirthday } from "@/lib/birthday-center";
-import { prisma } from "@/lib/db";
+import { birthdayPublishResult } from "@/lib/birthday-center";
+import { readBirthdayPreferences, saveOwnBirthday } from "@/lib/birthday-server";
 import { denverIsoDate } from "@/lib/finance-team/periods";
 
 export const runtime = "nodejs";
@@ -24,9 +24,8 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const requested = url.searchParams.get("userId");
   if (requested && requested !== user.id) return json({ error: "You can only see your own birthday." }, 403);
-  const row = await prisma.memberBirthday.findUnique({ where: { userId: user.id } });
   return json({
-    birthday: row ? { month: row.month, day: row.day } : null,
+    birthday: await readBirthdayPreferences(user.id),
     publishing: birthdayPublishResult(denverIsoDate()),
   });
 }
@@ -36,18 +35,18 @@ export async function POST(request: Request) {
   if (!user) return json({ error: "Sign in required." }, 401);
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return json({ error: "Invalid request." }, 400);
-  const source = body as { userId?: unknown; month?: unknown; day?: unknown };
+  const source = body as { userId?: unknown; month?: unknown; day?: unknown; shareInCommunity?: unknown; notifyInApp?: unknown; isMinor?: unknown };
   if (source.userId && String(source.userId) !== user.id) return json({ error: "You can only save your own birthday." }, 403);
-  const month = Number(source.month);
-  const day = Number(source.day);
-  if (!validBirthday(month, day)) return json({ error: "Choose a real month and day." }, 400);
-  const saved = await prisma.memberBirthday.upsert({
-    where: { userId: user.id },
-    create: { userId: user.id, month, day, updatedAt: new Date() },
-    update: { month, day },
-  });
-  return json({
-    birthday: { month: saved.month, day: saved.day },
-    publishing: birthdayPublishResult(denverIsoDate()),
-  });
+  try {
+    const birthday = await saveOwnBirthday(user.id, {
+      month: Number(source.month),
+      day: Number(source.day),
+      shareInCommunity: Boolean(source.shareInCommunity),
+      notifyInApp: Boolean(source.notifyInApp),
+      isMinor: Boolean(source.isMinor),
+    });
+    return json({ birthday, publishing: birthdayPublishResult(denverIsoDate()) });
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : "Choose a real month and day." }, 400);
+  }
 }

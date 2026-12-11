@@ -9,6 +9,7 @@ export const DELEGATED_PERMISSIONS = [
   "devotions.manage",
   "media.manage",
   "members.view",
+  "birthdays.manage",
 ] as const;
 export type DelegatedPermissionKey = (typeof DELEGATED_PERMISSIONS)[number];
 export function isDelegatedPermission(value: string): value is DelegatedPermissionKey {

@@ -6,6 +6,7 @@ const permissions = [
   {key:"devotions.manage",label:"Devotions",description:"Reserved for future devotion management access"},
   {key:"media.manage",label:"Media",description:"Reserved for future media management access"},
   {key:"members.view",label:"Member directory",description:"Reserved for future restricted directory access"},
+  {key:"birthdays.manage",label:"Birthday Celebration Center",description:"Review birthdays, templates, and celebration publishing"},
 ];
 type Member={id:string;name:string;email:string};
 export function DelegatedPermissionsPanel(){
@@ -23,7 +24,7 @@ export function DelegatedPermissionsPanel(){
  <div><h2 className="text-lg font-bold">Team permissions</h2><p className="text-sm text-slate-600">Give members only the tools they need. Full admin privileges are never granted here.</p></div>
  <label className="block text-sm font-semibold">Find a member<input className="mt-2 w-full rounded-lg border p-3" placeholder="Search name or email" value={search} onChange={e=>setSearch(e.target.value)}/></label>
  <label className="block text-sm font-semibold">Choose member<select className="mt-2 w-full rounded-lg border p-3" value={selected} onChange={e=>{setSelected(e.target.value);setMessage("")}}><option value="">Select a member</option>{filtered.map(m=><option key={m.id} value={m.id}>{m.name} — {m.email}</option>)}</select></label>
- {selected&&<div className="space-y-3"><h3 className="font-bold">Allowed management tools</h3>{permissions.map(p=><label key={p.key} className="flex items-start gap-3 rounded-xl border p-3"><input type="checkbox" className="mt-1 h-5 w-5" checked={grants.includes(p.key)} disabled={busy||p.key!=="announcements.manage"} onChange={e=>void toggle(p.key,e.target.checked)}/><span><strong className="block">{p.label}</strong><span className="text-sm text-slate-600">{p.description}{p.key!=="announcements.manage"?" (Coming later)":""}</span></span></label>)}</div>}
+ {selected&&<div className="space-y-3"><h3 className="font-bold">Allowed management tools</h3>{permissions.map(p=><label key={p.key} className="flex items-start gap-3 rounded-xl border p-3"><input type="checkbox" className="mt-1 h-5 w-5" checked={grants.includes(p.key)} disabled={busy||(p.key!=="announcements.manage"&&p.key!=="birthdays.manage")} onChange={e=>void toggle(p.key,e.target.checked)}/><span><strong className="block">{p.label}</strong><span className="text-sm text-slate-600">{p.description}{p.key!=="announcements.manage"&&p.key!=="birthdays.manage"?" (Coming later)":""}</span></span></label>)}</div>}
  {message&&<p role="status" className="text-sm font-medium">{message}</p>}
  </section>
 }

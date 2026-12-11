@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -23,6 +22,7 @@ import {
   participationTypeDescription,
 } from "@/lib/member-participation";
 import { campuses, getCampus, site } from "@/lib/site";
+import { BIRTHDAY_MONTHS } from "@/lib/birthday-center";
 import { getPublicDisplayFirstName, getPublicDisplayName } from "@/lib/member-display-name";
 
 const relationships = [
@@ -42,6 +42,12 @@ export function MemberProfile() {
   const [name, setName] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [phone, setPhone] = useState("");
+  const [birthMonth, setBirthMonth] = useState("1");
+  const [birthDay, setBirthDay] = useState("");
+  const [shareBirthday, setShareBirthday] = useState(false);
+  const [notifyBirthday, setNotifyBirthday] = useState(false);
+  const [minorBirthday, setMinorBirthday] = useState(false);
+  const [birthdayReady, setBirthdayReady] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -78,6 +84,25 @@ export function MemberProfile() {
       setParticipationType(user.participationType ?? "member");
     }
   }, [user, loading, router, setCampusId]);
+
+  useEffect(() => {
+    if (!user) return;
+    void fetch("/api/birthday", { cache: "no-store" })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => null);
+        const birthday = payload?.birthday;
+        if (response.ok && birthday?.month && birthday?.day) {
+          setBirthMonth(String(birthday.month));
+          setBirthDay(String(birthday.day));
+        }
+        if (response.ok && birthday) {
+          setShareBirthday(Boolean(birthday.shareInCommunity));
+          setNotifyBirthday(Boolean(birthday.notifyInApp));
+          setMinorBirthday(Boolean(birthday.isMinor));
+        }
+      })
+      .finally(() => setBirthdayReady(true));
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -122,7 +147,17 @@ export function MemberProfile() {
       const response = await fetch("/api/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, displayName, phone, campusId: user!.campusId }),
+        body: JSON.stringify({
+          name,
+          displayName,
+          phone,
+          campusId: user!.campusId,
+          birthMonth: Number(birthMonth),
+          birthDay: Number(birthDay),
+          shareInCommunity: shareBirthday,
+          notifyInApp: notifyBirthday,
+          isMinor: minorBirthday,
+        }),
       });
       const data = await response.json();
       if (response.ok) setUser(data.user);
@@ -345,12 +380,53 @@ export function MemberProfile() {
                 disabled
                 className="rounded-xl border border-night-900/10 bg-sand-100 px-3 py-2 text-sm text-night-500"
               />
+              <label id="birthday" className="block space-y-1">
+                <span className="text-xs font-medium text-night-600">Birth month</span>
+                <select
+                  className="w-full min-h-11 rounded-xl border border-night-900/10 bg-white px-3 py-2 text-sm dark:border-white/15 dark:bg-transparent"
+                  value={birthMonth}
+                  onChange={(event) => setBirthMonth(event.target.value)}
+                  required
+                >
+                  {BIRTHDAY_MONTHS.map((label, index) => (
+                    <option key={label} value={index + 1}>{label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block space-y-1">
+                <span className="text-xs font-medium text-night-600">Birth day</span>
+                <input
+                  inputMode="numeric"
+                  min={1}
+                  max={31}
+                  required
+                  value={birthDay}
+                  onChange={(event) => setBirthDay(event.target.value)}
+                  placeholder="Day"
+                  className="w-full min-h-11 rounded-xl border border-night-900/10 bg-white px-3 py-2 text-sm outline-none ring-night-900/5 focus:ring-2 dark:border-white/15 dark:bg-transparent"
+                />
+              </label>
+              <p className={`text-xs text-night-500 ${isMobileApp ? "" : "sm:col-span-2"}`}>
+                Month and day are required. The year is not collected. Celebrations stay off until January 1, 2027.
+              </p>
+              <label className={`flex min-h-11 items-center gap-2 text-sm ${isMobileApp ? "" : "sm:col-span-2"}`}>
+                <input type="checkbox" checked={shareBirthday} onChange={(event) => setShareBirthday(event.target.checked)} />
+                Share my birthday in Community. This is voluntary.
+              </label>
+              <label className={`flex min-h-11 items-center gap-2 text-sm ${isMobileApp ? "" : "sm:col-span-2"}`}>
+                <input type="checkbox" checked={notifyBirthday} onChange={(event) => setNotifyBirthday(event.target.checked)} />
+                Optional in-app reminder on my birthday. No text or email.
+              </label>
+              <label className={`flex min-h-11 items-center gap-2 text-sm ${isMobileApp ? "" : "sm:col-span-2"}`}>
+                <input type="checkbox" checked={minorBirthday} onChange={(event) => setMinorBirthday(event.target.checked)} />
+                I am under 18. A guardian must approve a celebration.
+              </label>
             </div>
             {profileError ? <p className="mt-2.5 text-sm text-rose-700" role="alert">{profileError}</p> : null}
             {message && <p className="mt-2.5 text-sm text-emerald-700">{message}</p>}
             <SaveActionButton
               className="mt-3"
-              dirty={name !== user.name || displayName !== (user.displayName ?? "") || phone !== (user.phone ?? "")}
+              dirty={birthdayReady && (name !== user.name || displayName !== (user.displayName ?? "") || phone !== (user.phone ?? "") || Boolean(birthDay))}
               saving={profileSaving}
               persisted
               onClick={() => void saveProfile()}
@@ -400,11 +476,9 @@ export function MemberProfile() {
           </Card>
 
           <MemberGivingHistory />
-          <Card className={isMobileApp ? "!p-3.5" : ""}>
-            <h2 className={`font-display font-semibold text-night-900 dark:text-sand-50 ${isMobileApp ? "text-base" : "text-xl"}`}>Birthday Celebration</h2>
-            <p className="mt-2 text-sm text-night-600 dark:text-sand-300">Save your birth month and day. Publishing stays off until January 1, 2027.</p>
-            <Link className="mt-3 inline-flex min-h-11 items-center font-semibold text-night-900 underline dark:text-sand-50" href="/birthday">Open Birthday Celebration</Link>
-          </Card>
+          {permissions.canManageBirthdays ? (
+            <Button href="/admin/birthdays" variant="secondary">Birthday Celebration Center</Button>
+          ) : null}
           <PushNotificationSettings />
           <SaveChurchContact variant="app" />
 

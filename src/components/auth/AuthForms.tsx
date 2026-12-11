@@ -18,6 +18,7 @@ import {
 import { markGivingHistoryRefreshAfterAuth } from "@/lib/giving-history-client";
 import type { SignupGroupOption } from "@/lib/group-types";
 import { ParticipationTypePicker } from "@/components/profile/ParticipationTypePicker";
+import { BIRTHDAY_MONTHS, validBirthday } from "@/lib/birthday-center";
 import type { MemberParticipationType } from "@/lib/member-participation";
 import { participationTypeLabel } from "@/lib/member-participation";
 import { campuses } from "@/lib/site";
@@ -346,6 +347,11 @@ export function SignUpForm() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [campusId, setCampusId] = useState("colorado");
+  const [birthMonth, setBirthMonth] = useState("1");
+  const [birthDay, setBirthDay] = useState("");
+  const [shareBirthday, setShareBirthday] = useState(false);
+  const [notifyBirthday, setNotifyBirthday] = useState(false);
+  const [minorBirthday, setMinorBirthday] = useState(false);
   const [ministryOptions, setMinistryOptions] = useState<SignupGroupOption[]>([]);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [participationType, setParticipationType] = useState<MemberParticipationType>("member");
@@ -381,6 +387,11 @@ export function SignUpForm() {
       return;
     }
 
+    if (!validBirthday(Number(birthMonth), Number(birthDay))) {
+      setError("Birth month and day are required.");
+      return;
+    }
+
     setStep("ministries");
   }
 
@@ -401,6 +412,11 @@ export function SignUpForm() {
         campusId,
         groupIds: selectedGroupIds,
         participationType,
+        birthMonth: Number(birthMonth),
+        birthDay: Number(birthDay),
+        shareInCommunity: shareBirthday,
+        notifyInApp: notifyBirthday,
+        isMinor: minorBirthday,
       }),
     });
     const data = await response.json();
@@ -501,6 +517,12 @@ export function SignUpForm() {
           </p>
           <p>
             <strong>Email:</strong> {email}
+          </p>
+          <p>
+            <strong>Birthday:</strong> {BIRTHDAY_MONTHS[Number(birthMonth) - 1]} {birthDay}. The year is not stored.
+          </p>
+          <p>
+            <strong>Community celebration:</strong> {shareBirthday ? "Allowed" : "Not shared"}
           </p>
           <p>
             <strong>Campus:</strong>{" "}
@@ -618,6 +640,48 @@ export function SignUpForm() {
             className={inputClassName}
           />
         </Field>
+
+        <Field id="sign-up-birth-month" label="Birth month">
+          <select
+            id="sign-up-birth-month"
+            value={birthMonth}
+            onChange={(event) => setBirthMonth(event.target.value)}
+            required
+            className={inputClassName}
+          >
+            {BIRTHDAY_MONTHS.map((label, index) => (
+              <option key={label} value={index + 1}>{label}</option>
+            ))}
+          </select>
+        </Field>
+
+        <Field id="sign-up-birth-day" label="Birth day">
+          <input
+            id="sign-up-birth-day"
+            inputMode="numeric"
+            min={1}
+            max={31}
+            required
+            value={birthDay}
+            onChange={(event) => setBirthDay(event.target.value)}
+            placeholder="Day of the month"
+            className={inputClassName}
+          />
+          <p className="mt-1 text-xs text-night-500">Required. The year is not collected.</p>
+        </Field>
+
+        <label className="flex min-h-11 items-center gap-2 text-sm text-night-800">
+          <input type="checkbox" checked={shareBirthday} onChange={(event) => setShareBirthday(event.target.checked)} />
+          I choose to share this birthday in Community. This is voluntary.
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm text-night-800">
+          <input type="checkbox" checked={notifyBirthday} onChange={(event) => setNotifyBirthday(event.target.checked)} />
+          Optional in-app reminder. No text or email.
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm text-night-800">
+          <input type="checkbox" checked={minorBirthday} onChange={(event) => setMinorBirthday(event.target.checked)} />
+          I am under 18. A guardian must approve a celebration.
+        </label>
 
         <Field id="sign-up-campus" label="Your campus">
           <select

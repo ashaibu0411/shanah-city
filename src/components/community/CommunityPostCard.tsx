@@ -29,6 +29,8 @@ import {
   IgShareIcon,
 } from "@/components/community/CommunityPostIcons";
 import { CommunityAvatar } from "@/components/community/CommunityAvatar";
+import { BirthdayCelebrationCard } from "@/components/birthday/BirthdayCelebrationCard";
+import { isBirthdayCelebrationPost, parseBirthdayCelebration } from "@/lib/birthday-center";
 import { CommunityMediaCarousel } from "@/components/community/CommunityMediaCarousel";
 import { CommunityPostShareSheet } from "@/components/community/CommunityPostShareSheet";
 import { canManageCommunityPostClient } from "@/lib/community-post-access";
@@ -744,7 +746,9 @@ export function CommunityPostCard({
       )
     : null;
 
-  const mediaItems = communityPostMediaItems(post);
+  const birthday = isBirthdayCelebrationPost(post);
+  const portrait = communityPostMediaItems(post)[0]?.url;
+  const mediaItems = birthday ? [] : communityPostMediaItems(post);
   const hasMedia = !editing && mediaItems.length > 0;
   const heartActive = post.viewerReactions?.includes("heart");
   const useStructuredLayout = !compact && variant === "default";
@@ -770,7 +774,15 @@ export function CommunityPostCard({
     onDelete: (commentId: string) => void deleteComment(commentId),
   };
 
-  const bodyBlock = (
+  const parsedBirthday = birthday ? parseBirthdayCelebration(post.content) : null;
+  const bodyBlock = parsedBirthday ? (
+    <BirthdayCelebrationCard
+      name={parsedBirthday.name}
+      message={parsedBirthday.message}
+      invitation={parsedBirthday.invitation}
+      photoUrl={portrait}
+    />
+  ) : (
     <div className="community-post-structured-body">
       {displayContent.title ? (
         <h3 className="community-post-title">
@@ -1139,6 +1151,14 @@ export function CommunityPostCard({
         </>
       ) : !editing ? (
         <>
+          {parsedBirthday ? (
+            <BirthdayCelebrationCard
+              name={parsedBirthday.name}
+              message={parsedBirthday.message}
+              invitation={parsedBirthday.invitation}
+              photoUrl={portrait}
+            />
+          ) : (
           <div className={`community-post-body ${compact ? "community-post-body-compact" : ""}`}>
             {displayContent.title ? (
               <h3 className="community-post-title text-base font-semibold text-night-900 dark:text-sand-100">
@@ -1155,6 +1175,7 @@ export function CommunityPostCard({
               />
             </p>
           </div>
+          )}
           {(reactionTotal > 0 || commentCount > 0) && (
             <div className="community-post-stats flex items-center justify-between text-xs text-night-600">
               <div className="inline-flex items-center gap-1.5">

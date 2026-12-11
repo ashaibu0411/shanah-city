@@ -20,6 +20,8 @@ import { processSignupGroupSelections } from "@/lib/group-join-server";
 import { linkGivingRecordsToUser } from "@/lib/giving-server";
 import { afterAuthVerifiedStripeMemberSync } from "@/lib/giving-stripe-member-sync-after";
 import { getPublicDisplayName } from "@/lib/member-display-name";
+import { saveOwnBirthday } from "@/lib/birthday-server";
+import { validBirthday } from "@/lib/birthday-center";
 import { parseMemberParticipationType } from "@/lib/member-participation";
 import { getSessionPermissions } from "@/lib/session-permissions";
 
@@ -80,6 +82,7 @@ const unauthenticatedPermissions = {
   canModerateMiracleWall: false,
   canManageAttendance: false,
   canManageCertificates: false,
+  canManageBirthdays: false,
 };
 
 function unauthenticatedAuthResponse(clearSessionCookie: boolean) {
@@ -127,6 +130,11 @@ export async function POST(request: Request) {
 
     if (action === "signup") {
       try {
+        const birthMonth = Number(body.birthMonth);
+        const birthDay = Number(body.birthDay);
+        if (!validBirthday(birthMonth, birthDay)) {
+          return NextResponse.json({ error: "Birth month and day are required." }, { status: 400 });
+        }
         const user = await createUser({
           name: body.name,
           displayName: body.displayName,
@@ -135,6 +143,13 @@ export async function POST(request: Request) {
           phone: body.phone,
           campusId: body.campusId ?? "colorado",
           participationType: parseMemberParticipationType(body.participationType),
+        });
+        await saveOwnBirthday(user.id, {
+          month: birthMonth,
+          day: birthDay,
+          shareInCommunity: Boolean(body.shareInCommunity),
+          notifyInApp: Boolean(body.notifyInApp),
+          isMinor: Boolean(body.isMinor),
         });
         const groupIds = Array.isArray(body.groupIds)
           ? body.groupIds.map(String)
