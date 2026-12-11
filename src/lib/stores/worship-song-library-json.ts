@@ -1,9 +1,10 @@
 import { promises as fs } from "fs";
-import path from "path";
+import { jsonDataDir, jsonDataFile } from "@/lib/json-data-dir";
 import type { WorshipLibrarySong } from "@/lib/worship-types";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const LIBRARY_FILE = path.join(DATA_DIR, "worship-song-library.json");
+function libraryFile() {
+  return jsonDataFile("worship-song-library.json");
+}
 
 async function readJson<T>(file: string, fallback: T): Promise<T> {
   try {
@@ -15,12 +16,12 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
 }
 
 async function writeJson<T>(file: string, data: T) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.mkdir(jsonDataDir(), { recursive: true });
   await fs.writeFile(file, JSON.stringify(data, null, 2));
 }
 
 async function readSongs() {
-  return readJson<WorshipLibrarySong[]>(LIBRARY_FILE, []);
+  return readJson<WorshipLibrarySong[]>(libraryFile(), []);
 }
 
 export async function listWorshipLibrarySongs(query?: string) {
@@ -102,7 +103,7 @@ export async function saveWorshipLibrarySong(input: {
     songs.push(payload);
   }
 
-  await writeJson(LIBRARY_FILE, songs);
+  await writeJson(libraryFile(), songs);
   return payload;
 }
 
@@ -111,13 +112,13 @@ export async function incrementWorshipLibraryUseCount(id: string) {
   const index = songs.findIndex((song) => song.id === id);
   if (index === -1) return;
   songs[index] = { ...songs[index], useCount: songs[index].useCount + 1 };
-  await writeJson(LIBRARY_FILE, songs);
+  await writeJson(libraryFile(), songs);
 }
 
 export async function deleteWorshipLibrarySong(id: string) {
   const songs = await readSongs();
   const next = songs.filter((song) => song.id !== id);
   if (next.length === songs.length) return false;
-  await writeJson(LIBRARY_FILE, next);
+  await writeJson(libraryFile(), next);
   return true;
 }

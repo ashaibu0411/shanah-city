@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { prepareE2eIsolatedData, E2E_DATA } from "../e2e/helpers/e2e-isolated-data";
+import { seedThemeQaFixtures, THEME_QA_IDS } from "./theme-qa/fixtures";
 
 export const THEME_QA_LEADER = {
   id: "theme-qa-leader",
@@ -32,11 +33,12 @@ export default async function globalSetup() {
       kids: false,
     },
     passwordHash: await bcrypt.hash(THEME_QA_LEADER.password, 10),
-    family: [],
+    family: [{ id: THEME_QA_IDS.child, name: "Synthetic Child", relationship: "child" }],
     createdAt: now,
     updatedAt: now,
   });
   writeFileSync(file, JSON.stringify(users, null, 2));
+  seedThemeQaFixtures();
   const stampDir = join(process.cwd(), "test-results", "theme-qa");
   mkdirSync(stampDir, { recursive: true });
   const keepResults = process.env.THEME_QA_KEEP_RESULTS === "1" || existsSync(join(stampDir, ".keep"));

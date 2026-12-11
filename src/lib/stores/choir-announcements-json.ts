@@ -1,13 +1,16 @@
 import { randomUUID } from "crypto";
 import { promises as fs } from "fs";
 import path from "path";
+import { jsonDataFile } from "@/lib/json-data-dir";
 import type { ChoirMinistryAnnouncement } from "@/lib/choir-announcements-types";
 
-const FILE = path.join(process.cwd(), "data", "choir-announcements.json");
+function dataFile() {
+  return jsonDataFile("choir-announcements.json");
+}
 
 async function readAll(): Promise<ChoirMinistryAnnouncement[]> {
   try {
-    const raw = await fs.readFile(FILE, "utf-8");
+    const raw = await fs.readFile(dataFile(), "utf-8");
     return JSON.parse(raw) as ChoirMinistryAnnouncement[];
   } catch {
     return [];
@@ -15,8 +18,8 @@ async function readAll(): Promise<ChoirMinistryAnnouncement[]> {
 }
 
 async function writeAll(rows: ChoirMinistryAnnouncement[]) {
-  await fs.mkdir(path.dirname(FILE), { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify(rows, null, 2));
+  await fs.mkdir(path.dirname(dataFile()), { recursive: true });
+  await fs.writeFile(dataFile(), JSON.stringify(rows, null, 2));
 }
 
 export async function listChoirAnnouncementsJson(groupId: string) {

@@ -25,7 +25,12 @@ export default async function themeQaReport() {
     }
   }
   const tested = new Set(rows.map((row) => row.visitPath));
-  const scope = process.env.THEME_QA_SCOPE === "critical" ? "critical" : "full";
+  const scope =
+    process.env.THEME_QA_SCOPE === "critical"
+      ? "critical"
+      : process.env.THEME_QA_SCOPE === "outstanding"
+        ? "outstanding"
+        : "full";
   const visitable = visitableThemeRoutes().filter((route, index, all) => all.findIndex((item) => item.visitPath === route.visitPath) === index);
   const skipped = skippedThemeRoutes();
   const passed = rows.filter((row) => row.status === "passed");

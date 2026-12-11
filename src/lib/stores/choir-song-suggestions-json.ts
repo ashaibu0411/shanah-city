@@ -8,8 +8,11 @@ import type {
   ChoirSongSuggestionStore,
   ChoirSongSuggestionSupport,
 } from "@/lib/choir-song-suggestion-types";
+import { jsonDataFile } from "@/lib/json-data-dir";
 
-const FILE = path.join(process.cwd(), "data", "choir-song-suggestions.json");
+function dataFile() {
+  return jsonDataFile("choir-song-suggestions.json");
+}
 
 const EMPTY: ChoirSongSuggestionStore = {
   suggestions: [],
@@ -21,7 +24,7 @@ const EMPTY: ChoirSongSuggestionStore = {
 
 async function readStore(): Promise<ChoirSongSuggestionStore> {
   try {
-    const raw = await fs.readFile(FILE, "utf-8");
+    const raw = await fs.readFile(dataFile(), "utf-8");
     const parsed = JSON.parse(raw) as Partial<ChoirSongSuggestionStore>;
     return {
       suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions : [],
@@ -37,8 +40,8 @@ async function readStore(): Promise<ChoirSongSuggestionStore> {
 }
 
 async function writeStore(store: ChoirSongSuggestionStore) {
-  await fs.mkdir(path.dirname(FILE), { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify(store, null, 2));
+  await fs.mkdir(path.dirname(dataFile()), { recursive: true });
+  await fs.writeFile(dataFile(), JSON.stringify(store, null, 2));
 }
 
 export async function listChoirSongSuggestionsJson(groupId: string) {

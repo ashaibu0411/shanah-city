@@ -1,13 +1,14 @@
 import { promises as fs } from "fs";
-import path from "path";
 import {
   normalizeGroupScheduleEntry,
   type GroupScheduleAssignment,
   type GroupServiceScheduleEntry,
 } from "@/lib/choir-service-schedule-types";
+import { jsonDataDir, jsonDataFile } from "@/lib/json-data-dir";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const SCHEDULE_FILE = path.join(DATA_DIR, "choir-service-schedule.json");
+function scheduleFile() {
+  return jsonDataFile("choir-service-schedule.json");
+}
 
 async function readJson<T>(file: string, fallback: T): Promise<T> {
   try {
@@ -19,12 +20,12 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
 }
 
 async function writeJson<T>(file: string, data: T) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.mkdir(jsonDataDir(), { recursive: true });
   await fs.writeFile(file, JSON.stringify(data, null, 2));
 }
 
 export async function listGroupServiceSchedules(groupId: string) {
-  const entries = await readJson<GroupServiceScheduleEntry[]>(SCHEDULE_FILE, []);
+  const entries = await readJson<GroupServiceScheduleEntry[]>(scheduleFile(), []);
   return entries
     .map((entry) => normalizeGroupScheduleEntry(entry, entry.groupId ?? groupId))
     .filter((entry) => entry.groupId === groupId)
@@ -50,7 +51,7 @@ export async function saveGroupServiceSchedule(input: {
   notes?: string;
   actor: { id: string; name: string };
 }) {
-  const entries = await readJson<GroupServiceScheduleEntry[]>(SCHEDULE_FILE, []);
+  const entries = await readJson<GroupServiceScheduleEntry[]>(scheduleFile(), []);
   const now = new Date().toISOString();
   const id = input.id?.trim() || `gss-${Date.now()}`;
 
@@ -78,7 +79,7 @@ export async function saveGroupServiceSchedule(input: {
     entries.push(entry);
   }
 
-  await writeJson(SCHEDULE_FILE, entries);
+  await writeJson(scheduleFile(), entries);
   return entry;
 }
 
@@ -86,10 +87,10 @@ export async function saveGroupServiceSchedule(input: {
 export const saveChoirServiceSchedule = saveGroupServiceSchedule;
 
 export async function deleteGroupServiceSchedule(id: string, groupId: string) {
-  const entries = await readJson<GroupServiceScheduleEntry[]>(SCHEDULE_FILE, []);
+  const entries = await readJson<GroupServiceScheduleEntry[]>(scheduleFile(), []);
   const next = entries.filter((item) => !(item.id === id && item.groupId === groupId));
   if (next.length === entries.length) return false;
-  await writeJson(SCHEDULE_FILE, next);
+  await writeJson(scheduleFile(), next);
   return true;
 }
 

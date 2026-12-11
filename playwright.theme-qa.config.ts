@@ -5,7 +5,6 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${port}`;
 
 export default defineConfig({
   testDir: "e2e",
-  testMatch: "theme-responsive-qa.spec.ts",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   workers: process.env.CI ? 2 : 2,
@@ -19,8 +18,19 @@ export default defineConfig({
     baseURL,
     trace: "off",
     screenshot: "only-on-failure",
-    ...devices["Desktop Chrome"],
   },
+  projects: [
+    {
+      name: "chromium",
+      testMatch: "theme-responsive-qa.spec.ts",
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "webkit-devices",
+      testMatch: "theme-device-qa.spec.ts",
+      use: { ...devices["Desktop Safari"] },
+    },
+  ],
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
     : {

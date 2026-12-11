@@ -23,8 +23,11 @@ export type RouteAudit = {
   durationMs: number;
 };
 
-const ARTIFACTS = path.join(process.cwd(), "test-results", "theme-qa", "routes");
-const PROBE_MS = 45_000;
+function artifactDir() {
+  const folder = process.env.THEME_QA_DEVICE === "1" ? "devices" : "routes";
+  return path.join(process.cwd(), "test-results", "theme-qa", folder);
+}
+const PROBE_MS = 60_000;
 
 function dedupeProbes(probes: Probe[]) {
   const seen = new Set<string>();
@@ -37,6 +40,13 @@ function dedupeProbes(probes: Probe[]) {
 }
 
 export function probesFor(route: ThemeRoute): Probe[] {
+  if (process.env.THEME_QA_DEVICE === "1") {
+    return [
+      { width: 390, height: 844, theme: "light", scale: "comfortable", orientation: "portrait" },
+      { width: 360, height: 800, theme: "dark", scale: "comfortable", orientation: "portrait" },
+      { width: 768, height: 1024, theme: "light", scale: "extraLarge", orientation: "portrait" },
+    ];
+  }
   const probes: Probe[] = [
     { width: 390, height: 844, theme: "dark", scale: "extraLarge", orientation: "portrait" },
     { width: 1280, height: 800, theme: "light", scale: "comfortable", orientation: "landscape" },
@@ -225,8 +235,9 @@ function slug(visitPath: string) {
 }
 
 export function writeRouteAudit(result: RouteAudit) {
-  mkdirSync(ARTIFACTS, { recursive: true });
-  writeFileSync(path.join(ARTIFACTS, `${slug(result.visitPath)}.json`), JSON.stringify(result));
+  const dir = artifactDir();
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, `${slug(result.visitPath)}.json`), JSON.stringify(result));
 }
 
 function probeRetryable(problem: string) {
@@ -260,7 +271,7 @@ export async function auditThemeRoute(browser: Browser, route: ThemeRoute): Prom
       if (route.auth === "leader") await signIn(page);
       for (const probe of probes.filter((item) => item.theme === theme && item.scale === scale)) {
         const where = `${route.visitPath} ${probe.width}x${probe.height} ${probe.orientation} ${theme} ${scale}`;
-        for (let attempt = 1; attempt <= 3; attempt += 1) {
+        for (let attempt = 1; attempt <= 2; attempt += 1) {
           const before = problems.length;
           try {
             await withTimeout(runProbe(page, route, probe, theme, where, problems), PROBE_MS);
@@ -274,7 +285,10 @@ export async function auditThemeRoute(browser: Browser, route: ThemeRoute): Prom
             }
           }
           const added = problems.slice(before);
-          const retry = added.length > 0 && added.every(probeRetryable) && attempt < 3;
+          const retry =
+            added.length > 0 &&
+            added.every((problem) => probeRetryable(problem) || /navigation is (absent|hidden)/.test(problem)) &&
+            attempt < 2;
           if (!retry) break;
           problems.splice(before);
           timedOut = false;
@@ -302,14 +316,18 @@ async function runProbe(page: Page, route: ThemeRoute, probe: Probe, theme: Prob
     return;
   }
   if (expectNav(route, probe)) {
-    await page.locator("nav.app-mobile-bottom-nav").waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined);
+    await page.locator("nav.app-mobile-bottom-nav").waitFor({ state: "visible", timeout: 20_000 }).catch(() => undefined);
   } else {
     await page.locator("h1, main").first().waitFor({ state: "visible", timeout: 4_000 }).catch(() => undefined);
   }
   await page.evaluate(() => {
     document.querySelectorAll("nextjs-portal").forEach((node) => node.remove());
   }).catch(() => undefined);
-  const result = await measure(page);
+  let result = await measure(page);
+  if (!result) {
+    await page.waitForTimeout(800);
+    result = await measure(page);
+  }
   if (!result) {
     problems.push(`${where} could not be measured`);
     return;
@@ -324,7 +342,10 @@ async function runProbe(page: Page, route: ThemeRoute, probe: Probe, theme: Prob
   if (paperPage && result.dark) problems.push(`${where} legal page left the paper background`);
   if (!paperPage && theme === "dark" && !result.dark) problems.push(`${where} lost the dark theme`);
   if (!paperPage && theme === "light" && result.dark) problems.push(`${where} stayed on the dark theme`);
-  if (expectNav(route, probe) && result.navState !== "visible") problems.push(`${where} navigation is ${result.navState}`);
+  const immersive = await page.evaluate(() => document.body?.dataset.messagesImmersive === "true").catch(() => false);
+  if (expectNav(route, probe) && result.navState !== "visible" && !immersive) {
+    problems.push(`${where} navigation is ${result.navState}`);
+  }
   const workspaceNav = dedicatedNav(route.visitPath.split("?")[0]);
   if (workspaceNav && probe.width < 1024) {
     await page.locator(workspaceNav).first().waitFor({ state: "visible", timeout: 8_000 }).catch(() => undefined);

@@ -1,17 +1,18 @@
 import { promises as fs } from "fs";
-import path from "path";
 import type {
   MinistryReadinessCompletion,
   MinistryReadinessKey,
   MinistryReadinessSource,
 } from "@/lib/ministry-readiness-types";
+import { jsonDataDir, jsonDataFile } from "@/lib/json-data-dir";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const FILE = path.join(DATA_DIR, "ministry-readiness-completions.json");
+function readinessFile() {
+  return jsonDataFile("ministry-readiness-completions.json");
+}
 
 async function load(): Promise<MinistryReadinessCompletion[]> {
   try {
-    const raw = await fs.readFile(FILE, "utf8");
+    const raw = await fs.readFile(readinessFile(), "utf8");
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as MinistryReadinessCompletion[]) : [];
   } catch {
@@ -20,8 +21,8 @@ async function load(): Promise<MinistryReadinessCompletion[]> {
 }
 
 async function save(records: MinistryReadinessCompletion[]) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify(records, null, 2));
+  await fs.mkdir(jsonDataDir(), { recursive: true });
+  await fs.writeFile(readinessFile(), JSON.stringify(records, null, 2));
 }
 
 export async function getMinistryReadinessCompletion(userId: string, readinessKey: MinistryReadinessKey) {

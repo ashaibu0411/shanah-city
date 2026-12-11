@@ -1,5 +1,4 @@
 import { promises as fs } from "fs";
-import path from "path";
 import {
   WORSHIP_SCHEDULE_WEEKS_AHEAD_DEFAULT,
   clampWorshipScheduleWeeksAhead,
@@ -8,9 +7,11 @@ import {
   type WorshipRotationPoolMember,
   type WorshipScheduleRotationConfig,
 } from "@/lib/worship-types";
+import { jsonDataDir, jsonDataFile } from "@/lib/json-data-dir";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const ROTATION_FILE = path.join(DATA_DIR, "worship-schedule-rotation.json");
+function rotationFile() {
+  return jsonDataFile("worship-schedule-rotation.json");
+}
 
 async function readJson<T>(file: string, fallback: T): Promise<T> {
   try {
@@ -22,7 +23,7 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
 }
 
 async function writeJson<T>(file: string, data: T) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.mkdir(jsonDataDir(), { recursive: true });
   await fs.writeFile(file, JSON.stringify(data, null, 2));
 }
 
@@ -34,7 +35,7 @@ function withPlanningHorizon(config: WorshipScheduleRotationConfig): WorshipSche
 }
 
 export async function getWorshipRotationConfig() {
-  const config = await readJson<WorshipScheduleRotationConfig | null>(ROTATION_FILE, null);
+  const config = await readJson<WorshipScheduleRotationConfig | null>(rotationFile(), null);
   return withPlanningHorizon(coalesceWorshipRotationConfig(config));
 }
 
@@ -82,13 +83,13 @@ export async function saveWorshipRotationConfig(input: {
     updatedAt: now,
   };
 
-  await writeJson(ROTATION_FILE, config);
+  await writeJson(rotationFile(), config);
   return config;
 }
 
 export async function updateWorshipRotationIndex(rotationIndex: number) {
   const existing = await getWorshipRotationConfig();
-  await writeJson(ROTATION_FILE, {
+  await writeJson(rotationFile(), {
     ...existing,
     rotationIndex,
     updatedAt: new Date().toISOString(),

@@ -16,9 +16,14 @@ Object.assign(env, {
   GROUPS_DATA_DIR: dataDir,
   MARRIAGE_COUNSELING_DATA_FILE: path.join(dataDir, "marriage-counseling.json"),
   MARRIAGE_CURRICULUM_DATA_FILE: path.join(dataDir, "marriage-curriculum.json"),
+  MARRIAGE_SESSION_HOMEWORK_DATA_FILE: path.join(dataDir, "marriage-session-homework.json"),
+  PASTORAL_ROLES_FILE: path.join(dataDir, "pastoral-roles.json"),
+  COMMUNITY_JSON_DIR: dataDir,
   MARRIAGE_COUNSELOR_USER_IDS: "marriage-e2e-counselor",
   MARRIAGE_HUB_STAGE2_ENABLED: "1",
   NEXT_PUBLIC_MARRIAGE_STAGE2: "1",
+  TEMPERAMENT_SHEPHERDING_HUB_ENABLED: "1",
+  NEXT_PUBLIC_TEMPERAMENT_SHEPHERDING_HUB: "1",
 });
 
 const child = spawn("npx", ["next", "dev", "-p", port], {

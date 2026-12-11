@@ -6,12 +6,15 @@ import {
   limitUrgentAlertsForHomeCarousel,
 } from "@/lib/urgent-alert-utils";
 import { applyUrgentAlertFlyerArtwork } from "@/lib/urgent-alert-flyer";
+import { jsonDataDir } from "@/lib/json-data-dir";
 
-const FILE = path.join(process.cwd(), "data", "urgent-alerts.json");
+function alertsFile() {
+  return path.join(jsonDataDir(), "urgent-alerts.json");
+}
 
 async function readAlerts() {
   try {
-    const raw = await fs.readFile(FILE, "utf-8");
+    const raw = await fs.readFile(alertsFile(), "utf-8");
     return JSON.parse(raw) as UrgentAlert[];
   } catch {
     return [];
@@ -19,8 +22,8 @@ async function readAlerts() {
 }
 
 async function writeAlerts(alerts: UrgentAlert[]) {
-  await fs.mkdir(path.dirname(FILE), { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify(alerts, null, 2));
+  await fs.mkdir(jsonDataDir(), { recursive: true });
+  await fs.writeFile(alertsFile(), JSON.stringify(alerts, null, 2));
 }
 
 function isCurrentlyVisible(alert: UrgentAlert, now = new Date()) {

@@ -32,7 +32,7 @@ const required = [
   "/admin/prayer-schedule",
   "/kids-ministry",
   "/worship",
-  "/worship/run-sheet",
+  "/worship/run-sheet?date=2026-12-13&time=10:00",
   "/worship/service?date=2026-12-13&time=10:00",
   "/worship/shepherding",
   "/frontliners",
@@ -54,6 +54,7 @@ assert.ok(visits.has("/worship/service?date=2026-12-13&time=10:00"), "worship se
 assert.ok(visits.has("/calendar?view=announcements"), "weekly announcements manager is visitable");
 assert.ok(visits.has("/give"), "giving page is visitable");
 
+assert.equal(skippedThemeRoutes().length, 0, "every dynamic route has a synthetic visit");
 for (const skipped of skippedThemeRoutes()) {
   assert.ok(skipped.reason, skipped.route);
   assert.match(skipped.route, /\[/);

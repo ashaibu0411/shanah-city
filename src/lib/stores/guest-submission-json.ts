@@ -1,9 +1,11 @@
 import { promises as fs } from "fs";
 import path from "path";
 import type { GuestSubmission, GuestSubmissionStatus } from "@/lib/frontliners-types";
+import { jsonDataDir } from "@/lib/json-data-dir";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const GUEST_FILE = path.join(DATA_DIR, "guest-submissions.json");
+function guestFile() {
+  return path.join(jsonDataDir(), "guest-submissions.json");
+}
 
 async function readJson<T>(file: string, fallback: T): Promise<T> {
   try {
@@ -15,12 +17,12 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
 }
 
 async function writeJson<T>(file: string, data: T) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.mkdir(jsonDataDir(), { recursive: true });
   await fs.writeFile(file, JSON.stringify(data, null, 2));
 }
 
 async function readGuests() {
-  return readJson<GuestSubmission[]>(GUEST_FILE, []);
+  return readJson<GuestSubmission[]>(guestFile(), []);
 }
 
 export async function listGuestSubmissions(options?: {
@@ -62,7 +64,7 @@ export async function addGuestSubmission(input: {
     submittedAt: new Date().toISOString(),
   };
   guests.unshift(guest);
-  await writeJson(GUEST_FILE, guests);
+  await writeJson(guestFile(), guests);
   return guest;
 }
 
@@ -85,6 +87,6 @@ export async function updateGuestSubmission(
     reviewedBy: update.reviewedBy ?? guests[index].reviewedBy,
     reviewedByName: update.reviewedByName ?? guests[index].reviewedByName,
   };
-  await writeJson(GUEST_FILE, guests);
+  await writeJson(guestFile(), guests);
   return guests[index];
 }

@@ -1,13 +1,14 @@
 import { promises as fs } from "fs";
-import path from "path";
+import { jsonDataDir, jsonDataFile } from "@/lib/json-data-dir";
 import type { CreateGroupResourceInput, GroupResourceRecord } from "@/lib/group-resource-types";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const FILE = path.join(DATA_DIR, "group-resources.json");
+function dataFile() {
+  return jsonDataFile("group-resources.json");
+}
 
 async function readResources() {
   try {
-    const raw = await fs.readFile(FILE, "utf-8");
+    const raw = await fs.readFile(dataFile(), "utf-8");
     return JSON.parse(raw) as GroupResourceRecord[];
   } catch {
     return [];
@@ -15,8 +16,8 @@ async function readResources() {
 }
 
 async function writeResources(resources: GroupResourceRecord[]) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify(resources, null, 2));
+  await fs.mkdir(jsonDataDir(), { recursive: true });
+  await fs.writeFile(dataFile(), JSON.stringify(resources, null, 2));
 }
 
 export async function getGroupResources(groupId: string) {

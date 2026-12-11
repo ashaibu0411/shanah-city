@@ -8,8 +8,11 @@ import type {
   ChoirWorshipEventsStore,
 } from "@/lib/choir-events-types";
 import { DEFAULT_WORSHIP_EVENT_GUIDELINES } from "@/lib/choir-events-types";
+import { jsonDataFile } from "@/lib/json-data-dir";
 
-const FILE = path.join(process.cwd(), "data", "choir-worship-events.json");
+function dataFile() {
+  return jsonDataFile("choir-worship-events.json");
+}
 
 const EMPTY: ChoirWorshipEventsStore = {
   eventMeta: [],
@@ -19,7 +22,7 @@ const EMPTY: ChoirWorshipEventsStore = {
 
 async function readStore(): Promise<ChoirWorshipEventsStore> {
   try {
-    const raw = await fs.readFile(FILE, "utf-8");
+    const raw = await fs.readFile(dataFile(), "utf-8");
     const parsed = JSON.parse(raw) as Partial<ChoirWorshipEventsStore>;
     return {
       eventMeta: Array.isArray(parsed.eventMeta) ? parsed.eventMeta : [],
@@ -35,8 +38,8 @@ async function readStore(): Promise<ChoirWorshipEventsStore> {
 }
 
 async function writeStore(store: ChoirWorshipEventsStore) {
-  await fs.mkdir(path.dirname(FILE), { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify(store, null, 2));
+  await fs.mkdir(path.dirname(dataFile()), { recursive: true });
+  await fs.writeFile(dataFile(), JSON.stringify(store, null, 2));
 }
 
 export async function getChoirWorshipEventsStoreJson() {

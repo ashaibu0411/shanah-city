@@ -1,5 +1,6 @@
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { THEME_FIXTURE_VISITS } from "./fixtures";
 
 export type ThemeAudience =
   | "public"
@@ -75,11 +76,7 @@ const PUBLIC_EXACT = new Set([
 ]);
 
 /** Safe, synthetic targets for dynamic routes. No production ids. */
-const FIXTURE_VISITS: Record<string, string> = {
-  "/fasting-prayer-2027/day/[day]": "/fasting-prayer-2027/day/1",
-  "/training/handout/[slug]": "/training/handout/member-quick-reference",
-  "/finance/[[...section]]": "/finance?sample=1",
-};
+const FIXTURE_VISITS = THEME_FIXTURE_VISITS;
 
 const PR313_VISITS = new Set([
   "/fasting-prayer-2027",
@@ -237,7 +234,12 @@ export function listThemeRoutes(): ThemeRoute[] {
     const route = routeFromPage(file);
     const dynamic = route.includes("[");
     const fixture = FIXTURE_VISITS[route];
-    const visitPath = route === "/worship/service" ? "/worship/service?date=2026-12-13&time=10:00" : fixture ?? route;
+    const visitPath =
+      route === "/worship/service"
+        ? "/worship/service?date=2026-12-13&time=10:00"
+        : route === "/worship/run-sheet"
+          ? "/worship/run-sheet?date=2026-12-13&time=10:00"
+          : fixture ?? route;
     const visit = !dynamic || Boolean(fixture) || route === "/worship/service";
     const auth: ThemeRoute["auth"] =
       audienceFor(route) === "public" && !visitPath.startsWith("/finance") ? "anonymous" : "leader";

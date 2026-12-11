@@ -1,21 +1,20 @@
 import { promises as fs } from "fs";
-import path from "path";
-import type {
-  WorshipMemberSuggestion,
-  WorshipServicePlan,
-  WorshipSong,
-  WorshipTeamMember,
-} from "@/lib/worship-types";
+import { jsonDataDir, jsonDataFile } from "@/lib/json-data-dir";
 import {
   normalizeMemberSuggestions,
   normalizeSongs,
   normalizeTeam,
   previousSundayIso,
   serviceTypeForTime,
+  type WorshipMemberSuggestion,
+  type WorshipServicePlan,
+  type WorshipSong,
+  type WorshipTeamMember,
 } from "@/lib/worship-types";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const WORSHIP_FILE = path.join(DATA_DIR, "worship-service-plans.json");
+function worshipFile() {
+  return jsonDataFile("worship-service-plans.json");
+}
 
 async function readJson<T>(file: string, fallback: T): Promise<T> {
   try {
@@ -27,12 +26,12 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
 }
 
 async function writeJson<T>(file: string, data: T) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.mkdir(jsonDataDir(), { recursive: true });
   await fs.writeFile(file, JSON.stringify(data, null, 2));
 }
 
 async function readPlans() {
-  return readJson<WorshipServicePlan[]>(WORSHIP_FILE, []);
+  return readJson<WorshipServicePlan[]>(worshipFile(), []);
 }
 
 function sortPlans(plans: WorshipServicePlan[]) {
@@ -160,7 +159,7 @@ export async function saveWorshipPlan(input: {
             : existing.publishedAt,
       updatedAt: now,
     });
-    await writeJson(WORSHIP_FILE, plans);
+    await writeJson(worshipFile(), plans);
     return plans[index];
   }
 
@@ -188,7 +187,7 @@ export async function saveWorshipPlan(input: {
   });
 
   plans.push(plan);
-  await writeJson(WORSHIP_FILE, plans);
+  await writeJson(worshipFile(), plans);
   return plan;
 }
 
@@ -232,7 +231,7 @@ export async function updateWorshipMemberStatus(input: {
 
   plan.updatedAt = new Date().toISOString();
   plans[index] = plan;
-  await writeJson(WORSHIP_FILE, plans);
+  await writeJson(worshipFile(), plans);
   return plan;
 }
 
@@ -246,7 +245,7 @@ export async function markRehearsalReminderSent(serviceDate: string, serviceTime
     ...plans[index],
     reminderSentAt: new Date().toISOString(),
   };
-  await writeJson(WORSHIP_FILE, plans);
+  await writeJson(worshipFile(), plans);
 }
 
 export async function markUploadDutyReminderSent(serviceDate: string, serviceTime: string) {
@@ -259,7 +258,7 @@ export async function markUploadDutyReminderSent(serviceDate: string, serviceTim
     ...plans[index],
     uploadDutyReminderSentAt: new Date().toISOString(),
   };
-  await writeJson(WORSHIP_FILE, plans);
+  await writeJson(worshipFile(), plans);
 }
 
 export async function updateWorshipPlanContent(
@@ -281,7 +280,7 @@ export async function updateWorshipPlanContent(
     ...next,
     updatedAt: new Date().toISOString(),
   });
-  await writeJson(WORSHIP_FILE, plans);
+  await writeJson(worshipFile(), plans);
   return plans[index];
 }
 
@@ -291,6 +290,6 @@ export async function deleteWorshipPlan(serviceDate: string, serviceTime: string
     (plan) => !(plan.serviceDate === serviceDate && plan.serviceTime === serviceTime),
   );
   if (next.length === plans.length) return false;
-  await writeJson(WORSHIP_FILE, next);
+  await writeJson(worshipFile(), next);
   return true;
 }
