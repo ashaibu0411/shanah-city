@@ -11,6 +11,16 @@ export function whatsAppWindowOpen(lastInboundAt: Date | string | null, now = ne
   return now.getTime() - inbound <= WHATSAPP_WINDOW_MS;
 }
 
+/** Remaining time in the customer service window. Null means the window is closed. */
+export function whatsAppWindowRemaining(expiresAt: Date | string | null, now = new Date()) {
+  if (!expiresAt) return null;
+  const ms = new Date(expiresAt).getTime() - now.getTime();
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  const hours = Math.floor(ms / 3_600_000);
+  const minutes = Math.floor((ms % 3_600_000) / 60_000);
+  return hours > 0 ? `${hours}h ${minutes}m left` : `${Math.max(1, minutes)}m left`;
+}
+
 export function contactInitials(name: string | null | undefined) {
   const parts = (name ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 2);
   const letters = parts.map((part) => part[0]?.toUpperCase() ?? "").join("");
