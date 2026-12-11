@@ -28,3 +28,11 @@ export function smsConsentCoversKids(input: { source?: string | null; disclosure
   const scope = source.includes("|") ? source.slice(source.indexOf("|") + 1) : source;
   return scope.split(",").includes(SMS_KIDS_SCOPE_TOKEN);
 }
+
+/** What an administrator should see. An older opt-in is not described as covering children's ministry. */
+export function smsConsentPurposeSummary(input: { active: boolean; source?: string | null; disclosureVersion?: string | null }) {
+  if (!input.active) return "None until a new consent form is submitted.";
+  const shared = "Announcements, services, events, ministry updates, and visitor follow-up";
+  if (smsConsentCoversKids(input)) return `${shared}, and children's ministry notifications.`;
+  return `${shared}. Children's ministry notifications are not included until the current consent form is submitted.`;
+}
