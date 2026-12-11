@@ -162,6 +162,7 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
       requests.push(fetch("/api/finance/team?view=funds", { cache: "no-store", signal: controller.signal }));
     }
     if (section === "access") requests.push(fetch("/api/finance/team?view=access-history", { cache: "no-store", signal: controller.signal }));
+    if (section === "settings") requests.push(fetch("/api/finance/team?view=church-legal", { cache: "no-store", signal: controller.signal }));
     void Promise.all(requests)
       .then(async (responses) => {
         const bodies = await Promise.all(responses.map((response) => response.json()));
@@ -886,7 +887,7 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
       {section === "categories" ? <CategoryList sample={sample} data={data} onSave={post} /> : null}
       {section === "covenant" ? <CovenantPartners sample={sample} initialTab={initialTab} initialStep={initialStep} onNav={rememberNav} onOpenPdf={setPdfDoc} /> : null}
 
-      {section === "settings" ? <Settings sample={sample} canManageAccess={sample || data.canManageAccess === true} canManageFunds={sample || data.canManageFunds === true} schedule={data.reconciliationSummary as { weekday?: number; hour?: number; label?: string } | undefined} onSave={post} /> : null}
+      {section === "settings" ? <Settings sample={sample} canManageAccess={sample || data.canManageAccess === true} canManageFunds={sample || data.canManageFunds === true} churchLegal={data.churchLegal as { ein?: string; canEdit?: boolean; letterhead?: string } | undefined} schedule={data.reconciliationSummary as { weekday?: number; hour?: number; label?: string } | undefined} onSave={post} /> : null}
       {section === "access" ? (
         <FinanceTeamAccess
           sample={sample}
@@ -2077,10 +2078,13 @@ function CategoryList({ sample, data, onSave }: { sample: boolean; data: Record<
   );
 }
 
-function Settings({ sample, canManageAccess, canManageFunds, schedule, onSave }: { sample: boolean; canManageAccess: boolean; canManageFunds: boolean; schedule?: { weekday?: number; hour?: number; label?: string }; onSave: (body: Record<string, unknown>) => Promise<Record<string, unknown> | null> }) {
+function Settings({ sample, canManageAccess, canManageFunds, churchLegal, schedule, onSave }: { sample: boolean; canManageAccess: boolean; canManageFunds: boolean; churchLegal?: { ein?: string; canEdit?: boolean; letterhead?: string }; schedule?: { weekday?: number; hour?: number; label?: string }; onSave: (body: Record<string, unknown>) => Promise<Record<string, unknown> | null> }) {
   const [weekday, setWeekday] = useState(String(schedule?.weekday ?? 1));
   const [hour, setHour] = useState(String(schedule?.hour ?? 8));
   const [saved, setSaved] = useState("");
+  const [ein, setEin] = useState(churchLegal?.ein || "82-4763392");
+  const [einNote, setEinNote] = useState("");
+  const canEditEin = sample || churchLegal?.canEdit === true;
   useEffect(() => {
     if (schedule?.weekday != null) setWeekday(String(schedule.weekday));
     if (schedule?.hour != null) setHour(String(schedule.hour));
@@ -2090,6 +2094,30 @@ function Settings({ sample, canManageAccess, canManageFunds, schedule, onSave }:
       <Link className="fin-secondary" href={hrefFor("categories", sample)}>Offering categories</Link>
       {canManageAccess ? <Link className="fin-secondary" href={hrefFor("access", sample)}>Finance Team Access</Link> : <p className="fin-meta">The Senior Pastor manages finance team access.</p>}
       {canManageFunds ? <FinancePaymentMethods /> : null}
+      <section className="fin-panel">
+        <h2>Church tax identity</h2>
+        <p className="fin-meta">{churchLegal?.letterhead || "Shanah City Church, 380 S Potomac Street, Unit 120, Aurora, CO 80012. EIN 82-4763392."}</p>
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          if (!canEditEin) return;
+          if (sample) {
+            setEinNote("Sample only. The EIN was not saved.");
+            return;
+          }
+          void onSave({ action: "save-church-ein", ein }).then((body) => {
+            const next = body?.churchLegal as { ein?: string } | undefined;
+            if (next?.ein) setEin(next.ein);
+            setEinNote(next?.ein ? "Saved. Official statements use this EIN. Nothing was sent." : "Could not save.");
+          });
+        }}>
+          <label>EIN
+            <input value={ein} onChange={(event) => setEin(event.target.value)} inputMode="numeric" autoComplete="off" disabled={!canEditEin} />
+          </label>
+          <button className="fin-primary" type="submit" disabled={!canEditEin}>Save EIN</button>
+          {!canEditEin ? <p className="fin-meta">The Senior Pastor or an authorized administrator can change this.</p> : null}
+          {einNote ? <p className="fin-meta" role="status">{einNote}</p> : null}
+        </form>
+      </section>
       <section className="fin-panel">
         <h2>Weekly processor reconciliation</h2>
         <p className="fin-meta">This summary is separate from the weekly giving report. The default is Monday at 8:00 AM America/Denver, covering the previous Monday through Sunday.</p>
@@ -2480,6 +2508,7 @@ function sampleData(section: string): Record<string, unknown> {
       approvedAt: null,
     }],
     reconciliationSummary: { weekday: 1, hour: 8, label: "Monday at 8:00 AM America/Denver", latest: null },
+    churchLegal: { ein: "82-4763392", canEdit: true, letterhead: "Shanah City Church, 380 S Potomac Street, Unit 120, Aurora, CO 80012. 720-278-3175. admin@shanahcity.org. EIN 82-4763392." },
   };
   return {
     pending: 2,

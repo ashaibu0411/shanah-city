@@ -32,6 +32,7 @@ export type FinancePdfDocument = {
     | { type: "pairs"; pairs: PdfPairs }
   >;
   disclaimer: string;
+  letterhead?: string;
 };
 
 function plain(value: string) {
@@ -124,7 +125,15 @@ export async function renderFinancePdf(document: FinancePdfDocument): Promise<Ui
   page.drawText(plain(`Period  ${document.period}`), { x: MARGIN, y, size: 10, font: regular, color: INK });
   y -= 13;
   page.drawText(plain(`Generated  ${document.generatedOn}`), { x: MARGIN, y, size: 9, font: regular, color: MUTED });
-  y -= 16;
+  y -= 14;
+  if (document.letterhead) {
+    for (const line of wrap(document.letterhead, regular, 9, CONTENT_W)) {
+      ensure(12);
+      page.drawText(line, { x: MARGIN, y, size: 9, font: regular, color: INK });
+      y -= 12;
+    }
+    y -= 4;
+  }
 
   if (document.summary?.length) {
     const gap = 8;

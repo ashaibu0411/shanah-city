@@ -59,7 +59,8 @@ import {
   type FinanceRole,
 } from "@/lib/finance-team/roles";
 import { buildDonorDirectory } from "@/lib/finance-team/donor-directory";
-import { buildDonorStatement, DEFAULT_STATEMENT_LANGUAGE } from "@/lib/finance-team/statements";
+import { canEditChurchEin, CHURCH_EIN_SETTING, churchLetterhead, contributionStatementLanguage, DEFAULT_CHURCH_EIN, normalizeChurchEin } from "@/lib/finance-team/church-legal";
+import { buildDonorStatement, DEFAULT_STATEMENT_LANGUAGE, LEGACY_ISSUED_STATEMENT_LANGUAGE } from "@/lib/finance-team/statements";
 import { actorAllows, assertAnyFinanceAction, assertFinanceAction, FinanceAuthError, type FinanceActor } from "@/lib/finance-team/access-server";
 import type { GivingFund, GivingMethod } from "@/lib/giving-types";
 
@@ -1476,8 +1477,9 @@ export async function draftStatement(actor: FinanceActor, input: { donorName: st
 }
 
 export async function statementForPdf(actor: FinanceActor, input: { donorName: string; userId?: string; email?: string; start: string; end: string }) {
-  const { statement } = await loadStatementDraft(actor, input);
-  return statement;
+  const { donorKey, statement } = await loadStatementDraft(actor, input);
+  const issued = await issuedStatementSnapshot(donorKey, input.start, input.end);
+  return applyIssuedIdentity(statement, issued, await currentChurchEin());
 }
 
 export async function serviceCountForPdf(actor: FinanceActor, countId: string) {
@@ -1545,16 +1547,69 @@ export async function correctStatement(actor: FinanceActor, issueId: string) {
   return replacement;
 }
 
+async function currentChurchEin() {
+  const row = await prisma.financeSetting.findUnique({ where: { key: CHURCH_EIN_SETTING }, select: { value: true } });
+  return normalizeChurchEin(row?.value || "") || DEFAULT_CHURCH_EIN;
+}
+
+export async function churchLegalSettings(actor: FinanceActor) {
+  assertAnyFinanceAction(actor, ["read", "statement"]);
+  const ein = await currentChurchEin();
+  return {
+    ein,
+    canEdit: canEditChurchEin(actor),
+    letterhead: churchLetterhead(ein),
+  };
+}
+
+export async function saveChurchEin(actor: FinanceActor, value: string) {
+  if (!canEditChurchEin(actor)) throw new FinanceAuthError();
+  assertWritesAllowed();
+  const ein = normalizeChurchEin(value);
+  if (!ein) throw new FinanceInputError("Enter the church EIN as nine digits.");
+  const before = await prisma.financeSetting.findUnique({ where: { key: CHURCH_EIN_SETTING }, select: { value: true } });
+  await prisma.financeSetting.upsert({
+    where: { key: CHURCH_EIN_SETTING },
+    create: { key: CHURCH_EIN_SETTING, value: ein, updatedBy: actor.user.id },
+    update: { value: ein, updatedBy: actor.user.id },
+  });
+  await audit(actor, "save_church_ein", "setting", CHURCH_EIN_SETTING, "Updated the church EIN used on official statements", { ein: before?.value ?? null }, { ein });
+  return churchLegalSettings(actor);
+}
+
+async function issuedStatementSnapshot(donorKey: string, start: string, end: string) {
+  return prisma.financeStatementIssue.findFirst({
+    where: { donorKey, status: "issued", rangeStart: start, rangeEnd: end },
+    select: { identitySnapshot: true },
+  });
+}
+
+function applyIssuedIdentity<T extends { language: string; status: string }>(
+  statement: T,
+  issued: { identitySnapshot: string | null } | null,
+  ein: string,
+) {
+  if (!issued) {
+    return { ...statement, language: contributionStatementLanguage(ein), letterhead: churchLetterhead(ein) };
+  }
+  if (issued.identitySnapshot) {
+    return { ...statement, status: "issued", language: issued.identitySnapshot, letterhead: issued.identitySnapshot };
+  }
+  return { ...statement, status: "issued", language: LEGACY_ISSUED_STATEMENT_LANGUAGE, letterhead: churchLetterhead(null) };
+}
+
 export async function issueStatement(actor: FinanceActor, issueId: string) {
   assertFinanceAction(actor, "statement");
   assertWritesAllowed();
   const current = await prisma.financeStatementIssue.findUnique({ where: { id: issueId } });
   if (!current || current.status !== "draft") throw new FinanceInputError("Only a reviewed draft can be issued.");
+  const ein = await currentChurchEin();
+  const identitySnapshot = contributionStatementLanguage(ein);
   const issue = await prisma.financeStatementIssue.update({
     where: { id: issueId },
-    data: { status: "issued", issuedBy: actor.user.id, issuedAt: new Date() },
+    data: { status: "issued", issuedBy: actor.user.id, issuedAt: new Date(), identitySnapshot },
   });
-  await audit(actor, "issue_statement", "statement", issueId, `Issued statement for ${issue.donorName}`);
+  await audit(actor, "issue_statement", "statement", issueId, `Issued statement for ${issue.donorName}. Delivery not_sent.`, { status: "draft" }, { status: "issued", ein, delivery: "not_sent" });
   return issue;
 }
 
@@ -1612,8 +1667,10 @@ export async function memberStatementForUser(
   });
   const issued = await prisma.financeStatementIssue.findFirst({
     where: { donorKey: `member:${member.id}`, status: "issued", rangeStart: input.start, rangeEnd: input.end },
+    select: { identitySnapshot: true },
   });
-  return { ...statement, status: issued ? "issued" as const : "personal" as const };
+  const prepared = applyIssuedIdentity(statement, issued, await currentChurchEin());
+  return { ...prepared, status: issued ? "issued" as const : "personal" as const };
 }
 
 export async function logExport(actor: FinanceActor, reportKind: string, format: string, start: string, end: string) {

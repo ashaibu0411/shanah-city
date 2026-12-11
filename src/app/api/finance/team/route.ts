@@ -60,6 +60,7 @@ export async function GET(request: Request) {
     if (view === "pending") return json(await finance.listPending(auth.actor));
     if (view === "donors") return json(await finance.listDonors(auth.actor));
     if (view === "statements") return json({ issues: await finance.listStatementIssues(auth.actor) });
+    if (view === "church-legal") return json({ churchLegal: await finance.churchLegalSettings(auth.actor) });
     if (view === "activity") return json(await finance.listActivity(auth.actor));
     if (view === "thanks") return json({ acknowledgments: await finance.listAcknowledgments(auth.actor) });
     if (view === "sheets") return json(await finance.listSheets(auth.actor));
@@ -189,6 +190,7 @@ export async function POST(request: Request) {
     if (action === "issue-statement") return json({ issue: await finance.issueStatement(auth.actor, String(body.issueId ?? "")) });
     if (action === "correct-statement") return json(await finance.correctStatement(auth.actor, String(body.issueId ?? "")));
     if (action === "draft-annual-statements") return json(await finance.draftAnnualStatements(auth.actor, String(body.year ?? "")));
+    if (action === "save-church-ein") return json({ churchLegal: await finance.saveChurchEin(auth.actor, String(body.ein ?? "")) });
     if (action === "preview-processor-settlement") {
       return json(await previewProcessorSettlement(auth.actor, Number(body.offset ?? 0), Number(body.limit ?? 6)));
     }

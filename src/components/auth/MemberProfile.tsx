@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -399,6 +400,11 @@ export function MemberProfile() {
           </Card>
 
           <MemberGivingHistory />
+          <Card className={isMobileApp ? "!p-3.5" : ""}>
+            <h2 className={`font-display font-semibold text-night-900 dark:text-sand-50 ${isMobileApp ? "text-base" : "text-xl"}`}>Birthday Celebration</h2>
+            <p className="mt-2 text-sm text-night-600 dark:text-sand-300">Save your birth month and day. Publishing stays off until January 1, 2027.</p>
+            <Link className="mt-3 inline-flex min-h-11 items-center font-semibold text-night-900 underline dark:text-sand-50" href="/birthday">Open Birthday Celebration</Link>
+          </Card>
           <PushNotificationSettings />
           <SaveChurchContact variant="app" />
 
