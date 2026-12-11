@@ -13,6 +13,7 @@ import {
   parishEligibility,
   planBirthdayCelebrations,
   profileBirthdayMissing,
+  shareFromPrivacy,
   validBirthday,
   type BirthdayPerson,
   type BirthdayTemplate,
@@ -37,24 +38,48 @@ export async function readBirthdayPreferences(userId: string) {
     month: row?.month ?? null,
     day: row?.day ?? null,
     shareInCommunity: row?.shareInCommunity ?? false,
+    keepPrivate: row ? !row.shareInCommunity : true,
     notifyInApp: row?.notifyInApp ?? false,
     isMinor: row?.isMinor ?? false,
     guardianConsent: row?.guardianConsent ?? false,
+    celebrationPolicy: row?.celebrationPolicy ?? null,
     complete: !profileBirthdayMissing(row?.month, row?.day),
   };
 }
 
 export async function saveOwnBirthday(
   userId: string,
-  input: { month: number; day: number; shareInCommunity?: boolean; notifyInApp?: boolean; isMinor?: boolean },
+  input: {
+    month: number;
+    day: number;
+    keepPrivate?: boolean;
+    shareInCommunity?: boolean;
+    notifyInApp?: boolean;
+    isMinor?: boolean;
+  },
 ) {
   if (!validBirthday(input.month, input.day)) {
     throw new Error("Birth month and day are required.");
   }
   const current = await prisma.memberBirthday.findUnique({ where: { userId } });
+  const member = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { campusId: true, participationType: true },
+  });
   const isMinor = Boolean(input.isMinor);
   const guardianConsent = current?.guardianConsent ?? false;
-  const share = Boolean(input.shareInCommunity) && !(isMinor && !guardianConsent);
+  const keepPrivate = input.keepPrivate !== undefined
+    ? Boolean(input.keepPrivate)
+    : input.shareInCommunity !== undefined
+      ? !Boolean(input.shareInCommunity)
+      : true;
+  const share = shareFromPrivacy({
+    keepPrivate,
+    isMinor,
+    guardianConsent,
+    campusId: member?.campusId ?? "",
+    participationType: member?.participationType ?? "guest",
+  });
   const saved = await prisma.memberBirthday.upsert({
     where: { userId },
     create: {
@@ -65,6 +90,7 @@ export async function saveOwnBirthday(
       notifyInApp: Boolean(input.notifyInApp),
       isMinor,
       guardianConsent,
+      celebrationPolicy: "chosen",
     },
     update: {
       month: input.month,
@@ -72,6 +98,7 @@ export async function saveOwnBirthday(
       shareInCommunity: share,
       notifyInApp: Boolean(input.notifyInApp),
       isMinor,
+      celebrationPolicy: "chosen",
     },
   });
   return readBirthdayPreferences(saved.userId);

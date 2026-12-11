@@ -19,10 +19,22 @@ export function SaveActionButton({
   savedLabel: string;
   className?: string;
 }) {
-  const showSaved = persisted && !dirty && !saving;
+  const locked = saving || !dirty;
   return (
-    <Button type="button" onClick={onClick} disabled={saving || !dirty} className={className}>
-      {saving ? "Saving…" : showSaved ? `✓ ${savedLabel}` : saveLabel}
-    </Button>
+    <div className={className}>
+      <Button
+        type="button"
+        aria-busy={saving}
+        onClick={() => {
+          if (!locked) onClick();
+        }}
+        disabled={locked}
+      >
+        {saving ? "Saving…" : saveLabel}
+      </Button>
+      {persisted && !dirty && !saving ? (
+        <p className="mt-2 text-sm text-emerald-700" role="status">{savedLabel}</p>
+      ) : null}
+    </div>
   );
 }

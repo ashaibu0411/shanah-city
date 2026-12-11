@@ -103,12 +103,14 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "You can only update your own profile." }, { status: 403 });
   }
 
+  let birthday = null;
   if (body.birthMonth !== undefined || body.birthDay !== undefined) {
     try {
-      await saveOwnBirthday(user.id, {
+      birthday = await saveOwnBirthday(user.id, {
         month: Number(body.birthMonth),
         day: Number(body.birthDay),
-        shareInCommunity: Boolean(body.shareInCommunity),
+        keepPrivate: body.keepPrivate !== undefined ? Boolean(body.keepPrivate) : undefined,
+        shareInCommunity: body.shareInCommunity !== undefined ? Boolean(body.shareInCommunity) : undefined,
         notifyInApp: Boolean(body.notifyInApp),
         isMinor: Boolean(body.isMinor),
       });
@@ -134,6 +136,7 @@ export async function PATCH(request: Request) {
 
   return NextResponse.json({
     user: updated ? toPublicMember(updated) : null,
+    birthday,
   });
 }
 

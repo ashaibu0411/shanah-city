@@ -76,6 +76,8 @@ model MemberBirthday {
   notifyInApp      Boolean  @default(false)
   isMinor          Boolean  @default(false)
   guardianConsent  Boolean  @default(false)
+  /// preserved = choice saved before the default-participation notice. chosen = saved after it.
+  celebrationPolicy String?
   updatedAt        DateTime @updatedAt
 }
 

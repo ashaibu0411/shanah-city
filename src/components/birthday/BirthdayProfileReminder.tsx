@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { birthdayReminderVisible } from "@/lib/birthday-center";
 
 export function BirthdayProfileReminder() {
   const { user, loading } = useAuth();
@@ -17,7 +18,7 @@ export function BirthdayProfileReminder() {
     void fetch("/api/birthday", { cache: "no-store" })
       .then(async (response) => {
         const payload = await response.json().catch(() => null);
-        if (!cancelled) setMissing(Boolean(response.ok && payload?.birthday && payload.birthday.complete === false));
+        if (!cancelled) setMissing(Boolean(response.ok && birthdayReminderVisible(payload?.birthday)));
       })
       .catch(() => {
         if (!cancelled) setMissing(false);
