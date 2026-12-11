@@ -11,6 +11,7 @@ import { estimateCampaignCents, evaluateSpend } from "@/lib/communications/spend
 import { denverLocalToDate, nextWeeklyDenver, scheduleDecision } from "@/lib/communications/schedule";
 import { COMMUNICATION_TEMPLATES } from "@/lib/communications/templates";
 import { SMS_SEGMENT_USD, composeOutboundSms, communicationsBulkEnabled, communicationsGroupEnabled, communicationsIndividualEnabled, communicationsSchedulerEnabled } from "@/lib/communications/sms-compose";
+import { smsConsentPurposeSummary, smsConsentCoversKids } from "@/lib/sms-consent-copy";
 
 export { denverLocalToDate };
 
@@ -745,12 +746,14 @@ export async function consentDirectory(userId: string, query: string) {
     const haystack = `${person?.name ?? ""} ${state.phone}`.toLowerCase();
     if (needle && !haystack.includes(needle)) return [];
     const active = Boolean(optIn && (!stop || optIn.createdAt > stop.createdAt) && !state.optedOut);
+    const kidsCovered = active && smsConsentCoversKids(optIn ?? {});
     return [{
       id: state.phone,
       name: person?.name ?? "No matching member",
       phone: state.phone,
       status: state.optedOut ? "Opted out" : active ? "Consent on file" : "No current consent",
-      purposes: active ? "Announcements, services, events, ministry updates, visitor follow-up" : "None until a new consent form is submitted",
+      kidsCovered,
+      purposes: smsConsentPurposeSummary({ active, source: optIn?.source, disclosureVersion: optIn?.disclosureVersion }),
       source: optIn?.source ?? "None",
       consentedAt: optIn?.createdAt ?? null,
       changedAt: latest?.createdAt ?? state.updatedAt,

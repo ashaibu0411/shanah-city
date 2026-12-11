@@ -19,7 +19,7 @@ const CHANNEL_COPY: Record<string, { name: string; short: string; detail: string
   push: { name: "Push notifications", short: "Existing schedules stay in place", detail: "Push schedules already in the app stay where they are. This center does not send them." },
   email: { name: "Email", short: "Existing email stays in place", detail: "Church email continues on its current path. This center does not send email." },
   whatsapp: { name: "WhatsApp", short: "Separate from SMS", detail: "The inbox keeps WhatsApp conversations apart from SMS. Replies stay off until the sender and templates are confirmed." },
-  kids: { name: "Kids Ministry", short: "App first, SMS off", detail: "Teachers contact parents from the Kids dashboard. App notifications go first. Kids SMS stays off until it is separately authorized." },
+  kids: { name: "Kids Ministry", short: "App first, then consented SMS", detail: "Teachers contact parents from the Kids dashboard. The app is used first. A text goes out only when that parent accepted the current children's ministry consent, has not opted out, and the monthly limit allows it. The text does not include a child's name, medical note, or pickup code." },
   finance: { name: "Finance", short: "Acknowledgements prepared", detail: "Giving acknowledgements share the SMS spending lock. Finance SMS stays off until the Twilio campaign is confirmed to cover receipts." },
 };
 
@@ -272,7 +272,7 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
                   <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsBulkDisabled", enabled: false }).then(() => setError("Bulk lock cleared. The bulk flag is unchanged."))}>Allow bulk messaging again</button>
                   <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsScheduleDisabled", enabled: false }).then(() => setError("Schedule lock cleared. Scheduled execution is still off."))}>Allow scheduled messaging again</button>
                   <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsKidsDisabled", enabled: true }).then(() => setError("Kids Ministry SMS is paused."))}>Pause Kids Ministry SMS</button>
-                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsKidsDisabled", enabled: false }).then(() => setError("Kids lock cleared. Kids SMS stays off until its flag is authorized."))}>Allow Kids Ministry SMS again</button>
+                  <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsKidsDisabled", enabled: false }).then(() => setError("Kids lock cleared. A text still requires the current children's ministry consent."))}>Allow Kids Ministry SMS again</button>
                   <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsFinanceDisabled", enabled: true }).then(() => setError("Finance SMS is paused."))}>Pause Finance SMS</button>
                   <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsFinanceDisabled", enabled: false }).then(() => setError("Finance lock cleared. Finance SMS stays off until its flag is authorized."))}>Allow Finance SMS again</button>
                   <button className="comm-button secondary" type="button" onClick={() => void post("control", { key: "smsWhatsappDisabled", enabled: true }).then(() => setError("WhatsApp replies are paused."))}>Pause WhatsApp</button>
@@ -568,7 +568,7 @@ function History({ data, loading, canApprove, onAction, onEdit, delivery, filter
 }
 
 function Consent({ data, loading, query, onQuery, filter }: { data: Record<string, unknown>; loading: boolean; query: string; onQuery: (value: string) => void; filter: string }) {
-  const all = Array.isArray(data.records) ? data.records as { id: string; name: string; phone: string; status: string; purposes: string; source: string; consentedAt: string | null; changedAt: string | null; optOuts: string[]; renewal: string }[] : [];
+  const all = Array.isArray(data.records) ? data.records as { id: string; name: string; phone: string; status: string; kidsCovered?: boolean; purposes: string; source: string; consentedAt: string | null; changedAt: string | null; optOuts: string[]; renewal: string }[] : [];
   const records = filter === "opted-out" ? all.filter((row) => row.status === "Opted out") : all;
   return (
     <section className="comm-page">
@@ -583,6 +583,7 @@ function Consent({ data, loading, query, onQuery, filter }: { data: Record<strin
             <strong>{row.name}</strong>
             <p>{row.phone}</p>
             <p>{row.status}</p>
+            <p>{row.kidsCovered ? "Children's ministry: covered" : "Children's ministry: not on this consent"}</p>
             <p>{row.purposes}</p>
             <p>Source: {row.source}</p>
             <p>Consent date: {row.consentedAt ? new Date(row.consentedAt).toLocaleString("en-US", { timeZone: "America/Denver" }) : "None"}</p>

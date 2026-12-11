@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SMS_CONSENT_CAMPAIGN_DESCRIPTION, SMS_CONSENT_CAMPAIGN_SID, SMS_CONSENT_DISCLOSURE_TEXT, SMS_CONSENT_DISCLOSURE_VERSION, SMS_KIDS_SAMPLE_MESSAGE, smsConsentCoversKids } from "../src/lib/sms-consent-copy";
+import { SMS_CONSENT_CAMPAIGN_DESCRIPTION, SMS_CONSENT_CAMPAIGN_SID, SMS_CONSENT_DISCLOSURE_TEXT, SMS_CONSENT_DISCLOSURE_VERSION, SMS_KIDS_SAMPLE_MESSAGE, smsConsentCoversKids, smsConsentPurposeSummary } from "../src/lib/sms-consent-copy";
 
 const root = process.cwd();
 
@@ -47,6 +47,8 @@ assert.match(SMS_CONSENT_CAMPAIGN_DESCRIPTION, /children's ministry notification
 assert.match(SMS_KIDS_SAMPLE_MESSAGE, /Reply STOP to unsubscribe/);
 assert.equal(smsConsentCoversKids({ disclosureVersion: "2026-12-01", source: "sms-consent-page|shanah-city-church-sms:announcements,events,ministry-updates,visitor-follow-up" }), false);
 assert.equal(smsConsentCoversKids({ disclosureVersion: "2026-12-10", source: "sms-consent-page|shanah-city-church-sms:announcements,events,ministry-updates,visitor-follow-up,childrens-ministry" }), true);
+assert.match(smsConsentPurposeSummary({ active: true, disclosureVersion: "2026-12-01", source: "sms-consent-page" }), /not included/);
+assert.match(smsConsentPurposeSummary({ active: true, disclosureVersion: "2026-12-10" }), /children's ministry notifications/);
 assert.doesNotMatch(sms, /smsConsentEvent\.update/);
 assert.doesNotMatch(sms, /SMS consent checkbox is required/);
 
