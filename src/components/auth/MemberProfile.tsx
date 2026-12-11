@@ -22,7 +22,7 @@ import {
   participationTypeDescription,
 } from "@/lib/member-participation";
 import { campuses, getCampus, site } from "@/lib/site";
-import { BIRTHDAY_EXISTING_NOTICE, BIRTHDAY_FAMILY_NOTICE, BIRTHDAY_MONTHS, initialKeepPrivate } from "@/lib/birthday-center";
+import { BIRTHDAY_AUTOMATIC_NOTICE, BIRTHDAY_MONTHS, BIRTHDAY_PRIVACY_ON_FILE } from "@/lib/birthday-center";
 import { profileFieldsDirty, type ProfileDraft } from "@/lib/profile-save";
 import { getPublicDisplayFirstName, getPublicDisplayName } from "@/lib/member-display-name";
 
@@ -46,7 +46,6 @@ export function MemberProfile() {
     phone: "",
     birthMonth: "1",
     birthDay: "",
-    keepPrivate: true,
     notifyBirthday: false,
     minor: false,
   };
@@ -54,7 +53,7 @@ export function MemberProfile() {
   const [savedDraft, setSavedDraft] = useState<ProfileDraft>(blankDraft);
   const [profileReady, setProfileReady] = useState(false);
   const [profileConfirmed, setProfileConfirmed] = useState(false);
-  const [preservedNotice, setPreservedNotice] = useState(false);
+  const [privacyOnFile, setPrivacyOnFile] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -104,7 +103,6 @@ export function MemberProfile() {
       phone: user.phone ?? "",
       birthMonth: "1",
       birthDay: "",
-      keepPrivate: true,
       notifyBirthday: false,
       minor: false,
     };
@@ -120,11 +118,6 @@ export function MemberProfile() {
           ...personal,
           birthMonth: birthday?.month ? String(birthday.month) : "1",
           birthDay: birthday?.day ? String(birthday.day) : "",
-          keepPrivate: initialKeepPrivate({
-            hasSavedChoice: Boolean(birthday?.month),
-            shareInCommunity: Boolean(birthday?.shareInCommunity),
-            newEligibleAdult: false,
-          }),
           notifyBirthday: Boolean(birthday?.notifyInApp),
           minor: Boolean(birthday?.isMinor),
         };
@@ -136,11 +129,10 @@ export function MemberProfile() {
           phone: current.phone,
           birthMonth: current.birthMonth !== personal.birthMonth ? current.birthMonth : persisted.birthMonth,
           birthDay: current.birthDay !== personal.birthDay ? current.birthDay : persisted.birthDay,
-          keepPrivate: current.keepPrivate !== personal.keepPrivate ? current.keepPrivate : persisted.keepPrivate,
           notifyBirthday: current.notifyBirthday !== personal.notifyBirthday ? current.notifyBirthday : persisted.notifyBirthday,
           minor: current.minor !== personal.minor ? current.minor : persisted.minor,
         }));
-        setPreservedNotice(birthday?.celebrationPolicy === "preserved");
+        setPrivacyOnFile(Boolean(birthday?.privacyException));
       });
     return () => {
       cancelled = true;
@@ -219,7 +211,6 @@ export function MemberProfile() {
           campusId: user!.campusId,
           birthMonth: Number(draft.birthMonth),
           birthDay: Number(draft.birthDay),
-          keepPrivate: draft.keepPrivate,
           notifyInApp: draft.notifyBirthday,
           isMinor: draft.minor,
         }),
@@ -236,14 +227,13 @@ export function MemberProfile() {
         phone: data.user?.phone ?? "",
         birthMonth: birthday?.month ? String(birthday.month) : draft.birthMonth,
         birthDay: birthday?.day ? String(birthday.day) : draft.birthDay,
-        keepPrivate: birthday ? !Boolean(birthday.shareInCommunity) : draft.keepPrivate,
         notifyBirthday: birthday ? Boolean(birthday.notifyInApp) : draft.notifyBirthday,
         minor: birthday ? Boolean(birthday.isMinor) : draft.minor,
       };
       setDraft(next);
       setSavedDraft(next);
       setProfileConfirmed(true);
-      setPreservedNotice(false);
+      setPrivacyOnFile(Boolean(birthday?.privacyException));
       if (data.user) setUser(data.user);
     } catch {
       setProfileError("Could not save your profile.");
@@ -498,20 +488,15 @@ export function MemberProfile() {
                 />
               </label>
               <div className={`space-y-2 text-sm leading-relaxed text-night-700 dark:text-sand-200 ${isMobileApp ? "" : "sm:col-span-2"}`}>
-                <p>{BIRTHDAY_FAMILY_NOTICE}</p>
-                {preservedNotice ? <p>{BIRTHDAY_EXISTING_NOTICE}</p> : null}
-                <p className="text-xs text-night-500">Month and day are required. The year is not collected. Celebrations stay off until January 1, 2027.</p>
+                <p>{privacyOnFile ? BIRTHDAY_PRIVACY_ON_FILE : BIRTHDAY_AUTOMATIC_NOTICE}</p>
+                <p className="text-xs text-night-500">Month and day are required. The year is not collected.</p>
               </div>
-              <label className={`flex min-h-11 items-center gap-2 text-sm ${isMobileApp ? "" : "sm:col-span-2"}`}>
-                <input type="checkbox" checked={draft.keepPrivate} onChange={(event) => editDraft({ keepPrivate: event.target.checked })} />
-                Keep my birthday private.
-              </label>
               <label className={`flex min-h-11 items-center gap-2 text-sm ${isMobileApp ? "" : "sm:col-span-2"}`}>
                 <input type="checkbox" checked={draft.notifyBirthday} onChange={(event) => editDraft({ notifyBirthday: event.target.checked })} />
                 Optional in-app reminder on my birthday. No text or email.
               </label>
               <label className={`flex min-h-11 items-center gap-2 text-sm ${isMobileApp ? "" : "sm:col-span-2"}`}>
-                <input type="checkbox" checked={draft.minor} onChange={(event) => editDraft({ minor: event.target.checked, keepPrivate: event.target.checked ? true : draft.keepPrivate })} />
+                <input type="checkbox" checked={draft.minor} onChange={(event) => editDraft({ minor: event.target.checked })} />
                 I am under 18. A guardian must approve a celebration.
               </label>
             </div>

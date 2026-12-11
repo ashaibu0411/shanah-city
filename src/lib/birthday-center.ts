@@ -87,6 +87,7 @@ export type BirthdayPerson = {
   notifyInApp: boolean;
   isMinor: boolean;
   guardianConsent: boolean;
+  privacyException: boolean;
   avatarUrl?: string | null;
 };
 
@@ -116,8 +117,8 @@ export function parishEligibility(person: BirthdayPerson): { ok: true } | { ok: 
   if (person.month == null || person.day == null || !validBirthday(person.month, person.day)) {
     return { ok: false, reason: "missing_birthday" };
   }
-  if (!person.shareInCommunity) return { ok: false, reason: "sharing_off" };
   if (person.isMinor && !person.guardianConsent) return { ok: false, reason: "minor_without_guardian" };
+  if (person.privacyException) return { ok: false, reason: "privacy_exception" };
   return { ok: true };
 }
 
@@ -258,42 +259,35 @@ export function profileBirthdayMissing(month: number | null | undefined, day: nu
   return !validBirthday(Number(month), Number(day));
 }
 
-export const BIRTHDAY_FAMILY_NOTICE =
-  "As part of our Shanah City family, we look forward to celebrating your birthday on our private Community page. Your age and birth year will not be displayed.";
+export const BIRTHDAY_AUTOMATIC_NOTICE =
+  "Shanah City celebrates members' birthdays automatically on its private Community page. Your age and birth year will not be displayed. Celebrations begin January 1, 2027.";
 
-export const BIRTHDAY_EXISTING_NOTICE =
-  "Your current privacy choice is unchanged. Uncheck “Keep my birthday private” only if you want the church family to celebrate you. Celebrations still begin January 1, 2027.";
+export const BIRTHDAY_PRIVACY_ON_FILE =
+  "Your birthday will stay private. The church office recorded that request.";
 
 export function birthdayReminderVisible(birthday: { complete?: boolean } | null | undefined) {
   return birthday?.complete === false;
 }
 
-export function eligibleForDefaultCelebration(input: {
+/** An explicit privacy checkbox choice, or an exception already stored by the office. */
+export function expressedPrivacyRequest(input: {
+  celebrationPolicy?: string | null;
+  shareInCommunity: boolean;
+  isMinor: boolean;
+  privacyException?: boolean;
+}) {
+  if (input.privacyException) return true;
+  return input.celebrationPolicy === "chosen" && input.shareInCommunity === false && !input.isMinor;
+}
+
+export function automaticCelebrationShare(input: {
   campusId: string;
   participationType: string;
-  isMinor: boolean;
-}) {
-  return input.campusId === LOCAL_PARISH_CAMPUS && input.participationType === "member" && !input.isMinor;
-}
-
-/** A stored row keeps its choice. A new eligible adult starts in the celebration unless they decline. */
-export function initialKeepPrivate(input: {
-  hasSavedChoice: boolean;
-  shareInCommunity: boolean;
-  newEligibleAdult: boolean;
-}) {
-  if (input.hasSavedChoice) return !input.shareInCommunity;
-  return !input.newEligibleAdult;
-}
-
-export function shareFromPrivacy(input: {
-  keepPrivate: boolean;
   isMinor: boolean;
   guardianConsent: boolean;
-  campusId: string;
-  participationType: string;
+  privacyException: boolean;
 }) {
-  if (input.keepPrivate) return false;
+  if (input.privacyException) return false;
   if (input.campusId !== LOCAL_PARISH_CAMPUS) return false;
   if (input.participationType !== "member") return false;
   if (input.isMinor && !input.guardianConsent) return false;

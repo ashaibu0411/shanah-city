@@ -147,7 +147,6 @@ export async function POST(request: Request) {
         await saveOwnBirthday(user.id, {
           month: birthMonth,
           day: birthDay,
-          keepPrivate: Boolean(body.keepPrivate),
           notifyInApp: Boolean(body.notifyInApp),
           isMinor: Boolean(body.isMinor),
         });

@@ -4,7 +4,6 @@ export type ProfileDraft = {
   phone: string;
   birthMonth: string;
   birthDay: string;
-  keepPrivate: boolean;
   notifyBirthday: boolean;
   minor: boolean;
 };

@@ -10,6 +10,7 @@ import {
   saveBirthdayTemplate,
   saveGuardianConsent,
   saveParishStanding,
+  savePrivacyException,
 } from "@/lib/birthday-server";
 
 export const runtime = "nodejs";
@@ -70,6 +71,10 @@ export async function POST(request: Request) {
     }
     if (action === "guardian") {
       await saveGuardianConsent(access.user.id, String((body as { userId?: unknown }).userId ?? ""), Boolean((body as { consent?: unknown }).consent));
+      return json({ ok: true });
+    }
+    if (action === "privacy") {
+      await savePrivacyException(access.user.id, String((body as { userId?: unknown }).userId ?? ""), Boolean((body as { exception?: unknown }).exception));
       return json({ ok: true });
     }
     return json({ error: "Unknown action." }, 400);

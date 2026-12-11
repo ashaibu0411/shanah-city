@@ -16,6 +16,7 @@ type Person = {
   notifyInApp: boolean;
   isMinor: boolean;
   guardianConsent: boolean;
+  privacyException: boolean;
   eligible: boolean;
   reason: string;
   celebrationDate: string | null;
@@ -28,7 +29,7 @@ type Snapshot = {
   policy: string;
   templates: { id: string; body: string; active: boolean }[];
   people: Person[];
-  stats: { members: number; localMembers: number; withBirthday: number; missingBirthday: number; sharing: number; eligible: number };
+  stats: { members: number; localMembers: number; withBirthday: number; missingBirthday: number; privacyExceptions: number; eligible: number };
   celebrations: { id: string; displayName: string; year: number; status: string; reason: string | null }[];
   audits: { id: string; action: string; detail: string; createdAt: string }[];
 };
@@ -42,10 +43,10 @@ const sampleSnapshot = (): Snapshot => ({
     { id: "m01", body: "May the Lord bless you and keep you, and give you peace in this new year of life.", active: true },
   ],
   people: [
-    { userId: "local", name: "Ama Boateng", campusId: "colorado", participationType: "member", standing: "active", month: 12, day: 10, shareInCommunity: true, notifyInApp: true, isMinor: false, guardianConsent: false, eligible: true, reason: "eligible", celebrationDate: "2026-12-10" },
-    { userId: "missing", name: "Kwame Mensah", campusId: "colorado", participationType: "member", standing: "active", month: null, day: null, shareInCommunity: false, notifyInApp: false, isMinor: false, guardianConsent: false, eligible: false, reason: "missing_birthday", celebrationDate: null },
+    { userId: "local", name: "Ama Boateng", campusId: "colorado", participationType: "member", standing: "active", month: 12, day: 10, shareInCommunity: true, notifyInApp: true, isMinor: false, guardianConsent: false, privacyException: false, eligible: true, reason: "eligible", celebrationDate: "2026-12-10" },
+    { userId: "missing", name: "Kwame Mensah", campusId: "colorado", participationType: "member", standing: "active", month: null, day: null, shareInCommunity: false, notifyInApp: false, isMinor: false, guardianConsent: false, privacyException: false, eligible: false, reason: "missing_birthday", celebrationDate: null },
   ],
-  stats: { members: 2, localMembers: 2, withBirthday: 1, missingBirthday: 1, sharing: 1, eligible: 1 },
+  stats: { members: 2, localMembers: 2, withBirthday: 1, missingBirthday: 1, privacyExceptions: 0, eligible: 1 },
   celebrations: [],
   audits: [{ id: "a1", action: "preview", detail: "Previewed Ama Boateng.", createdAt: "2026-12-10T14:00:00.000Z" }],
 });
@@ -106,17 +107,20 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
         <p className="text-sm font-semibold text-night-600 dark:text-sand-300">Senior Pastor and authorized administrators</p>
         <h1 className="font-display text-3xl font-semibold">Birthday Celebration Center</h1>
         <p className="max-w-2xl text-sm leading-relaxed text-night-700 dark:text-sand-200">
-          Members add a birth month and day on their profile. Community celebrations stay off until January 1, 2027.
-          {data.publishing ? " The launch date has passed." : " Publishing is held."}
-          {data.paused ? " Automation is paused." : " Automation is ready for the launch date."}
+          Verified, active adult Aurora members are celebrated automatically on the private Community page at 7:00 AM Denver time.
+          International, online, and guest connections are not included. Minors need guardian permission recorded here.
+          A privacy exception is confidential and is recorded only after a member asks the church office.
+          {data.publishing ? " The launch date has passed." : " Nothing is published until January 1, 2027."}
+          {data.paused ? " Automation is paused." : ""}
         </p>
       </header>
 
-      <section className="grid gap-3 sm:grid-cols-3">
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           ["With a birthday", data.stats.withBirthday],
           ["Missing birthday", data.stats.missingBirthday],
           ["Eligible to celebrate", data.stats.eligible],
+          ["Privacy exceptions", data.stats.privacyExceptions],
         ].map(([label, value]) => (
           <div key={String(label)} className="rounded-2xl bg-white px-4 py-3 ring-1 ring-night-900/10 dark:bg-night-900 dark:ring-white/10">
             <p className="text-sm text-night-600 dark:text-sand-300">{label}</p>
@@ -127,8 +131,8 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
 
       <section className="space-y-3">
         <h2 className="font-display text-xl font-semibold">Today and upcoming</h2>
-        <PersonList people={todayPeople} empty="No birthdays fall on today." onPreview={(userId) => void post({ action: "preview", userId })} onPublish={(userId) => void post({ action: "publish", userId })} />
-        <PersonList people={upcoming} empty="No later birthdays are on file." onPreview={(userId) => void post({ action: "preview", userId })} />
+        <PersonList people={todayPeople} empty="No birthdays fall on today." onPreview={(userId) => void post({ action: "preview", userId })} onPublish={(userId) => void post({ action: "publish", userId })} onPrivacy={(userId, exception) => void post({ action: "privacy", userId, exception })} onGuardian={(userId, consent) => void post({ action: "guardian", userId, consent })} />
+        <PersonList people={upcoming} empty="No later birthdays are on file." onPreview={(userId) => void post({ action: "preview", userId })} onPrivacy={(userId, exception) => void post({ action: "privacy", userId, exception })} onGuardian={(userId, consent) => void post({ action: "guardian", userId, consent })} />
       </section>
 
       <section className="space-y-3">
@@ -140,7 +144,7 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
             </select>
           </label>
         </div>
-        <PersonList people={calendar} empty="No birthdays in this month." onPreview={(userId) => void post({ action: "preview", userId })} />
+        <PersonList people={calendar} empty="No birthdays in this month." onPreview={(userId) => void post({ action: "preview", userId })} onPrivacy={(userId, exception) => void post({ action: "privacy", userId, exception })} onGuardian={(userId, consent) => void post({ action: "guardian", userId, consent })} />
       </section>
 
       <section className="space-y-3">
@@ -199,11 +203,15 @@ function PersonList({
   empty,
   onPreview,
   onPublish,
+  onPrivacy,
+  onGuardian,
 }: {
   people: Person[];
   empty: string;
   onPreview?: (userId: string) => void;
   onPublish?: (userId: string) => void;
+  onPrivacy?: (userId: string, exception: boolean) => void;
+  onGuardian?: (userId: string, consent: boolean) => void;
 }) {
   if (!people.length) return <p className="text-sm text-night-600 dark:text-sand-300">{empty}</p>;
   return (
@@ -214,13 +222,23 @@ function PersonList({
             <p className="font-semibold">{person.name}</p>
             <p className="text-sm text-night-600 dark:text-sand-300">
               {person.month && person.day ? `${BIRTHDAY_MONTHS[person.month - 1]} ${person.day}` : "Birthday missing"} · {person.reason.replaceAll("_", " ")}
-              {person.shareInCommunity ? " · sharing on" : " · sharing off"}
+              {person.privacyException ? " · privacy exception" : ""}
               {person.isMinor ? " · minor" : ""}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {onPreview ? <button type="button" className="min-h-11 rounded-full px-3 text-sm font-semibold underline" onClick={() => onPreview(person.userId)}>Preview</button> : null}
             {onPublish ? <button type="button" className="min-h-11 rounded-full px-3 text-sm font-semibold underline" onClick={() => onPublish(person.userId)}>Publish</button> : null}
+            {onPrivacy && person.month && person.day ? (
+              <button type="button" className="min-h-11 rounded-full px-3 text-sm font-semibold underline" onClick={() => onPrivacy(person.userId, !person.privacyException)}>
+                {person.privacyException ? "Clear privacy exception" : "Record privacy exception"}
+              </button>
+            ) : null}
+            {onGuardian && person.isMinor && person.month && person.day ? (
+              <button type="button" className="min-h-11 rounded-full px-3 text-sm font-semibold underline" onClick={() => onGuardian(person.userId, !person.guardianConsent)}>
+                {person.guardianConsent ? "Withdraw guardian permission" : "Record guardian permission"}
+              </button>
+            ) : null}
           </div>
         </li>
       ))}

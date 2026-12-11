@@ -11,9 +11,9 @@ import {
   chooseBirthdayMessage,
   parseBirthdayCelebration,
   parishEligibility,
+  automaticCelebrationShare,
   planBirthdayCelebrations,
   profileBirthdayMissing,
-  shareFromPrivacy,
   validBirthday,
   type BirthdayPerson,
   type BirthdayTemplate,
@@ -38,10 +38,10 @@ export async function readBirthdayPreferences(userId: string) {
     month: row?.month ?? null,
     day: row?.day ?? null,
     shareInCommunity: row?.shareInCommunity ?? false,
-    keepPrivate: row ? !row.shareInCommunity : true,
     notifyInApp: row?.notifyInApp ?? false,
     isMinor: row?.isMinor ?? false,
     guardianConsent: row?.guardianConsent ?? false,
+    privacyException: row?.privacyException ?? false,
     celebrationPolicy: row?.celebrationPolicy ?? null,
     complete: !profileBirthdayMissing(row?.month, row?.day),
   };
@@ -52,8 +52,6 @@ export async function saveOwnBirthday(
   input: {
     month: number;
     day: number;
-    keepPrivate?: boolean;
-    shareInCommunity?: boolean;
     notifyInApp?: boolean;
     isMinor?: boolean;
   },
@@ -68,13 +66,9 @@ export async function saveOwnBirthday(
   });
   const isMinor = Boolean(input.isMinor);
   const guardianConsent = current?.guardianConsent ?? false;
-  const keepPrivate = input.keepPrivate !== undefined
-    ? Boolean(input.keepPrivate)
-    : input.shareInCommunity !== undefined
-      ? !Boolean(input.shareInCommunity)
-      : true;
-  const share = shareFromPrivacy({
-    keepPrivate,
+  const privacyException = current?.privacyException ?? false;
+  const share = automaticCelebrationShare({
+    privacyException,
     isMinor,
     guardianConsent,
     campusId: member?.campusId ?? "",
@@ -90,7 +84,8 @@ export async function saveOwnBirthday(
       notifyInApp: Boolean(input.notifyInApp),
       isMinor,
       guardianConsent,
-      celebrationPolicy: "chosen",
+      privacyException,
+      celebrationPolicy: "automatic",
     },
     update: {
       month: input.month,
@@ -98,7 +93,8 @@ export async function saveOwnBirthday(
       shareInCommunity: share,
       notifyInApp: Boolean(input.notifyInApp),
       isMinor,
-      celebrationPolicy: "chosen",
+      privacyException,
+      celebrationPolicy: privacyException ? current?.celebrationPolicy ?? "chosen" : "automatic",
     },
   });
   return readBirthdayPreferences(saved.userId);
@@ -160,6 +156,7 @@ function peopleFrom(records: Awaited<ReturnType<typeof loadCenterRecords>>): Bir
       notifyInApp: birthday?.notifyInApp ?? false,
       isMinor: birthday?.isMinor ?? false,
       guardianConsent: birthday?.guardianConsent ?? false,
+      privacyException: birthday?.privacyException ?? false,
       avatarUrl: user.avatarUrl,
     };
   });
@@ -194,6 +191,7 @@ export async function birthdayCenterSnapshot(today = denverIsoDate()) {
       notifyInApp: person.notifyInApp,
       isMinor: person.isMinor,
       guardianConsent: person.guardianConsent,
+      privacyException: person.privacyException,
       eligible: parish.ok,
       reason: parish.ok ? "eligible" : parish.reason,
       celebrationDate: date,
@@ -216,7 +214,7 @@ export async function birthdayCenterSnapshot(today = denverIsoDate()) {
       localMembers: localMembers.length,
       withBirthday: withBirthday.length,
       missingBirthday: described.length - withBirthday.length,
-      sharing: described.filter((person) => person.shareInCommunity).length,
+      privacyExceptions: described.filter((person) => person.privacyException).length,
       eligible: described.filter((person) => person.eligible).length,
     },
     celebrations: records.celebrations.map((row) => ({
@@ -314,6 +312,7 @@ export async function publishBirthdayRun(input: {
       notifyInApp: fresh.notifyInApp,
       isMinor: fresh.isMinor,
       guardianConsent: fresh.guardianConsent,
+      privacyException: fresh.privacyException,
       avatarUrl: user.avatarUrl,
     };
     const recheck = planBirthdayCelebrations({
@@ -476,9 +475,47 @@ export async function saveParishStanding(actorId: string, userId: string, standi
 export async function saveGuardianConsent(actorId: string, userId: string, consent: boolean) {
   const row = await prisma.memberBirthday.findUnique({ where: { userId } });
   if (!row) throw new Error("This member has not saved a birthday yet.");
+  const member = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { campusId: true, participationType: true },
+  });
+  const privacyException = row.privacyException;
   await prisma.memberBirthday.update({
     where: { userId },
-    data: { guardianConsent: consent, shareInCommunity: consent ? row.shareInCommunity : false },
+    data: {
+      guardianConsent: consent,
+      privacyException,
+      shareInCommunity: automaticCelebrationShare({
+        privacyException,
+        isMinor: row.isMinor,
+        guardianConsent: consent,
+        campusId: member?.campusId ?? "",
+        participationType: member?.participationType ?? "guest",
+      }),
+    },
   });
   await audit(actorId, "guardian", `${userId} ${consent ? "granted" : "withdrawn"}`);
+}
+
+export async function savePrivacyException(actorId: string, userId: string, exception: boolean) {
+  const row = await prisma.memberBirthday.findUnique({ where: { userId } });
+  if (!row) throw new Error("This member has not saved a birthday yet.");
+  const member = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { campusId: true, participationType: true },
+  });
+  await prisma.memberBirthday.update({
+    where: { userId },
+    data: {
+      privacyException: exception,
+      shareInCommunity: automaticCelebrationShare({
+        privacyException: exception,
+        isMinor: row.isMinor,
+        guardianConsent: row.guardianConsent,
+        campusId: member?.campusId ?? "",
+        participationType: member?.participationType ?? "guest",
+      }),
+    },
+  });
+  await audit(actorId, exception ? "privacy_exception" : "privacy_exception_cleared", userId);
 }
