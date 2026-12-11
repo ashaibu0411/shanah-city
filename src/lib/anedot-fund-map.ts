@@ -23,6 +23,8 @@ const FUND_ALIASES: Record<string, GivingFund> = {
   missions_outreach: "missions",
   benevolence: "benevolence",
   covenant_seed: "covenant_seed",
+  pastor_appreciation: "pastor_appreciation",
+  pastorappreciation: "pastor_appreciation",
 };
 
 export function anedotFundToken(value: string): string {

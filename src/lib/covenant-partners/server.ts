@@ -28,7 +28,7 @@ import {
   financeSummaryDue,
   fulfillmentOf,
   inQuietHours,
-  isTitheFund,
+  isCovenantFulfillmentFund,
   messageOmitsAmount,
   normalizeOfflineMethod,
   monthBounds,
@@ -582,7 +582,7 @@ async function loadGift(input: { givingRecordId?: string | null; contributionId?
   if (!input.contributionId) throw new CovenantInputError("Choose a gift to allocate.");
   const contribution = await prisma.financeContribution.findUnique({ where: { id: input.contributionId }, include: { allocations: true, adjustments: true } });
   if (!contribution) throw new CovenantInputError("Gift not found.");
-  const tithe = contribution.allocations.find((row) => isTitheFund(row.fundKey));
+  const tithe = contribution.allocations.find((row) => isCovenantFulfillmentFund(row.fundKey));
   const effective = contribution.amountCents + contribution.adjustments.reduce((sum, row) => sum + row.deltaCents, 0);
   const credit = !tithe || contribution.amountCents <= 0 || contribution.status === "reversed" || effective <= 0
     ? 0
@@ -605,7 +605,7 @@ async function loadGift(input: { givingRecordId?: string | null; contributionId?
 function allocationMessage(reason: string) {
   if (reason === "already_allocated") return "That gift is already allocated to a partnership.";
   if (reason === "not_linked") return "The gift is not linked to this partner.";
-  if (reason === "not_tithe") return "Only tithe can fulfill a Covenant Partnership.";
+  if (reason === "not_tithe") return "Only tithe, including an existing Covenant Seed gift, can fulfill a Covenant Partnership.";
   if (reason === "not_verified") return "Pending or failed payments are not counted.";
   if (reason === "inactive") return "Paused or ended partnerships do not receive new allocations.";
   return "This gift cannot be allocated.";
@@ -798,7 +798,7 @@ async function collectMonthCandidates(partner: { id: string; userId: string | nu
     });
   }
   for (const contribution of contributions) {
-    const tithe = contribution.allocations.find((line) => isTitheFund(line.fundKey));
+    const tithe = contribution.allocations.find((line) => isCovenantFulfillmentFund(line.fundKey));
     if (tithe?.givingRecordId && seenGiving.has(tithe.givingRecordId)) continue;
     const effective = contribution.amountCents + contribution.adjustments.reduce((sum, row) => sum + row.deltaCents, 0);
     const credit = !tithe || contribution.amountCents <= 0 ? 0 : Math.max(0, Math.round((tithe.amountCents / contribution.amountCents) * effective));
@@ -892,7 +892,7 @@ export async function reconcilePartnerContributions(actor: FinanceActor, partner
 export async function syncGivingRecord(givingRecordId: string) {
   try {
     const record = await prisma.givingRecord.findUnique({ where: { id: givingRecordId } });
-    if (!record?.userId || !isTitheFund(record.fund)) return;
+    if (!record?.userId || !isCovenantFulfillmentFund(record.fund)) return;
     if (periodKeyFromDate(record.givenOn) !== denverClock().periodKey) return;
     if ((await excludedTestGiftIds()).has(record.id)) return;
     const partner = await prisma.covenantPartnership.findFirst({ where: { userId: record.userId, status: "active" } });
@@ -999,8 +999,8 @@ export async function holdCovenantContribution(actor: FinanceActor, contribution
   if (!contribution?.userId) throw new CovenantInputError("Choose a member contribution.");
   const partner = await prisma.covenantPartnership.findFirst({ where: { userId: contribution.userId, status: "active" } });
   if (!partner) throw new CovenantInputError("This member does not have an active Covenant Partnership.");
-  const tithe = contribution.allocations.find((line) => isTitheFund(line.fundKey));
-  if (!tithe) throw new CovenantInputError("Only tithe can fulfill a Covenant Partnership.");
+  const tithe = contribution.allocations.find((line) => isCovenantFulfillmentFund(line.fundKey));
+  if (!tithe) throw new CovenantInputError("Only tithe, including an existing Covenant Seed gift, can fulfill a Covenant Partnership.");
   const existing = await findAllocation(tithe.givingRecordId, contribution.id);
   if (existing) return existing;
   return prisma.covenantAllocation.create({
@@ -1038,7 +1038,7 @@ export async function searchCovenantGifts(actor: FinanceActor, partnershipId: st
   const method = query.method ? normalizeOfflineMethod(query.method) ?? query.method : "";
   const excluded = await excludedTestGiftIds();
   const records = await prisma.givingRecord.findMany({
-    where: { userId: partner.userId, fund: { in: ["tithe", "tithes"] }, ...(query.givenOn ? { givenOn: query.givenOn } : {}) },
+    where: { userId: partner.userId, fund: { in: ["tithe", "tithes", "covenant_seed"] }, ...(query.givenOn ? { givenOn: query.givenOn } : {}) },
     orderBy: { givenOn: "desc" },
     take: 40,
   });
@@ -1066,11 +1066,11 @@ export async function searchCovenantGifts(actor: FinanceActor, partnershipId: st
     inServiceCount: false,
   }));
   const fromContributions = contributions.filter((row) => !takenContributions.has(row.id)).flatMap((row) => {
-    const tithe = row.allocations.find((line) => isTitheFund(line.fundKey));
+    const tithe = row.allocations.find((line) => isCovenantFulfillmentFund(line.fundKey));
     if (!tithe || (tithe.givingRecordId && takenGifts.has(tithe.givingRecordId))) return [];
     if (method && row.method !== method) return [];
     if (query.amountCents && tithe.amountCents !== query.amountCents && row.amountCents !== query.amountCents) return [];
-    if (query.fund && !isTitheFund(query.fund) && tithe.fundKey !== query.fund) return [];
+    if (query.fund && !isCovenantFulfillmentFund(query.fund) && tithe.fundKey !== query.fund) return [];
     if (reference && !`${row.reference ?? ""} ${row.notes ?? ""}`.toLowerCase().includes(reference)) return [];
     return [{
       id: row.id,
@@ -1113,7 +1113,7 @@ export async function correctCovenantAllocation(actor: FinanceActor, allocationI
 export async function syncAnedotGivingRecord(givingRecordId: string) {
   try {
     const record = await prisma.givingRecord.findUnique({ where: { id: givingRecordId } });
-    if (!record?.userId || !isTitheFund(record.fund)) return;
+    if (!record?.userId || !isCovenantFulfillmentFund(record.fund)) return;
     const partner = await prisma.covenantPartnership.findFirst({ where: { userId: record.userId, status: "active" } });
     if (!partner) return;
     const actor = { user: { id: "anedot", name: "Anedot giving" }, isAdmin: true, roles: [] } as unknown as FinanceActor;
@@ -1128,7 +1128,7 @@ export async function syncVerifiedContribution(contributionId: string) {
     const contribution = await prisma.financeContribution.findUnique({ where: { id: contributionId }, include: { allocations: true } });
     if (!contribution || contribution.status !== "verified" || !contribution.userId) return;
     const partner = await prisma.covenantPartnership.findFirst({ where: { userId: contribution.userId, status: "active" } });
-    const tithe = contribution.allocations.find((line) => isTitheFund(line.fundKey));
+    const tithe = contribution.allocations.find((line) => isCovenantFulfillmentFund(line.fundKey));
     const hold = await findAllocation(tithe?.givingRecordId ?? null, contribution.id);
     if (hold?.status === "review") {
       if (!partner) return;
@@ -1158,7 +1158,7 @@ export async function syncContributionCorrection(contributionId: string) {
   const contribution = await prisma.financeContribution.findUnique({ where: { id: contributionId }, include: { allocations: true, adjustments: true } });
   if (!contribution) return;
   const effective = contribution.amountCents + contribution.adjustments.reduce((sum, row) => sum + row.deltaCents, 0);
-  const tithe = contribution.allocations.find((line) => isTitheFund(line.fundKey));
+  const tithe = contribution.allocations.find((line) => isCovenantFulfillmentFund(line.fundKey));
   const share = !tithe || contribution.amountCents === 0 ? 0 : Math.round((tithe.amountCents / contribution.amountCents) * effective);
   const allocation = await findAllocation(tithe?.givingRecordId ?? null, contribution.id);
   if (!allocation || allocation.status === "void") return;

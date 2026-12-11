@@ -113,6 +113,11 @@ export const GIVING_CHECKOUT_FREQUENCIES: {
   { value: "monthly", label: "Monthly", suffix: "/mo" },
 ];
 
+/** New Covenant Seed checkouts are the Covenant Partners commitment and are stored as tithe. */
+export function recordedCheckoutFund(fund: GivingFund): GivingFund {
+  return fund === "covenant_seed" ? "tithe" : fund;
+}
+
 export function isRecurringCheckoutFrequency(
   frequency: GivingCheckoutFrequency,
 ): frequency is Exclude<GivingCheckoutFrequency, "once"> {
