@@ -12,7 +12,7 @@ export function whatsAppWindowOpen(lastInboundAt: Date | string | null, now = ne
 }
 
 /** Remaining time in the customer service window. Null means the window is closed. */
-export function whatsAppWindowRemaining(expiresAt: Date | string | null, now = new Date()) {
+export function whatsAppWindowRemaining(expiresAt: Date | string | null | undefined, now = new Date()) {
   if (!expiresAt) return null;
   const ms = new Date(expiresAt).getTime() - now.getTime();
   if (!Number.isFinite(ms) || ms <= 0) return null;
