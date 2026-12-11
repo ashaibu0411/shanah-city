@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useAppShell } from "@/components/app/AppShellContext";
 import { useApp } from "@/components/app/AppProvider";
@@ -22,7 +22,8 @@ import {
   participationTypeDescription,
 } from "@/lib/member-participation";
 import { campuses, getCampus, site } from "@/lib/site";
-import { BIRTHDAY_MONTHS } from "@/lib/birthday-center";
+import { BIRTHDAY_EXISTING_NOTICE, BIRTHDAY_FAMILY_NOTICE, BIRTHDAY_MONTHS, initialKeepPrivate } from "@/lib/birthday-center";
+import { profileFieldsDirty, type ProfileDraft } from "@/lib/profile-save";
 import { getPublicDisplayFirstName, getPublicDisplayName } from "@/lib/member-display-name";
 
 const relationships = [
@@ -39,19 +40,27 @@ export function MemberProfile() {
   const { user, activity, loading, signOut, setUser, refresh, permissions } = useAuth();
   const { setCampusId } = useApp();
 
-  const [name, setName] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [birthMonth, setBirthMonth] = useState("1");
-  const [birthDay, setBirthDay] = useState("");
-  const [shareBirthday, setShareBirthday] = useState(false);
-  const [notifyBirthday, setNotifyBirthday] = useState(false);
-  const [minorBirthday, setMinorBirthday] = useState(false);
-  const [birthdayReady, setBirthdayReady] = useState(false);
+  const blankDraft: ProfileDraft = {
+    name: "",
+    displayName: "",
+    phone: "",
+    birthMonth: "1",
+    birthDay: "",
+    keepPrivate: true,
+    notifyBirthday: false,
+    minor: false,
+  };
+  const [draft, setDraft] = useState<ProfileDraft>(blankDraft);
+  const [savedDraft, setSavedDraft] = useState<ProfileDraft>(blankDraft);
+  const [profileReady, setProfileReady] = useState(false);
+  const [profileConfirmed, setProfileConfirmed] = useState(false);
+  const [preservedNotice, setPreservedNotice] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [participationType, setParticipationType] = useState<MemberParticipationType>("member");
+  const [savedParticipation, setSavedParticipation] = useState<MemberParticipationType>("member");
+  const [participationConfirmed, setParticipationConfirmed] = useState(false);
   const [participationMessage, setParticipationMessage] = useState<string | null>(null);
   const [participationSaving, setParticipationSaving] = useState(false);
   const [inAnyGroup, setInAnyGroup] = useState(false);
@@ -71,38 +80,72 @@ export function MemberProfile() {
   } | null>(null);
   const [addingFamily, setAddingFamily] = useState(false);
   const [familySaving, setFamilySaving] = useState(false);
+  const profileLock = useRef(false);
+  const connectionLock = useRef(false);
+  const familyLock = useRef(false);
+  const [familyConfirmed, setFamilyConfirmed] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) {
       router.push("/sign-in");
     }
-    if (user) {
-      setName(user.name);
-      setDisplayName(user.displayName ?? "");
-      setPhone(user.phone ?? "");
-      setCampusId(user.campusId);
-      setParticipationType(user.participationType ?? "member");
-    }
+    if (user) setCampusId(user.campusId);
   }, [user, loading, router, setCampusId]);
 
   useEffect(() => {
     if (!user) return;
+    let cancelled = false;
+    const participation = user.participationType ?? "member";
+    setParticipationType(participation);
+    setSavedParticipation(participation);
+    const personal: ProfileDraft = {
+      name: user.name,
+      displayName: user.displayName ?? "",
+      phone: user.phone ?? "",
+      birthMonth: "1",
+      birthDay: "",
+      keepPrivate: true,
+      notifyBirthday: false,
+      minor: false,
+    };
+    setDraft(personal);
+    setSavedDraft(personal);
+    setProfileReady(true);
     void fetch("/api/birthday", { cache: "no-store" })
       .then(async (response) => {
         const payload = await response.json().catch(() => null);
-        const birthday = payload?.birthday;
-        if (response.ok && birthday?.month && birthday?.day) {
-          setBirthMonth(String(birthday.month));
-          setBirthDay(String(birthday.day));
-        }
-        if (response.ok && birthday) {
-          setShareBirthday(Boolean(birthday.shareInCommunity));
-          setNotifyBirthday(Boolean(birthday.notifyInApp));
-          setMinorBirthday(Boolean(birthday.isMinor));
-        }
-      })
-      .finally(() => setBirthdayReady(true));
-  }, [user]);
+        if (cancelled) return;
+        const birthday = response.ok ? payload?.birthday : null;
+        const persisted: ProfileDraft = {
+          ...personal,
+          birthMonth: birthday?.month ? String(birthday.month) : "1",
+          birthDay: birthday?.day ? String(birthday.day) : "",
+          keepPrivate: initialKeepPrivate({
+            hasSavedChoice: Boolean(birthday?.month),
+            shareInCommunity: Boolean(birthday?.shareInCommunity),
+            newEligibleAdult: false,
+          }),
+          notifyBirthday: Boolean(birthday?.notifyInApp),
+          minor: Boolean(birthday?.isMinor),
+        };
+        setSavedDraft(persisted);
+        setDraft((current) => ({
+          ...persisted,
+          name: current.name,
+          displayName: current.displayName,
+          phone: current.phone,
+          birthMonth: current.birthMonth !== personal.birthMonth ? current.birthMonth : persisted.birthMonth,
+          birthDay: current.birthDay !== personal.birthDay ? current.birthDay : persisted.birthDay,
+          keepPrivate: current.keepPrivate !== personal.keepPrivate ? current.keepPrivate : persisted.keepPrivate,
+          notifyBirthday: current.notifyBirthday !== personal.notifyBirthday ? current.notifyBirthday : persisted.notifyBirthday,
+          minor: current.minor !== personal.minor ? current.minor : persisted.minor,
+        }));
+        setPreservedNotice(birthday?.celebrationPolicy === "preserved");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user) return;
@@ -120,27 +163,49 @@ export function MemberProfile() {
   }
 
   const campus = getCampus(user.campusId);
+  const profileDirty = profileReady && profileFieldsDirty(draft, savedDraft);
+  const connectionDirty = participationType !== savedParticipation;
+
+  function editDraft(partial: Partial<ProfileDraft>) {
+    setDraft((current) => ({ ...current, ...partial }));
+    setProfileConfirmed(false);
+  }
 
   async function saveParticipationType() {
+    if (connectionLock.current || !connectionDirty) return;
+    connectionLock.current = true;
     setParticipationSaving(true);
+    setParticipationConfirmed(false);
     setParticipationMessage(null);
-    const response = await fetch("/api/profile", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ participationType }),
-    });
-    const data = await response.json();
-    setParticipationSaving(false);
-    if (response.ok && data.user) {
-      setUser(data.user);
-      setParticipationMessage("Connection type updated.");
-    } else {
-      setParticipationMessage(data.error ?? "Could not update connection type.");
+    try {
+      const response = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ participationType }),
+      });
+      const data = await response.json();
+      if (response.ok && data.user) {
+        const next = data.user.participationType ?? participationType;
+        setSavedParticipation(next);
+        setParticipationType(next);
+        setParticipationConfirmed(true);
+        setUser(data.user);
+      } else {
+        setParticipationMessage(data.error ?? "Could not update connection type.");
+      }
+    } catch {
+      setParticipationMessage("Could not update connection type.");
+    } finally {
+      connectionLock.current = false;
+      setParticipationSaving(false);
     }
   }
 
   async function saveProfile() {
+    if (profileLock.current || !profileDirty) return;
+    profileLock.current = true;
     setProfileSaving(true);
+    setProfileConfirmed(false);
     setProfileError(null);
     setMessage(null);
     try {
@@ -148,28 +213,49 @@ export function MemberProfile() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name,
-          displayName,
-          phone,
+          name: draft.name,
+          displayName: draft.displayName,
+          phone: draft.phone,
           campusId: user!.campusId,
-          birthMonth: Number(birthMonth),
-          birthDay: Number(birthDay),
-          shareInCommunity: shareBirthday,
-          notifyInApp: notifyBirthday,
-          isMinor: minorBirthday,
+          birthMonth: Number(draft.birthMonth),
+          birthDay: Number(draft.birthDay),
+          keepPrivate: draft.keepPrivate,
+          notifyInApp: draft.notifyBirthday,
+          isMinor: draft.minor,
         }),
       });
       const data = await response.json();
-      if (response.ok) setUser(data.user);
-      else setProfileError(data.error ?? "Could not save your profile.");
+      if (!response.ok) {
+        setProfileError(data.error ?? "Could not save your profile.");
+        return;
+      }
+      const birthday = data.birthday;
+      const next: ProfileDraft = {
+        name: data.user?.name ?? draft.name,
+        displayName: data.user?.displayName ?? "",
+        phone: data.user?.phone ?? "",
+        birthMonth: birthday?.month ? String(birthday.month) : draft.birthMonth,
+        birthDay: birthday?.day ? String(birthday.day) : draft.birthDay,
+        keepPrivate: birthday ? !Boolean(birthday.shareInCommunity) : draft.keepPrivate,
+        notifyBirthday: birthday ? Boolean(birthday.notifyInApp) : draft.notifyBirthday,
+        minor: birthday ? Boolean(birthday.isMinor) : draft.minor,
+      };
+      setDraft(next);
+      setSavedDraft(next);
+      setProfileConfirmed(true);
+      setPreservedNotice(false);
+      if (data.user) setUser(data.user);
     } catch {
       setProfileError("Could not save your profile.");
     } finally {
+      profileLock.current = false;
       setProfileSaving(false);
     }
   }
 
   async function addFamilyMember() {
+    if (familyLock.current) return;
+    familyLock.current = true;
     if (!memberName.trim()) {
       setFamilyFeedback({ ok: false, text: "Enter a name before adding." });
       return;
@@ -225,13 +311,16 @@ export function MemberProfile() {
     } catch {
       setFamilyFeedback({ ok: false, text: "Could not add family member. Check your connection." });
     } finally {
+      familyLock.current = false;
       setAddingFamily(false);
     }
   }
 
   async function saveFamilyMember(memberId: string) {
     const member = user!.family.find((entry) => entry.id === memberId);
-    if (!member || familySaving) return;
+    if (!member || familyLock.current) return;
+    familyLock.current = true;
+    setFamilyConfirmed(false);
     setFamilySaving(true);
     setFamilyFeedback(null);
     try {
@@ -262,13 +351,15 @@ export function MemberProfile() {
       setChildMedicalNotes("");
       setPickupName("");
       setPickupPhone("");
-      setMessage("Family member updated.");
+      setFamilyConfirmed(true);
+      setFamilyFeedback({ ok: true, text: "Child info saved." });
     } else {
       setFamilyFeedback({ ok: false, text: data.error ?? "Could not save child info." });
     }
     } catch {
       setFamilyFeedback({ ok: false, text: "Could not save child info." });
     } finally {
+      familyLock.current = false;
       setFamilySaving(false);
     }
   }
@@ -342,17 +433,17 @@ export function MemberProfile() {
               <label className="block space-y-1">
                 <span className="text-xs font-medium text-night-600">Full name</span>
                 <input
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
+                  value={draft.name}
+                  onChange={(event) => editDraft({ name: event.target.value })}
                   className="w-full rounded-xl border border-night-900/10 bg-white px-3 py-2 text-sm outline-none ring-night-900/5 focus:ring-2"
                 />
               </label>
               <label className="block space-y-1">
                 <span className="text-xs font-medium text-night-600">Display name</span>
                 <input
-                  value={displayName}
-                  onChange={(event) => setDisplayName(event.target.value)}
-                  placeholder={name || "How others see you"}
+                  value={draft.displayName}
+                  onChange={(event) => editDraft({ displayName: event.target.value })}
+                  placeholder={draft.name || "How others see you"}
                   maxLength={50}
                   className="w-full rounded-xl border border-night-900/10 bg-white px-3 py-2 text-sm outline-none ring-night-900/5 focus:ring-2"
                 />
@@ -360,7 +451,7 @@ export function MemberProfile() {
               <p className={`text-xs text-night-500 ${isMobileApp ? "" : "sm:col-span-2"}`}>
                 Others see{" "}
                 <span className="font-semibold text-night-800">
-                  {getPublicDisplayName({ name, displayName })}
+                  {getPublicDisplayName({ name: draft.name, displayName: draft.displayName })}
                 </span>{" "}
                 in chat, community, and groups.
               </p>
@@ -370,8 +461,8 @@ export function MemberProfile() {
                 className="rounded-xl border border-night-900/10 bg-sand-100 px-3 py-2 text-sm text-night-500"
               />
               <input
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
+                value={draft.phone}
+                onChange={(event) => editDraft({ phone: event.target.value })}
                 placeholder="Phone"
                 className="rounded-xl border border-night-900/10 bg-white px-3 py-2 text-sm outline-none ring-night-900/5 focus:ring-2"
               />
@@ -384,8 +475,8 @@ export function MemberProfile() {
                 <span className="text-xs font-medium text-night-600">Birth month</span>
                 <select
                   className="w-full min-h-11 rounded-xl border border-night-900/10 bg-white px-3 py-2 text-sm dark:border-white/15 dark:bg-transparent"
-                  value={birthMonth}
-                  onChange={(event) => setBirthMonth(event.target.value)}
+                  value={draft.birthMonth}
+                  onChange={(event) => editDraft({ birthMonth: event.target.value })}
                   required
                 >
                   {BIRTHDAY_MONTHS.map((label, index) => (
@@ -400,25 +491,27 @@ export function MemberProfile() {
                   min={1}
                   max={31}
                   required
-                  value={birthDay}
-                  onChange={(event) => setBirthDay(event.target.value)}
+                  value={draft.birthDay}
+                  onChange={(event) => editDraft({ birthDay: event.target.value })}
                   placeholder="Day"
                   className="w-full min-h-11 rounded-xl border border-night-900/10 bg-white px-3 py-2 text-sm outline-none ring-night-900/5 focus:ring-2 dark:border-white/15 dark:bg-transparent"
                 />
               </label>
-              <p className={`text-xs text-night-500 ${isMobileApp ? "" : "sm:col-span-2"}`}>
-                Month and day are required. The year is not collected. Celebrations stay off until January 1, 2027.
-              </p>
+              <div className={`space-y-2 text-sm leading-relaxed text-night-700 dark:text-sand-200 ${isMobileApp ? "" : "sm:col-span-2"}`}>
+                <p>{BIRTHDAY_FAMILY_NOTICE}</p>
+                {preservedNotice ? <p>{BIRTHDAY_EXISTING_NOTICE}</p> : null}
+                <p className="text-xs text-night-500">Month and day are required. The year is not collected. Celebrations stay off until January 1, 2027.</p>
+              </div>
               <label className={`flex min-h-11 items-center gap-2 text-sm ${isMobileApp ? "" : "sm:col-span-2"}`}>
-                <input type="checkbox" checked={shareBirthday} onChange={(event) => setShareBirthday(event.target.checked)} />
-                Share my birthday in Community. This is voluntary.
+                <input type="checkbox" checked={draft.keepPrivate} onChange={(event) => editDraft({ keepPrivate: event.target.checked })} />
+                Keep my birthday private.
               </label>
               <label className={`flex min-h-11 items-center gap-2 text-sm ${isMobileApp ? "" : "sm:col-span-2"}`}>
-                <input type="checkbox" checked={notifyBirthday} onChange={(event) => setNotifyBirthday(event.target.checked)} />
+                <input type="checkbox" checked={draft.notifyBirthday} onChange={(event) => editDraft({ notifyBirthday: event.target.checked })} />
                 Optional in-app reminder on my birthday. No text or email.
               </label>
               <label className={`flex min-h-11 items-center gap-2 text-sm ${isMobileApp ? "" : "sm:col-span-2"}`}>
-                <input type="checkbox" checked={minorBirthday} onChange={(event) => setMinorBirthday(event.target.checked)} />
+                <input type="checkbox" checked={draft.minor} onChange={(event) => editDraft({ minor: event.target.checked, keepPrivate: event.target.checked ? true : draft.keepPrivate })} />
                 I am under 18. A guardian must approve a celebration.
               </label>
             </div>
@@ -426,12 +519,12 @@ export function MemberProfile() {
             {message && <p className="mt-2.5 text-sm text-emerald-700">{message}</p>}
             <SaveActionButton
               className="mt-3"
-              dirty={birthdayReady && (name !== user.name || displayName !== (user.displayName ?? "") || phone !== (user.phone ?? "") || Boolean(birthDay))}
+              dirty={profileDirty}
               saving={profileSaving}
-              persisted
+              persisted={profileConfirmed}
               onClick={() => void saveProfile()}
               saveLabel="Save profile"
-              savedLabel="Profile saved"
+              savedLabel="Profile saved."
             />
           </Card>
 
@@ -447,7 +540,10 @@ export function MemberProfile() {
             <div className="mt-4">
               <ParticipationTypePicker
                 value={participationType}
-                onChange={setParticipationType}
+                onChange={(value) => {
+                  setParticipationType(value);
+                  setParticipationConfirmed(false);
+                }}
                 emphasizeNoGroups={!inAnyGroup}
                 name="profile-participationType"
               />
@@ -457,12 +553,12 @@ export function MemberProfile() {
             ) : null}
             <SaveActionButton
               className="mt-3"
-              dirty={participationType !== (user.participationType ?? "member")}
+              dirty={connectionDirty}
               saving={participationSaving}
-              persisted
+              persisted={participationConfirmed}
               onClick={() => void saveParticipationType()}
               saveLabel="Save connection type"
-              savedLabel="Connection saved"
+              savedLabel="Connection saved."
             />
             {!inAnyGroup ? (
               <p className="mt-3 text-sm text-night-600">
@@ -549,9 +645,9 @@ export function MemberProfile() {
               className="mt-3"
               variant="secondary"
               onClick={addFamilyMember}
-              disabled={addingFamily}
+              disabled={addingFamily || !memberName.trim()}
             >
-              {addingFamily ? "Adding…" : "Add family member"}
+              {addingFamily ? "Saving…" : "Add family member"}
             </Button>
             {familyFeedback ? (
               <p
@@ -589,6 +685,7 @@ export function MemberProfile() {
                         <button
                           type="button"
                           onClick={() => {
+                            setFamilyConfirmed(false);
                             setEditingMemberId(member.id);
                             setChildAllergies(member.allergies ?? "");
                             setChildMedicalNotes(member.medicalNotes ?? "");
@@ -654,10 +751,10 @@ export function MemberProfile() {
                       );
                     })()}
                     saving={familySaving}
-                    persisted={false}
+                    persisted={familyConfirmed}
                     onClick={() => void saveFamilyMember(editingMemberId)}
                     saveLabel="Save child info"
-                    savedLabel="Child info saved"
+                    savedLabel="Child info saved."
                   />
                   <Button variant="secondary" onClick={() => setEditingMemberId(null)}>
                     Cancel

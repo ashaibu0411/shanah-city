@@ -18,7 +18,7 @@ import {
 import { markGivingHistoryRefreshAfterAuth } from "@/lib/giving-history-client";
 import type { SignupGroupOption } from "@/lib/group-types";
 import { ParticipationTypePicker } from "@/components/profile/ParticipationTypePicker";
-import { BIRTHDAY_MONTHS, validBirthday } from "@/lib/birthday-center";
+import { BIRTHDAY_FAMILY_NOTICE, BIRTHDAY_MONTHS, validBirthday } from "@/lib/birthday-center";
 import type { MemberParticipationType } from "@/lib/member-participation";
 import { participationTypeLabel } from "@/lib/member-participation";
 import { campuses } from "@/lib/site";
@@ -349,7 +349,8 @@ export function SignUpForm() {
   const [campusId, setCampusId] = useState("colorado");
   const [birthMonth, setBirthMonth] = useState("1");
   const [birthDay, setBirthDay] = useState("");
-  const [shareBirthday, setShareBirthday] = useState(false);
+  const [keepPrivate, setKeepPrivate] = useState(false);
+  const [privacyTouched, setPrivacyTouched] = useState(false);
   const [notifyBirthday, setNotifyBirthday] = useState(false);
   const [minorBirthday, setMinorBirthday] = useState(false);
   const [ministryOptions, setMinistryOptions] = useState<SignupGroupOption[]>([]);
@@ -357,6 +358,11 @@ export function SignUpForm() {
   const [participationType, setParticipationType] = useState<MemberParticipationType>("member");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (privacyTouched) return;
+    setKeepPrivate(!(campusId === "colorado" && !minorBirthday));
+  }, [campusId, minorBirthday, privacyTouched]);
 
   useEffect(() => {
     fetch("/api/groups/signup-options")
@@ -414,7 +420,7 @@ export function SignUpForm() {
         participationType,
         birthMonth: Number(birthMonth),
         birthDay: Number(birthDay),
-        shareInCommunity: shareBirthday,
+        keepPrivate: minorBirthday ? true : keepPrivate,
         notifyInApp: notifyBirthday,
         isMinor: minorBirthday,
       }),
@@ -522,7 +528,7 @@ export function SignUpForm() {
             <strong>Birthday:</strong> {BIRTHDAY_MONTHS[Number(birthMonth) - 1]} {birthDay}. The year is not stored.
           </p>
           <p>
-            <strong>Community celebration:</strong> {shareBirthday ? "Allowed" : "Not shared"}
+            <strong>Birthday privacy:</strong> {minorBirthday || keepPrivate || campusId !== "colorado" || participationType !== "member" ? "Kept private" : "Included on the private Community page"}
           </p>
           <p>
             <strong>Campus:</strong>{" "}
@@ -670,16 +676,35 @@ export function SignUpForm() {
           <p className="mt-1 text-xs text-night-500">Required. The year is not collected.</p>
         </Field>
 
+        <p className="text-sm leading-relaxed text-night-700 dark:text-sand-200">{BIRTHDAY_FAMILY_NOTICE}</p>
         <label className="flex min-h-11 items-center gap-2 text-sm text-night-800">
-          <input type="checkbox" checked={shareBirthday} onChange={(event) => setShareBirthday(event.target.checked)} />
-          I choose to share this birthday in Community. This is voluntary.
+          <input
+            type="checkbox"
+            checked={minorBirthday || keepPrivate}
+            onChange={(event) => {
+              if (minorBirthday) return;
+              setPrivacyTouched(true);
+              setKeepPrivate(event.target.checked);
+            }}
+          />
+          Keep my birthday private.
         </label>
         <label className="flex min-h-11 items-center gap-2 text-sm text-night-800">
           <input type="checkbox" checked={notifyBirthday} onChange={(event) => setNotifyBirthday(event.target.checked)} />
           Optional in-app reminder. No text or email.
         </label>
         <label className="flex min-h-11 items-center gap-2 text-sm text-night-800">
-          <input type="checkbox" checked={minorBirthday} onChange={(event) => setMinorBirthday(event.target.checked)} />
+          <input
+            type="checkbox"
+            checked={minorBirthday}
+            onChange={(event) => {
+              setMinorBirthday(event.target.checked);
+              if (event.target.checked) {
+                setPrivacyTouched(true);
+                setKeepPrivate(true);
+              }
+            }}
+          />
           I am under 18. A guardian must approve a celebration.
         </label>
 

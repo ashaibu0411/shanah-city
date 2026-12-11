@@ -35,13 +35,14 @@ export async function POST(request: Request) {
   if (!user) return json({ error: "Sign in required." }, 401);
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return json({ error: "Invalid request." }, 400);
-  const source = body as { userId?: unknown; month?: unknown; day?: unknown; shareInCommunity?: unknown; notifyInApp?: unknown; isMinor?: unknown };
+  const source = body as { userId?: unknown; month?: unknown; day?: unknown; keepPrivate?: unknown; shareInCommunity?: unknown; notifyInApp?: unknown; isMinor?: unknown };
   if (source.userId && String(source.userId) !== user.id) return json({ error: "You can only save your own birthday." }, 403);
   try {
     const birthday = await saveOwnBirthday(user.id, {
       month: Number(source.month),
       day: Number(source.day),
-      shareInCommunity: Boolean(source.shareInCommunity),
+      keepPrivate: source.keepPrivate !== undefined ? Boolean(source.keepPrivate) : undefined,
+      shareInCommunity: source.shareInCommunity !== undefined ? Boolean(source.shareInCommunity) : undefined,
       notifyInApp: Boolean(source.notifyInApp),
       isMinor: Boolean(source.isMinor),
     });
