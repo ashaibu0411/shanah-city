@@ -76,7 +76,9 @@ model MemberBirthday {
   notifyInApp      Boolean  @default(false)
   isMinor          Boolean  @default(false)
   guardianConsent  Boolean  @default(false)
-  /// preserved = choice saved before the default-participation notice. chosen = saved after it.
+  /// Confidential office request. Members cannot set this from profile or signup.
+  privacyException Boolean  @default(false)
+  /// preserved = saved before the automatic-celebration notice. chosen = saved with the privacy checkbox. automatic = saved under the current policy.
   celebrationPolicy String?
   updatedAt        DateTime @updatedAt
 }

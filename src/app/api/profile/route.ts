@@ -109,8 +109,6 @@ export async function PATCH(request: Request) {
       birthday = await saveOwnBirthday(user.id, {
         month: Number(body.birthMonth),
         day: Number(body.birthDay),
-        keepPrivate: body.keepPrivate !== undefined ? Boolean(body.keepPrivate) : undefined,
-        shareInCommunity: body.shareInCommunity !== undefined ? Boolean(body.shareInCommunity) : undefined,
         notifyInApp: Boolean(body.notifyInApp),
         isMinor: Boolean(body.isMinor),
       });

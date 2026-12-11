@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import {
+  automaticCelebrationShare,
   birthdayReminderVisible,
-  initialKeepPrivate,
-  shareFromPrivacy,
+  expressedPrivacyRequest,
 } from "../src/lib/birthday-center";
 import { profileFieldsDirty, profileSaveState, type ProfileDraft } from "../src/lib/profile-save";
 
@@ -12,7 +12,6 @@ const saved: ProfileDraft = {
   phone: "7205550100",
   birthMonth: "3",
   birthDay: "14",
-  keepPrivate: true,
   notifyBirthday: false,
   minor: false,
 };
@@ -31,63 +30,22 @@ assert.equal(profileFieldsDirty(edited, saved), true, "a failed save keeps the e
 const afterSuccess = profileFieldsDirty(edited, edited);
 assert.equal(afterSuccess, false);
 
-assert.equal(profileFieldsDirty({ ...saved, keepPrivate: false }, saved), true);
 assert.equal(profileFieldsDirty({ ...saved, birthDay: "15" }, saved), true);
 
-assert.equal(initialKeepPrivate({ hasSavedChoice: true, shareInCommunity: false, newEligibleAdult: true }), true);
-assert.equal(initialKeepPrivate({ hasSavedChoice: true, shareInCommunity: true, newEligibleAdult: false }), false);
-assert.equal(initialKeepPrivate({ hasSavedChoice: false, shareInCommunity: false, newEligibleAdult: true }), false);
-assert.equal(initialKeepPrivate({ hasSavedChoice: false, shareInCommunity: false, newEligibleAdult: false }), true);
+assert.equal(expressedPrivacyRequest({ celebrationPolicy: "chosen", shareInCommunity: false, isMinor: false }), true);
+assert.equal(expressedPrivacyRequest({ celebrationPolicy: "preserved", shareInCommunity: false, isMinor: false }), false);
+assert.equal(expressedPrivacyRequest({ celebrationPolicy: "chosen", shareInCommunity: true, isMinor: false }), false);
+assert.equal(expressedPrivacyRequest({ celebrationPolicy: "chosen", shareInCommunity: false, isMinor: true }), false);
+assert.equal(expressedPrivacyRequest({ celebrationPolicy: "automatic", shareInCommunity: true, isMinor: false, privacyException: true }), true);
 
-assert.equal(shareFromPrivacy({
-  keepPrivate: true,
-  isMinor: false,
-  guardianConsent: false,
-  campusId: "colorado",
-  participationType: "member",
-}), false);
-assert.equal(shareFromPrivacy({
-  keepPrivate: false,
-  isMinor: false,
-  guardianConsent: false,
-  campusId: "colorado",
-  participationType: "member",
-}), true);
-assert.equal(shareFromPrivacy({
-  keepPrivate: false,
-  isMinor: true,
-  guardianConsent: false,
-  campusId: "colorado",
-  participationType: "member",
-}), false);
-assert.equal(shareFromPrivacy({
-  keepPrivate: false,
-  isMinor: true,
-  guardianConsent: true,
-  campusId: "colorado",
-  participationType: "member",
-}), true);
-assert.equal(shareFromPrivacy({
-  keepPrivate: false,
-  isMinor: false,
-  guardianConsent: false,
-  campusId: "accra",
-  participationType: "member",
-}), false);
-assert.equal(shareFromPrivacy({
-  keepPrivate: false,
-  isMinor: false,
-  guardianConsent: false,
-  campusId: "online",
-  participationType: "member",
-}), false);
-assert.equal(shareFromPrivacy({
-  keepPrivate: false,
-  isMinor: false,
-  guardianConsent: false,
-  campusId: "colorado",
-  participationType: "guest",
-}), false);
+const adult = { campusId: "colorado", participationType: "member", isMinor: false, guardianConsent: false, privacyException: false };
+assert.equal(automaticCelebrationShare(adult), true);
+assert.equal(automaticCelebrationShare({ ...adult, privacyException: true }), false);
+assert.equal(automaticCelebrationShare({ ...adult, isMinor: true, guardianConsent: false }), false);
+assert.equal(automaticCelebrationShare({ ...adult, isMinor: true, guardianConsent: true }), true);
+assert.equal(automaticCelebrationShare({ ...adult, campusId: "accra" }), false);
+assert.equal(automaticCelebrationShare({ ...adult, campusId: "online" }), false);
+assert.equal(automaticCelebrationShare({ ...adult, participationType: "guest" }), false);
 
 assert.equal(birthdayReminderVisible({ complete: false }), true);
 assert.equal(birthdayReminderVisible({ complete: true }), false);
