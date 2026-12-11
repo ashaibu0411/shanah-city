@@ -2,11 +2,17 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { BirthdayCelebrationCard } from "@/components/birthday/BirthdayCelebrationCard";
-import { BIRTHDAY_HEADING, BIRTHDAY_INVITATION, BIRTHDAY_MONTHS } from "@/lib/birthday-center";
+import { BirthdayDirectory } from "@/components/birthday/BirthdayDirectory";
+import { birthdayEntryMessage, birthdaySourceLabel, formatBirthdayLabel, planAdministrativeBirthday } from "@/lib/birthday-admin-entry";
+import { BIRTHDAY_HEADING, BIRTHDAY_INVITATION, BIRTHDAY_MONTHS, celebrationDate, celebrationDisplayName, parishEligibility } from "@/lib/birthday-center";
+import { collectionEligibility, profileCompletionStats } from "@/lib/birthday-profile-campaign";
 
 type Person = {
   userId: string;
   name: string;
+  email?: string | null;
+  phone?: string | null;
+  informationSource?: string | null;
   campusId: string;
   participationType: string;
   standing: string;
@@ -45,7 +51,7 @@ type Snapshot = {
   people: Person[];
   stats: { members: number; localMembers: number; withBirthday: number; missingBirthday: number; privacyExceptions: number; eligible: number };
   celebrations: { id: string; displayName: string; year: number; status: string; reason: string | null }[];
-  audits: { id: string; action: string; detail: string; createdAt: string }[];
+  audits: { id: string; action: string; detail: string; createdAt: string; actorName?: string | null; memberName?: string | null; previousValue?: string | null; newValue?: string | null; informationSource?: string | null }[];
   profileCampaign?: ProfileCampaign;
 };
 
@@ -58,19 +64,23 @@ const sampleSnapshot = (): Snapshot => ({
     { id: "m01", body: "May the Lord bless you and keep you, and give you peace in this new year of life.", active: true },
   ],
   people: [
-    { userId: "local", name: "Ama Boateng", campusId: "colorado", participationType: "member", standing: "active", month: 12, day: 10, shareInCommunity: true, notifyInApp: true, isMinor: false, guardianConsent: false, privacyException: false, eligible: true, reason: "eligible", celebrationDate: "2026-12-10" },
-    { userId: "missing", name: "Kwame Mensah", campusId: "colorado", participationType: "member", standing: "active", month: null, day: null, shareInCommunity: false, notifyInApp: false, isMinor: false, guardianConsent: false, privacyException: false, eligible: false, reason: "missing_birthday", celebrationDate: null },
+    { userId: "local", name: "Ama Boateng", email: "ama@example.com", phone: "720-555-0101", informationSource: "church_records", campusId: "colorado", participationType: "member", standing: "active", month: 12, day: 10, shareInCommunity: true, notifyInApp: true, isMinor: false, guardianConsent: false, privacyException: false, eligible: true, reason: "eligible", celebrationDate: "2026-12-10" },
+    { userId: "missing", name: "Kwame Mensah", email: "kwame@example.com", phone: "303-555-0199", campusId: "colorado", participationType: "member", standing: "active", month: null, day: null, shareInCommunity: false, notifyInApp: false, isMinor: false, guardianConsent: false, privacyException: false, eligible: false, reason: "missing_birthday", celebrationDate: null },
+    { userId: "efua", name: "Efua Owusu", email: "efua@example.com", phone: "303-555-0142", campusId: "colorado", participationType: "member", standing: "active", month: null, day: null, shareInCommunity: false, notifyInApp: false, isMinor: false, guardianConsent: false, privacyException: false, eligible: false, reason: "missing_birthday", celebrationDate: null },
   ],
-  stats: { members: 2, localMembers: 2, withBirthday: 1, missingBirthday: 1, privacyExceptions: 0, eligible: 1 },
+  stats: { members: 3, localMembers: 3, withBirthday: 1, missingBirthday: 2, privacyExceptions: 0, eligible: 1 },
   celebrations: [],
-  audits: [{ id: "a1", action: "preview", detail: "Previewed Ama Boateng.", createdAt: "2026-12-10T14:00:00.000Z" }],
+  audits: [{ id: "a1", action: "birthday_recorded", actorName: "Senior Pastor", memberName: "Ama Boateng", previousValue: "missing", newValue: "December 10", informationSource: "church_records", detail: "Ama Boateng: December 10 recorded. Source: Existing church records.", createdAt: "2026-12-10T14:00:00.000Z" }],
   profileCampaign: {
     title: "We Want to Celebrate You! 🎉",
     message: "As we prepare for our 2027 Year of Expansion, we look forward to celebrating every member of our Shanah City family. Please update your profile with your birth month and day so we can celebrate your special day.",
     action: "Update My Profile",
     href: "/profile#birthday",
-    stats: { parishMembers: 2, completed: 1, missing: 1, completionPercent: 50, recipients: 1, privacyExceptions: 0 },
-    incomplete: [{ userId: "missing", name: "Kwame Mensah", pushEnabled: true }],
+    stats: { parishMembers: 3, completed: 1, missing: 2, completionPercent: 33, recipients: 2, privacyExceptions: 0 },
+    incomplete: [
+      { userId: "missing", name: "Kwame Mensah", pushEnabled: true },
+      { userId: "efua", name: "Efua Owusu", pushEnabled: true },
+    ],
     approvedBy: null,
     initialSentAt: null,
     followUpDueAt: null,
@@ -78,6 +88,73 @@ const sampleSnapshot = (): Snapshot => ({
     notices: [],
   },
 });
+
+function applySampleBirthday(
+  current: Snapshot,
+  userId: string,
+  write: { month: number; day: number; informationSource: string; privacyException: boolean; isMinor: boolean; guardianConsent: boolean; shareInCommunity: boolean; notifyInApp: boolean },
+): Snapshot {
+  const previous = current.people.find((person) => person.userId === userId);
+  const year = Number(current.today.slice(0, 4));
+  const policy = current.policy === "february-28" || current.policy === "skip" ? current.policy : "march-1";
+  const people = current.people.map((person) => {
+    if (person.userId !== userId) return person;
+    const next = { ...person, ...write };
+    const parish = parishEligibility({ ...next, standing: next.standing === "inactive" || next.standing === "suspended" ? next.standing : "active" });
+    return {
+      ...next,
+      eligible: parish.ok,
+      reason: parish.ok ? "eligible" : parish.reason,
+      celebrationDate: celebrationDate(write.month, write.day, year, policy),
+    };
+  });
+  const collected = people.map((person) => ({
+    userId: person.userId,
+    campusId: person.campusId,
+    participationType: person.participationType,
+    standing: (person.standing === "inactive" || person.standing === "suspended" ? person.standing : "active") as "active" | "inactive" | "suspended",
+    month: person.month,
+    day: person.day,
+    privacyException: person.privacyException,
+    pushEnabled: true,
+  }));
+  const withBirthday = people.filter((person) => person.month && person.day).length;
+  return {
+    ...current,
+    people,
+    stats: {
+      ...current.stats,
+      withBirthday,
+      missingBirthday: people.length - withBirthday,
+      eligible: people.filter((person) => person.eligible).length,
+    },
+    profileCampaign: current.profileCampaign
+      ? {
+          ...current.profileCampaign,
+          stats: profileCompletionStats(collected),
+          incomplete: collected.filter((person) => collectionEligibility(person).ok).map((person) => ({
+            userId: person.userId,
+            name: celebrationDisplayName(people.find((item) => item.userId === person.userId) ?? { name: "Member" }),
+            pushEnabled: true,
+          })),
+        }
+      : undefined,
+    audits: [
+      {
+        id: `sample-${userId}-${write.month}-${write.day}`,
+        action: previous?.month ? "birthday_corrected" : "birthday_recorded",
+        actorName: "Senior Pastor",
+        memberName: previous?.name ?? "Member",
+        previousValue: previous?.month && previous.day ? formatBirthdayLabel(previous.month, previous.day) : "missing",
+        newValue: formatBirthdayLabel(write.month, write.day),
+        informationSource: write.informationSource,
+        detail: "Sample birthday saved on the member profile.",
+        createdAt: new Date().toISOString(),
+      },
+      ...current.audits,
+    ],
+  };
+}
 
 export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
   const [data, setData] = useState<Snapshot | null>(sample ? sampleSnapshot() : null);
@@ -128,6 +205,42 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
     }
   }
 
+  async function recordBirthday(input: { userId: string; month: number; day: number; informationSource: string; confirmCorrection?: boolean }) {
+    const person = data?.people.find((item) => item.userId === input.userId);
+    if (sample) {
+      if (!person || !data) return { ok: false, error: "Member not found." };
+      const plan = planAdministrativeBirthday({
+        participationType: person.participationType,
+        campusId: person.campusId,
+        current: person.month && person.day ? { month: person.month, day: person.day, privacyException: person.privacyException, isMinor: person.isMinor, guardianConsent: person.guardianConsent, notifyInApp: person.notifyInApp, informationSource: person.informationSource } : null,
+        month: input.month,
+        day: input.day,
+        informationSource: input.informationSource,
+        confirmCorrection: input.confirmCorrection,
+      });
+      if (!plan.ok) {
+        return { ok: false, code: plan.reason, month: "previous" in plan ? plan.previous?.month : undefined, day: "previous" in plan ? plan.previous?.day : undefined, error: birthdayEntryMessage(plan.reason, "previous" in plan ? plan.previous : undefined, { month: input.month, day: input.day }) };
+      }
+      setData((current) => current ? applySampleBirthday(current, person.userId, plan.write) : current);
+      setNote("Birthday saved on the sample profile. Publishing stays off until January 1, 2027.");
+      return { ok: true };
+    }
+    const response = await fetch("/api/admin/birthdays", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "record-birthday", ...input }),
+    });
+    const payload = await response.json().catch(() => null);
+    if (response.status === 409 && payload?.code === "confirm_correction") {
+      return { ok: false, code: "confirm_correction", month: payload.month, day: payload.day, error: payload.error || "Confirm the correction before replacing a recorded birthday." };
+    }
+    if (!response.ok) return { ok: false, error: payload?.error || "Could not save this birthday." };
+    const next = await fetch("/api/admin/birthdays", { cache: "no-store" }).then((item) => item.json()).catch(() => null);
+    if (next?.people) setData(next);
+    setNote("Birthday saved on the member profile. Publishing stays off until January 1, 2027.");
+    return { ok: true };
+  }
+
   const calendar = useMemo(() => {
     if (!data) return [];
     return data.people.filter((person) => person.month === Number(month));
@@ -166,6 +279,8 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
         ))}
       </section>
 
+      <BirthdayDirectory people={data.people} onRecord={recordBirthday} />
+
       {data.profileCampaign ? <ProfileCampaignPanel campaign={data.profileCampaign} query={directoryQuery} onQuery={setDirectoryQuery} onSend={() => void post({ action: "send-profile-campaign", confirm: "send" })} /> : null}
 
       <section className="space-y-3">
@@ -184,11 +299,6 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
           </label>
         </div>
         <PersonList people={calendar} empty="No birthdays in this month." onPreview={(userId) => void post({ action: "preview", userId })} onPrivacy={(userId, exception) => void post({ action: "privacy", userId, exception })} onGuardian={(userId, consent) => void post({ action: "guardian", userId, consent })} />
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="font-display text-xl font-semibold">Missing birthdays</h2>
-        <PersonList people={data.people.filter((person) => !person.month || !person.day).slice(0, 20)} empty="Every profile in this list has a month and day." />
       </section>
 
       <section className="space-y-3">
@@ -229,7 +339,11 @@ export function BirthdayAdminCenter({ sample = false }: { sample?: boolean }) {
           <p key={row.id} className="text-sm">{row.displayName} · {row.year} · {row.status}{row.reason ? ` · ${row.reason}` : ""}</p>
         ))}
         {data.audits.map((row) => (
-          <p key={row.id} className="text-sm text-night-600 dark:text-sand-300">{row.action}: {row.detail}</p>
+          <p key={row.id} className="text-sm text-night-600 dark:text-sand-300">
+            {row.previousValue
+              ? `${row.actorName ?? "Administrator"} updated ${row.memberName ?? "a member"}. Previous value ${row.previousValue}. New value ${row.newValue}. Source: ${birthdaySourceLabel(row.informationSource) ?? "verified records"}. ${new Date(row.createdAt).toLocaleString("en-US", { timeZone: "America/Denver", dateStyle: "medium", timeStyle: "short" })} Denver.`
+              : `${row.action}: ${row.detail}`}
+          </p>
         ))}
       </section>
       <p className="text-sm" role="status">{note}</p>

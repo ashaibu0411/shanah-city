@@ -54,6 +54,7 @@ export function MemberProfile() {
   const [profileReady, setProfileReady] = useState(false);
   const [profileConfirmed, setProfileConfirmed] = useState(false);
   const [privacyOnFile, setPrivacyOnFile] = useState(false);
+  const [birthdaySource, setBirthdaySource] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -138,6 +139,7 @@ export function MemberProfile() {
           minor: current.minor !== personal.minor ? current.minor : persisted.minor,
         }));
         setPrivacyOnFile(Boolean(birthday?.privacyException));
+        setBirthdaySource(birthday?.informationSource ?? null);
       });
     return () => {
       cancelled = true;
@@ -239,6 +241,7 @@ export function MemberProfile() {
       setSavedDraft(next);
       setProfileConfirmed(true);
       setPrivacyOnFile(Boolean(birthday?.privacyException));
+      setBirthdaySource(birthday?.informationSource ?? null);
       if (data.user) setUser(data.user);
     } catch {
       setProfileError("Could not save your profile.");
@@ -494,6 +497,9 @@ export function MemberProfile() {
               </label>
               <div className={`space-y-2 text-sm leading-relaxed text-night-700 dark:text-sand-200 ${isMobileApp ? "" : "sm:col-span-2"}`}>
                 <p>{privacyOnFile ? BIRTHDAY_PRIVACY_ON_FILE : BIRTHDAY_AUTOMATIC_NOTICE}</p>
+                {birthdaySource === "church_records" || birthdaySource === "administrative_records" ? (
+                  <p>The church office recorded this birthday. Correct the month or day here if it is wrong.</p>
+                ) : null}
                 <p className="text-xs text-night-500">Month and day are required. The year is not collected.</p>
               </div>
               <label className={`flex min-h-11 items-center gap-2 text-sm ${isMobileApp ? "" : "sm:col-span-2"}`}>

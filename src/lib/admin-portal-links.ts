@@ -85,7 +85,7 @@ export const ADMIN_PORTAL_LINKS = [
   {
     href: "/admin/birthdays",
     label: "Birthday Celebration Center",
-    description: "Local parish birthdays, profile reminders, and held publishing",
+    description: "Local parish birthdays, office entry, profile reminders, and held publishing",
     birthdaysAllowed: true,
   },
   {
