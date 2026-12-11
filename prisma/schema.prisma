@@ -80,6 +80,8 @@ model MemberBirthday {
   privacyException Boolean  @default(false)
   /// preserved = saved before the automatic-celebration notice. chosen = saved with the privacy checkbox. automatic = saved under the current policy.
   celebrationPolicy String?
+  /// church_records, member_confirmation, or administrative_records. Never inferred.
+  informationSource String?
   updatedAt        DateTime @updatedAt
 }
 
@@ -125,13 +127,18 @@ model BirthdayCelebration {
 }
 
 model BirthdayAuditEvent {
-  id        String   @id @default(cuid())
-  actorId   String
-  action    String
-  detail    String
-  createdAt DateTime @default(now())
+  id                String   @id @default(cuid())
+  actorId           String
+  action            String
+  detail            String
+  subjectUserId     String?
+  previousValue     String?
+  newValue          String?
+  informationSource String?
+  createdAt         DateTime @default(now())
 
   @@index([createdAt])
+  @@index([subjectUserId])
 }
 
 /// One initial profile reminder and one follow-up. The initial send waits for pastoral approval.

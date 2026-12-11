@@ -8,10 +8,12 @@ import {
   publishBirthdayRun,
   saveBirthdayOperations,
   saveBirthdayTemplate,
+  saveAdministrativeBirthday,
   saveGuardianConsent,
   saveParishStanding,
   savePrivacyException,
 } from "@/lib/birthday-server";
+import { BirthdayEntryError } from "@/lib/birthday-admin-entry";
 import { sendBirthdayProfileCampaign } from "@/lib/birthday-profile-campaign-server";
 
 export const runtime = "nodejs";
@@ -78,6 +80,17 @@ export async function POST(request: Request) {
       await savePrivacyException(access.user.id, String((body as { userId?: unknown }).userId ?? ""), Boolean((body as { exception?: unknown }).exception));
       return json({ ok: true });
     }
+    if (action === "record-birthday") {
+      const source = body as { userId?: unknown; month?: unknown; day?: unknown; informationSource?: unknown; confirmCorrection?: unknown };
+      const saved = await saveAdministrativeBirthday(access.user.id, {
+        userId: String(source.userId ?? ""),
+        month: Number(source.month),
+        day: Number(source.day),
+        informationSource: String(source.informationSource ?? ""),
+        confirmCorrection: source.confirmCorrection === true,
+      });
+      return json(saved);
+    }
     if (action === "send-profile-campaign") {
       if ((body as { confirm?: unknown }).confirm !== "send") {
         return json({ error: "Confirm the send before notifying members." }, 400);
@@ -86,6 +99,9 @@ export async function POST(request: Request) {
     }
     return json({ error: "Unknown action." }, 400);
   } catch (error) {
+    if (error instanceof BirthdayEntryError && error.code === "confirm_correction") {
+      return json({ error: error.message, code: error.code, month: error.previous?.month, day: error.previous?.day }, 409);
+    }
     return json({ error: error instanceof Error ? error.message : "Could not save." }, 400);
   }
 }

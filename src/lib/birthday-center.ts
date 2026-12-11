@@ -88,6 +88,9 @@ export type BirthdayPerson = {
   isMinor: boolean;
   guardianConsent: boolean;
   privacyException: boolean;
+  informationSource?: string | null;
+  email?: string | null;
+  phone?: string | null;
   avatarUrl?: string | null;
   pushEnabled?: boolean;
 };

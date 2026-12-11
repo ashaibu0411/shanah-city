@@ -25,6 +25,13 @@ import { prisma } from "@/lib/db";
 import { denverIsoDate } from "@/lib/finance-team/periods";
 import { recordPushInboxItem } from "@/lib/push-inbox-server";
 import { cancelPendingBirthdayProfileReminder, profileCampaignView } from "@/lib/birthday-profile-campaign-server";
+import {
+  BirthdayEntryError,
+  birthdayEntryMessage,
+  birthdaySourceLabel,
+  planAdministrativeBirthday,
+  planMemberBirthdayUpdate,
+} from "@/lib/birthday-admin-entry";
 import type { PublicMember } from "@/lib/auth-types";
 
 export async function canManageBirthdays(user: Pick<PublicMember, "id"> | null) {
@@ -44,6 +51,7 @@ export async function readBirthdayPreferences(userId: string) {
     guardianConsent: row?.guardianConsent ?? false,
     privacyException: row?.privacyException ?? false,
     celebrationPolicy: row?.celebrationPolicy ?? null,
+    informationSource: row?.informationSource ?? null,
     complete: !profileBirthdayMissing(row?.month, row?.day),
   };
 }
@@ -63,41 +71,32 @@ export async function saveOwnBirthday(
   const current = await prisma.memberBirthday.findUnique({ where: { userId } });
   const member = await prisma.user.findUnique({
     where: { id: userId },
-    select: { campusId: true, participationType: true },
+    select: { campusId: true, participationType: true, name: true, displayName: true },
   });
-  const isMinor = Boolean(input.isMinor);
-  const guardianConsent = current?.guardianConsent ?? false;
-  const privacyException = current?.privacyException ?? false;
-  const share = automaticCelebrationShare({
-    privacyException,
-    isMinor,
-    guardianConsent,
+  const plan = planMemberBirthdayUpdate({
     campusId: member?.campusId ?? "",
-    participationType: member?.participationType ?? "guest",
+    participationType: member?.participationType ?? "member",
+    current,
+    month: input.month,
+    day: input.day,
+    notifyInApp: input.notifyInApp,
+    isMinor: input.isMinor,
   });
+  if (!plan.ok) throw new Error(birthdayEntryMessage(plan.reason));
   const saved = await prisma.memberBirthday.upsert({
     where: { userId },
-    create: {
-      userId,
-      month: input.month,
-      day: input.day,
-      shareInCommunity: share,
-      notifyInApp: Boolean(input.notifyInApp),
-      isMinor,
-      guardianConsent,
-      privacyException,
-      celebrationPolicy: "automatic",
-    },
-    update: {
-      month: input.month,
-      day: input.day,
-      shareInCommunity: share,
-      notifyInApp: Boolean(input.notifyInApp),
-      isMinor,
-      privacyException,
-      celebrationPolicy: privacyException ? current?.celebrationPolicy ?? "chosen" : "automatic",
-    },
+    create: { userId, ...plan.write },
+    update: plan.write,
   });
+  if (plan.audit) {
+    const name = member ? celebrationDisplayName(member) : "Member";
+    await audit(userId, plan.audit.action, `${name}: ${plan.audit.previousValue} updated to ${plan.audit.newValue}.`, {
+      subjectUserId: userId,
+      previousValue: plan.audit.previousValue,
+      newValue: plan.audit.newValue,
+      informationSource: plan.audit.informationSource,
+    });
+  }
   await cancelPendingBirthdayProfileReminder(userId);
   return readBirthdayPreferences(saved.userId);
 }
@@ -112,9 +111,14 @@ function policyOf(value: string | undefined): Feb29Policy {
   return "march-1";
 }
 
-async function audit(actorId: string, action: string, detail: string) {
+async function audit(
+  actorId: string,
+  action: string,
+  detail: string,
+  extra?: { subjectUserId?: string; previousValue?: string; newValue?: string; informationSource?: string },
+) {
   await prisma.birthdayAuditEvent.create({
-    data: { actorId, action, detail },
+    data: { actorId, action, detail, ...extra },
   });
 }
 
@@ -125,6 +129,8 @@ async function loadCenterRecords() {
         id: true,
         name: true,
         displayName: true,
+        email: true,
+        phone: true,
         campusId: true,
         participationType: true,
         avatarUrl: true,
@@ -150,6 +156,8 @@ function peopleFrom(records: Awaited<ReturnType<typeof loadCenterRecords>>): Bir
       userId: user.id,
       name: user.name,
       displayName: user.displayName,
+      email: user.email,
+      phone: user.phone,
       campusId: user.campusId,
       participationType: user.participationType,
       standing: standingOf(standings.get(user.id)),
@@ -160,6 +168,7 @@ function peopleFrom(records: Awaited<ReturnType<typeof loadCenterRecords>>): Bir
       isMinor: birthday?.isMinor ?? false,
       guardianConsent: birthday?.guardianConsent ?? false,
       privacyException: birthday?.privacyException ?? false,
+      informationSource: birthday?.informationSource ?? null,
       avatarUrl: user.avatarUrl,
       pushEnabled: user.pushEnabled,
     };
@@ -186,6 +195,9 @@ export async function birthdayCenterSnapshot(today = denverIsoDate()) {
     return {
       userId: person.userId,
       name: celebrationDisplayName(person),
+      email: person.email ?? null,
+      phone: person.phone ?? null,
+      informationSource: person.informationSource ?? null,
       campusId: person.campusId,
       participationType: person.participationType,
       standing: person.standing,
@@ -201,6 +213,7 @@ export async function birthdayCenterSnapshot(today = denverIsoDate()) {
       celebrationDate: date,
     };
   });
+  const names = new Map(people.map((person) => [person.userId, celebrationDisplayName(person)]));
   const localMembers = described.filter((person) => person.campusId === LOCAL_PARISH_CAMPUS && person.participationType === "member");
   const withBirthday = described.filter((person) => person.month && person.day);
   return {
@@ -232,8 +245,15 @@ export async function birthdayCenterSnapshot(today = denverIsoDate()) {
     })),
     audits: records.audits.map((row) => ({
       id: row.id,
+      actorId: row.actorId,
+      actorName: names.get(row.actorId) ?? (row.actorId === "cron" ? "Scheduled reminder" : "Administrator"),
       action: row.action,
       detail: row.detail,
+      subjectUserId: row.subjectUserId,
+      memberName: row.subjectUserId ? names.get(row.subjectUserId) ?? "Member" : null,
+      previousValue: row.previousValue,
+      newValue: row.newValue,
+      informationSource: row.informationSource,
       createdAt: row.createdAt.toISOString(),
     })),
     profileCampaign: await profileCampaignView(people),
@@ -523,4 +543,51 @@ export async function savePrivacyException(actorId: string, userId: string, exce
     },
   });
   await audit(actorId, exception ? "privacy_exception" : "privacy_exception_cleared", userId);
+}
+
+export async function saveAdministrativeBirthday(
+  actorId: string,
+  input: { userId: string; month: number; day: number; informationSource: string; confirmCorrection?: boolean },
+) {
+  const user = await prisma.user.findUnique({
+    where: { id: input.userId },
+    select: { id: true, name: true, displayName: true, campusId: true, participationType: true },
+  });
+  if (!user) throw new Error("Member not found.");
+  const current = await prisma.memberBirthday.findUnique({ where: { userId: user.id } });
+  const plan = planAdministrativeBirthday({
+    participationType: user.participationType,
+    campusId: user.campusId,
+    current,
+    month: input.month,
+    day: input.day,
+    informationSource: input.informationSource,
+    confirmCorrection: input.confirmCorrection,
+  });
+  if (!plan.ok) {
+    throw new BirthdayEntryError(
+      birthdayEntryMessage(plan.reason, "previous" in plan ? plan.previous : undefined, { month: input.month, day: input.day }),
+      plan.reason,
+      "previous" in plan ? plan.previous : undefined,
+    );
+  }
+  if (!plan.unchanged) {
+    await prisma.memberBirthday.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, ...plan.write },
+      update: plan.write,
+    });
+    const source = birthdaySourceLabel(plan.audit.informationSource) ?? "verified records";
+    const detail = plan.audit.action === "birthday_corrected"
+      ? `${celebrationDisplayName(user)}: ${plan.audit.previousValue} replaced with ${plan.audit.newValue}. Source: ${source}.`
+      : `${celebrationDisplayName(user)}: ${plan.audit.newValue} recorded. Source: ${source}.`;
+    await audit(actorId, plan.audit.action, detail, {
+      subjectUserId: user.id,
+      previousValue: plan.audit.previousValue,
+      newValue: plan.audit.newValue,
+      informationSource: plan.audit.informationSource,
+    });
+  }
+  await cancelPendingBirthdayProfileReminder(user.id);
+  return { ok: true as const, unchanged: plan.unchanged, userId: user.id };
 }
