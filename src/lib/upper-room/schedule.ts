@@ -1,5 +1,7 @@
 import { DEFAULT_CLOSING_SESSION, ORIGINAL_UPPER_ROOM_SESSIONS, sessionTheme, type UpperRoomSession } from "@/lib/upper-room/content";
 
+export type { UpperRoomSession };
+
 export const UPPER_ROOM_ZONE = "America/Denver";
 export const UPPER_ROOM_ID = "upper-room-2026-12-11";
 export const UPPER_ROOM_GUIDE_PATH = "/upper-room";
