@@ -6,6 +6,8 @@ import { pickHomeEventRowsWithArtwork, formatHomeEventMeta } from "@/lib/home-up
 import { isPortraitEventArtwork } from "@/lib/event-artwork-frame";
 import { churchPhotos, miracleWallFlyer } from "@/lib/church-section-artwork";
 import { listUrgentAlertsForHomeCarousel } from "@/lib/urgent-alert-server";
+import { UpperRoomHomeCard } from "@/components/upper-room/UpperRoomHomeCard";
+import { resolveUpperRoom } from "@/lib/upper-room/schedule";
 
 export const metadata: Metadata = {
   title: "Shanah City Church | Welcome Home",
@@ -38,7 +40,10 @@ export default async function ChurchSitePage() {
   ]);
   const upcoming = pickHomeEventRowsWithArtwork(events);
 
+  const prayerChainOpen = resolveUpperRoom(new Date()).phase !== "archived";
+
   return <main>
+    {prayerChainOpen ? <div className="church-width" style={{ padding: "16px var(--church-gutter) 0" }}><UpperRoomHomeCard /></div> : null}
     {alerts.length > 0 && <aside className="church-announcement" aria-label="Church announcements">
       {alerts.map(alert => <p key={alert.id}>
         <a href={`/alerts/${encodeURIComponent(alert.id)}`}>{alert.title}</a>
