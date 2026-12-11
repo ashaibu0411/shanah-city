@@ -231,7 +231,7 @@ function processorBalanceLabel(status: ProcessorSettlementFacts["payoutStatus"])
   if (status === "voided") return "Voided";
   if (status === "stripe_balance_pending") return "Pending in Stripe";
   if (status === "stripe_balance_available") return "Became available in Stripe";
-  if (status === "provider_settled") return "Processor settlement date recorded";
+  if (status === "provider_settled") return "Payout sent by the processor. Bank deposit is not confirmed.";
   return "Not recorded";
 }
 
@@ -399,7 +399,7 @@ export function anedotSettlementDraft(input: {
     adjustmentCents: null,
     netProceedsCents: transactionNet,
     payoutStatus: facts.payoutStatus,
-    processorBalance: input.settlementDate ? "Processor settlement date recorded" : processorBalanceLabel(facts.payoutStatus),
+    processorBalance: input.settlementDate ? "Payout sent by the processor. Bank deposit is not confirmed." : processorBalanceLabel(facts.payoutStatus),
     payout: "Not recorded",
     bankDeposit: "Not recorded",
     settlementDate: input.settlementDate,

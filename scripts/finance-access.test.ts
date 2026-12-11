@@ -61,6 +61,12 @@ assert.equal(allowsFinanceAction({ ...outsider, action: "reconcile_approve" }), 
 assert.equal(allowsFinanceAction({ ...counter, action: "reconcile_view" }), false);
 assert.equal(allowsFinanceAction({ ...counter, action: "reconcile_preview" }), false);
 assert.equal(financeSectionAllowed(counter, "reconciliation"), false);
+assert.equal(financeSectionAllowed(counter, "payouts"), false);
+assert.equal(financeSectionAllowed(officer, "payouts"), true);
+assert.equal(financeSectionAllowed(pastor, "payouts"), true);
+assert.equal(financeHref("payouts", true), "/finance/payouts?sample=1");
+assert.equal(financeParent("payouts").label, "Reports");
+assert.equal(financeParent("payouts").href, "/finance/reports");
 assert.equal(allowsFinanceAction({ ...officer, action: "reconcile_view" }), true);
 assert.equal(allowsFinanceAction({ ...officer, action: "reconcile_preview" }), true);
 assert.equal(allowsFinanceAction({ ...officer, action: "reconcile_approve" }), false);

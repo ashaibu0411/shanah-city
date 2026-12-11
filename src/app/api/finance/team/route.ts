@@ -5,6 +5,7 @@ import { FinanceAuthError, getFinanceActor } from "@/lib/finance-team/access-ser
 import { periodRange, previousRange } from "@/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
 import { acceptPaymentDateException, applyProcessorSettlement, excludeTestProcessorGift, previewProcessorSettlement, ProcessorSettlementError } from "@/lib/finance-team/processor-reconciliation-server";
+import { approveBankImport, approveDonationLinks, approvePayoutImport, matchPayoutToDeposit, payoutWorkspace, PayoutBankError, previewBankImport, previewDonationLinks, previewPayoutImport, recordBankDeposit, recordDepositDiscrepancy, reverseAllocation } from "@/lib/finance-team/payout-bank-server";
 import { classifyAnedotReview } from "@/lib/finance-team/anedot-review-post";
 import { FinanceInputError } from "@/lib/finance-team/workspace-server";
 import * as finance from "@/lib/finance-team/workspace-server";
@@ -45,7 +46,7 @@ async function actorFromRequest() {
 
 function denied(error: unknown) {
   if (error instanceof FinanceAuthError) return json({ error: error.message }, { status: 403 });
-  if (error instanceof FinanceInputError || error instanceof ProcessorSettlementError) return json({ error: error.message }, { status: 400 });
+  if (error instanceof FinanceInputError || error instanceof ProcessorSettlementError || error instanceof PayoutBankError) return json({ error: error.message }, { status: 400 });
   console.error("[finance-team]", error);
   return json({ error: "Finance request failed." }, { status: 500 });
 }
@@ -62,6 +63,14 @@ export async function GET(request: Request) {
     if (view === "statements") return json({ issues: await finance.listStatementIssues(auth.actor) });
     if (view === "church-legal") return json({ churchLegal: await finance.churchLegalSettings(auth.actor) });
     if (view === "activity") return json(await finance.listActivity(auth.actor));
+    if (view === "payouts") {
+      return json(await payoutWorkspace(auth.actor, {
+        processor: url.searchParams.get("processor") ?? "",
+        start: url.searchParams.get("start") ?? "",
+        end: url.searchParams.get("end") ?? "",
+        q: url.searchParams.get("q") ?? "",
+      }));
+    }
     if (view === "thanks") return json({ acknowledgments: await finance.listAcknowledgments(auth.actor) });
     if (view === "sheets") return json(await finance.listSheets(auth.actor));
     if (view === "funds") return json(await finance.listFunds(auth.actor));
@@ -90,7 +99,8 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return json({ error: "Invalid request." }, { status: 400 });
   const action = String(body.action ?? "");
-  if (action !== "preview-processor-settlement" && financePreviewWritesBlocked()) {
+  const previewAction = action === "preview-processor-settlement" || action === "preview-payout-import" || action === "preview-donation-links" || action === "preview-bank-import";
+  if (!previewAction && financePreviewWritesBlocked()) {
     return json({ error: "Preview deployments cannot change finance records or contact donors." }, { status: 403 });
   }
   try {
@@ -206,6 +216,31 @@ export async function POST(request: Request) {
     if (action === "classify-anedot-review") {
       return json(await classifyAnedotReview(auth.actor, String(body.donationId ?? ""), String(body.fund ?? "")));
     }
+    if (action === "preview-payout-import") return json(await previewPayoutImport(auth.actor, String(body.csv ?? ""), body.processor === "stripe" ? "stripe" : "anedot"));
+    if (action === "approve-payout-import") return json(await approvePayoutImport(auth.actor, String(body.csv ?? ""), body.processor === "stripe" ? "stripe" : "anedot"));
+    if (action === "preview-donation-links") return json(await previewDonationLinks(auth.actor, String(body.csv ?? ""), body.processor === "stripe" ? "stripe" : "anedot"));
+    if (action === "approve-donation-links") return json(await approveDonationLinks(auth.actor, String(body.csv ?? ""), body.processor === "stripe" ? "stripe" : "anedot"));
+    if (action === "preview-bank-import") return json(await previewBankImport(auth.actor, String(body.csv ?? "")));
+    if (action === "approve-bank-import") return json(await approveBankImport(auth.actor, String(body.csv ?? ""), String(body.evidenceNote ?? "")));
+    if (action === "record-bank-deposit") {
+      return json(await recordBankDeposit(auth.actor, {
+        depositDate: String(body.depositDate ?? ""),
+        amountCents: Number(body.amountCents),
+        reference: String(body.reference ?? ""),
+        description: body.description ? String(body.description) : null,
+        evidenceNote: String(body.evidenceNote ?? ""),
+      }));
+    }
+    if (action === "match-payout-deposit") {
+      return json(await matchPayoutToDeposit(auth.actor, {
+        payoutId: String(body.payoutId ?? ""),
+        depositId: String(body.depositId ?? ""),
+        amountCents: Number(body.amountCents),
+        note: String(body.note ?? ""),
+      }));
+    }
+    if (action === "record-deposit-discrepancy") return json(await recordDepositDiscrepancy(auth.actor, String(body.depositId ?? ""), String(body.note ?? "")));
+    if (action === "reverse-allocation") return json(await reverseAllocation(auth.actor, String(body.allocationId ?? ""), String(body.reason ?? "")));
     if (action === "save-reconciliation-summary") {
       return json({ reconciliationSummary: await finance.saveProcessorSummarySchedule(auth.actor, Number(body.weekday), Number(body.hour)) });
     }

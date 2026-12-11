@@ -1049,6 +1049,86 @@ model ProcessorReconciliationJob {
   @@index([status, nextAttemptAt])
 }
 
+/// An imported processor payout. It never creates or changes a contribution.
+model ProcessorPayout {
+  id          String   @id
+  processor   String
+  payoutKey   String
+  transferId  String?
+  payoutDate  String
+  bankLabel   String?
+  status      String
+  payoutType  String
+  direction   String
+  amountCents Int
+  source      String
+  importedBy  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  lines       ProcessorPayoutLine[]
+  allocations BankDepositAllocation[]
+
+  @@unique([processor, payoutKey, payoutType])
+  @@index([payoutDate])
+  @@index([processor, status])
+}
+
+/// Donations included in a payout. Unknown donation ids are refused instead of becoming gifts.
+model ProcessorPayoutLine {
+  id                String   @id
+  payoutId          String
+  payout            ProcessorPayout @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  givingRecordId    String?
+  donationId        String
+  grossCents        Int?
+  donorFeeCents     Int?
+  processorFeeCents Int?
+  refundCents       Int?
+  adjustmentCents   Int?
+  netCents          Int?
+  createdAt         DateTime @default(now())
+
+  @@unique([payoutId, donationId])
+  @@index([donationId])
+  @@index([givingRecordId])
+}
+
+/// A verified bank deposit. Recording it does not confirm a match.
+model BankDeposit {
+  id           String   @id
+  depositDate  String
+  amountCents  Int
+  reference    String
+  description  String?
+  evidenceNote    String?
+  discrepancyNote String?
+  recordedBy      String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  allocations  BankDepositAllocation[]
+
+  @@unique([depositDate, amountCents, reference])
+  @@index([depositDate])
+}
+
+/// Auditable share of a payout assigned to a bank deposit. Combined and split deposits use more than one row.
+model BankDepositAllocation {
+  id          String   @id
+  depositId   String
+  deposit     BankDeposit @relation(fields: [depositId], references: [id], onDelete: Restrict)
+  payoutId    String
+  payout      ProcessorPayout @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  amountCents Int
+  status      String   @default("applied")
+  note        String?
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([depositId, payoutId])
+  @@index([payoutId, status])
+}
+
 /// Admin-configurable giving hub payment methods (Zelle, Cash App, etc.). Published only after Finance verification.
 model GivingHubPaymentMethod {
   id               String    @id
