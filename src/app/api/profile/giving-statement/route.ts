@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { buildStatementPdf } from "@/lib/finance-team/exports";
 import { statementRange, type StatementPeriodKind } from "@/lib/finance-team/statements";
+import { assertOwnStatementRequest, StatementAccessError } from "@/lib/finance-team/statement-access";
 import { memberStatementForUser } from "@/lib/finance-team/workspace-server";
 
 export const runtime = "nodejs";
@@ -15,6 +16,12 @@ export async function GET(request: Request) {
   if (!user) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
 
   const url = new URL(request.url);
+  try {
+    assertOwnStatementRequest(user, url);
+  } catch (error) {
+    if (error instanceof StatementAccessError) return NextResponse.json({ error: error.message }, { status: 403 });
+    throw error;
+  }
   const requested = url.searchParams.get("kind") ?? "year";
   const kind: StatementPeriodKind = KINDS.has(requested as StatementPeriodKind) ? requested as StatementPeriodKind : "year";
   const range = statementRange(kind, undefined, {

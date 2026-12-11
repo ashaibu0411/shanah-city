@@ -1,3 +1,5 @@
+import { charitableAcknowledgment } from "@/lib/finance-team/church-legal";
+
 export const FINANCE_THANK_YOU =
   "Thank you for your generous contribution to Shanah City. Your giving helps us advance the Kingdom of God and make a lasting impact in our community. We deeply appreciate your faithfulness and partnership. God bless you abundantly. — Shanah City Finance Team";
 
@@ -5,7 +7,7 @@ export type AckChannel = "in_app" | "email" | "sms" | "none";
 export type AckPreference = "auto" | "in_app" | "email" | "sms" | "none";
 
 export function acknowledgmentBody(): string {
-  return FINANCE_THANK_YOU;
+  return charitableAcknowledgment();
 }
 
 export function acknowledgmentIncludesAmount(channel: AckChannel): boolean {

@@ -170,6 +170,7 @@ export async function buildStatementPdf(input: {
   refunds?: { givenOn: string; amountCents: number; reason: string }[];
   adjustments?: { givenOn: string; deltaCents: number; reason: string }[];
   language: string;
+  letterhead?: string;
   generatedOn: string;
   status?: string;
   format?: "summary" | "detail";
@@ -195,6 +196,7 @@ export async function buildStatementPdf(input: {
       ...(input.refunds?.length ? [{ label: "Refunds shown separately", value: formatCents(input.refunds.reduce((sum, row) => sum + row.amountCents, 0)) }] : []),
     ],
     blocks: [
+      ...(input.letterhead ? [{ type: "paragraph" as const, text: input.letterhead }] : []),
       { type: "paragraph", text: `Donor  ${input.donorName}` },
       { type: "paragraph", text: "Charitable contributions are the verified gifts below. Processing fees and other non-contribution charges are not included in that total." },
       ...(fundRows.length
@@ -216,6 +218,7 @@ export async function buildStatementPdf(input: {
       { type: "paragraph", text: issued ? "Finance approved this statement. It was not sent automatically." : personal ? "This is your own verified giving. It does not include anyone else's gifts, and it is not a Finance-issued tax statement unless Finance has approved this period." : "This draft stays with Finance until a reviewer approves it. It has not been sent." },
     ],
     disclaimer: FINANCE_PDF_DISCLAIMER,
+    letterhead: input.letterhead,
   });
 }
 

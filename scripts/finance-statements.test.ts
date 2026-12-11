@@ -56,6 +56,6 @@ assert.equal(statement.totalCents, 35000);
 assert.equal(statement.funds.length, 2);
 assert.equal(statement.refunds[0]?.amountCents, 500);
 assert.match(statement.language, /380 S Potomac Street/);
-assert.doesNotMatch(statement.language, /EIN/);
+assert.match(statement.language, /82-4763392/);
 
 console.log("finance-statements.test.ts OK");

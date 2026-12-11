@@ -67,6 +67,14 @@ model Session {
   expiresAt DateTime
 }
 
+/// Month and day only. Automated birthday posts stay off until 2027-01-01.
+model MemberBirthday {
+  userId    String   @id
+  month     Int
+  day       Int
+  updatedAt DateTime @updatedAt
+}
+
 model ActivityLog {
   id        String   @id
   userId    String
@@ -3537,6 +3545,8 @@ model FinanceStatementIssue {
   status      String   @default("draft")
   issuedBy    String?
   issuedAt    DateTime?
+  /// Church identity and acknowledgment frozen when Finance approves. Older issued rows stay null.
+  identitySnapshot String?
   createdBy   String
   createdAt   DateTime @default(now())
 

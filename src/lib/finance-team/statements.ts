@@ -2,6 +2,7 @@ import { formatCents, sumCents } from "@/lib/finance-team/money";
 import { fundLabel } from "@/lib/finance-team/funds";
 import { site } from "@/lib/site";
 import { denverIsoDate } from "@/lib/finance-team/periods";
+import { contributionStatementLanguage, DEFAULT_CHURCH_EIN } from "@/lib/finance-team/church-legal";
 
 export type StatementLine = {
   givenOn: string;
@@ -12,8 +13,8 @@ export type StatementLine = {
 
 export const CHURCH_STATEMENT_IDENTITY = `${site.heroChurchName}, ${site.address}. ${site.phone}. ${site.email}.`;
 
-export const DEFAULT_STATEMENT_LANGUAGE =
-  `This statement lists contributions recorded by ${CHURCH_STATEMENT_IDENTITY} Cash, check, and other in-person gifts are included after Finance verification. Online gifts are included after refunds. The total is giving credit, not the original charge before a refund. Processing fees and other non-contribution charges are not charitable contributions. No goods or services were provided in return, other than intangible religious benefits. Deductibility depends on your circumstances and on the church's tax-exempt status. A draft is not issued and is not sent until Finance approves it. This is not a complete accounting statement.`;
+export const DEFAULT_STATEMENT_LANGUAGE = contributionStatementLanguage(DEFAULT_CHURCH_EIN);
+export const LEGACY_ISSUED_STATEMENT_LANGUAGE = contributionStatementLanguage(null);
 
 export type StatementPeriodKind = "month" | "quarter" | "year" | "custom" | "lifetime";
 
