@@ -54,10 +54,20 @@ const people = [
 ];
 const stats = profileCompletionStats(people);
 assert.equal(stats.missing, 2);
-assert.equal(stats.completed, 1);
+assert.equal(stats.completed, 2);
 assert.equal(stats.recipients, 1);
 assert.equal(stats.privacyExceptions, 1);
-assert.equal(stats.completionPercent, 33);
+assert.equal(stats.celebrationEligible, 1);
+assert.equal(stats.awaitingGuardian, 0);
+assert.equal(stats.completionPercent, 50);
+const minorStats = profileCompletionStats([
+  person({ userId: "child", month: 5, day: 5, isMinor: true, guardianConsent: false }),
+]);
+assert.equal(minorStats.completed, 1);
+assert.equal(minorStats.missing, 0);
+assert.equal(minorStats.awaitingGuardian, 1);
+assert.equal(minorStats.celebrationEligible, 0);
+assert.equal(minorStats.recipients, 0);
 
 const first = planInitialNotices(people, []);
 assert.deepEqual(first.recipients, ["aurora-1"]);
