@@ -42,7 +42,7 @@ export function MemberGivingHistory() {
             Manage Recurring Giving <span aria-hidden="true">›</span>
           </Link>
           <Link className={linkClass} href="/profile/giving#statements">
-            Giving Statements and Receipts <span aria-hidden="true">›</span>
+            Contribution Statements <span aria-hidden="true">›</span>
           </Link>
           <Link className={linkClass} href="/give">
             Make a Contribution <span aria-hidden="true">›</span>

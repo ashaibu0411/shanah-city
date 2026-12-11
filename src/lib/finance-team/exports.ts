@@ -166,27 +166,54 @@ export async function buildStatementPdf(input: {
   end: string;
   totalCents: number;
   lines: Array<StatementLine & { fundLabel?: string }>;
+  funds?: { fundLabel: string; amountLabel: string }[];
+  refunds?: { givenOn: string; amountCents: number; reason: string }[];
+  adjustments?: { givenOn: string; deltaCents: number; reason: string }[];
   language: string;
   generatedOn: string;
   status?: string;
+  format?: "summary" | "detail";
 }): Promise<Uint8Array> {
+  const detail = input.format !== "summary";
   const rows = input.lines.map((line) => [
     formatFinanceDay(line.givenOn),
     line.fundLabel || fundLabel(line.fundKey),
     METHOD_LABELS[line.method] ?? line.method,
     formatCents(line.amountCents),
   ]);
+  const fundRows = (input.funds ?? []).map((fund) => [fund.fundLabel, fund.amountLabel]);
+  const refundRows = (input.refunds ?? []).map((refund) => [formatFinanceDay(refund.givenOn), refund.reason, formatCents(refund.amountCents)]);
+  const adjustmentRows = (input.adjustments ?? []).map((item) => [formatFinanceDay(item.givenOn), item.reason, formatCents(item.deltaCents)]);
+  const issued = input.status === "issued";
+  const personal = input.status === "personal";
   return renderFinancePdf({
-    title: input.status === "issued" ? "Donor giving statement" : "Draft donor giving statement",
+    title: issued ? "Donor giving statement" : personal ? "Personal contribution statement" : "Draft donor giving statement",
     period: formatFinanceRange(input.start, input.end),
     generatedOn: formatFinanceDay(input.generatedOn),
-    summary: [{ label: "Statement total", value: formatCents(input.totalCents), emphasis: true }],
+    summary: [
+      { label: "Giving credit after refunds", value: formatCents(input.totalCents), emphasis: true },
+      ...(input.refunds?.length ? [{ label: "Refunds shown separately", value: formatCents(input.refunds.reduce((sum, row) => sum + row.amountCents, 0)) }] : []),
+    ],
     blocks: [
       { type: "paragraph", text: `Donor  ${input.donorName}` },
-      ...(rows.length
-        ? [{ type: "table" as const, table: { title: "Contributions", columns: ["Date", "Fund", "Method", "Amount"], rows, align: ["left" as const, "left" as const, "left" as const, "right" as const] } }]
-        : [{ type: "empty" as const, text: "No contributions were recorded for this donor in this period." }]),
+      { type: "paragraph", text: "Charitable contributions are the verified gifts below. Processing fees and other non-contribution charges are not included in that total." },
+      ...(fundRows.length
+        ? [{ type: "table" as const, table: { title: "Funds", columns: ["Fund", "Giving credit"], rows: fundRows, align: ["left" as const, "right" as const] } }]
+        : []),
+      ...(detail && rows.length
+        ? [{ type: "table" as const, table: { title: "Contributions", columns: ["Date", "Fund", "Method", "Giving credit"], rows, align: ["left" as const, "left" as const, "left" as const, "right" as const] } }]
+        : []),
+      ...(detail && !rows.length
+        ? [{ type: "empty" as const, text: "No verified contributions were recorded for this donor in this period." }]
+        : []),
+      ...(detail && refundRows.length
+        ? [{ type: "table" as const, table: { title: "Refunds", columns: ["Date", "Note", "Amount"], rows: refundRows, align: ["left" as const, "left" as const, "right" as const] } }]
+        : []),
+      ...(detail && adjustmentRows.length
+        ? [{ type: "table" as const, table: { title: "Adjustments", columns: ["Date", "Note", "Change"], rows: adjustmentRows, align: ["left" as const, "left" as const, "right" as const] } }]
+        : []),
       { type: "paragraph", text: input.language },
+      { type: "paragraph", text: issued ? "Finance approved this statement. It was not sent automatically." : personal ? "This is your own verified giving. It does not include anyone else's gifts, and it is not a Finance-issued tax statement unless Finance has approved this period." : "This draft stays with Finance until a reviewer approves it. It has not been sent." },
     ],
     disclaimer: FINANCE_PDF_DISCLAIMER,
   });

@@ -7,8 +7,10 @@ import { countableFunds, findCatalogFund, fundKeyFromLabel, fundLabel, reorderCu
 import { CASH_DENOMINATIONS, cashDenominationCheck, denominationTotal } from "@/lib/finance-team/reconciliation";
 import { allocationError } from "@/lib/finance-team/entry";
 import { centsFromInput, formatCents, presentRecordedTotal, sumCents } from "@/lib/finance-team/money";
+import { buildDonorDirectory, donorDirectoryKey, filterDonorDirectory, type DonorDirectoryEntry } from "@/lib/finance-team/donor-directory";
 import { recentDonorLabel, uniqueRecentDonors } from "@/lib/finance-team/recent-donors";
 import { denverIsoDate, formatFinanceDay, formatFinanceRange, formatFinanceTimestamp, lastMonthAnchor, lastWeekAnchor, periodRange } from "@/lib/finance-team/periods";
+import { statementRange, type StatementPeriodKind } from "@/lib/finance-team/statements";
 import { FINANCE_THANK_YOU } from "@/lib/finance-team/acknowledgments";
 import { anedotReviewLabel } from "@/lib/anedot-intent-reconcile";
 import { CovenantPartners } from "@/components/finance-team/CovenantPartners";
@@ -1581,29 +1583,70 @@ function ActivityList({ sample, data, loading, onOpenPdf }: { sample: boolean; d
 }
 
 function DonorList({ sample, data, loading, initialMemberId = "", onFocus }: { sample: boolean; data: Record<string, unknown>; loading: boolean; initialMemberId?: string; onFocus: (id: string) => void }) {
-  const [person, setPerson] = useState<FinanceMemberMatch | null>(null);
-  const [memberId, setMemberId] = useState(initialMemberId);
-  useEffect(() => {
-    if (initialMemberId) return;
-    setPerson(null);
-    setMemberId("");
-  }, [initialMemberId]);
-  const activeId = person?.id || memberId;
-  const donors = ((data.donors as GiftRow[]) ?? []).filter((row) => !activeId || row.userId === activeId);
-  function choose(member: FinanceMemberMatch | null) {
-    setPerson(member);
-    const id = member?.id ?? "";
-    setMemberId(id);
-    onFocus(id);
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState(initialMemberId);
+  useEffect(() => { setSelectedId(initialMemberId); }, [initialMemberId]);
+  const year = denverIsoDate().slice(0, 4);
+  const rawDonors = data.donors;
+  const storedGifts = Array.isArray(data.gifts) ? data.gifts as GiftRow[] : [];
+  const inlineGifts = Array.isArray(rawDonors) && rawDonors.some((row) => row && typeof row === "object" && "amountCents" in row && !("contributionCount" in row))
+    ? rawDonors as GiftRow[]
+    : storedGifts;
+  const directory = Array.isArray(rawDonors) && rawDonors.some((row) => row && typeof row === "object" && "contributionCount" in row)
+    ? rawDonors as DonorDirectoryEntry[]
+    : buildDonorDirectory(inlineGifts.map((row) => ({ ...row, givenOn: row.givenOn || "" })), year);
+  const visible = filterDonorDirectory(directory, query);
+  const selected = directory.find((entry) => entry.id === selectedId || entry.userId === selectedId) ?? null;
+  const profile = selected ? inlineGifts.filter((row) => donorDirectoryKey(row) === selected.id) : [];
+  function open(entry: DonorDirectoryEntry) {
+    setSelectedId(entry.id);
+    onFocus(entry.id);
+  }
+  function close() {
+    setSelectedId("");
+    onFocus("");
+  }
+  if (selected) {
+    return (
+      <div className="fin-page">
+        <article className="fin-panel fin-donor-profile">
+          <DonorAvatar userId={selected.userId} name={selected.donorName} />
+          <div className="fin-row-copy">
+            <strong>{selected.donorName}</strong>
+            <span className="fin-meta">{selected.donorEmail || (selected.userId ? "Member" : "External donor")}</span>
+          </div>
+          <p className="fin-amount" style={{ color: "var(--fin-ink)" }}>{formatCents(selected.annualCents)}</p>
+          <p className="fin-meta">{year} giving credit · {selected.contributionCount} contribution{selected.contributionCount === 1 ? "" : "s"}{selected.lastGivenOn ? ` · last ${formatFinanceDay(selected.lastGivenOn)}` : ""}</p>
+          <button type="button" className="fin-secondary" onClick={close}>All donors</button>
+        </article>
+        <div className="fin-panel">
+          {profile.length ? <GiftRows rows={profile} /> : <p className="fin-meta">This person's gifts are listed in Contribution Activity.</p>}
+        </div>
+      </div>
+    );
   }
   return (
     <div className="fin-page">
-      <FinanceMemberSearch sample={sample} label="Show one member's gifts" selected={person} onSelect={choose} onClear={() => choose(null)} />
-      {memberId && !person ? <button type="button" className="fin-secondary" onClick={() => choose(null)}>Show every donor</button> : null}
+      <label className="fin-filters">
+        Search donors
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or email" autoComplete="off" />
+      </label>
+      <p className="fin-meta">One row per person. Matching names stay separate unless they share a member record or email. Transaction lines stay in Activity.</p>
+      {loading && !directory.length ? <p className="fin-meta">Loading donors</p> : null}
+      {!loading && !visible.length ? <p className="fin-meta">{query ? "No donor matches that search." : "No donors are recorded yet."}</p> : null}
       <div className="fin-panel">
-        {loading && !donors.length ? <p className="fin-meta">Loading donors</p> : null}
-        {!loading && !donors.length ? <p className="fin-meta">{person ? "No gifts are linked to this member." : "No gifts are recorded yet."}</p> : <GiftRows rows={donors} />}
+        {visible.map((entry) => (
+          <button type="button" className="fin-row fin-donor-row" key={entry.id} onClick={() => open(entry)}>
+            <DonorAvatar userId={entry.userId} name={entry.donorName} />
+            <span className="fin-row-copy">
+              <strong>{entry.donorName}</strong>
+              <span className="fin-meta">{entry.contributionCount} contribution{entry.contributionCount === 1 ? "" : "s"}{entry.lastGivenOn ? ` · ${formatFinanceDay(entry.lastGivenOn)}` : ""}</span>
+            </span>
+            <span className="fin-amount-sm">{formatCents(entry.annualCents)}</span>
+          </button>
+        ))}
       </div>
+      {sample ? null : <FinanceMemberSearch sample={sample} label="Open a member" selected={null} onSelect={(member) => { if (member) open({ id: `member:${member.id}`, donorName: member.name, userId: member.id, donorEmail: member.email, contributionCount: 0, annualCents: 0, lastGivenOn: "" }); }} onClear={close} />}
     </div>
   );
 }
@@ -1696,12 +1739,13 @@ function ReportView({ data, sample, canViewReconciliation, report, onOpenPdf }: 
           </div>
         ) : null}
         <p className="fin-amount">{formatCents(current.grossCents ?? 0)}</p>
-        <p className="fin-sub">Original contributions · Giving credit after refunds {formatCents(current.netCents ?? 0)}</p>
+        <p className="fin-sub">Original contributions</p>
+        <p className="fin-sub">Giving credit after refunds {formatCents(current.netCents ?? 0)}</p>
         <div className="fin-bars" aria-hidden="true">
           {funds.map(([key, value]) => (
             <div key={key} style={{ flex: 1 }}>
               <div className="fin-bar" style={{ height: `${Math.max(12, (value / max) * 120)}px` }} />
-              <div className="fin-bar-label">{fundLabel(key, labels).split(" ")[0]}</div>
+              <div className="fin-bar-label">{fundLabel(key, labels)}</div>
             </div>
           ))}
         </div>
@@ -1782,6 +1826,14 @@ function StatementForm({ sample, onDraft, onNav, onOpenPdf }: { sample: boolean;
   const [start, setStart] = useState(sample ? "2026-01-01" : `${denverIsoDate().slice(0, 4)}-01-01`);
   const [end, setEnd] = useState(sample ? "2026-12-31" : denverIsoDate());
   const [draft, setDraft] = useState<{ donorName: string; totalCents: number; start: string; end: string } | null>(null);
+  const [kind, setKind] = useState<StatementPeriodKind>("year");
+  const [layout, setLayout] = useState<"summary" | "detail">("detail");
+  function applyKind(next: StatementPeriodKind) {
+    setKind(next);
+    const range = statementRange(next, sample ? "2026-12-10" : denverIsoDate(), { start, end });
+    setStart(range.start);
+    setEnd(range.end);
+  }
   useEffect(() => {
     if (!draft) {
       onNav(null);
@@ -1799,18 +1851,19 @@ function StatementForm({ sample, onDraft, onNav, onOpenPdf }: { sample: boolean;
         <p className="fin-meta">{formatFinanceRange(draft.start, draft.end)}. This draft is not emailed from this screen.</p>
         {sample ? null : (
           <button type="button" className="fin-secondary" onClick={() => {
-            const params = new URLSearchParams({ format: "pdf", doc: "statement", period: "custom", start, end, name: draft.donorName });
+            const params = new URLSearchParams({ format: "pdf", doc: "statement", period: "custom", start, end, name: draft.donorName, layout });
             if (person?.id) params.set("userId", person.id);
             else if (guestEmail) params.set("email", guestEmail);
             onOpenPdf({ title: `Statement for ${draft.donorName}`, url: `/api/finance/team/export?${params.toString()}`, filename: `shanah-statement-${start}.pdf` });
-          }}>View statement PDF</button>
+          }}>{layout === "summary" ? "View summary PDF" : "View detailed PDF"}</button>
         )}
       </section>
       </div>
     );
   }
   return (
-    <form className="fin-page" onSubmit={(event) => {
+    <div className="fin-page">
+    <form onSubmit={(event) => {
       event.preventDefault();
       void onDraft({
         action: "draft-statement",
@@ -1839,11 +1892,82 @@ function StatementForm({ sample, onDraft, onNav, onOpenPdf }: { sample: boolean;
           <FinanceEmailSuggest sample={sample} email={guestEmail} onUseMember={(member) => { setPerson(member); setGuestEmail(""); }} />
         </>
       )}
-      <label>From<input type="date" value={start} onChange={(event) => setStart(event.target.value)} /></label>
-      <label>Through<input type="date" value={end} onChange={(event) => setEnd(event.target.value)} /></label>
+      <div className="fin-period-row fin-period-row-ink">
+        {(["month", "quarter", "year", "lifetime", "custom"] as const).map((item) => (
+          <button key={item} type="button" className={`fin-choice${kind === item ? " is-on" : ""}`} onClick={() => applyKind(item)}>{item === "lifetime" ? "Lifetime" : item[0].toUpperCase() + item.slice(1)}</button>
+        ))}
+      </div>
+      <div className="fin-period-row fin-period-row-ink">
+        <button type="button" className={`fin-choice${layout === "summary" ? " is-on" : ""}`} onClick={() => setLayout("summary")}>Summary PDF</button>
+        <button type="button" className={`fin-choice${layout === "detail" ? " is-on" : ""}`} onClick={() => setLayout("detail")}>Detailed PDF</button>
+      </div>
+      <label>From<input type="date" value={start} onChange={(event) => { setKind("custom"); setStart(event.target.value); }} /></label>
+      <label>Through<input type="date" value={end} onChange={(event) => { setKind("custom"); setEnd(event.target.value); }} /></label>
       <button className="fin-primary" type="submit">Draft statement for review</button>
-      <p className="fin-meta">Drafts stay unissued until a finance reviewer approves them. The statement follows the member or the guest email, not a typed name alone. Nothing is emailed from this screen.</p>
+      <p className="fin-meta">Verified gifts only. Test payments, duplicates, and unverified gifts stay off the statement. Refunds are listed apart from giving credit. Drafts are not emailed.</p>
     </form>
+    <StatementCenter sample={sample} onDraft={onDraft} />
+    </div>
+  );
+}
+
+function StatementCenter({ sample, onDraft }: { sample: boolean; onDraft: (body: Record<string, unknown>) => Promise<Record<string, unknown> | null> }) {
+  type Issue = { id: string; donorName: string; rangeStart: string; rangeEnd: string; totalCents: number; status: string; delivery?: string };
+  const [issues, setIssues] = useState<Issue[]>(sample ? [
+    { id: "sample-draft", donorName: "Ada Mensah", rangeStart: "2026-01-01", rangeEnd: "2026-12-31", totalCents: 51000, status: "draft", delivery: "not_sent" },
+    { id: "sample-issued", donorName: "Jordan Cole", rangeStart: "2025-01-01", rangeEnd: "2025-12-31", totalCents: 7500, status: "issued", delivery: "not_sent" },
+  ] : []);
+  const [year, setYear] = useState(denverIsoDate().slice(0, 4));
+  const [note, setNote] = useState("");
+  const load = useCallback(async () => {
+    if (sample) return;
+    const response = await fetch("/api/finance/team?view=statements", { cache: "no-store" });
+    const payload = await response.json().catch(() => null);
+    if (response.ok && Array.isArray(payload?.issues)) setIssues(payload.issues);
+  }, [sample]);
+  useEffect(() => { void load(); }, [load]);
+  async function run(body: Record<string, unknown>, local?: (rows: Issue[]) => Issue[]) {
+    if (sample) {
+      if (local) setIssues(local);
+      setNote("Sample only. No statement was saved or sent.");
+      return;
+    }
+    const payload = await onDraft(body);
+    if (payload) {
+      setNote("Saved. Nothing was emailed.");
+      await load();
+    }
+  }
+  const drafts = issues.filter((issue) => issue.status === "draft");
+  const approved = issues.filter((issue) => issue.status === "issued");
+  const corrections = issues.filter((issue) => issue.status === "corrected");
+  return (
+    <section className="fin-panel fin-statement-center">
+      <h2>Statements Center</h2>
+      <p className="fin-meta">Individual drafts, the annual batch, approved statements, and corrections stay here. Delivery is a secure download after approval. Statements are not sent on their own.</p>
+      <label>Annual batch year<input value={year} onChange={(event) => setYear(event.target.value)} inputMode="numeric" /></label>
+      <button type="button" className="fin-secondary" onClick={() => void run({ action: "draft-annual-statements", year }, (rows) => [...rows, { id: `sample-batch-${year}`, donorName: "Ada Mensah", rangeStart: `${year}-01-01`, rangeEnd: `${year}-12-31`, totalCents: 51000, status: "draft", delivery: "not_sent" }])}>Draft annual statements</button>
+      {note ? <p className="fin-meta" role="status">{note}</p> : null}
+      <h3>Drafts</h3>
+      {drafts.length ? drafts.map((issue) => (
+        <article key={issue.id} className="fin-row">
+          <span className="fin-row-copy"><strong>{issue.donorName}</strong><span className="fin-meta">{formatFinanceRange(issue.rangeStart, issue.rangeEnd)} · not sent</span></span>
+          <span className="fin-amount-sm">{formatCents(issue.totalCents)}</span>
+          <button type="button" className="fin-secondary" onClick={() => void run({ action: "issue-statement", issueId: issue.id }, (rows) => rows.map((row) => row.id === issue.id ? { ...row, status: "issued" } : row))}>Approve</button>
+        </article>
+      )) : <p className="fin-meta">No drafts waiting.</p>}
+      <h3>Approved</h3>
+      {approved.length ? approved.map((issue) => (
+        <article key={issue.id} className="fin-row">
+          <span className="fin-row-copy"><strong>{issue.donorName}</strong><span className="fin-meta">Approved · download only · not sent</span></span>
+          <button type="button" className="fin-secondary" onClick={() => void run({ action: "correct-statement", issueId: issue.id }, (rows) => rows.map((row) => row.id === issue.id ? { ...row, status: "corrected" } : row))}>Correct</button>
+        </article>
+      )) : <p className="fin-meta">No approved statements yet.</p>}
+      <h3>Corrections</h3>
+      {corrections.length ? corrections.map((issue) => (
+        <p key={issue.id} className="fin-meta">{issue.donorName} · replaced by a new draft. The earlier statement stays in history.</p>
+      )) : <p className="fin-meta">No correction requests.</p>}
+    </section>
   );
 }
 
@@ -2001,7 +2125,18 @@ function Settings({ sample, canManageAccess, canManageFunds, schedule, onSave }:
 }
 
 function Score({ label, value }: { label: string; value: string }) {
-  return <article className="fin-panel fin-score"><span className="fin-meta">{label}</span><strong>{value}</strong></article>;
+  const missingOnly = value === "Not recorded";
+  const split = value.match(/^(.*?)\s·\s(\d+ not recorded)$/);
+  const primary = missingOnly ? "" : split?.[1] || value;
+  const note = missingOnly ? "Not recorded" : split?.[2] || "";
+  const status = Boolean(primary) && !primary.startsWith("$") && !/^\d/.test(primary);
+  return (
+    <article className={`fin-panel fin-score${status ? " is-status" : ""}`}>
+      <span className="fin-meta">{label}</span>
+      {primary ? <strong>{primary}</strong> : null}
+      {note ? <span className="fin-score-note">{note}</span> : null}
+    </article>
+  );
 }
 
 function Icon({ name }: { name: string }) {
@@ -2047,7 +2182,7 @@ function titleFor(section: string) {
 }
 
 function subtitleFor(section: string) {
-  return ({ record: "One gift at a time", count: "Two counters, one fund at a time", activity: "Every gift, one list", reports: "Church-wide contributions for the selected period", reconciliation: "Stripe and Anedot fees, proceeds, and payouts", "service-counts/reconciliation": "Physical offering counts for this period", statements: "Draft until a reviewer issues it", covenant: "Building together. Advancing the vision.", access: "Who can open the Finance Workspace" } as Record<string, string>)[section] ?? "Finance team";
+  return ({ record: "One gift at a time", count: "Two counters, one fund at a time", activity: "Every gift, one list", reports: "Church-wide contributions for the selected period", reconciliation: "Stripe and Anedot fees, proceeds, and payouts", "service-counts/reconciliation": "Physical offering counts for this period", statements: "Drafts stay here until Finance approves them. Nothing is sent automatically.", donors: "One row for each person", covenant: "Building together. Advancing the vision.", access: "Who can open the Finance Workspace" } as Record<string, string>)[section] ?? "Finance team";
 }
 
 type CountChoice = {
@@ -2254,6 +2389,8 @@ function sampleGifts(): GiftRow[] {
     { id: "g3", donorName: "Anonymous", method: "cash", fundKey: "offering", amountCents: 30000, givenOn: "2026-12-06", status: "verified" },
     { id: "g4", donorName: "Ruth Boateng", method: "check", fundKey: "missions", amountCents: 20000, givenOn: "2026-12-03", status: "verified" },
     { id: "g5", donorName: "Ada Mensah", method: "check", fundKey: "offering", amountCents: 4000, donorEmail: "guest-ada@example.com", givenOn: "2026-12-02", status: "verified" },
+    { id: "g6", donorName: "Alexandria-Grace Nkrumah-Boateng", method: "check", fundKey: "building", amountCents: 125000000, givenOn: "2026-11-02", status: "verified" },
+    { id: "g7", donorName: "Ruth Boateng", method: "cash", fundKey: "offering", amountCents: 2500, givenOn: "2026-10-01", status: "verified" },
   ];
 }
 
@@ -2280,8 +2417,8 @@ function sampleReport(): ReportShape {
     netProcessorProceedsCents: null,
     netProcessorProceedsUnrecorded: 1,
     payoutsMatched: 0,
-    refundCents: 0,
-    netCents: 80000,
+    refundCents: 500,
+    netCents: 79500,
     reconciliation: "approved",
     byFund: { offering: 50000, tithe: 22000, missions: 8000, building: 0 },
     statementNote: "These totals are contributions and processor adjustments. They are not a complete accounting statement.",

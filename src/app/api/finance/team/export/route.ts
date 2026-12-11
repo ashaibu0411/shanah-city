@@ -173,7 +173,12 @@ export async function GET(request: Request) {
         start: range.start,
         end: range.end,
       });
-      const bytes = await buildStatementPdf({ ...statement, generatedOn, status: statement.status });
+      const bytes = await buildStatementPdf({
+        ...statement,
+        generatedOn,
+        status: statement.status,
+        format: url.searchParams.get("layout") === "summary" ? "summary" : "detail",
+      });
       if (actorAllows(actor, "export")) await logExport(actor, period, "pdf", range.start, range.end);
       return pdfResponse(bytes, `shanah-statement-${range.start}.pdf`);
     }
