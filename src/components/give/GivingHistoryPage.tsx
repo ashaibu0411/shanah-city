@@ -15,6 +15,7 @@ import {
 } from "@/components/give/giving-display";
 import { useMemberGiving, type HistoryRecord } from "@/components/give/use-member-giving";
 import { PageHeader } from "@/components/ui";
+import { statementRange, type StatementPeriodKind } from "@/lib/finance-team/statements";
 
 const MONTHS = [
   ["all", "All months"],
@@ -139,16 +140,48 @@ export function GivingHistoryPage() {
         <h2 className="font-display text-xl font-semibold text-night-900 dark:text-sand-50">Recurring giving</h2>
         <MemberRecurringGivingPanel />
       </section>
-      <section id="statements" className="mt-8 scroll-mt-24 border-t border-night-900/8 pt-6 dark:border-white/10">
-        <h2 className="font-display text-xl font-semibold text-night-900 dark:text-sand-50">Statements and receipts</h2>
-        <p className="mt-2 text-sm leading-relaxed text-night-600 dark:text-sand-300">
-          The year total above is your verified contribution amount. A receipt email is sent when a gift is confirmed. Open a transaction to see the contribution, any donor-covered fee, and the total charged.
-        </p>
-        <Link className="mt-4 inline-flex min-h-11 items-center font-semibold text-night-900 underline dark:text-sand-50" href="/give">
-          Make a contribution
-        </Link>
-      </section>
+      <MemberStatements />
     </div>
+  );
+}
+
+function MemberStatements() {
+  const [kind, setKind] = useState<StatementPeriodKind>("year");
+  const [layout, setLayout] = useState<"summary" | "detail">("detail");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const range = statementRange(kind, undefined, { start, end });
+  const href = `/api/profile/giving-statement?kind=${kind}&layout=${layout}&start=${range.start}&end=${range.end}`;
+  const choices: StatementPeriodKind[] = ["month", "quarter", "year", "lifetime", "custom"];
+  return (
+    <section id="statements" className="mt-8 scroll-mt-24 border-t border-night-900/8 pt-6 dark:border-white/10">
+      <h2 className="font-display text-xl font-semibold text-night-900 dark:text-sand-50">Contribution statements</h2>
+      <p className="mt-2 text-sm leading-relaxed text-night-600 dark:text-sand-300">
+        Download a statement of your own verified gifts. If Finance has approved that period, the file is the issued statement. Otherwise it is a personal copy and is not a tax statement. Nothing is emailed from here, and another person's giving is never included.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {choices.map((item) => (
+          <button key={item} type="button" className={`min-h-11 rounded-full px-3 text-sm font-semibold ${kind === item ? "bg-night-900 text-sand-50 dark:bg-sand-50 dark:text-night-900" : "bg-sand-100 text-night-900 dark:bg-night-800 dark:text-sand-50"}`} onClick={() => setKind(item)}>
+            {item === "lifetime" ? "Lifetime" : item[0].toUpperCase() + item.slice(1)}
+          </button>
+        ))}
+      </div>
+      {kind === "custom" ? (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="text-sm text-night-700 dark:text-sand-200">From
+            <input className="mt-1 block min-h-11 w-full rounded-lg border border-night-900/15 bg-transparent px-3 dark:border-white/15" type="date" value={start} onChange={(event) => setStart(event.target.value)} />
+          </label>
+          <label className="text-sm text-night-700 dark:text-sand-200">Through
+            <input className="mt-1 block min-h-11 w-full rounded-lg border border-night-900/15 bg-transparent px-3 dark:border-white/15" type="date" value={end} onChange={(event) => setEnd(event.target.value)} />
+          </label>
+        </div>
+      ) : null}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className={`min-h-11 rounded-full px-3 text-sm font-semibold ${layout === "summary" ? "bg-night-900 text-sand-50 dark:bg-sand-50 dark:text-night-900" : "bg-sand-100 text-night-900 dark:bg-night-800 dark:text-sand-50"}`} onClick={() => setLayout("summary")}>Summary</button>
+        <button type="button" className={`min-h-11 rounded-full px-3 text-sm font-semibold ${layout === "detail" ? "bg-night-900 text-sand-50 dark:bg-sand-50 dark:text-night-900" : "bg-sand-100 text-night-900 dark:bg-night-800 dark:text-sand-50"}`} onClick={() => setLayout("detail")}>Detailed</button>
+      </div>
+      <a className="mt-4 inline-flex min-h-11 items-center font-semibold text-night-900 underline dark:text-sand-50" href={href}>Download statement</a>
+    </section>
   );
 }
 

@@ -58,6 +58,7 @@ import {
   type FinanceReconcileAction,
   type FinanceRole,
 } from "@/lib/finance-team/roles";
+import { buildDonorDirectory } from "@/lib/finance-team/donor-directory";
 import { buildDonorStatement, DEFAULT_STATEMENT_LANGUAGE } from "@/lib/finance-team/statements";
 import { actorAllows, assertAnyFinanceAction, assertFinanceAction, FinanceAuthError, type FinanceActor } from "@/lib/finance-team/access-server";
 import type { GivingFund, GivingMethod } from "@/lib/giving-types";
@@ -1151,7 +1152,8 @@ export async function listPending(actor: FinanceActor) {
 export async function listDonors(actor: FinanceActor) {
   assertFinanceAction(actor, "read");
   const rows = await financeTransactions();
-  return rows
+  const year = new Date().toLocaleDateString("en-CA", { timeZone: "America/Denver" }).slice(0, 4);
+  const gifts = rows
     .filter((row) => row.donorName.trim().toLowerCase() !== "anonymous")
     .map((row) => ({
       id: row.id,
@@ -1166,6 +1168,7 @@ export async function listDonors(actor: FinanceActor) {
       givenOn: row.givenOn,
       allocations: row.allocations,
     }));
+  return { donors: buildDonorDirectory(gifts, year), gifts };
 }
 
 export async function listAcknowledgments(actor: FinanceActor) {
@@ -1431,11 +1434,24 @@ async function loadStatementDraft(actor: FinanceActor, input: { donorName: strin
     });
     return { givenOn: record.givenOn, fundKey: record.fund, method: record.method, amountCents: split.contributionCents };
   }).filter((line) => line.amountCents > 0);
+  const refunds = rows.flatMap((row) => {
+    const effective = effectiveCents(row.amountCents, row.adjustments.map((item) => item.deltaCents));
+    const refunded = row.amountCents - effective;
+    if (refunded <= 0) return [];
+    return [{ givenOn: row.givenOn, amountCents: refunded, reason: row.adjustments.map((item) => item.reason).filter(Boolean).join("; ") || "Refund" }];
+  });
+  const adjustments = rows.flatMap((row) => row.adjustments.map((item) => ({
+    givenOn: row.givenOn,
+    deltaCents: item.deltaCents,
+    reason: item.reason,
+  })));
   const statement = buildDonorStatement({
     donorName: input.donorName,
     start: input.start,
     end: input.end,
     lines: [...lines, ...historyLines],
+    refunds,
+    adjustments,
     addendum: setting?.value || DEFAULT_STATEMENT_LANGUAGE,
   });
   return { donorKey, statement };
@@ -1481,6 +1497,54 @@ export async function serviceCountForPdf(actor: FinanceActor, countId: string) {
   };
 }
 
+export async function listStatementIssues(actor: FinanceActor) {
+  assertFinanceAction(actor, "statement");
+  const issues = await prisma.financeStatementIssue.findMany({ orderBy: { createdAt: "desc" }, take: 80 });
+  return issues.map((issue) => ({ ...issue, delivery: "not_sent" as const }));
+}
+
+export async function draftAnnualStatements(actor: FinanceActor, year: string) {
+  assertFinanceAction(actor, "statement");
+  assertWritesAllowed();
+  if (!/^\d{4}$/.test(year)) throw new FinanceInputError("Choose a four-digit year.");
+  const rows = await financeTransactions();
+  const donors = buildDonorDirectory(rows, year).filter((donor) => donor.annualCents > 0 && (donor.userId || donor.donorEmail));
+  const start = `${year}-01-01`;
+  const end = `${year}-12-31`;
+  let drafts = 0;
+  for (const donor of donors.slice(0, 500)) {
+    await draftStatement(actor, {
+      donorName: donor.donorName,
+      userId: donor.userId ?? undefined,
+      email: donor.donorEmail ?? undefined,
+      start,
+      end,
+    });
+    drafts += 1;
+  }
+  return { year, drafts, delivery: "not_sent" as const };
+}
+
+export async function correctStatement(actor: FinanceActor, issueId: string) {
+  assertFinanceAction(actor, "statement");
+  assertWritesAllowed();
+  const current = await prisma.financeStatementIssue.findUnique({ where: { id: issueId } });
+  if (!current || current.status === "draft") throw new FinanceInputError("Choose an issued statement to correct.");
+  const userId = current.donorKey.startsWith("member:") ? current.donorKey.slice("member:".length) : undefined;
+  const email = current.donorKey.startsWith("email:") ? current.donorKey.slice("email:".length) : undefined;
+  if (!userId && !email) throw new FinanceInputError("That statement has no stable donor identity.");
+  await prisma.financeStatementIssue.update({ where: { id: issueId }, data: { status: "corrected" } });
+  const replacement = await draftStatement(actor, {
+    donorName: current.donorName,
+    userId,
+    email,
+    start: current.rangeStart,
+    end: current.rangeEnd,
+  });
+  await audit(actor, "correct_statement", "statement", issueId, `Opened a corrected draft for ${current.donorName}`);
+  return replacement;
+}
+
 export async function issueStatement(actor: FinanceActor, issueId: string) {
   assertFinanceAction(actor, "statement");
   assertWritesAllowed();
@@ -1492,6 +1556,64 @@ export async function issueStatement(actor: FinanceActor, issueId: string) {
   });
   await audit(actor, "issue_statement", "statement", issueId, `Issued statement for ${issue.donorName}`);
   return issue;
+}
+
+export async function memberStatementForUser(
+  member: { id: string; name: string; email?: string | null },
+  input: { start: string; end: string },
+) {
+  const email = member.email?.trim().toLowerCase();
+  const own = email
+    ? { OR: [{ userId: member.id }, { userId: null, donorEmail: email }] }
+    : { userId: member.id };
+  const rows = await prisma.financeContribution.findMany({
+    where: { status: "verified", givenOn: { gte: input.start, lte: input.end }, ...own },
+    include: { allocations: true, adjustments: true },
+  });
+  const linked = new Set(rows.flatMap((row) => row.allocations.map((allocation) => allocation.givingRecordId).filter((value): value is string => Boolean(value))));
+  const excluded = await excludedTestGiftIds();
+  const history = (await prisma.givingRecord.findMany({
+    where: {
+      givenOn: { gte: input.start, lte: input.end },
+      ...own,
+      ...(linked.size ? { id: { notIn: [...linked] } } : {}),
+    },
+  })).filter((record) => !excluded.has(record.id));
+  const lines = rows.flatMap((row) => {
+    const effective = effectiveCents(row.amountCents, row.adjustments.map((item) => item.deltaCents));
+    return row.allocations.map((allocation) => ({
+      givenOn: row.givenOn,
+      fundKey: allocation.fundKey,
+      method: row.method,
+      amountCents: row.amountCents === 0 ? 0 : Math.round((allocation.amountCents / row.amountCents) * effective),
+    }));
+  }).filter((line) => line.amountCents > 0);
+  const ledgers = history.length
+    ? await prisma.givingAnedotDonationLedger.findMany({ where: { givingRecordId: { in: history.map((record) => record.id) } } })
+    : [];
+  const ledgerByGift = new Map(ledgers.map((row) => [row.givingRecordId, row]));
+  const historyLines = history.map((record) => {
+    const ledger = ledgerByGift.get(record.id);
+    const split = splitProcessorGift({
+      amount: record.amount,
+      effectiveAmount: record.effectiveAmount,
+      grossAmount: ledger?.grossAmount,
+      netAmount: ledger?.netAmount,
+      feeAmount: ledger?.feeAmount,
+      reversalStatus: record.anedotReversalStatus,
+    });
+    return { givenOn: record.givenOn, fundKey: record.fund, method: record.method, amountCents: split.contributionCents };
+  }).filter((line) => line.amountCents > 0);
+  const statement = buildDonorStatement({
+    donorName: member.name,
+    start: input.start,
+    end: input.end,
+    lines: [...lines, ...historyLines],
+  });
+  const issued = await prisma.financeStatementIssue.findFirst({
+    where: { donorKey: `member:${member.id}`, status: "issued", rangeStart: input.start, rangeEnd: input.end },
+  });
+  return { ...statement, status: issued ? "issued" as const : "personal" as const };
 }
 
 export async function logExport(actor: FinanceActor, reportKind: string, format: string, start: string, end: string) {
