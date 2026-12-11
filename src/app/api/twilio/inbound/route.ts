@@ -3,6 +3,7 @@ import { normalizeUsPhone } from "@/lib/sms-server";
 import { NextResponse } from "next/server";
 import { messagingIdentityMatches } from "@/lib/sms-policy";
 import { recordSmsKeyword, verifyTwilioWebhook } from "@/lib/sms-server";
+import { whatsAppKeyword } from "@/lib/communications/whatsapp-policy";
 
 function emptyTwiml(result: string, status = 200) {
   return new Response("<Response></Response>", {
@@ -26,13 +27,20 @@ export async function POST(request: Request) {
   // WhatsApp opt-outs must never mutate SMS consent.
   if ((params.From ?? "").startsWith("whatsapp:")) {
     const phone = normalizeUsPhone(params.From.slice("whatsapp:".length));
-    const keyword = (params.Body ?? "").trim().toUpperCase();
-    if (phone && ["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"].includes(keyword)) {
+    const keyword = whatsAppKeyword(params.Body ?? "");
+    if (phone && keyword === "stop") {
       await prisma.whatsAppContactState.upsert({
         where: { phone },
-        create: { phone, optedIn: false, optedOutAt: new Date() },
-        update: { optedIn: false, optedOutAt: new Date() },
+        create: { phone, optedIn: false, optedOutAt: new Date(), consentSource: "carrier_stop" },
+        update: { optedIn: false, optedOutAt: new Date(), consentSource: "carrier_stop" },
       });
+    } else if (phone && (keyword === "start" || keyword === "help")) {
+      const existing = await prisma.whatsAppContactState.findUnique({ where: { phone }, select: { phone: true } });
+      if (!existing) {
+        await prisma.whatsAppContactState.create({
+          data: { phone, optedIn: false, consentSource: keyword === "start" ? "carrier_start" : "carrier_help", consentAt: new Date() },
+        });
+      }
     }
     if (phone) {
       const { recordInboundWhatsApp } = await import("@/lib/communications/whatsapp-inbox");

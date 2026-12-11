@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/db";
 import type { CommunicationsAccess } from "@/lib/communications/access";
-import { contactInitials, whatsAppReplyDecision, whatsAppTemplates, whatsAppWindowOpen } from "@/lib/communications/whatsapp-policy";
+import { estimateCampaignCents, SUGGESTED_MONTHLY_LIMIT_CENTS } from "@/lib/communications/spend";
+import { denverLocalToDate, denverParts } from "@/lib/communications/schedule";
+import { contactInitials, memberNameForPhone, whatsAppRecentDuplicate, whatsAppReplyDecision, whatsAppSpendDecision, whatsAppTemplates, whatsAppWindowOpen } from "@/lib/communications/whatsapp-policy";
 import { normalizeUsPhone, postTwilioMessage, smsTransportConfigured } from "@/lib/sms-server";
 
 function senderPhone() {
@@ -76,6 +78,9 @@ export async function communicationWhatsAppInbox(userId: string, access: Communi
   const needle = query.trim().toLowerCase();
   const conversations = await prisma.whatsAppConversation.findMany({ orderBy: { lastMessageAt: "desc" }, take: 80 });
   const phones = conversations.map((row) => row.phone);
+  const people = phones.length
+    ? await prisma.user.findMany({ where: { phone: { not: null } }, select: { name: true, displayName: true, phone: true }, take: 500 })
+    : [];
   const latest = phones.length
     ? await prisma.whatsAppMessage.findMany({ where: { phone: { in: phones } }, orderBy: { createdAt: "desc" }, take: 400 })
     : [];
@@ -105,7 +110,8 @@ export async function communicationWhatsAppInbox(userId: string, access: Communi
     });
     thread = {
       phone: selected,
-      name: conversation?.contactName || "WhatsApp contact",
+      name: memberNameForPhone(selected, people) || conversation?.contactName || "WhatsApp contact",
+      member: Boolean(memberNameForPhone(selected, people)),
       initials: contactInitials(conversation?.contactName),
       status: conversation?.status ?? "open",
       assignedTo: conversation?.assignedTo ?? null,
@@ -124,12 +130,15 @@ export async function communicationWhatsAppInbox(userId: string, access: Communi
   }
   return {
     sendingEnabled: repliesEnabled() && Boolean(senderPhone()),
-    note: "WhatsApp is separate from SMS. SMS consent does not authorize a WhatsApp message.",
+    note: senderPhone()
+      ? "The confirmed Shanah City WhatsApp sender is on file. A reply inside 24 hours needs separate WhatsApp consent. Outside that window, an approved template is required. Automated WhatsApp notices stay off. SMS consent does not authorize a WhatsApp message."
+      : "WhatsApp is separate from SMS. SMS consent does not authorize a WhatsApp message.",
     unread: visible.reduce((sum, row) => sum + row.unreadCount, 0),
     templates: whatsAppTemplates(process.env.TWILIO_WHATSAPP_TEMPLATE_SIDS),
     conversations: visible.map((row) => ({
       phone: maskPhone(row.phone, true),
-      name: row.contactName || "WhatsApp contact",
+      name: memberNameForPhone(row.phone, people) || row.contactName || "WhatsApp contact",
+      member: Boolean(memberNameForPhone(row.phone, people)),
       initials: contactInitials(row.contactName),
       status: row.status,
       unread: row.unreadCount,
@@ -180,7 +189,30 @@ export async function replyToWhatsApp(access: CommunicationsAccess, input: { pho
   if (!from) return { willSend: false, reason: "The WhatsApp sender is not configured on the church number." };
   const body = input.body.trim().slice(0, 1000);
   if (body.length < 1) return { willSend: false, reason: "Write the reply." };
-  const posted = await postTwilioMessage(phone, decision.mode === "template" ? body : body, from);
+  const now = new Date();
+  const recent = await prisma.whatsAppMessage.findFirst({
+    where: { phone, direction: "out", status: { notIn: ["failed", "undelivered"] } },
+    orderBy: { createdAt: "desc" },
+    select: { bodyPreview: true, createdAt: true },
+  });
+  if (whatsAppRecentDuplicate({ body, recentBody: recent?.bodyPreview ?? null, recentAt: recent?.createdAt ?? null, now })) {
+    return { willSend: false, reason: "That reply was just submitted." };
+  }
+  const parts = denverParts(now);
+  const monthStart = denverLocalToDate(`${parts.year}-${parts.month}-01T00:00`) ?? new Date(now.getFullYear(), now.getMonth(), 1);
+  const [limitRow, sentCount] = await Promise.all([
+    prisma.communicationSetting.findUnique({ where: { key: "whatsappSpendLimitCents" } }),
+    prisma.whatsAppMessage.count({ where: { direction: "out", createdAt: { gte: monthStart }, status: { notIn: ["failed", "undelivered"] } } }),
+  ]);
+  const limitCents = Number(limitRow?.value ?? "");
+  const spend = whatsAppSpendDecision({
+    limitCents: Number.isFinite(limitCents) && limitCents > 0 ? limitCents : SUGGESTED_MONTHLY_LIMIT_CENTS,
+    spentCents: estimateCampaignCents(sentCount, 1),
+    nextCents: estimateCampaignCents(1, 1),
+  });
+  if (!spend.allowed) return { willSend: false, reason: spend.reason };
+  const contentSid = decision.mode === "template" ? input.templateSid : undefined;
+  const posted = await postTwilioMessage(phone, body, from, contentSid);
   const status = posted.outcome === "accepted" ? posted.status : posted.outcome === "ambiguous" ? "sending" : "failed";
   await prisma.whatsAppMessage.create({
     data: {

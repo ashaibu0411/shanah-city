@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chooseKidsChannel, KIDS_WHATSAPP_TEMPLATE_COPY, kidsNoticeCopy, kidsNoticeKey, kidsNoticeLeaks, kidsSmsPurpose, kidsWhatsAppConfigured, kidsWhatsAppTransmissionEnabled } from "../src/lib/communications/kids-parent-notice";
-import { whatsAppReplyDecision, whatsAppWindowOpen } from "../src/lib/communications/whatsapp-policy";
+import { memberNameForPhone, whatsAppKeyword, whatsAppKeywordGrantsConsent, whatsAppRecentDuplicate, whatsAppReplyDecision, whatsAppSpendDecision, whatsAppWindowOpen } from "../src/lib/communications/whatsapp-policy";
+import { PASTOR_COMMUNICATIONS_AUTHORIZATION } from "../src/lib/communications/pastor-authorization";
+import { smsThankYouBody } from "../src/lib/finance-team/acknowledgments";
 import {
   acknowledgmentAlreadySettled,
   financeMethodAllowsSms,
@@ -170,5 +172,23 @@ assert.match(kids, /kidsConsented/);
 assert.doesNotMatch(kids, /postTwilioMessage/);
 assert.match(kids, /kidsSmsPurpose/);
 assert.match(kids, /WhatsApp held/);
+assert.equal(whatsAppKeyword("stop"), "stop");
+assert.equal(whatsAppKeyword("START"), "start");
+assert.equal(whatsAppKeyword("Help"), "help");
+assert.equal(whatsAppKeywordGrantsConsent("start"), false);
+assert.equal(whatsAppKeywordGrantsConsent("help"), false);
+assert.equal(whatsAppKeywordGrantsConsent("stop"), false);
+assert.equal(memberNameForPhone("+1 (662) 686-8894", [{ name: "Ada Mensah", phone: "6626868894" }]), "Ada Mensah");
+assert.equal(memberNameForPhone("+16626868894", [{ name: "Other", phone: "7202783175" }]), null);
+assert.equal(whatsAppSpendDecision({ limitCents: 2500, spentCents: 2490, nextCents: 20 }).allowed, false);
+assert.equal(whatsAppRecentDuplicate({ body: "Hello", recentBody: "Hello", recentAt: new Date("2026-12-11T22:00:00Z"), now: new Date("2026-12-11T22:00:30Z") }), true);
+assert.match(PASTOR_COMMUNICATIONS_AUTHORIZATION.carrierApproval, /No later carrier approval/);
+assert.doesNotMatch(smsThankYouBody("https://shanahcity.org/give/receipt?t=abc"), /please give|donate now|make a gift/i);
+const inbound = readFileSync(join(process.cwd(), "src/app/api/twilio/inbound/route.ts"), "utf8");
+assert.match(inbound, /whatsAppKeyword/);
+assert.doesNotMatch(inbound, /optedIn: true/);
+const quiet = readFileSync(join(process.cwd(), "src/app/api/cron/finance-sms-quiet-hours/route.ts"), "utf8");
+assert.match(quiet, /releaseQueuedFinanceSms/);
+assert.match(vercel, /finance-sms-quiet-hours/);
 
 console.log("ministry communications ok");

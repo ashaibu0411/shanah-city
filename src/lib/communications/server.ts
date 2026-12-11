@@ -318,9 +318,9 @@ export async function communicationsOverview(userId: string) {
       sms: "Individual, group, and confirmed bulk SMS stay available to the Senior Pastor.",
       push: "Existing notification schedules stay in place. This center does not send them.",
       email: "Existing email delivery stays in place. This center does not send it.",
-      whatsapp: "WhatsApp has its own inbox. Replies stay off until the sender and templates are confirmed.",
+      whatsapp: "The confirmed WhatsApp sender has its own inbox, consent, and monthly limit. Automated notices stay off until templates are approved.",
       kids: "Kids Ministry uses the app first. Kids SMS sends only when the recorded consent includes children's ministry notifications.",
-      finance: "Finance acknowledgements use this spending lock. Finance SMS stays off until it is separately authorized.",
+      finance: "A future verified gift can send a thank-you text with a secure receipt link. It does not ask for another gift, and earlier gifts are not texted again.",
     },
   };
 }
