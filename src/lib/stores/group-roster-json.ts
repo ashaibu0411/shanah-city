@@ -1,5 +1,4 @@
 import { promises as fs } from "fs";
-import path from "path";
 import type { GroupCategory } from "@/lib/group-types";
 import {
   defaultRosterRolesForGroup,
@@ -8,10 +7,15 @@ import {
   type GroupRosterSlot,
   type GroupServiceRoster,
 } from "@/lib/group-roster-types";
+import { jsonDataDir, jsonDataFile } from "@/lib/json-data-dir";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const ROSTER_FILE = path.join(DATA_DIR, "group-service-rosters.json");
-const TEMPLATE_FILE = path.join(DATA_DIR, "group-roster-templates.json");
+function rosterFile() {
+  return jsonDataFile("group-service-rosters.json");
+}
+
+function templateFile() {
+  return jsonDataFile("group-roster-templates.json");
+}
 
 async function readJson<T>(file: string, fallback: T): Promise<T> {
   try {
@@ -23,7 +27,7 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
 }
 
 async function writeJson<T>(file: string, data: T) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.mkdir(jsonDataDir(), { recursive: true });
   await fs.writeFile(file, JSON.stringify(data, null, 2));
 }
 
@@ -44,16 +48,16 @@ export async function getGroupRosterTemplateRoles(group: {
   name: string;
   category: GroupCategory;
 }) {
-  const templates = await readJson<Record<string, string[]>>(TEMPLATE_FILE, {});
+  const templates = await readJson<Record<string, string[]>>(templateFile(), {});
   const saved = templates[group.id];
   if (saved?.length) return saved;
   return defaultRosterRolesForGroup(group);
 }
 
 export async function saveGroupRosterTemplateRoles(groupId: string, roles: string[]) {
-  const templates = await readJson<Record<string, string[]>>(TEMPLATE_FILE, {});
+  const templates = await readJson<Record<string, string[]>>(templateFile(), {});
   templates[groupId] = roles.map((role) => role.trim()).filter(Boolean);
-  await writeJson(TEMPLATE_FILE, templates);
+  await writeJson(templateFile(), templates);
   return templates[groupId];
 }
 
@@ -62,7 +66,7 @@ export async function listGroupServiceRosters(options: {
   since?: string;
   until?: string;
 }) {
-  let rosters = sortRosters(await readJson<GroupServiceRoster[]>(ROSTER_FILE, [])).filter(
+  let rosters = sortRosters(await readJson<GroupServiceRoster[]>(rosterFile(), [])).filter(
     (roster) => roster.groupId === options.groupId,
   );
   if (options.since) {
@@ -79,7 +83,7 @@ export async function getGroupServiceRoster(
   serviceDate: string,
   serviceTime: string,
 ) {
-  const rosters = await readJson<GroupServiceRoster[]>(ROSTER_FILE, []);
+  const rosters = await readJson<GroupServiceRoster[]>(rosterFile(), []);
   const roster = rosters.find(
     (entry) =>
       entry.groupId === groupId &&
@@ -94,7 +98,7 @@ export async function findPreviousGroupServiceRoster(
   serviceDate: string,
   serviceTime: string,
 ) {
-  const rosters = sortRosters(await readJson<GroupServiceRoster[]>(ROSTER_FILE, [])).filter(
+  const rosters = sortRosters(await readJson<GroupServiceRoster[]>(rosterFile(), [])).filter(
     (entry) => entry.groupId === groupId,
   );
   const prevSunday = previousSundayIso(serviceDate);
@@ -118,7 +122,7 @@ export async function saveGroupServiceRoster(input: {
   status: GroupServiceRoster["status"];
   actor: { id: string; name: string };
 }) {
-  const rosters = await readJson<GroupServiceRoster[]>(ROSTER_FILE, []);
+  const rosters = await readJson<GroupServiceRoster[]>(rosterFile(), []);
   const index = rosters.findIndex(
     (entry) =>
       entry.groupId === input.groupId &&
@@ -144,7 +148,7 @@ export async function saveGroupServiceRoster(input: {
             : existing.publishedAt,
       updatedAt: now,
     });
-    await writeJson(ROSTER_FILE, rosters);
+    await writeJson(rosterFile(), rosters);
     return rosters[index];
   }
 
@@ -164,7 +168,7 @@ export async function saveGroupServiceRoster(input: {
     updatedAt: now,
   });
   rosters.push(roster);
-  await writeJson(ROSTER_FILE, rosters);
+  await writeJson(rosterFile(), rosters);
   return roster;
 }
 
@@ -173,7 +177,7 @@ export async function deleteGroupServiceRoster(
   serviceDate: string,
   serviceTime: string,
 ) {
-  const rosters = await readJson<GroupServiceRoster[]>(ROSTER_FILE, []);
+  const rosters = await readJson<GroupServiceRoster[]>(rosterFile(), []);
   const next = rosters.filter(
     (entry) =>
       !(
@@ -183,6 +187,6 @@ export async function deleteGroupServiceRoster(
       ),
   );
   if (next.length === rosters.length) return false;
-  await writeJson(ROSTER_FILE, next);
+  await writeJson(rosterFile(), next);
   return true;
 }

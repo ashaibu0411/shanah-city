@@ -1,8 +1,11 @@
 import { promises as fs } from "fs";
 import path from "path";
+import { jsonDataFile } from "@/lib/json-data-dir";
 import type { WorshipRehearsalRecording } from "@/lib/worship-types";
 
-const RECORDINGS_FILE = path.join(process.cwd(), "data", "worship-rehearsals.json");
+function recordingsFile() {
+  return jsonDataFile("worship-rehearsals.json");
+}
 
 async function readJson<T>(file: string, fallback: T): Promise<T> {
   try {
@@ -28,7 +31,7 @@ export async function listWorshipRehearsalRecordings(options: {
   serviceDate: string;
   serviceTime: string;
 }) {
-  const all = await readJson<WorshipRehearsalRecording[]>(RECORDINGS_FILE, []);
+  const all = await readJson<WorshipRehearsalRecording[]>(recordingsFile(), []);
   return sortRecordings(
     all.filter(
       (entry) =>
@@ -38,24 +41,24 @@ export async function listWorshipRehearsalRecordings(options: {
 }
 
 export async function addWorshipRehearsalRecording(recording: WorshipRehearsalRecording) {
-  const all = await readJson<WorshipRehearsalRecording[]>(RECORDINGS_FILE, []);
+  const all = await readJson<WorshipRehearsalRecording[]>(recordingsFile(), []);
   const next = sortRecordings([recording, ...all.filter((entry) => entry.id !== recording.id)]);
-  await writeJson(RECORDINGS_FILE, next);
+  await writeJson(recordingsFile(), next);
   return recording;
 }
 
 export async function deleteWorshipRehearsalRecording(id: string) {
-  const all = await readJson<WorshipRehearsalRecording[]>(RECORDINGS_FILE, []);
+  const all = await readJson<WorshipRehearsalRecording[]>(recordingsFile(), []);
   const existing = all.find((entry) => entry.id === id);
   if (!existing) return null;
   await writeJson(
-    RECORDINGS_FILE,
+    recordingsFile(),
     all.filter((entry) => entry.id !== id),
   );
   return existing;
 }
 
 export async function getWorshipRehearsalRecording(id: string) {
-  const all = await readJson<WorshipRehearsalRecording[]>(RECORDINGS_FILE, []);
+  const all = await readJson<WorshipRehearsalRecording[]>(recordingsFile(), []);
   return all.find((entry) => entry.id === id) ?? null;
 }

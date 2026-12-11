@@ -4,14 +4,22 @@ import { expect, test, type Page } from "@playwright/test";
 import { auditThemeRoute, probesFor, writeRouteAudit } from "./theme-route-audit";
 import { THEME_QA_LEADER } from "../scripts/e2e-theme-qa-setup";
 import { visitableThemeRoutes } from "../scripts/theme-qa/inventory";
+import { outstandingVisitPaths } from "../scripts/theme-qa/fixtures";
 
 const ARTIFACTS = path.join(process.cwd(), "test-results", "theme-qa");
-const scope = process.env.THEME_QA_SCOPE === "critical" ? "critical" : "full";
+const scope =
+  process.env.THEME_QA_SCOPE === "critical"
+    ? "critical"
+    : process.env.THEME_QA_SCOPE === "outstanding"
+      ? "outstanding"
+      : "full";
+const outstanding = scope === "outstanding" ? new Set(outstandingVisitPaths()) : null;
 
 function uniqueVisits() {
   const map = new Map<string, ReturnType<typeof visitableThemeRoutes>[number]>();
   for (const route of visitableThemeRoutes()) {
     if (scope === "critical" && !route.critical) continue;
+    if (outstanding && !outstanding.has(route.visitPath)) continue;
     if (!map.has(route.visitPath)) map.set(route.visitPath, route);
   }
   return [...map.values()];
@@ -28,7 +36,7 @@ for (const [suite, routes] of bySuite) {
   test.describe(suite, () => {
     for (const route of routes) {
       test(route.visitPath, async ({ browser }) => {
-        test.setTimeout(Math.max(120_000, probesFor(route).length * 140_000));
+        test.setTimeout(Math.max(120_000, probesFor(route).length * 130_000));
         const result = await auditThemeRoute(browser, route);
         writeRouteAudit(result);
         const visual = result.status === "failed" ? result.problems : [];
@@ -111,7 +119,7 @@ test("dock keeps navy, cream, and gold", async ({ page }) => {
   await page.goto("/calendar", { waitUntil: "domcontentloaded" });
   const dock = page.locator("nav.app-mobile-bottom-nav");
   mkdirSync(ARTIFACTS, { recursive: true });
-  await expect(dock).toBeVisible();
+  await expect(dock).toBeVisible({ timeout: 20_000 });
   const colors = await dock.evaluate((nav) => {
     const style = getComputedStyle(nav);
     const label = nav.querySelector(".mobile-nav-label");

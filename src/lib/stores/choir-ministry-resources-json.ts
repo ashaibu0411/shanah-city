@@ -6,14 +6,17 @@ import type {
   ChoirResourceRequest,
   ChoirResourceStore,
 } from "@/lib/choir-resource-types";
+import { jsonDataFile } from "@/lib/json-data-dir";
 
-const FILE = path.join(process.cwd(), "data", "choir-ministry-resources.json");
+function dataFile() {
+  return jsonDataFile("choir-ministry-resources.json");
+}
 
 const EMPTY: ChoirResourceStore = { resources: [], requests: [] };
 
 async function readStore(): Promise<ChoirResourceStore> {
   try {
-    const raw = await fs.readFile(FILE, "utf-8");
+    const raw = await fs.readFile(dataFile(), "utf-8");
     const parsed = JSON.parse(raw) as Partial<ChoirResourceStore>;
     return {
       resources: Array.isArray(parsed.resources) ? parsed.resources : [],
@@ -25,8 +28,8 @@ async function readStore(): Promise<ChoirResourceStore> {
 }
 
 async function writeStore(store: ChoirResourceStore) {
-  await fs.mkdir(path.dirname(FILE), { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify(store, null, 2));
+  await fs.mkdir(path.dirname(dataFile()), { recursive: true });
+  await fs.writeFile(dataFile(), JSON.stringify(store, null, 2));
 }
 
 export async function listChoirMinistryResourcesJson(groupId: string) {

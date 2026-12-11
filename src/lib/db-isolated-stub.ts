@@ -4,6 +4,25 @@ import type { PrismaClient } from "@prisma/client";
  * Synthetic stand-in used only when MARRIAGE_E2E_ISOLATED=1.
  * List queries are empty. Nothing here reads production data or opens a database connection.
  */
+function fixtureId(args: unknown) {
+  if (!args || typeof args !== "object") return null;
+  const id = (args as { where?: { id?: unknown } }).where?.id;
+  return typeof id === "string" && id.startsWith("theme-qa-") ? id : null;
+}
+
+function fixtureRow(id: string) {
+  const now = "2026-12-10T18:00:00.000Z";
+  return {
+    id,
+    name: "Synthetic Member",
+    title: "Synthetic record",
+    status: "active",
+    userId: "theme-qa-leader",
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
 function isolatedModel() {
   return new Proxy(
     {},
@@ -12,7 +31,12 @@ function isolatedModel() {
         if (property === "then") return undefined;
         const name = String(property);
         if (name === "findMany" || name === "groupBy") return async () => [];
-        if (name === "findFirst" || name === "findUnique") return async () => null;
+        if (name === "findFirst" || name === "findUnique") {
+          return async (args?: unknown) => {
+            const id = fixtureId(args);
+            return id ? fixtureRow(id) : null;
+          };
+        }
         if (name === "findFirstOrThrow" || name === "findUniqueOrThrow") {
           return async () => {
             throw new Error("Synthetic isolated record was not found.");

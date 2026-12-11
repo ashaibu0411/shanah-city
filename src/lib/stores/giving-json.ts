@@ -2,9 +2,11 @@ import { promises as fs } from "fs";
 import path from "path";
 import type { GivingFund, GivingMethod, GivingRecord } from "@/lib/giving-types";
 import { normalizeGivingEmail } from "@/lib/giving-types";
+import { jsonDataDir } from "@/lib/json-data-dir";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const GIVING_FILE = path.join(DATA_DIR, "giving-records.json");
+function givingFile() {
+  return path.join(jsonDataDir(), "giving-records.json");
+}
 
 async function readJson<T>(file: string, fallback: T): Promise<T> {
   try {
@@ -16,12 +18,12 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
 }
 
 async function writeJson<T>(file: string, data: T) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.mkdir(jsonDataDir(), { recursive: true });
   await fs.writeFile(file, JSON.stringify(data, null, 2));
 }
 
 async function readRecords() {
-  return readJson<GivingRecord[]>(GIVING_FILE, []);
+  return readJson<GivingRecord[]>(givingFile(), []);
 }
 
 function sortRecords(records: GivingRecord[]) {
@@ -124,7 +126,7 @@ export async function createGivingRecord(input: {
   };
 
   records.push(record);
-  await writeJson(GIVING_FILE, records);
+  await writeJson(givingFile(), records);
   return record;
 }
 
@@ -154,7 +156,7 @@ export async function updateGivingRecord(
     ...update,
     updatedAt: new Date().toISOString(),
   };
-  await writeJson(GIVING_FILE, records);
+  await writeJson(givingFile(), records);
   return records[index];
 }
 
@@ -162,7 +164,7 @@ export async function deleteGivingRecord(id: string) {
   const records = await readRecords();
   const next = records.filter((record) => record.id !== id);
   if (next.length === records.length) return false;
-  await writeJson(GIVING_FILE, next);
+  await writeJson(givingFile(), next);
   return true;
 }
 
@@ -182,7 +184,7 @@ export async function markThankYouSent(id: string) {
     thankYouSentAt: now,
     updatedAt: now,
   };
-  await writeJson(GIVING_FILE, records);
+  await writeJson(givingFile(), records);
   return records[index];
 }
 
@@ -218,7 +220,7 @@ export async function linkGivingRecordsToUser(email: string, userId: string) {
   }
 
   if (linked > 0) {
-    await writeJson(GIVING_FILE, records);
+    await writeJson(givingFile(), records);
   }
 
   return linked;

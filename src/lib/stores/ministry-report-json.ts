@@ -1,5 +1,4 @@
 import { promises as fs } from "fs";
-import path from "path";
 import {
   getReportTemplateForGroup,
   isReportableMinistryGroup,
@@ -12,9 +11,11 @@ import {
   type MinistryReportSummary,
 } from "@/lib/ministry-report-types";
 import { getGroups } from "@/lib/group-server";
+import { jsonDataDir, jsonDataFile } from "@/lib/json-data-dir";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const REPORTS_FILE = path.join(DATA_DIR, "ministry-leader-reports.json");
+function reportsFile() {
+  return jsonDataFile("ministry-leader-reports.json");
+}
 
 async function readJson<T>(file: string, fallback: T): Promise<T> {
   try {
@@ -26,12 +27,12 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
 }
 
 async function writeJson<T>(file: string, data: T) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.mkdir(jsonDataDir(), { recursive: true });
   await fs.writeFile(file, JSON.stringify(data, null, 2));
 }
 
 async function readReports() {
-  return readJson<MinistryLeaderReport[]>(REPORTS_FILE, []);
+  return readJson<MinistryLeaderReport[]>(reportsFile(), []);
 }
 
 function sortReports(reports: MinistryLeaderReport[]) {
@@ -161,7 +162,7 @@ export async function saveMinistryReport(input: {
             ? undefined
             : existing.submittedByName,
     };
-    await writeJson(REPORTS_FILE, reports);
+    await writeJson(reportsFile(), reports);
     return reports[index];
   }
 
@@ -184,7 +185,7 @@ export async function saveMinistryReport(input: {
   };
 
   reports.push(report);
-  await writeJson(REPORTS_FILE, reports);
+  await writeJson(reportsFile(), reports);
   return report;
 }
 
@@ -219,7 +220,7 @@ export async function reviewMinistryReport(input: {
     updatedAt: now,
   };
 
-  await writeJson(REPORTS_FILE, reports);
+  await writeJson(reportsFile(), reports);
   return reports[index];
 }
 

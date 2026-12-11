@@ -56,10 +56,11 @@ jobs:
           node-version: "20"
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:theme:qa:browser
         env:
           THEME_QA_SCOPE: full
+      - run: npm run test:theme:qa:devices
       - uses: actions/upload-artifact@v4
         if: always()
         with:

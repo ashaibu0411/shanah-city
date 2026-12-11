@@ -9,9 +9,11 @@ import {
   defaultScheduleDateInput,
 } from "@/lib/devotion-utils";
 import type { Devotion } from "@/lib/types";
+import { jsonDataDir } from "@/lib/json-data-dir";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const DEVOTIONS_FILE = path.join(DATA_DIR, "devotions.json");
+function devotionsFile() {
+  return path.join(jsonDataDir(), "devotions.json");
+}
 
 async function readJson<T>(file: string, fallback: T): Promise<T> {
   try {
@@ -23,12 +25,12 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
 }
 
 async function writeJson<T>(file: string, data: T) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.mkdir(jsonDataDir(), { recursive: true });
   await fs.writeFile(file, JSON.stringify(data, null, 2));
 }
 
 export async function getDevotions(options?: { includeUnpublished?: boolean; tag?: string }) {
-  const devotions = await readJson<Devotion[]>(DEVOTIONS_FILE, []);
+  const devotions = await readJson<Devotion[]>(devotionsFile(), []);
   let sorted = [...devotions].sort(sortDevotionsForDisplay);
 
   if (options?.tag) {
@@ -84,7 +86,7 @@ export async function createDevotion(
 
   const devotions = await getDevotions({ includeUnpublished: true });
   devotions.unshift(devotion);
-  await writeJson(DEVOTIONS_FILE, devotions);
+  await writeJson(devotionsFile(), devotions);
   return devotion;
 }
 
@@ -160,7 +162,7 @@ export async function updateDevotion(
     updatedAt: new Date().toISOString(),
   };
 
-  await writeJson(DEVOTIONS_FILE, devotions);
+  await writeJson(devotionsFile(), devotions);
   return devotions[index];
 }
 
@@ -168,7 +170,7 @@ export async function deleteDevotion(id: string) {
   const devotions = await getDevotions({ includeUnpublished: true });
   const next = devotions.filter((devotion) => devotion.id !== id);
   if (next.length === devotions.length) return false;
-  await writeJson(DEVOTIONS_FILE, next);
+  await writeJson(devotionsFile(), next);
   return true;
 }
 

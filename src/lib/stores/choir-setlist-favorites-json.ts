@@ -1,7 +1,10 @@
 import { promises as fs } from "fs";
 import path from "path";
+import { jsonDataFile } from "@/lib/json-data-dir";
 
-const FILE = path.join(process.cwd(), "data", "choir-setlist-favorites.json");
+function dataFile() {
+  return jsonDataFile("choir-setlist-favorites.json");
+}
 
 type ChoirSetlistFavoritesRecord = {
   userId: string;
@@ -11,7 +14,7 @@ type ChoirSetlistFavoritesRecord = {
 
 async function readRecords(): Promise<ChoirSetlistFavoritesRecord[]> {
   try {
-    const raw = await fs.readFile(FILE, "utf-8");
+    const raw = await fs.readFile(dataFile(), "utf-8");
     return JSON.parse(raw) as ChoirSetlistFavoritesRecord[];
   } catch {
     return [];
@@ -19,8 +22,8 @@ async function readRecords(): Promise<ChoirSetlistFavoritesRecord[]> {
 }
 
 async function writeRecords(records: ChoirSetlistFavoritesRecord[]) {
-  await fs.mkdir(path.dirname(FILE), { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify(records, null, 2));
+  await fs.mkdir(path.dirname(dataFile()), { recursive: true });
+  await fs.writeFile(dataFile(), JSON.stringify(records, null, 2));
 }
 
 export async function getChoirSetlistFavoriteIds(userId: string) {
