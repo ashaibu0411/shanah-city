@@ -79,12 +79,64 @@ function usDigits(value: string) {
   return "";
 }
 
-export function memberNameForPhone(phone: string, people: { name: string; displayName?: string | null; phone: string | null }[]) {
+export function memberMatchForPhone(
+  phone: string,
+  people: { id?: string; name: string; displayName?: string | null; phone: string | null }[],
+  preferredName?: string | null,
+) {
   const target = usDigits(phone);
   if (!target) return null;
-  const person = people.find((row) => usDigits(row.phone ?? "") === target);
-  const name = (person?.displayName || person?.name || "").trim();
-  return name || null;
+  const matches = people.filter((row) => usDigits(row.phone ?? "") === target);
+  if (!matches.length) return null;
+  const preferred = (preferredName ?? "").trim().toLowerCase();
+  const named = preferred
+    ? matches.find((row) => (row.displayName || row.name).trim().toLowerCase() === preferred)
+    : undefined;
+  const person = named ?? matches[0];
+  const name = (person.displayName || person.name).trim();
+  return name ? { name, userId: person.id ?? "" } : null;
+}
+
+export function memberNameForPhone(
+  phone: string,
+  people: { id?: string; name: string; displayName?: string | null; phone: string | null }[],
+  preferredName?: string | null,
+) {
+  return memberMatchForPhone(phone, people, preferredName)?.name ?? null;
+}
+
+export const WHATSAPP_KIDS_TEMPLATES = [
+  { key: "kids_checkin_confirmation", label: "Check-in confirmation" },
+  { key: "kids_request_parent", label: "Request Parent" },
+  { key: "kids_ready_for_pickup", label: "Ready for pickup" },
+  { key: "kids_urgent_attention", label: "Urgent parent attention" },
+  { key: "kids_checkout_confirmation", label: "Checkout confirmation" },
+] as const;
+
+export type WhatsAppTemplateState = "approved" | "pending" | "rejected" | "unconfigured";
+
+/** Approved means a template SID is configured. Pending and rejected stay empty until Meta reports them. */
+export function whatsAppTemplateBoard(input: { approvedSids: string[]; kidsConfigured?: string }) {
+  const kids = new Map<string, string>();
+  for (const part of (input.kidsConfigured ?? "").split(",")) {
+    const [key, sid] = part.split("=");
+    if (key?.trim() && /^HX[0-9a-f]{32}$/i.test((sid ?? "").trim())) kids.set(key.trim(), sid.trim());
+  }
+  const rows = WHATSAPP_KIDS_TEMPLATES.map((item) => {
+    const sid = kids.get(item.key) ?? "";
+    const state: WhatsAppTemplateState = sid ? "approved" : "unconfigured";
+    return { ...item, sid, state };
+  });
+  const known = new Set(rows.map((row) => row.sid).filter(Boolean));
+  const extra = input.approvedSids
+    .filter((sid) => !known.has(sid))
+    .map((sid) => ({ key: sid, label: "Approved template", sid, state: "approved" as const }));
+  return {
+    approved: [...rows.filter((row) => row.state === "approved"), ...extra],
+    pending: [] as { key: string; label: string; sid: string; state: "pending" }[],
+    rejected: [] as { key: string; label: string; sid: string; state: "rejected" }[],
+    unconfigured: rows.filter((row) => row.state === "unconfigured"),
+  };
 }
 
 /** Separate from the SMS budget. A missing saved limit uses the same $25 ceiling. */

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SaveChurchContact } from "@/components/communications/SaveChurchContact";
 import { Composer, type MemberHit, type Review } from "./composer";
-import { WhatsAppInbox } from "./whatsapp-inbox";
+import { sampleWhatsApp, WhatsAppInbox } from "./whatsapp-inbox";
 import "./communications.css";
 
 const SECTIONS = ["", "compose", "schedule", "audience", "templates", "history", "consent", "delivery", "usage", "settings", "sms", "push", "email", "whatsapp", "kids", "finance"] as const;
@@ -23,7 +23,7 @@ const CHANNEL_COPY: Record<string, { name: string; short: string; detail: string
   finance: { name: "Finance", short: "Thank-you and receipt", detail: "A future verified contribution can send a thank-you text with a secure receipt link when that donor has SMS consent and the monthly limit allows it. The text does not ask for another gift. Gifts already acknowledged are not texted again. Texts prepared from 9:00 PM to 8:00 AM Denver wait until morning." },
 };
 
-export default function CommunicationsWorkspace({ section, role, canApprove, canEditSettings, canManageTemplates, filter = "" }: { section: string; role: string; canApprove: boolean; canEditSettings: boolean; canManageTemplates: boolean; filter?: string }) {
+export default function CommunicationsWorkspace({ section, role, canApprove, canEditSettings, canManageTemplates, filter = "", sample = false }: { section: string; role: string; canApprove: boolean; canEditSettings: boolean; canManageTemplates: boolean; filter?: string; sample?: boolean }) {
   const router = useRouter();
   const [more, setMore] = useState(false);
   const [data, setData] = useState<Record<string, unknown>>({});
@@ -58,6 +58,10 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
   }, []);
 
   useEffect(() => {
+    if (sample) {
+      setLoading(false);
+      return;
+    }
     const view = current === "delivery" ? "history" : current === "audience" || current === "templates" || current === "history" || current === "consent" || current === "usage" ? current : "overview";
     const audience = current === "audience" ? `&audience=${encodeURIComponent(audienceKey)}` : "";
     const search = current === "consent" ? `&q=${encodeURIComponent(query)}` : "";
@@ -70,7 +74,7 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
       })
       .catch(() => setError("Unable to load communications."))
       .finally(() => setLoading(false));
-  }, [current, audienceKey, query]);
+  }, [current, audienceKey, query, sample]);
 
   useEffect(() => {
     const needle = memberQuery.trim();
@@ -181,7 +185,7 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
   ] as const;
 
   return (
-    <div className="comm-shell">
+    <div className={current === "whatsapp" ? "comm-shell is-whatsapp" : "comm-shell"}>
       <nav className="comm-side" aria-label="Communications">
         <p>Communications</p>
         {side.map(([key, label]) => (
@@ -191,7 +195,7 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
       </nav>
       <div className="comm-column">
         <div className="comm-scroll">
-          {current === "" ? <Dashboard href={href} data={data} loading={loading} error={error} /> : <Link className="comm-back" href={href("")}>← Overview</Link>}
+          {current === "" ? <Dashboard href={href} data={data} loading={loading} error={error} /> : current === "whatsapp" ? null : <Link className="comm-back" href={href("")}>← Overview</Link>}
           {error && current !== "" ? <p className="comm-alert" role="alert">{error}</p> : null}
           {current === "compose" || current === "schedule" ? (
             <Composer
@@ -243,7 +247,7 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
           {current === "history" || current === "delivery" ? <History data={data} loading={loading} canApprove={canApprove} onAction={campaignAction} onEdit={editCampaign} delivery={current === "delivery"} filter={filter} /> : null}
           {current === "consent" ? <Consent data={data} loading={loading} query={query} onQuery={setQuery} filter={filter} /> : null}
           {current === "usage" ? <Usage data={data} loading={loading} /> : null}
-          {current === "whatsapp" ? <WhatsAppInbox /> : CHANNEL_COPY[current] ? <ChannelPage id={current} /> : null}
+          {current === "whatsapp" ? <WhatsAppInbox preview={sample ? sampleWhatsApp : undefined} /> : CHANNEL_COPY[current] ? <ChannelPage id={current} /> : null}
           {current === "settings" ? (
             <form className="comm-page" onSubmit={(event) => {
               event.preventDefault();
