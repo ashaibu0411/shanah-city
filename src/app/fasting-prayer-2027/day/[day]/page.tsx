@@ -38,6 +38,13 @@ export default async function FastingPrayerDay({ params }: { params: Promise<{ d
           <FastingShiftYourMorningZoomButton />
         </div>
       </header>
+      {day === 12 ? (
+        <section className="reading-keep mt-3 rounded-xl bg-[#10264a] p-4 text-white">
+          <h2 className="text-lg font-semibold text-white">Upper Room prayer chain</h2>
+          <p className="mt-2 text-sm text-[#f4efe4]">Tonight, 6:00 PM to 1:00 AM Denver time. The seven-hour guide is open now. This day’s fasting booklet remains below.</p>
+          <Link className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-[#fbf7ef] px-4 font-semibold text-[#10264a]" href="/upper-room">Open prayer guide</Link>
+        </section>
+      ) : null}
       <section
         id="prayer-times"
         className="reading-keep mt-3 rounded-xl border border-night-900/10 bg-white p-3 sm:p-4 dark:border-white/10 dark:bg-white/5"

@@ -3850,3 +3850,11 @@ model CertificateAudit {
 
   @@index([certificateId])
 }
+
+/** Live overrides for the Upper Room prayer chain. The original six sessions stay in code. */
+model UpperRoomControl {
+  id        String   @id
+  stateJson String
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}
