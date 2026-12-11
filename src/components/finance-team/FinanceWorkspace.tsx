@@ -19,6 +19,7 @@ import { FinanceTeamAccess, type FinanceAccessMember } from "@/components/financ
 import { FinanceNavHeader, useFinanceNavOffset } from "@/components/finance-team/FinanceNavHeader";
 import { FinancePdfViewer } from "@/components/finance-team/FinancePdfViewer";
 import { ProcessorReconciliation } from "@/components/finance-team/ProcessorReconciliation";
+import { PayoutBankPanel } from "@/components/finance-team/PayoutBankPanel";
 import { FinancePaymentMethods } from "@/components/finance-team/FinancePaymentMethods";
 import type { FinanceMemberMatch } from "@/lib/finance-team/member-search";
 import { financeHref, financeParent, safeFinanceFrom } from "@/lib/finance-team/navigation";
@@ -32,7 +33,7 @@ const PRIMARY = [
   ["reports", "Reports"],
 ] as const;
 
-const FULL_SECTIONS = new Set(["record", "pending", "activity", "reports", "reconcile", "reconciliation", "service-counts/reconciliation", "donors", "thanks", "statements", "settings", "categories", "covenant"]);
+const FULL_SECTIONS = new Set(["record", "pending", "activity", "reports", "reconcile", "reconciliation", "payouts", "service-counts/reconciliation", "donors", "thanks", "statements", "settings", "categories", "covenant"]);
 
 const MORE = [
   ["sheets", "Weekly sheets"],
@@ -150,6 +151,8 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
     setSectionError(null);
     const path = section === "reports" || section === "statements" || section === "service-counts/reconciliation"
       ? "report"
+      : section === "payouts"
+        ? "payouts"
       : section === "" || section === "reconciliation" || section === "reconcile"
         ? "dashboard"
       : section === "count" || section === "record" ? "sheets"
@@ -855,6 +858,13 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
       {section === "sheets" ? <SheetList sample={sample} data={data} loading={sectionLoading} error={sectionError} canApprove={sample || data.canApprove === true} onRetry={() => setReloadTick((value) => value + 1)} onApprove={(countId) => void post({ action: "approve-count", countId })} onReopen={(countId) => void post({ action: "reopen-count", countId, reason: "Correction after review" })} onOpenPdf={setPdfDoc} /> : null}
       {section === "pending" ? <PendingList data={data} sample={sample} loading={sectionLoading} onNav={rememberNav} onVerify={(contributionId) => void post({ action: "verify", contributionId })} /> : null}
       {section === "activity" ? <ActivityList sample={sample} data={data} loading={sectionLoading} onOpenPdf={setPdfDoc} /> : null}
+      {section === "payouts" ? (
+        sample || canViewReconciliation ? (
+          <PayoutBankPanel sample={sample} canPreview={sample || canPreviewReconciliation} canApprove={sample || canApproveReconciliation} canExport={sample || canExportReconciliation} />
+        ) : (
+          <p className="fin-page fin-meta">Payout and bank reconciliation is not available for this account.</p>
+        )
+      ) : null}
       {section === "reconciliation" || section === "reconcile" ? (
         viewReconciliation ? (
           <ProcessorReconciliation
@@ -910,11 +920,11 @@ function managementItems(scope: string, canManageAccess: boolean, canViewReconci
     ...(canManageAccess ? [["access", "Finance Team Access"] as const] : []),
     ...(limited ? [] : [
       ["sheets", "Weekly sheets"] as const,
-      ...(canViewReconciliation ? [["reconciliation", "Processor Reconciliation"] as const] : []),
+      ...(canViewReconciliation ? [["reconciliation", "Processor Reconciliation"] as const, ["payouts", "Payouts and bank"] as const] : []),
       ["service-counts/reconciliation", "Service Count Reconciliation"] as const,
       ...shared,
     ]),
-    ...(limited && canViewReconciliation ? [["reconciliation", "Processor Reconciliation"] as const] : []),
+    ...(limited && canViewReconciliation ? [["reconciliation", "Processor Reconciliation"] as const, ["payouts", "Payouts and bank"] as const] : []),
   ];
 }
 
@@ -923,7 +933,7 @@ function FinanceSide({ section, sample, scope, canManageAccess, canViewReconcili
   const links: Array<[string, string]> = [
     ...(full ? [["", "Overview"], ["activity", "Activity"], ["reports", "Reports"], ["sheets", "Service Counts"], ["covenant", "Covenant Partners"]] as Array<[string, string]> : []),
     ...(scope === "counts" ? [["sheets", "Service Counts"] as [string, string]] : []),
-    ...(canViewReconciliation ? [["reconciliation", "Reconciliation"] as [string, string]] : []),
+    ...(canViewReconciliation ? [["reconciliation", "Reconciliation"] as [string, string], ["payouts", "Payouts and bank"] as [string, string]] : []),
     ...(full ? [["settings", "Finance Settings"] as [string, string]] : []),
     ...(canManageAccess ? [["access", "Finance Team Access"] as [string, string]] : []),
   ];
@@ -1446,7 +1456,7 @@ function ActivityList({ sample, data, loading, onOpenPdf }: { sample: boolean; d
         : selected.payoutStatus === "stripe_balance_available"
           ? "Became available in Stripe. Bank deposit is not confirmed."
           : selected.payoutStatus === "provider_settled"
-            ? "Processor settlement date recorded."
+            ? "Payout sent by the processor. Bank deposit is not confirmed."
             : "Not recorded";
     return (
       <div className="fin-page">
@@ -1805,6 +1815,7 @@ function ReportView({ data, sample, canViewReconciliation, report, onOpenPdf }: 
           )}
           <Link className="fin-secondary" href={hrefFor("service-counts/reconciliation", sample)}>Service Count Reconciliation</Link>
           {canViewReconciliation ? <Link className="fin-secondary" href={hrefFor("reconciliation", sample)}>Processor Reconciliation</Link> : null}
+          {canViewReconciliation ? <Link className="fin-secondary" href={hrefFor("payouts", sample)}>Payouts and bank</Link> : null}
         </div>
       </div>
     </div>
@@ -2206,7 +2217,7 @@ function DonorAvatar({ userId, name }: { userId?: string | null; name: string })
 }
 
 function titleFor(section: string) {
-  return ({ record: "Record a gift", count: "Sunday count", sheets: "Service counts", pending: "Pending review", activity: "Activity", reconcile: "Processor Reconciliation", reconciliation: "Processor Reconciliation", "service-counts/reconciliation": "Service Count Reconciliation", donors: "Donors", thanks: "Thank-you", reports: "Contribution Reports", statements: "Statements", settings: "Finance settings", categories: "Offering categories", covenant: "Covenant Partners", access: "Finance Team Access" } as Record<string, string>)[section] ?? "Finance";
+  return ({ record: "Record a gift", count: "Sunday count", sheets: "Service counts", pending: "Pending review", activity: "Activity", reconcile: "Processor Reconciliation", reconciliation: "Processor Reconciliation", payouts: "Payouts and bank", "service-counts/reconciliation": "Service Count Reconciliation", donors: "Donors", thanks: "Thank-you", reports: "Contribution Reports", statements: "Statements", settings: "Finance settings", categories: "Offering categories", covenant: "Covenant Partners", access: "Finance Team Access" } as Record<string, string>)[section] ?? "Finance";
 }
 
 function subtitleFor(section: string) {

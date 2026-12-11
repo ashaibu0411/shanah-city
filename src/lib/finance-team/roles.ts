@@ -223,7 +223,7 @@ export function financeSectionAllowed(input: {
   const canRead = check("read");
   const canCount = check("count_read");
   const canManage = Boolean(input.canManageAccess) || Boolean(input.isSeniorPastor);
-  if (section === "reconciliation" || section === "reconcile") return check("reconcile_view");
+  if (section === "reconciliation" || section === "reconcile" || section === "payouts") return check("reconcile_view");
   if (section === "access") return canManage;
   if (section === "" || section === "more") return canRead || canCount || canManage || check("reconcile_view");
   if (section === "count" || section === "sheets") return canRead || canCount;

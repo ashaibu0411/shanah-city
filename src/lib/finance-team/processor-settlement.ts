@@ -133,6 +133,6 @@ export function payoutStatusLabel(status: string | null | undefined) {
   if (status === "voided") return "Voided";
   if (status === "stripe_balance_pending") return "Pending in Stripe";
   if (status === "stripe_balance_available") return "Available in Stripe. Bank payout not matched.";
-  if (status === "provider_settled") return "Processor settlement date recorded.";
+  if (status === "provider_settled") return "Payout sent by the processor. Bank deposit is not confirmed.";
   return "Not recorded";
 }
