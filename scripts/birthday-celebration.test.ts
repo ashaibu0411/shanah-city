@@ -3,9 +3,11 @@ import fs from "node:fs";
 import {
   BIRTHDAY_HEADING,
   DEFAULT_BIRTHDAY_MESSAGES,
+  birthdayCelebrationMemberId,
   birthdayPublishResult,
   buildCelebrationContent,
   canSeeBirthdayCelebration,
+  celebrationPortraitUrl,
   chooseBirthdayMessage,
   parishEligibility,
   planBirthdayCelebrations,
@@ -88,6 +90,51 @@ const automatic = planBirthdayCelebrations({
 assert.equal(automatic.blocked, null);
 assert.equal(automatic.posts.length, 2);
 assert.notEqual(automatic.posts[0].postId, automatic.posts[1].postId);
+assert.equal(birthdayCelebrationMemberId(automatic.posts[0].postId), "local-1");
+assert.equal(birthdayCelebrationMemberId(automatic.posts[1].postId), "other");
+assert.equal(automatic.posts[0].avatarUrl, null);
+
+const portraits = planBirthdayCelebrations({
+  today: "2027-03-14",
+  hour: 7,
+  paused: false,
+  policy: "march-1",
+  mode: "automatic",
+  templates,
+  usedTemplateIds: [],
+  existing: [],
+  people: [
+    person({ userId: "with-photo", avatarUrl: "avatar:with-photo" }),
+    person({ userId: "no-photo", name: "Kojo Mensah", avatarUrl: null }),
+  ],
+});
+assert.equal(portraits.posts.length, 2);
+assert.equal(portraits.posts[0].avatarUrl, "/api/profile/avatar?userId=with-photo");
+assert.equal(portraits.posts[1].avatarUrl, null);
+assert.equal(portraits.posts[0].displayName, "Ama Boateng");
+assert.equal(celebrationPortraitUrl("with-photo", "avatar:with-photo"), "/api/profile/avatar?userId=with-photo");
+assert.equal(celebrationPortraitUrl("with-photo", "blob:with-photo"), "/api/profile/avatar?userId=with-photo");
+assert.equal(celebrationPortraitUrl("with-photo", "member@shanahcity.org"), null);
+assert.equal(celebrationPortraitUrl("with-photo", ""), null);
+
+const manualPortrait = planBirthdayCelebrations({
+  today: "2027-03-14",
+  hour: 12,
+  paused: false,
+  policy: "march-1",
+  mode: "manual",
+  manualUserId: "with-photo",
+  templates,
+  usedTemplateIds: [],
+  existing: [],
+  people: [
+    person({ userId: "with-photo", avatarUrl: "avatar:with-photo" }),
+    person({ userId: "no-photo", name: "Kojo Mensah" }),
+  ],
+});
+assert.equal(manualPortrait.posts.length, 1);
+assert.equal(manualPortrait.posts[0].userId, "with-photo");
+assert.equal(manualPortrait.posts[0].avatarUrl, "/api/profile/avatar?userId=with-photo");
 assert.equal(automatic.posts[0].content.includes("Ama Boateng"), true);
 assert.equal(automatic.posts[0].content.includes("@"), false);
 assert.equal(/\b(19|20)\d{2}\b/.test(automatic.posts[0].content), false);
@@ -218,5 +265,12 @@ const migration = fs.readFileSync("prisma/migrations/20261211140000_birthday_aut
 assert.match(migration, /privacyException/);
 assert.match(migration, /"celebrationPolicy" = 'chosen'/);
 assert.equal(/SET\s+"shareInCommunity"/i.test(migration), false);
+assert.match(server, /mediaUrl: current\.avatarUrl/);
+const card = fs.readFileSync("src/components/birthday/BirthdayCelebrationCard.tsx", "utf8");
+assert.match(card, /\/api\/profile\/avatar\?userId=/);
+assert.match(card, /bg-\[#e7c98a\]/);
+const feed = fs.readFileSync("src/components/community/CommunityPostCard.tsx", "utf8");
+assert.match(feed, /memberId=\{birthdayMemberId\}/);
+assert.match(feed, /Leave a birthday wish/);
 
 console.log("birthday-celebration.test.ts OK");

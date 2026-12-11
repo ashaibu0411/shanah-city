@@ -24,6 +24,7 @@ import { canUseDelegatedPermission } from "@/lib/delegated-permissions-server";
 import { prisma } from "@/lib/db";
 import { denverIsoDate } from "@/lib/finance-team/periods";
 import { recordPushInboxItem } from "@/lib/push-inbox-server";
+import { cancelPendingBirthdayProfileReminder, profileCampaignView } from "@/lib/birthday-profile-campaign-server";
 import type { PublicMember } from "@/lib/auth-types";
 
 export async function canManageBirthdays(user: Pick<PublicMember, "id"> | null) {
@@ -97,6 +98,7 @@ export async function saveOwnBirthday(
       celebrationPolicy: privacyException ? current?.celebrationPolicy ?? "chosen" : "automatic",
     },
   });
+  await cancelPendingBirthdayProfileReminder(userId);
   return readBirthdayPreferences(saved.userId);
 }
 
@@ -126,6 +128,7 @@ async function loadCenterRecords() {
         campusId: true,
         participationType: true,
         avatarUrl: true,
+        pushEnabled: true,
       },
     }),
     prisma.memberBirthday.findMany(),
@@ -158,6 +161,7 @@ function peopleFrom(records: Awaited<ReturnType<typeof loadCenterRecords>>): Bir
       guardianConsent: birthday?.guardianConsent ?? false,
       privacyException: birthday?.privacyException ?? false,
       avatarUrl: user.avatarUrl,
+      pushEnabled: user.pushEnabled,
     };
   });
 }
@@ -232,6 +236,7 @@ export async function birthdayCenterSnapshot(today = denverIsoDate()) {
       detail: row.detail,
       createdAt: row.createdAt.toISOString(),
     })),
+    profileCampaign: await profileCampaignView(people),
   };
 }
 

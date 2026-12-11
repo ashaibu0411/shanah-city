@@ -12,6 +12,7 @@ import {
   saveParishStanding,
   savePrivacyException,
 } from "@/lib/birthday-server";
+import { sendBirthdayProfileCampaign } from "@/lib/birthday-profile-campaign-server";
 
 export const runtime = "nodejs";
 
@@ -76,6 +77,12 @@ export async function POST(request: Request) {
     if (action === "privacy") {
       await savePrivacyException(access.user.id, String((body as { userId?: unknown }).userId ?? ""), Boolean((body as { exception?: unknown }).exception));
       return json({ ok: true });
+    }
+    if (action === "send-profile-campaign") {
+      if ((body as { confirm?: unknown }).confirm !== "send") {
+        return json({ error: "Confirm the send before notifying members." }, 400);
+      }
+      return json(await sendBirthdayProfileCampaign(access.user.id));
     }
     return json({ error: "Unknown action." }, 400);
   } catch (error) {
