@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
+import { createIsolatedPrismaStub } from "@/lib/db-isolated-stub";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -27,7 +28,8 @@ function createPrismaClient() {
 
 function getPrismaClient() {
   if (!globalForPrisma.prisma) {
-    globalForPrisma.prisma = createPrismaClient();
+    globalForPrisma.prisma =
+      process.env.MARRIAGE_E2E_ISOLATED === "1" ? createIsolatedPrismaStub() : createPrismaClient();
   }
   return globalForPrisma.prisma;
 }

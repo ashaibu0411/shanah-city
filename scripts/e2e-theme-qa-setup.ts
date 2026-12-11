@@ -1,0 +1,48 @@
+import bcrypt from "bcryptjs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { prepareE2eIsolatedData, E2E_DATA } from "../e2e/helpers/e2e-isolated-data";
+
+export const THEME_QA_LEADER = {
+  id: "theme-qa-leader",
+  email: "theme-qa-leader@test.local",
+  name: "Theme QA Leader",
+  password: "ThemeQaLeader!local",
+};
+
+export default async function globalSetup() {
+  await prepareE2eIsolatedData();
+  const file = join(E2E_DATA, "users.json");
+  const users = JSON.parse(readFileSync(file, "utf8")) as Array<Record<string, unknown>>;
+  const now = new Date().toISOString();
+  users.push({
+    id: THEME_QA_LEADER.id,
+    name: THEME_QA_LEADER.name,
+    email: THEME_QA_LEADER.email,
+    campusId: "colorado",
+    role: "leader",
+    participationType: "member",
+    notificationPrefs: {
+      pushEnabled: false,
+      devotions: false,
+      messages: false,
+      groupChat: false,
+      announcements: false,
+      worship: false,
+      kids: false,
+    },
+    passwordHash: await bcrypt.hash(THEME_QA_LEADER.password, 10),
+    family: [],
+    createdAt: now,
+    updatedAt: now,
+  });
+  writeFileSync(file, JSON.stringify(users, null, 2));
+  const stampDir = join(process.cwd(), "test-results", "theme-qa");
+  mkdirSync(stampDir, { recursive: true });
+  const keepResults = process.env.THEME_QA_KEEP_RESULTS === "1" || existsSync(join(stampDir, ".keep"));
+  if (!keepResults) {
+    rmSync(join(stampDir, "routes"), { recursive: true, force: true });
+    writeFileSync(join(stampDir, "started-at.txt"), String(Date.now()));
+  }
+  console.log("e2e-theme-qa-setup: synthetic leader ready");
+}

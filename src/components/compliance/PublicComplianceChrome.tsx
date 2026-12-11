@@ -1,10 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AppShellProvider } from "@/components/app/AppShellContext";
 import { brandLogos, site } from "@/lib/site";
 
 export function PublicComplianceChrome({ children }: { children: ReactNode }) {
   const year = new Date().getFullYear();
   return (
+    <AppShellProvider>
     <div className="min-h-screen bg-[#f8f7f4] text-[#17191c]">
       <header className="border-b border-[#e5dfd4] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
@@ -39,5 +41,6 @@ export function PublicComplianceChrome({ children }: { children: ReactNode }) {
         </div>
       </footer>
     </div>
+    </AppShellProvider>
   );
 }

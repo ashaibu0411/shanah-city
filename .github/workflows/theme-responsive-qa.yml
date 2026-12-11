@@ -1,0 +1,68 @@
+name: Theme and responsive QA
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Critical scan blocks pull requests. The full scan is scheduled and can be started by hand.
+        type: choice
+        options:
+          - critical
+          - full
+        default: full
+  schedule:
+    - cron: "30 9 * * 1"
+
+concurrency:
+  group: theme-responsive-qa-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  critical:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'critical')
+    name: critical theme checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:theme:qa:browser
+        env:
+          THEME_QA_SCOPE: critical
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: theme-qa-critical
+          path: test-results/theme-qa
+          if-no-files-found: ignore
+
+  full:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.scope != 'critical')
+    name: full theme route scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:theme:qa:browser
+        env:
+          THEME_QA_SCOPE: full
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: theme-qa-full
+          path: test-results/theme-qa
+          if-no-files-found: ignore

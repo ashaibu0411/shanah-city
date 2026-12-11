@@ -43,7 +43,7 @@ export function TextSizeControl({ variant = "mobile" }: TextSizeControlProps) {
   return (
     <div className={isMobile ? "" : "flex items-center gap-3"}>
       {!isMobile && (
-        <div className="hidden min-w-[7.5rem] lg:block">
+        <div className="hidden min-w-[7.5rem] xl:block">
           <p className="text-xs font-semibold text-night-900 dark:text-sand-100">Reading size</p>
           <p className="text-[11px] text-night-500 dark:text-sand-400">{currentLabel}</p>
         </div>

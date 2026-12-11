@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { useDatabase } from "@/lib/use-database";
 import { COVENANT_COMMUNITY_AUTHOR, COVENANT_WELCOME_CONTENT } from "@/lib/covenant-community-privacy";
 import { FinanceAuthError, type FinanceActor } from "@/lib/finance-team/access-server";
 import { allowsFinanceAction, type FinanceAction } from "@/lib/finance-team/roles";
@@ -1660,6 +1661,7 @@ export async function covenantPdf(report: Awaited<ReturnType<typeof covenantRepo
 }
 
 export async function memberCovenant(userId: string) {
+  if (!useDatabase()) return null;
   const partner = await prisma.covenantPartnership.findFirst({
     where: { userId },
     orderBy: { createdAt: "desc" },
