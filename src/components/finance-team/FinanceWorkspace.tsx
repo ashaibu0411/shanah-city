@@ -770,11 +770,11 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
               </label>
               {covenantPreview ? (
                 <>
-                  <label className="fin-check"><input type="checkbox" checked={applyCovenant} onChange={(event) => setApplyCovenant(event.target.checked)} /> Apply this tithe toward Covenant Partnership</label>
+                  <label className="fin-check"><input type="checkbox" checked={applyCovenant} onChange={(event) => setApplyCovenant(event.target.checked)} /> Apply this tithe or Covenant Seed gift toward Covenant Partnership</label>
                   {applyCovenant ? (
                     <>
                       <p className="fin-meta">{covenantPreview.name}. Monthly commitment {formatCents(covenantPreview.commitmentCents)}. Contributed {formatCents(covenantPreview.receivedCents)}. Remaining {formatCents(covenantPreview.remainingCents)}. {covenantPreview.label || "Awaiting contribution"}.</p>
-                      <p className="fin-meta">Only the tithe portion of a split gift counts. Offerings and Building Fund stay in their own funds.</p>
+                      <p className="fin-meta">Only the tithe or existing Covenant Seed portion of a split gift counts. Offerings and Building Fund stay in their own funds. The stored fund is not rewritten.</p>
                       <label>Commitment month<input type="month" value={covenantMonth} onChange={(event) => setCovenantMonth(event.target.value)} /></label>
                       <label>Reason, required for a past month<textarea value={covenantReason} onChange={(event) => setCovenantReason(event.target.value)} rows={2} /></label>
                     </>

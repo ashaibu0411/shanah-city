@@ -109,7 +109,7 @@ export function CovenantMember({ sample }: { sample: boolean }) {
           <a className="fin-secondary" href="/give?category=covenant">Make a partial contribution</a>
           <button className="fin-secondary" type="button" onClick={() => void post("recurring")}>Request monthly giving</button>
         </div>
-        <p className="fin-meta">The remaining amount is a suggested gift. Nothing is charged until you choose to give. A card is never stored here, and the month is fulfilled only after the payment is verified. Covenant Partners gifts are recorded as tithe.</p>
+        <p className="fin-meta">The remaining amount is a suggested gift. Nothing is charged until you choose to give. A card is never stored here, and the month is fulfilled only after the payment is verified. Covenant Seed and Covenant Partners are the same commitment, and those gifts are recorded as tithe. A one-time gift does not start a recurring payment.</p>
         <a className="fin-secondary" href="/give">Report Zelle or Cash App</a>
       </section>
       <section className="fin-panel">

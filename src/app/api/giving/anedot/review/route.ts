@@ -8,8 +8,8 @@ import {
   anedotPastorReviewReady,
   anedotSourceCode,
   mainPageFundCheckout,
+  prepareAnedotCheckout,
   resolveAnedotCheckoutTarget,
-  type AnedotDestination,
 } from "@/lib/anedot-pages";
 import {
   GIVING_CHECKOUT_FREQUENCIES,
@@ -85,10 +85,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Enter a valid recurring amount." }, { status: 400 });
   }
 
-  const requested = String(body.destination ?? "") as AnedotDestination;
-  const destination: AnedotDestination =
-    requested === "building" || requested === "covenant" || requested === "main" ? requested : fund === "building" ? "building" : "main";
-  const target = resolveAnedotCheckoutTarget({ fund, destination });
+  const prepared = prepareAnedotCheckout({ fund, destination: String(body.destination ?? "") });
+  const target = resolveAnedotCheckoutTarget(prepared);
   if (!target.ok) return NextResponse.json({ error: target.error }, { status: 409 });
 
   const fundMap = invertFundMap(parseAnedotFundAllowlist());

@@ -1,6 +1,6 @@
 import { anedotHostedPageUrl } from "@/lib/anedot-activation";
 import { anedotActionPageUrl, anedotPublicCheckoutAvailable, anedotWebhookAccepting } from "@/lib/anedot-env";
-import type { GivingFund } from "@/lib/giving-types";
+import { recordedCheckoutFund, type GivingFund } from "@/lib/giving-types";
 
 export type AnedotDestination = "main" | "building" | "covenant";
 
@@ -42,6 +42,20 @@ export function anedotGivingDestinations() {
     building: enabled && Boolean(anedotDestinationPageUrl("building")),
     covenant: enabled && Boolean(anedotDestinationPageUrl("covenant")),
   };
+}
+
+/** Covenant Seed uses the existing Covenant Partners page. The stored fund is tithe. */
+export function prepareAnedotCheckout(input: {
+  fund: GivingFund;
+  destination?: string;
+}): { fund: GivingFund; destination: AnedotDestination } {
+  if (input.fund === "covenant_seed") {
+    return { fund: recordedCheckoutFund(input.fund), destination: "covenant" };
+  }
+  if (input.destination === "building" || input.destination === "covenant" || input.destination === "main") {
+    return { fund: input.fund, destination: input.destination };
+  }
+  return { fund: input.fund, destination: input.fund === "building" ? "building" : "main" };
 }
 
 export function resolveAnedotCheckoutTarget(input: {

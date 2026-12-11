@@ -36,7 +36,11 @@ const PRIMARY: { id: string; label: string; fund: GivingFund; destination: Desti
 ];
 
 const MORE = GIVING_CHECKOUT_FUNDS.filter(
-  (option) => option.value !== "tithe" && option.value !== "offering" && option.value !== "building",
+  (option) =>
+    option.value !== "tithe" &&
+    option.value !== "offering" &&
+    option.value !== "building" &&
+    option.value !== "covenant_seed",
 );
 
 function formatMoney(amount: number) {
@@ -45,6 +49,7 @@ function formatMoney(amount: number) {
 
 function categoryFromQuery(value: string | undefined) {
   if (!value) return "tithe";
+  if (value === "covenant_seed" || value === "covenant_partners") return "covenant";
   if (PRIMARY.some((option) => option.id === value)) return value;
   if (MORE.some((option) => option.value === value)) return value;
   return "tithe";
@@ -77,7 +82,7 @@ export function GiveOnlineSection({
   const [preset, setPreset] = useState<number | "custom">(() => {
     const amount = Number(initialAmount);
     if (Number.isFinite(amount) && amount >= 1) return "custom";
-    return initialCategory === "covenant" ? 100 : 50;
+    return initialCategory === "covenant" || initialCategory === "covenant_seed" ? 100 : 50;
   });
   const [customAmount, setCustomAmount] = useState(() => {
     const amount = Number(initialAmount);
@@ -264,7 +269,12 @@ export function GiveOnlineSection({
 
         {destination === "covenant" ? (
           <p className="text-sm leading-relaxed text-night-600 dark:text-sand-300">
-            The monthly commitment is $250. A smaller gift counts toward that month, and more than one gift can fulfill it. Covenant Partner gifts are recorded as tithe, not as a second offering.
+            Covenant Seed and Covenant Partners are the same $250 monthly commitment. A smaller gift counts toward that month. These gifts are recorded as tithe. Giving does not enroll you, and a one-time gift does not start a recurring payment. Enrolled partners can follow the month on the <Link href="/covenant" className="font-semibold text-night-950 underline dark:text-sand-50">Covenant Partners</Link> page.
+          </p>
+        ) : null}
+        {fund === "pastor_appreciation" ? (
+          <p className="text-sm leading-relaxed text-night-600 dark:text-sand-300">
+            Pastor Appreciation is its own category. The gift stays with the church and is not paid to an individual.
           </p>
         ) : null}
         {destination === "main" ? (

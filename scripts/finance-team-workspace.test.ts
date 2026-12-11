@@ -7,7 +7,7 @@ import { allocationError, classifySubmission, initialEntryStatus, memberReceiptI
 import { isTitheFund } from "../src/lib/covenant-partners/logic";
 import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, legacySheetsAsBatches, normalizeProcessorAmounts } from "../src/lib/finance-team/history";
 import { buildReportPdf, buildReportSpreadsheet } from "../src/lib/finance-team/exports";
-import { canonicalFundKey, countableFunds, findCatalogFund, fundKeyFromLabel, fundLabel, reorderCustomKeys, validateCustomFund } from "../src/lib/finance-team/funds";
+import { canonicalFundKey, countableFunds, findCatalogFund, fundKeyFromLabel, fundLabel, isRestrictedFund, reorderCustomKeys, validateCustomFund } from "../src/lib/finance-team/funds";
 import { centsFromInput, centsFromLegacyFloat, formatCents, sumCents } from "../src/lib/finance-team/money";
 import { denverWeek, formatFinanceDate, formatFinanceDay, formatFinanceTimestamp, formatWeekLabel, periodRange } from "../src/lib/finance-team/periods";
 import { financePreviewWritesBlocked } from "../src/lib/finance-team/preview";
@@ -47,6 +47,10 @@ test("cents parsing does not use binary floating totals", () => {
 
 test("historical fund keys resolve to the finance catalog", () => {
   assert.equal(canonicalFundKey("tithes"), "tithe");
+  assert.equal(canonicalFundKey("pastor_appreciation"), "pastor_appreciation");
+  assert.notEqual(canonicalFundKey("pastor_appreciation"), "other");
+  assert.equal(fundLabel("pastor_appreciation"), "Pastor Appreciation");
+  assert.equal(isRestrictedFund("pastor_appreciation"), true);
   assert.equal(fundLabel("tithe"), "Tithes");
   assert.equal(fundLabel("special"), "Special Seed");
   assert.equal(fundLabel("missions"), "Missions & Outreach");

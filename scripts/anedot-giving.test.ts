@@ -17,7 +17,7 @@ import {
   parseAnedotWebhookJson,
 } from "../src/lib/anedot-payload";
 import { anedotFundForPageName, resolveAnedotFundToGivingFund } from "../src/lib/anedot-fund-map";
-import { anedotPastorReviewReady, anedotSourceCode, mainPageFundCheckout, resolveAnedotCheckoutTarget } from "../src/lib/anedot-pages";
+import { anedotPastorReviewReady, anedotSourceCode, mainPageFundCheckout, prepareAnedotCheckout, resolveAnedotCheckoutTarget } from "../src/lib/anedot-pages";
 import { anedotPublicCheckoutAvailable } from "../src/lib/anedot-env";
 import { anedotPageAllowed } from "../src/lib/anedot-env";
 import {
@@ -283,7 +283,19 @@ assert.equal(mainPageFundCheckout("offering", "2002").ok, true);
 assert.equal(anedotSourceCode("building"), "shanah_city_building_fund");
 assert.equal(anedotSourceCode("covenant"), "shanah_city_covenant_partners");
 assert.equal(resolveAnedotFundToGivingFund({ name: "Covenant Partners" }, {}), "tithe");
+assert.equal(resolveAnedotFundToGivingFund({ name: "Pastor Appreciation" }, {}), "pastor_appreciation");
 assert.equal(anedotFundForPageName("Covenant Seed"), null);
+const onceUrl = buildAnedotHostedCheckoutUrl({
+  actionPageUrl: "https://secure.anedot.com/shanah-city/donate",
+  amount: 25,
+  frequency: "once",
+  intentReference: "intent-once.sig",
+  fundAnedotIdentifier: "fund-pastor",
+  sourceCode: anedotSourceCode("main"),
+});
+assert.equal(new URL(onceUrl).searchParams.has("frequency"), false);
+assert.match(onceUrl, /fund_ids=fund-pastor/);
+assert.match(onceUrl, /source_code=shanah_city_giving/);
 process.env.ANEDOT_ACTION_PAGE_URL = "https://secure.anedot.com/example-church/give";
 process.env.ANEDOT_BUILDING_PAGE_URL = "https://secure.anedot.com/example-church/building-fund";
 process.env.ANEDOT_COVENANT_PAGE_URL = "https://secure.anedot.com/example-church/covenant-partners";
@@ -294,6 +306,13 @@ assert.equal(buildingTarget.ok, true);
 assert.equal(buildingTarget.ok && buildingTarget.pageUrl.endsWith("/building-fund"), true);
 assert.equal(misrouted.ok, false);
 assert.equal(covenantTarget.ok && covenantTarget.fund, "tithe");
+const seedCheckout = prepareAnedotCheckout({ fund: "covenant_seed", destination: "main" });
+assert.deepEqual(seedCheckout, { fund: "tithe", destination: "covenant" });
+const seedTarget = resolveAnedotCheckoutTarget(seedCheckout);
+assert.equal(seedTarget.ok && seedTarget.destination, "covenant");
+assert.equal(seedTarget.ok && !("pageUrl" in seedTarget && seedTarget.pageUrl.includes("fund_ids")), true);
+assert.equal(prepareAnedotCheckout({ fund: "pastor_appreciation", destination: "main" }).fund, "pastor_appreciation");
+assert.equal(prepareAnedotCheckout({ fund: "pastor_appreciation" }).destination, "main");
 assert.equal(resolveAnedotCheckoutTarget({ fund: "tithe", destination: "main" }).ok && resolveAnedotCheckoutTarget({ fund: "tithe", destination: "main" }).fund, "tithe");
 assert.equal(resolveAnedotCheckoutTarget({ fund: "offering", destination: "main" }).ok && resolveAnedotCheckoutTarget({ fund: "offering", destination: "main" }).fund, "offering");
 assert.equal(resolveAnedotCheckoutTarget({ fund: "building", destination: "main" }).ok, false);

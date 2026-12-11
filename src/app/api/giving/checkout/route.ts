@@ -8,6 +8,7 @@ import {
   GIVING_CHECKOUT_FUNDS,
   GIVING_CHECKOUT_FREQUENCIES,
   isRecurringCheckoutFrequency,
+  recordedCheckoutFund,
   type GivingCheckoutFrequency,
   type GivingFund,
 } from "@/lib/giving-types";
@@ -103,7 +104,7 @@ export async function POST(request: Request) {
   try {
     const session = await createGivingCheckoutSession({
       amount,
-      fund,
+      fund: recordedCheckoutFund(fund),
       frequency,
       coverFees,
       paymentMethod,

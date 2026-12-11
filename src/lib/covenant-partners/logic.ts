@@ -3,6 +3,8 @@ import { normalizeProcessorAmounts } from "@/lib/finance-team/history";
 export const DEFAULT_COMMITMENT_CENTS = 25000;
 export const COVENANT_GROUP_ID = "group-covenant-partners";
 export const TITHE_FUNDS = new Set(["tithe", "tithes"]);
+/** Historical Covenant Seed gifts stay stored as covenant_seed and can fulfill an existing partnership once. */
+const COVENANT_FULFILLMENT_FUNDS = new Set(["tithe", "tithes", "covenant_seed"]);
 
 export type PartnershipStatus = "active" | "paused" | "ended";
 export type AllocationStatus = "applied" | "review" | "void";
@@ -28,6 +30,10 @@ const ENCOURAGEMENT_KINDS = new Set<ReminderKind>(["month_open", "quarterly", "a
 
 export function isTitheFund(fund: string) {
   return TITHE_FUNDS.has(fund.trim().toLowerCase());
+}
+
+export function isCovenantFulfillmentFund(fund: string) {
+  return COVENANT_FULFILLMENT_FUNDS.has(fund.trim().toLowerCase());
 }
 
 export function periodKeyFromDate(isoDate: string) {
@@ -178,7 +184,7 @@ export function canAutoAllocate(input: {
   if (input.alreadyAllocated) return { ok: false as const, reason: "already_allocated" };
   if (input.partnerStatus !== "active") return { ok: false as const, reason: "inactive" };
   if (!input.partnerUserId || input.donorUserId !== input.partnerUserId) return { ok: false as const, reason: "not_linked" };
-  if (!isTitheFund(input.fund)) return { ok: false as const, reason: "not_tithe" };
+  if (!isCovenantFulfillmentFund(input.fund)) return { ok: false as const, reason: "not_tithe" };
   if (!input.verified || input.creditCents <= 0) return { ok: false as const, reason: "not_verified" };
   return { ok: true as const, reason: "matched" };
 }
@@ -208,13 +214,13 @@ export function classifyCovenantGift(input: {
   const giftPeriod = input.givenOn.slice(0, 7);
   if (giftPeriod !== input.periodKey) return { disposition: "excluded" as const, reason: giftPeriod < input.periodKey ? "earlier_month" : "other_month" };
   if (input.donorUserId && input.partnerUserId && input.donorUserId !== input.partnerUserId) return { disposition: "excluded" as const, reason: "other_member" };
-  if (input.fund && !isTitheFund(input.fund)) return { disposition: "excluded" as const, reason: "not_tithe" };
+  if (input.fund && !isCovenantFulfillmentFund(input.fund)) return { disposition: "excluded" as const, reason: "not_tithe" };
   if (!input.donorUserId || !input.partnerUserId) {
     return input.emailMatch
       ? { disposition: "review" as const, reason: "identity" }
       : { disposition: "excluded" as const, reason: "not_linked" };
   }
-  if (!isTitheFund(input.fund)) return { disposition: "excluded" as const, reason: "not_tithe" };
+  if (!isCovenantFulfillmentFund(input.fund)) return { disposition: "excluded" as const, reason: "not_tithe" };
   if (!input.verified) return { disposition: "review" as const, reason: "unverified" };
   if (input.creditCents <= 0) return { disposition: "excluded" as const, reason: "no_credit" };
   return { disposition: "eligible" as const, reason: "matched" };
@@ -245,7 +251,7 @@ export function normalizeOfflineMethod(method: string) {
 
 export function eligibleTitheCents(lines: { fundKey: string; amountCents: number }[], verified: boolean) {
   if (!verified) return 0;
-  return lines.reduce((sum, line) => (isTitheFund(line.fundKey) ? sum + line.amountCents : sum), 0);
+  return lines.reduce((sum, line) => (isCovenantFulfillmentFund(line.fundKey) ? sum + line.amountCents : sum), 0);
 }
 
 /** A gift already inside a service count is classified. It does not become a second income entry. */

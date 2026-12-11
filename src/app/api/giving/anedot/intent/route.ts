@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { anedotPublicCheckoutAvailable, parseAnedotFundAllowlist } from "@/lib/anedot-env";
 import { createAnedotGivingIntent } from "@/lib/anedot-intent-server";
-import { anedotSourceCode, mainPageFundCheckout, resolveAnedotCheckoutTarget, type AnedotDestination } from "@/lib/anedot-pages";
+import { anedotSourceCode, mainPageFundCheckout, prepareAnedotCheckout, resolveAnedotCheckoutTarget } from "@/lib/anedot-pages";
 import {
   GIVING_CHECKOUT_FUNDS,
   GIVING_CHECKOUT_FREQUENCIES,
@@ -64,14 +64,8 @@ export async function POST(request: Request) {
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   const user = await getUserFromSession(token);
 
-  const requested = String(body.destination ?? "") as AnedotDestination;
-  const destination: AnedotDestination =
-    requested === "building" || requested === "covenant" || requested === "main"
-      ? requested
-      : fund === "building"
-        ? "building"
-        : "main";
-  const target = resolveAnedotCheckoutTarget({ fund, destination });
+  const prepared = prepareAnedotCheckout({ fund, destination: String(body.destination ?? "") });
+  const target = resolveAnedotCheckoutTarget(prepared);
   if (!target.ok) {
     return NextResponse.json({ error: target.error }, { status: 409 });
   }
