@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { communicationIdempotencyKey, leadershipReminderDecision, routeCommunication } from "../src/lib/communications/routing";
 import { chooseAcknowledgment, financeSmsAckEnabled, financeWhatsAppAckReady, nonMemberSmsAckReady } from "../src/lib/finance-team/acknowledgments";
 import { chooseKidsChannel, kidsWhatsAppMaySend } from "../src/lib/communications/kids-parent-notice";
-import { interpretProviderApproval, latestSuccessfulSync, previewTemplate, templateDashboardCounts, WHATSAPP_TEMPLATE_CATALOG } from "../src/lib/communications/template-catalog";
+import { interpretProviderApproval, latestSuccessfulSync, previewTemplate, summarizeRejectionEvidence, templateDashboardCounts, variableAtMessageEdge, WHATSAPP_TEMPLATE_CATALOG } from "../src/lib/communications/template-catalog";
 import { normalizePreferenceChoices } from "../src/lib/communications/preferences";
 import { kidsPickupAccessUrl, pickupPhoneMatches, readKidsPickupToken } from "../src/lib/kids-pickup-access";
 import { templateContentVariables, whatsAppTemplateSendGate } from "../src/lib/communications/whatsapp-template-send";
@@ -124,4 +124,21 @@ assert.equal(dashboard.tested, 1);
 assert.equal(dashboard.activeWorkflows, 1);
 assert.equal(latestSuccessfulSync([{ lastSyncedAt: "2026-12-12T10:40:00.000Z" }, { lastSyncedAt: null }, { lastSyncedAt: "2026-12-12T16:55:28.828Z" }]), "2026-12-12T16:55:28.828Z");
 assert.equal(WHATSAPP_TEMPLATE_CATALOG.length, 14);
+const keptRejection = approvalPatchFromSync(
+  { status: "rejected", providerSid, rejectionReason: "Unknown rejection reason", workflowEnabled: false },
+  { status: "rejected", reason: "A later provider reason", syncError: null },
+);
+assert.equal(keptRejection.rejectionReason, "Unknown rejection reason");
+assert.equal(keptRejection.providerSid, providerSid);
+assert.equal(keptRejection.workflowEnabled, false);
+assert.equal(variableAtMessageEdge(invitation?.body ?? ""), true);
+assert.equal(variableAtMessageEdge("Shanah City: You are invited to an upcoming service. The details are {{1}}. This invitation is optional."), false);
+assert.equal(variableAtMessageEdge(WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "kids_checkin_confirmation")?.body ?? ""), false);
+const evidence = summarizeRejectionEvidence({
+  whatsapp: { status: "rejected", rejection_reason: "Unknown rejection reason", category: "UTILITY" },
+  code: 100,
+  subCode: 2388299,
+});
+assert.equal(evidence?.rejectionReason, "Unknown rejection reason");
+assert.equal(evidence?.codes.length, 2);
 console.log("communication routing ok");

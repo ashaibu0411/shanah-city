@@ -16,6 +16,7 @@ type TemplateRow = {
   lastSyncedAt: string | null;
   syncError: string | null;
   testStatus: string;
+  providerEvidence: { status: string | null; rejectionReason: string | null; category: string | null; name: string | null; contentType: string | null; codes: { field: string; value: string }[] } | null;
   categoryReason: string;
   priority: boolean;
   preview: string;
@@ -53,6 +54,7 @@ export function TemplateCenter({ canEdit, preview = false }: { canEdit: boolean;
         status: seed.key === "visitor_welcome" ? "rejected" : seed.key === "finance_contribution_ack" || seed.key === "kids_request_parent" ? "pending" : "draft",
         rejectionReason: seed.key === "visitor_welcome" ? "Sample rejection. Nothing was submitted." : null,
         testStatus: seed.key === "leadership_notice" ? "passed" : "not_tested",
+        providerEvidence: null,
         preview: previewTemplate(seed.body, seed.samples),
       }));
       setRows(templates);
@@ -199,6 +201,7 @@ export function TemplateCenter({ canEdit, preview = false }: { canEdit: boolean;
               <div><dt>Approval status</dt><dd>{templateApprovalLabel(current.status)}</dd></div>
               <div><dt>Synchronization</dt><dd>{current.syncError ? "Sync failed. The approval status was not changed." : current.lastSyncedAt ? new Date(current.lastSyncedAt).toLocaleString("en-US", { timeZone: "America/Denver", dateStyle: "medium", timeStyle: "short" }) : "Not synchronized"}</dd></div>
               <div><dt>Rejection reason</dt><dd>{current.status === "rejected" ? current.rejectionReason ?? "Rejected by the provider." : "None"}</dd></div>
+              {current.providerEvidence ? <div><dt>Provider record</dt><dd>{current.providerEvidence.rejectionReason || "Twilio did not include a rejection reason."}{current.providerEvidence.codes.length ? ` Codes: ${current.providerEvidence.codes.map((item) => `${item.field} ${item.value}`).join(", ")}.` : " No separate error code was returned."}</dd></div> : null}
               <div><dt>Test status</dt><dd>{templateTestLabel(current.testStatus)}</dd></div>
               <div><dt>Workflow</dt><dd>{current.workflowEnabled ? "Ready, not sending" : "Off"}</dd></div>
             </dl>

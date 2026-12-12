@@ -3368,6 +3368,21 @@ model WhatsAppContentTemplate {
   updatedBy       String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+  rejectionEvidence WhatsAppTemplateRejectionEvidence[]
+}
+
+/** Immutable copies of provider rejection payloads. Rows are inserted, never updated. */
+model WhatsAppTemplateRejectionEvidence {
+  id          String   @id
+  templateKey String
+  providerSid String
+  source      String
+  httpStatus  Int
+  payload     Json
+  capturedAt  DateTime @default(now())
+  template    WhatsAppContentTemplate @relation(fields: [templateKey], references: [key], onDelete: Cascade)
+
+  @@index([templateKey, capturedAt])
 }
 
 /** Explicit channel choices. Missing rows mean the member has not opted in. */
