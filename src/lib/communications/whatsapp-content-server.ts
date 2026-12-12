@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { loadCommunicationsAccess } from "@/lib/communications/server";
-import { WORKFLOW_REGISTRY, catalogTemplate, previewTemplate, templateBodyError, WHATSAPP_TEMPLATE_CATALOG } from "@/lib/communications/template-catalog";
+import { WORKFLOW_REGISTRY, catalogTemplate, previewTemplate, summarizeRejectionEvidence, templateBodyError, WHATSAPP_TEMPLATE_CATALOG } from "@/lib/communications/template-catalog";
 import { approvalPatchFromSync, draftFromCatalog, PROVIDER_SYNC_UNAVAILABLE, requestProviderTemplate, syncProviderTemplate, templateResubmitAction } from "@/lib/communications/whatsapp-content";
 
 function missingTable(error: unknown) {
@@ -28,6 +28,19 @@ export async function listWhatsAppContentTemplates(userId: string) {
   } catch (error) {
     if (!missingTable(error)) throw error;
   }
+  let evidence: { templateKey: string; source: string; payload: unknown; capturedAt: Date }[] = [];
+  try {
+    evidence = await prisma.whatsAppTemplateRejectionEvidence.findMany({
+      orderBy: { capturedAt: "desc" },
+      select: { templateKey: true, source: true, payload: true, capturedAt: true },
+    });
+  } catch (error) {
+    if (!missingTable(error)) throw error;
+  }
+  const evidenceByKey = new Map<string, { source: string; payload: unknown }>();
+  for (const row of evidence) {
+    if (!evidenceByKey.has(row.templateKey) && row.source === "approval") evidenceByKey.set(row.templateKey, row);
+  }
   const byKey = new Map(saved.map((row) => [row.key, row]));
   const templates = WHATSAPP_TEMPLATE_CATALOG.map((seed) => {
     const row = byKey.get(seed.key);
@@ -44,6 +57,7 @@ export async function listWhatsAppContentTemplates(userId: string) {
       lastSyncedAt: row?.lastSyncedAt?.toISOString() ?? null,
       syncError: row?.syncError ?? null,
       testStatus: row?.testStatus || "not_tested",
+      providerEvidence: summarizeRejectionEvidence(evidenceByKey.get(seed.key)?.payload ?? null),
       preview: previewTemplate(row?.body || seed.body, seed.samples),
     };
   });

@@ -1,4 +1,4 @@
-import { catalogTemplate, interpretProviderApproval, previewTemplate, templateBodyError, TWILIO_CONTENT_CONSOLE, type CatalogTemplate } from "@/lib/communications/template-catalog";
+import { catalogTemplate, interpretProviderApproval, previewTemplate, templateBodyError, TWILIO_CONTENT_CONSOLE, variableAtMessageEdge, type CatalogTemplate } from "@/lib/communications/template-catalog";
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -57,6 +57,15 @@ export async function requestProviderTemplate(input: {
       message: "This template was already submitted. Its approval status was synchronized, and a second copy was not created.",
       consoleUrl: TWILIO_CONTENT_CONSOLE,
       reason: synced.reason,
+    };
+  }
+  if (variableAtMessageEdge(input.template.body)) {
+    return {
+      submitted: false,
+      status: "draft" as const,
+      providerSid: null,
+      message: "A variable cannot be at the beginning or end of the message. A new Content resource was not created.",
+      consoleUrl: TWILIO_CONTENT_CONSOLE,
     };
   }
   const variables = Object.keys(input.template.samples).length ? input.template.samples : undefined;
@@ -141,10 +150,11 @@ export function approvalPatchFromSync(
       recordSync: false,
     };
   }
+  const keepOriginalRejection = result.status === "rejected" && current.status === "rejected" && Boolean(current.rejectionReason);
   return {
     status: result.status,
     providerSid: current.providerSid,
-    rejectionReason: result.status === "rejected" ? result.reason || "The provider rejected this template." : null,
+    rejectionReason: keepOriginalRejection ? current.rejectionReason : result.status === "rejected" ? result.reason || "The provider rejected this template." : null,
     workflowEnabled: result.status === "approved" ? current.workflowEnabled : false,
     syncError: null,
     recordSync: true,

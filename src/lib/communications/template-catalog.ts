@@ -71,6 +71,31 @@ export function templateWorkflowLabel(enabled: boolean) {
   return enabled ? "On" : "Off";
 }
 
+export function summarizeRejectionEvidence(payload: unknown) {
+  if (!payload || typeof payload !== "object") return null;
+  const record = payload as Record<string, unknown>;
+  const whatsapp = record.whatsapp && typeof record.whatsapp === "object" ? record.whatsapp as Record<string, unknown> : record;
+  const codes: { field: string; value: string }[] = [];
+  const visit = (node: unknown, path: string) => {
+    if (!node || typeof node !== "object") return;
+    for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+      const next = path ? `${path}.${key}` : key;
+      if (/code|subcode|error/i.test(key) && (typeof value === "string" || typeof value === "number") && String(value) !== "") {
+        codes.push({ field: next, value: String(value) });
+      } else if (value && typeof value === "object") visit(value, next);
+    }
+  };
+  visit(payload, "");
+  return {
+    status: typeof whatsapp.status === "string" ? whatsapp.status : null,
+    rejectionReason: typeof whatsapp.rejection_reason === "string" ? whatsapp.rejection_reason : null,
+    category: typeof whatsapp.category === "string" ? whatsapp.category : null,
+    name: typeof whatsapp.name === "string" ? whatsapp.name : null,
+    contentType: typeof whatsapp.content_type === "string" ? whatsapp.content_type : null,
+    codes,
+  };
+}
+
 export function latestSuccessfulSync(rows: { lastSyncedAt: string | null }[]) {
   return rows.reduce<string | null>((latest, row) => {
     if (!row.lastSyncedAt) return latest;
@@ -260,6 +285,12 @@ export function catalogTemplate(key: string) {
 
 export function previewTemplate(body: string, samples: Record<string, string>) {
   return body.replace(/\{\{\s*(\d+)\s*\}\}/g, (_, token: string) => samples[token] ?? `{{${token}}}`);
+}
+
+/** Meta rejects a body whose first or last content is a variable. */
+export function variableAtMessageEdge(body: string) {
+  const text = body.trim();
+  return /^\{\{\s*\d+\s*\}\}/.test(text) || /\{\{\s*\d+\s*\}\}$/.test(text);
 }
 
 export function templateBodyError(body: string) {
