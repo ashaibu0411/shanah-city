@@ -469,7 +469,8 @@ export async function POST(request: Request) {
       const entry = await addKidCheckIn({ id: `kid-${randomUUID()}`, ...payload });
       void notifyKidsCheckIn(entry);
       void notifyGuardianKidsCheckIn(entry);
-      return NextResponse.json({ checkin: entry }, { status: 201 });
+      const { kidsPickupAccessUrl } = await import("@/lib/kids-pickup-access");
+      return NextResponse.json({ checkin: entry, pickupAccessUrl: kidsPickupAccessUrl(entry.id, process.env.FINANCE_RECEIPT_LINK_SECRET ?? "") }, { status: 201 });
     }
 
     const childName = String(body.childName ?? "").trim().slice(0, 100);
@@ -506,11 +507,12 @@ export async function POST(request: Request) {
     });
     void notifyKidsCheckIn(entry);
     void notifyGuardianKidsCheckIn(entry);
+    const { kidsPickupAccessUrl } = await import("@/lib/kids-pickup-access");
     if (body.smsConsent === true) {
       const { recordSmsConsent } = await import("@/lib/sms-server");
       await recordSmsConsent(pickupPhone, "kids-guest-checkin", undefined, parentName).catch(() => null);
     }
-    return NextResponse.json({ checkin: entry }, { status: 201 });
+    return NextResponse.json({ checkin: entry, pickupAccessUrl: kidsPickupAccessUrl(entry.id, process.env.FINANCE_RECEIPT_LINK_SECRET ?? "") }, { status: 201 });
   }
 
   if (action === "verify-checkout") {

@@ -111,7 +111,7 @@ export function KidsMinistryPanel({
   const [allergies, setAllergies] = useState("");
   const [medicalNotes, setMedicalNotes] = useState("");
   const [checkinBusy, setCheckinBusy] = useState(false);
-  const [lastCheckin, setLastCheckin] = useState<{ childName: string; securityCode: string } | null>(null);
+  const [lastCheckin, setLastCheckin] = useState<{ childName: string; securityCode: string; pickupAccessUrl?: string | null } | null>(null);
   const [pickupId, setPickupId] = useState("");
   const [securityCode, setSecurityCode] = useState("");
   const [pickupAdultName, setPickupAdultName] = useState("");
@@ -250,7 +250,7 @@ export function KidsMinistryPanel({
         setError(payload.error ?? "Could not check in child.");
         return;
       }
-      setLastCheckin({ childName: payload.checkin.childName, securityCode: payload.checkin.securityCode });
+      setLastCheckin({ childName: payload.checkin.childName, securityCode: payload.checkin.securityCode, pickupAccessUrl: payload.pickupAccessUrl ?? null });
       setMessage(`${payload.checkin.childName} checked into ${room}. Give the guardian the pickup code privately.`);
       setChildName("");
       setGuardianName("");
@@ -681,7 +681,7 @@ export function KidsMinistryPanel({
                 >
                   {checkinBusy ? "Checking in…" : "Check in child"}
                 </Button>
-                {lastCheckin && <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950"><p className="font-bold">Check-in complete: {lastCheckin.childName}</p><p className="mt-1 text-sm">Pickup code: <strong>{lastCheckin.securityCode}</strong></p><p className="mt-1 text-xs">Share this code privately with the authorized guardian. Do not display it on a public screen.</p></div>}
+                {lastCheckin && <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950"><p className="font-bold">Check-in complete: {lastCheckin.childName}</p><p className="mt-1 text-sm">Pickup code: <strong>{lastCheckin.securityCode}</strong></p><p className="mt-1 text-xs">Share this code privately with the authorized guardian. Do not display it on a public screen.</p>{lastCheckin.pickupAccessUrl ? <p className="mt-2 break-all text-xs">Guardian link, not sent automatically: {lastCheckin.pickupAccessUrl}</p> : null}</div>}
               </Card>
               <Card><h3 className="text-lg font-bold text-night-900 dark:text-white">3. Manage today's rooms</h3><p className="mt-2 text-sm text-night-600 dark:text-slate-200">{data.roster.length} children currently checked in for {service}.</p><Button className="mt-3" variant="secondary" onClick={() => setTab("roster")}>Open live room roster</Button></Card>
             </div>

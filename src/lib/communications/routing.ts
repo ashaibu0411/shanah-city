@@ -66,11 +66,12 @@ export function leadershipReminderDecision(input: {
   whatsAppConsented?: boolean;
   smsConsented?: boolean;
   acknowledged: boolean;
+  completed?: boolean;
   quietHours: boolean;
   delayElapsed: boolean;
   cooldownElapsed: boolean;
 }) {
-  if (input.acknowledged) return { channel: "manual" as const, reason: "acknowledged" };
+  if (input.acknowledged || input.completed) return { channel: "manual" as const, reason: input.completed ? "completed" : "acknowledged" };
   if (!input.delayElapsed || !input.cooldownElapsed || input.quietHours) return { channel: "app" as const, reason: "waiting" };
   if (!input.externalOptIn) return { channel: input.activeApp ? "app" as const : "manual" as const, reason: "app_default" };
   return routeCommunication({

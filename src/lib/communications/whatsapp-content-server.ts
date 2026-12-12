@@ -19,6 +19,8 @@ export async function listWhatsAppContentTemplates(userId: string) {
     rejectionReason: string | null;
     workflowEnabled: boolean;
     category: string;
+    lastSyncedAt: Date | null;
+    testStatus: string;
   }[] = [];
   try {
     saved = await prisma.whatsAppContentTemplate.findMany();
@@ -38,6 +40,8 @@ export async function listWhatsAppContentTemplates(userId: string) {
       providerSid: row?.providerSid ?? null,
       rejectionReason: row?.rejectionReason ?? null,
       workflowEnabled: Boolean(row?.workflowEnabled && status === "approved"),
+      lastSyncedAt: row?.lastSyncedAt?.toISOString() ?? null,
+      testStatus: row?.testStatus || "not_tested",
       preview: previewTemplate(row?.body || seed.body, seed.samples),
     };
   });
@@ -118,6 +122,8 @@ export async function submitWhatsAppContentDraft(userId: string, key: string) {
       providerSid: result.providerSid,
       rejectionReason: result.status === "rejected" ? result.message : null,
       workflowEnabled: false,
+      lastSyncedAt: new Date(),
+      testStatus: "not_tested",
       updatedBy: userId,
     },
     update: {
@@ -125,6 +131,8 @@ export async function submitWhatsAppContentDraft(userId: string, key: string) {
       providerSid: result.providerSid ?? current?.providerSid,
       rejectionReason: result.status === "rejected" ? result.message : null,
       workflowEnabled: false,
+      lastSyncedAt: new Date(),
+      testStatus: "not_tested",
       updatedBy: userId,
     },
   });
@@ -148,6 +156,7 @@ export async function syncWhatsAppContentDraft(userId: string, key: string) {
       status: result.status,
       rejectionReason: result.reason,
       workflowEnabled: result.status === "approved" ? current.workflowEnabled : false,
+      lastSyncedAt: new Date(),
       updatedBy: userId,
     },
   });
