@@ -3406,6 +3406,7 @@ model KidsParentNotice {
   channel        String
   status         String
   phoneLast4     String?
+  providerMessageSid String?
   createdAt      DateTime @default(now())
 
   @@index([checkInId, createdAt])
@@ -3698,6 +3699,7 @@ model FinanceAcknowledgment {
   recipient       String?
   pushStatus      String?
   error           String?
+  providerMessageSid String?
   sentAt          DateTime?
   createdAt       DateTime  @default(now())
   contribution    FinanceContribution @relation(fields: [contributionId], references: [id], onDelete: Restrict)

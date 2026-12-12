@@ -103,6 +103,28 @@ export async function recordWhatsAppStatus(input: { messageSid: string; status: 
     where: { messageSid: input.messageSid },
     data: { status, errorCode: input.errorCode?.slice(0, 16) || null },
   });
+  const financeStatus = status === "delivered" || status === "read"
+    ? "delivered"
+    : status === "sent"
+      ? "accepted"
+      : status === "failed" || status === "undelivered"
+        ? "failed"
+        : "pending";
+  const kidsStatus = financeStatus === "delivered"
+    ? "WhatsApp delivered"
+    : financeStatus === "accepted"
+      ? "WhatsApp accepted"
+      : financeStatus === "failed"
+        ? "WhatsApp failed"
+        : "WhatsApp pending";
+  await prisma.financeAcknowledgment.updateMany({
+    where: { providerMessageSid: input.messageSid },
+    data: { status: financeStatus, error: input.errorCode?.slice(0, 80) || null },
+  }).catch(() => null);
+  await prisma.kidsParentNotice.updateMany({
+    where: { providerMessageSid: input.messageSid },
+    data: { status: kidsStatus },
+  }).catch(() => null);
 }
 
 export async function communicationWhatsAppInbox(userId: string, access: CommunicationsAccess, query: string, selectedPhone = "") {

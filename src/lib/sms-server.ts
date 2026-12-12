@@ -255,7 +255,13 @@ type TwilioPost =
   | { outcome: "ambiguous" };
 
 /** The only outbound Twilio request. Pastor tests and Communications Center both use it. */
-export async function postTwilioMessage(to: string, body: string, whatsappFrom?: string, contentTemplateSid?: string): Promise<TwilioPost> {
+export async function postTwilioMessage(
+  to: string,
+  body: string,
+  whatsappFrom?: string,
+  contentTemplateSid?: string,
+  contentVariables?: Record<string, string> | null,
+): Promise<TwilioPost> {
   if (!smsTransportConfigured()) return { outcome: "rejected", errorCode: null };
   const sid = process.env.TWILIO_ACCOUNT_SID ?? "";
   const token = process.env.TWILIO_AUTH_TOKEN ?? "";
@@ -269,8 +275,10 @@ export async function postTwilioMessage(to: string, body: string, whatsappFrom?:
     StatusCallback: `${base}/api/twilio/status`,
     StatusCallbackMethod: "POST",
   });
-  if (contentSid) fields.set("ContentSid", contentSid);
-  else fields.set("Body", body);
+  if (contentSid) {
+    fields.set("ContentSid", contentSid);
+    if (contentVariables && Object.keys(contentVariables).length) fields.set("ContentVariables", JSON.stringify(contentVariables));
+  } else fields.set("Body", body);
   if (whatsappFrom) fields.set("From", `whatsapp:${whatsappFrom}`);
   let payload: { sid?: string; status?: string; code?: number } | null = null;
   let ok = false;

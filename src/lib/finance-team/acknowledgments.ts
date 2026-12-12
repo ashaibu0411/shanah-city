@@ -131,7 +131,7 @@ export function smsThankYouBody(receiptUrl?: string | null): string {
   return `${FINANCE_THANK_YOU}${receipt}`;
 }
 
-const SETTLED_ACK = new Set(["delivered", "accepted", "queued", "attempted"]);
+const SETTLED_ACK = new Set(["delivered", "accepted", "pending", "queued", "attempted"]);
 
 /** A split, match, or reconciliation must not create a second acknowledgement. */
 export function acknowledgmentAlreadySettled(statuses: string[], resend = 0) {

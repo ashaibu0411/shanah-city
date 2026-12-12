@@ -8,6 +8,7 @@ import { denverParts } from "@/lib/communications/schedule";
 import { PASTOR_AUTHORIZATION_AT } from "@/lib/communications/pastor-authorization";
 import { inQuietHours } from "@/lib/covenant-partners/logic";
 import { financeReceiptUrl } from "@/lib/finance-team/receipt-link";
+import { sendApprovedWhatsAppTemplate } from "@/lib/communications/whatsapp-template-send";
 import {
   acknowledgmentAlreadySettled,
   acknowledgmentBody,
@@ -376,7 +377,7 @@ async function deliverAcknowledgment(contributionId: string, resend: number) {
       channel: choice.channel,
       status: "queued",
       idempotencyKey: key,
-      recipient: choice.channel === "email" ? contribution.donorEmail : choice.channel === "sms" ? phone : contribution.userId,
+      recipient: choice.channel === "email" ? contribution.donorEmail : choice.channel === "sms" || choice.channel === "whatsapp" ? phone : contribution.userId,
     },
   });
   if (financePreviewWritesBlocked()) {
@@ -401,10 +402,20 @@ async function deliverAcknowledgment(contributionId: string, resend: number) {
         data: { status: sent ? "accepted" : "failed", error: sent ? null : "email_not_delivered", sentAt: sent ? new Date() : null },
       });
     }
-    if (choice.channel === "whatsapp") {
+    if (choice.channel === "whatsapp" && phone) {
+      if (inQuietHours(Number(denverParts(new Date()).hour), 21, 8)) {
+        return prisma.financeAcknowledgment.update({ where: { id: row.id }, data: { status: "queued", error: "quiet_hours", recipient: phone } });
+      }
+      const sent = await sendThankYouWhatsApp(contribution, phone);
       return prisma.financeAcknowledgment.update({
         where: { id: row.id },
-        data: { status: "skipped", error: "whatsapp_not_activated" },
+        data: {
+          status: sent.status,
+          error: sent.reason,
+          providerMessageSid: sent.messageSid,
+          recipient: phone,
+          sentAt: sent.willSend ? new Date() : null,
+        },
       });
     }
     if (choice.channel === "sms" && phone) {
@@ -446,6 +457,41 @@ async function sendThankYouEmail(to: string, name: string, idempotencyKey: strin
   return response.ok;
 }
 
+async function sendThankYouWhatsApp(contribution: { id: string; amountCents: number }, phone: string) {
+  try {
+    const [template, whatsApp, existing] = await Promise.all([
+      prisma.whatsAppContentTemplate.findUnique({ where: { key: "finance_contribution_ack" } }),
+      prisma.whatsAppContactState.findUnique({ where: { phone } }),
+      prisma.financeAcknowledgment.findFirst({
+        where: {
+          contributionId: contribution.id,
+          channel: "whatsapp",
+          providerMessageSid: { not: null },
+          status: { in: ["pending", "accepted", "delivered"] },
+        },
+        select: { id: true },
+      }),
+    ]);
+    const origin = process.env.TWILIO_WEBHOOK_BASE_URL || "https://shanahcity.org";
+    const receipt = financeReceiptUrl(contribution.id, process.env.FINANCE_RECEIPT_LINK_SECRET ?? "", origin);
+    if (!receipt) return { willSend: false, status: "skipped" as const, reason: "receipt_unavailable", messageSid: null };
+    return sendApprovedWhatsAppTemplate({
+      phone,
+      body: template?.body ?? "",
+      variables: { "1": `$${(contribution.amountCents / 100).toFixed(2)}`, "2": receipt },
+      consented: Boolean(whatsApp?.optedIn),
+      optedOut: Boolean(whatsApp?.optedOutAt),
+      templateStatus: template?.status ?? "draft",
+      providerSid: template?.providerSid ?? null,
+      workflowEnabled: template?.workflowEnabled === true,
+      testPassed: template?.testStatus === "passed",
+      duplicate: Boolean(existing),
+    });
+  } catch {
+    return { willSend: false, status: "skipped" as const, reason: "template_not_approved", messageSid: null };
+  }
+}
+
 async function sendThankYouSms(phone: string, contributionId: string) {
   if (process.env.FINANCE_SMS_ACK_APPROVED !== "true") return false;
   const { sendCategorySms } = await import("@/lib/communications/server");
@@ -464,14 +510,14 @@ async function sendThankYouSms(phone: string, contributionId: string) {
 
 /** Sends only thank-you texts that waited for quiet hours after the pastor authorization. It does not create gifts or replay earlier ones. */
 export async function releaseQueuedFinanceSms(now = new Date()) {
-  if (process.env.FINANCE_SMS_ACK_APPROVED !== "true") return { released: 0, waiting: false };
   if (inQuietHours(Number(denverParts(now).hour), 21, 8)) return { released: 0, waiting: true };
+  let released = 0;
+  if (process.env.FINANCE_SMS_ACK_APPROVED === "true") {
   const rows = await prisma.financeAcknowledgment.findMany({
     where: { status: "queued", channel: "sms", error: "quiet_hours", createdAt: { gte: PASTOR_AUTHORIZATION_AT } },
     take: 20,
     orderBy: { createdAt: "asc" },
   });
-  let released = 0;
   for (const row of rows) {
     const contribution = await prisma.financeContribution.findUnique({ where: { id: row.contributionId }, select: { donorPhone: true, status: true } });
     const phone = contribution?.donorPhone ? normalizeUsPhone(contribution.donorPhone) : null;
@@ -485,6 +531,34 @@ export async function releaseQueuedFinanceSms(now = new Date()) {
       data: { status: sent ? "accepted" : "failed", error: sent ? null : "sms_not_delivered", sentAt: sent ? new Date() : null },
     });
     if (sent) released += 1;
+  }
+  }
+  const whatsAppRows = await prisma.financeAcknowledgment.findMany({
+    where: { status: "queued", channel: "whatsapp", error: "quiet_hours", createdAt: { gte: PASTOR_AUTHORIZATION_AT } },
+    take: 20,
+    orderBy: { createdAt: "asc" },
+  });
+  for (const row of whatsAppRows) {
+    const contribution = await prisma.financeContribution.findUnique({
+      where: { id: row.contributionId },
+      select: { id: true, donorPhone: true, status: true, amountCents: true },
+    });
+    const phone = contribution?.donorPhone ? normalizeUsPhone(contribution.donorPhone) : null;
+    if (!phone || contribution?.status !== "verified") {
+      await prisma.financeAcknowledgment.update({ where: { id: row.id }, data: { status: "skipped", error: "not_eligible" } });
+      continue;
+    }
+    const sent = await sendThankYouWhatsApp(contribution, phone);
+    await prisma.financeAcknowledgment.update({
+      where: { id: row.id },
+      data: {
+        status: sent.status === "skipped" ? "queued" : sent.status,
+        error: sent.status === "skipped" ? "quiet_hours" : sent.reason,
+        providerMessageSid: sent.messageSid,
+        sentAt: sent.willSend ? new Date() : null,
+      },
+    });
+    if (sent.willSend) released += 1;
   }
   return { released, waiting: false };
 }

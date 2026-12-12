@@ -5,6 +5,8 @@ import { chooseKidsChannel, kidsWhatsAppMaySend } from "../src/lib/communication
 import { interpretProviderApproval, previewTemplate, WHATSAPP_TEMPLATE_CATALOG } from "../src/lib/communications/template-catalog";
 import { normalizePreferenceChoices } from "../src/lib/communications/preferences";
 import { kidsPickupAccessUrl, pickupPhoneMatches, readKidsPickupToken } from "../src/lib/kids-pickup-access";
+import { templateContentVariables, whatsAppTemplateSendGate } from "../src/lib/communications/whatsapp-template-send";
+import { leadershipReminderDue, VISITOR_WELCOME_SCHEDULER_ENABLED, LEADERSHIP_REMINDER_SCHEDULER_ENABLED } from "../src/lib/communications/external-delivery";
 import { templateResubmitAction } from "../src/lib/communications/whatsapp-content";
 import { financeReceiptToken, verifyFinanceReceiptToken } from "../src/lib/finance-team/receipt-link";
 
@@ -70,4 +72,19 @@ assert.equal(verifyFinanceReceiptToken(receipt ?? "", "secret", new Date("2021-0
 assert.equal(verifyFinanceReceiptToken(receipt ?? "", "secret", new Date("2026-01-01T00:00:00.000Z")).ok ? "" : (verifyFinanceReceiptToken(receipt ?? "", "secret", new Date("2026-01-01T00:00:00.000Z")) as { reason: string }).reason, "expired");
 assert.equal(verifyFinanceReceiptToken("pickup.kid-test.1700000000.abc", "secret").ok ? "" : (verifyFinanceReceiptToken("pickup.kid-test.1700000000.abc", "secret") as { reason: string }).reason, "invalid");
 
+const approvedSid = `HX${"a".repeat(32)}`;
+assert.equal(whatsAppTemplateSendGate({
+  consented: true, optedOut: false, templateStatus: "approved", providerSid: approvedSid,
+  workflowEnabled: true, testPassed: true, senderConfigured: true, duplicate: false,
+}).ok, true);
+assert.equal(whatsAppTemplateSendGate({
+  consented: true, optedOut: false, templateStatus: "approved", providerSid: approvedSid,
+  workflowEnabled: true, testPassed: false, senderConfigured: true, duplicate: false,
+}).ok, false);
+assert.equal(templateContentVariables("Amount {{1}}. Receipt {{2}}.", { "1": "$1.00", "2": "https://shanahcity.org/give/receipt?t=example" })?.["2"].includes("/give/receipt"), true);
+assert.equal(templateContentVariables("Details {{1}}.", { "1": "pickup code 123456" }), null);
+assert.equal(VISITOR_WELCOME_SCHEDULER_ENABLED, false);
+assert.equal(LEADERSHIP_REMINDER_SCHEDULER_ENABLED, false);
+assert.equal(leadershipReminderDue({ schedulerEnabled: false, acknowledged: false, completed: false, quietHours: false, delayElapsed: true, cooldownElapsed: true }).reason, "scheduler_disabled");
+assert.equal(leadershipReminderDue({ schedulerEnabled: true, acknowledged: false, completed: true, quietHours: false, delayElapsed: true, cooldownElapsed: true }).reason, "completed");
 console.log("communication routing ok");
