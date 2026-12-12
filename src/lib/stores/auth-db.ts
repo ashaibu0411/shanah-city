@@ -11,6 +11,7 @@ import { mapDbUserToProfile, notificationPrefsToDb } from "@/lib/auth-user-mappe
 import { normalizeDisplayName } from "@/lib/member-display-name";
 import { parseMemberParticipationType } from "@/lib/member-participation";
 import { prisma } from "@/lib/db";
+import { assertProductionAcceptsMemberEmail } from "@/lib/synthetic-account-guard";
 
 export const SESSION_DAYS = 30;
 
@@ -53,6 +54,7 @@ export async function createUser(input: {
   campusId: string;
   participationType?: string;
 }) {
+  assertProductionAcceptsMemberEmail(input.email);
   const existing = await getUserByEmail(input.email);
   if (existing) {
     throw new Error("An account with this email already exists.");

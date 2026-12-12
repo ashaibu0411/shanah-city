@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { assertProductionAcceptsMemberEmail } from "@/lib/synthetic-account-guard";
 import type { GuestSubmission, GuestSubmissionStatus } from "@/lib/frontliners-types";
 
 function mapGuest(record: {
@@ -58,6 +59,7 @@ export async function addGuestSubmission(input: {
   isFirstVisit?: boolean;
   notes?: string;
 }) {
+  if (input.email) assertProductionAcceptsMemberEmail(input.email);
   const now = new Date();
   const record = await prisma.guestSubmission.create({
     data: {

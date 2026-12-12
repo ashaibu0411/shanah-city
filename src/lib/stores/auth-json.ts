@@ -11,6 +11,7 @@ import type {
 } from "@/lib/auth-types";
 import { normalizeDisplayName } from "@/lib/member-display-name";
 import { parseMemberParticipationType } from "@/lib/member-participation";
+import { assertProductionAcceptsMemberEmail } from "@/lib/synthetic-account-guard";
 
 function authDataDir() {
   const override = process.env.AUTH_DATA_DIR?.trim();
@@ -64,6 +65,7 @@ export async function createUser(input: {
   campusId: string;
   participationType?: string;
 }) {
+  assertProductionAcceptsMemberEmail(input.email);
   const existing = await getUserByEmail(input.email);
   if (existing) {
     throw new Error("An account with this email already exists.");

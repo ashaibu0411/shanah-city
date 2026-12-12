@@ -4009,6 +4009,16 @@ model CertificateAudit {
   @@index([certificateId])
 }
 
+/** Archived synthetic fixture accounts. These rows are not church members. */
+model SyntheticTestArchive {
+  id         String   @id
+  kind       String
+  sourceId   String
+  email      String?
+  summary    Json
+  archivedAt DateTime @default(now())
+}
+
 /** Live overrides for the Upper Room prayer chain. The original six sessions stay in code. */
 model UpperRoomControl {
   id        String   @id
