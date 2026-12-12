@@ -14,10 +14,15 @@ export type FastingGuideNotifyKind =
 
 export const FASTING_GUIDE_PRAYER_TIMES_MST = [
   "8:00 AM",
-  "6:00 PM",
-  "8:00 PM",
   "12:00 AM — Midnight",
 ] as const;
+
+/** Recurring 6:00 PM and 8:00 PM prayer sessions are cancelled. Midnight stays. */
+export const CANCELLED_FASTING_PRAYER_KINDS = ["prayer_6pm", "prayer_8pm"] as const;
+
+export function isCancelledFastingPrayerKind(kind: FastingGuideNotifyKind) {
+  return (CANCELLED_FASTING_PRAYER_KINDS as readonly string[]).includes(kind);
+}
 
 export const FASTING_GUIDE_NOTIFY_SLOTS: {
   kind: FastingGuideNotifyKind;
@@ -87,6 +92,7 @@ export function fastingGuideNotifySlotDue(
   const { hour, minute } = denverHourMinute(reference);
   const nowMinutes = hour * 60 + minute;
   for (const slot of FASTING_GUIDE_NOTIFY_SLOTS) {
+    if (isCancelledFastingPrayerKind(slot.kind)) continue;
     const start = slot.hour * 60 + slot.minute;
     // Short windows cover the 2-minute reminder plus the next few minutes of retry.
     if (nowMinutes >= start && nowMinutes < start + slot.windowMinutes) {

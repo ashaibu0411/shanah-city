@@ -1,13 +1,9 @@
 import { getZonedDateParts, type ZonedDateParts } from "@/lib/denver-time";
-import {
-  AUTOMATED_MEETING_REMINDERS,
-  SHIFT_YOUR_EVENING_ID,
-  SHIFT_YOUR_MORNING_ID,
-} from "@/lib/meeting-catalog";
+import { AUTOMATED_MEETING_REMINDERS, SHIFT_YOUR_MORNING_ID } from "@/lib/meeting-catalog";
 import type { AutomatedReminderRule } from "@/lib/meeting-catalog";
 import type { Meeting } from "@/lib/types";
 
-const PRAYER_HOME_IDS = [SHIFT_YOUR_MORNING_ID, SHIFT_YOUR_EVENING_ID] as const;
+const PRAYER_HOME_IDS = [SHIFT_YOUR_MORNING_ID] as const;
 
 function minutesSinceMidnight(parts: ZonedDateParts) {
   return parts.hour * 60 + parts.minute;

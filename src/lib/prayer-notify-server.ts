@@ -14,6 +14,9 @@ import {
 } from "@/lib/push-server";
 
 export async function publishPrayerScheduleNotifications(slotType: ScheduleSlotType) {
+  if (slotType === "evening") {
+    return { groupSent: 0, leaderSent: 0 };
+  }
   const meta = SCHEDULE_SLOT_META[slotType];
   const assignments = await listUpcomingPrayerAssignments(slotType);
   const published = assignments.filter((entry) => entry.status === "published");
