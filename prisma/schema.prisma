@@ -3363,6 +3363,7 @@ model WhatsAppContentTemplate {
   rejectionReason String?
   workflowEnabled Boolean  @default(false)
   lastSyncedAt    DateTime?
+  syncError       String?
   testStatus      String   @default("not_tested")
   updatedBy       String?
   createdAt       DateTime @default(now())

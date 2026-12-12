@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { TWILIO_CONTENT_CONSOLE, WHATSAPP_TEMPLATE_CATALOG, WORKFLOW_REGISTRY, previewTemplate } from "@/lib/communications/template-catalog";
+import { useEffect, useRef, useState } from "react";
+import { latestSuccessfulSync, previewTemplate, TEMPLATE_GROUPS, templateApprovalLabel, templateCategoryLabel, templateDashboardCounts, templateTestLabel, templateWorkflowLabel, TWILIO_CONTENT_CONSOLE, WHATSAPP_TEMPLATE_CATALOG, WORKFLOW_REGISTRY } from "@/lib/communications/template-catalog";
 
 type TemplateRow = {
   key: string;
@@ -14,6 +14,7 @@ type TemplateRow = {
   rejectionReason: string | null;
   workflowEnabled: boolean;
   lastSyncedAt: string | null;
+  syncError: string | null;
   testStatus: string;
   categoryReason: string;
   priority: boolean;
@@ -27,6 +28,9 @@ export function TemplateCenter({ canEdit, preview = false }: { canEdit: boolean;
   const [body, setBody] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
+  const [reading, setReading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const detailRef = useRef<HTMLDivElement>(null);
 
   async function load() {
     const response = await fetch("/api/admin/communications?view=whatsapp-templates", { cache: "no-store" });
@@ -42,12 +46,13 @@ export function TemplateCenter({ canEdit, preview = false }: { canEdit: boolean;
     if (preview) {
       const templates = WHATSAPP_TEMPLATE_CATALOG.map((seed) => ({
         ...seed,
-        status: "draft",
         providerSid: null,
-        rejectionReason: null,
         workflowEnabled: false,
-        lastSyncedAt: null,
-        testStatus: "not_tested",
+        lastSyncedAt: seed.key === "finance_contribution_ack" ? "2026-12-12T16:55:28.828Z" : null,
+        syncError: seed.key === "kids_request_parent" ? "Twilio did not return an approval status." : null,
+        status: seed.key === "visitor_welcome" ? "rejected" : seed.key === "finance_contribution_ack" || seed.key === "kids_request_parent" ? "pending" : "draft",
+        rejectionReason: seed.key === "visitor_welcome" ? "Sample rejection. Nothing was submitted." : null,
+        testStatus: seed.key === "leadership_notice" ? "passed" : "not_tested",
         preview: previewTemplate(seed.body, seed.samples),
       }));
       setRows(templates);
@@ -59,6 +64,13 @@ export function TemplateCenter({ canEdit, preview = false }: { canEdit: boolean;
   }, [preview]);
 
   const current = rows.find((row) => row.key === selected) ?? rows[0];
+  useEffect(() => {
+    if (window.innerWidth >= 1024) setReading(true);
+  }, []);
+  useEffect(() => {
+    if (!reading || window.innerWidth >= 1024) return;
+    detailRef.current?.scrollIntoView({ block: "start" });
+  }, [reading, current?.key]);
   useEffect(() => {
     if (!current) return;
     setTitle(current.title);
@@ -81,46 +93,131 @@ export function TemplateCenter({ canEdit, preview = false }: { canEdit: boolean;
     await load();
   }
 
+  const counts = templateDashboardCounts(rows);
+  const lastSync = latestSuccessfulSync(rows);
+  const syncFailures = rows.filter((row) => row.syncError).length;
+  const syncedAt = lastSync
+    ? new Date(lastSync).toLocaleString("en-US", { timeZone: "America/Denver", dateStyle: "medium", timeStyle: "short" })
+    : "Not synchronized yet";
+
+  async function syncAll() {
+    if (preview) {
+      setNotice("Sample only. Nothing was sent.");
+      return;
+    }
+    setSyncing(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/admin/communications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "whatsapp-template-sync-all" }),
+      });
+      const payload = await response.json();
+      setNotice(String(payload.message || payload.error || "Approval status synchronized. Nothing was sent."));
+      await load();
+    } catch {
+      setNotice("Twilio could not be reached. Approval statuses were left unchanged.");
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   return (
-    <section className="comm-page">
-      <h2>WhatsApp templates</h2>
-      <p className="comm-muted">Drafts stay here until Twilio confirms approval. A template is never shown as approved from this screen alone.</p>
-      {loading ? <p>Loading templates</p> : null}
-      {current ? (
-        <>
-          <label className="comm-field">Template
-            <select value={current.key} onChange={(event) => setSelected(event.target.value)}>
-              {rows.map((row) => <option key={row.key} value={row.key}>{row.title}</option>)}
-            </select>
-          </label>
-          <dl className="wa-detail-body">
-            <div><dt>Template</dt><dd>{current.title}</dd></div>
-            <div><dt>Category</dt><dd>{current.category === "MARKETING" ? "Marketing" : "Utility"}. {current.categoryReason}</dd></div>
-            <div><dt>Submission</dt><dd>{current.priority ? "Priority" : "Held"}</dd></div>
-            <div><dt>Content SID</dt><dd>{current.providerSid ?? "Not submitted"}</dd></div>
-            <div><dt>Approval status</dt><dd>{current.status === "draft" ? "Draft" : current.status === "pending" ? "Pending with Twilio" : current.status === "approved" ? "Approved" : current.status === "rejected" ? "Rejected" : current.status}</dd></div>
-            <div><dt>Rejection reason</dt><dd>{current.rejectionReason ?? "None"}</dd></div>
-            <div><dt>Last synchronization</dt><dd>{current.lastSyncedAt ? new Date(current.lastSyncedAt).toLocaleString("en-US", { timeZone: "America/Denver" }) : "Not synchronized"}</dd></div>
-            <div><dt>Test status</dt><dd>{current.testStatus === "not_tested" ? "Not tested" : current.testStatus}</dd></div>
-            <div><dt>Workflow</dt><dd>{current.workflowEnabled ? "Ready, not sending" : "Off"}</dd></div>
-          </dl>
-          <label className="comm-field">Title<input value={title} onChange={(event) => setTitle(event.target.value)} disabled={!canEdit} /></label>
-          <label className="comm-field">Message<textarea rows={5} value={body} onChange={(event) => setBody(event.target.value)} disabled={!canEdit} /></label>
-          <p className="comm-preview">{current.preview}</p>
-          {canEdit ? (
-            <div className="wa-tools">
-              <button className="comm-button" type="button" onClick={() => void post("whatsapp-template-save")}>Save draft</button>
-              <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-submit")}>Submit for approval</button>
-              <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-sync")}>Sync status</button>
-              <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-sync-all")}>Sync all</button>
-              <button className="comm-button secondary" type="button" disabled={current.testStatus !== "passed"} onClick={() => void post("whatsapp-template-workflow", { enabled: !current.workflowEnabled })}>{current.workflowEnabled ? "Pause workflow" : "Workflow stays off"}</button>
-              <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-test")}>Controlled test</button>
-            </div>
-          ) : <p className="comm-muted">An administrator edits templates.</p>}
-          <p className="comm-muted">If Twilio asks you to finish this in the console, open the <a href={TWILIO_CONTENT_CONSOLE}>Content Template Builder</a>. Sending stays off.</p>
-        </>
+    <section className="comm-page tmpl-board">
+      <div className="tmpl-toolbar">
+        <div>
+          <h2>WhatsApp templates</h2>
+          <p className="comm-muted">Drafts stay here until Twilio confirms approval. A template is never shown as approved from this screen alone.</p>
+        </div>
+        {canEdit ? (
+          <button className="comm-button" type="button" onClick={() => void syncAll()} disabled={syncing || loading}>
+            {syncing ? "Synchronizing" : "Sync all"}
+          </button>
+        ) : null}
+      </div>
+      <p className="tmpl-sync-time">Last successful synchronization: {syncedAt}</p>
+      {syncFailures ? (
+        <p className="comm-alert" role="status">
+          {syncFailures === 1 ? "1 template could not be synchronized." : `${syncFailures} templates could not be synchronized.`} Their approval status was left unchanged. A sync failure is not a pending approval.
+        </p>
       ) : null}
       {notice ? <p className="comm-alert" role="status">{notice}</p> : null}
+      {loading ? <p>Loading templates</p> : null}
+      <div className="comm-stats" aria-label="Template summary">
+        <div className="comm-stat"><strong>{counts.total}</strong><span>Total</span></div>
+        <div className="comm-stat"><strong>{counts.approved}</strong><span>Approved</span></div>
+        <div className="comm-stat"><strong>{counts.pending}</strong><span>Pending</span></div>
+        <div className="comm-stat"><strong>{counts.rejected}</strong><span>Rejected</span></div>
+        <div className="comm-stat"><strong>{counts.tested}</strong><span>Tested</span></div>
+        <div className="comm-stat"><strong>{counts.activeWorkflows}</strong><span>Active workflows</span></div>
+      </div>
+      <div className={reading ? "tmpl-split is-reading" : "tmpl-split"}>
+        <div className="tmpl-index">
+          {TEMPLATE_GROUPS.map((group) => {
+            const items = rows.filter((row) => row.ministry === group.ministry);
+            if (!items.length) return null;
+            return (
+              <section key={group.ministry} className="tmpl-group" aria-labelledby={`tmpl-${group.ministry}`}>
+                <h3 id={`tmpl-${group.ministry}`}>{group.label}</h3>
+                <ul>
+                  {items.map((row) => (
+                    <li key={row.key}>
+                      <button
+                        type="button"
+                        className={reading && selected === row.key ? "is-on" : ""}
+                        aria-pressed={reading && selected === row.key}
+                        onClick={() => {
+                          setSelected(row.key);
+                          setReading(true);
+                        }}
+                      >
+                        <span className="tmpl-name">{row.title}</span>
+                        <span className="tmpl-facts">
+                          <span>{templateCategoryLabel(row.category)}</span>
+                          <span>{templateApprovalLabel(row.status)}</span>
+                          <span>{templateTestLabel(row.testStatus)}</span>
+                          <span>{templateWorkflowLabel(row.workflowEnabled)}</span>
+                          {row.syncError ? <span className="tmpl-failed">Sync failed</span> : null}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+        {current ? (
+          <div className="tmpl-detail" ref={detailRef}>
+            <button className="tmpl-back" type="button" onClick={() => setReading(false)}>All templates</button>
+            <dl className="wa-detail-body">
+              <div><dt>Template</dt><dd>{current.title}</dd></div>
+              <div><dt>Category</dt><dd>{templateCategoryLabel(current.category)}. {current.categoryReason}</dd></div>
+              <div><dt>Submission</dt><dd>{current.priority ? "Priority" : "Held"}</dd></div>
+              <div><dt>Content SID</dt><dd>{current.providerSid ?? "Not submitted"}</dd></div>
+              <div><dt>Approval status</dt><dd>{templateApprovalLabel(current.status)}</dd></div>
+              <div><dt>Synchronization</dt><dd>{current.syncError ? "Sync failed. The approval status was not changed." : current.lastSyncedAt ? new Date(current.lastSyncedAt).toLocaleString("en-US", { timeZone: "America/Denver", dateStyle: "medium", timeStyle: "short" }) : "Not synchronized"}</dd></div>
+              <div><dt>Rejection reason</dt><dd>{current.status === "rejected" ? current.rejectionReason ?? "Rejected by the provider." : "None"}</dd></div>
+              <div><dt>Test status</dt><dd>{templateTestLabel(current.testStatus)}</dd></div>
+              <div><dt>Workflow</dt><dd>{current.workflowEnabled ? "Ready, not sending" : "Off"}</dd></div>
+            </dl>
+            <label className="comm-field">Title<input value={title} onChange={(event) => setTitle(event.target.value)} disabled={!canEdit} /></label>
+            <label className="comm-field">Message<textarea rows={5} value={body} onChange={(event) => setBody(event.target.value)} disabled={!canEdit} /></label>
+            <p className="comm-preview">{current.preview}</p>
+            {canEdit ? (
+              <div className="wa-tools">
+                <button className="comm-button" type="button" onClick={() => void post("whatsapp-template-save")}>Save draft</button>
+                <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-submit")}>Submit for approval</button>
+                <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-sync")}>Sync status</button>
+                <button className="comm-button secondary" type="button" disabled={current.testStatus !== "passed"} onClick={() => void post("whatsapp-template-workflow", { enabled: !current.workflowEnabled })}>{current.workflowEnabled ? "Pause workflow" : "Workflow stays off"}</button>
+                <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-test")}>Controlled test</button>
+              </div>
+            ) : <p className="comm-muted">An administrator edits templates.</p>}
+            <p className="comm-muted">If Twilio asks you to finish this in the console, open the <a href={TWILIO_CONTENT_CONSOLE}>Content Template Builder</a>. Sending stays off.</p>
+          </div>
+        ) : null}
+      </div>
       <h3>Message templates already used for SMS</h3>
       <p className="comm-muted">Those SMS templates remain on this page below the WhatsApp drafts.</p>
     </section>

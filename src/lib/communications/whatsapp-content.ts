@@ -39,10 +39,20 @@ export async function requestProviderTemplate(input: {
   const existingSid = input.existingSid && /^HX[0-9a-f]{32}$/i.test(input.existingSid) ? input.existingSid : "";
   if (existingSid) {
     const synced = await syncProviderTemplate({ providerSid: existingSid, accountSid: input.accountSid, authToken: input.authToken, fetchImpl });
-    const status = synced.status === "approved" || synced.status === "rejected" || synced.status === "pending" ? synced.status : "pending" as const;
+    if (synced.syncError) {
+      return {
+        submitted: false,
+        status: "draft" as const,
+        syncError: synced.syncError,
+        providerSid: existingSid,
+        message: "Twilio could not be reached. The existing Content SID and approval status were left unchanged.",
+        consoleUrl: TWILIO_CONTENT_CONSOLE,
+      };
+    }
     return {
       submitted: false,
-      status,
+      status: synced.status,
+      syncError: null,
       providerSid: existingSid,
       message: "This template was already submitted. Its approval status was synchronized, and a second copy was not created.",
       consoleUrl: TWILIO_CONTENT_CONSOLE,
@@ -99,19 +109,65 @@ export async function requestProviderTemplate(input: {
   };
 }
 
+export const PROVIDER_SYNC_UNAVAILABLE = "Twilio did not return an approval status.";
+
+/** A failed provider read is not an approval status. Pending is only a status Twilio actually returned. */
+export function providerSyncOutcome(input: { httpOk: boolean; payload: unknown; providerSid: string }) {
+  if (!input.httpOk) {
+    return { status: "draft" as const, reason: null, syncError: PROVIDER_SYNC_UNAVAILABLE };
+  }
+  const interpreted = interpretProviderApproval({
+    ...(input.payload && typeof input.payload === "object" ? input.payload as Record<string, unknown> : {}),
+    sid: input.providerSid,
+  });
+  if (interpreted.status === "approved" || interpreted.status === "pending" || interpreted.status === "rejected") {
+    return { status: interpreted.status, reason: interpreted.reason, syncError: null };
+  }
+  return { status: "draft" as const, reason: null, syncError: PROVIDER_SYNC_UNAVAILABLE };
+}
+
+/** Keep the saved approval, Content SID, and workflow when Twilio cannot be read. */
+export function approvalPatchFromSync(
+  current: { status: string; providerSid: string | null; rejectionReason: string | null; workflowEnabled: boolean },
+  result: { status: string; reason: string | null; syncError: string | null },
+) {
+  if (result.syncError) {
+    return {
+      status: current.status,
+      providerSid: current.providerSid,
+      rejectionReason: current.rejectionReason,
+      workflowEnabled: current.workflowEnabled,
+      syncError: result.syncError,
+      recordSync: false,
+    };
+  }
+  return {
+    status: result.status,
+    providerSid: current.providerSid,
+    rejectionReason: result.status === "rejected" ? result.reason || "The provider rejected this template." : null,
+    workflowEnabled: result.status === "approved" ? current.workflowEnabled : false,
+    syncError: null,
+    recordSync: true,
+  };
+}
+
 export async function syncProviderTemplate(input: { providerSid: string; accountSid: string; authToken: string; fetchImpl?: FetchLike }) {
   if (!/^HX[0-9a-f]{32}$/i.test(input.providerSid) || !input.accountSid || !input.authToken) {
-    return { status: "draft" as const, reason: "Sync needs a Twilio content SID. Nothing was marked approved.", consoleUrl: TWILIO_CONTENT_CONSOLE };
+    return { status: "draft" as const, reason: null, syncError: "Sync needs a Twilio content SID. Nothing was marked approved.", consoleUrl: TWILIO_CONTENT_CONSOLE };
   }
   const fetchImpl = input.fetchImpl ?? fetch;
   const auth = `Basic ${Buffer.from(`${input.accountSid}:${input.authToken}`).toString("base64")}`;
-  const response = await fetchImpl(`https://content.twilio.com/v1/Content/${input.providerSid}/ApprovalRequests`, {
-    headers: { Authorization: auth },
-  });
+  let response: Response;
+  try {
+    response = await fetchImpl(`https://content.twilio.com/v1/Content/${input.providerSid}/ApprovalRequests`, {
+      headers: { Authorization: auth },
+    });
+  } catch {
+    return { status: "draft" as const, reason: null, syncError: PROVIDER_SYNC_UNAVAILABLE, consoleUrl: TWILIO_CONTENT_CONSOLE };
+  }
   const payload = await response.json().catch(() => null);
-  if (!response.ok) return { status: "pending" as const, reason: "Twilio did not return an approval status.", consoleUrl: TWILIO_CONTENT_CONSOLE };
-  const interpreted = interpretProviderApproval({ ...(payload && typeof payload === "object" ? payload : {}), sid: input.providerSid });
-  return { status: interpreted.status, reason: interpreted.reason, consoleUrl: TWILIO_CONTENT_CONSOLE };
+  const outcome = providerSyncOutcome({ httpOk: response.ok, payload, providerSid: input.providerSid });
+  return { ...outcome, consoleUrl: TWILIO_CONTENT_CONSOLE };
 }
 
 export function draftFromCatalog(key: string, body?: string) {

@@ -31,6 +31,54 @@ export const PRIORITY_TEMPLATE_KEYS = [
 
 export const TWILIO_CONTENT_CONSOLE = "https://console.twilio.com/us1/develop/sms/content-template-builder";
 
+export const TEMPLATE_GROUPS = [
+  { ministry: "finance", label: "Finance" },
+  { ministry: "kids", label: "Shanah Kids" },
+  { ministry: "followup", label: "Follow-Up Ministry" },
+  { ministry: "leadership", label: "Leadership" },
+] as const;
+
+export function templateDashboardCounts(rows: { status: string; testStatus: string; workflowEnabled: boolean }[]) {
+  return {
+    total: rows.length,
+    approved: rows.filter((row) => row.status === "approved").length,
+    pending: rows.filter((row) => row.status === "pending").length,
+    rejected: rows.filter((row) => row.status === "rejected").length,
+    tested: rows.filter((row) => row.testStatus === "passed").length,
+    activeWorkflows: rows.filter((row) => row.workflowEnabled).length,
+  };
+}
+
+export function templateApprovalLabel(status: string) {
+  if (status === "approved") return "Approved";
+  if (status === "pending") return "Pending";
+  if (status === "rejected") return "Rejected";
+  if (status === "submitting") return "Submitting";
+  return "Draft";
+}
+
+export function templateCategoryLabel(category: string) {
+  return category === "MARKETING" ? "Marketing" : "Utility";
+}
+
+export function templateTestLabel(status: string) {
+  if (status === "passed") return "Tested";
+  if (status === "failed") return "Test failed";
+  return "Not tested";
+}
+
+export function templateWorkflowLabel(enabled: boolean) {
+  return enabled ? "On" : "Off";
+}
+
+export function latestSuccessfulSync(rows: { lastSyncedAt: string | null }[]) {
+  return rows.reduce<string | null>((latest, row) => {
+    if (!row.lastSyncedAt) return latest;
+    if (!latest || row.lastSyncedAt > latest) return row.lastSyncedAt;
+    return latest;
+  }, null);
+}
+
 /** Draft copy only. None of these are approved until Twilio says so. */
 export const WHATSAPP_TEMPLATE_CATALOG: CatalogTemplate[] = [
   {

@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { communicationIdempotencyKey, leadershipReminderDecision, routeCommunication } from "../src/lib/communications/routing";
 import { chooseAcknowledgment, financeSmsAckEnabled, financeWhatsAppAckReady, nonMemberSmsAckReady } from "../src/lib/finance-team/acknowledgments";
 import { chooseKidsChannel, kidsWhatsAppMaySend } from "../src/lib/communications/kids-parent-notice";
-import { interpretProviderApproval, previewTemplate, WHATSAPP_TEMPLATE_CATALOG } from "../src/lib/communications/template-catalog";
+import { interpretProviderApproval, latestSuccessfulSync, previewTemplate, templateDashboardCounts, WHATSAPP_TEMPLATE_CATALOG } from "../src/lib/communications/template-catalog";
 import { normalizePreferenceChoices } from "../src/lib/communications/preferences";
 import { kidsPickupAccessUrl, pickupPhoneMatches, readKidsPickupToken } from "../src/lib/kids-pickup-access";
 import { templateContentVariables, whatsAppTemplateSendGate } from "../src/lib/communications/whatsapp-template-send";
 import { leadershipReminderDue, VISITOR_WELCOME_SCHEDULER_ENABLED, LEADERSHIP_REMINDER_SCHEDULER_ENABLED } from "../src/lib/communications/external-delivery";
-import { templateResubmitAction } from "../src/lib/communications/whatsapp-content";
+import { approvalPatchFromSync, providerSyncOutcome, templateResubmitAction } from "../src/lib/communications/whatsapp-content";
 import { financeReceiptToken, verifyFinanceReceiptToken } from "../src/lib/finance-team/receipt-link";
 
 const base = { activeApp: false, whatsAppConsented: false, smsConsented: false, emailConsented: false };
@@ -87,4 +87,41 @@ assert.equal(VISITOR_WELCOME_SCHEDULER_ENABLED, false);
 assert.equal(LEADERSHIP_REMINDER_SCHEDULER_ENABLED, false);
 assert.equal(leadershipReminderDue({ schedulerEnabled: false, acknowledged: false, completed: false, quietHours: false, delayElapsed: true, cooldownElapsed: true }).reason, "scheduler_disabled");
 assert.equal(leadershipReminderDue({ schedulerEnabled: true, acknowledged: false, completed: true, quietHours: false, delayElapsed: true, cooldownElapsed: true }).reason, "completed");
+
+const providerSid = `HX${"b".repeat(32)}`;
+const unavailable = providerSyncOutcome({ httpOk: false, payload: null, providerSid });
+assert.equal(unavailable.syncError, "Twilio did not return an approval status.");
+const stillPending = providerSyncOutcome({ httpOk: true, payload: { whatsapp: { status: "pending" } }, providerSid });
+assert.equal(stillPending.status, "pending");
+assert.equal(stillPending.syncError, null);
+assert.ok(providerSyncOutcome({ httpOk: true, payload: { status: "approved" }, providerSid }).syncError);
+const preserved = approvalPatchFromSync(
+  { status: "pending", providerSid, rejectionReason: null, workflowEnabled: false },
+  unavailable,
+);
+assert.equal(preserved.status, "pending");
+assert.equal(preserved.providerSid, providerSid);
+assert.equal(preserved.recordSync, false);
+assert.equal(preserved.workflowEnabled, false);
+const recorded = approvalPatchFromSync(
+  { status: "pending", providerSid, rejectionReason: null, workflowEnabled: false },
+  { status: "rejected", reason: "Policy", syncError: null },
+);
+assert.equal(recorded.status, "rejected");
+assert.equal(recorded.rejectionReason, "Policy");
+assert.equal(recorded.recordSync, true);
+assert.equal(recorded.providerSid, providerSid);
+const dashboard = templateDashboardCounts([
+  { status: "pending", testStatus: "not_tested", workflowEnabled: false },
+  { status: "approved", testStatus: "passed", workflowEnabled: true },
+  { status: "rejected", testStatus: "not_tested", workflowEnabled: false },
+]);
+assert.equal(dashboard.total, 3);
+assert.equal(dashboard.approved, 1);
+assert.equal(dashboard.pending, 1);
+assert.equal(dashboard.rejected, 1);
+assert.equal(dashboard.tested, 1);
+assert.equal(dashboard.activeWorkflows, 1);
+assert.equal(latestSuccessfulSync([{ lastSyncedAt: "2026-12-12T10:40:00.000Z" }, { lastSyncedAt: null }, { lastSyncedAt: "2026-12-12T16:55:28.828Z" }]), "2026-12-12T16:55:28.828Z");
+assert.equal(WHATSAPP_TEMPLATE_CATALOG.length, 14);
 console.log("communication routing ok");

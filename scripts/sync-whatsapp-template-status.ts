@@ -1,5 +1,5 @@
 import { prisma } from "../src/lib/db";
-import { syncProviderTemplate } from "../src/lib/communications/whatsapp-content";
+import { approvalPatchFromSync, syncProviderTemplate } from "../src/lib/communications/whatsapp-content";
 
 async function main() {
   const accountSid = process.env.TWILIO_ACCOUNT_SID?.trim() ?? "";
@@ -12,23 +12,25 @@ async function main() {
   for (const row of rows) {
     if (!row.providerSid) continue;
     const result = await syncProviderTemplate({ providerSid: row.providerSid, accountSid, authToken });
-    const transportError = result.reason === "Twilio did not return an approval status.";
-    if (!transportError && process.env.DATABASE_URL) {
+    const patch = approvalPatchFromSync(row, result);
+    if (process.env.DATABASE_URL) {
       await prisma.whatsAppContentTemplate.update({
         where: { key: row.key },
         data: {
-          status: result.status,
-          rejectionReason: result.status === "rejected" ? result.reason ?? "Rejected by the provider." : null,
-          lastSyncedAt: new Date(),
+          status: patch.status,
+          rejectionReason: patch.rejectionReason,
+          workflowEnabled: patch.workflowEnabled,
+          syncError: patch.syncError,
+          ...(patch.recordSync ? { lastSyncedAt: new Date() } : {}),
         },
       });
     }
     console.log(JSON.stringify({
       key: row.key,
-      status: transportError ? row.status : result.status,
-      rejection: transportError ? null : result.reason ?? null,
+      status: patch.status,
+      rejection: patch.rejectionReason,
       preservedSid: true,
-      syncError: transportError,
+      syncError: Boolean(patch.syncError),
     }));
   }
   await prisma.$disconnect();
