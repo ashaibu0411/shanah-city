@@ -326,11 +326,21 @@ async function deliverAcknowledgment(contributionId: string, resend: number) {
     financeMethodAllowsSms(contribution.method) &&
     financeSmsAckEnabled({ FINANCE_SMS_ACK_APPROVED: process.env.FINANCE_SMS_ACK_APPROVED }),
   );
+  let activeApp = contribution.donorKind === "member";
+  if (contribution.userId && contribution.donorKind === "member") {
+    const [web, native, person] = await Promise.all([
+      prisma.pushSubscription.count({ where: { userId: contribution.userId } }),
+      prisma.nativePushToken.count({ where: { userId: contribution.userId } }),
+      prisma.user.findUnique({ where: { id: contribution.userId }, select: { pushEnabled: true } }),
+    ]);
+    activeApp = person?.pushEnabled !== false && (web > 0 || native > 0);
+  }
   const choice = chooseAcknowledgment({
     donorKind: contribution.donorKind as "member" | "non_app" | "anonymous",
     preference: (contribution.acknowledgmentPreference as AckPreference) || "auto",
     hasEmail: Boolean(contribution.donorEmail),
     smsAllowed,
+    activeApp,
   });
   if (choice.channel === "none") return null;
   const key = acknowledgmentKey(contribution.id, choice.channel, resend);

@@ -6,11 +6,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SaveChurchContact } from "@/components/communications/SaveChurchContact";
 import { Composer, type MemberHit, type Review } from "./composer";
 import { sampleWhatsApp, WhatsAppInbox } from "./whatsapp-inbox";
+import { PreferenceOversight, TemplateCenter, WorkflowBoard } from "./template-center";
 import "./communications.css";
 
-const SECTIONS = ["", "compose", "schedule", "audience", "templates", "history", "consent", "delivery", "usage", "settings", "sms", "push", "email", "whatsapp", "kids", "finance"] as const;
+const SECTIONS = ["", "compose", "schedule", "audience", "templates", "history", "consent", "delivery", "usage", "settings", "sms", "push", "email", "whatsapp", "kids", "finance", "workflows", "preferences"] as const;
 const DOCK = ["", "compose", "audience", "history"] as const;
-const MORE = ["schedule", "templates", "consent", "delivery", "usage", "settings", "sms", "whatsapp", "kids", "finance", "push", "email"] as const;
+const MORE = ["schedule", "templates", "workflows", "preferences", "consent", "delivery", "usage", "settings", "sms", "whatsapp", "kids", "finance", "push", "email"] as const;
 
 type Summary = { selected: number; eligibleSms: number; optedOut: number; missingPhone: number; missingEmail: number; estimatedUsd: number };
 
@@ -177,6 +178,9 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
     ["schedule", "Schedule"],
     ["audience", "Audience"],
     ["templates", "Templates"],
+    ["workflows", "Workflows"],
+    ["preferences", "Preferences"],
+    ["whatsapp", "WhatsApp"],
     ["history", "Message history"],
     ["consent", "Consent"],
     ["delivery", "Delivery reports"],
@@ -195,7 +199,7 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
       </nav>
       <div className="comm-column">
         <div className="comm-scroll">
-          {current === "" ? <Dashboard href={href} data={data} loading={loading} error={error} /> : current === "whatsapp" ? null : <Link className="comm-back" href={href("")}>← Overview</Link>}
+          {current === "" ? <Dashboard href={href} data={data} loading={loading} error={error} /> : current === "whatsapp" ? null : <Link className="comm-back" href={href("")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg><span>Communications</span></Link>}
           {error && current !== "" ? <p className="comm-alert" role="alert">{error}</p> : null}
           {current === "compose" || current === "schedule" ? (
             <Composer
@@ -243,7 +247,9 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
           ) : null}
           {current === "schedule" ? <><Campaigns data={data} loading={loading} canApprove={canApprove} onAction={campaignAction} onEdit={editCampaign} /><ScheduleHistory /></> : null}
           {current === "audience" ? <Audience data={data} loading={loading} audienceKey={audienceKey} onChange={setAudienceKey} /> : null}
-          {current === "templates" ? <Templates data={data} loading={loading} canEdit={canManageTemplates} onError={setError} /> : null}
+          {current === "templates" ? <><TemplateCenter canEdit={canManageTemplates} preview={sample} /><Templates data={data} loading={loading} canEdit={canManageTemplates} onError={setError} /></> : null}
+          {current === "workflows" ? <WorkflowBoard preview={sample} /> : null}
+          {current === "preferences" ? <PreferenceOversight preview={sample} /> : null}
           {current === "history" || current === "delivery" ? <History data={data} loading={loading} canApprove={canApprove} onAction={campaignAction} onEdit={editCampaign} delivery={current === "delivery"} filter={filter} /> : null}
           {current === "consent" ? <Consent data={data} loading={loading} query={query} onQuery={setQuery} filter={filter} /> : null}
           {current === "usage" ? <Usage data={data} loading={loading} /> : null}
@@ -323,8 +329,8 @@ function denverInput(iso: string) {
 
 function labelFor(key: string) {
   const labels: Record<string, string> = {
-    compose: "Compose", schedule: "Schedule", audience: "Audience", templates: "Templates", history: "History",
-    consent: "Consent", delivery: "Delivery", usage: "Usage", settings: "Settings", sms: "SMS", push: "Push", email: "Email", whatsapp: "WhatsApp", kids: "Kids", finance: "Finance",
+    compose: "Compose", schedule: "Schedule", audience: "Audience", templates: "Templates", workflows: "Workflows", preferences: "Preferences", history: "History",
+    consent: "Consent", delivery: "Delivery", usage: "Usage", settings: "Settings", sms: "SMS", push: "App notifications", email: "Email", whatsapp: "WhatsApp", kids: "Kids", finance: "Finance",
   };
   return labels[key] ?? key;
 }
@@ -396,22 +402,18 @@ function Dashboard({ href, data, loading, error }: { href: (key: string) => stri
         ) : null}
       </section>
       <section className="comm-panel">
-        <h2 className="font-display">Channels</h2>
-        {Object.entries(CHANNEL_COPY).map(([key, item]) => (
-          <Link key={key} className="comm-row" href={href(key)}>
-            <span className="comm-row-icon"><Icon name={key} /></span>
-            <span className="comm-row-copy"><p>{item.name}</p><small>{item.short}</small></span>
-            <span className="comm-chevron" aria-hidden="true">›</span>
-          </Link>
-        ))}
-      </section>
-      <section className="comm-panel">
-        <h2 className="font-display">Manage</h2>
+        <h2 className="font-display">Communications</h2>
         {([
+          ["whatsapp", "WhatsApp inbox", "Conversations and replies"],
+          ["sms", "SMS messaging", "Individual, group, and bulk"],
+          ["push", "App notifications", "The church app remains first"],
+          ["email", "Email communications", "Existing email stays in place"],
+          ["workflows", "Automated workflows", "External sending stays off"],
+          ["templates", "Message templates", "Drafts and provider status"],
+          ["preferences", "Communication preferences", "No one is opted in automatically"],
           ["history", "Message history", "Sent and delivered stay separate"],
-          ["consent", "Consent and subscriptions", "Search opt-ins and opt-outs"],
-          ["delivery", "Delivery reports", "Provider status for each text"],
-          ["usage", "Usage and spending limits", "Segments and estimated cost"],
+          ["usage", "Usage and costs", "Segments and estimated cost"],
+          ["settings", "Settings", "Limits, pause, and resume"],
         ] as const).map(([key, label, detail]) => (
           <Link key={key} className="comm-row" href={href(key)}>
             <span className="comm-row-icon"><Icon name={key} /></span>
@@ -420,11 +422,6 @@ function Dashboard({ href, data, loading, error }: { href: (key: string) => stri
           </Link>
         ))}
         <SaveChurchContact variant="row" icon={<Icon name="contact" />} />
-        <Link className="comm-row" href={href("settings")}>
-          <span className="comm-row-icon"><Icon name="settings" /></span>
-          <span className="comm-row-copy"><p>Communication settings</p><small>Spending limit and review mode</small></span>
-          <span className="comm-chevron" aria-hidden="true">›</span>
-        </Link>
       </section>
     </>
   );
@@ -435,8 +432,11 @@ function ChannelPage({ id }: { id: string }) {
   return (
     <section className="comm-page">
       <h2>{item.name}</h2>
-      <p>{item.detail}</p>
-      <p className="comm-muted">{item.short}</p>
+      <p>{item.short}</p>
+      <details className="comm-note">
+        <summary>How this channel works</summary>
+        <p>{item.detail}</p>
+      </details>
     </section>
   );
 }

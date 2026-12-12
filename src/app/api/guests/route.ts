@@ -98,7 +98,7 @@ export async function POST(request: Request) {
   });
 
   if (guest?.id) {
-    const preferences = ["any","email","phone","text"];
+    const preferences = ["any","none","email","phone","text","whatsapp"];
     const ministries = ["Men of Legacy","Transformed Women","Young Adults","Shanah Worship","Shanah Kids","Prayer Ministry"];
     await prisma.guestCareProfile.create({data:{
       guestId:guest.id,

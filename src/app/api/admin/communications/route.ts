@@ -53,6 +53,14 @@ export async function GET(request: Request) {
     if (view === "search") return NextResponse.json({ members: await searchCommunicationMembers(current.user.id, url.searchParams.get("q") ?? "") });
     if (view === "schedule-history") return NextResponse.json({ runs: await communicationScheduleHistory(current.user.id) });
     if (view === "whatsapp") return NextResponse.json(await communicationWhatsAppInbox(current.user.id, url.searchParams.get("q") ?? "", url.searchParams.get("phone") ?? ""));
+    if (view === "whatsapp-templates" || view === "workflows") {
+      const { listWhatsAppContentTemplates } = await import("@/lib/communications/whatsapp-content-server");
+      return NextResponse.json(await listWhatsAppContentTemplates(current.user.id));
+    }
+    if (view === "preferences") {
+      const { preferenceSummary } = await import("@/lib/communications/whatsapp-content-server");
+      return NextResponse.json(await preferenceSummary(current.user.id));
+    }
     return NextResponse.json({ error: "Unknown view." }, { status: 404 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to load communications." }, { status: 400 });
@@ -127,6 +135,16 @@ export async function POST(request: Request) {
     if (body.action === "pause") return NextResponse.json({ campaign: await pauseCommunicationCampaign(current.user.id, String(body.id ?? "")), willSend: false });
     if (body.action === "resume") return NextResponse.json({ campaign: await resumeCommunicationCampaign(current.user.id, String(body.id ?? "")), willSend: false });
     if (body.action === "template") return NextResponse.json({ template: await saveCommunicationTemplate(current.user.id, { key: String(body.key ?? ""), title: String(body.title ?? ""), subject: String(body.subject ?? ""), body: String(body.body ?? "") }) });
+    if (body.action === "whatsapp-template-save" || body.action === "whatsapp-template-submit" || body.action === "whatsapp-template-sync" || body.action === "whatsapp-template-workflow" || body.action === "whatsapp-template-test") {
+      const content = await import("@/lib/communications/whatsapp-content-server");
+      if (body.action === "whatsapp-template-save") {
+        return NextResponse.json({ template: await content.saveWhatsAppContentDraft(current.user.id, { key: String(body.key ?? ""), title: String(body.title ?? ""), body: String(body.body ?? "") }), willSend: false });
+      }
+      if (body.action === "whatsapp-template-submit") return NextResponse.json(await content.submitWhatsAppContentDraft(current.user.id, String(body.key ?? "")));
+      if (body.action === "whatsapp-template-sync") return NextResponse.json(await content.syncWhatsAppContentDraft(current.user.id, String(body.key ?? "")));
+      if (body.action === "whatsapp-template-workflow") return NextResponse.json(await content.setWhatsAppWorkflow(current.user.id, String(body.key ?? ""), body.enabled === true));
+      return NextResponse.json({ willSend: false, message: "A controlled test needs a separate Senior Pastor authorization. Nothing was sent." });
+    }
     if (body.action === "settings") return NextResponse.json({ setting: await saveCommunicationSettings(current.user.id, Number(body.spendLimitCents)) });
     return NextResponse.json({ error: "That action is not available." }, { status: 400 });
   } catch (error) {

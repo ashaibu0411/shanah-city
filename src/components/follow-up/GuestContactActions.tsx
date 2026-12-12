@@ -32,10 +32,10 @@ export function GuestContactActionsBar({ guestId, phone, email }: GuestContactAc
     };
   }, [guestId]);
 
-  const pref = care?.contactPreference ?? "any";
-  const emailOk = Boolean(email) && (care?.emailConsent !== false);
-  const smsOk = Boolean(phone) && (care?.smsConsent !== false);
-  const callOk = Boolean(phone) && (pref === "any" || pref === "phone" || pref === "text");
+  const pref = care?.contactPreference ?? "none";
+  const emailOk = Boolean(email) && care?.emailConsent === true && (pref === "email" || pref === "any");
+  const smsOk = Boolean(phone) && care?.smsConsent === true && (pref === "text" || pref === "any");
+  const callOk = Boolean(phone) && pref !== "email";
 
   const btn =
     "inline-flex min-h-11 flex-1 items-center justify-center rounded-xl px-3 text-sm font-semibold sm:flex-none sm:px-4";

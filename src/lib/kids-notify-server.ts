@@ -114,6 +114,19 @@ export async function notifyParentForCheckIn(checkIn: KidCheckIn, kind: KidsNoti
   const whatsAppEnabled = process.env.COMMUNICATIONS_KIDS_WHATSAPP_ENABLED === "true"
     && Boolean(process.env.TWILIO_WHATSAPP_SENDER?.trim())
     && whatsAppTemplatesReady;
+  let preference: "sms" | "whatsapp" | undefined;
+  if (checkIn.parentUserId) {
+    try {
+      const row = await prisma.communicationPreference.findFirst({
+        where: { userId: checkIn.parentUserId, purpose: "kids", enabled: true, withdrawnAt: null, channel: { in: ["sms", "whatsapp"] } },
+        select: { channel: true },
+      });
+      if (row?.channel === "sms" || row?.channel === "whatsapp") preference = row.channel;
+    } catch (error) {
+      const missing = typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2021";
+      if (!missing) throw error;
+    }
+  }
   const controls = await prisma.communicationSetting.findMany({ where: { key: { in: ["smsPaused", "smsKidsDisabled", "smsWhatsappDisabled"] } } });
   const paused = controls.some((row) => row.key === "smsPaused" && row.value === "true") || controls.some((row) => row.key === "smsKidsDisabled" && row.value === "true");
   const whatsAppPaused = controls.some((row) => row.key === "smsWhatsappDisabled" && row.value === "true");
@@ -128,6 +141,7 @@ export async function notifyParentForCheckIn(checkIn: KidCheckIn, kind: KidsNoti
     whatsAppReady: whatsAppWindowOpen(whatsAppConversation?.lastInboundAt ?? null) || whatsAppTemplatesReady,
     whatsAppConsented: Boolean(whatsAppState?.optedIn),
     whatsAppOptedOut: Boolean(whatsAppState?.optedOutAt),
+    preference,
   });
   let status: string = choice.status;
   let channel = choice.channel;

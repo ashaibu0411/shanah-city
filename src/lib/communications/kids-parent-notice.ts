@@ -108,7 +108,11 @@ export function chooseKidsChannel(input: {
   whatsAppConsented?: boolean;
   whatsAppOptedOut?: boolean;
 }): KidsChannelChoice {
-  if (input.hasAppChannel) return { channel: "app", status: "App notification sent" };
+  if (input.hasAppChannel) {
+    if (input.preference === "whatsapp" && whatsAppChannelReady(input)) return { channel: "whatsapp", status: "WhatsApp held" };
+    if (input.preference === "sms" && smsChannelReady(input)) return { channel: "sms", status: "SMS submitted" };
+    return { channel: "app", status: "App notification sent" };
+  }
   if (!input.phone) return { channel: "call", status: "Call parent" };
   const sms = smsChannelReady(input);
   const whatsapp = whatsAppChannelReady(input);

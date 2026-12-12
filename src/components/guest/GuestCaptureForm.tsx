@@ -19,7 +19,7 @@ export function GuestCaptureForm({ embedded = false, standalone = false }: { emb
   const [emailConsent,setEmailConsent]=useState(false);
   const [smsConsent,setSmsConsent]=useState(false);
   const [whatsAppConsent,setWhatsAppConsent]=useState(false);
-  const [contactPreference,setContactPreference]=useState("any");
+  const [contactPreference,setContactPreference]=useState("none");
   const [wantsPrayer,setWantsPrayer]=useState(false);
   const [wantsPastoralContact,setWantsPastoralContact]=useState(false);
   const [ministryInterest,setMinistryInterest]=useState("");
@@ -65,7 +65,7 @@ export function GuestCaptureForm({ embedded = false, standalone = false }: { emb
     setPhone("");
     setVisitDate("");
     setNotes("");
-    setFeedbackRating(0);setFeedbackComment("");setEmailConsent(false);setSmsConsent(false);setWhatsAppConsent(false);setWantsPrayer(false);setWantsPastoralContact(false);setMinistryInterest("");
+    setFeedbackRating(0);setFeedbackComment("");setEmailConsent(false);setSmsConsent(false);setWhatsAppConsent(false);setContactPreference("none");setWantsPrayer(false);setWantsPastoralContact(false);setMinistryInterest("");
   }
 
   const fieldClass =
@@ -195,7 +195,7 @@ export function GuestCaptureForm({ embedded = false, standalone = false }: { emb
         </label>
 
         <fieldset className="space-y-3 rounded-xl border border-night-900/15 p-3"><legend className="px-1 text-sm font-semibold">How can Shanah City connect with you?</legend>
-        <label className="block text-sm">Preferred contact method<select value={contactPreference} onChange={e=>setContactPreference(e.target.value)} className={fieldClass}><option value="any">Any method</option><option value="email">Email</option><option value="phone">Phone call</option><option value="text">Text message</option></select><span className="mt-1 block text-xs text-night-600">Choosing text or entering a phone number does not subscribe you to Shanah City Church SMS.</span></label>
+        <label className="block text-sm">Preferred follow-up<select value={contactPreference} onChange={e=>setContactPreference(e.target.value)} className={fieldClass}><option value="none">A person will follow up</option><option value="email">Email</option><option value="phone">Phone call</option><option value="text">Text message</option><option value="whatsapp">WhatsApp</option></select><span className="mt-1 block text-xs text-night-600">This does not subscribe you to announcements. Text and WhatsApp still need their own checkboxes below.</span></label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={wantsPrayer} onChange={e=>setWantsPrayer(e.target.checked)}/>I would like prayer</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={wantsPastoralContact} onChange={e=>setWantsPastoralContact(e.target.checked)}/>I would like a pastor to contact me</label>
         <label className="block text-sm">I'm interested in<select value={ministryInterest} onChange={e=>setMinistryInterest(e.target.value)} className={fieldClass}><option value="">Select if interested</option><option value="Men of Legacy">Men of Legacy</option><option value="Transformed Women">Transformed Women</option><option value="Young Adults">Young Adults</option><option value="Shanah Worship">Shanah Worship</option><option value="Shanah Kids">Shanah Kids</option><option value="Prayer Ministry">Prayer Ministry</option></select></label>

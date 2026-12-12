@@ -19,6 +19,8 @@ export function chooseAcknowledgment(input: {
   preference: AckPreference;
   hasEmail: boolean;
   smsAllowed: boolean;
+  /** False when the person has an account but no current app installation. Omitted keeps the prior member path. */
+  activeApp?: boolean;
 }): { channel: AckChannel; reason: string } {
   if (input.donorKind === "anonymous" || input.preference === "none") {
     return { channel: "none", reason: "no_acknowledgment_requested" };
@@ -33,7 +35,8 @@ export function chooseAcknowledgment(input: {
       ? { channel: "email", reason: "preference" }
       : { channel: "none", reason: "missing_email" };
   }
-  if (input.preference === "in_app" || input.donorKind === "member") {
+  const activeApp = input.donorKind === "member" && input.activeApp !== false;
+  if (input.preference === "in_app" || (input.donorKind === "member" && activeApp)) {
     return { channel: "in_app", reason: input.preference === "auto" ? "app_member" : "preference" };
   }
   if (input.hasEmail) return { channel: "email", reason: "non_app_email" };
