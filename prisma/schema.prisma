@@ -3350,6 +3350,40 @@ model WhatsAppConversation {
   @@index([status, lastMessageAt])
 }
 
+/** WhatsApp Content drafts. Approved is set only after Twilio reports approval. */
+model WhatsAppContentTemplate {
+  key             String   @id
+  ministry        String
+  category        String
+  title           String
+  body            String
+  samples         Json
+  status          String   @default("draft")
+  providerSid     String?
+  rejectionReason String?
+  workflowEnabled Boolean  @default(false)
+  updatedBy       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+/** Explicit channel choices. Missing rows mean the member has not opted in. */
+model CommunicationPreference {
+  id            String    @id @default(cuid())
+  userId        String
+  purpose       String
+  channel       String
+  enabled       Boolean   @default(false)
+  consentSource String?
+  consentedAt   DateTime?
+  withdrawnAt   DateTime?
+  scope         String?
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([userId, purpose, channel])
+  @@index([userId, purpose])
+}
+
 /** Redacted record of removed Kids test data. Pickup codes, medical notes, and phone numbers are omitted. */
 model KidsTestRecordArchive {
   id          String   @id

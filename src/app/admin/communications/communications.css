@@ -230,13 +230,18 @@ button.comm-row {
   z-index: 5;
   display: flex;
   align-items: center;
-  min-height: calc(48px + env(safe-area-inset-top, 0px));
-  padding: env(safe-area-inset-top, 0px) max(var(--comm-gutter), env(safe-area-inset-right)) 0 max(var(--comm-gutter), env(safe-area-inset-left));
+  gap: 8px;
+  min-height: 48px;
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(var(--comm-gutter), env(safe-area-inset-right)) 8px max(var(--comm-gutter), env(safe-area-inset-left));
   background: var(--comm-bg);
   color: var(--comm-ink);
   font-weight: 650;
   text-decoration: none;
 }
+.comm-back svg, .wa-home svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.comm-note, .wa-note { margin: 8px max(var(--comm-gutter), env(safe-area-inset-right)) 0 max(var(--comm-gutter), env(safe-area-inset-left)); }
+.comm-note summary, .wa-note summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.comm-note p, .wa-note p { margin: 0 0 8px; color: var(--comm-muted); }
 .comm-page { padding-bottom: 8px; }
 .comm-page .comm-field,
 .comm-page .comm-checks,
@@ -432,10 +437,11 @@ html.dark .comm-alert { background: #2a2418; color: #f3e2bc; }
 .wa-thread-head { position: sticky; top: 0; z-index: 3; flex: none; background: #f7f4ec; }
 .wa-icon { width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .wa-icon svg, .wa-send svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.wa-head { justify-content: space-between; }
+.wa-head { justify-content: flex-start; }
+.wa-head h2 { flex: 1; }
 .wa-head h2, .wa-templates h3, .wa-detail-body h3 { margin: 0; font-family: var(--font-display, Georgia, serif); font-size: 1.35rem; font-weight: 600; }
-.wa-head a { color: var(--comm-muted); font-size: 13px; font-weight: 700; text-decoration: none; }
-.wa-note, .wa-search, .wa-filters, .wa-banner { margin: 8px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); }
+.wa-home { color: var(--comm-ink); text-decoration: none; }
+.wa-search, .wa-filters, .wa-banner { margin: 8px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); }
 .wa-note, .wa-copy small, .wa-meta time, .wa-messages small, .wa-templates p, .wa-detail-body p { color: var(--comm-muted); }
 .wa-search, .wa-composer label, .wa-detail-body label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
 .wa-search input, .wa-composer textarea, .wa-composer select, .wa-detail-body textarea {
@@ -513,6 +519,10 @@ html.dark .wa-day { background: rgba(231, 201, 138, 0.16); color: #e7c98a; }
 html.dark .wa-filters button.is-on, html.dark .wa-list button.is-on { background: #d7b56d; color: #1a2240; }
 html.dark .wa-messages .is-out, html.dark .wa-send { background: #10264a; color: #e7c98a; }
 @media (max-width: 1023px) {
+  .comm-scroll { padding-top: max(59px, calc(env(safe-area-inset-top, 0px) + 8px)); }
+  .comm-scroll:has(.comm-back),
+  .comm-shell.is-whatsapp .comm-scroll { padding-top: 0; }
+  .comm-back,
   .wa-head, .wa-thread-head, .wa-details header {
     padding-top: max(59px, calc(env(safe-area-inset-top, 0px) + 8px));
   }

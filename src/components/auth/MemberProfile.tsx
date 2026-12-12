@@ -11,6 +11,7 @@ import { MemberGivingHistory } from "@/components/give/MemberGivingHistory";
 import { ProfileAvatarUpload } from "@/components/auth/ProfileAvatarUpload";
 import { MemberEventRsvps } from "@/components/calendar/MemberEventRsvps";
 import { MemberAttendanceHistory } from "@/components/attendance/MemberAttendanceHistory";
+import { CommunicationPreferences } from "@/components/communications/CommunicationPreferences";
 import { SaveChurchContact } from "@/components/communications/SaveChurchContact";
 import { PushNotificationSettings } from "@/components/notifications/PushNotificationSettings";
 import { LeaderTrainingPanel } from "@/components/profile/LeaderTrainingPanel";
@@ -572,6 +573,7 @@ export function MemberProfile() {
             <Button href="/admin/birthdays" variant="secondary">Birthday Celebration Center</Button>
           ) : null}
           <PushNotificationSettings />
+          <CommunicationPreferences />
           <SaveChurchContact variant="app" />
 
           <Card className={isMobileApp ? "!p-3.5" : ""}>

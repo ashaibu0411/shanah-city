@@ -264,13 +264,16 @@ export function WhatsAppInbox({ preview }: { preview?: Inbox }) {
     <section className={["wa-inbox", phone ? "has-thread" : "", details || templatesOpen ? "is-details" : ""].filter(Boolean).join(" ")}>
       <div className="wa-directory">
         <header className="wa-head">
-          <div>
-            <a href="/admin/communications">Communications</a>
-            <h2>WhatsApp</h2>
-          </div>
+          <a className="wa-icon wa-home" href="/admin/communications" aria-label="Back to Communications">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg>
+          </a>
+          <h2>WhatsApp</h2>
           <button type="button" onClick={() => { setTemplatesOpen(true); setDetails(true); }}>Templates</button>
         </header>
-        <p className="wa-note">{data.note ?? data.error ?? "SMS consent does not authorize WhatsApp."}</p>
+        <details className="wa-note">
+          <summary>About this inbox</summary>
+          <p>{data.note ?? data.error ?? "SMS consent does not authorize WhatsApp."}</p>
+        </details>
         <label className="wa-search">Search
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or number" autoComplete="off" />
         </label>

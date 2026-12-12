@@ -621,6 +621,9 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
                 <p className="fin-meta">Member ID: {savedGift.userId || "Not a member gift"}</p>
                 <p className="fin-meta">Status: {savedGift.status}</p>
                 <p className="fin-meta">Record: {savedGift.id}</p>
+                {(savedGift.acknowledgments ?? []).map((row) => (
+                  <p className="fin-meta" key={row.id}>Acknowledgment: {row.channel} · {row.status}</p>
+                ))}
               </div>
             ) : null}
           </section>
@@ -2255,6 +2258,7 @@ type SavedGift = {
   status: string;
   fundKey: string;
   allocations?: GiftAllocation[];
+  acknowledgments?: { id: string; channel: string; status: string }[];
 };
 type ReportShape = {
   start?: string;
