@@ -7,6 +7,7 @@ function run(command, env) {
 
 if (process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production") {
   run("node scripts/capture-whatsapp-rejection-evidence.mjs");
+  run("node scripts/submit-authorized-whatsapp-replacements.mjs");
   run("node scripts/verify-twilio-production.mjs");
 }
 

@@ -1,4 +1,4 @@
-import { catalogTemplate, interpretProviderApproval, previewTemplate, templateBodyError, TWILIO_CONTENT_CONSOLE, variableAtMessageEdge, type CatalogTemplate } from "@/lib/communications/template-catalog";
+import { catalogTemplate, interpretProviderApproval, previewTemplate, templateBodyError, TWILIO_CONTENT_CONSOLE, whatsAppSubmissionIssues, type CatalogTemplate } from "@/lib/communications/template-catalog";
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -59,12 +59,13 @@ export async function requestProviderTemplate(input: {
       reason: synced.reason,
     };
   }
-  if (variableAtMessageEdge(input.template.body)) {
+  const submissionIssue = whatsAppSubmissionIssues(input.template);
+  if (submissionIssue) {
     return {
       submitted: false,
       status: "draft" as const,
       providerSid: null,
-      message: "A variable cannot be at the beginning or end of the message. A new Content resource was not created.",
+      message: `${submissionIssue} A new Content resource was not created.`,
       consoleUrl: TWILIO_CONTENT_CONSOLE,
     };
   }
