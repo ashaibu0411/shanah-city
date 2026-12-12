@@ -5,8 +5,9 @@ import type { KidsIncident, KidsLesson } from "@/lib/kids-types";
 import { getConfiguredKidsGroupId } from "@/lib/kids-access-server";
 import { getGroups } from "@/lib/group-server";
 import { isKidsMinistryGroup } from "@/lib/kids-types";
-import { chooseKidsChannel, denverServiceDay, kidsNoticeCopy, kidsNoticeKey, kidsSmsPurpose, kidsTemplateKey, kidsWhatsAppConfigured, kidsWhatsAppMaySend, type KidsNoticeKind } from "@/lib/communications/kids-parent-notice";
-import { whatsAppWindowOpen } from "@/lib/communications/whatsapp-policy";
+import { chooseKidsChannel, denverServiceDay, kidsNoticeCopy, kidsNoticeKey, kidsSmsPurpose, kidsTemplateKey, type KidsNoticeKind } from "@/lib/communications/kids-parent-notice";
+import { sendApprovedWhatsAppTemplate, whatsAppSenderPhone } from "@/lib/communications/whatsapp-template-send";
+import { kidsPickupAccessUrl } from "@/lib/kids-pickup-access";
 import { inspectSmsConsent, normalizeUsPhone } from "@/lib/sms-server";
 
 async function getKidsTeamUserIds() {
@@ -109,11 +110,6 @@ export async function notifyParentForCheckIn(checkIn: KidCheckIn, kind: KidsNoti
   const hasApp = Boolean(checkIn.parentUserId && parent?.pushEnabled !== false && (web > 0 || native > 0));
   const consent = phone ? await inspectSmsConsent(phone) : { consented: false, optedOut: false, kidsConsented: false, phone: null };
   const whatsAppState = phone ? await prisma.whatsAppContactState.findUnique({ where: { phone } }) : null;
-  const whatsAppConversation = phone ? await prisma.whatsAppConversation.findUnique({ where: { phone }, select: { lastInboundAt: true } }) : null;
-  const whatsAppTemplatesReady = kidsWhatsAppConfigured(process.env.TWILIO_WHATSAPP_KIDS_TEMPLATE_SIDS);
-  const whatsAppEnabled = process.env.COMMUNICATIONS_KIDS_WHATSAPP_ENABLED === "true"
-    && Boolean(process.env.TWILIO_WHATSAPP_SENDER?.trim())
-    && whatsAppTemplatesReady;
   let preference: "sms" | "whatsapp" | undefined;
   if (checkIn.parentUserId) {
     try {
@@ -130,6 +126,7 @@ export async function notifyParentForCheckIn(checkIn: KidCheckIn, kind: KidsNoti
   const controls = await prisma.communicationSetting.findMany({ where: { key: { in: ["smsPaused", "smsKidsDisabled", "smsWhatsappDisabled"] } } });
   const paused = controls.some((row) => row.key === "smsPaused" && row.value === "true") || controls.some((row) => row.key === "smsKidsDisabled" && row.value === "true");
   const whatsAppPaused = controls.some((row) => row.key === "smsWhatsappDisabled" && row.value === "true");
+  const whatsAppEnabled = Boolean(whatsAppSenderPhone()) && !whatsAppPaused;
   const choice = chooseKidsChannel({
     hasAppChannel: hasApp,
     smsEnabled: process.env.COMMUNICATIONS_KIDS_ENABLED === "true",
@@ -137,29 +134,28 @@ export async function notifyParentForCheckIn(checkIn: KidCheckIn, kind: KidsNoti
     consented: Boolean(consent.kidsConsented),
     optedOut: Boolean(consent.optedOut),
     phone,
-    whatsAppEnabled: whatsAppEnabled && !whatsAppPaused,
-    whatsAppReady: whatsAppWindowOpen(whatsAppConversation?.lastInboundAt ?? null) || whatsAppTemplatesReady,
+    whatsAppEnabled,
+    whatsAppReady: Boolean(whatsAppSenderPhone()),
     whatsAppConsented: Boolean(whatsAppState?.optedIn),
     whatsAppOptedOut: Boolean(whatsAppState?.optedOutAt),
     preference,
   });
   let status: string = choice.status;
   let channel = choice.channel;
-  if (choice.channel === "whatsapp") {
-    let maySend = false;
-    try {
-      const template = await prisma.whatsAppContentTemplate.findUnique({ where: { key: kidsTemplateKey(kind) } });
-      maySend = kidsWhatsAppMaySend({
-        templateApproved: template?.status === "approved" && Boolean(template.providerSid),
-        workflowEnabled: template?.workflowEnabled === true,
-        testPassed: template?.testStatus === "passed",
-      });
-    } catch {
-      maySend = false;
+  let providerMessageSid: string | null = null;
+  if (choice.channel === "whatsapp" && phone) {
+    const sent = await deliverKidsWhatsApp(checkIn.id, kind, phone, Boolean(whatsAppState?.optedIn), Boolean(whatsAppState?.optedOutAt));
+    providerMessageSid = sent.messageSid;
+    if (sent.willSend && sent.status !== "failed") {
+      status = sent.status === "delivered" ? "WhatsApp delivered" : sent.status === "accepted" ? "WhatsApp accepted" : "WhatsApp pending";
+      channel = "whatsapp";
+    } else if (sent.status === "failed") {
+      status = kind === "urgent" ? "Call parent" : "WhatsApp failed";
+      channel = kind === "urgent" ? "call" : "whatsapp";
+    } else {
+      status = "WhatsApp held";
+      channel = "whatsapp";
     }
-    status = "WhatsApp held";
-    channel = "whatsapp";
-    if (maySend) status = "WhatsApp held";
   } else if (choice.channel === "app" && checkIn.parentUserId) {
     const sentence = kidsNoticeCopy(kind).replace(/^Shanah Kids:\s*/, "");
     const push = await sendPushToUsers([checkIn.parentUserId], { title: "Shanah Kids", body: sentence, url: "/kids-pickup" }, "kids").catch(() => ({ sent: 0 }));
@@ -185,14 +181,39 @@ export async function notifyParentForCheckIn(checkIn: KidCheckIn, kind: KidsNoti
   }
   try {
     await prisma.kidsParentNotice.create({
-      data: { idempotencyKey: key, checkInId: checkIn.id, kind, channel, status, phoneLast4: phone ? phone.slice(-4) : null },
+      data: { idempotencyKey: key, checkInId: checkIn.id, kind, channel, status, phoneLast4: phone ? phone.slice(-4) : null, providerMessageSid },
     });
   } catch {
     return { status, channel, consolidated: true, parentPhone: phone, deliveryNote: "Already notified for this family." };
   }
   const urgentNote = kind === "urgent" ? " Call the parent. The assistance screen is separate from this message." : "";
-  const heldNote = channel === "whatsapp" ? " WhatsApp sending stays off until the church sender and templates are approved." : "";
+  const heldNote = status === "WhatsApp held" ? " WhatsApp stays held until the template is approved, the workflow is enabled, and a controlled test is recorded." : "";
   return { status, channel, consolidated: false, parentPhone: phone, deliveryNote: `${status}.${urgentNote}${heldNote}`.replace(/\s+/g, " ").trim() };
+}
+
+async function deliverKidsWhatsApp(checkInId: string, kind: KidsNoticeKind, phone: string, consented: boolean, optedOut: boolean) {
+  try {
+    const template = await prisma.whatsAppContentTemplate.findUnique({ where: { key: kidsTemplateKey(kind) } });
+    const origin = process.env.TWILIO_WEBHOOK_BASE_URL || "https://shanahcity.org";
+    const link = kidsPickupAccessUrl(checkInId, process.env.FINANCE_RECEIPT_LINK_SECRET ?? "", origin);
+    const body = template?.body ?? "";
+    if (/\{\{1\}\}/.test(body) && !link) {
+      return { willSend: false, status: "skipped" as const, reason: "pickup_link_unavailable", messageSid: null };
+    }
+    return sendApprovedWhatsAppTemplate({
+      phone,
+      body,
+      variables: /\{\{1\}\}/.test(body) && link ? { "1": link } : {},
+      consented,
+      optedOut,
+      templateStatus: template?.status ?? "draft",
+      providerSid: template?.providerSid ?? null,
+      workflowEnabled: template?.workflowEnabled === true,
+      testPassed: template?.testStatus === "passed",
+    });
+  } catch {
+    return { willSend: false, status: "skipped" as const, reason: "template_not_approved", messageSid: null };
+  }
 }
 
 async function liveNoticeStatus(status: string, key: string) {
