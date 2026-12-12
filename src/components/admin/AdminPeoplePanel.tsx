@@ -104,7 +104,10 @@ export function AdminPeoplePanel() {
   }
 
   useEffect(() => {
-    fetch("/api/admin/people")
+    let ignore = false;
+    function loadDirectory() {
+      window.sessionStorage.removeItem("people-directory-stale");
+      fetch("/api/admin/people")
       .then((response) => response.json())
       .then((data) => {
         if (data.people) {
@@ -141,6 +144,19 @@ export function AdminPeoplePanel() {
         setPastorLine(named.length ? named.join(". ") : null);
       })
       .catch(() => setPastorLine(null));
+    }
+    loadDirectory();
+    function refreshIfStale() {
+      if (ignore) return;
+      if (window.sessionStorage.getItem("people-directory-stale") === "1") loadDirectory();
+    }
+    window.addEventListener("shanah-people-refresh", loadDirectory);
+    window.addEventListener("focus", refreshIfStale);
+    return () => {
+      ignore = true;
+      window.removeEventListener("shanah-people-refresh", loadDirectory);
+      window.removeEventListener("focus", refreshIfStale);
+    };
   }, []);
 
   const campusesInUse = useMemo(() => {

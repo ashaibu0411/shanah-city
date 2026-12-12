@@ -32,26 +32,30 @@ export function AdminPeopleDuplicatesPanel() {
   const [audits, setAudits] = useState<MergeAudit[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
+  const [messageTone, setMessageTone] = useState<"error" | "success" | "info">("info");
+  const [pendingConfirm, setPendingConfirm] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   const [previewSummary, setPreviewSummary] = useState<string | null>(null);
   const [identityConfirm, setIdentityConfirm] = useState<Record<string, boolean>>({});
 
-  const load = useCallback(() => {
+  const load = useCallback((preserveMessage = false) => {
     setLoading(true);
     fetch("/api/admin/people/duplicates")
-      .then((response) => response.json())
-      .then((data) => {
-        if (data.clusters) {
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok || !data.clusters) {
+          setMessageTone("error");
+          setMessage(data.error ?? "Could not load duplicate scan.");
+        } else {
           setClusters(data.clusters);
           setAudits(data.audits ?? []);
-          setMessage(null);
-        } else {
-          setMessage(data.error ?? "Could not load duplicate scan.");
+          if (!preserveMessage) setMessage(null);
         }
         setLoading(false);
       })
       .catch(() => {
+        setMessageTone("error");
         setMessage("Could not load duplicate scan.");
         setLoading(false);
       });
@@ -71,8 +75,10 @@ export function AdminPeopleDuplicatesPanel() {
     const data = await response.json();
     if (data.clusters) {
       setClusters(data.clusters);
+      setMessageTone("info");
       setMessage("Marked as not a duplicate.");
     } else {
+      setMessageTone("error");
       setMessage(data.error ?? "Could not dismiss pair.");
     }
     setBusyKey(null);
@@ -80,23 +86,34 @@ export function AdminPeopleDuplicatesPanel() {
 
   async function mergePreview(survivorUserId: string, absorbUserId: string) {
     setBusyKey(`preview:${survivorUserId}:${absorbUserId}`);
-    const response = await fetch("/api/admin/people/duplicates", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "merge_preview", survivorUserId, absorbUserId }),
-    });
-    const data = await response.json();
-    const key = `${survivorUserId}:${absorbUserId}`;
-  if (data.result) {
-      setPreviewKey(key);
-      setPreviewSummary(
-        data.result.blockedReason
-          ? data.result.blockedReason
-          : `Merge impact: reassigns ${data.result.updatedTables.join(", ")}. Relationships and giving follow the survivor login.`,
-      );
-      setMessage(null);
-    } else {
-      setMessage(data.error ?? "Preview failed.");
+    setMessage(null);
+    try {
+      const response = await fetch("/api/admin/people/duplicates", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "merge_preview", survivorUserId, absorbUserId }),
+      });
+      const data = await response.json();
+      const key = `${survivorUserId}:${absorbUserId}`;
+      const lines = Array.isArray(data.result?.lines) ? data.result.lines : [];
+      if (response.ok && data.result && !data.result.blockedReason) {
+        setPreviewKey(key);
+        setPreviewSummary(
+          [
+            `Login that remains: ${data.result.survivingLogin}`,
+            `Login removed: ${data.result.removedLogin}`,
+            ...lines
+              .filter((line: { label?: string }) => line.label !== "Login that remains" && line.label !== "Login that is removed")
+              .map((line: { label: string; detail: string }) => `${line.label}: ${line.detail}`),
+          ].join("\n"),
+        );
+      } else {
+        setMessageTone("error");
+        setMessage(data.error ?? data.result?.blockedReason ?? "Preview failed. Nothing was changed.");
+      }
+    } catch {
+      setMessageTone("error");
+      setMessage("Preview failed. Nothing was changed.");
     }
     setBusyKey(null);
   }
@@ -110,28 +127,46 @@ export function AdminPeopleDuplicatesPanel() {
       .find((member) => member.id === absorbUserId);
     const confirmKey = `${survivorUserId}:${absorbUserId}`;
     if (!identityConfirm[confirmKey]) {
-      setMessage("Confirm identity for both accounts before merging.");
+      setMessageTone("error");
+      setMessage("Confirm that both accounts are the same person before merging.");
       return;
     }
-    const confirmed = window.confirm(
-      `Final step: merge "${absorb?.name ?? absorbUserId}" into "${survivor?.name ?? survivorUserId}"? ` +
-        "The duplicate login is removed after records move to the survivor. This cannot be undone from the app.",
-    );
-    if (!confirmed) return;
+    if (pendingConfirm !== confirmKey) {
+      setPendingConfirm(confirmKey);
+      setMessageTone("info");
+      setMessage(
+        `Confirm this merge. The login that remains is ${survivor?.email ?? "the selected account"}. The login that is removed is ${absorb?.email ?? "the other account"}. Press Merge into this account again.`,
+      );
+      return;
+    }
 
     setBusyKey(`merge:${survivorUserId}:${absorbUserId}`);
-    const response = await fetch("/api/admin/people/duplicates", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "merge", survivorUserId, absorbUserId }),
-    });
-    const data = await response.json();
-    if (data.clusters) {
-      setClusters(data.clusters);
-      setMessage("Accounts merged. Audit recorded.");
-      load();
-    } else {
-      setMessage(data.error ?? data.preview?.blockedReason ?? "Merge failed.");
+    setPendingConfirm(null);
+    try {
+      const response = await fetch("/api/admin/people/duplicates", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "merge", survivorUserId, absorbUserId }),
+      });
+      const data = await response.json();
+      if (response.ok && data.result && !data.result.blockedReason) {
+        setMessageTone("success");
+        setMessage(
+          `Merge complete. ${data.result.removedLogin} was merged into ${data.result.survivingLogin}. That login remains.`,
+        );
+        setPreviewKey(null);
+        setPreviewSummary(null);
+        window.sessionStorage.setItem("people-directory-stale", "1");
+        window.dispatchEvent(new Event("shanah-people-refresh"));
+        if (Array.isArray(data.clusters)) setClusters(data.clusters);
+        load(true);
+      } else {
+        setMessageTone("error");
+        setMessage(data.error ?? data.result?.blockedReason ?? "Merge failed. Nothing was changed.");
+      }
+    } catch {
+      setMessageTone("error");
+      setMessage("Merge failed. Nothing was changed.");
     }
     setBusyKey(null);
   }
@@ -155,7 +190,18 @@ export function AdminPeopleDuplicatesPanel() {
       </div>
 
       {message && (
-        <p className="rounded-xl bg-sand-100 px-4 py-3 text-sm text-night-800">{message}</p>
+        <p
+          role="alert"
+          className={`whitespace-pre-wrap rounded-xl border px-4 py-3 text-sm ${
+            messageTone === "error"
+              ? "border-[#c45d3e] bg-[#f8f4ea] text-[#10264a]"
+              : messageTone === "success"
+                ? "border-[#10264a] bg-[#f8f4ea] text-[#10264a]"
+                : "border-night-900/10 bg-sand-100 text-night-800"
+          }`}
+        >
+          {message}
+        </p>
       )}
 
       {clusters.length === 0 ? (
@@ -230,7 +276,7 @@ export function AdminPeopleDuplicatesPanel() {
                               I verified both people are the same individual.
                             </label>
                             {previewKey === `${member.id}:${other.id}` && previewSummary ? (
-                              <p className="rounded-lg bg-white px-2 py-1.5 text-xs text-night-800 ring-1 ring-night-900/10">
+                              <p className="whitespace-pre-wrap rounded-lg bg-white px-2 py-1.5 text-xs text-night-800 ring-1 ring-night-900/10">
                                 {previewSummary}
                               </p>
                             ) : null}
