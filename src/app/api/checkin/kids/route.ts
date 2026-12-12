@@ -147,6 +147,7 @@ export async function POST(request: Request) {
   });
 
   void notifyKidsCheckIn(entry);
+  const { kidsPickupAccessUrl } = await import("@/lib/kids-pickup-access");
 
-  return NextResponse.json({ checkin: entry }, { status: 201 });
+  return NextResponse.json({ checkin: entry, pickupAccessUrl: kidsPickupAccessUrl(entry.id, process.env.FINANCE_RECEIPT_LINK_SECRET ?? "") }, { status: 201 });
 }

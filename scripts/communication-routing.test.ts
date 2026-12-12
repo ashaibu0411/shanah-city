@@ -4,6 +4,8 @@ import { chooseAcknowledgment } from "../src/lib/finance-team/acknowledgments";
 import { chooseKidsChannel } from "../src/lib/communications/kids-parent-notice";
 import { interpretProviderApproval, previewTemplate, WHATSAPP_TEMPLATE_CATALOG } from "../src/lib/communications/template-catalog";
 import { normalizePreferenceChoices } from "../src/lib/communications/preferences";
+import { nonMemberSmsAckReady } from "../src/lib/finance-team/acknowledgments";
+import { kidsPickupAccessUrl, pickupPhoneMatches, readKidsPickupToken } from "../src/lib/kids-pickup-access";
 
 const base = { activeApp: false, whatsAppConsented: false, smsConsented: false, emailConsented: false };
 
@@ -19,6 +21,7 @@ assert.equal(communicationIdempotencyKey(["kids", "request", "parent", "2026-12-
 
 assert.equal(leadershipReminderDecision({ activeApp: true, externalOptIn: null, acknowledged: false, quietHours: false, delayElapsed: true, cooldownElapsed: true }).channel, "app");
 assert.equal(leadershipReminderDecision({ activeApp: true, externalOptIn: "sms", smsConsented: true, acknowledged: true, quietHours: false, delayElapsed: true, cooldownElapsed: true }).reason, "acknowledged");
+assert.equal(leadershipReminderDecision({ activeApp: true, externalOptIn: "whatsapp", whatsAppConsented: true, acknowledged: false, completed: true, quietHours: false, delayElapsed: true, cooldownElapsed: true }).reason, "completed");
 
 assert.equal(chooseAcknowledgment({ donorKind: "member", preference: "auto", hasEmail: true, smsAllowed: true }).channel, "in_app");
 assert.equal(chooseAcknowledgment({ donorKind: "member", preference: "auto", hasEmail: true, smsAllowed: true, activeApp: false }).channel, "email");
@@ -31,8 +34,19 @@ assert.equal(chooseKidsChannel({
 }).status, "WhatsApp held");
 
 const invitation = WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "visitor_service_invitation");
+const welcome = WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "visitor_welcome");
 assert.equal(invitation?.category, "MARKETING");
-assert.equal(WHATSAPP_TEMPLATE_CATALOG.filter((item) => item.category === "UTILITY").length, WHATSAPP_TEMPLATE_CATALOG.length - 1);
+assert.equal(welcome?.category, "MARKETING");
+assert.equal(WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "finance_contribution_ack")?.category, "UTILITY");
+assert.equal(WHATSAPP_TEMPLATE_CATALOG.filter((item) => item.priority).length, 11);
+assert.equal(nonMemberSmsAckReady({ donorKind: "non_app", status: "verified", method: "zelle", phone: "+15555550100", smsConsented: true, smsOptedOut: false }), true);
+assert.equal(nonMemberSmsAckReady({ donorKind: "non_app", status: "pending", method: "cash", phone: "+15555550100", smsConsented: true, smsOptedOut: false }), false);
+assert.equal(nonMemberSmsAckReady({ donorKind: "anonymous", status: "verified", method: "cash", phone: "+15555550100", smsConsented: true, smsOptedOut: false }), false);
+const pickupUrl = kidsPickupAccessUrl("kid-test", "test-secret", "https://shanahcity.org");
+assert.ok(pickupUrl?.includes("/kids-pickup/access?t="));
+assert.equal(readKidsPickupToken(new URL(pickupUrl ?? "").searchParams.get("t") ?? "", "test-secret"), "kid-test");
+assert.equal(pickupPhoneMatches({ entered: "(555) 555-0100", parentPhone: "+15555550100", authorizedPhones: [] }), true);
+assert.equal(pickupPhoneMatches({ entered: "5555550199", parentPhone: "+15555550100", authorizedPhones: [] }), false);
 assert.equal(previewTemplate("Amount {{1}}", { "1": "$1.00" }), "Amount $1.00");
 assert.equal(interpretProviderApproval({ status: "approved" }).status, "draft");
 assert.equal(interpretProviderApproval({ whatsapp: { status: "approved" }, sid: "HX" + "a".repeat(32) }).status, "approved");

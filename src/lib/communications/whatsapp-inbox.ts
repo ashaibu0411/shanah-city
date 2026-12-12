@@ -61,6 +61,38 @@ export async function recordInboundWhatsApp(input: { phone: string; body: string
       status: "received",
     },
   });
+  await linkWhatsAppReplyToGuest(phone, input.body, input.messageSid);
+}
+
+async function linkWhatsAppReplyToGuest(phone: string, body: string, messageSid: string | null) {
+  try {
+    const candidates = await prisma.guestSubmission.findMany({
+      where: { phone: { contains: phone.slice(-4) } },
+      select: { id: true, phone: true },
+      take: 20,
+    });
+    const guest = candidates.find((row) => normalizeUsPhone(row.phone ?? "") === phone);
+    if (!guest) return;
+    if (messageSid) {
+      const existing = await prisma.guestFollowUpActivity.findFirst({
+        where: { guestId: guest.id, kind: "WhatsApp reply", note: { contains: messageSid } },
+        select: { id: true },
+      });
+      if (existing) return;
+    }
+    await prisma.guestFollowUpActivity.create({
+      data: {
+        guestId: guest.id,
+        kind: "WhatsApp reply",
+        outcome: "received",
+        note: `${messageSid ?? "no-sid"}: ${body.replace(/\s+/g, " ").trim().slice(0, 160)}`,
+        actorId: "whatsapp-inbound",
+        actorName: "WhatsApp",
+      },
+    });
+  } catch {
+    // A follow-up record must not reject the inbound webhook.
+  }
 }
 
 export async function recordWhatsAppStatus(input: { messageSid: string; status: string; errorCode?: string | null }) {

@@ -64,6 +64,26 @@ export const FINANCE_ACK_METHODS = new Set([
   "anedot",
 ]);
 
+const NON_MEMBER_CASH_METHODS = new Set(["cash", "check", "zelle", "cashapp", "cash_app"]);
+
+/** A non-member cash-style gift can use SMS only after Finance verifies it and the phone has its own SMS consent. */
+export function nonMemberSmsAckReady(input: {
+  donorKind: "member" | "non_app" | "anonymous";
+  status: string;
+  method: string;
+  phone: string | null;
+  smsConsented: boolean;
+  smsOptedOut: boolean;
+}) {
+  const method = input.method.trim().toLowerCase().replace(/[\s-]/g, "_").replace(/_+/g, "_");
+  return input.donorKind === "non_app"
+    && input.status === "verified"
+    && NON_MEMBER_CASH_METHODS.has(method)
+    && Boolean(input.phone)
+    && input.smsConsented
+    && !input.smsOptedOut;
+}
+
 export function financeMethodAllowsSms(method: string) {
   return FINANCE_ACK_METHODS.has(method.trim().toLowerCase().replace(/[\s-]/g, "_").replace(/_+/g, "_"));
 }

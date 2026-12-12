@@ -13,6 +13,10 @@ type TemplateRow = {
   providerSid: string | null;
   rejectionReason: string | null;
   workflowEnabled: boolean;
+  lastSyncedAt: string | null;
+  testStatus: string;
+  categoryReason: string;
+  priority: boolean;
   preview: string;
 };
 
@@ -42,6 +46,8 @@ export function TemplateCenter({ canEdit, preview = false }: { canEdit: boolean;
         providerSid: null,
         rejectionReason: null,
         workflowEnabled: false,
+        lastSyncedAt: null,
+        testStatus: "not_tested",
         preview: previewTemplate(seed.body, seed.samples),
       }));
       setRows(templates);
@@ -87,9 +93,17 @@ export function TemplateCenter({ canEdit, preview = false }: { canEdit: boolean;
               {rows.map((row) => <option key={row.key} value={row.key}>{row.title}</option>)}
             </select>
           </label>
-          <p>{current.ministry} · {current.category === "MARKETING" ? "Marketing" : "Utility"} · {current.status}</p>
-          {current.providerSid ? <p>Provider reference: {current.providerSid}</p> : <p>Provider reference: not submitted</p>}
-          {current.rejectionReason ? <p className="comm-alert" role="status">{current.rejectionReason}</p> : null}
+          <dl className="wa-detail-body">
+            <div><dt>Template</dt><dd>{current.title}</dd></div>
+            <div><dt>Category</dt><dd>{current.category === "MARKETING" ? "Marketing" : "Utility"}. {current.categoryReason}</dd></div>
+            <div><dt>Submission</dt><dd>{current.priority ? "Priority" : "Held"}</dd></div>
+            <div><dt>Content SID</dt><dd>{current.providerSid ?? "Not submitted"}</dd></div>
+            <div><dt>Approval status</dt><dd>{current.status === "draft" ? "Draft" : current.status === "pending" ? "Pending with Twilio" : current.status === "approved" ? "Approved" : current.status === "rejected" ? "Rejected" : current.status}</dd></div>
+            <div><dt>Rejection reason</dt><dd>{current.rejectionReason ?? "None"}</dd></div>
+            <div><dt>Last synchronization</dt><dd>{current.lastSyncedAt ? new Date(current.lastSyncedAt).toLocaleString("en-US", { timeZone: "America/Denver" }) : "Not synchronized"}</dd></div>
+            <div><dt>Test status</dt><dd>{current.testStatus === "not_tested" ? "Not tested" : current.testStatus}</dd></div>
+            <div><dt>Workflow</dt><dd>{current.workflowEnabled ? "Ready, not sending" : "Off"}</dd></div>
+          </dl>
           <label className="comm-field">Title<input value={title} onChange={(event) => setTitle(event.target.value)} disabled={!canEdit} /></label>
           <label className="comm-field">Message<textarea rows={5} value={body} onChange={(event) => setBody(event.target.value)} disabled={!canEdit} /></label>
           <p className="comm-preview">{current.preview}</p>
@@ -98,7 +112,7 @@ export function TemplateCenter({ canEdit, preview = false }: { canEdit: boolean;
               <button className="comm-button" type="button" onClick={() => void post("whatsapp-template-save")}>Save draft</button>
               <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-submit")}>Submit for approval</button>
               <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-sync")}>Sync status</button>
-              <button className="comm-button secondary" type="button" disabled={current.status !== "approved"} onClick={() => void post("whatsapp-template-workflow", { enabled: !current.workflowEnabled })}>{current.workflowEnabled ? "Pause workflow" : "Mark workflow ready"}</button>
+              <button className="comm-button secondary" type="button" disabled={current.testStatus !== "passed"} onClick={() => void post("whatsapp-template-workflow", { enabled: !current.workflowEnabled })}>{current.workflowEnabled ? "Pause workflow" : "Workflow stays off"}</button>
               <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-test")}>Controlled test</button>
             </div>
           ) : <p className="comm-muted">An administrator edits templates.</p>}
