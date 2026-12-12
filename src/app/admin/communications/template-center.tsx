@@ -19,6 +19,7 @@ type TemplateRow = {
   providerEvidence: { status: string | null; rejectionReason: string | null; category: string | null; name: string | null; contentType: string | null; codes: { field: string; value: string }[] } | null;
   categoryReason: string;
   priority: boolean;
+  submissionHeld?: boolean;
   preview: string;
 };
 
@@ -211,7 +212,7 @@ export function TemplateCenter({ canEdit, preview = false }: { canEdit: boolean;
             {canEdit ? (
               <div className="wa-tools">
                 <button className="comm-button" type="button" onClick={() => void post("whatsapp-template-save")}>Save draft</button>
-                <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-submit")}>Submit for approval</button>
+                <button className="comm-button secondary" type="button" disabled={Boolean(current.submissionHeld)} onClick={() => void post("whatsapp-template-submit")}>{current.submissionHeld ? "Not submitted" : "Submit for approval"}</button>
                 <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-sync")}>Sync status</button>
                 <button className="comm-button secondary" type="button" disabled={current.testStatus !== "passed"} onClick={() => void post("whatsapp-template-workflow", { enabled: !current.workflowEnabled })}>{current.workflowEnabled ? "Pause workflow" : "Workflow stays off"}</button>
                 <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-test")}>Controlled test</button>

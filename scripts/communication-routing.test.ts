@@ -123,7 +123,9 @@ assert.equal(dashboard.rejected, 1);
 assert.equal(dashboard.tested, 1);
 assert.equal(dashboard.activeWorkflows, 1);
 assert.equal(latestSuccessfulSync([{ lastSyncedAt: "2026-12-12T10:40:00.000Z" }, { lastSyncedAt: null }, { lastSyncedAt: "2026-12-12T16:55:28.828Z" }]), "2026-12-12T16:55:28.828Z");
-assert.equal(WHATSAPP_TEMPLATE_CATALOG.length, 14);
+assert.equal(WHATSAPP_TEMPLATE_CATALOG.length, 15);
+assert.equal(WHATSAPP_TEMPLATE_CATALOG.some((item) => item.key === "kids_checkin_confirmation_v2"), false);
+assert.equal(WHATSAPP_TEMPLATE_CATALOG.some((item) => item.key === "kids_ready_for_pickup_v2"), false);
 const keptRejection = approvalPatchFromSync(
   { status: "rejected", providerSid, rejectionReason: "Unknown rejection reason", workflowEnabled: false },
   { status: "rejected", reason: "A later provider reason", syncError: null },
@@ -132,6 +134,10 @@ assert.equal(keptRejection.rejectionReason, "Unknown rejection reason");
 assert.equal(keptRejection.providerSid, providerSid);
 assert.equal(keptRejection.workflowEnabled, false);
 assert.equal(variableAtMessageEdge(invitation?.body ?? ""), true);
+const invitationV2 = WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "visitor_service_invitation_v2");
+assert.equal(invitationV2?.category, "MARKETING");
+assert.equal(invitationV2?.submissionHeld, true);
+assert.equal(variableAtMessageEdge(invitationV2?.body ?? ""), false);
 assert.equal(variableAtMessageEdge("Shanah City: You are invited to an upcoming service. The details are {{1}}. This invitation is optional."), false);
 assert.equal(variableAtMessageEdge(WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "kids_checkin_confirmation")?.body ?? ""), false);
 const evidence = summarizeRejectionEvidence({
