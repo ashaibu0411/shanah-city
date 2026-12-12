@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { loadCommunicationsAccess } from "@/lib/communications/server";
 import { WORKFLOW_REGISTRY, catalogTemplate, previewTemplate, templateBodyError, WHATSAPP_TEMPLATE_CATALOG } from "@/lib/communications/template-catalog";
-import { draftFromCatalog, requestProviderTemplate, syncProviderTemplate } from "@/lib/communications/whatsapp-content";
+import { draftFromCatalog, requestProviderTemplate, syncProviderTemplate, templateResubmitAction } from "@/lib/communications/whatsapp-content";
 
 function missingTable(error: unknown) {
   return typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2021";
@@ -104,11 +104,55 @@ export async function submitWhatsAppContentDraft(userId: string, key: string) {
   const current = await prisma.whatsAppContentTemplate.findUnique({ where: { key } });
   const template = draftFromCatalog(key, current?.body);
   if (!template) throw new Error("Choose one of the church templates.");
-  const result = await requestProviderTemplate({
-    template,
-    accountSid: process.env.TWILIO_ACCOUNT_SID?.trim() ?? "",
-    authToken: process.env.TWILIO_AUTH_TOKEN?.trim() ?? "",
-  });
+  const action = templateResubmitAction(current, template.body);
+  if (action === "in_progress") {
+    return { submitted: false, status: "draft" as const, providerSid: null, willSend: false, message: "A submission is already in progress. A second copy was not created." };
+  }
+  if (action === "create" && !current) {
+    try {
+      await prisma.whatsAppContentTemplate.create({
+        data: {
+          key,
+          ministry: seed.ministry,
+          category: seed.category,
+          title: seed.title,
+          body: template.body,
+          samples: seed.samples,
+          status: "submitting",
+          workflowEnabled: false,
+          testStatus: "not_tested",
+          updatedBy: userId,
+        },
+      });
+    } catch {
+      return { submitted: false, status: "draft" as const, providerSid: null, willSend: false, message: "A submission is already in progress. A second copy was not created." };
+    }
+  }
+  if (action === "create" && current) {
+    const claim = await prisma.whatsAppContentTemplate.updateMany({
+      where: { key, providerSid: null, status: { in: ["draft", "rejected"] } },
+      data: { status: "submitting", updatedBy: userId },
+    });
+    if (claim.count === 0) {
+      const again = await prisma.whatsAppContentTemplate.findUnique({ where: { key } });
+      if (again?.providerSid) {
+        return syncWhatsAppContentDraft(userId, key);
+      }
+      return { submitted: false, status: "draft" as const, providerSid: null, willSend: false, message: "A submission is already in progress. A second copy was not created." };
+    }
+  }
+  let result: Awaited<ReturnType<typeof requestProviderTemplate>>;
+  try {
+    result = await requestProviderTemplate({
+      template,
+      accountSid: process.env.TWILIO_ACCOUNT_SID?.trim() ?? "",
+      authToken: process.env.TWILIO_AUTH_TOKEN?.trim() ?? "",
+      existingSid: action === "sync" ? current?.providerSid : null,
+    });
+  } catch (error) {
+    await prisma.whatsAppContentTemplate.update({ where: { key }, data: { status: "draft", updatedBy: userId } }).catch(() => null);
+    throw error;
+  }
   await prisma.whatsAppContentTemplate.upsert({
     where: { key },
     create: {
@@ -163,11 +207,20 @@ export async function syncWhatsAppContentDraft(userId: string, key: string) {
   return { ...result, willSend: false };
 }
 
+export async function syncAllWhatsAppContent(userId: string) {
+  await requireEditor(userId);
+  const rows = await prisma.whatsAppContentTemplate.findMany({ where: { providerSid: { not: null } }, select: { key: true } });
+  for (const row of rows) {
+    await syncWhatsAppContentDraft(userId, row.key);
+  }
+  return { synced: rows.length, willSend: false, message: rows.length ? "Approval status synchronized. Nothing was sent." : "No submitted templates to synchronize." };
+}
+
 export async function setWhatsAppWorkflow(userId: string, key: string, enabled: boolean) {
   await requireEditor(userId);
   const current = await prisma.whatsAppContentTemplate.findUnique({ where: { key } });
-  if (enabled && (current?.status !== "approved" || !current.providerSid)) {
-    throw new Error("A workflow can be marked ready only after Twilio reports the template approved.");
+  if (enabled && (current?.status !== "approved" || !current.providerSid || current.testStatus !== "passed")) {
+    throw new Error("A workflow stays off until Twilio approves the template and a controlled test is completed.");
   }
   await prisma.whatsAppContentTemplate.update({
     where: { key },

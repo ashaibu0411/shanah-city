@@ -3,8 +3,8 @@ import { charitableAcknowledgment } from "@/lib/finance-team/church-legal";
 export const FINANCE_THANK_YOU =
   "Thank you for your generous contribution to Shanah City. Your giving helps us advance the Kingdom of God and make a lasting impact in our community. We deeply appreciate your faithfulness and partnership. God bless you abundantly. — Shanah City Finance Team";
 
-export type AckChannel = "in_app" | "email" | "sms" | "none";
-export type AckPreference = "auto" | "in_app" | "email" | "sms" | "none";
+export type AckChannel = "in_app" | "email" | "sms" | "whatsapp" | "none";
+export type AckPreference = "auto" | "in_app" | "email" | "sms" | "whatsapp" | "none";
 
 export function acknowledgmentBody(): string {
   return charitableAcknowledgment();
@@ -21,9 +21,16 @@ export function chooseAcknowledgment(input: {
   smsAllowed: boolean;
   /** False when the person has an account but no current app installation. Omitted keeps the prior member path. */
   activeApp?: boolean;
+  /** True only after the finance template is approved, the workflow is enabled, and a controlled test passed. */
+  whatsAppAllowed?: boolean;
 }): { channel: AckChannel; reason: string } {
   if (input.donorKind === "anonymous" || input.preference === "none") {
     return { channel: "none", reason: "no_acknowledgment_requested" };
+  }
+  if (input.preference === "whatsapp") {
+    return input.whatsAppAllowed
+      ? { channel: "whatsapp", reason: "preference" }
+      : { channel: "none", reason: "whatsapp_not_activated" };
   }
   if (input.preference === "sms") {
     return input.smsAllowed
@@ -41,7 +48,32 @@ export function chooseAcknowledgment(input: {
   }
   if (input.hasEmail) return { channel: "email", reason: "non_app_email" };
   if (input.smsAllowed) return { channel: "sms", reason: "non_app_sms" };
+  if (input.whatsAppAllowed) return { channel: "whatsapp", reason: "non_app_whatsapp" };
   return { channel: "none", reason: "no_eligible_channel" };
+}
+
+/** WhatsApp is prepared for donors without the app, or for an explicit request. It does not replace an allowed SMS acknowledgment. */
+export function financeWhatsAppAckReady(input: {
+  donorKind: "member" | "non_app" | "anonymous";
+  status: string;
+  explicitWhatsApp: boolean;
+  activeApp: boolean;
+  phone: string | null;
+  whatsAppConsented: boolean;
+  whatsAppOptedOut: boolean;
+  templateApproved: boolean;
+  workflowEnabled: boolean;
+  testPassed: boolean;
+}) {
+  if (input.donorKind === "anonymous" || input.status !== "verified") return false;
+  if (input.activeApp && !input.explicitWhatsApp) return false;
+  if (input.donorKind === "member" && !input.explicitWhatsApp) return false;
+  return Boolean(input.phone)
+    && input.whatsAppConsented
+    && !input.whatsAppOptedOut
+    && input.templateApproved
+    && input.workflowEnabled
+    && input.testPassed;
 }
 
 export function acknowledgmentKey(contributionId: string, channel: AckChannel, resend = 0): string {

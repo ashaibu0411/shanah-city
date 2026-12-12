@@ -6,10 +6,21 @@ export function renderDraft(template: Pick<CatalogTemplate, "body" | "samples">,
   return previewTemplate(template.body, samples ?? template.samples);
 }
 
+/** A saved Twilio SID is reused. A second Content resource is not created for the same text. */
+export function templateResubmitAction(
+  current: { providerSid: string | null; body: string; status: string } | null,
+  body: string,
+): "create" | "sync" | "in_progress" {
+  if (current?.status === "submitting" && !current.providerSid) return "in_progress";
+  if (current?.providerSid && /^HX[0-9a-f]{32}$/i.test(current.providerSid) && current.body === body) return "sync";
+  return "create";
+}
+
 export async function requestProviderTemplate(input: {
   template: CatalogTemplate;
   accountSid: string;
   authToken: string;
+  existingSid?: string | null;
   fetchImpl?: FetchLike;
 }) {
   const error = templateBodyError(input.template.body);
@@ -25,6 +36,19 @@ export async function requestProviderTemplate(input: {
   }
   const fetchImpl = input.fetchImpl ?? fetch;
   const auth = `Basic ${Buffer.from(`${input.accountSid}:${input.authToken}`).toString("base64")}`;
+  const existingSid = input.existingSid && /^HX[0-9a-f]{32}$/i.test(input.existingSid) ? input.existingSid : "";
+  if (existingSid) {
+    const synced = await syncProviderTemplate({ providerSid: existingSid, accountSid: input.accountSid, authToken: input.authToken, fetchImpl });
+    const status = synced.status === "approved" || synced.status === "rejected" || synced.status === "pending" ? synced.status : "pending" as const;
+    return {
+      submitted: false,
+      status,
+      providerSid: existingSid,
+      message: "This template was already submitted. Its approval status was synchronized, and a second copy was not created.",
+      consoleUrl: TWILIO_CONTENT_CONSOLE,
+      reason: synced.reason,
+    };
+  }
   const variables = Object.keys(input.template.samples).length ? input.template.samples : undefined;
   const created = await fetchImpl("https://content.twilio.com/v1/Content", {
     method: "POST",

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { communicationIdempotencyKey, leadershipReminderDecision, routeCommunication } from "../src/lib/communications/routing";
-import { chooseAcknowledgment } from "../src/lib/finance-team/acknowledgments";
-import { chooseKidsChannel } from "../src/lib/communications/kids-parent-notice";
+import { chooseAcknowledgment, financeSmsAckEnabled, financeWhatsAppAckReady, nonMemberSmsAckReady } from "../src/lib/finance-team/acknowledgments";
+import { chooseKidsChannel, kidsWhatsAppMaySend } from "../src/lib/communications/kids-parent-notice";
 import { interpretProviderApproval, previewTemplate, WHATSAPP_TEMPLATE_CATALOG } from "../src/lib/communications/template-catalog";
 import { normalizePreferenceChoices } from "../src/lib/communications/preferences";
-import { nonMemberSmsAckReady } from "../src/lib/finance-team/acknowledgments";
 import { kidsPickupAccessUrl, pickupPhoneMatches, readKidsPickupToken } from "../src/lib/kids-pickup-access";
+import { templateResubmitAction } from "../src/lib/communications/whatsapp-content";
+import { financeReceiptToken, verifyFinanceReceiptToken } from "../src/lib/finance-team/receipt-link";
 
 const base = { activeApp: false, whatsAppConsented: false, smsConsented: false, emailConsented: false };
 
@@ -22,10 +23,19 @@ assert.equal(communicationIdempotencyKey(["kids", "request", "parent", "2026-12-
 assert.equal(leadershipReminderDecision({ activeApp: true, externalOptIn: null, acknowledged: false, quietHours: false, delayElapsed: true, cooldownElapsed: true }).channel, "app");
 assert.equal(leadershipReminderDecision({ activeApp: true, externalOptIn: "sms", smsConsented: true, acknowledged: true, quietHours: false, delayElapsed: true, cooldownElapsed: true }).reason, "acknowledged");
 assert.equal(leadershipReminderDecision({ activeApp: true, externalOptIn: "whatsapp", whatsAppConsented: true, acknowledged: false, completed: true, quietHours: false, delayElapsed: true, cooldownElapsed: true }).reason, "completed");
+assert.equal(leadershipReminderDecision({ activeApp: true, externalOptIn: "sms", smsConsented: true, acknowledged: false, quietHours: false, delayElapsed: true, cooldownElapsed: true }).reason, "external_not_activated");
+assert.equal(leadershipReminderDecision({ activeApp: false, externalOptIn: "whatsapp", whatsAppConsented: true, acknowledged: false, quietHours: false, delayElapsed: true, cooldownElapsed: true, externalReady: true }).channel, "whatsapp");
 
 assert.equal(chooseAcknowledgment({ donorKind: "member", preference: "auto", hasEmail: true, smsAllowed: true }).channel, "in_app");
 assert.equal(chooseAcknowledgment({ donorKind: "member", preference: "auto", hasEmail: true, smsAllowed: true, activeApp: false }).channel, "email");
 assert.equal(chooseAcknowledgment({ donorKind: "anonymous", preference: "auto", hasEmail: true, smsAllowed: true, activeApp: false }).channel, "none");
+assert.equal(chooseAcknowledgment({ donorKind: "non_app", preference: "auto", hasEmail: false, smsAllowed: true, whatsAppAllowed: true }).channel, "sms");
+assert.equal(chooseAcknowledgment({ donorKind: "non_app", preference: "whatsapp", hasEmail: true, smsAllowed: true, whatsAppAllowed: false }).reason, "whatsapp_not_activated");
+assert.equal(financeWhatsAppAckReady({
+  donorKind: "non_app", status: "verified", explicitWhatsApp: false, activeApp: false, phone: "+15555550100",
+  whatsAppConsented: true, whatsAppOptedOut: false, templateApproved: true, workflowEnabled: false, testPassed: false,
+}), false);
+assert.equal(financeSmsAckEnabled({ FINANCE_SMS_ACK_APPROVED: "true" }), true);
 
 assert.equal(chooseKidsChannel({ hasAppChannel: true, smsEnabled: true, paused: false, consented: true, optedOut: false, phone: "+15555550100" }).channel, "app");
 assert.equal(chooseKidsChannel({
@@ -52,5 +62,12 @@ assert.equal(interpretProviderApproval({ status: "approved" }).status, "draft");
 assert.equal(interpretProviderApproval({ whatsapp: { status: "approved" }, sid: "HX" + "a".repeat(32) }).status, "approved");
 assert.equal(interpretProviderApproval({ whatsapp: { status: "rejected", rejection_reason: "Policy" } }).status, "rejected");
 assert.equal(normalizePreferenceChoices([{ purpose: "announcements", channel: "sms", enabled: false }, { purpose: "nope", channel: "sms", enabled: true }]).length, 1);
+assert.equal(kidsWhatsAppMaySend({ templateApproved: true, workflowEnabled: true, testPassed: false }), false);
+assert.equal(templateResubmitAction({ providerSid: `HX${"a".repeat(32)}`, body: "same", status: "pending" }, "same"), "sync");
+assert.equal(templateResubmitAction({ providerSid: null, body: "same", status: "submitting" }, "same"), "in_progress");
+const receipt = financeReceiptToken("give-test", "secret", new Date("2020-01-01T00:00:00.000Z"));
+assert.equal(verifyFinanceReceiptToken(receipt ?? "", "secret", new Date("2021-01-01T00:00:00.000Z")).ok, true);
+assert.equal(verifyFinanceReceiptToken(receipt ?? "", "secret", new Date("2026-01-01T00:00:00.000Z")).ok ? "" : (verifyFinanceReceiptToken(receipt ?? "", "secret", new Date("2026-01-01T00:00:00.000Z")) as { reason: string }).reason, "expired");
+assert.equal(verifyFinanceReceiptToken("pickup.kid-test.1700000000.abc", "secret").ok ? "" : (verifyFinanceReceiptToken("pickup.kid-test.1700000000.abc", "secret") as { reason: string }).reason, "invalid");
 
 console.log("communication routing ok");

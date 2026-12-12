@@ -13,6 +13,7 @@ import {
   acknowledgmentBody,
   acknowledgmentKey,
   chooseAcknowledgment,
+  financeWhatsAppAckReady,
   financeAckDedupeKey,
   financeMethodAllowsSms,
   financeSmsAckEnabled,
@@ -335,12 +336,34 @@ async function deliverAcknowledgment(contributionId: string, resend: number) {
     ]);
     activeApp = person?.pushEnabled !== false && (web > 0 || native > 0);
   }
+  let whatsAppAllowed = false;
+  try {
+    const [template, whatsApp] = await Promise.all([
+      prisma.whatsAppContentTemplate.findUnique({ where: { key: "finance_contribution_ack" } }),
+      phone ? prisma.whatsAppContactState.findUnique({ where: { phone } }) : Promise.resolve(null),
+    ]);
+    whatsAppAllowed = financeWhatsAppAckReady({
+      donorKind: contribution.donorKind as "member" | "non_app" | "anonymous",
+      status: contribution.status,
+      explicitWhatsApp: contribution.acknowledgmentPreference === "whatsapp",
+      activeApp,
+      phone,
+      whatsAppConsented: Boolean(whatsApp?.optedIn),
+      whatsAppOptedOut: Boolean(whatsApp?.optedOutAt),
+      templateApproved: template?.status === "approved" && Boolean(template.providerSid),
+      workflowEnabled: template?.workflowEnabled === true,
+      testPassed: template?.testStatus === "passed",
+    });
+  } catch {
+    whatsAppAllowed = false;
+  }
   const choice = chooseAcknowledgment({
     donorKind: contribution.donorKind as "member" | "non_app" | "anonymous",
     preference: (contribution.acknowledgmentPreference as AckPreference) || "auto",
     hasEmail: Boolean(contribution.donorEmail),
     smsAllowed,
     activeApp,
+    whatsAppAllowed,
   });
   if (choice.channel === "none") return null;
   const key = acknowledgmentKey(contribution.id, choice.channel, resend);
@@ -376,6 +399,12 @@ async function deliverAcknowledgment(contributionId: string, resend: number) {
       return prisma.financeAcknowledgment.update({
         where: { id: row.id },
         data: { status: sent ? "accepted" : "failed", error: sent ? null : "email_not_delivered", sentAt: sent ? new Date() : null },
+      });
+    }
+    if (choice.channel === "whatsapp") {
+      return prisma.financeAcknowledgment.update({
+        where: { id: row.id },
+        data: { status: "skipped", error: "whatsapp_not_activated" },
       });
     }
     if (choice.channel === "sms" && phone) {

@@ -91,6 +91,23 @@ function smsChannelReady(input: { smsEnabled: boolean; paused: boolean; consente
   return Boolean(input.phone) && input.smsEnabled && !input.paused && input.consented && !input.optedOut;
 }
 
+/** Kids WhatsApp stays held until the matching template is approved, its workflow is enabled, and a controlled test passed. */
+export function kidsWhatsAppMaySend(input: { templateApproved: boolean; workflowEnabled: boolean; testPassed: boolean }) {
+  return input.templateApproved && input.workflowEnabled && input.testPassed;
+}
+
+const KIDS_TEMPLATE_KEYS: Record<KidsNoticeKind, string> = {
+  check_in: "kids_checkin_confirmation",
+  request: "kids_request_parent",
+  pickup: "kids_ready_for_pickup",
+  urgent: "kids_urgent_attention",
+  checkout: "kids_checkout_confirmation",
+};
+
+export function kidsTemplateKey(kind: KidsNoticeKind) {
+  return KIDS_TEMPLATE_KEYS[kind];
+}
+
 function whatsAppChannelReady(input: { whatsAppEnabled?: boolean; whatsAppReady?: boolean; whatsAppConsented?: boolean; whatsAppOptedOut?: boolean; phone: string | null }) {
   return Boolean(input.phone) && input.whatsAppEnabled === true && input.whatsAppReady === true && input.whatsAppConsented === true && input.whatsAppOptedOut !== true;
 }

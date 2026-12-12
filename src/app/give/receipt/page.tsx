@@ -6,7 +6,7 @@ import {
   publicReceiptFromContribution,
   publicReceiptFromGivingRecord,
 } from "@/lib/finance-team/public-receipt";
-import { readFinanceReceiptToken } from "@/lib/finance-team/receipt-link";
+import { verifyFinanceReceiptToken } from "@/lib/finance-team/receipt-link";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +14,8 @@ export default async function FinanceReceiptPage({ searchParams }: { searchParam
   const params = await searchParams;
   const developmentSample = process.env.NODE_ENV !== "production" && params.sample === "1";
   const view = developmentSample ? developmentReceiptSample() : await loadPublicReceipt(params.t);
+  const receiptCheck = developmentSample ? null : verifyFinanceReceiptToken(decodeURIComponent(params.t ?? ""), process.env.FINANCE_RECEIPT_LINK_SECRET ?? "");
+  const expired = !developmentSample && view === null && receiptCheck !== null && !receiptCheck.ok && receiptCheck.reason === "expired";
   return (
     <main className="mx-auto min-h-screen max-w-lg bg-[#f8f7f4] px-5 py-10 text-night-900 dark:bg-night-950 dark:text-sand-50">
       <p className="text-sm font-semibold">Shanah City</p>
@@ -37,15 +39,16 @@ export default async function FinanceReceiptPage({ searchParams }: { searchParam
           <p className="mt-5 text-sm leading-6 text-night-700 dark:text-sand-200">{view.acknowledgment}</p>
         </div>
       ) : (
-        <p className="mt-6">This receipt link is not valid.</p>
+        <p className="mt-6">{expired ? "This receipt link has expired." : "This receipt link is not valid."}</p>
       )}
     </main>
   );
 }
 
 async function loadPublicReceipt(tokenValue: string | undefined) {
-  const id = readFinanceReceiptToken(decodeURIComponent(tokenValue ?? ""), process.env.FINANCE_RECEIPT_LINK_SECRET ?? "");
-  if (!id) return null;
+  const verified = verifyFinanceReceiptToken(decodeURIComponent(tokenValue ?? ""), process.env.FINANCE_RECEIPT_LINK_SECRET ?? "");
+  if (!verified.ok) return null;
+  const id = verified.contributionId;
   const contribution = await prisma.financeContribution.findUnique({ where: { id }, include: { allocations: true } });
   const source = contribution
     ? publicReceiptFromContribution(contribution)
