@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { communicationIdempotencyKey, leadershipReminderDecision, routeCommunication } from "../src/lib/communications/routing";
 import { chooseAcknowledgment, financeSmsAckEnabled, financeWhatsAppAckReady, nonMemberSmsAckReady } from "../src/lib/finance-team/acknowledgments";
 import { chooseKidsChannel, kidsWhatsAppMaySend } from "../src/lib/communications/kids-parent-notice";
-import { interpretProviderApproval, latestSuccessfulSync, previewTemplate, summarizeRejectionEvidence, templateDashboardCounts, variableAtMessageEdge, WHATSAPP_TEMPLATE_CATALOG } from "../src/lib/communications/template-catalog";
+import { interpretProviderApproval, latestSuccessfulSync, previewTemplate, summarizeRejectionEvidence, templateDashboardCounts, variableAtMessageEdge, whatsAppSubmissionIssues, WHATSAPP_TEMPLATE_CATALOG } from "../src/lib/communications/template-catalog";
 import { normalizePreferenceChoices } from "../src/lib/communications/preferences";
 import { kidsPickupAccessUrl, pickupPhoneMatches, readKidsPickupToken } from "../src/lib/kids-pickup-access";
 import { templateContentVariables, whatsAppTemplateSendGate } from "../src/lib/communications/whatsapp-template-send";
@@ -123,9 +123,13 @@ assert.equal(dashboard.rejected, 1);
 assert.equal(dashboard.tested, 1);
 assert.equal(dashboard.activeWorkflows, 1);
 assert.equal(latestSuccessfulSync([{ lastSyncedAt: "2026-12-12T10:40:00.000Z" }, { lastSyncedAt: null }, { lastSyncedAt: "2026-12-12T16:55:28.828Z" }]), "2026-12-12T16:55:28.828Z");
-assert.equal(WHATSAPP_TEMPLATE_CATALOG.length, 15);
-assert.equal(WHATSAPP_TEMPLATE_CATALOG.some((item) => item.key === "kids_checkin_confirmation_v2"), false);
-assert.equal(WHATSAPP_TEMPLATE_CATALOG.some((item) => item.key === "kids_ready_for_pickup_v2"), false);
+assert.equal(WHATSAPP_TEMPLATE_CATALOG.length, 18);
+assert.equal(whatsAppSubmissionIssues(WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "kids_checkin_confirmation_v2") ?? { body: "", samples: {} }), null);
+assert.equal(whatsAppSubmissionIssues(WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "kids_ready_for_pickup_v2") ?? { body: "", samples: {} }), null);
+assert.equal(whatsAppSubmissionIssues(WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "visitor_service_invitation_v3") ?? { body: "", samples: {} }), null);
+assert.equal(WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "kids_checkin_confirmation")?.body, "Shanah Kids: Check-in is confirmed. Private pickup details for the verified guardian: {{1}}. The link expires after the service.");
+assert.equal(WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "kids_ready_for_pickup")?.body, "Shanah Kids: Please come to the Shanah Kids desk for pickup. Private pickup details: {{1}}. The link expires after the service.");
+assert.equal(WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "visitor_service_invitation")?.body, "Shanah City: You are invited to an upcoming service. Details: {{1}}");
 const keptRejection = approvalPatchFromSync(
   { status: "rejected", providerSid, rejectionReason: "Unknown rejection reason", workflowEnabled: false },
   { status: "rejected", reason: "A later provider reason", syncError: null },
@@ -137,6 +141,12 @@ assert.equal(variableAtMessageEdge(invitation?.body ?? ""), true);
 const invitationV2 = WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "visitor_service_invitation_v2");
 assert.equal(invitationV2?.category, "MARKETING");
 assert.equal(invitationV2?.submissionHeld, true);
+assert.equal(WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "kids_checkin_confirmation_v2")?.body, "Shanah Kids: Your child's check-in is confirmed. View your secure pickup details here: {{1}}. Please keep this information private.");
+assert.equal(WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "kids_ready_for_pickup_v2")?.body, "Shanah Kids: Your child is ready for pickup. View your pickup details here: {{1}}. Please proceed to the Kids Ministry desk.");
+assert.equal(WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "visitor_service_invitation_v3")?.category, "MARKETING");
+assert.equal(WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "visitor_service_invitation_v3")?.body, "Shanah City invites you to worship with us at our upcoming service. Service details: {{1}}. We look forward to welcoming you!");
+assert.equal(whatsAppSubmissionIssues({ body: "Details: {{1}}", samples: { "1": "https://shanahcity.org" } })?.includes("variable"), true);
+assert.equal(whatsAppSubmissionIssues({ body: "Service details: {{1}}. Welcome.", samples: { "1": "https://shanahcity.org" } })?.includes("path"), true);
 assert.equal(variableAtMessageEdge(invitationV2?.body ?? ""), false);
 assert.equal(variableAtMessageEdge("Shanah City: You are invited to an upcoming service. The details are {{1}}. This invitation is optional."), false);
 assert.equal(variableAtMessageEdge(WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === "kids_checkin_confirmation")?.body ?? ""), false);

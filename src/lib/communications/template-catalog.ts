@@ -230,6 +230,39 @@ export const WHATSAPP_TEMPLATE_CATALOG: CatalogTemplate[] = [
     samples: { "1": "https://shanahcity.org" },
   },
   {
+    key: "kids_checkin_confirmation_v2",
+    ministry: "kids",
+    category: "UTILITY",
+    categoryReason: "Version 2 of the check-in confirmation. The original rejected Content SID stays on the first template.",
+    priority: false,
+    title: "Check-in confirmation, version 2",
+    workflow: "kids_check_in_v2",
+    body: "Shanah Kids: Your child's check-in is confirmed. View your secure pickup details here: {{1}}. Please keep this information private.",
+    samples: { "1": "https://shanahcity.org/kids-pickup/access?t=example" },
+  },
+  {
+    key: "kids_ready_for_pickup_v2",
+    ministry: "kids",
+    category: "UTILITY",
+    categoryReason: "Version 2 of the pickup notice. The original rejected Content SID stays on the first template.",
+    priority: false,
+    title: "Ready for pickup, version 2",
+    workflow: "kids_pickup_v2",
+    body: "Shanah Kids: Your child is ready for pickup. View your pickup details here: {{1}}. Please proceed to the Kids Ministry desk.",
+    samples: { "1": "https://shanahcity.org/kids-pickup/access?t=example" },
+  },
+  {
+    key: "visitor_service_invitation_v3",
+    ministry: "followup",
+    category: "MARKETING",
+    categoryReason: "Authorized Marketing replacement. The variable sits between two sentences and the sample is an https address with a path.",
+    priority: false,
+    title: "Optional service invitation, version 3",
+    workflow: "visitor_invitation_v3",
+    body: "Shanah City invites you to worship with us at our upcoming service. Service details: {{1}}. We look forward to welcoming you!",
+    samples: { "1": "https://shanahcity.org/church-site" },
+  },
+  {
     key: "leadership_notice",
     ministry: "leadership",
     category: "UTILITY",
@@ -286,6 +319,9 @@ export const WORKFLOW_REGISTRY = [
   { key: "visitor_appointment", ministry: "Follow-Up", label: "Appointment confirmation", note: "Off until the template is approved." },
   { key: "visitor_personal", ministry: "Follow-Up", label: "Personal follow-up", note: "Off until the template is approved. Notes stay inside the app." },
   { key: "visitor_invitation", ministry: "Follow-Up", label: "Service invitation", note: "Marketing. Visitors are not enrolled automatically." },
+  { key: "kids_check_in_v2", ministry: "Shanah Kids", label: "Check-in confirmation, version 2", note: "Replacement only. Sending stays off until this template is approved and a controlled test is authorized." },
+  { key: "kids_pickup_v2", ministry: "Shanah Kids", label: "Ready for pickup, version 2", note: "Replacement only. Sending stays off until this template is approved and a controlled test is authorized." },
+  { key: "visitor_invitation_v3", ministry: "Follow-Up", label: "Service invitation, version 3", note: "Marketing replacement. Sending stays off. Visitors are not enrolled automatically." },
   { key: "leadership_notice", ministry: "Leadership", label: "Important notice", note: "App notification remains the default. External reminders stay off." },
   { key: "leadership_assignment", ministry: "Leadership", label: "Assignment reminder", note: "Stops when the assignment is acknowledged. External sending stays off." },
   { key: "leadership_report", ministry: "Leadership", label: "Overdue report", note: "The text does not include the report. External sending stays off." },
@@ -314,6 +350,39 @@ export function templateBodyError(body: string) {
   }
   const tokens = new Set([...text.matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map((match) => match[1]));
   if ([...tokens].some((token) => Number(token) < 1 || Number(token) > 9)) return "Template variables use {{1}} through {{9}}.";
+  return null;
+}
+
+/** Twilio and Meta reject a new WhatsApp template that breaks these variable rules. */
+export function whatsAppSubmissionIssues(template: Pick<CatalogTemplate, "body" | "samples">) {
+  const bodyError = templateBodyError(template.body);
+  if (bodyError) return bodyError;
+  const body = template.body.trim();
+  if (variableAtMessageEdge(body) || /\{\{\s*\d+\s*\}\}[^\p{L}\p{N}]*$/u.test(body)) {
+    return "A variable cannot be at the beginning or end of the message, including when only punctuation follows it.";
+  }
+  if (/\{\{\s*\d+\s*\}\}\s*\{\{\s*\d+\s*\}\}/.test(body)) return "Variables need words between them.";
+  const numbers = [...body.matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map((match) => Number(match[1]));
+  const unique = [...new Set(numbers)].sort((left, right) => left - right);
+  if (unique.length && (unique[0] !== 1 || unique.some((value, index) => value !== index + 1))) {
+    return "Template variables must be numbered {{1}}, {{2}}, and so on, without gaps.";
+  }
+  const words = body.replace(/\{\{\s*\d+\s*\}\}/g, " ").split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word));
+  if (unique.length && words.length < unique.length * 2 + 1) return "The message needs more words around each variable.";
+  for (const token of unique) {
+    const sample = template.samples[String(token)]?.trim() ?? "";
+    if (!sample) return `Variable {{${token}}} needs a sample value.`;
+    if (/[\r\n]/.test(sample)) return "Sample values cannot contain line breaks.";
+    if (/^https?:\/\//i.test(sample)) {
+      try {
+        const url = new URL(sample);
+        if (url.protocol !== "https:") return "A URL sample must use https.";
+        if (!url.pathname || url.pathname === "/") return "A URL sample needs a path after the domain.";
+      } catch {
+        return "A URL sample must be a valid https address.";
+      }
+    }
+  }
   return null;
 }
 
