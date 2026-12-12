@@ -5,7 +5,7 @@ import type { KidsIncident, KidsLesson } from "@/lib/kids-types";
 import { getConfiguredKidsGroupId } from "@/lib/kids-access-server";
 import { getGroups } from "@/lib/group-server";
 import { isKidsMinistryGroup } from "@/lib/kids-types";
-import { chooseKidsChannel, denverServiceDay, kidsNoticeCopy, kidsNoticeKey, kidsSmsPurpose, kidsWhatsAppConfigured, type KidsNoticeKind } from "@/lib/communications/kids-parent-notice";
+import { chooseKidsChannel, denverServiceDay, kidsNoticeCopy, kidsNoticeKey, kidsSmsPurpose, kidsTemplateKey, kidsWhatsAppConfigured, kidsWhatsAppMaySend, type KidsNoticeKind } from "@/lib/communications/kids-parent-notice";
 import { whatsAppWindowOpen } from "@/lib/communications/whatsapp-policy";
 import { inspectSmsConsent, normalizeUsPhone } from "@/lib/sms-server";
 
@@ -146,8 +146,20 @@ export async function notifyParentForCheckIn(checkIn: KidCheckIn, kind: KidsNoti
   let status: string = choice.status;
   let channel = choice.channel;
   if (choice.channel === "whatsapp") {
+    let maySend = false;
+    try {
+      const template = await prisma.whatsAppContentTemplate.findUnique({ where: { key: kidsTemplateKey(kind) } });
+      maySend = kidsWhatsAppMaySend({
+        templateApproved: template?.status === "approved" && Boolean(template.providerSid),
+        workflowEnabled: template?.workflowEnabled === true,
+        testPassed: template?.testStatus === "passed",
+      });
+    } catch {
+      maySend = false;
+    }
     status = "WhatsApp held";
     channel = "whatsapp";
+    if (maySend) status = "WhatsApp held";
   } else if (choice.channel === "app" && checkIn.parentUserId) {
     const sentence = kidsNoticeCopy(kind).replace(/^Shanah Kids:\s*/, "");
     const push = await sendPushToUsers([checkIn.parentUserId], { title: "Shanah Kids", body: sentence, url: "/kids-pickup" }, "kids").catch(() => ({ sent: 0 }));

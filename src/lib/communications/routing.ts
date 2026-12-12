@@ -70,10 +70,13 @@ export function leadershipReminderDecision(input: {
   quietHours: boolean;
   delayElapsed: boolean;
   cooldownElapsed: boolean;
+  /** External leadership reminders stay off until the template is approved and a controlled test is recorded. */
+  externalReady?: boolean;
 }) {
   if (input.acknowledged || input.completed) return { channel: "manual" as const, reason: input.completed ? "completed" : "acknowledged" };
   if (!input.delayElapsed || !input.cooldownElapsed || input.quietHours) return { channel: "app" as const, reason: "waiting" };
   if (!input.externalOptIn) return { channel: input.activeApp ? "app" as const : "manual" as const, reason: "app_default" };
+  if (input.externalReady !== true) return { channel: input.activeApp ? "app" as const : "manual" as const, reason: "external_not_activated" };
   return routeCommunication({
     activeApp: input.activeApp,
     explicitExternal: input.externalOptIn,

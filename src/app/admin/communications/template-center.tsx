@@ -112,6 +112,7 @@ export function TemplateCenter({ canEdit, preview = false }: { canEdit: boolean;
               <button className="comm-button" type="button" onClick={() => void post("whatsapp-template-save")}>Save draft</button>
               <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-submit")}>Submit for approval</button>
               <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-sync")}>Sync status</button>
+              <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-sync-all")}>Sync all</button>
               <button className="comm-button secondary" type="button" disabled={current.testStatus !== "passed"} onClick={() => void post("whatsapp-template-workflow", { enabled: !current.workflowEnabled })}>{current.workflowEnabled ? "Pause workflow" : "Workflow stays off"}</button>
               <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-test")}>Controlled test</button>
             </div>
@@ -170,7 +171,7 @@ export function PreferenceOversight({ preview = false }: { preview?: boolean }) 
   return (
     <section className="comm-page">
       <h2>Communication preferences</h2>
-      <p>Members choose WhatsApp, SMS, and email separately on their profile. An account is not an opt-in. SMS consent is not WhatsApp consent.</p>
+      <p>The church app stays the primary channel. WhatsApp, SMS, and email serve people without the app and members who explicitly choose them. Each choice is separate. An account is not an opt-in, and SMS consent is not WhatsApp consent.</p>
       <p>Saved choices: {summary?.saved ?? 0}. Active: {summary?.active ?? 0}. Withdrawn: {summary?.withdrawn ?? 0}.</p>
       <p className="comm-muted">Existing members were not opted in by this update.</p>
     </section>

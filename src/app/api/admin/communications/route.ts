@@ -135,13 +135,14 @@ export async function POST(request: Request) {
     if (body.action === "pause") return NextResponse.json({ campaign: await pauseCommunicationCampaign(current.user.id, String(body.id ?? "")), willSend: false });
     if (body.action === "resume") return NextResponse.json({ campaign: await resumeCommunicationCampaign(current.user.id, String(body.id ?? "")), willSend: false });
     if (body.action === "template") return NextResponse.json({ template: await saveCommunicationTemplate(current.user.id, { key: String(body.key ?? ""), title: String(body.title ?? ""), subject: String(body.subject ?? ""), body: String(body.body ?? "") }) });
-    if (body.action === "whatsapp-template-save" || body.action === "whatsapp-template-submit" || body.action === "whatsapp-template-sync" || body.action === "whatsapp-template-workflow" || body.action === "whatsapp-template-test") {
+    if (body.action === "whatsapp-template-save" || body.action === "whatsapp-template-submit" || body.action === "whatsapp-template-sync" || body.action === "whatsapp-template-sync-all" || body.action === "whatsapp-template-workflow" || body.action === "whatsapp-template-test") {
       const content = await import("@/lib/communications/whatsapp-content-server");
       if (body.action === "whatsapp-template-save") {
         return NextResponse.json({ template: await content.saveWhatsAppContentDraft(current.user.id, { key: String(body.key ?? ""), title: String(body.title ?? ""), body: String(body.body ?? "") }), willSend: false });
       }
       if (body.action === "whatsapp-template-submit") return NextResponse.json(await content.submitWhatsAppContentDraft(current.user.id, String(body.key ?? "")));
       if (body.action === "whatsapp-template-sync") return NextResponse.json(await content.syncWhatsAppContentDraft(current.user.id, String(body.key ?? "")));
+      if (body.action === "whatsapp-template-sync-all") return NextResponse.json(await content.syncAllWhatsAppContent(current.user.id));
       if (body.action === "whatsapp-template-workflow") return NextResponse.json(await content.setWhatsAppWorkflow(current.user.id, String(body.key ?? ""), body.enabled === true));
       return NextResponse.json({ willSend: false, message: "A controlled test needs a separate Senior Pastor authorization. Nothing was sent." });
     }
