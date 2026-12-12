@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { canManageAsAdmin } from "@/lib/admin-access-server";
 import { canManageGivingRecords } from "@/lib/giving-access-server";
 import { getAdminPeopleDirectory } from "@/lib/admin-people-server";
-import { getAdminPerson, updateAdminPerson } from "@/lib/admin-people-update-server";
+import { createAdminMember, getAdminPerson, updateAdminPerson } from "@/lib/admin-people-update-server";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 
 export async function GET(request: Request) {
@@ -29,12 +29,39 @@ export async function GET(request: Request) {
     return NextResponse.json({ person });
   }
 
-  if (!(await canManageGivingRecords(user))) {
+  const [isAdmin, canViewGiving] = await Promise.all([
+    canManageAsAdmin(user),
+    canManageGivingRecords(user),
+  ]);
+  if (!isAdmin && !canViewGiving) {
     return NextResponse.json({ error: "Admin Group access required." }, { status: 403 });
   }
 
   const people = await getAdminPeopleDirectory(user.id);
-  return NextResponse.json({ people });
+  return NextResponse.json({ people, canViewGiving });
+}
+
+export async function POST(request: Request) {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE)?.value;
+  const user = await getUserFromSession(token);
+  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  if (!(await canManageAsAdmin(user))) {
+    return NextResponse.json({ error: "Admin Group access required." }, { status: 403 });
+  }
+  const body = await request.json();
+  if (body.action !== "create_member") {
+    return NextResponse.json({ error: "Choose an action." }, { status: 400 });
+  }
+  try {
+    const person = await createAdminMember(user.id, body);
+    return NextResponse.json({ person }, { status: 201 });
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Could not add this person." },
+      { status: 400 },
+    );
+  }
 }
 
 export async function PATCH(request: Request) {
