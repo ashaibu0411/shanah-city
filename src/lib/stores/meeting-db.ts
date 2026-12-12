@@ -150,7 +150,7 @@ async function ensureCanonicalMeetings() {
           meetingId: canonical.meetingId ?? null,
           recurringWeekday: canonical.recurringWeekday ?? null,
           recurringWeekdays: serializeRecurringWeekdays(canonical.recurringWeekdays),
-          published: true,
+          published: canonical.published !== false,
           sortOrder: canonical.sortOrder ?? existing.sortOrder,
           notifyEnabled: isAutomatedReminderMeeting(canonical.id) ? true : false,
           updatedAt: now,

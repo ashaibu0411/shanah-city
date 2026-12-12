@@ -34,16 +34,6 @@ export const AUTOMATED_MEETING_REMINDERS: Record<string, AutomatedReminderRule> 
     notifyMinute: 55,
     whenLabel: "Monday–Friday at 8:00 AM MST",
   },
-  [SHIFT_YOUR_EVENING_ID]: {
-    weekdays: [2, 3, 4],
-    startHour: 20,
-    startMinute: 0,
-    endHour: 20,
-    endMinute: 40,
-    notifyHour: 19,
-    notifyMinute: 57,
-    whenLabel: "Tuesday–Thursday at 8:00 PM MST",
-  },
 };
 
 export const MANUAL_PUSH_MEETING_IDS = new Set([
@@ -148,13 +138,13 @@ export function shiftYourEveningMeeting(): Meeting {
     title: "Shift Your Evening",
     campusId: "online",
     host: "Mary Asibey",
-    schedule: "Tuesday – Thursday, 8:00 PM MST",
+    schedule: "Cancelled",
     platform: "zoom",
     joinUrl: SHIFT_YOUR_EVENING_ZOOM_URL,
     meetingId: "6504487390",
     recurringWeekdays: [2, 3, 4],
-    notifyEnabled: true,
-    published: true,
+    notifyEnabled: false,
+    published: false,
     sortOrder: 1,
   };
 }
@@ -248,7 +238,7 @@ export function applyCanonicalMeeting(existing: Meeting | undefined, canonical: 
     meetingId: canonical.meetingId,
     recurringWeekdays: canonical.recurringWeekdays,
     recurringWeekday: canonical.recurringWeekday,
-    published: true,
+    published: canonical.published !== false,
     sortOrder: canonical.sortOrder ?? existing.sortOrder,
     notifyEnabled: isAutomatedReminderMeeting(canonical.id)
       ? (existing.notifyEnabled ?? canonical.notifyEnabled ?? true)

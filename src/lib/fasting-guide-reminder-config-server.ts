@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/db";
-import type { FastingGuideNotifyKind } from "@/lib/fasting-guide-2026";
+import {
+  isCancelledFastingPrayerKind,
+  type FastingGuideNotifyKind,
+} from "@/lib/fasting-guide-2026";
 import { useDatabase } from "@/lib/use-database";
 
 const DEFAULT_SLOTS: FastingGuideNotifyKind[] = [
@@ -11,7 +14,7 @@ const DEFAULT_SLOTS: FastingGuideNotifyKind[] = [
 ];
 
 const memory = new Map<FastingGuideNotifyKind, boolean>(
-  DEFAULT_SLOTS.map((kind) => [kind, true]),
+  DEFAULT_SLOTS.map((kind) => [kind, !isCancelledFastingPrayerKind(kind)]),
 );
 
 export type FastingGuideReminderConfig = {
@@ -25,7 +28,7 @@ export async function ensureFastingGuideReminderSlots() {
     await prisma.fastingGuideReminderSlot.upsert({
       where: { kind },
       update: {},
-      create: { kind, enabled: true },
+      create: { kind, enabled: !isCancelledFastingPrayerKind(kind) },
     });
   }
 }
@@ -34,7 +37,9 @@ export async function getFastingGuideReminderConfig(): Promise<FastingGuideRemin
   if (!useDatabase()) {
     return {
       globalPaused: false,
-      slots: Object.fromEntries(DEFAULT_SLOTS.map((k) => [k, memory.get(k) ?? true])) as Record<
+      slots: Object.fromEntries(
+        DEFAULT_SLOTS.map((k) => [k, isCancelledFastingPrayerKind(k) ? false : (memory.get(k) ?? true)]),
+      ) as Record<
         FastingGuideNotifyKind,
         boolean
       >,
@@ -46,7 +51,9 @@ export async function getFastingGuideReminderConfig(): Promise<FastingGuideRemin
   const slots = Object.fromEntries(
     DEFAULT_SLOTS.map((kind) => [
       kind,
-      rows.find((row) => row.kind === kind)?.enabled ?? true,
+      isCancelledFastingPrayerKind(kind)
+        ? false
+        : (rows.find((row) => row.kind === kind)?.enabled ?? true),
     ]),
   ) as Record<FastingGuideNotifyKind, boolean>;
 
@@ -65,7 +72,7 @@ export async function setFastingGuideReminderSlots(
 ) {
   if (!useDatabase()) {
     for (const [kind, enabled] of Object.entries(updates)) {
-      if (typeof enabled === "boolean") {
+      if (typeof enabled === "boolean" && !isCancelledFastingPrayerKind(kind as FastingGuideNotifyKind)) {
         memory.set(kind as FastingGuideNotifyKind, enabled);
       }
     }
@@ -74,7 +81,7 @@ export async function setFastingGuideReminderSlots(
 
   await ensureFastingGuideReminderSlots();
   for (const kind of DEFAULT_SLOTS) {
-    if (typeof updates[kind] !== "boolean") continue;
+    if (typeof updates[kind] !== "boolean" || isCancelledFastingPrayerKind(kind)) continue;
     await prisma.fastingGuideReminderSlot.update({
       where: { kind },
       data: { enabled: updates[kind]!, updatedBy: updatedBy ?? null },

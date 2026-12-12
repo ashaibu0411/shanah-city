@@ -11,8 +11,8 @@ import {
 const SLOT_LABELS: Record<FastingGuideNotifyKind, string> = {
   morning_guide: "5:30 PM · daily fasting guide",
   prayer_morning: "7:58 AM · Morning Prayer",
-  prayer_6pm: "5:58 PM · Evening Prayer",
-  prayer_8pm: "7:58 PM · Evening Prayer",
+  prayer_6pm: "6:00 PM prayer cancelled",
+  prayer_8pm: "8:00 PM prayer cancelled",
   prayer_midnight: "11:58 PM · Midnight Prayer",
 };
 
