@@ -13,6 +13,7 @@ export type CatalogTemplate = {
   body: string;
   samples: Record<string, string>;
   workflow: string;
+  submissionHeld?: boolean;
 };
 
 export const PRIORITY_TEMPLATE_KEYS = [
@@ -214,6 +215,18 @@ export const WHATSAPP_TEMPLATE_CATALOG: CatalogTemplate[] = [
     title: "Optional service invitation",
     workflow: "visitor_invitation",
     body: "Shanah City: You are invited to an upcoming service. Details: {{1}}",
+    samples: { "1": "https://shanahcity.org" },
+  },
+  {
+    key: "visitor_service_invitation_v2",
+    ministry: "followup",
+    category: "MARKETING",
+    categoryReason: "Marketing invitation. The variable is between two sentences, so it is not at the start or end. This draft is not submitted.",
+    priority: false,
+    submissionHeld: true,
+    title: "Optional service invitation, version 2",
+    workflow: "visitor_invitation_v2",
+    body: "Shanah City: You are invited to an upcoming service. The details are {{1}}. This invitation is optional.",
     samples: { "1": "https://shanahcity.org" },
   },
   {

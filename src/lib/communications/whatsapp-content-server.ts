@@ -117,6 +117,9 @@ export async function submitWhatsAppContentDraft(userId: string, key: string) {
   await requireEditor(userId);
   const seed = catalogTemplate(key);
   if (!seed) throw new Error("Choose one of the church templates.");
+  if (seed.submissionHeld) {
+    return { submitted: false, status: "draft" as const, providerSid: null, willSend: false, message: "This replacement is prepared and will not be submitted until the Senior Pastor approves it. Nothing was sent." };
+  }
   const current = await prisma.whatsAppContentTemplate.findUnique({ where: { key } });
   const template = draftFromCatalog(key, current?.body);
   if (!template) throw new Error("Choose one of the church templates.");
