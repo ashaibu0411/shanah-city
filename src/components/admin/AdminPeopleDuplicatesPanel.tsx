@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { directoryReturnHref } from "@/lib/people-directory";
 import { Card } from "@/components/ui";
 import type { DuplicateCluster } from "@/lib/person-duplicate-detect";
 
@@ -25,6 +27,7 @@ type MergeAudit = {
 };
 
 export function AdminPeopleDuplicatesPanel() {
+  const backHref = directoryReturnHref(useSearchParams().get("from"));
   const [clusters, setClusters] = useState<DuplicateCluster[]>([]);
   const [audits, setAudits] = useState<MergeAudit[]>([]);
   const [loading, setLoading] = useState(true);
@@ -146,8 +149,8 @@ export function AdminPeopleDuplicatesPanel() {
           <strong>Accounts are never merged automatically.</strong> An authorized administrator must
           preview impact, confirm identity, and choose the survivor login.
         </p>
-        <Link href="/admin/people" className="font-semibold text-clay-700 underline">
-          Back to directory
+        <Link href={backHref} className="inline-flex min-h-11 items-center font-semibold text-[#10264a] underline dark:text-[#e7c98a]">
+          ← People
         </Link>
       </div>
 
@@ -190,7 +193,11 @@ export function AdminPeopleDuplicatesPanel() {
                     className="flex flex-col gap-2 rounded-xl border border-night-900/8 bg-sand-50/80 px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div>
-                      <p className="font-medium text-night-900">{member.name}</p>
+                      <p className="font-medium text-night-900">
+                        <Link href={`/admin/people?person=${encodeURIComponent(member.id)}`} className="underline">
+                          {member.name}
+                        </Link>
+                      </p>
                       <p className="text-xs text-night-600">
                         {member.email}
                         {member.phone ? ` · ${member.phone}` : ""}

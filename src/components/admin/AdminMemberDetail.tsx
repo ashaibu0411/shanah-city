@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { participationTypeLabel } from "@/lib/member-participation";
-import { campuses, getCampus } from "@/lib/site";
+import { campuses } from "@/lib/site";
+import { personInitials } from "@/lib/people-directory";
 import type { PastoralRole } from "@/lib/pastoral-roles-types";
 import { PASTORAL_ROLE_LABELS, PASTORAL_ROLES } from "@/lib/pastoral-roles-types";
 import type { AdminPeopleEntry } from "@/lib/member-types";
-import { Button, Card } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { MemberAttendanceHistory } from "@/components/attendance/MemberAttendanceHistory";
 
 const relationships = [
@@ -32,10 +33,12 @@ const pastoralRoleOptions = PASTORAL_ROLES.map((role) => ({
 
 export function AdminMemberDetail({
   person,
+  canViewGiving = false,
   onClose,
   onUpdated,
 }: {
   person: AdminPeopleEntry;
+  canViewGiving?: boolean;
   onClose: () => void;
   onUpdated: (person: AdminPeopleEntry) => void;
 }) {
@@ -233,28 +236,53 @@ export function AdminMemberDetail({
     }
   }
 
+  const standing = person.standing ?? "active";
+  const campusName = campuses.find((campus) => campus.id === person.campusId)?.name ?? person.campusId;
+
   return (
-    <Card className="border-night-900/15 ring-2 ring-night-900/10">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-sand-600">
-            Member profile
-          </p>
-          <h3 className="mt-1 font-display text-xl font-semibold text-night-900">
-            {person.name}
-          </h3>
-          <p className="text-sm text-night-600">{person.email}</p>
+    <div className="space-y-4">
+      <header className="rounded-2xl bg-[#10264a] px-4 py-4 text-[#f8f4ea]">
+        <div className="flex items-center gap-3">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#e7c98a] text-lg font-semibold text-[#10264a]">
+            {person.hasPhoto ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={`/api/profile/avatar?userId=${encodeURIComponent(person.id)}`} alt="" className="h-full w-full object-cover" />
+            ) : (
+              personInitials(person.name)
+            )}
+          </span>
+          <div className="min-w-0">
+            <h2 className="break-words font-display text-2xl font-semibold leading-tight">{person.name}</h2>
+            <p className="mt-1 text-sm text-[#e7c98a]">
+              {participationTypeLabel(person.participationType ?? "member")} · {standing} · {campusName}
+            </p>
+          </div>
         </div>
-        <Button variant="secondary" onClick={onClose}>
-          Close
-        </Button>
-      </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {person.phone ? (
+            <a className="inline-flex min-h-11 items-center rounded-full bg-[#c9a66b] px-4 text-sm font-semibold text-[#10264a]" href={`tel:${person.phone}`}>
+              Call
+            </a>
+          ) : null}
+          {person.email ? (
+            <a className="inline-flex min-h-11 items-center rounded-full border border-[#e7c98a] px-4 text-sm font-semibold text-[#f8f4ea]" href={`mailto:${person.email}`}>
+              Email
+            </a>
+          ) : null}
+          <button type="button" onClick={onClose} className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-[#f8f4ea]/80">
+            Close
+          </button>
+        </div>
+      </header>
 
-      <MemberAttendanceHistory userId={person.id} admin />
+      <section>
+        <h3 className="mb-2 font-display text-lg font-semibold text-[#10264a] dark:text-[#f8f4ea]">Attendance</h3>
+        <MemberAttendanceHistory userId={person.id} admin />
+      </section>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <div>
-          <h4 className="font-semibold text-night-900">Contact & access</h4>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section>
+          <h3 className="font-display text-lg font-semibold text-[#10264a] dark:text-[#f8f4ea]">Personal information</h3>
           <div className="mt-3 grid gap-3">
             <div className="rounded-xl border border-night-900/10 bg-sand-50/80 px-3 py-2.5">
               <p className="text-xs font-semibold uppercase tracking-wide text-night-500">
@@ -316,10 +344,10 @@ export function AdminMemberDetail({
           <Button className="mt-4" onClick={saveProfile} disabled={busy}>
             {busy ? "Saving…" : "Save changes"}
           </Button>
-        </div>
+        </section>
 
-        <div>
-          <h4 className="font-semibold text-night-900">Ministries & groups</h4>
+        <section>
+          <h3 className="font-display text-lg font-semibold text-[#10264a] dark:text-[#f8f4ea]">Ministry assignments</h3>
           <div className="mt-3 flex flex-wrap gap-2">
             {person.groups.length === 0 ? (
               <p className="text-sm text-night-500">No groups yet.</p>
@@ -349,8 +377,8 @@ export function AdminMemberDetail({
             </p>
           )}
 
-          <div className="mt-4 rounded-xl bg-violet-50/80 px-4 py-3 ring-1 ring-violet-200/60">
-            <p className="text-sm font-semibold text-night-900">Pastoral roles</p>
+          <div className="mt-4 rounded-xl border border-[#c9a66b]/50 bg-[#f8f4ea] px-4 py-3 dark:bg-[#102033]">
+            <h3 className="text-sm font-semibold text-[#10264a] dark:text-[#f8f4ea]">Pastoral care</h3>
             <p className="mt-1 text-xs leading-snug text-night-600">
               Admin assigns one Senior Pastor and one Associate Pastor. Each role belongs to only
               one person and is separate from the general Pastors calendar group.
@@ -379,27 +407,50 @@ export function AdminMemberDetail({
             ) : null}
           </div>
 
-          <p className="mt-3 text-xs text-night-500">
-            Joined {new Date(person.createdAt).toLocaleDateString()} ·{" "}
-            {getCampus(person.campusId).name} ·{" "}
-            {participationTypeLabel(person.participationType ?? "member")}
-            {person.groups.filter((group) => group.status === "member").length === 0
-              ? " · no ministry groups"
-              : ""}
+          <p className="mt-3 text-sm text-night-600 dark:text-sand-300">
+            Joined {new Date(person.createdAt).toLocaleDateString()} · {campusName}
           </p>
-          <p className="mt-2 text-sm">
-            <Link
-              href={`/admin/giving?member=${person.id}`}
-              className="font-semibold text-night-900 underline"
-            >
-              View giving records
-            </Link>
-          </p>
-        </div>
+        </section>
       </div>
 
-      <div className="mt-6 border-t border-night-900/10 pt-6">
-        <h4 className="font-semibold text-night-900">Family tree</h4>
+      <section>
+        <h3 className="font-display text-lg font-semibold text-[#10264a] dark:text-[#f8f4ea]">Church involvement</h3>
+        <p className="mt-1 text-sm text-night-700 dark:text-sand-200">
+          {participationTypeLabel(person.participationType ?? "member")} at {campusName}. Account standing is {standing}.
+          {person.pastoralRole ? ` Pastoral role: ${PASTORAL_ROLE_LABELS[person.pastoralRole]}.` : ""}
+        </p>
+      </section>
+
+      {canViewGiving ? (
+        <section>
+          <h3 className="font-display text-lg font-semibold text-[#10264a] dark:text-[#f8f4ea]">Giving history</h3>
+          <p className="mt-1 text-sm text-night-700 dark:text-sand-200">
+            Gift amounts stay in the Finance workspace.
+          </p>
+          <Link href={`/admin/giving?member=${encodeURIComponent(person.id)}`} className="mt-2 inline-flex min-h-11 items-center font-semibold text-[#10264a] underline dark:text-[#e7c98a]">
+            Open giving records
+          </Link>
+        </section>
+      ) : null}
+
+      <section>
+        <h3 className="font-display text-lg font-semibold text-[#10264a] dark:text-[#f8f4ea]">Communication preferences</h3>
+        <ul className="mt-2 space-y-1 text-sm text-night-700 dark:text-sand-200">
+          <li>Push notifications: {person.notifications?.push ? "On" : "Off"}</li>
+          <li>Messages: {person.notifications?.messages ? "On" : "Off"}</li>
+          <li>Announcements: {person.notifications?.announcements ? "On" : "Off"}</li>
+          <li>Worship: {person.notifications?.worship ? "On" : "Off"}</li>
+          <li>Kids: {person.notifications?.kids ? "On" : "Off"}</li>
+        </ul>
+        <p className="mt-2 text-sm text-night-600 dark:text-sand-300">
+          Consent records stay in{" "}
+          <Link href="/admin/communications" className="font-semibold underline">Communications</Link>.
+          These switches are the account settings already saved. This page does not send a message.
+        </p>
+      </section>
+
+      <section className="border-t border-[#10264a]/10 pt-4 dark:border-white/10">
+        <h3 className="font-display text-lg font-semibold text-[#10264a] dark:text-[#f8f4ea]">Family and household</h3>
         <p className="mt-1 text-sm text-night-600">
           Household members used for kids check-in and family updates.
         </p>
@@ -565,11 +616,16 @@ export function AdminMemberDetail({
         <Button className="mt-3" variant="secondary" onClick={addFamilyMember} disabled={busy}>
           Add family member
         </Button>
-      </div>
+      </section>
+
+      <section>
+        <h3 className="font-display text-lg font-semibold text-[#10264a] dark:text-[#f8f4ea]">Account management</h3>
+        <p className="mt-1 text-sm text-night-600 dark:text-sand-300">Role and campus are saved with personal information. The account id is for server configuration.</p>
+      </section>
 
       {message && (
-        <p className="mt-4 rounded-xl bg-sand-100 px-4 py-3 text-sm text-night-700">{message}</p>
+        <p className="rounded-xl bg-[#f8f4ea] px-4 py-3 text-sm text-[#10264a] dark:bg-[#102033] dark:text-[#f8f4ea]" role="status">{message}</p>
       )}
-    </Card>
+    </div>
   );
 }

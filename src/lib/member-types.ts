@@ -108,6 +108,16 @@ export type AdminPeopleEntry = {
   role?: string;
   participationType?: import("@/lib/member-participation").MemberParticipationType;
   pastoralRole?: "senior_pastor" | "associate_pastor" | null;
+  /** Missing parish standing is active. Inactive and suspended come from MemberParishStanding. */
+  standing?: "active" | "inactive" | "suspended";
+  hasPhoto?: boolean;
+  notifications?: {
+    push: boolean;
+    messages: boolean;
+    announcements: boolean;
+    worship: boolean;
+    kids: boolean;
+  };
   createdAt: string;
   familyCount: number;
   family: AdminPeopleFamilyMember[];

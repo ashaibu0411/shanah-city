@@ -1,9 +1,11 @@
 import {
   addFamilyMember,
+  createUser,
   removeFamilyMember,
   updateFamilyMember,
   updateUserProfile,
 } from "@/lib/auth-server";
+import { parseMemberParticipationType } from "@/lib/member-participation";
 import type { AuthorizedPickupContact, FamilyMember, MemberProfile } from "@/lib/auth-types";
 import { getAdminPeopleDirectory } from "@/lib/admin-people-server";
 import { createFamilyMemberId } from "@/lib/family-member-id";
@@ -125,4 +127,24 @@ export async function updateAdminPerson(
   }
 
   return getAdminPerson(adminId, userId);
+}
+
+export async function createAdminMember(adminId: string, body: Record<string, unknown>) {
+  const name = String(body.name ?? "").trim();
+  const email = String(body.email ?? "").trim();
+  const password = String(body.password ?? "");
+  if (name.length < 2) throw new Error("Enter the person's name.");
+  if (!email.includes("@")) throw new Error("Enter an email address.");
+  if (password.length < 10) throw new Error("Use a password of at least 10 characters.");
+  const user = await createUser({
+    name,
+    email,
+    password,
+    phone: body.phone ? String(body.phone).trim() : undefined,
+    campusId: String(body.campusId ?? "colorado"),
+    participationType: parseMemberParticipationType(body.participationType),
+  });
+  const person = await getAdminPerson(adminId, user.id);
+  if (!person) throw new Error("The account was created but could not be opened.");
+  return person;
 }

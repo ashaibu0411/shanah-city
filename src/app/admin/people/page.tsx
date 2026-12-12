@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AdminPeoplePanel } from "@/components/admin/AdminPeoplePanel";
-import { PageHeader } from "@/components/ui";
 import { canManageAsAdmin } from "@/lib/admin-access-server";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { cookies } from "next/headers";
@@ -21,15 +20,8 @@ export default async function AdminPeoplePage() {
   }
 
   return (
-    <>
-      <PageHeader
-        eyebrow="Directory"
-        title="Member directory"
-        description="Search by name, open a profile to edit details, copy the User ID for server env vars, or manage household members."
-      />
-      <Suspense fallback={<p className="text-sm text-night-600">Loading directory…</p>}>
-        <AdminPeoplePanel />
-      </Suspense>
-    </>
+    <Suspense fallback={<p className="text-sm text-[#10264a] dark:text-[#f8f4ea]">Loading the directory…</p>}>
+      <AdminPeoplePanel />
+    </Suspense>
   );
 }
