@@ -7,7 +7,7 @@ import {
   getPersonDuplicateClusters,
   listUserMergeAudits,
 } from "@/lib/person-duplicate-audit-server";
-import { mergeMemberAccounts } from "@/lib/person-merge-server";
+import { describeMergeFailure, mergeMemberAccounts } from "@/lib/person-merge-server";
 
 export async function GET() {
   const cookieStore = await cookies();
@@ -67,6 +67,7 @@ export async function POST(request: Request) {
         survivorUserId,
         absorbUserId,
         actorUserId: user.id,
+        sessionToken: token,
         dryRun: action === "merge_preview",
       });
       if (result.blockedReason) {
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ result, clusters });
     } catch (error) {
       return NextResponse.json(
-        { error: error instanceof Error ? error.message : "Merge failed." },
+        { error: describeMergeFailure(error) },
         { status: 400 },
       );
     }
