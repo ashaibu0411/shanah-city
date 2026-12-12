@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { loadCommunicationsAccess } from "@/lib/communications/server";
 import { WORKFLOW_REGISTRY, catalogTemplate, previewTemplate, templateBodyError, WHATSAPP_TEMPLATE_CATALOG } from "@/lib/communications/template-catalog";
-import { draftFromCatalog, requestProviderTemplate, syncProviderTemplate, templateResubmitAction } from "@/lib/communications/whatsapp-content";
+import { approvalPatchFromSync, draftFromCatalog, PROVIDER_SYNC_UNAVAILABLE, requestProviderTemplate, syncProviderTemplate, templateResubmitAction } from "@/lib/communications/whatsapp-content";
 
 function missingTable(error: unknown) {
   return typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2021";
@@ -20,6 +20,7 @@ export async function listWhatsAppContentTemplates(userId: string) {
     workflowEnabled: boolean;
     category: string;
     lastSyncedAt: Date | null;
+    syncError: string | null;
     testStatus: string;
   }[] = [];
   try {
@@ -41,6 +42,7 @@ export async function listWhatsAppContentTemplates(userId: string) {
       rejectionReason: row?.rejectionReason ?? null,
       workflowEnabled: Boolean(row?.workflowEnabled && status === "approved"),
       lastSyncedAt: row?.lastSyncedAt?.toISOString() ?? null,
+      syncError: row?.syncError ?? null,
       testStatus: row?.testStatus || "not_tested",
       preview: previewTemplate(row?.body || seed.body, seed.samples),
     };
@@ -150,8 +152,21 @@ export async function submitWhatsAppContentDraft(userId: string, key: string) {
       existingSid: action === "sync" ? current?.providerSid : null,
     });
   } catch (error) {
-    await prisma.whatsAppContentTemplate.update({ where: { key }, data: { status: "draft", updatedBy: userId } }).catch(() => null);
+    if (current?.providerSid) {
+      await prisma.whatsAppContentTemplate.update({ where: { key }, data: { syncError: PROVIDER_SYNC_UNAVAILABLE, updatedBy: userId } }).catch(() => null);
+    } else {
+      await prisma.whatsAppContentTemplate.update({ where: { key }, data: { status: "draft", updatedBy: userId } }).catch(() => null);
+    }
     throw error;
+  }
+  if ("syncError" in result && result.syncError) {
+    if (current) {
+      await prisma.whatsAppContentTemplate.update({
+        where: { key },
+        data: { syncError: result.syncError, updatedBy: userId },
+      });
+    }
+    return { ...result, willSend: false };
   }
   await prisma.whatsAppContentTemplate.upsert({
     where: { key },
@@ -176,6 +191,7 @@ export async function submitWhatsAppContentDraft(userId: string, key: string) {
       rejectionReason: result.status === "rejected" ? result.message : null,
       workflowEnabled: false,
       lastSyncedAt: new Date(),
+      syncError: null,
       testStatus: "not_tested",
       updatedBy: userId,
     },
@@ -194,26 +210,43 @@ export async function syncWhatsAppContentDraft(userId: string, key: string) {
     accountSid: process.env.TWILIO_ACCOUNT_SID?.trim() ?? "",
     authToken: process.env.TWILIO_AUTH_TOKEN?.trim() ?? "",
   });
+  const patch = approvalPatchFromSync(current, result);
   await prisma.whatsAppContentTemplate.update({
     where: { key },
     data: {
-      status: result.status,
-      rejectionReason: result.reason,
-      workflowEnabled: result.status === "approved" ? current.workflowEnabled : false,
-      lastSyncedAt: new Date(),
+      status: patch.status,
+      rejectionReason: patch.rejectionReason,
+      workflowEnabled: patch.workflowEnabled,
+      syncError: patch.syncError,
+      ...(patch.recordSync ? { lastSyncedAt: new Date() } : {}),
       updatedBy: userId,
     },
   });
-  return { ...result, willSend: false };
+  return {
+    status: patch.status,
+    syncError: patch.syncError,
+    willSend: false,
+    message: patch.syncError
+      ? "Twilio could not be reached. The approval status and Content SID were left unchanged."
+      : "Approval status synchronized. Nothing was sent.",
+  };
 }
 
 export async function syncAllWhatsAppContent(userId: string) {
   await requireEditor(userId);
   const rows = await prisma.whatsAppContentTemplate.findMany({ where: { providerSid: { not: null } }, select: { key: true } });
+  let failed = 0;
   for (const row of rows) {
-    await syncWhatsAppContentDraft(userId, row.key);
+    const result = await syncWhatsAppContentDraft(userId, row.key);
+    if (result.syncError) failed += 1;
   }
-  return { synced: rows.length, willSend: false, message: rows.length ? "Approval status synchronized. Nothing was sent." : "No submitted templates to synchronize." };
+  const synced = rows.length - failed;
+  const message = !rows.length
+    ? "No submitted templates to synchronize."
+    : failed
+      ? `${synced} templates synchronized. ${failed} could not be reached, so their approval status was left unchanged. Nothing was sent.`
+      : "Approval status synchronized. Nothing was sent.";
+  return { synced, failed, willSend: false, message };
 }
 
 export async function setWhatsAppWorkflow(userId: string, key: string, enabled: boolean) {
