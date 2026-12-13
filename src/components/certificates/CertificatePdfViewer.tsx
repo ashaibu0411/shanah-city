@@ -1,10 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { certificateDisplaySize, type CertificateFitMode } from "@/lib/certificates/viewer-fit";
 
 const RENDER_TIMEOUT_MS = 12_000;
+
+function withPdfQuery(path: string, params: Record<string, string>) {
+  const [base, search = ""] = path.split("?");
+  const query = new URLSearchParams(search);
+  for (const [key, value] of Object.entries(params)) query.set(key, value);
+  return `${base}?${query.toString()}`;
+}
 
 function Icon({ children }: { children: ReactNode }) {
   return (
@@ -30,10 +37,13 @@ export function CertificatePdfViewer({
   const pinch = useRef({ distance: 0, zoom: 1 });
   const pdfRef = useRef<PDFDocumentProxy | null>(null);
   const blobUrlRef = useRef("");
+  const fileRef = useRef<File | null>(null);
   const renderTask = useRef<{ cancel: () => void } | null>(null);
   const [blobUrl, setBlobUrl] = useState("");
+  const [fileReady, setFileReady] = useState(false);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
+  const [actionNote, setActionNote] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [mode, setMode] = useState<CertificateFitMode>("page");
   const [userZoom, setUserZoom] = useState(1);
@@ -93,14 +103,17 @@ export function CertificatePdfViewer({
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
+    let settled = false;
     const timeout = window.setTimeout(() => {
-      if (!cancelled) {
+      if (!cancelled && !settled) {
         setStatus("error");
         setError("The preview did not appear. Retry, open the PDF, or download it.");
       }
     }, RENDER_TIMEOUT_MS);
     setStatus("loading");
     setError("");
+    setFileReady(false);
+    fileRef.current = null;
     void (async () => {
       try {
         const response = await fetch(url, {
@@ -115,7 +128,15 @@ export function CertificatePdfViewer({
           throw new Error(signedOut ? "Sign in again to open this certificate." : body.error || "This certificate could not be opened.");
         }
         const bytes = new Uint8Array(await response.arrayBuffer());
-        if (bytes.byteLength < 500) throw new Error("This certificate file was empty.");
+        const header = String.fromCharCode(bytes[0] ?? 0, bytes[1] ?? 0, bytes[2] ?? 0, bytes[3] ?? 0, bytes[4] ?? 0);
+        if (!header.startsWith("%PDF-")) throw new Error("The server did not return a PDF.");
+        if (cancelled) return;
+        fileRef.current = new File([bytes], filename, { type: "application/pdf" });
+        setFileReady(true);
+        if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
+        const objectUrl = URL.createObjectURL(fileRef.current);
+        blobUrlRef.current = objectUrl;
+        setBlobUrl(objectUrl);
         const pdfjs = await import("pdfjs-dist");
         pdfjs.GlobalWorkerOptions.workerSrc = "/certificates/pdf.worker.min.mjs";
         const task = pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false });
@@ -126,15 +147,13 @@ export function CertificatePdfViewer({
         }
         pdfRef.current?.destroy();
         pdfRef.current = pdf;
-        if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
-        const objectUrl = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-        blobUrlRef.current = objectUrl;
-        setBlobUrl(objectUrl);
+        settled = true;
         setStatus("ready");
         window.clearTimeout(timeout);
       } catch (reason) {
         if (reason instanceof Error && reason.name === "AbortError") return;
         if (cancelled) return;
+        settled = true;
         window.clearTimeout(timeout);
         setStatus("error");
         setError(reason instanceof Error ? reason.message : "This certificate could not be opened.");
@@ -145,7 +164,7 @@ export function CertificatePdfViewer({
       controller.abort();
       window.clearTimeout(timeout);
     };
-  }, [url, attempt]);
+  }, [filename, url, attempt]);
 
   useEffect(() => {
     return () => {
@@ -199,55 +218,55 @@ export function CertificatePdfViewer({
     };
   }, [status, box, mode, userZoom, attempt]);
 
-  function download() {
-    if (!blobUrl) return;
-    const link = document.createElement("a");
-    link.href = blobUrl;
-    link.download = filename;
-    link.click();
-  }
+  const serverPdf = url.startsWith("/");
+  const localPdf = url.startsWith("blob:") ? url : blobUrl;
+  const downloadUrl = serverPdf ? withPdfQuery(url, { download: "1", intent: "reprint" }) : localPdf;
+  const openUrl = serverPdf ? withPdfQuery(url, { intent: "reprint" }) : localPdf;
 
-  async function share() {
-    if (!blobUrl) return;
-    const file = new File([await (await fetch(blobUrl)).blob()], filename, { type: "application/pdf" });
-    if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-      try {
-        await navigator.share({ files: [file], title });
-        return;
-      } catch (reason) {
-        if (reason instanceof Error && reason.name === "AbortError") return;
-      }
-    }
-    download();
-  }
-
-  function openOriginal() {
-    if (!blobUrl) return;
-    const opened = window.open(blobUrl, "_blank", "noopener");
-    if (!opened) download();
-  }
-
-  function printOriginal() {
-    if (!blobUrl) return;
-    const coarse = window.matchMedia("(pointer: coarse)").matches;
-    if (coarse) {
-      void share();
+  function share() {
+    const file = fileRef.current;
+    if (!file) {
+      setActionNote("");
+      setError("The PDF is still being prepared. Download stays available.");
       return;
     }
-    const frame = document.createElement("iframe");
-    frame.title = "Print certificate";
-    frame.src = blobUrl;
-    frame.style.cssText = "position:fixed;width:0;height:0;border:0;visibility:hidden";
-    document.body.appendChild(frame);
-    frame.onload = () => {
+    const canShareFiles = typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({ files: [file] }));
+    if (!canShareFiles) {
+      setActionNote("This browser cannot share the PDF file. Use Download.");
+      return;
+    }
+    void navigator.share({ files: [file], title }).catch((reason) => {
+      if (reason instanceof Error && reason.name === "AbortError") return;
+      setActionNote("Sharing did not finish. Use Download.");
+    });
+  }
+
+  function printOriginal(event: MouseEvent<HTMLAnchorElement>) {
+    setActionNote("");
+    const coarse = window.matchMedia("(pointer: coarse)").matches;
+    if (coarse) {
+      setActionNote("The original PDF is open. Choose Print from the share menu for AirPrint or Android printing.");
+      return;
+    }
+    event.preventDefault();
+    const opened = window.open(openUrl, "_blank", "noopener");
+    if (!opened) {
+      setActionNote("The print window was blocked. Use Open original PDF, then print from that view.");
+      return;
+    }
+    let printed = false;
+    const print = () => {
+      if (printed) return;
+      printed = true;
       try {
-        frame.contentWindow?.focus();
-        frame.contentWindow?.print();
+        opened.focus();
+        opened.print();
       } catch {
-        download();
+        setActionNote("The original PDF is open. Choose Print in that window.");
       }
-      window.setTimeout(() => frame.remove(), 1500);
     };
+    opened.addEventListener("load", print, { once: true });
+    window.setTimeout(print, 800);
   }
 
   function resetFit(next: CertificateFitMode) {
@@ -279,19 +298,24 @@ export function CertificatePdfViewer({
           <Icon><circle cx="11" cy="11" r="6" /><path d="M20 20l-3.5-3.5M11 8v6M8 11h6" /></Icon>
           Zoom in
         </button>
-        <button type="button" onClick={download} aria-label="Download" disabled={!blobUrl}>
+        <a href={downloadUrl || undefined} download={filename} aria-label="Download certificate" aria-disabled={!downloadUrl} onClick={(event) => { if (!downloadUrl) event.preventDefault(); }}>
           <Icon><path d="M12 4v10M8 10l4 4 4-4M5 19h14" /></Icon>
           Download
-        </button>
-        <button type="button" onClick={() => void share()} aria-label="Share" disabled={!blobUrl}>
+        </a>
+        <a href={openUrl || undefined} target="_blank" rel="noopener" aria-label="Open original PDF" aria-disabled={!openUrl} onClick={(event) => { if (!openUrl) event.preventDefault(); }}>
+          <Icon><path d="M14 4h6v6M20 4l-9 9M6 6H4v14h14v-2" /></Icon>
+          Open PDF
+        </a>
+        <button type="button" onClick={share} aria-label="Share certificate" disabled={!fileReady}>
           <Icon><path d="M12 4v10M8 8l4-4 4 4M6 14v5h12v-5" /></Icon>
-          Share
+          {fileReady ? "Share" : "Preparing"}
         </button>
-        <button type="button" onClick={printOriginal} aria-label="Print" disabled={!blobUrl}>
+        <a href={openUrl || undefined} target="_blank" rel="noopener" aria-label="Print certificate" aria-disabled={!openUrl} onClick={(event) => { if (!openUrl) { event.preventDefault(); return; } printOriginal(event); }}>
           <Icon><path d="M7 8V4h10v4M7 16H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v6H7z" /></Icon>
           Print
-        </button>
+        </a>
       </div>
+      {actionNote ? <p className="cert-pdf-note" role="status">{actionNote}</p> : null}
       <div
         className="cert-pdf-stage"
         ref={stageRef}
@@ -314,14 +338,14 @@ export function CertificatePdfViewer({
         <div className="cert-pdf-sheet" hidden={status !== "ready"}>
           <canvas ref={canvasRef} aria-label={title} />
         </div>
-        {status === "loading" ? <p className="cert-pdf-status" role="status">Opening the certificate.</p> : null}
+        {status === "loading" ? <p className="cert-pdf-status" role="status">Opening the certificate. Download and Open PDF stay available.</p> : null}
         {status === "error" ? (
           <div className="cert-pdf-status" role="alert">
             <p>{error}</p>
             <div className="cert-pdf-status-actions">
               <button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry</button>
-              <button type="button" onClick={openOriginal} disabled={!blobUrl}>Open PDF</button>
-              <button type="button" onClick={download} disabled={!blobUrl}>Download</button>
+              <a href={openUrl || undefined} target="_blank" rel="noopener">Open PDF</a>
+              <a href={downloadUrl || undefined} download={filename}>Download</a>
             </div>
           </div>
         ) : null}
