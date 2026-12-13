@@ -5,6 +5,7 @@ import { canManageCertificates, certificateSampleOpen } from "@/lib/certificates
 import { CertificateRuleError, correctBabyDedication, issueBabyDedication, voidBabyDedication } from "@/lib/certificates/issue";
 import { searchDirectory } from "@/lib/certificates/directory";
 import { combineCertificatePdfs, renderBabyDedicationPdf, renderCalibrationPdf } from "@/lib/certificates/pdf";
+import { certificatePdfResponse } from "@/lib/certificates/pdf-response";
 import { PAPER_SIZES, PRINT_MODES, type BabyDedicationDraft, type CertificateSnapshot } from "@/lib/certificates/types";
 import { certificateFilename, dedicationParagraphs, presentedBy, signatureLines } from "@/lib/certificates/wording";
 import { certificateIssueAllowed, parseDraft, validateDraft } from "@/lib/certificates/validate";
@@ -27,14 +28,7 @@ function actorName(user: PublicMember) {
 }
 
 function pdfResponse(bytes: Uint8Array, filename: string) {
-  return new NextResponse(Buffer.from(bytes), {
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${filename.replace(/"/g, "")}"`,
-      "Cache-Control": "private, no-store",
-      "X-Robots-Tag": "noindex",
-    },
-  });
+  return certificatePdfResponse(bytes, filename, false);
 }
 
 function newId() {
