@@ -245,7 +245,7 @@ export async function batchPdfs(batchId: string) {
   const rows = await prisma.certificateRecord.findMany({
     where: { batchId, status: "issued" },
     orderBy: { childName: "asc" },
-    select: { id: true, pdf: true },
+    select: { id: true, pdf: true, snapshot: true },
   });
-  return rows.map((row) => ({ id: row.id, pdf: new Uint8Array(row.pdf) }));
+  return rows.map((row) => ({ id: row.id, pdf: new Uint8Array(row.pdf), snapshot: snapshotOf(row.snapshot) }));
 }
