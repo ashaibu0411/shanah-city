@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { canManageCertificates } from "@/lib/certificates/access-server";
 import {
+  certificateAccessResponse,
+  certificateHtmlResponse,
   certificatePdfResponse,
   pdfBytesLookValid,
   wantsPdfAttachment,
@@ -17,14 +19,18 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const user = await getUserFromSession(token);
   if (!user || !(await canManageCertificates(user))) {
-    return NextResponse.json({ error: "Certificates are limited to church administrators." }, { status: user ? 403 : 401 });
+    return certificateAccessResponse(request, user ? 403 : 401);
   }
   const { id } = await context.params;
   const record = await certificateStore.findById(id);
-  if (!record) return NextResponse.json({ error: "Certificate not found." }, { status: 404 });
+  if (!record) {
+    const message = "That certificate was not found.";
+    if ((request.headers.get("accept") || "").includes("text/html")) return certificateHtmlResponse(message, 404);
+    return NextResponse.json({ error: message }, { status: 404 });
+  }
   const bytes = new Uint8Array(record.pdf);
   if (!pdfBytesLookValid(bytes)) {
-    return NextResponse.json({ error: "The certificate file was empty or was not a PDF." }, { status: 422 });
+    return certificatePdfResponse(bytes, "certificate.pdf", false, request);
   }
   const url = new URL(request.url);
   const attachment = wantsPdfAttachment(url);
@@ -38,5 +44,5 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     });
   }
   const filename = certificateFilename(record.childName, record.dedicationDate);
-  return certificatePdfResponse(bytes, filename, attachment);
+  return certificatePdfResponse(bytes, filename, attachment, request);
 }

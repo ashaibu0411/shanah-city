@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { CERTIFICATE_SIGN_IN, isProductionVercelHost } from "@/lib/certificates/app-origin";
+import { certificateDeniedMessage } from "@/lib/certificates/pdf-response";
 import { certificateDisplaySize, type CertificateFitMode } from "@/lib/certificates/viewer-fit";
 
 const RENDER_TIMEOUT_MS = 12_000;
@@ -39,10 +41,11 @@ export function CertificatePdfViewer({
   const blobUrlRef = useRef("");
   const fileRef = useRef<File | null>(null);
   const renderTask = useRef<{ cancel: () => void } | null>(null);
-  const [blobUrl, setBlobUrl] = useState("");
   const [fileReady, setFileReady] = useState(false);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
+  const [denied, setDenied] = useState<0 | 401 | 403>(0);
+  const [offHost, setOffHost] = useState(false);
   const [actionNote, setActionNote] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [mode, setMode] = useState<CertificateFitMode>("page");
@@ -112,8 +115,20 @@ export function CertificatePdfViewer({
     }, RENDER_TIMEOUT_MS);
     setStatus("loading");
     setError("");
+    setDenied(0);
     setFileReady(false);
     fileRef.current = null;
+    if (isProductionVercelHost(window.location.hostname)) {
+      setOffHost(true);
+      setStatus("error");
+      setDenied(401);
+      setError("This page is on a Vercel address, so your shanahcity.org sign-in was not included.");
+      window.clearTimeout(timeout);
+      return () => {
+        cancelled = true;
+      };
+    }
+    setOffHost(false);
     void (async () => {
       try {
         const response = await fetch(url, {
@@ -122,10 +137,13 @@ export function CertificatePdfViewer({
           signal: controller.signal,
         });
         const type = response.headers.get("content-type") || "";
+        if (response.status === 401 || response.status === 403) {
+          const failure = new Error(certificateDeniedMessage(response.status));
+          (failure as Error & { status?: number }).status = response.status;
+          throw failure;
+        }
         if (!response.ok || !type.includes("pdf")) {
-          const body = (await response.json().catch(() => ({}))) as { error?: string };
-          const signedOut = response.status === 401;
-          throw new Error(signedOut ? "Sign in again to open this certificate." : body.error || "This certificate could not be opened.");
+          throw new Error("This certificate could not be opened.");
         }
         const bytes = new Uint8Array(await response.arrayBuffer());
         const header = String.fromCharCode(bytes[0] ?? 0, bytes[1] ?? 0, bytes[2] ?? 0, bytes[3] ?? 0, bytes[4] ?? 0);
@@ -136,7 +154,6 @@ export function CertificatePdfViewer({
         if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
         const objectUrl = URL.createObjectURL(fileRef.current);
         blobUrlRef.current = objectUrl;
-        setBlobUrl(objectUrl);
         const pdfjs = await import("pdfjs-dist");
         pdfjs.GlobalWorkerOptions.workerSrc = "/certificates/pdf.worker.min.mjs";
         const task = pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false });
@@ -155,6 +172,8 @@ export function CertificatePdfViewer({
         if (cancelled) return;
         settled = true;
         window.clearTimeout(timeout);
+        const statusCode = reason instanceof Error ? (reason as Error & { status?: number }).status : 0;
+        setDenied(statusCode === 401 || statusCode === 403 ? statusCode : 0);
         setStatus("error");
         setError(reason instanceof Error ? reason.message : "This certificate could not be opened.");
       }
@@ -219,54 +238,90 @@ export function CertificatePdfViewer({
   }, [status, box, mode, userZoom, attempt]);
 
   const serverPdf = url.startsWith("/");
-  const localPdf = url.startsWith("blob:") ? url : blobUrl;
-  const downloadUrl = serverPdf ? withPdfQuery(url, { download: "1", intent: "reprint" }) : localPdf;
-  const openUrl = serverPdf ? withPdfQuery(url, { intent: "reprint" }) : localPdf;
+  const signInHref = offHost ? CERTIFICATE_SIGN_IN : "/sign-in?next=%2Fadmin%2Fcertificates";
 
-  function share() {
-    const file = fileRef.current;
-    if (!file) {
-      setActionNote("");
-      setError("The PDF is still being prepared. Download stays available.");
-      return;
-    }
-    const canShareFiles = typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({ files: [file] }));
-    if (!canShareFiles) {
-      setActionNote("This browser cannot share the PDF file. Use Download.");
-      return;
-    }
-    void navigator.share({ files: [file], title }).catch((reason) => {
-      if (reason instanceof Error && reason.name === "AbortError") return;
-      setActionNote("Sharing did not finish. Use Download.");
-    });
+  function rememberReprint() {
+    if (!serverPdf || offHost) return;
+    void fetch(withPdfQuery(url, { intent: "reprint" }), { credentials: "same-origin", cache: "no-store" }).catch(() => undefined);
   }
 
-  function printOriginal(event: MouseEvent<HTMLAnchorElement>) {
-    setActionNote("");
-    const coarse = window.matchMedia("(pointer: coarse)").matches;
-    if (coarse) {
-      setActionNote("The original PDF is open. Choose Print from the share menu for AirPrint or Android printing.");
+  function nativeSheet(file: File) {
+    return typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({ files: [file] }));
+  }
+
+  function phoneSheet() {
+    const apple = /iPad|iPhone|iPod/.test(navigator.userAgent)
+      || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const standalone = window.matchMedia("(display-mode: standalone)").matches
+      || ("standalone" in navigator && Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
+    return apple || standalone || window.matchMedia("(pointer: coarse)").matches;
+  }
+
+  function saveBlob() {
+    const href = blobUrlRef.current;
+    if (!href) return false;
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = filename;
+    link.click();
+    return true;
+  }
+
+  function present(kind: "download" | "save" | "open" | "share" | "print") {
+    const file = fileRef.current;
+    if (!file) {
+      setActionNote("The certificate file is still being prepared in this signed-in session.");
       return;
     }
-    event.preventDefault();
-    const opened = window.open(openUrl, "_blank", "noopener");
-    if (!opened) {
-      setActionNote("The print window was blocked. Use Open original PDF, then print from that view.");
-      return;
+    rememberReprint();
+    const sheet = nativeSheet(file);
+    const mobile = phoneSheet();
+    if (kind === "download" && !mobile) {
+      if (saveBlob()) return;
     }
-    let printed = false;
-    const print = () => {
-      if (printed) return;
-      printed = true;
-      try {
-        opened.focus();
-        opened.print();
-      } catch {
-        setActionNote("The original PDF is open. Choose Print in that window.");
+    if ((kind === "open" || kind === "print") && !mobile) {
+      const opened = window.open(blobUrlRef.current, "_blank", "noopener");
+      if (!opened) {
+        setActionNote("Allow pop-ups, or use Save to Files.");
+        return;
       }
-    };
-    opened.addEventListener("load", print, { once: true });
-    window.setTimeout(print, 800);
+      if (kind === "print") {
+        let printed = false;
+        const print = () => {
+          if (printed) return;
+          printed = true;
+          try {
+            opened.focus();
+            opened.print();
+          } catch {
+            setActionNote("The original PDF is open. Choose Print in that window.");
+          }
+        };
+        opened.addEventListener("load", print, { once: true });
+        window.setTimeout(print, 800);
+      }
+      return;
+    }
+    if (!sheet) {
+      if (saveBlob()) {
+        setActionNote("The certificate file was saved from this signed-in session.");
+        return;
+      }
+      setActionNote("This browser cannot share the PDF file yet. Use Retry, then Save to Files.");
+      return;
+    }
+    setActionNote(kind === "print"
+      ? "Choose Print for AirPrint or Android printing."
+      : kind === "share"
+        ? "Choose where to send the certificate."
+        : "Choose Save to Files.");
+    void navigator.share({
+      files: [file],
+      title: kind === "print" ? "Print certificate" : filename,
+    }).catch((reason) => {
+      if (reason instanceof Error && reason.name === "AbortError") return;
+      setActionNote("The share menu did not finish. Tap Save to Files again.");
+    });
   }
 
   function resetFit(next: CertificateFitMode) {
@@ -298,22 +353,26 @@ export function CertificatePdfViewer({
           <Icon><circle cx="11" cy="11" r="6" /><path d="M20 20l-3.5-3.5M11 8v6M8 11h6" /></Icon>
           Zoom in
         </button>
-        <a href={downloadUrl || undefined} download={filename} aria-label="Download certificate" aria-disabled={!downloadUrl} onClick={(event) => { if (!downloadUrl) event.preventDefault(); }}>
+        <button type="button" onClick={() => present("download")} aria-label="Download certificate" disabled={!fileReady || offHost}>
           <Icon><path d="M12 4v10M8 10l4 4 4-4M5 19h14" /></Icon>
           Download
-        </a>
-        <a href={openUrl || undefined} target="_blank" rel="noopener" aria-label="Open original PDF" aria-disabled={!openUrl} onClick={(event) => { if (!openUrl) event.preventDefault(); }}>
+        </button>
+        <button type="button" onClick={() => present("save")} aria-label="Save to Files" disabled={!fileReady || offHost}>
+          <Icon><path d="M6 3h9l5 5v13H6zM9 3v5h8M8 17h8" /></Icon>
+          Save to Files
+        </button>
+        <button type="button" onClick={() => present("open")} aria-label="Open original PDF" disabled={!fileReady || offHost}>
           <Icon><path d="M14 4h6v6M20 4l-9 9M6 6H4v14h14v-2" /></Icon>
           Open PDF
-        </a>
-        <button type="button" onClick={share} aria-label="Share certificate" disabled={!fileReady}>
+        </button>
+        <button type="button" onClick={() => present("share")} aria-label="Share certificate" disabled={!fileReady || offHost}>
           <Icon><path d="M12 4v10M8 8l4-4 4 4M6 14v5h12v-5" /></Icon>
           {fileReady ? "Share" : "Preparing"}
         </button>
-        <a href={openUrl || undefined} target="_blank" rel="noopener" aria-label="Print certificate" aria-disabled={!openUrl} onClick={(event) => { if (!openUrl) { event.preventDefault(); return; } printOriginal(event); }}>
+        <button type="button" onClick={() => present("print")} aria-label="Print certificate" disabled={!fileReady || offHost}>
           <Icon><path d="M7 8V4h10v4M7 16H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v6H7z" /></Icon>
           Print
-        </a>
+        </button>
       </div>
       {actionNote ? <p className="cert-pdf-note" role="status">{actionNote}</p> : null}
       <div
@@ -338,14 +397,14 @@ export function CertificatePdfViewer({
         <div className="cert-pdf-sheet" hidden={status !== "ready"}>
           <canvas ref={canvasRef} aria-label={title} />
         </div>
-        {status === "loading" ? <p className="cert-pdf-status" role="status">Opening the certificate. Download and Open PDF stay available.</p> : null}
+        {status === "loading" ? <p className="cert-pdf-status" role="status">Preparing the original PDF in this signed-in session.</p> : null}
         {status === "error" ? (
           <div className="cert-pdf-status" role="alert">
             <p>{error}</p>
             <div className="cert-pdf-status-actions">
               <button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry</button>
-              <a href={openUrl || undefined} target="_blank" rel="noopener">Open PDF</a>
-              <a href={downloadUrl || undefined} download={filename}>Download</a>
+              {denied === 401 || offHost ? <a href={signInHref}>Sign in</a> : null}
+              <button type="button" onClick={onClose}>Back</button>
             </div>
           </div>
         ) : null}
