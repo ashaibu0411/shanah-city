@@ -2,11 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  canonicalAppUrl,
-  isProductionVercelHost,
-  shouldCanonicalizeProductionHost,
-} from "../src/lib/certificates/app-origin";
-import {
   certificateAccessResponse,
   certificateDeniedMessage,
   certificatePdfDisposition,
@@ -43,18 +38,9 @@ const root = process.cwd();
 const viewer = readFileSync(path.join(root, "src/components/certificates/CertificatePdfViewer.tsx"), "utf8");
 const single = readFileSync(path.join(root, "src/app/api/admin/certificates/[id]/pdf/route.ts"), "utf8");
 const batch = readFileSync(path.join(root, "src/app/api/admin/certificates/batch/[batchId]/pdf/route.ts"), "utf8");
-assert.equal(certificateDeniedMessage(401), "Sign in again on shanahcity.org to open this certificate.");
+assert.equal(certificateDeniedMessage(401), "Sign in again to open this certificate.");
 assert.equal(certificateDeniedMessage(403), "This account does not have permission to open certificates.");
 assert.notEqual(certificateDeniedMessage(401), certificateDeniedMessage(403));
-assert.equal(isProductionVercelHost("shanah-city.vercel.app"), true);
-assert.equal(isProductionVercelHost("shanah-city-1rhl9ltj3-zaqnombre-9816s-projects.vercel.app"), true);
-assert.equal(isProductionVercelHost("shanahcity.org"), false);
-assert.equal(isProductionVercelHost("www.shanahcity.org"), false);
-assert.equal(isProductionVercelHost("shanah-city-staging.vercel.app"), false);
-assert.equal(shouldCanonicalizeProductionHost("shanah-city.vercel.app", "production"), true);
-assert.equal(shouldCanonicalizeProductionHost("shanah-city.vercel.app", "preview"), false);
-assert.equal(shouldCanonicalizeProductionHost("shanahcity.org", "production"), false);
-assert.equal(canonicalAppUrl("/admin/certificates", "?sample=1"), "https://shanahcity.org/admin/certificates?sample=1");
 
 async function assertResponses() {
   const htmlDenied = await certificateAccessResponse(new Request("https://shanah-city.vercel.app/api/admin/certificates/cert-1/pdf", { headers: { accept: "text/html" } }), 401);
@@ -62,7 +48,8 @@ async function assertResponses() {
   assert.match(htmlDenied.headers.get("content-type") || "", /text\/html/);
   const htmlBody = await htmlDenied.text();
   assert.match(htmlBody, /Sign in/);
-  assert.match(htmlBody, /shanahcity\.org\/sign-in/);
+  assert.match(htmlBody, /href="\/sign-in\?next=/);
+  assert.doesNotMatch(htmlBody, /https:\/\/shanahcity\.org\/sign-in/);
   assert.doesNotMatch(htmlBody, /\{"error"/);
   const jsonDenied = await certificateAccessResponse(new Request("https://shanahcity.org/api/admin/certificates/cert-1/pdf", { headers: { accept: "*/*" } }), 403);
   assert.equal(jsonDenied.status, 403);
@@ -74,9 +61,16 @@ assert.match(viewer, /present\("print"\)/);
 assert.match(viewer, /credentials: "same-origin"/);
 assert.doesNotMatch(viewer, /target="_blank"/);
 assert.doesNotMatch(viewer, /iframe/);
+assert.doesNotMatch(viewer, /isProductionVercelHost/);
 const middleware = readFileSync(path.join(root, "src/middleware.ts"), "utf8");
-assert.match(middleware, /shouldCanonicalizeProductionHost/);
-assert.match(middleware, /!path\.startsWith\("\/api"\)/);
+assert.doesNotMatch(middleware, /308|shouldCanonicalizeProductionHost|canonicalAppUrl/);
+assert.match(middleware, /"\/"/);
+const manifest = JSON.parse(readFileSync(path.join(root, "public/manifest.json"), "utf8"));
+assert.equal(manifest.start_url, "/");
+assert.equal(manifest.display, "standalone");
+assert.equal(manifest.scope, undefined);
+const worker = readFileSync(path.join(root, "public/sw.js"), "utf8");
+assert.doesNotMatch(worker, /caches\.open|fetch\(/);
 assert.match(single, /certificatePdfResponse/);
 assert.match(single, /Content-Type is set in certificatePdfResponse|certificatePdfResponse/);
 assert.doesNotMatch(single, /issueBabyDedication/);

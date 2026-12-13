@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { CERTIFICATE_HOME, CERTIFICATE_SIGN_IN } from "@/lib/certificates/app-origin";
 
 /** A real PDF starts with %PDF-. HTML and JSON error bodies do not. */
 export function pdfBytesLookValid(bytes: Uint8Array) {
@@ -30,7 +29,7 @@ export function certificatePdfDisposition(filename: string, attachment: boolean)
 }
 
 export function certificateDeniedMessage(status: number) {
-  if (status === 401) return "Sign in again on shanahcity.org to open this certificate.";
+  if (status === 401) return "Sign in again to open this certificate.";
   if (status === 403) return "This account does not have permission to open certificates.";
   return "This certificate could not be opened.";
 }
@@ -54,8 +53,8 @@ export function certificateHtmlResponse(message: string, status: number) {
     <h1 style="font-size:1.4rem;margin:0 0 12px;">Certificate</h1>
     <p style="font-size:1.05rem;line-height:1.45;">${escapeHtml(message)}</p>
     <p style="display:flex;flex-wrap:wrap;gap:12px;">
-      <a href="${CERTIFICATE_SIGN_IN}" style="color:#10264a;">Sign in</a>
-      <a href="${CERTIFICATE_HOME}" style="color:#10264a;">Back to certificates</a>
+      <a href="/sign-in?next=%2Fadmin%2Fcertificates" style="color:#10264a;">Sign in</a>
+      <a href="/admin/certificates" style="color:#10264a;">Back to certificates</a>
     </p>
   </main>
 </body>
