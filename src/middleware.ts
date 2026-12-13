@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { canonicalAppUrl, shouldCanonicalizeProductionHost } from "@/lib/certificates/app-origin";
 
 /**
  * Public church pages use their own visitor-facing layout on the custom
@@ -10,6 +11,15 @@ const standalonePublicPages = new Set(["/sms-consent", "/privacy", "/terms"]);
 export function middleware(request: NextRequest) {
   const host = (request.headers.get("host") || "").toLowerCase().split(":")[0];
   const path = request.nextUrl.pathname.replace(/\/$/, "") || "/";
+  const accept = request.headers.get("accept") || "";
+  if (
+    request.method === "GET"
+    && !path.startsWith("/api")
+    && accept.includes("text/html")
+    && shouldCanonicalizeProductionHost(host, process.env.VERCEL_ENV)
+  ) {
+    return NextResponse.redirect(canonicalAppUrl(request.nextUrl.pathname, request.nextUrl.search), 308);
+  }
 
   if (path === "/privacy" && (host === "shanahcity.org" || host === "www.shanahcity.org")) {
     const url = request.nextUrl.clone();
@@ -61,22 +71,6 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/church-site",
-    "/church-site/:path*",
-    "/",
-    "/visit",
-    "/about",
-    "/ministries",
-    "/messages",
-    "/watch",
-    "/events",
-    "/contact",
-    "/giving",
-    "/app",
-    "/miracle-wall",
-    "/miracle-wall/:path*",
-    "/sms-consent",
-    "/privacy",
-    "/terms",
+    "/((?!_next/static|_next/image|.*\\.(?:png|jpg|jpeg|gif|webp|svg|ico|woff2|mp3|mp4)$).*)",
   ],
 };

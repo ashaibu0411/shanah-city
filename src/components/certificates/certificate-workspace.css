@@ -185,7 +185,7 @@
   padding: 2px max(6px, env(safe-area-inset-right)) 6px max(6px, env(safe-area-inset-left));
 }
 @media (min-width: 720px) {
-  .cert-pdf-tools { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .cert-pdf-tools { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 .cert-pdf-tools button,
 .cert-pdf-tools a {

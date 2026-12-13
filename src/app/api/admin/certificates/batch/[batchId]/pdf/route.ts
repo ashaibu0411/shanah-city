@@ -4,6 +4,8 @@ import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { canManageCertificates } from "@/lib/certificates/access-server";
 import { combineCertificatePdfs } from "@/lib/certificates/pdf";
 import {
+  certificateAccessResponse,
+  certificateHtmlResponse,
   certificatePdfResponse,
   pdfBytesLookValid,
   wantsPdfAttachment,
@@ -17,17 +19,21 @@ export async function GET(request: Request, context: { params: Promise<{ batchId
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const user = await getUserFromSession(token);
   if (!user || !(await canManageCertificates(user))) {
-    return NextResponse.json({ error: "Certificates are limited to church administrators." }, { status: user ? 403 : 401 });
+    return certificateAccessResponse(request, user ? 403 : 401);
   }
   const { batchId } = await context.params;
+  const missing = "That batch was not found.";
+  const html = (request.headers.get("accept") || "").includes("text/html");
   if (!/^cbatch-[a-zA-Z0-9_-]{4,40}$/.test(batchId)) {
-    return NextResponse.json({ error: "That batch was not found." }, { status: 404 });
+    return html ? certificateHtmlResponse(missing, 404) : NextResponse.json({ error: missing }, { status: 404 });
   }
   const parts = await batchPdfs(batchId);
-  if (!parts.length) return NextResponse.json({ error: "That batch was not found." }, { status: 404 });
+  if (!parts.length) {
+    return html ? certificateHtmlResponse(missing, 404) : NextResponse.json({ error: missing }, { status: 404 });
+  }
   const bytes = await combineCertificatePdfs(parts.map((part) => part.pdf));
   if (!pdfBytesLookValid(bytes)) {
-    return NextResponse.json({ error: "The certificate file was empty or was not a PDF." }, { status: 422 });
+    return certificatePdfResponse(bytes, "baby-dedication-service.pdf", false, request);
   }
   const url = new URL(request.url);
   const attachment = wantsPdfAttachment(url);
@@ -44,5 +50,5 @@ export async function GET(request: Request, context: { params: Promise<{ batchId
       });
     }
   }
-  return certificatePdfResponse(bytes, "baby-dedication-service.pdf", attachment);
+  return certificatePdfResponse(bytes, "baby-dedication-service.pdf", attachment, request);
 }
