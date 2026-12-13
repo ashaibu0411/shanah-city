@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { CERTIFICATE_SIGN_IN, isProductionVercelHost } from "@/lib/certificates/app-origin";
 import { certificateDeniedMessage } from "@/lib/certificates/pdf-response";
 import { certificateDisplaySize, type CertificateFitMode } from "@/lib/certificates/viewer-fit";
 
@@ -45,7 +44,6 @@ export function CertificatePdfViewer({
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
   const [denied, setDenied] = useState<0 | 401 | 403>(0);
-  const [offHost, setOffHost] = useState(false);
   const [actionNote, setActionNote] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [mode, setMode] = useState<CertificateFitMode>("page");
@@ -118,17 +116,6 @@ export function CertificatePdfViewer({
     setDenied(0);
     setFileReady(false);
     fileRef.current = null;
-    if (isProductionVercelHost(window.location.hostname)) {
-      setOffHost(true);
-      setStatus("error");
-      setDenied(401);
-      setError("This page is on a Vercel address, so your shanahcity.org sign-in was not included.");
-      window.clearTimeout(timeout);
-      return () => {
-        cancelled = true;
-      };
-    }
-    setOffHost(false);
     void (async () => {
       try {
         const response = await fetch(url, {
@@ -238,10 +225,10 @@ export function CertificatePdfViewer({
   }, [status, box, mode, userZoom, attempt]);
 
   const serverPdf = url.startsWith("/");
-  const signInHref = offHost ? CERTIFICATE_SIGN_IN : "/sign-in?next=%2Fadmin%2Fcertificates";
+  const signInHref = "/sign-in?next=%2Fadmin%2Fcertificates";
 
   function rememberReprint() {
-    if (!serverPdf || offHost) return;
+    if (!serverPdf) return;
     void fetch(withPdfQuery(url, { intent: "reprint" }), { credentials: "same-origin", cache: "no-store" }).catch(() => undefined);
   }
 
@@ -353,23 +340,23 @@ export function CertificatePdfViewer({
           <Icon><circle cx="11" cy="11" r="6" /><path d="M20 20l-3.5-3.5M11 8v6M8 11h6" /></Icon>
           Zoom in
         </button>
-        <button type="button" onClick={() => present("download")} aria-label="Download certificate" disabled={!fileReady || offHost}>
+        <button type="button" onClick={() => present("download")} aria-label="Download certificate" disabled={!fileReady}>
           <Icon><path d="M12 4v10M8 10l4 4 4-4M5 19h14" /></Icon>
           Download
         </button>
-        <button type="button" onClick={() => present("save")} aria-label="Save to Files" disabled={!fileReady || offHost}>
+        <button type="button" onClick={() => present("save")} aria-label="Save to Files" disabled={!fileReady}>
           <Icon><path d="M6 3h9l5 5v13H6zM9 3v5h8M8 17h8" /></Icon>
           Save to Files
         </button>
-        <button type="button" onClick={() => present("open")} aria-label="Open original PDF" disabled={!fileReady || offHost}>
+        <button type="button" onClick={() => present("open")} aria-label="Open original PDF" disabled={!fileReady}>
           <Icon><path d="M14 4h6v6M20 4l-9 9M6 6H4v14h14v-2" /></Icon>
           Open PDF
         </button>
-        <button type="button" onClick={() => present("share")} aria-label="Share certificate" disabled={!fileReady || offHost}>
+        <button type="button" onClick={() => present("share")} aria-label="Share certificate" disabled={!fileReady}>
           <Icon><path d="M12 4v10M8 8l4-4 4 4M6 14v5h12v-5" /></Icon>
           {fileReady ? "Share" : "Preparing"}
         </button>
-        <button type="button" onClick={() => present("print")} aria-label="Print certificate" disabled={!fileReady || offHost}>
+        <button type="button" onClick={() => present("print")} aria-label="Print certificate" disabled={!fileReady}>
           <Icon><path d="M7 8V4h10v4M7 16H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v6H7z" /></Icon>
           Print
         </button>
@@ -403,7 +390,7 @@ export function CertificatePdfViewer({
             <p>{error}</p>
             <div className="cert-pdf-status-actions">
               <button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry</button>
-              {denied === 401 || offHost ? <a href={signInHref}>Sign in</a> : null}
+              {denied === 401 ? <a href={signInHref}>Sign in</a> : null}
               <button type="button" onClick={onClose}>Back</button>
             </div>
           </div>
