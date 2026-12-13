@@ -11,6 +11,7 @@ import {
   wantsPdfAttachment,
   wantsReprintAudit,
 } from "@/lib/certificates/pdf-response";
+import { shouldRenderFreshPdf, stationerySnapshot } from "@/lib/certificates/reprint";
 import { batchPdfs, certificateStore } from "@/lib/certificates/store";
 
 export const dynamic = "force-dynamic";
@@ -31,14 +32,16 @@ export async function GET(request: Request, context: { params: Promise<{ batchId
   if (!parts.length) {
     return html ? certificateHtmlResponse(missing, 404) : NextResponse.json({ error: missing }, { status: 404 });
   }
+  const url = new URL(request.url);
   const pages = await Promise.all(parts.map(async (part) => (
-    part.snapshot.mode === "preprinted" ? new Uint8Array(await renderBabyDedicationPdf(part.snapshot)) : part.pdf
+    shouldRenderFreshPdf(part.snapshot.mode, url)
+      ? new Uint8Array(await renderBabyDedicationPdf(stationerySnapshot(part.snapshot, url)))
+      : part.pdf
   )));
   const bytes = await combineCertificatePdfs(pages);
   if (!pdfBytesLookValid(bytes)) {
     return certificatePdfResponse(bytes, "baby-dedication-service.pdf", false, request);
   }
-  const url = new URL(request.url);
   const attachment = wantsPdfAttachment(url);
   if (wantsReprintAudit(url)) {
     const actorName = (user.displayName || user.name || "Shanah City").trim();
@@ -53,5 +56,8 @@ export async function GET(request: Request, context: { params: Promise<{ batchId
       });
     }
   }
-  return certificatePdfResponse(bytes, "baby-dedication-service.pdf", attachment, request);
+  const response = certificatePdfResponse(bytes, "baby-dedication-service.pdf", attachment, request);
+  const fresh = parts.some((part) => shouldRenderFreshPdf(part.snapshot.mode, url));
+  response.headers.set("X-Certificate-Render", fresh ? "fresh-preprinted" : "stored-original");
+  return response;
 }

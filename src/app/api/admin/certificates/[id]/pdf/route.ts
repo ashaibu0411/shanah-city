@@ -11,6 +11,7 @@ import {
   wantsReprintAudit,
 } from "@/lib/certificates/pdf-response";
 import { renderBabyDedicationPdf } from "@/lib/certificates/pdf";
+import { shouldRenderFreshPdf, stationerySnapshot } from "@/lib/certificates/reprint";
 import { certificateStore } from "@/lib/certificates/store";
 import { certificateFilename } from "@/lib/certificates/wording";
 
@@ -29,13 +30,14 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     if ((request.headers.get("accept") || "").includes("text/html")) return certificateHtmlResponse(message, 404);
     return NextResponse.json({ error: message }, { status: 404 });
   }
-  const bytes = record.snapshot.mode === "preprinted"
-    ? new Uint8Array(await renderBabyDedicationPdf(record.snapshot))
+  const url = new URL(request.url);
+  const fresh = shouldRenderFreshPdf(record.snapshot.mode, url);
+  const bytes = fresh
+    ? new Uint8Array(await renderBabyDedicationPdf(stationerySnapshot(record.snapshot, url)))
     : new Uint8Array(record.pdf);
   if (!pdfBytesLookValid(bytes)) {
     return certificatePdfResponse(bytes, "certificate.pdf", false, request);
   }
-  const url = new URL(request.url);
   const attachment = wantsPdfAttachment(url);
   if (wantsReprintAudit(url)) {
     await certificateStore.audit({
@@ -47,5 +49,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     });
   }
   const filename = certificateFilename(record.childName, record.dedicationDate);
-  return certificatePdfResponse(bytes, filename, attachment, request);
+  const response = certificatePdfResponse(bytes, filename, attachment, request);
+  response.headers.set("X-Certificate-Render", fresh ? "fresh-preprinted" : "stored-original");
+  return response;
 }

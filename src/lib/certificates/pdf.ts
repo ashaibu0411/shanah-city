@@ -2,7 +2,7 @@ import { readFileSync } from "fs";
 import path from "path";
 import fontkit from "@pdf-lib/fontkit";
 import { LineCapStyle, PDFDocument, degrees, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
-import { mmToPt, paperPoints } from "@/lib/certificates/paper";
+import { mmToPt, paperPoints, stationerySafeBox } from "@/lib/certificates/paper";
 import type { CertificateSnapshot, PrintAlignment, PrintMode } from "@/lib/certificates/types";
 import { OFFICIAL_LOGO_ASSET } from "@/lib/certificates/types";
 import { formatCertificateDate } from "@/lib/certificates/wording";
@@ -209,11 +209,11 @@ function drawCross(page: PDFPage, cx: number, cy: number) {
 function drawCertificate(page: PDFPage, fonts: Fonts, logo: PDFImage, snapshot: CertificateSnapshot, squeeze: number) {
   const { width, height } = page.getSize();
   if (snapshot.mode === "complete") drawOrnament(page, width, height);
-  const box = contentBox(width, height, snapshot.alignment, snapshot.mode);
-  const measure = box.width - 12;
   const stationery = snapshot.mode === "preprinted";
-  const logoDrop = stationery ? 0.65 * 72 : 0;
-  const proseMeasure = stationery ? Math.max(220, measure - 0.5 * 72 * 2) : measure;
+  const box = stationery
+    ? stationerySafeBox(width, height, snapshot.alignment)
+    : contentBox(width, height, snapshot.alignment, snapshot.mode);
+  const measure = box.width - 12;
   const presented = snapshot.presentedBy.trim();
   const presentation = presented
     ? snapshot.wording.presentation.trim()
@@ -227,16 +227,15 @@ function drawCertificate(page: PDFPage, fonts: Fonts, logo: PDFImage, snapshot: 
   const parentFont = pickFont(presented, fonts.italic, fonts.serif);
   const bodySize = 12.5 * squeeze;
   const bodyLeading = 18 * squeeze;
-  const titleScale = stationery ? 0.88 : 1;
-  const titleSize = fitSize(fonts.serifBold, "BABY DEDICATION", measure, 31 * squeeze * titleScale, 18 * squeeze * titleScale);
+  const titleSize = fitSize(fonts.serifBold, "BABY DEDICATION", measure, 31 * squeeze, 18 * squeeze);
   const kicker = 12 * squeeze;
-  const nameLines = lineHeight(nameFont, snapshot.childName, (stationery ? 42 : 50) * squeeze, proseMeasure);
+  const nameLines = lineHeight(nameFont, snapshot.childName, 50 * squeeze, measure);
   const nameLeading = Math.max(...nameLines.map((line) => line.size), 12) * 1.08;
-  const certifyLines = lineHeight(fonts.italic, snapshot.wording.certifyLine.trim(), 13 * squeeze, proseMeasure);
-  const presentationLines = lineHeight(fonts.serif, presentation, bodySize, proseMeasure);
-  const parentLines = presented ? lineHeight(parentFont, presented, 18.5 * squeeze, proseMeasure) : [];
-  const dateLines = lineHeight(fonts.serif, dateLine, bodySize, proseMeasure);
-  const commitmentLines = lineHeight(fonts.serif, snapshot.wording.commitment.trim(), bodySize, proseMeasure);
+  const certifyLines = lineHeight(fonts.italic, snapshot.wording.certifyLine.trim(), 13 * squeeze, measure);
+  const presentationLines = lineHeight(fonts.serif, presentation, bodySize, measure);
+  const parentLines = presented ? lineHeight(parentFont, presented, 18.5 * squeeze, measure) : [];
+  const dateLines = lineHeight(fonts.serif, dateLine, bodySize, measure);
+  const commitmentLines = lineHeight(fonts.serif, snapshot.wording.commitment.trim(), bodySize, measure);
   const scriptureLines = lineHeight(verseFont, verse, 13 * squeeze, measure - 28);
   const scriptureLeading = 18.5 * squeeze;
   const signatureNameSize = 12 * squeeze;
@@ -247,9 +246,10 @@ function drawCertificate(page: PDFPage, fonts: Fonts, logo: PDFImage, snapshot: 
   const footerSize = 10 * squeeze;
   const footerRefSize = 8.5 * squeeze;
   const footerBlock = footerSize + footerRefSize + 8 * squeeze;
-  const flowBottom = box.bottom + footerBlock + 10 * squeeze + (stationery ? 0.18 * 72 : 0);
+  const flowBottom = box.bottom + footerBlock + 10 * squeeze;
 
-  const logoHeight = mmToPt(snapshot.alignment.logoHeightMm) * snapshot.alignment.scale * squeeze * 1.16 * 1.15 * (stationery ? 0.8 : 1);
+  const logoRequested = mmToPt(snapshot.alignment.logoHeightMm) * snapshot.alignment.scale * squeeze * 1.16 * 1.15;
+  const logoHeight = stationery ? Math.min(logoRequested, (box.top - box.bottom) * 0.2) : logoRequested;
   const logoWidth = Math.min(box.width * 0.4, logoHeight * (logo.width / logo.height));
   const drawnLogoHeight = logoWidth * (logo.height / logo.width);
 
@@ -371,14 +371,12 @@ function drawCertificate(page: PDFPage, fonts: Fonts, logo: PDFImage, snapshot: 
 
   const content = pieces.reduce((sum, piece) => sum + piece.height, 0);
   const gaps = Math.max(1, pieces.length - 1);
-  const room = box.top - flowBottom - content - logoDrop;
+  const room = box.top - flowBottom - content;
   if (room < -1) return false;
-  const gap = Math.min((stationery ? 14 : 22) * squeeze, room / gaps);
+  const gap = Math.min(22 * squeeze, room / gaps);
   const slack = room - gap * gaps;
-  let cursor = stationery ? box.top - logoDrop : box.top - slack / 2;
+  let cursor = box.top - slack / 2;
   for (let index = 0; index < pieces.length; index += 1) {
-    const signature = stationery && index === pieces.length - 1 && snapshot.signatureLines.length > 0;
-    if (signature) cursor += Math.min(0.28 * 72, gap);
     pieces[index].draw(cursor);
     cursor -= pieces[index].height;
     if (index < pieces.length - 1) cursor -= gap;
@@ -438,6 +436,10 @@ export async function renderBabyDedicationPdf(snapshot: CertificateSnapshot) {
   if (!fitted || pdf.getPageCount() !== 1) {
     throw new Error("This certificate does not fit on one page. Shorten the wording or the names.");
   }
+  if (snapshot.mode === "preprinted") {
+    pdf.setSubject("Preprinted stationery safe area");
+    pdf.setKeywords(["preprinted-safe-80x70"]);
+  }
   pdf.setTitle(`Baby Dedication — ${snapshot.childName}`);
   pdf.setAuthor("Shanah City");
   pdf.setCreator("Shanah City Certificates");
@@ -451,7 +453,9 @@ export async function renderCalibrationPdf(input: { paper: CertificateSnapshot["
   const size = paperPoints(input.paper);
   const page = pdf.addPage([size.width, size.height]);
   const { logo, fonts } = await loadAssets(pdf);
-  const box = contentBox(size.width, size.height, input.alignment, input.mode);
+  const box = input.mode === "preprinted"
+    ? stationerySafeBox(size.width, size.height, input.alignment)
+    : contentBox(size.width, size.height, input.alignment, input.mode);
   const guide = rgb(0.55, 0.42, 0.25);
   page.drawRectangle({
     x: box.left,
@@ -463,15 +467,15 @@ export async function renderCalibrationPdf(input: { paper: CertificateSnapshot["
   });
   page.drawLine({ start: { x: size.width / 2, y: 12 }, end: { x: size.width / 2, y: size.height - 12 }, thickness: 0.4, color: guide });
   page.drawLine({ start: { x: 12, y: size.height / 2 }, end: { x: size.width - 12, y: size.height / 2 }, thickness: 0.4, color: guide });
-  const stationery = input.mode === "preprinted";
-  const logoHeight = mmToPt(input.alignment.logoHeightMm) * (stationery ? 0.8 : 1);
+  const logoCap = input.mode === "preprinted" ? (box.top - box.bottom) * 0.2 : mmToPt(input.alignment.logoHeightMm);
+  const logoHeight = Math.min(mmToPt(input.alignment.logoHeightMm) * input.alignment.scale, logoCap);
   const logoWidth = Math.min(box.width * 0.34, logoHeight * (logo.width / logo.height));
   const logoDrawn = logoWidth * (logo.height / logo.width);
   page.drawImage(logo, {
     x: box.left + (box.width - logoWidth) / 2,
-    y: box.top - logoDrawn - (stationery ? 0.65 * 72 : 4),
+    y: box.top - logoDrawn - 4,
     width: logoWidth,
-    height: logoWidth * (logo.height / logo.width),
+    height: logoDrawn,
   });
   drawCentered(page, "CALIBRATION", fonts.serifBold, 18, size.height / 2 + 10, NAVY, box);
   drawCentered(page, "Alignment guide only. This is not a certificate.", fonts.serif, 10, size.height / 2 - 12, INK, box);
