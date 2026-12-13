@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { canManageCertificates } from "@/lib/certificates/access-server";
-import { combineCertificatePdfs } from "@/lib/certificates/pdf";
+import { combineCertificatePdfs, renderBabyDedicationPdf } from "@/lib/certificates/pdf";
 import {
   certificateAccessResponse,
   certificateHtmlResponse,
@@ -31,7 +31,10 @@ export async function GET(request: Request, context: { params: Promise<{ batchId
   if (!parts.length) {
     return html ? certificateHtmlResponse(missing, 404) : NextResponse.json({ error: missing }, { status: 404 });
   }
-  const bytes = await combineCertificatePdfs(parts.map((part) => part.pdf));
+  const pages = await Promise.all(parts.map(async (part) => (
+    part.snapshot.mode === "preprinted" ? new Uint8Array(await renderBabyDedicationPdf(part.snapshot)) : part.pdf
+  )));
+  const bytes = await combineCertificatePdfs(pages);
   if (!pdfBytesLookValid(bytes)) {
     return certificatePdfResponse(bytes, "baby-dedication-service.pdf", false, request);
   }

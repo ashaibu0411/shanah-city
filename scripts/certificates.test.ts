@@ -181,6 +181,43 @@ async function expectPage(bytes: Uint8Array, width: number, height: number) {
 }
 
 await expectPage(first.certificate.pdf, 792, 612);
+const stationeryPdf = await renderBabyDedicationPdf({ ...first.certificate.snapshot, mode: "preprinted", paper: "letter" });
+await expectPage(stationeryPdf, 792, 612);
+{
+  const { getDocument: readPdf, GlobalWorkerOptions: worker } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const { pathToFileURL: fileUrl } = await import("node:url");
+  worker.workerSrc = fileUrl(path.join(process.cwd(), "public/certificates/pdf.worker.min.mjs")).href;
+  async function placed(bytes: Uint8Array) {
+    const loaded = await readPdf({ data: bytes, isEvalSupported: false }).promise;
+    const page = await loaded.getPage(1);
+    const items = (await page.getTextContent()).items.flatMap((item) => (
+      "str" in item ? [{ str: item.str, x: item.transform[4], y: item.transform[5], w: item.width, h: item.height }] : []
+    ));
+    await loaded.destroy();
+    return items;
+  }
+  const completeItems = await placed(new Uint8Array(first.certificate.pdf));
+  const stationeryItems = await placed(new Uint8Array(stationeryPdf));
+  const at = (items: { str: string; y: number; h: number; w: number; x: number }[], text: string) => items.find((item) => item.str.includes(text));
+  const completeTitle = at(completeItems, "BABY DEDICATION");
+  const stationeryTitle = at(stationeryItems, "BABY DEDICATION");
+  assert.ok(completeTitle && stationeryTitle);
+  assert.ok(stationeryTitle.h < completeTitle.h, "preprinted heading is smaller");
+  assert.ok(completeTitle.y - stationeryTitle.y > 12, "preprinted heading sits below the lowered logo");
+  const completeSign = at(completeItems, "Senior Pastor");
+  const stationerySign = at(stationeryItems, "Senior Pastor");
+  assert.ok(completeSign && stationerySign && stationerySign.y > completeSign.y, "preprinted signatures sit higher");
+  const longNamePdf = await renderBabyDedicationPdf({
+    ...first.certificate.snapshot,
+    mode: "preprinted",
+    paper: "letter",
+    childName: "A very long dedication name that must stay inside the gold border",
+  });
+  const longItems = await placed(new Uint8Array(longNamePdf));
+  const longName = at(longItems, "gold border");
+  assert.ok(longName && longName.w < 640 && longName.x > 72 && longName.x + longName.w < 720);
+  assert.match(longItems.map((item) => item.str).join(" "), /Psalm 127:3/);
+}
 const preprinted = { ...draft, mode: "preprinted" as const, paper: "a4" as const };
 const second = await renderBabyDedicationPdf({
   ...first.certificate.snapshot,

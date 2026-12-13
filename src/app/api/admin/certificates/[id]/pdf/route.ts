@@ -10,6 +10,7 @@ import {
   wantsPdfAttachment,
   wantsReprintAudit,
 } from "@/lib/certificates/pdf-response";
+import { renderBabyDedicationPdf } from "@/lib/certificates/pdf";
 import { certificateStore } from "@/lib/certificates/store";
 import { certificateFilename } from "@/lib/certificates/wording";
 
@@ -28,7 +29,9 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     if ((request.headers.get("accept") || "").includes("text/html")) return certificateHtmlResponse(message, 404);
     return NextResponse.json({ error: message }, { status: 404 });
   }
-  const bytes = new Uint8Array(record.pdf);
+  const bytes = record.snapshot.mode === "preprinted"
+    ? new Uint8Array(await renderBabyDedicationPdf(record.snapshot))
+    : new Uint8Array(record.pdf);
   if (!pdfBytesLookValid(bytes)) {
     return certificatePdfResponse(bytes, "certificate.pdf", false, request);
   }
