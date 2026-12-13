@@ -7,6 +7,19 @@ export function mmToPt(mm: number) {
   return (mm / MM_PER_INCH) * PT_PER_INCH;
 }
 
+/** Preprinted stationery keeps artwork inside this share of the page, centered. */
+export const STATIONERY_WIDTH_RATIO = 0.8;
+export const STATIONERY_HEIGHT_RATIO = 0.7;
+
+export function stationerySafeBox(pageWidth: number, pageHeight: number, alignment: PrintAlignment) {
+  const fitted = clampAlignment(alignment);
+  const width = Math.min(pageWidth * STATIONERY_WIDTH_RATIO * fitted.scale, pageWidth - 24);
+  const height = Math.min(pageHeight * STATIONERY_HEIGHT_RATIO * fitted.scale, pageHeight - 24);
+  const left = Math.min(Math.max(12, (pageWidth - width) / 2 + mmToPt(fitted.offsetXMm)), pageWidth - width - 12);
+  const bottom = Math.min(Math.max(12, (pageHeight - height) / 2 + mmToPt(fitted.offsetYMm)), pageHeight - height - 12);
+  return { left, right: left + width, top: bottom + height, bottom, width, height };
+}
+
 export function paperPoints(paper: PaperSize) {
   if (paper === "letter") return { width: 11 * PT_PER_INCH, height: 8.5 * PT_PER_INCH };
   if (paper === "a4") return { width: mmToPt(297), height: mmToPt(210) };
@@ -52,6 +65,6 @@ export function clampAlignment(input: Partial<PrintAlignment> | null | undefined
     marginLeftMm: clamp(Number(source.marginLeftMm ?? base.marginLeftMm), 6, 40),
     marginRightMm: clamp(Number(source.marginRightMm ?? base.marginRightMm), 6, 40),
     logoHeightMm: clamp(Number(source.logoHeightMm ?? base.logoHeightMm), 8, 32),
-    scale: clamp(Number(source.scale ?? base.scale), 0.85, 1.15),
+    scale: clamp(Number(source.scale ?? base.scale), 0.7, 1.25),
   };
 }

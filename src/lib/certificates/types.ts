@@ -93,5 +93,5 @@ export const DEFAULT_WORDING: CertificateWording = {
 
 export const OFFICIAL_LOGO_ASSET = "public/shanah-city-logo.png";
 
-/** Artwork used for newly issued certificates. Preprinted reprints use this stationery alignment without a new reference. */
+/** Artwork used for newly issued certificates. Stationery reprints re-render this snapshot without a new reference. */
 export const CERTIFICATE_LAYOUT_VERSION = 3;

@@ -5,6 +5,7 @@ import { CertificatePdfViewer } from "@/components/certificates/CertificatePdfVi
 import "./certificate-workspace.css";
 import type { DirectoryHit } from "@/lib/certificates/directory";
 import { modeLabel, paperLabel } from "@/lib/certificates/paper";
+import { certificateReprintPath } from "@/lib/certificates/reprint";
 import {
   CERTIFICATE_TYPES,
   SIGNATURE_ROLES,
@@ -357,7 +358,10 @@ export function CertificatesWorkspace({ sample = false }: { sample?: boolean }) 
                 <span className="cert-muted">{row.dedicationDate} · {row.officiantName} · {row.paper} · {row.mode}</span>
                 <span className="cert-muted">Issued by {row.issuedByName} · template {row.templateVersion}</span>
                 <div className="cert-actions">
-                  <button type="button" className="cert-secondary" onClick={() => setViewer({ title: row.childName, url: `/api/admin/certificates/${row.id}/pdf`, filename: certificateFilename(row.childName, row.dedicationDate) })}>Reprint</button>
+                  <button type="button" className="cert-secondary" onClick={() => setViewer({ title: row.childName, url: certificateReprintPath(row.id, draft.alignment), filename: certificateFilename(row.childName, row.dedicationDate) })}>Reprint</button>
+                  {row.mode === "complete" ? (
+                    <button type="button" className="cert-secondary" onClick={() => setViewer({ title: row.childName, url: `/api/admin/certificates/${row.id}/pdf`, filename: certificateFilename(row.childName, row.dedicationDate) })}>Digital certificate</button>
+                  ) : null}
                   {row.status === "issued" ? (
                     <button
                       type="button"
@@ -434,7 +438,7 @@ export function CertificatesWorkspace({ sample = false }: { sample?: boolean }) 
               ["marginLeftMm", "Left margin, mm"],
               ["marginRightMm", "Right margin, mm"],
               ["logoHeightMm", "Logo height, mm"],
-              ["scale", "Content scale"],
+              ["scale", "Overall content scale"],
             ] as const).map(([key, label]) => (
               <label key={key}>{label}
                 <input
@@ -446,7 +450,7 @@ export function CertificatesWorkspace({ sample = false }: { sample?: boolean }) 
               </label>
             ))}
           </div>
-          <p className="cert-muted">Complete mode prints the ivory ground, gold border, and corner marks. Preprinted mode prints the logo, wording, scripture, and signature lines only. Calibration guides never appear on an issued certificate.</p>
+          <p className="cert-muted">Preprinted paper prints the logo, wording, scripture, and signature lines inside a centered area that is 80 percent of the page width and 70 percent of its height. Overall content scale sizes that whole area. Reprint builds this PDF from the saved certificate and keeps the same reference. Complete mode still prints the ivory ground, gold border, and corner marks. Calibration guides never appear on an issued certificate.</p>
           <div className="cert-actions">
             <button type="button" className="cert-secondary" disabled={busy} onClick={() => void post("calibration", {}, true)}>Calibration page</button>
             {sample ? null : (

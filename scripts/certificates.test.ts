@@ -5,7 +5,8 @@ import { PDFDocument } from "pdf-lib";
 import { certificateAccessAllowed } from "../src/lib/certificates/access";
 import { searchDirectory, type DirectoryPerson } from "../src/lib/certificates/directory";
 import { correctBabyDedication, issueBabyDedication, voidBabyDedication, type CertificateStore, type StoredCertificate } from "../src/lib/certificates/issue";
-import { paperPoints } from "../src/lib/certificates/paper";
+import { paperPoints, stationerySafeBox } from "../src/lib/certificates/paper";
+import { certificateReprintPath, shouldRenderFreshPdf, stationerySnapshot } from "../src/lib/certificates/reprint";
 import { combineCertificatePdfs, renderBabyDedicationPdf, renderCalibrationPdf, visibleCertificateLines } from "../src/lib/certificates/pdf";
 import { OFFICIAL_LOGO_ASSET } from "../src/lib/certificates/types";
 import { certificateIssueAllowed, parseDraft } from "../src/lib/certificates/validate";
@@ -181,42 +182,89 @@ async function expectPage(bytes: Uint8Array, width: number, height: number) {
 }
 
 await expectPage(first.certificate.pdf, 792, 612);
-const stationeryPdf = await renderBabyDedicationPdf({ ...first.certificate.snapshot, mode: "preprinted", paper: "letter" });
+const storedComplete = new URL("https://shanahcity.org/api/admin/certificates/cert-1/pdf");
+const stationeryRequest = new URL(`https://shanahcity.org${certificateReprintPath("cert-1", first.certificate.snapshot.alignment)}`);
+assert.equal(shouldRenderFreshPdf("complete", storedComplete), false);
+assert.equal(shouldRenderFreshPdf("complete", stationeryRequest), true);
+assert.equal(shouldRenderFreshPdf("preprinted", storedComplete), true);
+const reprinted = stationerySnapshot(first.certificate.snapshot, stationeryRequest);
+assert.equal(reprinted.mode, "preprinted");
+assert.equal(reprinted.reference, first.certificate.reference);
+assert.equal(first.certificate.snapshot.mode, "complete");
+const stationeryPdf = await renderBabyDedicationPdf(reprinted);
 await expectPage(stationeryPdf, 792, 612);
 {
-  const { getDocument: readPdf, GlobalWorkerOptions: worker } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const loadedPdf = await PDFDocument.load(stationeryPdf);
+  assert.match((loadedPdf.getKeywords() ?? "").toString(), /preprinted-safe-80x70/);
+  const completePdf = await PDFDocument.load(first.certificate.pdf);
+  assert.equal(String(completePdf.getKeywords() ?? "").includes("preprinted-safe-80x70"), false);
+  const { getDocument: readPdf, GlobalWorkerOptions: worker, OPS } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const { pathToFileURL: fileUrl } = await import("node:url");
   worker.workerSrc = fileUrl(path.join(process.cwd(), "public/certificates/pdf.worker.min.mjs")).href;
-  async function placed(bytes: Uint8Array) {
+  const safe = stationerySafeBox(792, 612, reprinted.alignment);
+  async function inspect(bytes: Uint8Array) {
     const loaded = await readPdf({ data: bytes, isEvalSupported: false }).promise;
     const page = await loaded.getPage(1);
     const items = (await page.getTextContent()).items.flatMap((item) => (
       "str" in item ? [{ str: item.str, x: item.transform[4], y: item.transform[5], w: item.width, h: item.height }] : []
     ));
+    const ops = await page.getOperatorList();
+    let ctm = [1, 0, 0, 1, 0, 0];
+    const stack: number[][] = [];
+    const images: { x: number; y: number; w: number; h: number }[] = [];
+    const rectangles: { w: number; h: number }[] = [];
+    const multiply = (left: number[], right: number[]) => [
+      left[0] * right[0] + left[2] * right[1],
+      left[1] * right[0] + left[3] * right[1],
+      left[0] * right[2] + left[2] * right[3],
+      left[1] * right[2] + left[3] * right[3],
+      left[0] * right[4] + left[2] * right[5] + left[4],
+      left[1] * right[4] + left[3] * right[5] + left[5],
+    ];
+    ops.fnArray.forEach((fn, index) => {
+      const args = ops.argsArray[index] as number[];
+      if (fn === OPS.save) stack.push(ctm);
+      else if (fn === OPS.restore) ctm = stack.pop() ?? ctm;
+      else if (fn === OPS.transform) ctm = multiply(ctm, args);
+      else if (fn === OPS.paintImageXObject) images.push({ x: ctm[4], y: ctm[5], w: ctm[0], h: ctm[3] });
+      else if (fn === OPS.constructPath) {
+        const bounds = args[2] as number[] | undefined;
+        if (bounds) rectangles.push({ w: bounds[2] - bounds[0], h: bounds[3] - bounds[1] });
+      }
+    });
     await loaded.destroy();
-    return items;
+    return { items, images, rectangles };
   }
-  const completeItems = await placed(new Uint8Array(first.certificate.pdf));
-  const stationeryItems = await placed(new Uint8Array(stationeryPdf));
-  const at = (items: { str: string; y: number; h: number; w: number; x: number }[], text: string) => items.find((item) => item.str.includes(text));
-  const completeTitle = at(completeItems, "BABY DEDICATION");
-  const stationeryTitle = at(stationeryItems, "BABY DEDICATION");
-  assert.ok(completeTitle && stationeryTitle);
-  assert.ok(stationeryTitle.h < completeTitle.h, "preprinted heading is smaller");
-  assert.ok(completeTitle.y - stationeryTitle.y > 12, "preprinted heading sits below the lowered logo");
-  const completeSign = at(completeItems, "Senior Pastor");
-  const stationerySign = at(stationeryItems, "Senior Pastor");
-  assert.ok(completeSign && stationerySign && stationerySign.y > completeSign.y, "preprinted signatures sit higher");
+  const completeDrawn = await inspect(new Uint8Array(first.certificate.pdf));
+  assert.ok(completeDrawn.rectangles.some((rect) => rect.w > 700 && rect.h > 500), "complete certificates keep the full-page ground");
+  const stationery = await inspect(new Uint8Array(stationeryPdf));
+  assert.equal(stationery.rectangles.some((rect) => rect.w > 500 && rect.h > 200), false, "preprinted certificates do not draw a decorative border");
+  assert.ok(stationery.images.length >= 1, "logo is drawn in the generated PDF");
+  for (const image of stationery.images) {
+    assert.ok(image.x >= safe.left - 1 && image.y >= safe.bottom - 1, "logo is inside the safe area");
+    assert.ok(image.x + image.w <= safe.right + 1 && image.y + image.h <= safe.top + 1, "logo stays below the upper safe edge");
+  }
+  const logo = stationery.images[0];
+  assert.ok(612 - (logo.y + logo.h) >= 612 * 0.15 - 1, "logo clears the top 15 percent of the page");
+  for (const item of stationery.items) {
+    assert.ok(item.x >= safe.left - 1 && item.x + item.w <= safe.right + 1, `${item.str} crosses the side of the safe area`);
+    assert.ok(item.y >= safe.bottom - 2 && item.y + item.h <= safe.top + 2, `${item.str} crosses the top or bottom of the safe area`);
+  }
+  const signs = stationery.items.filter((item) => item.str === "Senior Pastor" || item.str === "Parent");
+  assert.ok(signs.length >= 2, "both signature sections are present");
   const longNamePdf = await renderBabyDedicationPdf({
-    ...first.certificate.snapshot,
-    mode: "preprinted",
-    paper: "letter",
-    childName: "A very long dedication name that must stay inside the gold border",
+    ...reprinted,
+    childName: "Carmiel Jadon Kyeremeh-Dapaah and a longer dedication name",
   });
-  const longItems = await placed(new Uint8Array(longNamePdf));
-  const longName = at(longItems, "gold border");
-  assert.ok(longName && longName.w < 640 && longName.x > 72 && longName.x + longName.w < 720);
+  const longItems = (await inspect(new Uint8Array(longNamePdf))).items;
+  assert.ok(longItems.some((item) => item.str.includes("Carmiel")));
+  for (const item of longItems) {
+    assert.ok(item.x >= safe.left - 1 && item.x + item.w <= safe.right + 1, `long name crosses the safe area: ${item.str}`);
+  }
   assert.match(longItems.map((item) => item.str).join(" "), /Psalm 127:3/);
+  const commitment = stationery.items.filter((item) => /faith|knowledge|precious|Christ/.test(item.str));
+  assert.ok(commitment.length >= 1);
+  assert.ok(commitment.every((item) => item.w <= safe.width));
 }
 const preprinted = { ...draft, mode: "preprinted" as const, paper: "a4" as const };
 const second = await renderBabyDedicationPdf({
