@@ -7,6 +7,7 @@ export const CHECK_IN_DISPLAY_LABELS: Record<CheckInDimensionId, string> = {
   appreciation: "Appreciation",
   spiritual: "Spiritual Growth",
   responsibilities: "Shared Responsibilities",
+  support: "Support",
 };
 
 export const CHECK_IN_ROW_TINT: Record<CheckInDimensionId, string> = {
@@ -16,6 +17,7 @@ export const CHECK_IN_ROW_TINT: Record<CheckInDimensionId, string> = {
   appreciation: "bg-teal-50/70 ring-teal-100/80",
   spiritual: "bg-emerald-50/60 ring-emerald-100/70",
   responsibilities: "bg-stone-100/70 ring-stone-200/80",
+  support: "bg-[#F6EFE8] ring-[#E8DDD2]",
 };
 
 export const CHECK_IN_ICON_RING: Record<CheckInDimensionId, string> = {
@@ -25,6 +27,7 @@ export const CHECK_IN_ICON_RING: Record<CheckInDimensionId, string> = {
   appreciation: "bg-teal-100 text-teal-700",
   spiritual: "bg-emerald-100 text-emerald-800",
   responsibilities: "bg-[#E8E0D6] text-[var(--couples-mocha)]",
+  support: "bg-[#F3E6EA] text-[var(--couples-burgundy)]",
 };
 
 const iconClass = "h-5 w-5";
@@ -93,6 +96,13 @@ export function CheckInDimensionIcon({ dimension }: { dimension: CheckInDimensio
             strokeLinejoin="round"
           />
           <path d="M10 20v-5h4v5" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+        </svg>
+      );
+    case "support":
+      return (
+        <svg className={iconClass} viewBox="0 0 24 24" fill="none" aria-hidden>
+          <path d="M8 13.5c0-2.2 1.8-4 4-4s4 1.8 4 4v3.5H8v-3.5Z" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M12 6.5v2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
         </svg>
       );
     default:

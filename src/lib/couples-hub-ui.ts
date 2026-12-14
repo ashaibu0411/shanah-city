@@ -6,8 +6,9 @@ export const CHECK_IN_SUBTITLES: Record<CheckInDimensionId, string> = {
   connection: "How connected do we feel?",
   "quality-time": "Are we making time for each other?",
   appreciation: "Do we feel valued?",
-  spiritual: "Are we growing together in faith?",
-  responsibilities: "How can we support each other?",
+  spiritual: "What can we pray about?",
+  responsibilities: "What could use a hand?",
+  support: "What support would help?",
 };
 
 export const CHECK_IN_ICON_BG: Record<CheckInDimensionId, string> = {
@@ -17,6 +18,7 @@ export const CHECK_IN_ICON_BG: Record<CheckInDimensionId, string> = {
   appreciation: "bg-teal-100 text-teal-700",
   spiritual: "bg-emerald-100 text-emerald-700",
   responsibilities: "bg-amber-100 text-amber-800",
+  support: "bg-[#F3E6EA] text-[var(--couples-burgundy)]",
 };
 
 export const CHECK_IN_EMOJI: Record<CheckInDimensionId, string> = {
@@ -26,6 +28,7 @@ export const CHECK_IN_EMOJI: Record<CheckInDimensionId, string> = {
   appreciation: "✨",
   spiritual: "🙏",
   responsibilities: "🏠",
+  support: "🤝",
 };
 
 export const GOAL_CATEGORY_META: Record<
@@ -38,6 +41,11 @@ export const GOAL_CATEGORY_META: Record<
   parenting: { emoji: "👶", circle: "bg-sky-100" },
   communication: { emoji: "💬", circle: "bg-blue-100" },
   enrichment: { emoji: "❤️", circle: "bg-rose-100" },
+  experiences: { emoji: "✈", circle: "bg-[#F6EFE8]" },
+  service: { emoji: "✦", circle: "bg-[#F3E6EA]" },
+  home: { emoji: "⌂", circle: "bg-stone-100" },
+  personal: { emoji: "✎", circle: "bg-[#FFF8F4]" },
+  relationship: { emoji: "♡", circle: "bg-rose-50" },
 };
 
 export function prayerEntryIcon(title: string) {

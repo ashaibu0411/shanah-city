@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CouplesLinkGate } from "@/components/couples/CouplesLinkGate";
 import {
@@ -132,6 +133,7 @@ function GoalCard({
 }
 
 export function CouplesMarriageGoals() {
+  const { user } = useAuth();
   const [hub, setHub] = useState<CouplesHubOverview | null>(null);
   const [goals, setGoals] = useState<CoupleMarriageGoalRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -146,6 +148,7 @@ export function CouplesMarriageGoals() {
   const [category, setCategory] = useState<MarriageGoalCategory>("spiritual");
   const [targetDate, setTargetDate] = useState("");
   const [milestoneText, setMilestoneText] = useState("");
+  const [personalGoal, setPersonalGoal] = useState(true);
   const [notes, setNotes] = useState("");
 
   const [busy, setBusy] = useState(false);
@@ -237,6 +240,7 @@ export function CouplesMarriageGoals() {
         category,
         targetDate: targetDate || undefined,
         milestones,
+        ...(personalGoal ? { visibility: "personal" } : {}),
       }),
     });
     const data = await response.json();
@@ -249,6 +253,26 @@ export function CouplesMarriageGoals() {
     setGoals(next);
     setComposerOpen(false);
     resetComposer();
+  }
+
+  async function postGoalShare(shareAction: string) {
+    if (!detailGoal) return;
+    setBusy(true);
+    setStatus(null);
+    const response = await fetch("/api/couples/goals", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "update", goalId: detailGoal.id, shareAction }),
+    });
+    const data = await response.json();
+    setBusy(false);
+    if (!response.ok) {
+      setStatus(data.error ?? "Could not update sharing.");
+      return;
+    }
+    const next = Array.isArray(data.goals) ? data.goals : [];
+    setGoals(next);
+    syncDetailFromList(next);
   }
 
   async function saveGoalEdits() {
@@ -406,7 +430,7 @@ export function CouplesMarriageGoals() {
       {composerOpen && !locked ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center">
           <GoalFormSheet
-            title="New shared goal"
+            title="New goal"
             busy={busy}
             status={status}
             fields={{ title, description, category, targetDate, milestoneText }}
@@ -418,6 +442,8 @@ export function CouplesMarriageGoals() {
             onClose={() => setComposerOpen(false)}
             onSave={() => void createGoal()}
             showMilestones
+            personal={personalGoal}
+            onPersonal={setPersonalGoal}
           />
         </div>
       ) : null}
@@ -551,6 +577,25 @@ export function CouplesMarriageGoals() {
                   </ul>
                 </div>
 
+                {detailGoal.visibility === "personal" && detailGoal.createdBy === user?.id ? (
+                  <button
+                    type="button"
+                    className="mt-6 min-h-11 text-left text-sm font-semibold text-[var(--couples-burgundy)]"
+                    onClick={() => void postGoalShare("request-share")}
+                  >
+                    Ask your spouse before this becomes a shared goal
+                  </button>
+                ) : null}
+                {detailGoal.visibility === "pending" && detailGoal.createdBy !== user?.id ? (
+                  <div className="mt-6 flex flex-col gap-2">
+                    <CouplesPrimaryButton disabled={busy} onClick={() => void postGoalShare("accept-share")}>
+                      Share this goal with me
+                    </CouplesPrimaryButton>
+                    <CouplesSecondaryButton disabled={busy} onClick={() => void postGoalShare("decline-share")}>
+                      Keep it private to them
+                    </CouplesSecondaryButton>
+                  </div>
+                ) : null}
                 <div className="mt-6 flex flex-col gap-2">
                   <CouplesSecondaryButton onClick={() => setEditMode(true)}>Edit goal</CouplesSecondaryButton>
                   <button
@@ -584,6 +629,8 @@ function GoalFormSheet({
   onClose,
   onSave,
   showMilestones,
+  personal,
+  onPersonal,
 }: {
   embedded?: boolean;
   title: string;
@@ -604,6 +651,8 @@ function GoalFormSheet({
   onClose: () => void;
   onSave: () => void;
   showMilestones: boolean;
+  personal?: boolean;
+  onPersonal?: (value: boolean) => void;
 }) {
   return (
     <div className={embedded ? "" : `${couplesHubPremium.sheetModal} w-full max-w-lg`}>
@@ -668,6 +717,13 @@ function GoalFormSheet({
           onChange={(e) => onTargetDate(e.target.value)}
         />
       </label>
+
+      {onPersonal ? (
+        <label className="mt-4 flex min-h-11 items-start gap-3 text-sm leading-relaxed">
+          <input type="checkbox" className="mt-1" checked={Boolean(personal)} onChange={(event) => onPersonal(event.target.checked)} />
+          <span>Keep this just for me until my spouse agrees to share it.</span>
+        </label>
+      ) : null}
 
       {showMilestones ? (
         <label className="mt-4 block text-sm">

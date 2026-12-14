@@ -4,6 +4,9 @@ import { assertActiveCoupleWorkspace } from "@/lib/couple-workspace-access-serve
 import { partnerIdFromLink } from "@/lib/couple-link-utils";
 import { buildStartEndIso } from "@/lib/couple-calendar-utils";
 import { createCoupleCalendarEventForUser } from "@/lib/couple-calendar-server";
+import { playablePool } from "@/lib/couple-content-server";
+import { notifyLinkedPartner } from "@/lib/couple-partner-notify";
+import { getDateExtraForPlan, saveDateExtraForPlan } from "@/lib/couple-shared-life-server";
 import { getZonedDateParts } from "@/lib/denver-time";
 import {
   DATE_NIGHT_BUDGETS,
@@ -18,7 +21,6 @@ import {
   DATE_NIGHT_IDEA_CATALOG,
   weeklyDateNightChallenge,
 } from "@/lib/couple-date-night-ideas";
-import { sendPushToUsersWithPushEnabled } from "@/lib/push-server";
 import { useDatabase } from "@/lib/use-database";
 import * as coupleDateNightDb from "@/lib/stores/couple-date-night-db";
 import * as coupleDateNightJson from "@/lib/stores/couple-date-night-json";
@@ -59,12 +61,17 @@ async function toView(plan: CoupleDateNightPlanRecord, viewer: PublicMember): Pr
     plan.invitedUserId === viewer.id &&
     plan.status === "surprise_pending";
 
+  const extra = await getDateExtraForPlan(plan.id);
   return {
     ...plan,
     createdByName: author?.name ?? "Spouse",
     isFromMe,
     displayTitle: isSurpriseRecipient ? "Surprise date — tap to open" : plan.title,
     canAcceptSurprise: isSurpriseRecipient,
+    notes: extra?.notes ?? "",
+    favorite: Boolean(extra?.favorite) || plan.status === "favorite",
+    memoryId: extra?.memoryId ?? null,
+    contentId: extra?.contentId ?? null,
   };
 }
 
@@ -76,15 +83,29 @@ export async function getDateNightHubForUser(user: PublicMember) {
   const upcoming = plans.filter(
     (plan) => plan.status === "planned" || plan.status === "surprise_pending",
   );
-  const favorites = plans.filter((plan) => plan.status === "favorite");
+  const favorites = plans.filter((plan) => plan.favorite || plan.status === "favorite");
   const ideas = plans.filter((plan) => plan.status === "idea");
   const history = plans
     .filter((plan) => plan.status === "completed")
     .sort((a, b) => (b.completedAt ?? b.updatedAt).localeCompare(a.completedAt ?? a.updatedAt));
 
+  const published = [
+    ...(await playablePool("date-roulette")),
+    ...(await playablePool("mystery-date")),
+  ];
+  const libraryIdeas = published
+    .filter((item) => !DATE_NIGHT_IDEA_CATALOG.some((entry) => entry.title === item.title))
+    .map((item) => ({
+      id: item.id,
+      title: item.title,
+      description: item.prompt,
+      budget: "low" as const,
+      locationType: "home" as const,
+    }));
+
   return {
     coupleLinkId: link.id,
-    catalog: DATE_NIGHT_IDEA_CATALOG,
+    catalog: [...DATE_NIGHT_IDEA_CATALOG, ...libraryIdeas],
     weeklyChallenge: weeklyDateNightChallenge(),
     plans,
     upcoming,
@@ -144,20 +165,18 @@ export async function createDateNightPlanForUser(user: PublicMember, body: Recor
   if (!title) throw new Error("Enter a date title.");
 
   const scheduledAt = scheduledAtFromBody(body);
-  const isSurprise = body.isSurprise === true;
+  const invite = body.invite === true;
   const partnerId = partnerIdFromLink(link, user.id);
 
-  if (isSurprise && !partnerId) {
-    throw new Error("Link your spouse to send a surprise invite.");
+  if (invite && !partnerId) {
+    throw new Error("Link your spouse before sending an invitation.");
   }
 
-  const status: DateNightPlanStatus = isSurprise
+  const status: DateNightPlanStatus = invite
     ? "surprise_pending"
     : scheduledAt
       ? "planned"
-      : body.asFavorite === true
-        ? "favorite"
-        : "idea";
+      : "idea";
 
   const record = await store().createCoupleDateNightPlan({
     coupleLinkId: link.id,
@@ -166,18 +185,31 @@ export async function createDateNightPlanForUser(user: PublicMember, body: Recor
     budget: parseBudget(body.budget) ?? catalogItem?.budget,
     locationType: parseLocation(body.locationType) ?? catalogItem?.locationType,
     scheduledAt,
-    isSurprise,
-    invitedUserId: isSurprise ? partnerId ?? undefined : undefined,
+    isSurprise: invite,
+    invitedUserId: invite ? partnerId ?? undefined : undefined,
     status,
   });
 
-  if (isSurprise && partnerId) {
-    void sendPushToUsersWithPushEnabled([partnerId], {
-      title: "Surprise date",
-      body: "Your spouse planned a surprise date for you in Couples Hub.",
-      url: "/couples/marriage/date-night",
+  await saveDateExtraForPlan(record.id, {
+    notes: String(body.notes ?? "").trim().slice(0, 2000),
+    favorite: body.asFavorite === true,
+    contentId: catalogItem ? null : catalogId || null,
+    memoryId: null,
+  });
+
+  if (invite && partnerId) {
+    void notifyLinkedPartner({
+      partnerId,
+      coupleLinkId: link.id,
+      kind: "date-invite",
+      payload: {
+        title: "A date invitation",
+        body: "Your spouse invited you to a date in Couples Hub.",
+        url: "/couples/marriage/date-night",
+      },
+      dedupeKey: `couple-date-invite:${record.id}:${partnerId}`,
     }).catch(() => undefined);
-  } else if (scheduledAt && !isSurprise && body.addToCalendar === true) {
+  } else if (scheduledAt && body.confirm === true) {
     void maybeAddCalendarEvent(user, title, scheduledAt);
   }
 
@@ -220,13 +252,17 @@ export async function updateDateNightPlanForUser(
     }
   }
 
-  if (body.asFavorite === true) {
-    patch.status = "favorite";
+  const updated = await store().updateCoupleDateNightPlan(planId, patch);
+  if (body.notes !== undefined || body.asFavorite !== undefined || body.memoryId !== undefined || body.contentId !== undefined) {
+    await saveDateExtraForPlan(planId, {
+      ...(body.notes !== undefined ? { notes: String(body.notes).trim().slice(0, 2000) } : {}),
+      ...(body.asFavorite !== undefined ? { favorite: body.asFavorite === true } : {}),
+      ...(body.memoryId !== undefined ? { memoryId: body.memoryId ? String(body.memoryId) : null } : {}),
+      ...(body.contentId !== undefined ? { contentId: body.contentId ? String(body.contentId) : null } : {}),
+    });
   }
 
-  const updated = await store().updateCoupleDateNightPlan(planId, patch);
-
-  if (body.addToCalendar === true && updated.scheduledAt) {
+  if (body.confirm === true && updated.scheduledAt && updated.status !== "surprise_pending") {
     void maybeAddCalendarEvent(user, updated.title, updated.scheduledAt);
   }
 

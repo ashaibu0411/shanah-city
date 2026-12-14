@@ -11,6 +11,11 @@ export const GOAL_CATEGORY_PROGRESS: Record<MarriageGoalCategory, string> = {
   parenting: "bg-sky-600",
   communication: "bg-blue-600",
   enrichment: "bg-rose-500",
+  experiences: "bg-[var(--couples-gold)]",
+  service: "bg-[var(--couples-burgundy)]",
+  home: "bg-stone-500",
+  personal: "bg-[var(--couples-mocha)]",
+  relationship: "bg-rose-400",
 };
 
 export const GOAL_CATEGORY_ICON_RING: Record<MarriageGoalCategory, string> = {
@@ -20,6 +25,11 @@ export const GOAL_CATEGORY_ICON_RING: Record<MarriageGoalCategory, string> = {
   parenting: "bg-sky-50 text-sky-800 ring-sky-100",
   communication: "bg-blue-50 text-blue-800 ring-blue-100",
   enrichment: "bg-rose-50 text-rose-700 ring-rose-100",
+  experiences: "bg-[#F6EFE8] text-[var(--couples-mocha)] ring-[#E8DDD2]",
+  service: "bg-[#F3E6EA] text-[var(--couples-burgundy)] ring-[#E4D0D6]",
+  home: "bg-stone-50 text-stone-800 ring-stone-100",
+  personal: "bg-[#FFF8F4] text-[var(--couples-mocha)] ring-[#E8DDD2]",
+  relationship: "bg-rose-50 text-rose-800 ring-rose-100",
 };
 
 export function MarriageGoalCategoryIcon({ category }: { category: MarriageGoalCategory }) {

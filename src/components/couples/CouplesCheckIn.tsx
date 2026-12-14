@@ -18,13 +18,18 @@ import {
   CHECK_IN_DISPLAY_LABELS,
   CHECK_IN_ICON_RING,
   CHECK_IN_ROW_TINT,
-  CHECK_IN_SCALE_LABELS,
   CheckInDimensionIcon,
   isCheckInDimensionComplete,
 } from "@/lib/couple-check-in-ui";
 import { CHECK_IN_SUBTITLES } from "@/lib/couples-hub-ui";
 import type { CouplesHubOverview } from "@/lib/couples-hub-types";
 import Link from "next/link";
+
+type HistoryWeek = {
+  weekStart: string;
+  spouseShared: Partial<Record<CheckInDimensionId, { reflection?: string }>>;
+  discussion: { id: string; prompt: string }[];
+};
 
 type AnswerDraft = {
   reflection: string;
@@ -61,6 +66,7 @@ export function CouplesCheckIn() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [activeDimension, setActiveDimension] = useState<CheckInDimensionId | null>(null);
+  const [history, setHistory] = useState<HistoryWeek[]>([]);
 
   const locked = !hub?.hasActiveLink;
 
@@ -74,8 +80,6 @@ export function CouplesCheckIn() {
       });
     }).length;
   }, [drafts, myAnswers]);
-
-  const progressPct = Math.round((completedCount / CHECK_IN_DIMENSIONS.length) * 100);
 
   const activeIndex = activeDimension
     ? CHECK_IN_DIMENSIONS.findIndex((d) => d.id === activeDimension)
@@ -101,6 +105,9 @@ export function CouplesCheckIn() {
         setPartnerName(data.partnerName ?? null);
         setMyAnswers(data.myAnswers ?? {});
         setSpouseShared(data.spouseShared ?? {});
+        const historyResponse = await fetch("/api/couples/check-in?history=1");
+        const historyData = await historyResponse.json();
+        if (historyResponse.ok) setHistory(Array.isArray(historyData.history) ? historyData.history : []);
         const nextDrafts: Partial<Record<CheckInDimensionId, AnswerDraft>> = {};
         for (const dim of CHECK_IN_DIMENSIONS) {
           const mine = data.myAnswers?.[dim.id];
@@ -131,8 +138,6 @@ export function CouplesCheckIn() {
     if (!weekStart) return false;
     setBusy(true);
     setStatus(null);
-    const ratingPayload =
-      draft.rating === null ? null : draft.rating !== undefined && draft.rating !== null ? draft.rating : undefined;
     const response = await fetch("/api/couples/check-in", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -141,7 +146,6 @@ export function CouplesCheckIn() {
         weekStart,
         dimension,
         reflection: draft.reflection,
-        rating: ratingPayload,
         shareWithSpouse: draft.shareWithSpouse,
       }),
     });
@@ -267,25 +271,12 @@ export function CouplesCheckIn() {
                 >
                   Weekly Check-In
                 </h2>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--couples-muted)]">
-                  Take time to reflect, communicate and grow together.
+                <p className="mt-2 text-base leading-relaxed text-[var(--couples-muted)]">
+                  This is optional. Write only what you want to say. Nothing here is scored, ranked, or required.
                 </p>
                 <div className="mt-5">
-                  <div
-                    className="h-2 overflow-hidden rounded-full bg-[var(--couples-gold-light)]/50"
-                    role="progressbar"
-                    aria-valuenow={completedCount}
-                    aria-valuemin={0}
-                    aria-valuemax={CHECK_IN_DIMENSIONS.length}
-                    aria-label="Check-in progress"
-                  >
-                    <div
-                      className="h-full rounded-full bg-[var(--couples-gold)] transition-[width] duration-500 motion-reduce:transition-none"
-                      style={{ width: `${progressPct}%` }}
-                    />
-                  </div>
-                  <p className="mt-2 text-sm font-medium text-[var(--couples-text)]">
-                    {completedCount} of {CHECK_IN_DIMENSIONS.length} completed
+                  <p className="text-sm text-[var(--couples-text)]">
+                    You have written in {completedCount} of these, if you wanted to.
                   </p>
                   {weekStart ? (
                     <p className="mt-1 text-xs text-[var(--couples-muted)]">{formatWeekLabel(weekStart)}</p>
@@ -333,10 +324,27 @@ export function CouplesCheckIn() {
                 })}
               </ul>
 
-              <p className="mt-6 text-center text-xs leading-relaxed text-[var(--couples-muted)]">
-                Your reflections stay private unless you choose to share them. There are no scores or
-                comparisons—just space to grow together.
+              <p className="mt-6 text-center text-sm leading-relaxed text-[var(--couples-muted)]">
+                Your words stay private unless you choose to share them. Your spouse never sees an unshared answer.
               </p>
+              {history.length > 0 ? (
+                <section className="mt-6">
+                  <h2 className="text-sm font-semibold text-[var(--couples-text)]">Earlier weeks</h2>
+                  <ul className="mt-3 space-y-3">
+                    {history.map((week) => (
+                      <li key={week.weekStart} className="rounded-2xl bg-white p-4 ring-1 ring-[var(--couples-border)]">
+                        <p className="text-sm font-semibold">{formatWeekLabel(week.weekStart)}</p>
+                        <p className="mt-2 text-sm leading-relaxed text-[var(--couples-muted)]">{week.discussion[0]?.prompt}</p>
+                        {Object.values(week.spouseShared).some((entry) => entry?.reflection) ? (
+                          <p className="mt-2 text-sm leading-relaxed">Your spouse chose to share something from this week.</p>
+                        ) : (
+                          <p className="mt-2 text-sm leading-relaxed text-[var(--couples-muted)]">Nothing was shared from this week.</p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
             </>
           )}
         </main>
@@ -374,11 +382,6 @@ function ReflectionFlow({
   onPrevious: () => void;
   onNext: () => void;
 }) {
-  const scaleHint =
-    draft.rating != null && draft.rating >= 1 && draft.rating <= 5
-      ? CHECK_IN_SCALE_LABELS[draft.rating - 1]
-      : "Optional — tap how this area feels this week";
-
   return (
     <div>
       <header className="mb-4 flex items-center gap-2">
@@ -412,34 +415,7 @@ function ReflectionFlow({
           {dimension.prompt}
         </p>
 
-        <div className="mt-6">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--couples-muted)]">
-            How it feels
-          </p>
-          <p className="mt-1 text-sm text-[var(--couples-muted)]">{scaleHint}</p>
-          <div className="mt-3 flex justify-between gap-1" role="group" aria-label="Optional rating 1 to 5">
-            {[1, 2, 3, 4, 5].map((value) => {
-              const selected = draft.rating === value;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() =>
-                    onDraftChange({ rating: selected ? null : value })
-                  }
-                  className={`flex h-11 flex-1 items-center justify-center rounded-xl text-sm font-semibold transition motion-reduce:transition-none ${
-                    selected
-                      ? "bg-[var(--couples-midnight)] text-white shadow-sm"
-                      : "bg-[var(--couples-ivory)] text-[var(--couples-text)] ring-1 ring-[var(--couples-border)] hover:bg-white"
-                  }`}
-                >
-                  {value}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <p className="mt-3 text-sm leading-relaxed text-[var(--couples-muted)]">{dimension.conversationStarter}</p>
 
         <label className="mt-6 block">
           <span className="text-xs font-semibold uppercase tracking-wide text-[var(--couples-muted)]">

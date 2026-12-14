@@ -171,6 +171,33 @@ export function CouplesContentPanel() {
               History
             </Button>
           </div>
+          {selected.kind === "devotional" ? (
+            <form
+              className="mt-4 grid gap-2 text-sm"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = new FormData(event.currentTarget);
+                void post({
+                  action: "review",
+                  sourceKey: selected.sourceKey,
+                  scriptureOk: form.get("scriptureOk") === "on",
+                  writingOk: form.get("writingOk") === "on",
+                  prayerOk: form.get("prayerOk") === "on",
+                  pastoralOk: form.get("pastoralOk") === "on",
+                  notes: String(form.get("notes") ?? ""),
+                });
+              }}
+            >
+              <p className="font-semibold">Editorial review</p>
+              <p>Publishing stays blocked until scripture, writing, prayer format, and pastoral approval are each checked. Drafts are not published by saving this list.</p>
+              <label className="flex min-h-11 items-center gap-2"><input name="scriptureOk" type="checkbox" /> Scripture accuracy</label>
+              <label className="flex min-h-11 items-center gap-2"><input name="writingOk" type="checkbox" /> Writing quality</label>
+              <label className="flex min-h-11 items-center gap-2"><input name="prayerOk" type="checkbox" /> Prayer formatting</label>
+              <label className="flex min-h-11 items-center gap-2"><input name="pastoralOk" type="checkbox" /> Pastoral approval</label>
+              <textarea name="notes" className={`${inputClass} min-h-20 py-2`} placeholder="Review notes" aria-label="Review notes" />
+              <Button type="submit" variant="secondary" disabled={busy}>Save review checklist</Button>
+            </form>
+          ) : null}
           {revisions.length > 0 ? (
             <ol className="mt-3 space-y-2 text-sm">
               {revisions.map((revision) => (

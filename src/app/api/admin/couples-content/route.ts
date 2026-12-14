@@ -12,6 +12,7 @@ import {
   previewContent,
   updateEditorContent,
 } from "@/lib/couple-content-server";
+import { saveDevotionReviewForEditor } from "@/lib/couple-shared-life-server";
 
 async function editor() {
   const cookieStore = await cookies();
@@ -50,6 +51,9 @@ export async function POST(request: Request) {
     const action = String(body.action ?? "");
     if (action === "create") return NextResponse.json(await createEditorContent(user.id, body));
     if (action === "update") return NextResponse.json(await updateEditorContent(user.id, String(body.sourceKey ?? ""), body));
+    if (action === "review") {
+      return NextResponse.json(await saveDevotionReviewForEditor(String(body.sourceKey ?? ""), user.id, body));
+    }
     if (action === "import") return NextResponse.json(await bulkImportContent(user.id, body.rows));
     if (action === "revisions") return NextResponse.json({ revisions: await contentRevisions(String(body.sourceKey ?? "")) });
     if (action === "preview") {

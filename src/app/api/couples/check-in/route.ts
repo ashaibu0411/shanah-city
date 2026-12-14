@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import {
   getCoupleCheckInForUser,
+  listCoupleCheckInHistoryForUser,
   saveCoupleCheckInAnswerForUser,
 } from "@/lib/couple-check-in-server";
 
@@ -18,6 +19,9 @@ export async function GET(request: Request) {
   const weekStart = searchParams.get("weekStart") ?? undefined;
 
   try {
+    if (searchParams.get("history") === "1") {
+      return NextResponse.json(await listCoupleCheckInHistoryForUser(user));
+    }
     const data = await getCoupleCheckInForUser(user, weekStart);
     return NextResponse.json(data);
   } catch (error) {

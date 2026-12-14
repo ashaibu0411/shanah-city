@@ -48,6 +48,11 @@ export async function getOrCreateCheckInWeek(coupleLinkId: string, weekStart: st
   return mapWeek(created);
 }
 
+export async function listCheckInWeeks(coupleLinkId: string) {
+  const rows = await prisma.coupleCheckInWeek.findMany({ where: { coupleLinkId } });
+  return rows.map(mapWeek);
+}
+
 export async function listCheckInAnswers(weekId: string) {
   const rows = await prisma.coupleCheckInAnswer.findMany({ where: { weekId } });
   return rows.map(mapAnswer);

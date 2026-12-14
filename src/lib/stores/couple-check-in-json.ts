@@ -47,6 +47,11 @@ export async function getOrCreateCheckInWeek(coupleLinkId: string, weekStart: st
   return record;
 }
 
+export async function listCheckInWeeks(coupleLinkId: string) {
+  const weeks = await readWeeks();
+  return weeks.filter((week) => week.coupleLinkId === coupleLinkId);
+}
+
 export async function listCheckInAnswers(weekId: string) {
   const answers = await readAnswers();
   return answers.filter((a) => a.weekId === weekId);

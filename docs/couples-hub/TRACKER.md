@@ -102,6 +102,28 @@ Formats still served by the existing engine: know-me, match-me, most-likely, rat
 - Marriage library at `/couples/marriage/devotionals/library`, separate from the church devotional feed. The two sample devotionals stay draft until an editor publishes them. Reading uses the Phase 1 reader. Each spouse marks their own reading.
 - Intimacy Corner at `/couples/marriage/intimacy` records an independent opt-in, decline, or withdrawal and shows no cards. `INTIMACY_CORNER_ENABLED` is false. The engine still refuses to start intimacy cards. Intimate prompts are not put in pushes, the content admin export of couple data, or the player view.
 
+### Still open after the content release
+
+The shared-life section below is the next release. Intimacy Corner activation still waits for an explicit privacy and content review. A live push to a production phone was not sent. Physical-device checks for love-note, calendar, game, and daily reminders remain open.
+
+## Shared life and relationship growth
+
+Status: implemented on `feature/couples-shared-life`. Migration `20261214060000_couples_shared_life` was applied after snapshot `snap-aged-wave-auziiuqx` (`pre-couples-shared-life-20261214`, 2026-12-14T05:45:59Z). Existing couple links, love notes, calendar events, and game sessions were unchanged. The new tables were empty. Production deployment is recorded when this branch reaches shanahcity.org. No production test push was sent.
+
+### What this branch adds
+
+- Private memories at `/couples/marriage/memories` for the two linked partners. A memory can include a caption, a date, a location, a photograph, a favorite, and a partner correction. Anniversary reminders default off and say only that a saved date is today. Photographs are stored in the database and are not readable by church administrators, outsiders, or a former partner. While the link is active, either partner can export or delete. After unlink, the rows stay stored and become inaccessible. There is no admin archive and no automatic purge.
+- Date Night plans use published date ideas plus a custom plan. An invitation is sent only when invite is chosen. A calendar event is created only when confirm is chosen. Preparation notes, a reusable favorite, and a link to a memory do not replace a planned date.
+- Weekly check-in keeps private reflections and an explicit share control. The 1–5 scale is no longer saved or shown. A support question was added. History shows earlier weeks and only the reflections a spouse chose to share. There is no score, ranking, or required streak.
+- Goals can stay personal. Sharing one requires the other partner to accept. Categories now include experiences and travel, service and ministry, home and lifestyle, personal growth, and relationship development, without removing the older categories. Existing goals with no share record stay shared.
+- Gratitude journal entries are personal unless that entry is marked shared. The prayer journal already in Couples Hub is unchanged. Love-language words are a self-description, not a diagnosis, and stay hidden until shared.
+- Marriage devotionals cannot be published until scripture, writing, prayer format, and pastoral approval are each recorded. Saving the checklist does not publish. The two draft devotionals stay draft. The marriage library stays separate from the church daily feed.
+- Intimacy Corner stays closed. All 100 intimacy items stay restricted.
+
+### Rollback
+
+Drop only the new tables, in this order: `CoupleDevotionReview`, `CoupleDatePlanExtra`, `CoupleGoalShare`, `CoupleLoveLanguageProfile`, `CoupleGratitudeEntry`, `CoupleAnniversaryReminder`, `CoupleMemoryFavorite`, `CoupleMemoryMedia`, `CoupleMemory`. Do not drop check-ins, goals, date plans, prayer entries, or content tables. A recovery snapshot is taken before the migration is applied.
+
 ### Still open
 
-Shared Memories, Date Night Planner, Marriage Check-ins, Shared Dreams and Goals, Gratitude Journal, Couples Prayer Journal, Love Language Profiles, and relationship milestones. Intimacy Corner activation waits for an explicit privacy and content review. A live push to a production phone was not sent. Physical-device checks for love-note, calendar, game, and daily reminders remain open.
+Intimacy Corner activation. Publishing the two marriage devotionals, which still need the editorial checklist and pastoral approval. Physical-device checks for love-note, calendar, game, daily, anniversary, and goal reminders.

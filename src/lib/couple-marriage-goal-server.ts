@@ -5,6 +5,7 @@ import {
   type MarriageGoalCategory,
   type MarriageGoalMilestone,
 } from "@/lib/couple-marriage-goal-types";
+import { goalSharesFor, saveGoalShareFor } from "@/lib/couple-shared-life-server";
 import { useDatabase } from "@/lib/use-database";
 import * as coupleMarriageGoalDb from "@/lib/stores/couple-marriage-goal-db";
 import * as coupleMarriageGoalJson from "@/lib/stores/couple-marriage-goal-json";
@@ -35,18 +36,38 @@ function parseMilestones(value: unknown): MarriageGoalMilestone[] | undefined {
   }).filter((m) => m.title);
 }
 
+async function withVisibility<T extends { id: string; createdBy: string }>(user: PublicMember, goals: T[]) {
+  const shares = await goalSharesFor(goals.map((goal) => goal.id));
+  const byId = new Map(shares.map((share) => [share.goalId, share]));
+  return goals
+    .filter((goal) => {
+      const share = byId.get(goal.id);
+      if (!share || share.visibility === "shared" || share.visibility === "pending") return true;
+      return goal.createdBy === user.id;
+    })
+    .map((goal) => ({
+      ...goal,
+      visibility: byId.get(goal.id)?.visibility ?? "shared",
+      shareNotes: byId.get(goal.id)?.notes ?? "",
+      reminder: byId.get(goal.id)?.reminder ?? false,
+      completedAt: byId.get(goal.id)?.completedAt ?? null,
+    }));
+}
+
 async function assertGoalAccess(user: PublicMember, goalId: string) {
   const link = await assertActiveCoupleWorkspace(user);
   const goal = await store().getMarriageGoal(goalId);
   if (!goal || goal.coupleLinkId !== link.id) {
     throw new Error("Goal not found.");
   }
-  return { link, goal };
+  const [visible] = await withVisibility(user, [goal]);
+  if (!visible) throw new Error("Goal not found.");
+  return { link, goal, shareVisibility: visible.visibility };
 }
 
 export async function getCoupleMarriageGoalsForUser(user: PublicMember) {
   const link = await assertActiveCoupleWorkspace(user);
-  const goals = await store().listMarriageGoals(link.id);
+  const goals = await withVisibility(user, await store().listMarriageGoals(link.id));
   return { coupleLinkId: link.id, categories: MARRIAGE_GOAL_CATEGORIES, goals };
 }
 
@@ -72,6 +93,14 @@ export async function createCoupleMarriageGoalForUser(user: PublicMember, body: 
   if (progress > 0) {
     await store().updateMarriageGoal(record.id, { progress });
   }
+  if (body.visibility === "personal") {
+    await saveGoalShareFor({
+      goalId: record.id,
+      visibility: "personal",
+      requestedBy: null,
+      consentedBy: null,
+    });
+  }
 
   return getCoupleMarriageGoalsForUser(user);
 }
@@ -81,7 +110,39 @@ export async function updateCoupleMarriageGoalForUser(
   goalId: string,
   body: Record<string, unknown>,
 ) {
-  const { goal } = await assertGoalAccess(user, goalId);
+  const { goal, shareVisibility } = await assertGoalAccess(user, goalId);
+  const action = String(body.shareAction ?? "");
+  if (action === "request-share") {
+    if (goal.createdBy !== user.id) throw new Error("Only the person who wrote this goal can ask to share it.");
+    await saveGoalShareFor({ goalId, visibility: "pending", requestedBy: user.id, consentedBy: null });
+    return getCoupleMarriageGoalsForUser(user);
+  }
+  if (action === "accept-share") {
+    if (shareVisibility !== "pending" || goal.createdBy === user.id) {
+      throw new Error("This goal is not waiting for your consent.");
+    }
+    await saveGoalShareFor({ goalId, visibility: "shared", requestedBy: goal.createdBy, consentedBy: user.id });
+    return getCoupleMarriageGoalsForUser(user);
+  }
+  if (action === "decline-share") {
+    if (shareVisibility !== "pending" || goal.createdBy === user.id) {
+      throw new Error("This goal is not waiting for your consent.");
+    }
+    await saveGoalShareFor({ goalId, visibility: "personal", requestedBy: null, consentedBy: null });
+    return getCoupleMarriageGoalsForUser(user);
+  }
+  if (body.notes !== undefined || body.reminder !== undefined || body.completed === true) {
+    const current = (await goalSharesFor([goalId]))[0];
+    await saveGoalShareFor({
+      goalId,
+      visibility: current?.visibility ?? "shared",
+      requestedBy: current?.requestedBy ?? null,
+      consentedBy: current?.consentedBy ?? null,
+      notes: body.notes !== undefined ? String(body.notes).slice(0, 2000) : undefined,
+      reminder: body.reminder !== undefined ? body.reminder === true : undefined,
+      completedAt: body.completed === true ? new Date().toISOString() : undefined,
+    });
+  }
 
   const milestones = parseMilestones(body.milestones);
   const title = body.title !== undefined ? String(body.title).trim() : undefined;
