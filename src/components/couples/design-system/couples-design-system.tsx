@@ -269,24 +269,26 @@ export function CouplesPrimaryButton({
 export function CouplesSecondaryButton({
   children,
   className,
+  disabled,
   href,
   onClick,
 }: {
   children: React.ReactNode;
   className?: string;
+  disabled?: boolean;
   href?: string;
   onClick?: () => void;
 }) {
-  const styles = `couples-btn-secondary inline-flex min-h-[2.75rem] w-full items-center justify-center rounded-[var(--couples-radius-button)] border px-4 py-3 text-sm font-semibold transition active:scale-[0.99] motion-reduce:transition-none ${className ?? ""}`;
+  const styles = `couples-btn-secondary inline-flex min-h-[2.75rem] w-full items-center justify-center rounded-[var(--couples-radius-button)] border px-4 py-3 text-sm font-semibold transition active:scale-[0.99] disabled:opacity-50 motion-reduce:transition-none ${className ?? ""}`;
   if (href) {
     return (
-      <Link href={href} className={styles}>
+      <Link href={href} className={styles} aria-disabled={disabled}>
         {children}
       </Link>
     );
   }
   return (
-    <button type="button" className={styles} onClick={onClick}>
+    <button type="button" className={styles} disabled={disabled} onClick={onClick}>
       {children}
     </button>
   );

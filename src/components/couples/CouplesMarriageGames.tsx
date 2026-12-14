@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { CouplesGameCenter } from "@/components/couples/CouplesGameCenter";
 import { CouplesGameOverlay } from "@/components/couples/CouplesGameOverlay";
 import { CouplesLinkGate } from "@/components/couples/CouplesLinkGate";
 import {
@@ -148,7 +149,7 @@ function KnowSpouseGamePanel({
   );
 }
 
-export function CouplesMarriageGames() {
+export function CouplesMarriageGames({ initialSessionId = null }: { initialSessionId?: string | null }) {
   const [hub, setHub] = useState<CouplesHubOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeGame, setActiveGame] = useState<CoupleGameId | null>(null);
@@ -337,11 +338,17 @@ export function CouplesMarriageGames() {
             ) : loading ? (
               <CouplesLoadingSkeleton rows={5} />
             ) : (
+              <>
+              <CouplesGameCenter locked={locked} initialSessionId={initialSessionId} />
+              <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--couples-muted)]">
+                On this phone
+              </h2>
               <ul className="space-y-3">
                 {COUPLES_GAME_LIST.map((game) => (
                   <CouplesGameListCard key={game.id} item={game} onClick={() => openGame(game.id)} />
                 ))}
               </ul>
+              </>
             )}
           </main>
         </div>

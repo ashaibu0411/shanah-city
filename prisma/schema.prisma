@@ -2124,6 +2124,65 @@ model CoupleGameState {
   @@unique([coupleLinkId, gameType])
 }
 
+model CoupleGameSession {
+  id           String   @id
+  coupleLinkId String
+  formatId     String
+  status       String
+  hostUserId   String
+  contentIds   String   @default("[]")
+  cursor       Int      @default(0)
+  publicPick   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([coupleLinkId, status])
+}
+
+model CoupleGameAnswer {
+  id            String   @id
+  sessionId     String
+  contentId     String
+  userId        String
+  text          String   @default("")
+  choiceId      String?
+  squares       String   @default("[]")
+  revealConsent Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@unique([sessionId, contentId, userId])
+  @@index([sessionId])
+}
+
+model CoupleGameSeen {
+  id           String   @id
+  coupleLinkId String
+  contentId    String
+  sessionId    String
+  seenAt       DateTime @default(now())
+
+  @@unique([coupleLinkId, contentId])
+}
+
+model CoupleGameFavorite {
+  id           String   @id
+  coupleLinkId String
+  userId       String
+  formatId     String
+  createdAt    DateTime @default(now())
+
+  @@unique([coupleLinkId, userId, formatId])
+}
+
+model CoupleGameMood {
+  coupleLinkId String
+  userId       String
+  mood         String
+  updatedAt    DateTime @updatedAt
+
+  @@id([coupleLinkId, userId])
+}
+
 model CoupleHubAnnouncement {
   groupId       String   @id
   title         String
