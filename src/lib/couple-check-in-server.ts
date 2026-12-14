@@ -21,16 +21,10 @@ function parseDimension(value: unknown): CheckInDimensionId {
 }
 
 function answersForUser(answers: CoupleCheckInAnswerRecord[], userId: string) {
-  const map: Partial<
-    Record<
-      CheckInDimensionId,
-      { reflection?: string; rating?: number; shareWithSpouse: boolean }
-    >
-  > = {};
+  const map: Partial<Record<CheckInDimensionId, { reflection?: string; shareWithSpouse: boolean }>> = {};
   for (const answer of answers.filter((a) => a.userId === userId)) {
     map[answer.dimension] = {
       reflection: answer.reflection,
-      rating: answer.rating,
       shareWithSpouse: answer.shareWithSpouse,
     };
   }
@@ -77,17 +71,6 @@ export async function saveCoupleCheckInAnswerForUser(
   const dimension = parseDimension(body.dimension);
   const reflection = String(body.reflection ?? "").trim();
   const shareWithSpouse = Boolean(body.shareWithSpouse);
-  const rawRating = body.rating;
-  let rating: number | null | undefined = undefined;
-  if (rawRating === null) {
-    rating = null;
-  } else if (rawRating !== undefined && rawRating !== "") {
-    const n = Number(rawRating);
-    if (!Number.isInteger(n) || n < 1 || n > 5) {
-      throw new Error("Choose a rating from 1 to 5, or leave it blank.");
-    }
-    rating = n;
-  }
 
   if (reflection.length > 2000) {
     throw new Error("Keep your reflection under 2,000 characters.");
@@ -99,9 +82,29 @@ export async function saveCoupleCheckInAnswerForUser(
     userId: user.id,
     dimension,
     reflection: reflection || undefined,
-    rating: rating === undefined ? undefined : rating,
+    rating: null,
     shareWithSpouse,
   });
 
   return getCoupleCheckInForUser(user, weekStart);
+}
+
+export async function listCoupleCheckInHistoryForUser(user: PublicMember) {
+  const link = await assertActiveCoupleWorkspace(user);
+  const partnerId = partnerIdFromLink(link, user.id);
+  const weeks = [...(await store().listCheckInWeeks(link.id))].sort((a, b) => b.weekStart.localeCompare(a.weekStart));
+  const history = [];
+  for (const week of weeks) {
+    const answers = await store().listCheckInAnswers(week.id);
+    history.push({
+      weekStart: week.weekStart,
+      myAnswers: answersForUser(answers, user.id),
+      spouseShared: sharedFromSpouse(answers, partnerId),
+      discussion: CHECK_IN_DIMENSIONS.map((dimension) => ({
+        id: dimension.id,
+        prompt: dimension.conversationStarter,
+      })),
+    });
+  }
+  return { history };
 }

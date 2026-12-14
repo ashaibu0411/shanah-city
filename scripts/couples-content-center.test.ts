@@ -140,6 +140,14 @@ async function main() {
 
   const before = await marriage.listMarriageLibrary(ada);
   assert.equal(before.items.some((item) => item.id === "mdev-001"), false);
+  await assert.rejects(() => content.updateEditorContent(editor.id, "mdev-001", { status: "published" }), /pastoral review/);
+  const reviews = await import("../src/lib/couple-shared-life-server");
+  await reviews.saveDevotionReviewForEditor("mdev-001", editor.id, {
+    scriptureOk: true,
+    writingOk: true,
+    prayerOk: true,
+    pastoralOk: true,
+  });
   await content.updateEditorContent(editor.id, "mdev-001", { status: "published" });
   const after = await marriage.listMarriageLibrary(ada);
   assert.equal(after.items.some((item) => item.id === "mdev-001"), true);

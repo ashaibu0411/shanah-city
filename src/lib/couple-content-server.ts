@@ -10,6 +10,7 @@ import {
   type LibraryRecord,
 } from "@/lib/couple-content-library";
 import { GAME_FORMATS, type GameChoice, type GameContentItem } from "@/lib/couple-game-catalog";
+import { devotionReviewReady } from "@/lib/couple-shared-life-server";
 import { useDatabase } from "@/lib/use-database";
 import * as contentDb from "@/lib/stores/couple-hub-content-db";
 import * as contentJson from "@/lib/stores/couple-hub-content-json";
@@ -174,6 +175,9 @@ export async function createEditorContent(editorId: string, input: Record<string
   if (intimacyLocked({ category, audience, kind, status })) {
     throw new Error("Intimacy Corner stays unpublished until it is approved.");
   }
+  if (kind === "devotional" && (status === "published" || (status === "reviewed" && input.publishAt))) {
+    throw new Error("Save the devotional as a draft, then complete scripture, writing, prayer, and pastoral review before publishing.");
+  }
   const stored = await store().listContent();
   const duplicate = duplicateOf(prompt, "", stored);
   if (duplicate && input.allowDuplicate !== true) {
@@ -230,6 +234,13 @@ export async function updateEditorContent(editorId: string, sourceKey: string, i
   if (intimacyLocked({ category: nextCategory, audience: nextAudience, kind: nextKind, status: nextStatus })) {
     throw new Error("Intimacy Corner stays unpublished until it is approved.");
   }
+  const nextPublishAt = input.publishAt !== undefined ? (input.publishAt ? String(input.publishAt) : null) : current.publishAt;
+  const publishingDevotion =
+    nextKind === "devotional" &&
+    (nextStatus === "published" || (nextStatus === "reviewed" && Boolean(nextPublishAt)));
+  if (publishingDevotion && !(await devotionReviewReady(current.sourceKey))) {
+    throw new Error("A marriage devotional needs scripture, writing, prayer, and pastoral review before it can be published.");
+  }
   const nextPrompt = input.prompt !== undefined ? String(input.prompt).trim() : current.prompt;
   if (!nextPrompt) throw new Error("Write a prompt.");
   const stored = await store().listContent();
@@ -258,7 +269,7 @@ export async function updateEditorContent(editorId: string, sourceKey: string, i
       bodyJson: input.body !== undefined ? JSON.stringify(input.body) : current.bodyJson,
       audience: nextAudience,
       status: nextStatus,
-      publishAt: input.publishAt !== undefined ? (input.publishAt ? String(input.publishAt) : null) : current.publishAt,
+      publishAt: nextPublishAt,
       revision: current.revision + 1,
       updatedBy: editorId,
     },

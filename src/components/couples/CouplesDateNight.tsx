@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { MemberAvatarLink } from "@/components/auth/MemberAvatarLink";
@@ -113,7 +114,8 @@ export function CouplesDateNight() {
   const [scheduleLocationType, setScheduleLocationType] = useState<DateNightLocation | "">("");
   const [scheduleLocationNote, setScheduleLocationNote] = useState("");
   const [scheduleSurprise, setScheduleSurprise] = useState(false);
-  const [addToCalendar, setAddToCalendar] = useState(true);
+  const [addToCalendar, setAddToCalendar] = useState(false);
+  const [scheduleNotes, setScheduleNotes] = useState("");
   const [catalogId, setCatalogId] = useState<string | undefined>();
 
   const locked = !hub?.hasActiveLink;
@@ -176,7 +178,7 @@ export function CouplesDateNight() {
     setScheduleTime("19:00");
     setScheduleLocationNote("");
     setScheduleSurprise(false);
-    setAddToCalendar(true);
+    setAddToCalendar(false);
     setScheduleOpen(true);
   }
 
@@ -221,8 +223,9 @@ export function CouplesDateNight() {
       time: scheduleTime,
       budget: scheduleBudget || undefined,
       locationType: scheduleLocationType || undefined,
-      isSurprise: scheduleSurprise,
-      addToCalendar: addToCalendar && !scheduleSurprise,
+      notes: scheduleNotes,
+      invite: scheduleSurprise,
+      confirm: addToCalendar && !scheduleSurprise,
     });
     if (ok) {
       setScheduleOpen(false);
@@ -299,7 +302,19 @@ export function CouplesDateNight() {
               ) : null}
               <button
                 type="button"
-                className="text-xs font-semibold text-[var(--couples-muted)]"
+                className="min-h-11 text-sm font-semibold text-[var(--couples-mocha)]"
+                onClick={() => void postAction({ action: "update", planId: plan.id, asFavorite: !plan.favorite })}
+              >
+                {plan.favorite ? "Saved to reuse" : "Save to reuse"}
+              </button>
+              {completed ? (
+                <Link href="/couples/marriage/memories" className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--couples-mocha)]">
+                  Add a memory
+                </Link>
+              ) : null}
+              <button
+                type="button"
+                className="min-h-11 text-sm font-semibold text-[var(--couples-muted)]"
                 onClick={() => void removePlan(plan)}
               >
                 Remove
@@ -594,7 +609,16 @@ export function CouplesDateNight() {
                   onChange={(event) => setScheduleLocationNote(event.target.value)}
                 />
               </label>
-              <label className="flex items-start gap-2 text-sm text-[var(--couples-text)]">
+              <label className="block text-sm">
+                <span className="font-semibold text-[var(--couples-muted)]">Preparation notes</span>
+                <textarea
+                  className="mt-1 min-h-24 w-full rounded-xl border border-[var(--couples-border)] px-3 py-2.5 text-base"
+                  value={scheduleNotes}
+                  onChange={(event) => setScheduleNotes(event.target.value)}
+                  placeholder="What to bring, a budget note, or how you want the evening to feel"
+                />
+              </label>
+              <label className="flex min-h-11 items-start gap-2 text-sm text-[var(--couples-text)]">
                 <input
                   type="checkbox"
                   className="mt-1"
@@ -611,7 +635,7 @@ export function CouplesDateNight() {
                     checked={addToCalendar}
                     onChange={(event) => setAddToCalendar(event.target.checked)}
                   />
-                  <span>Save to our shared marriage calendar</span>
+                  <span>Add this date to our calendar when I save</span>
                 </label>
               ) : null}
             </div>

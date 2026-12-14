@@ -15,6 +15,7 @@ import * as coupleCalendarJson from "@/lib/stores/couple-calendar-json";
 import * as coupleLoveNoteDb from "@/lib/stores/couple-love-note-db";
 import * as coupleLoveNoteJson from "@/lib/stores/couple-love-note-json";
 import { sendDueDailyReminders } from "@/lib/couple-daily-server";
+import { sendDueAnniversaryReminders, sendDueGoalReminders } from "@/lib/couple-shared-life-server";
 
 const calendarStore = () => (useDatabase() ? coupleCalendarDb : coupleCalendarJson);
 const noteStore = () => (useDatabase() ? coupleLoveNoteDb : coupleLoveNoteJson);
@@ -124,5 +125,19 @@ export async function processCoupleReminders(now = new Date()) {
     console.error("[couples-reminders] daily", error instanceof Error ? error.message : "failed");
   }
 
-  return { reminders, notes, daily };
+  let anniversaries = 0;
+  try {
+    anniversaries = await sendDueAnniversaryReminders(now);
+  } catch (error) {
+    console.error("[couples-reminders] anniversary", error instanceof Error ? error.message : "failed");
+  }
+
+  let goals = 0;
+  try {
+    goals = await sendDueGoalReminders(now);
+  } catch (error) {
+    console.error("[couples-reminders] goals", error instanceof Error ? error.message : "failed");
+  }
+
+  return { reminders, notes, daily, anniversaries, goals };
 }

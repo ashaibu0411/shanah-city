@@ -2277,6 +2277,103 @@ model CoupleMarriageDevotionRead {
   @@id([coupleLinkId, contentId, userId])
 }
 
+model CoupleMemory {
+  id           String   @id
+  coupleLinkId String
+  createdBy    String
+  updatedBy    String?
+  kind         String
+  title        String
+  caption      String   @default("")
+  dateKey      String?
+  location     String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([coupleLinkId, dateKey])
+}
+
+model CoupleMemoryMedia {
+  id           String @id
+  memoryId     String
+  coupleLinkId String
+  contentType  String
+  dataBase64   String
+
+  @@index([memoryId])
+}
+
+model CoupleMemoryFavorite {
+  coupleLinkId String
+  userId       String
+  memoryId     String
+  createdAt    DateTime @default(now())
+
+  @@id([coupleLinkId, userId, memoryId])
+}
+
+model CoupleAnniversaryReminder {
+  coupleLinkId String
+  userId       String
+  memoryId     String
+  enabled      Boolean  @default(false)
+  updatedAt    DateTime @updatedAt
+
+  @@id([coupleLinkId, userId, memoryId])
+}
+
+model CoupleGratitudeEntry {
+  id           String   @id
+  coupleLinkId String
+  userId       String
+  body         String
+  dateKey      String
+  privacy      String   @default("personal")
+  createdAt    DateTime @default(now())
+
+  @@index([coupleLinkId, dateKey])
+}
+
+model CoupleLoveLanguageProfile {
+  coupleLinkId    String
+  userId          String
+  words           String   @default("")
+  shareWithSpouse Boolean  @default(false)
+  updatedAt       DateTime @updatedAt
+
+  @@id([coupleLinkId, userId])
+}
+
+model CoupleGoalShare {
+  goalId      String   @id
+  visibility  String   @default("personal")
+  requestedBy String?
+  consentedBy String?
+  notes       String   @default("")
+  reminder    Boolean  @default(false)
+  completedAt DateTime?
+  updatedAt   DateTime @updatedAt
+}
+
+model CoupleDatePlanExtra {
+  planId   String   @id
+  notes    String   @default("")
+  favorite Boolean  @default(false)
+  memoryId String?
+  contentId String?
+}
+
+model CoupleDevotionReview {
+  contentId   String   @id
+  scriptureOk Boolean  @default(false)
+  writingOk   Boolean  @default(false)
+  prayerOk    Boolean  @default(false)
+  pastoralOk  Boolean  @default(false)
+  notes       String   @default("")
+  reviewerId  String?
+  updatedAt   DateTime @updatedAt
+}
+
 model CoupleHubAnnouncement {
   groupId       String   @id
   title         String

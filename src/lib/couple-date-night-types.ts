@@ -54,4 +54,8 @@ export type CoupleDateNightPlanView = CoupleDateNightPlanRecord & {
   /** Hide title for surprise recipient until accepted */
   displayTitle: string;
   canAcceptSurprise: boolean;
+  notes?: string;
+  favorite?: boolean;
+  memoryId?: string | null;
+  contentId?: string | null;
 };

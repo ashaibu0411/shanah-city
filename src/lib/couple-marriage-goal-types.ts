@@ -5,6 +5,11 @@ export const MARRIAGE_GOAL_CATEGORIES = [
   { id: "parenting", label: "Parenting" },
   { id: "communication", label: "Communication" },
   { id: "enrichment", label: "Marriage enrichment" },
+  { id: "experiences", label: "Experiences and travel" },
+  { id: "service", label: "Service and ministry" },
+  { id: "home", label: "Home and lifestyle" },
+  { id: "personal", label: "Personal growth" },
+  { id: "relationship", label: "Relationship development" },
 ] as const;
 
 export type MarriageGoalCategory = (typeof MARRIAGE_GOAL_CATEGORIES)[number]["id"];
@@ -27,4 +32,8 @@ export type CoupleMarriageGoalRecord = {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  visibility?: string;
+  shareNotes?: string;
+  reminder?: boolean;
+  completedAt?: string | null;
 };
