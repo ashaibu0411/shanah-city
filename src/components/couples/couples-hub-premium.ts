@@ -35,7 +35,7 @@ export const couplesHubPremium = {
   sheetStatusOk: "mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-900",
   sheetStatusError: "mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800",
   sheetStatusInfo:
-    "rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-8 text-center text-sm text-stone-600",
+    "rounded-xl border border-dashed border-[var(--couples-border)] bg-[var(--couples-surface)] px-4 py-8 text-center text-sm text-[var(--couples-muted)]",
   sheetModal:
     "max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl",
   sheetFab:
@@ -44,7 +44,7 @@ export const couplesHubPremium = {
     "rounded-[1.75rem] bg-white p-4 shadow-lg ring-1 ring-stone-200/80",
   iconCircle: "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl",
   gamesHeroBanner:
-    "rounded-[1.35rem] bg-gradient-to-b from-violet-400 to-violet-800 p-6 text-center text-white shadow-lg",
+    "rounded-[1.35rem] bg-[var(--couples-midnight)] p-6 text-center text-[#fff8f4] shadow-lg",
   screenTitle: "font-display text-2xl font-semibold tracking-tight text-[var(--couples-text)]",
   screenSubtitle: "mt-1 text-sm leading-relaxed text-[var(--couples-text-muted)]",
   backLink:

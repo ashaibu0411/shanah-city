@@ -1,6 +1,11 @@
 import { promises as fs } from "fs";
 import path from "path";
-import type { CoupleCalendarEventRecord, CoupleCalendarRecurrence } from "@/lib/couple-calendar-types";
+import type {
+  CoupleCalendarCustomUnit,
+  CoupleCalendarEventRecord,
+  CoupleCalendarRecurrence,
+} from "@/lib/couple-calendar-types";
+import { parseReminderMinutes } from "@/lib/couple-calendar-recurrence";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const FILE = path.join(DATA_DIR, "couple-calendar-events.json");
@@ -42,10 +47,18 @@ export async function createCoupleCalendarEvent(input: {
   allDay: boolean;
   timezone: string;
   recurrence?: CoupleCalendarRecurrence;
+  recurrenceEnd?: string;
+  customInterval?: number;
+  customUnit?: CoupleCalendarCustomUnit;
   reminderMin?: number;
+  reminderMinutes?: number[];
+  seriesId?: string;
+  occurrenceKey?: string;
+  cancelled?: boolean;
 }) {
   const events = await readEvents();
   const now = new Date().toISOString();
+  const reminderMinutes = parseReminderMinutes(input.reminderMinutes, input.reminderMin);
   const record: CoupleCalendarEventRecord = {
     id: `ccal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     coupleLinkId: input.coupleLinkId,
@@ -58,7 +71,14 @@ export async function createCoupleCalendarEvent(input: {
     allDay: input.allDay,
     timezone: input.timezone,
     recurrence: input.recurrence && input.recurrence !== "none" ? input.recurrence : undefined,
-    reminderMin: input.reminderMin,
+    recurrenceEnd: input.recurrenceEnd,
+    customInterval: input.customInterval,
+    customUnit: input.customUnit,
+    reminderMin: reminderMinutes[0] ?? input.reminderMin,
+    reminderMinutes,
+    seriesId: input.seriesId,
+    occurrenceKey: input.occurrenceKey,
+    cancelled: input.cancelled === true,
     createdAt: now,
     updatedAt: now,
   };
@@ -78,7 +98,14 @@ export async function updateCoupleCalendarEvent(
     allDay: boolean;
     timezone: string;
     recurrence: CoupleCalendarRecurrence | null;
+    recurrenceEnd: string | null;
+    customInterval: number | null;
+    customUnit: CoupleCalendarCustomUnit | null;
     reminderMin: number | null;
+    reminderMinutes: number[] | null;
+    seriesId: string | null;
+    occurrenceKey: string | null;
+    cancelled: boolean;
   }>,
 ) {
   const events = await readEvents();
@@ -101,7 +128,19 @@ export async function updateCoupleCalendarEvent(
             input.recurrence && input.recurrence !== "none" ? input.recurrence : undefined,
         }
       : {}),
+    ...(input.recurrenceEnd !== undefined ? { recurrenceEnd: input.recurrenceEnd ?? undefined } : {}),
+    ...(input.customInterval !== undefined ? { customInterval: input.customInterval ?? undefined } : {}),
+    ...(input.customUnit !== undefined ? { customUnit: input.customUnit ?? undefined } : {}),
     ...(input.reminderMin !== undefined ? { reminderMin: input.reminderMin ?? undefined } : {}),
+    ...(input.reminderMinutes !== undefined
+      ? {
+          reminderMinutes: input.reminderMinutes ?? undefined,
+          reminderMin: input.reminderMinutes?.[0],
+        }
+      : {}),
+    ...(input.seriesId !== undefined ? { seriesId: input.seriesId ?? undefined } : {}),
+    ...(input.occurrenceKey !== undefined ? { occurrenceKey: input.occurrenceKey ?? undefined } : {}),
+    ...(input.cancelled !== undefined ? { cancelled: input.cancelled } : {}),
     updatedAt: new Date().toISOString(),
   };
   await writeEvents(events);
@@ -110,5 +149,15 @@ export async function updateCoupleCalendarEvent(
 
 export async function deleteCoupleCalendarEvent(id: string) {
   const events = await readEvents();
-  await writeEvents(events.filter((event) => event.id !== id));
+  await writeEvents(events.filter((event) => event.id !== id && event.seriesId !== id));
+}
+
+export async function listReminderCandidateEvents() {
+  const events = await readEvents();
+  return events.filter(
+    (event) =>
+      !event.cancelled &&
+      !event.seriesId &&
+      ((event.reminderMinutes && event.reminderMinutes.length > 0) || event.reminderMin != null),
+  );
 }

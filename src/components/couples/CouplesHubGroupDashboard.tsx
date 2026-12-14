@@ -15,6 +15,7 @@ import {
   CouplesHomeGroupIcon,
   CouplesHomeLockHeartIcon,
 } from "@/components/couples/CouplesHubHomeIcons";
+import { CouplesHubChrome } from "@/components/couples/CouplesHubDock";
 import { CouplesMarriageDashboard } from "@/components/couples/CouplesMarriageDashboard";
 import { CouplesHubTabRow } from "@/components/couples/CouplesHubTabRow";
 import { CouplesHubTileGrid } from "@/components/couples/CouplesHubTileGrid";
@@ -219,6 +220,7 @@ export function CouplesHubGroupDashboard({
 
   return (
     <div className="couples-hub-landing pb-28">
+      <CouplesHubChrome />
       <CouplesHeroCard
         layout="banner"
         cropFlyerBranding

@@ -7219,16 +7219,16 @@ html.native-app-boot .native-boot-splash img {
 }
 
 .couples-hub-page {
-  --couples-background: #faf7f2;
+  --couples-background: #fff8f4;
   --couples-surface: #ffffff;
-  --couples-midnight: #17191c;
-  --couples-gold: #b78b54;
-  --couples-gold-light: #ead9bf;
-  --couples-blush: #f2dadd;
-  --couples-mocha: #744b3a;
-  --couples-text: #252525;
-  --couples-muted: #766d65;
-  --couples-border: #eae4dc;
+  --couples-midnight: #682d42;
+  --couples-gold: #d6b78a;
+  --couples-gold-light: #f3e6d4;
+  --couples-blush: #c98d9d;
+  --couples-mocha: #682d42;
+  --couples-text: #2a1a20;
+  --couples-muted: #6e5360;
+  --couples-border: #eadfd8;
   --couples-sage: #e3ede5;
   --couples-blue: #e7edf5;
   --couples-lavender: #ede6f5;
@@ -7262,16 +7262,16 @@ html.native-app-boot .native-boot-splash img {
 }
 
 html.dark .couples-hub-page {
-  --couples-background: #14161c;
-  --couples-surface: #1e222b;
-  --couples-midnight: #0a0b0f;
-  --couples-gold: #c9a06a;
+  --couples-background: #1a1216;
+  --couples-surface: #2a1c22;
+  --couples-midnight: #682d42;
+  --couples-gold: #d6b78a;
   --couples-gold-light: #3a3228;
-  --couples-blush: #2a2228;
-  --couples-mocha: #d4a88a;
-  --couples-text: #f4f1ea;
-  --couples-muted: #a89f94;
-  --couples-border: #2f3540;
+  --couples-blush: #c98d9d;
+  --couples-mocha: #d6b78a;
+  --couples-text: #fff8f4;
+  --couples-muted: #d7c4cb;
+  --couples-border: #4a3540;
   --couples-sage: #1f2a24;
   --couples-blue: #1a2433;
   --couples-lavender: #262033;
@@ -7279,6 +7279,151 @@ html.dark .couples-hub-page {
   --couples-shadow-card: 0 4px 24px rgba(0, 0, 0, 0.38);
   --couples-shadow-hero: 0 12px 40px rgba(0, 0, 0, 0.45);
   --couples-ivory: var(--couples-background);
+}
+
+body[data-couples-hub="true"] {
+  --couples-background: #fff8f4;
+  --couples-surface: #ffffff;
+  --couples-midnight: #682d42;
+  --couples-gold: #d6b78a;
+  --couples-gold-light: #f3e6d4;
+  --couples-blush: #c98d9d;
+  --couples-text: #2a1a20;
+  --couples-muted: #6e5360;
+  --couples-border: #eadfd8;
+}
+
+html.dark body[data-couples-hub="true"] {
+  --couples-background: #1a1216;
+  --couples-surface: #2a1c22;
+  --couples-midnight: #682d42;
+  --couples-gold: #d6b78a;
+  --couples-gold-light: #3a3228;
+  --couples-blush: #c98d9d;
+  --couples-text: #fff8f4;
+  --couples-muted: #d7c4cb;
+  --couples-border: #4a3540;
+}
+
+body[data-couples-hub="true"] .app-mobile-bottom-nav,
+body[data-couples-hub="true"] .mobile-bottom-nav {
+  display: none !important;
+}
+
+.couples-hub-page :where(input, textarea, select) {
+  background: var(--couples-surface);
+  color: var(--couples-text);
+  border-color: var(--couples-border);
+}
+
+.couples-hub-dock {
+  position: fixed;
+  z-index: 40;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.25rem;
+  border-top: 1px solid var(--couples-border);
+  background: color-mix(in srgb, var(--couples-background) 92%, white);
+  padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom));
+}
+
+.couples-hub-dock a,
+.couples-hub-dock button {
+  position: relative;
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.85rem;
+  color: var(--couples-muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.couples-hub-dock a.is-active,
+.couples-hub-dock button.is-active {
+  background: var(--couples-midnight);
+  color: #fff8f4;
+}
+
+.couples-hub-dock__count {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.45rem;
+  min-width: 1rem;
+  border-radius: 999px;
+  background: var(--couples-blush);
+  color: #2a1a20;
+  font-size: 0.625rem;
+  line-height: 1rem;
+  text-align: center;
+}
+
+.couples-hub-more {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(42 26 32 / 35%);
+  padding: 1rem;
+}
+
+.couples-hub-more__panel {
+  display: grid;
+  width: min(24rem, 100%);
+  gap: 0.35rem;
+  border-radius: 1.25rem;
+  background: var(--couples-surface);
+  padding: 0.75rem;
+  margin-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
+
+.couples-hub-more__panel a,
+.couples-hub-more__panel button {
+  min-height: 2.75rem;
+  border-radius: 0.85rem;
+  padding: 0.65rem 0.9rem;
+  text-align: left;
+  font-weight: 650;
+  color: var(--couples-text);
+}
+
+.couples-hub-more__panel a:hover,
+.couples-hub-more__panel button:hover {
+  background: var(--couples-gold-light);
+}
+
+@media (min-width: 1024px) {
+  .couples-hub-dock {
+    position: sticky;
+    top: 0;
+    bottom: auto;
+    margin: 0 auto;
+    max-width: 40rem;
+    border: 1px solid var(--couples-border);
+    border-radius: 1rem;
+  }
+
+  .couples-hub-more {
+    align-items: center;
+  }
+
+  .couples-hub-more__panel {
+    margin-bottom: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .couples-hub-dock a,
+  .couples-hub-dock button {
+    transition: none;
+  }
 }
 
 .couples-feature-card--marriage {
@@ -7388,7 +7533,8 @@ html.dark .couples-hub-page {
 }
 
 .couples-btn-primary {
-  background: linear-gradient(135deg, var(--couples-mocha), var(--couples-gold));
+  background: var(--couples-midnight);
+  color: #fff8f4;
   box-shadow: var(--couples-shadow-card);
 }
 

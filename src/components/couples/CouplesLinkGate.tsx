@@ -15,9 +15,7 @@ export function CouplesLinkGate({
   return (
     <div className={cardClass}>
       <p
-        className={`font-display text-base font-semibold ${
-          tone === "sheet" ? "text-stone-900" : "text-night-950 dark:text-sand-100"
-        }`}
+        className="font-display text-base font-semibold text-[var(--couples-text)]"
       >
         {pendingIncoming ? "Accept your spouse’s invite" : "Link your spouse to unlock"}
       </p>

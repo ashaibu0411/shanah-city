@@ -128,7 +128,16 @@ export function plannableToCalendarItems(
 }
 
 export function parseRecurrence(value: unknown): CoupleCalendarRecurrence {
-  if (value === "daily" || value === "weekly") return value;
+  if (
+    value === "daily" ||
+    value === "weekly" ||
+    value === "biweekly" ||
+    value === "monthly" ||
+    value === "yearly" ||
+    value === "custom"
+  ) {
+    return value;
+  }
   return "none";
 }
 

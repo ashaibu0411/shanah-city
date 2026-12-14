@@ -14,7 +14,9 @@ import { CouplesSharedCalendar } from "@/components/couples/CouplesSharedCalenda
 import { couplesHubPremium } from "@/components/couples/couples-hub-premium";
 import {
   COUPLE_CALENDAR_CATEGORIES,
+  type CoupleCalendarEditScope,
   type CoupleCalendarPlannable,
+  type CoupleCalendarRecurrence,
 } from "@/lib/couple-calendar-types";
 import {
   mergeCalendarNotes,
@@ -35,8 +37,13 @@ type FormState = {
   endDateKey: string;
   endTime: string;
   allDay: boolean;
-  recurrence: "none" | "daily" | "weekly";
-  reminderMin: string;
+  recurrence: CoupleCalendarRecurrence;
+  recurrenceEnd: string;
+  customInterval: string;
+  customUnit: "day" | "week" | "month" | "year";
+  reminderMinutes: string[];
+  editScope: CoupleCalendarEditScope;
+  occurrenceKey: string;
 };
 
 const EMPTY_FORM: FormState = {
@@ -51,11 +58,26 @@ const EMPTY_FORM: FormState = {
   endTime: "",
   allDay: false,
   recurrence: "none",
-  reminderMin: "",
+  recurrenceEnd: "",
+  customInterval: "2",
+  customUnit: "week",
+  reminderMinutes: [],
+  editScope: "series",
+  occurrenceKey: "",
 };
 
-const REMINDER_OPTIONS = [
-  { value: "", label: "No reminder" },
+const REPEAT_OPTIONS: { value: CoupleCalendarRecurrence; label: string }[] = [
+  { value: "none", label: "Never" },
+  { value: "daily", label: "Daily" },
+  { value: "weekly", label: "Weekly" },
+  { value: "biweekly", label: "Every two weeks" },
+  { value: "monthly", label: "Monthly" },
+  { value: "yearly", label: "Yearly" },
+  { value: "custom", label: "Custom" },
+];
+
+const REMINDER_CHOICES = [
+  { value: "0", label: "At the time" },
   { value: "15", label: "15 minutes before" },
   { value: "60", label: "1 hour before" },
   { value: "1440", label: "1 day before" },
@@ -148,7 +170,12 @@ export function CouplesMarriageCalendar() {
       endTime,
       allDay: item.allDay,
       recurrence: item.recurrence ?? "none",
-      reminderMin: item.reminderMin != null ? String(item.reminderMin) : "",
+      recurrenceEnd: item.recurrenceEnd ? getZonedDateParts(new Date(item.recurrenceEnd), item.timezone).dateKey : "",
+      customInterval: item.customInterval ? String(item.customInterval) : "2",
+      customUnit: item.customUnit ?? "week",
+      reminderMinutes: (item.reminderMinutes?.length ? item.reminderMinutes : item.reminderMin != null ? [item.reminderMin] : []).map(String),
+      editScope: item.seriesId ? "occurrence" : "series",
+      occurrenceKey: item.occurrenceKey ?? parts.dateKey,
     });
     setFormOpen(true);
     setStatus(null);
@@ -172,7 +199,12 @@ export function CouplesMarriageCalendar() {
       endTime: form.endTime || undefined,
       allDay: form.allDay,
       recurrence: form.recurrence,
-      reminderMin: form.reminderMin || null,
+      recurrenceEnd: form.recurrence !== "none" ? form.recurrenceEnd || null : null,
+      customInterval: form.recurrence === "custom" ? Number(form.customInterval) : undefined,
+      customUnit: form.recurrence === "custom" ? form.customUnit : undefined,
+      reminderMinutes: form.reminderMinutes.map(Number),
+      editScope: form.eventId ? form.editScope : undefined,
+      occurrenceKey: form.occurrenceKey || undefined,
       timezone: "America/Denver",
     };
 
@@ -198,13 +230,20 @@ export function CouplesMarriageCalendar() {
     if (!form.eventId) return;
     const item = items.find((entry) => entry.id === form.eventId);
     if (!item || item.isVirtualAnniversary) return;
-    if (!window.confirm(`Delete “${item.title}”?`)) return;
+    const scopeLabel =
+      form.editScope === "occurrence" ? "this date" : form.editScope === "future" ? "this date and future dates" : "the whole series";
+    if (!window.confirm(`Remove ${scopeLabel} for “${item.title}”?`)) return;
 
     setBusy(true);
     const response = await fetch("/api/couples/calendar", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "delete", eventId: item.id }),
+      body: JSON.stringify({
+        action: "delete",
+        eventId: item.id,
+        editScope: item.seriesId ? form.editScope : "series",
+        occurrenceKey: form.occurrenceKey,
+      }),
     });
     const data = await response.json();
     setBusy(false);
@@ -378,17 +417,109 @@ export function CouplesMarriageCalendar() {
               </label>
 
               <label className="block text-sm">
-                <span className="font-semibold text-[var(--couples-muted)]">Reminder</span>
+                <span className="font-semibold text-[var(--couples-muted)]">Repeat</span>
                 <select
-                  className="mt-1 w-full rounded-xl border border-[var(--couples-border)] bg-white px-3 py-2.5 text-sm"
-                  value={form.reminderMin}
-                  onChange={(event) => setForm((current) => ({ ...current, reminderMin: event.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-[var(--couples-border)] px-3 py-2.5 text-sm"
+                  value={form.recurrence}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, recurrence: event.target.value as CoupleCalendarRecurrence }))
+                  }
                 >
-                  {REMINDER_OPTIONS.map((option) => (
-                    <option key={option.value || "none"} value={option.value}>{option.label}</option>
+                  {REPEAT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
                   ))}
                 </select>
               </label>
+
+              {form.recurrence === "custom" ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block text-sm">
+                    <span className="font-semibold text-[var(--couples-muted)]">Every</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      className="mt-1 w-full rounded-xl border border-[var(--couples-border)] px-3 py-2.5 text-sm"
+                      value={form.customInterval}
+                      onChange={(event) => setForm((current) => ({ ...current, customInterval: event.target.value }))}
+                    />
+                  </label>
+                  <label className="block text-sm">
+                    <span className="font-semibold text-[var(--couples-muted)]">Unit</span>
+                    <select
+                      className="mt-1 w-full rounded-xl border border-[var(--couples-border)] px-3 py-2.5 text-sm"
+                      value={form.customUnit}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          customUnit: event.target.value as FormState["customUnit"],
+                        }))
+                      }
+                    >
+                      <option value="day">Days</option>
+                      <option value="week">Weeks</option>
+                      <option value="month">Months</option>
+                      <option value="year">Years</option>
+                    </select>
+                  </label>
+                </div>
+              ) : null}
+
+              {form.recurrence !== "none" ? (
+                <label className="block text-sm">
+                  <span className="font-semibold text-[var(--couples-muted)]">Repeat until (optional)</span>
+                  <input
+                    type="date"
+                    className="mt-1 w-full rounded-xl border border-[var(--couples-border)] px-3 py-2.5 text-sm"
+                    value={form.recurrenceEnd}
+                    onChange={(event) => setForm((current) => ({ ...current, recurrenceEnd: event.target.value }))}
+                  />
+                </label>
+              ) : null}
+
+              {form.eventId && form.recurrence !== "none" ? (
+                <fieldset className="space-y-1 text-sm">
+                  <legend className="font-semibold text-[var(--couples-muted)]">Apply changes to</legend>
+                  {(
+                    [
+                      ["occurrence", "This date"],
+                      ["future", "This and future dates"],
+                      ["series", "The whole series"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} className="flex min-h-11 items-center gap-2">
+                      <input
+                        type="radio"
+                        name="edit-scope"
+                        checked={form.editScope === value}
+                        onChange={() => setForm((current) => ({ ...current, editScope: value }))}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </fieldset>
+              ) : null}
+
+              <fieldset className="space-y-1 text-sm">
+                <legend className="font-semibold text-[var(--couples-muted)]">Reminders</legend>
+                {REMINDER_CHOICES.map((choice) => (
+                  <label key={choice.value} className="flex min-h-11 items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={form.reminderMinutes.includes(choice.value)}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          reminderMinutes: event.target.checked
+                            ? [...current.reminderMinutes, choice.value]
+                            : current.reminderMinutes.filter((value) => value !== choice.value),
+                        }))
+                      }
+                    />
+                    {choice.label}
+                  </label>
+                ))}
+              </fieldset>
 
               <label className="block text-sm">
                 <span className="font-semibold text-[var(--couples-muted)]">Notes</span>

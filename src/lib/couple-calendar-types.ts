@@ -9,7 +9,17 @@ export const COUPLE_CALENDAR_CATEGORIES = [
 
 export type CoupleCalendarEventCategory = (typeof COUPLE_CALENDAR_CATEGORIES)[number]["id"];
 
-export type CoupleCalendarRecurrence = "none" | "daily" | "weekly";
+export type CoupleCalendarRecurrence =
+  | "none"
+  | "daily"
+  | "weekly"
+  | "biweekly"
+  | "monthly"
+  | "yearly"
+  | "custom";
+
+export type CoupleCalendarCustomUnit = "day" | "week" | "month" | "year";
+export type CoupleCalendarEditScope = "occurrence" | "future" | "series";
 
 export type CoupleCalendarEventRecord = {
   id: string;
@@ -23,7 +33,14 @@ export type CoupleCalendarEventRecord = {
   allDay: boolean;
   timezone: string;
   recurrence?: CoupleCalendarRecurrence;
+  recurrenceEnd?: string;
+  customInterval?: number;
+  customUnit?: CoupleCalendarCustomUnit;
   reminderMin?: number;
+  reminderMinutes?: number[];
+  seriesId?: string;
+  occurrenceKey?: string;
+  cancelled?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -45,7 +62,14 @@ export type CoupleCalendarPlannable = {
   endAt?: string;
   timezone: string;
   recurrence?: CoupleCalendarRecurrence;
+  recurrenceEnd?: string;
+  customInterval?: number;
+  customUnit?: CoupleCalendarCustomUnit;
   reminderMin?: number;
+  reminderMinutes?: number[];
+  seriesId?: string;
+  occurrenceKey?: string;
+  masterId?: string;
   createdBy: string;
   isVirtualAnniversary?: boolean;
 };
