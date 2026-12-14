@@ -137,7 +137,7 @@ export function PushNotificationSettings() {
       if (!isNativeAppPlatform()) {
         setStatus(
           isIosBrowser()
-            ? "iPhone Safari does not support web push. Install the Shanah City app from the App Store for phone alerts."
+            ? "On iPhone, add Shanah City to the Home Screen and open it from that icon before enabling alerts. A Safari tab cannot receive them. The installed Shanah City app can also receive alerts."
             : "Push notifications are not supported on this browser. Use the Shanah City app or Chrome on desktop.",
         );
         setBusy(false);

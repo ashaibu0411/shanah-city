@@ -24,6 +24,7 @@ const MORE_LINKS = [
   { label: "Check-in", href: "/couples/marriage/check-in" },
   { label: "Goals", href: "/couples/marriage/goals" },
   { label: "Date night", href: "/couples/marriage/date-night" },
+  { label: "Notification preferences", href: "/couples/marriage/notifications" },
   { label: "Relationship settings", href: "/profile" },
   { label: "Shanah City", href: "/" },
 ];

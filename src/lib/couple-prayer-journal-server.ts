@@ -1,6 +1,8 @@
 import type { PublicMember } from "@/lib/auth-types";
 import { getUserById } from "@/lib/auth-server";
 import { assertActiveCoupleWorkspace } from "@/lib/couple-workspace-access-server";
+import { partnerIdFromLink } from "@/lib/couple-link-utils";
+import { notifyLinkedPartner } from "@/lib/couple-partner-notify";
 import {
   COUPLE_PRAYER_JOURNAL_CATEGORIES,
   type CouplePrayerJournalCategoryId,
@@ -84,6 +86,23 @@ export async function createCouplePrayerJournalEntryForUser(
     scriptureRef: scriptureRef || undefined,
     privacy,
   });
+
+  if (String(body.privacy) === "couple") {
+    const partnerId = partnerIdFromLink(link, user.id);
+    if (partnerId && partnerId !== user.id) {
+      void notifyLinkedPartner({
+        partnerId,
+        coupleLinkId: link.id,
+        kind: "prayer",
+        payload: {
+          title: "A shared prayer",
+          body: "Your partner shared a prayer with you.",
+          url: "/couples/marriage/prayer",
+        },
+        dedupeKey: `couple-prayer:${record.id}:${partnerId}`,
+      }).catch(() => undefined);
+    }
+  }
 
   const feed = await getCouplePrayerJournalForUser(user);
   const entry = await toView(record);

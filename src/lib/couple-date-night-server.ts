@@ -5,6 +5,7 @@ import { partnerIdFromLink } from "@/lib/couple-link-utils";
 import { buildStartEndIso } from "@/lib/couple-calendar-utils";
 import { createCoupleCalendarEventForUser } from "@/lib/couple-calendar-server";
 import { playablePool } from "@/lib/couple-content-server";
+import { getCoupleLinkById } from "@/lib/couple-link-server";
 import { notifyLinkedPartner } from "@/lib/couple-partner-notify";
 import { getDateExtraForPlan, saveDateExtraForPlan } from "@/lib/couple-shared-life-server";
 import { getZonedDateParts } from "@/lib/denver-time";
@@ -281,8 +282,54 @@ export async function acceptSurpriseDateForUser(user: PublicMember, planId: stri
     status: "planned",
   });
 
+  if (updated.createdBy !== user.id) {
+    const link = await assertActiveCoupleWorkspace(user);
+    void notifyLinkedPartner({
+      partnerId: updated.createdBy,
+      coupleLinkId: link.id,
+      kind: "date-accept",
+      payload: {
+        title: "A date invitation",
+        body: "Your spouse accepted a date invitation.",
+        url: "/couples/marriage/date-night",
+      },
+      dedupeKey: `couple-date-accept:${updated.id}:${updated.createdBy}`,
+    }).catch(() => undefined);
+  }
+
   const hub = await getDateNightHubForUser(user);
   return { plan: await toView(updated, user), ...hub };
+}
+
+export async function sendDueDateReminders(now = new Date()) {
+  const plans = await store().listAllCoupleDateNightPlans();
+  let sent = 0;
+  for (const plan of plans) {
+    if (plan.status !== "planned" || !plan.scheduledAt) continue;
+    const delta = new Date(plan.scheduledAt).getTime() - now.getTime();
+    if (delta < 50 * 60 * 1000 || delta > 70 * 60 * 1000) continue;
+    const link = await getCoupleLinkById(plan.coupleLinkId);
+    if (!link || link.status !== "active") continue;
+    for (const partnerId of [link.userAId, link.userBId]) {
+      try {
+        await notifyLinkedPartner({
+          partnerId,
+          coupleLinkId: link.id,
+          kind: "date-reminder",
+          payload: {
+            title: "A date is coming up",
+            body: "You have a date planned in Couples Hub.",
+            url: "/couples/marriage/date-night",
+          },
+          dedupeKey: `couple-date-reminder:${plan.id}:${partnerId}`,
+        });
+        sent += 1;
+      } catch (error) {
+        console.error("[couples-reminders] date", error instanceof Error ? error.message : "failed");
+      }
+    }
+  }
+  return sent;
 }
 
 export async function deleteDateNightPlanForUser(user: PublicMember, planId: string) {

@@ -1,4 +1,7 @@
-import { getCoupleLinkById } from "@/lib/couple-link-server";
+import { getActiveCoupleLinkForUserId, getCoupleLinkById } from "@/lib/couple-link-server";
+import { publishedDevotionals } from "@/lib/couple-content-server";
+import { listCoupleDevotionReminderUserIds } from "@/lib/couple-notify-prefs";
+import { sendDueDateReminders } from "@/lib/couple-date-night-server";
 import { calendarReminderPush, loveNotePush } from "@/lib/couple-notify-payload";
 import { notifyLinkedPartner } from "@/lib/couple-partner-notify";
 import {
@@ -139,5 +142,49 @@ export async function processCoupleReminders(now = new Date()) {
     console.error("[couples-reminders] goals", error instanceof Error ? error.message : "failed");
   }
 
-  return { reminders, notes, daily, anniversaries, goals };
+  let dates = 0;
+  try {
+    dates = await sendDueDateReminders(now);
+  } catch (error) {
+    console.error("[couples-reminders] dates", error instanceof Error ? error.message : "failed");
+  }
+
+  let devotions = 0;
+  try {
+    devotions = await sendDueMarriageDevotionReminders(now);
+  } catch (error) {
+    console.error("[couples-reminders] devotion", error instanceof Error ? error.message : "failed");
+  }
+
+  return { reminders, notes, daily, anniversaries, goals, dates, devotions };
+}
+
+async function sendDueMarriageDevotionReminders(now: Date) {
+  const parts = getZonedDateParts(now);
+  if (parts.hour < 8 || parts.hour >= 11) return 0;
+  const published = await publishedDevotionals(now);
+  if (published.length === 0) return 0;
+  const userIds = await listCoupleDevotionReminderUserIds();
+  let sent = 0;
+  for (const userId of userIds) {
+    const link = await getActiveCoupleLinkForUserId(userId);
+    if (!link) continue;
+    try {
+      await notifyLinkedPartner({
+        partnerId: userId,
+        coupleLinkId: link.id,
+        kind: "devotion-reminder",
+        payload: {
+          title: "A marriage devotion",
+          body: "A devotion is ready when you want to read it together.",
+          url: "/couples/marriage/devotionals/library",
+        },
+        dedupeKey: `couple-devotion-reminder:${userId}:${parts.dateKey}`,
+      });
+      sent += 1;
+    } catch (error) {
+      console.error("[couples-reminders] devotion", error instanceof Error ? error.message : "failed");
+    }
+  }
+  return sent;
 }

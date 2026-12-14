@@ -54,9 +54,15 @@ self.addEventListener("push", (event) => {
   );
 });
 
+function markCoupleOpen(url) {
+  if (typeof url !== "string" || url.indexOf("/couples") !== 0) return url;
+  if (url.indexOf("opened=1") !== -1) return url;
+  return url.indexOf("?") === -1 ? `${url}?opened=1` : `${url}&opened=1`;
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = event.notification.data?.url || "/";
+  const targetUrl = markCoupleOpen(event.notification.data?.url || "/");
 
   event.waitUntil(
     clients

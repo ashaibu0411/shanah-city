@@ -2,6 +2,7 @@ import type { PublicMember } from "@/lib/auth-types";
 import { getUserById } from "@/lib/auth-server";
 import { assertActiveCoupleWorkspace } from "@/lib/couple-workspace-access-server";
 import { partnerIdFromLink } from "@/lib/couple-link-utils";
+import { notifyLinkedPartner } from "@/lib/couple-partner-notify";
 import {
   CHECK_IN_DIMENSIONS,
   type CheckInDimensionId,
@@ -85,6 +86,23 @@ export async function saveCoupleCheckInAnswerForUser(
     rating: null,
     shareWithSpouse,
   });
+
+  if (shareWithSpouse && reflection) {
+    const partnerId = partnerIdFromLink(link, user.id);
+    if (partnerId && partnerId !== user.id) {
+      void notifyLinkedPartner({
+        partnerId,
+        coupleLinkId: link.id,
+        kind: "check-in",
+        payload: {
+          title: "A shared check-in",
+          body: "Your partner shared a reflection in your marriage check-in.",
+          url: "/couples/marriage/check-in",
+        },
+        dedupeKey: `couple-check-in:${week.id}:${user.id}:${dimension}:${partnerId}`,
+      }).catch(() => undefined);
+    }
+  }
 
   return getCoupleCheckInForUser(user, weekStart);
 }
