@@ -60,6 +60,7 @@ function LoveNotesTabSelector({
         [
           { id: "notes" as const, label: "Notes" },
           { id: "shared" as const, label: "Shared" },
+          { id: "sent" as const, label: "Sent" },
           { id: "favorites" as const, label: "Saved" },
         ] as const
       ).map((tab) => (
@@ -69,7 +70,7 @@ function LoveNotesTabSelector({
           role="tab"
           aria-selected={active === tab.id}
           onClick={() => onChange(tab.id)}
-          className={`relative flex-1 rounded-full px-3 py-2.5 text-center text-sm font-semibold transition motion-reduce:transition-none ${
+          className={`relative flex-1 rounded-full px-2 py-2.5 text-center text-xs font-semibold transition motion-reduce:transition-none ${
             active === tab.id
               ? "bg-[var(--couples-surface)] text-[var(--couples-text)] shadow-sm"
               : "text-[var(--couples-muted)]"
@@ -131,8 +132,14 @@ export function CouplesLoveNotes() {
   const [body, setBody] = useState("");
   const [scriptureRef, setScriptureRef] = useState("");
   const [replyToId, setReplyToId] = useState<string | null>(null);
-  const [scheduledFor, setScheduledFor] = useState("");
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleDate, setScheduleDate] = useState("");
+  const [scheduleTime, setScheduleTime] = useState("");
+  const [inspirationOpen, setInspirationOpen] = useState(false);
+  const [composerError, setComposerError] = useState<string | null>(null);
+  const [keyboardInset, setKeyboardInset] = useState(0);
   const [busy, setBusy] = useState(false);
+  const sendingRef = useRef(false);
   const [sendPulse, setSendPulse] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [showNotifyHint, setShowNotifyHint] = useState(false);
@@ -140,7 +147,13 @@ export function CouplesLoveNotes() {
 
   const locked = !hub?.hasActiveLink;
   const partnerName = hub?.partnerName ?? "your spouse";
-  const apiFilter = tab === "shared" ? "received" : tab === "favorites" ? "favorites" : "all";
+  const apiFilter =
+    tab === "shared" ? "received" : tab === "favorites" ? "favorites" : tab === "sent" ? "sent" : "all";
+  const scheduleValue = scheduleDate && scheduleTime ? `${scheduleDate}T${scheduleTime}` : "";
+  const scheduleStamp = scheduleValue ? new Date(scheduleValue).getTime() : NaN;
+  const scheduling = Number.isFinite(scheduleStamp) && scheduleStamp > Date.now() + 30_000;
+  const scheduleIncomplete = Boolean((scheduleDate || scheduleTime) && !scheduling);
+  const canSend = Boolean(body.trim()) && !scheduleIncomplete && (noteType !== "scripture" || Boolean(scriptureRef.trim()));
 
   const loadHub = useCallback(() => {
     return Promise.all([
@@ -188,41 +201,88 @@ export function CouplesLoveNotes() {
     if (!locked) void loadNotes();
   }, [loadNotes, locked]);
 
-  async function sendNote() {
-    setBusy(true);
-    setStatus(null);
-    const response = await fetch("/api/couples/love-notes", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "send",
-        noteType,
-        body,
-        scriptureRef: scriptureRef.trim() || undefined,
-        replyToId: replyToId ?? undefined,
-        scheduledFor: scheduledFor ? new Date(scheduledFor).toISOString() : undefined,
-      }),
-    });
-    const data = await response.json();
-    setBusy(false);
-
-    if (!response.ok) {
-      setStatus(data.error ?? "Could not send note.");
-      return;
-    }
-
-    setSendPulse(true);
-    window.setTimeout(() => setSendPulse(false), 1200);
-
-    setNotes(Array.isArray(data.notes) ? data.notes : []);
-    setUnreadCount(Number(data.unreadCount ?? 0));
+  function resetComposer() {
     setBody("");
     setScriptureRef("");
     setReplyToId(null);
-    setScheduledFor("");
-    setComposerOpen(false);
-    setStatus(scheduledFor ? "Scheduled." : "Sent with love.");
+    setScheduleOpen(false);
+    setScheduleDate("");
+    setScheduleTime("");
+    setInspirationOpen(false);
+    setComposerError(null);
   }
+
+  function closeComposer() {
+    if (sendingRef.current) return;
+    const dirty = Boolean(body.trim() || scriptureRef.trim() || scheduleDate || scheduleTime);
+    if (dirty && !window.confirm("Discard this love note? Choose Cancel to keep editing.")) return;
+    resetComposer();
+    setComposerOpen(false);
+  }
+
+  async function sendNote() {
+    if (sendingRef.current || !canSend) return;
+    sendingRef.current = true;
+    setBusy(true);
+    setComposerError(null);
+    const sendLater = scheduling;
+    try {
+      const response = await fetch("/api/couples/love-notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send",
+          noteType,
+          body,
+          scriptureRef: scriptureRef.trim() || undefined,
+          replyToId: replyToId ?? undefined,
+          scheduledFor: sendLater ? new Date(scheduleValue).toISOString() : undefined,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setComposerError(typeof data.error === "string" ? data.error : "Could not send this love note.");
+        return;
+      }
+
+      setSendPulse(true);
+      window.setTimeout(() => setSendPulse(false), 1200);
+      resetComposer();
+      setComposerOpen(false);
+      setTab("sent");
+      setStatus(sendLater ? "Love note scheduled. Your spouse is notified only when it is delivered." : "Love Note Sent");
+    } catch {
+      setComposerError("Could not send this love note. Your message is still here.");
+    } finally {
+      sendingRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!composerOpen) return;
+    document.body.dataset.couplesComposer = "true";
+    return () => {
+      delete document.body.dataset.couplesComposer;
+    };
+  }, [composerOpen]);
+
+  useEffect(() => {
+    if (!composerOpen) return;
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => {
+      setKeyboardInset(Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop));
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      setKeyboardInset(0);
+    };
+  }, [composerOpen]);
 
   async function react(noteId: string, emoji: string) {
     const response = await fetch("/api/couples/love-notes", {
@@ -470,28 +530,49 @@ export function CouplesLoveNotes() {
 
       {composerOpen && !locked ? (
         <div
-          className="fixed inset-0 z-50 flex flex-col bg-[var(--couples-background)]"
+          className="fixed inset-0 z-[70] flex flex-col overflow-hidden bg-[var(--couples-background)]"
           role="dialog"
           aria-modal="true"
+          aria-label="New love note"
         >
-          <header className="flex items-center justify-between bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] py-3 text-white safe-top">
+          <header className="flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-3 py-2 text-white safe-top">
             <button
               type="button"
-              className="text-sm font-semibold text-[var(--couples-gold-light)]"
-              onClick={() => setComposerOpen(false)}
+              className="min-h-11 shrink-0 px-2 text-sm font-semibold text-[var(--couples-gold-light)]"
+              onClick={closeComposer}
             >
               Cancel
             </button>
-            <p className="font-[family-name:var(--font-couples-display)] text-base font-semibold">
-              New love note
+            <p className="min-w-0 flex-1 truncate text-center font-[family-name:var(--font-couples-display)] text-base font-semibold">
+              New Love Note
             </p>
-            <span className="w-12" />
+            <button
+              type="button"
+              className="min-h-11 shrink-0 px-2 text-sm font-semibold text-white disabled:opacity-40"
+              disabled={!canSend || busy}
+              onClick={() => void sendNote()}
+            >
+              {busy ? "Sending…" : scheduling ? "Schedule" : "Send"}
+            </button>
           </header>
 
-          <div className="flex-1 overflow-y-auto px-[var(--couples-page-padding)] py-5">
+          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-[var(--couples-page-padding)] py-4">
             <p className="text-sm text-[var(--couples-muted)]">
               To: <span className="font-semibold text-[var(--couples-text)]">{partnerName}</span>
             </p>
+
+            <label className="mt-4 block">
+              <span className="text-xs font-semibold uppercase tracking-wide text-[var(--couples-muted)]">
+                Your message
+              </span>
+              <textarea
+                rows={8}
+                className="mt-2 min-h-40 w-full resize-none rounded-[1.25rem] border border-[var(--couples-border)] bg-[var(--couples-surface)] px-4 py-4 font-[family-name:var(--font-couples-ui)] text-base leading-relaxed text-[var(--couples-text)] placeholder:text-[var(--couples-muted)]"
+                value={body}
+                onChange={(event) => setBody(event.target.value)}
+                placeholder="Write from the heart…"
+              />
+            </label>
 
             <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-[var(--couples-muted)]">
               Note theme
@@ -502,7 +583,7 @@ export function CouplesLoveNotes() {
                   key={entry.id}
                   type="button"
                   onClick={() => setNoteType(entry.id)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`min-h-11 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                     noteType === entry.id
                       ? "bg-[var(--couples-mocha)] text-white"
                       : "bg-[var(--couples-surface)] text-[var(--couples-text)] ring-1 ring-[var(--couples-border)]"
@@ -513,61 +594,102 @@ export function CouplesLoveNotes() {
               ))}
             </div>
 
-            <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-[var(--couples-muted)]">
-              A place to start
-            </p>
-            <div className="mt-2 flex flex-col gap-2">
-              {LOVE_NOTE_PROMPTS.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  className="rounded-xl bg-[var(--couples-surface)] px-3 py-2 text-left text-sm text-[var(--couples-text)] ring-1 ring-[var(--couples-border)]"
-                  onClick={() => setBody((current) => (current.trim() ? current : prompt))}
-                >
-                  {prompt}
-                </button>
-              ))}
-            </div>
+            <button
+              type="button"
+              className="mt-4 min-h-11 text-sm font-semibold text-[var(--couples-mocha)]"
+              aria-expanded={inspirationOpen}
+              onClick={() => setInspirationOpen((open) => !open)}
+            >
+              {inspirationOpen ? "Hide inspiration" : "Need inspiration?"}
+            </button>
+            {inspirationOpen ? (
+              <div className="mt-2 flex flex-col gap-2">
+                {LOVE_NOTE_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    className="rounded-xl bg-[var(--couples-surface)] px-3 py-2 text-left text-sm text-[var(--couples-text)] ring-1 ring-[var(--couples-border)]"
+                    onClick={() => setBody((current) => (current.trim() ? current : prompt))}
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            ) : null}
 
-            <label className="mt-5 block">
-              <span className="text-xs font-semibold uppercase tracking-wide text-[var(--couples-muted)]">
-                Your message
-              </span>
-              <textarea
-                rows={8}
-                className="mt-2 w-full resize-none rounded-[1.25rem] border border-[var(--couples-border)] bg-[var(--couples-surface)] px-4 py-4 font-[family-name:var(--font-couples-ui)] text-base leading-relaxed text-[var(--couples-text)] placeholder:text-[var(--couples-muted)]"
-                value={body}
-                onChange={(event) => setBody(event.target.value)}
-                placeholder="Write from the heart…"
-              />
-            </label>
-
-            <label className="mt-4 block text-sm">
-              <span className="font-semibold text-[var(--couples-muted)]">Send later (optional)</span>
-              <input
-                type="datetime-local"
-                className="mt-1 w-full rounded-xl border border-[var(--couples-border)] px-3 py-2.5 text-sm"
-                value={scheduledFor}
-                onChange={(event) => setScheduledFor(event.target.value)}
-              />
-            </label>
-
-            <label className="mt-4 block text-sm">
+            <label className="mt-4 block min-w-0 text-sm">
               <span className="font-semibold text-[var(--couples-muted)]">
                 Scripture reference {noteType === "scripture" ? "" : "(optional)"}
               </span>
               <input
-                className="mt-1 w-full rounded-xl border border-[var(--couples-border)] bg-[var(--couples-surface)] px-3 py-2.5 text-sm"
+                className="mt-1 w-full min-w-0 rounded-xl border border-[var(--couples-border)] bg-[var(--couples-surface)] px-3 py-2.5"
                 value={scriptureRef}
                 onChange={(event) => setScriptureRef(event.target.value)}
                 placeholder="e.g. 1 Corinthians 13:4–7"
               />
             </label>
+
+            <div className="mt-4 min-w-0">
+              <button
+                type="button"
+                className="min-h-11 text-sm font-semibold text-[var(--couples-mocha)]"
+                aria-expanded={scheduleOpen}
+                onClick={() => setScheduleOpen((open) => !open)}
+              >
+                {scheduleOpen ? "Hide schedule" : "Schedule for later"}
+              </button>
+              {scheduleOpen ? (
+                <div className="mt-2 min-w-0">
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block min-w-0">
+                      <span className="text-sm font-semibold text-[var(--couples-muted)]">Date</span>
+                      <input
+                        type="date"
+                        className="mt-1 w-full min-w-0 rounded-xl border border-[var(--couples-border)] bg-[var(--couples-surface)] px-3 py-3"
+                        value={scheduleDate}
+                        onChange={(event) => setScheduleDate(event.target.value)}
+                      />
+                    </label>
+                    <label className="block min-w-0">
+                      <span className="text-sm font-semibold text-[var(--couples-muted)]">Time</span>
+                      <input
+                        type="time"
+                        className="mt-1 w-full min-w-0 rounded-xl border border-[var(--couples-border)] bg-[var(--couples-surface)] px-3 py-3"
+                        value={scheduleTime}
+                        onChange={(event) => setScheduleTime(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                  {scheduleIncomplete ? (
+                    <p className="mt-2 text-sm text-red-800">Choose a future date and time, or clear the schedule to send now.</p>
+                  ) : null}
+                  {scheduleDate || scheduleTime ? (
+                    <button
+                      type="button"
+                      className="mt-2 min-h-11 text-sm font-semibold text-[var(--couples-mocha)]"
+                      onClick={() => {
+                        setScheduleDate("");
+                        setScheduleTime("");
+                      }}
+                    >
+                      Clear schedule
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+
+            {composerError ? (
+              <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">{composerError}</p>
+            ) : null}
           </div>
 
-          <div className="border-t border-[var(--couples-border)] bg-[var(--couples-surface)] px-[var(--couples-page-padding)] py-4 safe-bottom">
-            <CouplesPrimaryButton disabled={busy || !body.trim()} onClick={() => void sendNote()}>
-              {busy ? "Saving…" : scheduledFor ? "Schedule note" : "Send with love"}
+          <div
+            className="border-t border-[var(--couples-border)] bg-[var(--couples-surface)] px-[var(--couples-page-padding)] pt-3"
+            style={{ paddingBottom: `max(0.75rem, env(safe-area-inset-bottom), ${keyboardInset}px)` }}
+          >
+            <CouplesPrimaryButton disabled={!canSend || busy} onClick={() => void sendNote()}>
+              {busy ? "Sending…" : scheduling ? "Schedule Love Note" : "Send Love Note"}
             </CouplesPrimaryButton>
           </div>
         </div>

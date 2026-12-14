@@ -7317,6 +7317,10 @@ body[data-couples-hub="true"] .mobile-bottom-nav {
   font-size: 16px !important;
 }
 
+body[data-couples-composer="true"] .couples-hub-dock {
+  display: none !important;
+}
+
 .couples-hub-dock {
   position: fixed;
   z-index: 60;
