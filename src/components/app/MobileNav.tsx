@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useAppShell } from "@/components/app/AppShellContext";
 import { MobileTabIcon, navHrefToTabIcon } from "@/components/app/MobileTabIcon";
 import { premiumTeal } from "@/components/app/mobile-premium";
+import { couplesUsesDedicatedMobileChrome } from "@/lib/couples-hub-paths";
 import { mobilePrimaryNavTabs } from "@/lib/mobile-primary-nav-tabs";
 import { useAppNavItems } from "@/lib/use-app-nav-items";
 import { useNotifications } from "@/lib/use-notifications";
@@ -23,7 +24,14 @@ export function MobileNav() {
     setMounted(true);
   }, []);
 
-  if (messagesImmersive || pathname === "/finance" || pathname.startsWith("/finance/")) return null;
+  if (
+    messagesImmersive ||
+    couplesUsesDedicatedMobileChrome(pathname) ||
+    pathname === "/finance" ||
+    pathname.startsWith("/finance/")
+  ) {
+    return null;
+  }
   const tabs = mobilePrimaryNavTabs;
   const moreActive = navItems
     .filter((item) => !tabs.some((tab) => tab.href === item.href))

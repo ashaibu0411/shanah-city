@@ -7319,7 +7319,7 @@ body[data-couples-hub="true"] .mobile-bottom-nav {
 
 .couples-hub-dock {
   position: fixed;
-  z-index: 40;
+  z-index: 60;
   right: 0;
   bottom: 0;
   left: 0;
@@ -7336,6 +7336,8 @@ body[data-couples-hub="true"] .mobile-bottom-nav {
   position: relative;
   display: flex;
   min-height: 2.75rem;
+  flex-direction: column;
+  gap: 0.1rem;
   align-items: center;
   justify-content: center;
   border-radius: 0.85rem;
@@ -8153,4 +8155,10 @@ html.dark .devotion-cover-art__background,
 html.dark .ph4-tile__image,
 html.dark .ph4-hero__image {
   filter: none !important;
+}
+
+/* Couples Hub keeps its own bar. Later mobile-dock rules must not bring the Shanah City bar back. */
+html body[data-couples-hub="true"] nav.app-mobile-bottom-nav,
+html body[data-shell="mobile"][data-couples-hub="true"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock {
+  display: none !important;
 }

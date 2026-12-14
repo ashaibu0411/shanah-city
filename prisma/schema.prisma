@@ -2383,6 +2383,16 @@ model CouplePrayerPhoto {
   @@index([coupleLinkId])
 }
 
+model CoupleSharedPortrait {
+  coupleLinkId String   @id
+  contentType  String
+  dataBase64   String
+  focalX       Float    @default(50)
+  focalY       Float    @default(40)
+  updatedBy    String
+  updatedAt    DateTime @updatedAt
+}
+
 model CoupleHubAnnouncement {
   groupId       String   @id
   title         String

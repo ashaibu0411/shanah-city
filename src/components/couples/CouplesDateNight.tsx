@@ -107,6 +107,7 @@ export function CouplesDateNight() {
   const [challengeProgress, setChallengeProgress] = useState<Record<string, number>>({});
 
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [keyboardInset, setKeyboardInset] = useState(0);
   const [scheduleTitle, setScheduleTitle] = useState("");
   const [scheduleDate, setScheduleDate] = useState("");
   const [scheduleTime, setScheduleTime] = useState("19:00");
@@ -177,9 +178,45 @@ export function CouplesDateNight() {
     setScheduleDate("");
     setScheduleTime("19:00");
     setScheduleLocationNote("");
+    setScheduleNotes("");
     setScheduleSurprise(false);
     setAddToCalendar(false);
     setScheduleOpen(true);
+  }
+
+  useEffect(() => {
+    if (!scheduleOpen) return;
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => {
+      setKeyboardInset(Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop));
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      setKeyboardInset(0);
+    };
+  }, [scheduleOpen]);
+
+  function scheduleIsDirty() {
+    return Boolean(
+      scheduleTitle.trim() ||
+        scheduleDate ||
+        scheduleLocationNote.trim() ||
+        scheduleNotes.trim() ||
+        scheduleBudget ||
+        scheduleLocationType ||
+        scheduleSurprise ||
+        addToCalendar,
+    );
+  }
+
+  function closeSchedule() {
+    if (scheduleIsDirty() && !window.confirm("Leave without saving this date plan?")) return;
+    setScheduleOpen(false);
   }
 
   function onCategoryTap(categoryId: string) {
@@ -346,7 +383,7 @@ export function CouplesDateNight() {
               alt=""
               fill
               priority
-              className="object-cover object-center"
+              className="object-cover object-[center_42%]"
               sizes="(max-width: 512px) 100vw, 512px"
             />
             <div
@@ -535,51 +572,62 @@ export function CouplesDateNight() {
       </div>
 
       {scheduleOpen && !locked ? (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--couples-midnight)]/45 p-4 sm:items-center"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[1.375rem] bg-[var(--couples-surface)] p-5 shadow-xl safe-bottom">
-            <h2 className="font-[family-name:var(--font-couples-display)] text-xl font-semibold text-[var(--couples-text)]">
-              Plan your date
+        <div className="fixed inset-0 z-[70] flex flex-col bg-[var(--couples-background)]" role="dialog" aria-modal="true" aria-label="Plan your date">
+          <header className="flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-3 py-2 text-white safe-top">
+            <button type="button" className="flex h-11 w-11 items-center justify-center text-2xl" aria-label="Back" onClick={closeSchedule}>
+              ‹
+            </button>
+            <h2 className="min-w-0 flex-1 truncate text-center font-[family-name:var(--font-couples-display)] text-base font-semibold">
+              Plan Your Date
             </h2>
-
+            <button type="button" className="flex h-11 w-11 items-center justify-center text-xl" aria-label="Close" onClick={closeSchedule}>
+              ×
+            </button>
+          </header>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--couples-page-padding)] pb-8 pt-4">
+            <p className="text-sm leading-relaxed text-[var(--couples-muted)]">
+              Create a meaningful time for just the two of you.
+            </p>
             <div className="mt-4 space-y-3">
-              <label className="block text-sm">
-                <span className="font-semibold text-[var(--couples-muted)]">Date title</span>
+              <label className="block">
+                <span className="text-sm font-semibold text-[var(--couples-muted)]">Date title</span>
                 <input
-                  className="mt-1 w-full rounded-xl border border-[var(--couples-border)] px-3 py-2.5 text-sm"
+                  className="mt-1 w-full rounded-xl border border-[var(--couples-border)] bg-[var(--couples-surface)] px-3 py-3"
                   value={scheduleTitle}
+                  placeholder="Dinner and conversation"
                   onChange={(event) => setScheduleTitle(event.target.value)}
                 />
               </label>
-              <label className="block text-sm">
-                <span className="font-semibold text-[var(--couples-muted)]">Date</span>
-                <input
-                  type="date"
-                  className="mt-1 w-full rounded-xl border border-[var(--couples-border)] px-3 py-2.5 text-sm"
-                  value={scheduleDate}
-                  onChange={(event) => setScheduleDate(event.target.value)}
-                />
-              </label>
-              <label className="block text-sm">
-                <span className="font-semibold text-[var(--couples-muted)]">Time</span>
-                <input
-                  type="time"
-                  className="mt-1 w-full rounded-xl border border-[var(--couples-border)] px-3 py-2.5 text-sm"
-                  value={scheduleTime}
-                  onChange={(event) => setScheduleTime(event.target.value)}
-                />
-              </label>
-              <label className="block text-sm">
-                <span className="font-semibold text-[var(--couples-muted)]">Activity type</span>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block min-w-0">
+                  <span className="text-sm font-semibold text-[var(--couples-muted)]">Date</span>
+                  <input
+                    type="date"
+                    className="mt-1 w-full min-w-0 rounded-xl border border-[var(--couples-border)] bg-[var(--couples-surface)] px-3 py-3"
+                    value={scheduleDate}
+                    aria-label={scheduleDate ? "Date" : "Choose a date"}
+                    onChange={(event) => setScheduleDate(event.target.value)}
+                  />
+                  {!scheduleDate ? (
+                    <span className="mt-1 block text-xs text-[var(--couples-muted)]">Choose a date</span>
+                  ) : null}
+                </label>
+                <label className="block min-w-0">
+                  <span className="text-sm font-semibold text-[var(--couples-muted)]">Time</span>
+                  <input
+                    type="time"
+                    className="mt-1 w-full min-w-0 rounded-xl border border-[var(--couples-border)] bg-[var(--couples-surface)] px-3 py-3"
+                    value={scheduleTime}
+                    onChange={(event) => setScheduleTime(event.target.value)}
+                  />
+                </label>
+              </div>
+              <label className="block">
+                <span className="text-sm font-semibold text-[var(--couples-muted)]">Activity type</span>
                 <select
-                  className="mt-1 w-full rounded-xl border border-[var(--couples-border)] px-3 py-2.5 text-sm"
+                  className="mt-1 w-full rounded-xl border border-[var(--couples-border)] bg-[var(--couples-surface)] px-3 py-3"
                   value={scheduleLocationType}
-                  onChange={(event) =>
-                    setScheduleLocationType(event.target.value as DateNightLocation | "")
-                  }
+                  onChange={(event) => setScheduleLocationType(event.target.value as DateNightLocation | "")}
                 >
                   <option value="">Choose…</option>
                   {DATE_NIGHT_LOCATIONS.map((entry) => (
@@ -587,10 +635,10 @@ export function CouplesDateNight() {
                   ))}
                 </select>
               </label>
-              <label className="block text-sm">
-                <span className="font-semibold text-[var(--couples-muted)]">Budget (optional)</span>
+              <label className="block">
+                <span className="text-sm font-semibold text-[var(--couples-muted)]">Budget (optional)</span>
                 <select
-                  className="mt-1 w-full rounded-xl border border-[var(--couples-border)] px-3 py-2.5 text-sm"
+                  className="mt-1 w-full rounded-xl border border-[var(--couples-border)] bg-[var(--couples-surface)] px-3 py-3"
                   value={scheduleBudget}
                   onChange={(event) => setScheduleBudget(event.target.value as DateNightBudget | "")}
                 >
@@ -600,52 +648,46 @@ export function CouplesDateNight() {
                   ))}
                 </select>
               </label>
-              <label className="block text-sm">
-                <span className="font-semibold text-[var(--couples-muted)]">Location (optional)</span>
+              <label className="block">
+                <span className="text-sm font-semibold text-[var(--couples-muted)]">Location (optional)</span>
                 <input
-                  className="mt-1 w-full rounded-xl border border-[var(--couples-border)] px-3 py-2.5 text-sm"
+                  className="mt-1 w-full rounded-xl border border-[var(--couples-border)] bg-[var(--couples-surface)] px-3 py-3"
                   placeholder="Restaurant, park, or address"
                   value={scheduleLocationNote}
                   onChange={(event) => setScheduleLocationNote(event.target.value)}
                 />
               </label>
-              <label className="block text-sm">
-                <span className="font-semibold text-[var(--couples-muted)]">Preparation notes</span>
+              <label className="block">
+                <span className="text-sm font-semibold text-[var(--couples-muted)]">Preparation notes</span>
                 <textarea
-                  className="mt-1 min-h-24 w-full rounded-xl border border-[var(--couples-border)] px-3 py-2.5 text-base"
+                  className="mt-1 min-h-24 w-full rounded-xl border border-[var(--couples-border)] bg-[var(--couples-surface)] px-3 py-3"
                   value={scheduleNotes}
                   onChange={(event) => setScheduleNotes(event.target.value)}
-                  placeholder="What to bring, a budget note, or how you want the evening to feel"
+                  placeholder="What to bring, or how you want the evening to feel"
                 />
               </label>
               <label className="flex min-h-11 items-start gap-2 text-sm text-[var(--couples-text)]">
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  checked={scheduleSurprise}
-                  onChange={(event) => setScheduleSurprise(event.target.checked)}
-                />
-                <span>Invite spouse as a surprise (details hidden until they open it)</span>
+                <input type="checkbox" className="mt-1" checked={scheduleSurprise} onChange={(event) => setScheduleSurprise(event.target.checked)} />
+                <span>Invite my spouse as a surprise. Details stay hidden until they open it.</span>
               </label>
               {!scheduleSurprise ? (
-                <label className="flex items-start gap-2 text-sm text-[var(--couples-text)]">
-                  <input
-                    type="checkbox"
-                    className="mt-1"
-                    checked={addToCalendar}
-                    onChange={(event) => setAddToCalendar(event.target.checked)}
-                  />
-                  <span>Add this date to our calendar when I save</span>
+                <label className="flex min-h-11 items-start gap-2 text-sm text-[var(--couples-text)]">
+                  <input type="checkbox" className="mt-1" checked={addToCalendar} onChange={(event) => setAddToCalendar(event.target.checked)} />
+                  <span>Add to our shared calendar. This does not book anything until you save.</span>
                 </label>
               ) : null}
             </div>
-
-            <div className="mt-5 flex flex-col gap-2">
-              <CouplesPrimaryButton disabled={busy || !scheduleDate || !scheduleTitle.trim()} onClick={() => void saveSchedule()}>
-                {busy ? "Saving…" : "Save"}
-              </CouplesPrimaryButton>
-              <CouplesSecondaryButton onClick={() => setScheduleOpen(false)}>Cancel</CouplesSecondaryButton>
-            </div>
+          </div>
+          <div
+            className="border-t border-[var(--couples-border)] bg-[var(--couples-background)] px-[var(--couples-page-padding)] pt-3"
+            style={{ paddingBottom: `max(0.75rem, env(safe-area-inset-bottom), ${keyboardInset}px)` }}
+          >
+            <CouplesPrimaryButton disabled={busy || !scheduleDate || !scheduleTitle.trim()} onClick={() => void saveSchedule()}>
+              {busy ? "Saving…" : "Save Date Plan"}
+            </CouplesPrimaryButton>
+            <button type="button" className="mt-2 min-h-11 w-full text-sm font-semibold text-[var(--couples-mocha)]" onClick={closeSchedule}>
+              Cancel
+            </button>
           </div>
         </div>
       ) : null}

@@ -12,6 +12,7 @@ import {
   CouplesMarriageFeatureCard,
   CouplesPageHeader,
 } from "@/components/couples/design-system";
+import { CouplesSharedPortrait } from "@/components/couples/CouplesSharedPortrait";
 import { couplesHubPremium } from "@/components/couples/couples-hub-premium";
 import { powerCouplesGroupHubPath } from "@/lib/couples-hub-paths";
 import type { CoupleCalendarPlannable } from "@/lib/couple-calendar-types";
@@ -61,13 +62,14 @@ function CoupleAvatarBubble({
   className?: string;
 }) {
   const src = getMemberAvatarApiUrl(userId, avatarUrl ?? undefined, updatedAt ?? undefined);
+  const [failed, setFailed] = useState(false);
   const initial = name.trim().charAt(0).toUpperCase() || "?";
   return (
     <span
       className={`relative inline-flex h-11 w-11 shrink-0 overflow-hidden rounded-full ring-2 ring-[var(--couples-surface)] ${className}`}
     >
-      {src ? (
-        <Image src={src} alt="" fill className="object-cover" sizes="44px" />
+      {src && !failed ? (
+        <Image src={src} alt="" fill className="object-cover" sizes="44px" onError={() => setFailed(true)} />
       ) : (
         <span className="flex h-full w-full items-center justify-center bg-[var(--couples-mocha)] text-sm font-semibold text-white">
           {initial}
@@ -147,17 +149,16 @@ export function CouplesMarriageDashboard({
         if (!response.ok) return;
         setUnreadNotes(Number(data.unreadCount ?? 0));
       }),
-      fetch("/api/couples/devotionals").then(async (response) => {
+      fetch("/api/couples/marriage-devotions").then(async (response) => {
         const data = await response.json();
         if (!response.ok) return;
-        const todayId = data.todayDevotionalId as string | null;
-        const items = Array.isArray(data.devotionals) ? data.devotionals : [];
-        const today = items.find((item: { id?: string; readByMe?: boolean }) => item.id === todayId);
-        if (!today) {
+        const items = Array.isArray(data.items) ? data.items : [];
+        if (items.length === 0) {
           setDevotionLabel(null);
           return;
         }
-        setDevotionLabel(today.readByMe ? "You have read today's devotion" : "Today's devotion is waiting");
+        const unread = items.some((item: { mineRead?: boolean }) => !item.mineRead);
+        setDevotionLabel(unread ? "A marriage devotional is ready" : "You have read the marriage devotional");
       }),
       fetch("/api/couples/notify-diagnostics").then(async (response) => {
         const data = await response.json();
@@ -228,6 +229,8 @@ export function CouplesMarriageDashboard({
             </div>
           ) : null}
         </div>
+
+        {overview?.hasActiveLink ? <CouplesSharedPortrait /> : null}
 
         {error ? <p className="mt-4 text-sm text-red-700">{error}</p> : null}
 
