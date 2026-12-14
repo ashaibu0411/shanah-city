@@ -4,6 +4,8 @@ export const COUPLE_LOVE_NOTE_TYPES = [
   { id: "scripture", label: "Scripture", emoji: "📖" },
   { id: "anniversary", label: "Anniversary", emoji: "💍" },
   { id: "surprise", label: "Surprise", emoji: "🎁" },
+  { id: "romance", label: "Romance", emoji: "🌹" },
+  { id: "just_because", label: "Just Because", emoji: "✨" },
 ] as const;
 
 export type CoupleLoveNoteType = (typeof COUPLE_LOVE_NOTE_TYPES)[number]["id"];

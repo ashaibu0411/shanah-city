@@ -76,6 +76,13 @@ async function main() {
   const lovePush = payloads.loveNotePush(noteId);
   assert.equal(lovePush.body.includes(NOTE), false);
   assert.equal(lovePush.url, `/couples/marriage/love-notes?note=${noteId}`);
+  const romance = await notes.sendCoupleLoveNoteForUser(ada, { body: "A romantic line", noteType: "romance" });
+  assert.equal(romance.note.noteType, "romance");
+  const because = await notes.sendCoupleLoveNoteForUser(ada, { body: "Just because I love you", noteType: "just_because" });
+  assert.equal(because.note.noteType, "just_because");
+  const sentOnly = await notes.getCoupleLoveNotesForUser(ada, { filter: "sent" });
+  assert.equal(sentOnly.notes.every((note) => note.isFromMe), true);
+  assert.equal(sentOnly.notes.some((note) => note.id === romance.note.id), true);
 
   const event = await calendar.createCoupleCalendarEventForUser(ada, {
     title: "Wednesday dinner",

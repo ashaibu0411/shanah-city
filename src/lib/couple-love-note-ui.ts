@@ -1,4 +1,4 @@
-export type LoveNotesTab = "notes" | "shared" | "favorites";
+export type LoveNotesTab = "notes" | "shared" | "sent" | "favorites";
 
 export const LOVE_NOTE_CARD_BACKGROUNDS = [
   "var(--couples-blush)",
