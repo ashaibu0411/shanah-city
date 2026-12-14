@@ -108,7 +108,7 @@ The shared-life section below is the next release. Intimacy Corner activation st
 
 ## Shared life and relationship growth
 
-Status: implemented on `feature/couples-shared-life`. Migration `20261214060000_couples_shared_life` was applied after snapshot `snap-aged-wave-auziiuqx` (`pre-couples-shared-life-20261214`, 2026-12-14T05:45:59Z). Existing couple links, love notes, calendar events, and game sessions were unchanged. The new tables were empty. Production deployment is recorded when this branch reaches shanahcity.org. No production test push was sent.
+Status: released. Pull request #360 merged at `00963b4a275542c7feec37d10d2715406c26eb2a`. Production deployment `dpl_CZSi4maSJYHqYG4TurMb7sZ2VU5S` on shanahcity.org. Migration `20261214060000_couples_shared_life` was applied after snapshot `snap-aged-wave-auziiuqx` (`pre-couples-shared-life-20261214`, 2026-12-14T05:45:59Z). Existing couple links, love notes, calendar events, and game sessions were unchanged (4, 2, 3, and 0). The new tables were empty. No production test push was sent.
 
 ### What this branch adds
 
