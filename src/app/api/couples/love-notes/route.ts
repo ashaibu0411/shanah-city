@@ -4,7 +4,9 @@ import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import {
   deleteCoupleLoveNoteForUser,
   getCoupleLoveNotesForUser,
+  favoriteCoupleLoveNoteForUser,
   markCoupleLoveNoteReadForUser,
+  reactToCoupleLoveNoteForUser,
   sendCoupleLoveNoteForUser,
 } from "@/lib/couple-love-note-server";
 
@@ -51,6 +53,16 @@ export async function POST(request: Request) {
     if (action === "markRead") {
       const noteId = String(body.noteId ?? "");
       const result = await markCoupleLoveNoteReadForUser(user, noteId);
+      return NextResponse.json(result);
+    }
+
+    if (action === "react") {
+      const result = await reactToCoupleLoveNoteForUser(user, String(body.noteId ?? ""), String(body.emoji ?? ""));
+      return NextResponse.json(result);
+    }
+
+    if (action === "favorite") {
+      const result = await favoriteCoupleLoveNoteForUser(user, String(body.noteId ?? ""));
       return NextResponse.json(result);
     }
 

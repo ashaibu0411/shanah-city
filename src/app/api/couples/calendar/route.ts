@@ -54,7 +54,7 @@ export async function POST(request: Request) {
 
     if (action === "delete") {
       const eventId = String(body.eventId ?? "");
-      await deleteCoupleCalendarEventForUser(user, eventId);
+      await deleteCoupleCalendarEventForUser(user, eventId, body);
       const calendar = await getCoupleCalendarForUser(user);
       return NextResponse.json({ ok: true, ...calendar });
     }

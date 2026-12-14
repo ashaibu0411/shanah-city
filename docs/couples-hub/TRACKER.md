@@ -24,13 +24,25 @@ Status: implemented on `feature/couples-hub-phase1`. Not a visual redesign.
 - Calendar create, reschedule, and cancel notify only the other linked partner. The payload does not include the title or notes. The tap opens the calendar on that date.
 - Duplicate claims use `PushInboxItem` (`couple-love-note:{id}`, `couple-calendar:created|cancelled:{id}`, `couple-calendar:updated:{id}:{fingerprint}`).
 
-### Not in this phase
+## Phase 2 and 3 — visual workspace, notes, and recurring calendar
 
-- Burgundy Couples Hub redesign.
-- A separate marriage devotional feed, admin schedule, and partner reading invites. The church feed is still what couples read. A `couples` tag already exists on devotion records and was not changed.
-- Recurring reminders, biweekly/monthly/yearly/custom recurrence, daylight-saving series expansion, and private surprise events. Date labels use the event time zone. The series engine is still daily or weekly only.
-- Game engine, question library, and Intimacy Corner.
-- A live push to a production phone. Automated checks use fixtures and mocked payload rules only.
+Status: implemented on `feature/couples-hub-phase2`. Not deployed. Production migration has not been applied. No production test push was sent.
+
+### What this branch adds
+
+- Couples Hub palette on the existing pages: burgundy `#682D42`, dusty rose `#C98D9D`, champagne gold `#D6B78A`, ivory `#FFF8F4`, with a dark burgundy surface. One Couples Hub bar (Us, Notes, Calendar, Play, More) replaces the app bottom bar on these routes. More includes a return to Shanah City. Desktop keeps that bar in the page instead of stacking a second fixed bar.
+- Homepage status uses the signed-in couple's unread notes, the next stored calendar item, today's devotion read record, and a Know Your Spouse waiting state when the partner has submitted. It does not invent dates or anniversaries.
+- Love notes keep the Phase 1 push copy and `/couples/marriage/love-notes?note={id}` link. Added unread and read labels, replies, the five reactions, saved notes, writing prompts, and a send-later time. A future note stays hidden from the partner until the reminder job marks it delivered and sends the same love-note push.
+- Calendar repeats: never, daily, weekly, every two weeks, monthly, yearly, and custom, with an optional end date, all-day, more than one reminder, categories, and edit or cancel for one date, this and future dates, or the series.
+- Reminders run on `/api/cron/couples-reminders` every five minutes. Both partners are notified only when their own push preference allows it. The dedupe key includes the occurrence time, so an edit does not reuse a stale reminder and a cancelled date is not expanded. Copy stays generic.
+- Partner-only notification diagnostics record push enabled, web subscription, native token, whether delivery was attempted, provider accepted or rejected, duplicate prevention, and the path. They do not store note text or event details. Provider acceptance is not treated as proof the phone displayed the alert.
+
+### Still open
+
+- Game engine, the 1,000-item library, a marriage-only devotional feed, and Intimacy Corner. See `docs/couples-hub/GAMES-AUDIT.md`.
+- A physical phone check. Automated tests cover recurrence, daylight saving, month length, leap day, reminder keys, and the unchanged love-note payload.
+
+Phase 1 left the redesign, recurrence, and games for later. Those first two are in the Phase 2 section above. The church devotion feed is still what couples read. A live push to a production phone was not sent.
 
 ### Privacy
 

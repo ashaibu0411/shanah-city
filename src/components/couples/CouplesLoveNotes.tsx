@@ -14,6 +14,8 @@ import { couplesHubPremium } from "@/components/couples/couples-hub-premium";
 import { getMemberAvatarApiUrl } from "@/lib/avatar-utils";
 import {
   COUPLE_LOVE_NOTE_TYPES,
+  LOVE_NOTE_PROMPTS,
+  LOVE_NOTE_REACTIONS,
   type CoupleLoveNoteType,
   type CoupleLoveNoteView,
 } from "@/lib/couple-love-note-types";
@@ -57,7 +59,8 @@ function LoveNotesTabSelector({
       {(
         [
           { id: "notes" as const, label: "Notes" },
-          { id: "shared" as const, label: "Shared With Me" },
+          { id: "shared" as const, label: "Shared" },
+          { id: "favorites" as const, label: "Saved" },
         ] as const
       ).map((tab) => (
         <button
@@ -127,6 +130,8 @@ export function CouplesLoveNotes() {
   const [noteType, setNoteType] = useState<CoupleLoveNoteType>("appreciation");
   const [body, setBody] = useState("");
   const [scriptureRef, setScriptureRef] = useState("");
+  const [replyToId, setReplyToId] = useState<string | null>(null);
+  const [scheduledFor, setScheduledFor] = useState("");
   const [busy, setBusy] = useState(false);
   const [sendPulse, setSendPulse] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -135,7 +140,7 @@ export function CouplesLoveNotes() {
 
   const locked = !hub?.hasActiveLink;
   const partnerName = hub?.partnerName ?? "your spouse";
-  const apiFilter = tab === "shared" ? "received" : "all";
+  const apiFilter = tab === "shared" ? "received" : tab === "favorites" ? "favorites" : "all";
 
   const loadHub = useCallback(() => {
     return Promise.all([
@@ -194,6 +199,8 @@ export function CouplesLoveNotes() {
         noteType,
         body,
         scriptureRef: scriptureRef.trim() || undefined,
+        replyToId: replyToId ?? undefined,
+        scheduledFor: scheduledFor ? new Date(scheduledFor).toISOString() : undefined,
       }),
     });
     const data = await response.json();
@@ -211,8 +218,39 @@ export function CouplesLoveNotes() {
     setUnreadCount(Number(data.unreadCount ?? 0));
     setBody("");
     setScriptureRef("");
+    setReplyToId(null);
+    setScheduledFor("");
     setComposerOpen(false);
-    setStatus("Sent with love.");
+    setStatus(scheduledFor ? "Scheduled." : "Sent with love.");
+  }
+
+  async function react(noteId: string, emoji: string) {
+    const response = await fetch("/api/couples/love-notes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "react", noteId, emoji }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      setStatus(data.error ?? "Could not add that reaction.");
+      return;
+    }
+    const next = Array.isArray(data.notes) ? data.notes : [];
+    setNotes(next);
+    setDetailNote(next.find((note: CoupleLoveNoteView) => note.id === noteId) ?? null);
+  }
+
+  async function favorite(noteId: string) {
+    const response = await fetch("/api/couples/love-notes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "favorite", noteId }),
+    });
+    const data = await response.json();
+    if (!response.ok) return;
+    const next = Array.isArray(data.notes) ? data.notes : [];
+    setNotes(next);
+    setDetailNote(next.find((note: CoupleLoveNoteView) => note.id === noteId) ?? null);
   }
 
   async function markRead(note: CoupleLoveNoteView) {
@@ -396,10 +434,14 @@ export function CouplesLoveNotes() {
                             <p className="mt-2 text-xs text-[var(--couples-muted)]">
                               {formatWhen(note.createdAt)}
                               {note.isUnread ? (
-                                <span className="ml-2 inline-flex items-center gap-1 font-semibold text-[var(--couples-gold)]">
-                                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--couples-gold)]" />
-                                  New
+                                <span className="ml-2 inline-flex items-center gap-1 font-semibold text-[var(--couples-mocha)]">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--couples-blush)]" />
+                                  Unread
                                 </span>
+                              ) : note.isScheduled ? (
+                                <span className="ml-2 font-semibold">Scheduled</span>
+                              ) : !note.isFromMe && note.readAt ? (
+                                <span className="ml-2">Read</span>
                               ) : null}
                             </p>
                           </span>
@@ -471,6 +513,22 @@ export function CouplesLoveNotes() {
               ))}
             </div>
 
+            <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-[var(--couples-muted)]">
+              A place to start
+            </p>
+            <div className="mt-2 flex flex-col gap-2">
+              {LOVE_NOTE_PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  className="rounded-xl bg-[var(--couples-surface)] px-3 py-2 text-left text-sm text-[var(--couples-text)] ring-1 ring-[var(--couples-border)]"
+                  onClick={() => setBody((current) => (current.trim() ? current : prompt))}
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+
             <label className="mt-5 block">
               <span className="text-xs font-semibold uppercase tracking-wide text-[var(--couples-muted)]">
                 Your message
@@ -481,6 +539,16 @@ export function CouplesLoveNotes() {
                 value={body}
                 onChange={(event) => setBody(event.target.value)}
                 placeholder="Write from the heart…"
+              />
+            </label>
+
+            <label className="mt-4 block text-sm">
+              <span className="font-semibold text-[var(--couples-muted)]">Send later (optional)</span>
+              <input
+                type="datetime-local"
+                className="mt-1 w-full rounded-xl border border-[var(--couples-border)] px-3 py-2.5 text-sm"
+                value={scheduledFor}
+                onChange={(event) => setScheduledFor(event.target.value)}
               />
             </label>
 
@@ -499,7 +567,7 @@ export function CouplesLoveNotes() {
 
           <div className="border-t border-[var(--couples-border)] bg-[var(--couples-surface)] px-[var(--couples-page-padding)] py-4 safe-bottom">
             <CouplesPrimaryButton disabled={busy || !body.trim()} onClick={() => void sendNote()}>
-              {busy ? "Sending…" : "Send with love"}
+              {busy ? "Saving…" : scheduledFor ? "Schedule note" : "Send with love"}
             </CouplesPrimaryButton>
           </div>
         </div>
@@ -519,9 +587,40 @@ export function CouplesLoveNotes() {
               {detailNote.body}
             </p>
             {detailNote.scriptureRef ? (
-              <p className="mt-4 text-sm font-medium text-[var(--couples-gold)]">{detailNote.scriptureRef}</p>
+              <p className="mt-4 text-sm font-medium text-[var(--couples-mocha)]">{detailNote.scriptureRef}</p>
+            ) : null}
+            <div className="mt-4 flex flex-wrap gap-2" aria-label="Reactions">
+              {LOVE_NOTE_REACTIONS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  className="min-h-11 min-w-11 rounded-full bg-[var(--couples-background)] text-lg"
+                  onClick={() => void react(detailNote.id, emoji)}
+                >
+                  {emoji}
+                  <span className="sr-only">React with {emoji}</span>
+                </button>
+              ))}
+            </div>
+            {detailNote.reactions?.length ? (
+              <p className="mt-2 text-sm text-[var(--couples-muted)]">
+                {detailNote.reactions.map((item) => item.emoji).join(" ")}
+              </p>
             ) : null}
             <div className="mt-6 flex flex-col gap-2">
+              <CouplesSecondaryButton onClick={() => void favorite(detailNote.id)}>
+                {detailNote.isFavorite ? "Remove from saved" : "Save this note"}
+              </CouplesSecondaryButton>
+              <CouplesSecondaryButton
+                onClick={() => {
+                  setReplyToId(detailNote.id);
+                  setBody("");
+                  setDetailNote(null);
+                  setComposerOpen(true);
+                }}
+              >
+                Reply
+              </CouplesSecondaryButton>
               <CouplesSecondaryButton onClick={() => setDetailNote(null)}>Close</CouplesSecondaryButton>
               <button
                 type="button"

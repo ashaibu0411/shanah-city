@@ -16,6 +16,10 @@ const CALENDAR_COPY = {
     title: "Shared calendar",
     body: "Your partner cancelled a shared plan. Tap to open.",
   },
+  reminder: {
+    title: "Shared calendar",
+    body: "A shared plan is coming up. Tap to open.",
+  },
 } as const;
 
 export type CoupleCalendarNotifyKind = keyof typeof CALENDAR_COPY;
@@ -66,7 +70,18 @@ export function calendarDedupeKey(kind: CoupleCalendarNotifyKind, event: CoupleC
   const id = event.id.trim();
   if (!id) throw new Error("Invalid calendar event.");
   if (kind === "updated") return `couple-calendar:updated:${id}:${eventFingerprint(event)}`;
+  if (kind === "reminder") return `couple-calendar:reminder:${id}:${eventFingerprint(event)}`;
   return `couple-calendar:${kind}:${id}`;
+}
+
+export function calendarReminderPush(eventId: string, occurrenceStartIso: string, timezone: string, offsetMin: number) {
+  const date = calendarDateKey(occurrenceStartIso, timezone);
+  return {
+    title: CALENDAR_COPY.reminder.title,
+    body: CALENDAR_COPY.reminder.body,
+    url: date ? `/couples/marriage/calendar?date=${date}` : "/couples/marriage/calendar",
+    dedupeKey: `couple-calendar-reminder:${eventId}:${occurrenceStartIso}:${offsetMin}`,
+  };
 }
 
 export function calendarPush(kind: CoupleCalendarNotifyKind, event: CoupleCalendarNotifyEvent) {

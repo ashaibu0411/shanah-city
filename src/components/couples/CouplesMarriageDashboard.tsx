@@ -93,6 +93,13 @@ export function CouplesMarriageDashboard({
   const [partnerAvatarUrl, setPartnerAvatarUrl] = useState<string | null>(null);
   const [partnerUpdatedAt, setPartnerUpdatedAt] = useState<string | null>(null);
   const [nextMoment, setNextMoment] = useState<CoupleCalendarPlannable | null>(null);
+  const [unreadNotes, setUnreadNotes] = useState(0);
+  const [devotionLabel, setDevotionLabel] = useState<string | null>(null);
+  const [gameLabel, setGameLabel] = useState<string | null>(null);
+  const [diagnostics, setDiagnostics] = useState<
+    { id: string; kind: string; providerStatus: string; attempted: boolean; pushEnabled: boolean; href: string }[]
+  >([]);
+  const [diagnosticNote, setDiagnosticNote] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -134,6 +141,39 @@ export function CouplesMarriageDashboard({
         if (!response.ok) return;
         const items = (data.items ?? []) as CoupleCalendarPlannable[];
         setNextMoment(pickNextMoment(items));
+      }),
+      fetch("/api/couples/love-notes").then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) return;
+        setUnreadNotes(Number(data.unreadCount ?? 0));
+      }),
+      fetch("/api/couples/devotionals").then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) return;
+        const todayId = data.todayDevotionalId as string | null;
+        const items = Array.isArray(data.devotionals) ? data.devotionals : [];
+        const today = items.find((item: { id?: string; readByMe?: boolean }) => item.id === todayId);
+        if (!today) {
+          setDevotionLabel(null);
+          return;
+        }
+        setDevotionLabel(today.readByMe ? "You have read today's devotion" : "Today's devotion is waiting");
+      }),
+      fetch("/api/couples/notify-diagnostics").then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) return;
+        setDiagnostics(Array.isArray(data.items) ? data.items.slice(0, 5) : []);
+        setDiagnosticNote(typeof data.note === "string" ? data.note : null);
+      }),
+      fetch("/api/couples/games").then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) return;
+        const phase = data.phase as string | undefined;
+        if (data.spouseSubmitted && phase && phase !== "revealed") {
+          setGameLabel("Your partner has answered in Know Your Spouse");
+        } else {
+          setGameLabel(null);
+        }
       }),
     ])
       .catch(() => undefined)
@@ -201,6 +241,30 @@ export function CouplesMarriageDashboard({
           </div>
         ) : (
           <>
+            <ul className="mt-6 space-y-2 text-sm text-[var(--couples-text)]">
+              {unreadNotes > 0 ? (
+                <li>
+                  <Link href="/couples/marriage/love-notes" className="font-semibold text-[var(--couples-text)] underline decoration-[var(--couples-blush)] underline-offset-4">
+                    {unreadNotes} unread love {unreadNotes === 1 ? "note" : "notes"}
+                  </Link>
+                </li>
+              ) : null}
+              {devotionLabel ? (
+                <li>
+                  <Link href="/couples/marriage/devotionals" className="font-semibold text-[var(--couples-text)] underline decoration-[var(--couples-blush)] underline-offset-4">
+                    {devotionLabel}
+                  </Link>
+                </li>
+              ) : null}
+              {gameLabel ? (
+                <li>
+                  <Link href="/couples/marriage/games" className="font-semibold text-[var(--couples-text)] underline decoration-[var(--couples-blush)] underline-offset-4">
+                    {gameLabel}
+                  </Link>
+                </li>
+              ) : null}
+            </ul>
+
             <div className="mt-8 grid grid-cols-2 gap-3">
               {COUPLES_MARRIAGE_FEATURE_CARDS.map((card) => (
                 <CouplesMarriageFeatureCard
@@ -212,6 +276,26 @@ export function CouplesMarriageDashboard({
                 />
               ))}
             </div>
+
+            {diagnosticNote ? (
+              <section className="mt-8">
+                <h3 className="font-[family-name:var(--font-couples-display)] text-[1.125rem] font-semibold text-[var(--couples-text)]">
+                  Notification status
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--couples-muted)]">{diagnosticNote}</p>
+                {diagnostics.length ? (
+                  <ul className="mt-3 space-y-2 text-sm text-[var(--couples-text)]">
+                    {diagnostics.map((item) => (
+                      <li key={item.id} className="rounded-xl bg-[var(--couples-surface)] px-3 py-2">
+                        {item.kind} · {item.providerStatus}
+                        {item.attempted ? " · delivery attempted" : ""}
+                        {item.pushEnabled ? "" : " · notifications off"}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </section>
+            ) : null}
 
             <section className="mt-8">
               <h3 className="font-[family-name:var(--font-couples-display)] text-[1.125rem] font-semibold text-[var(--couples-text)]">

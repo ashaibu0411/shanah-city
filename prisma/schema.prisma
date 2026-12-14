@@ -1957,13 +1957,21 @@ model CoupleCalendarEvent {
   startAt      DateTime
   endAt        DateTime?
   allDay       Boolean   @default(false)
-  timezone     String    @default("America/Denver")
-  recurrence   String?
-  reminderMin  Int?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  timezone        String    @default("America/Denver")
+  recurrence      String?
+  recurrenceEnd   DateTime?
+  customInterval  Int?
+  customUnit      String?
+  reminderMin     Int?
+  reminderMinutes String?
+  seriesId        String?
+  occurrenceKey   String?
+  cancelled       Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   @@index([coupleLinkId, startAt])
+  @@index([seriesId])
 }
 
 model CoupleLoveNote {
@@ -1972,9 +1980,32 @@ model CoupleLoveNote {
   fromUserId   String
   noteType     String    @default("appreciation")
   body         String
-  scriptureRef String?
-  readAt       DateTime?
-  createdAt    DateTime  @default(now())
+  scriptureRef    String?
+  readAt          DateTime?
+  replyToId       String?
+  scheduledFor    DateTime?
+  deliveredAt     DateTime?
+  reactionsJson   String    @default("[]")
+  favoriteUserIds String    @default("[]")
+  createdAt       DateTime  @default(now())
+
+  @@index([coupleLinkId, createdAt])
+  @@index([scheduledFor])
+}
+
+model CoupleNotifyDiagnostic {
+  id                   String   @id
+  coupleLinkId         String
+  recipientUserId      String
+  kind                 String
+  dedupeKey            String
+  pushEnabled          Boolean
+  hasWebSubscription   Boolean
+  hasNativeToken       Boolean
+  attempted            Boolean
+  providerStatus       String
+  href                 String
+  createdAt            DateTime @default(now())
 
   @@index([coupleLinkId, createdAt])
 }

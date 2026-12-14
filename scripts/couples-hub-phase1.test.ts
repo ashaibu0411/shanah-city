@@ -124,7 +124,7 @@ assert.doesNotMatch(loveServer, /title:\s*"Love note"/);
 const calendarServer = readFileSync(join(root, "src/lib/couple-calendar-server.ts"), "utf8");
 assert.match(calendarServer, /notifyCalendarPartner\(link, user\.id, "created", record\)/);
 assert.match(calendarServer, /notifyCalendarPartner\(link, user\.id, "updated", updated\)/);
-assert.match(calendarServer, /notifyCalendarPartner\(link, user\.id, "cancelled", event\)/);
+assert.match(calendarServer, /notifyCalendarPartner\(link, user\.id, "cancelled", (event|master)\)/);
 
 const serviceWorker = readFileSync(join(root, "public/sw.js"), "utf8");
 assert.match(serviceWorker, /notificationclick/);
