@@ -147,7 +147,8 @@ export function CouplesLoveStudio() {
         reader.onload = () => {
           const dataBase64 = String(reader.result ?? "");
           void post({ action: "media", kind: "voice", contentType: blob.type || "audio/webm", dataBase64, durationMs }).then((saved) => {
-            if (saved && typeof saved.id === "string") setDesign((current) => (current ? { ...current, voiceMediaId: saved.id } : current));
+            const mediaId = saved && typeof saved.id === "string" ? saved.id : "";
+            if (mediaId) setDesign((current) => (current ? { ...current, voiceMediaId: mediaId } : current));
           });
         };
         reader.readAsDataURL(blob);
@@ -165,7 +166,10 @@ export function CouplesLoveStudio() {
     }
   }
 
-  const shown = templates.filter((item) => (category === "favorites" ? favorites.includes(item.slug || item.templateSlug) : item.category === category));
+  const shown = templates.filter((item) => {
+    const slug = item.slug || item.templateSlug || "";
+    return category === "favorites" ? favorites.includes(slug) : item.category === category;
+  });
 
   if (design) {
     return (
@@ -281,16 +285,19 @@ export function CouplesLoveStudio() {
           </section>
         ) : null}
         <ul className="mt-5 grid gap-4">
-          {shown.map((template) => (
-            <li key={template.slug || template.templateSlug}>
-              <button type="button" className="block w-full text-left" onClick={() => openTemplate({ ...template, templateSlug: template.slug || template.templateSlug, font: "display", recipientName: "", photoMediaId: null, voiceMediaId: null })}>
-                <LoveStudioCard design={{ ...template, templateSlug: template.slug || template.templateSlug, font: "display", recipientName: "", photoMediaId: null, voiceMediaId: null, scriptureRef: template.scriptureRef || "", scriptureText: template.scriptureText || "", caption: template.caption || "" }} />
+          {shown.map((template) => {
+            const slug = template.slug || template.templateSlug || "";
+            return (
+            <li key={slug}>
+              <button type="button" className="block w-full text-left" onClick={() => openTemplate({ ...template, templateSlug: slug, font: "display", recipientName: "", photoMediaId: null, voiceMediaId: null })}>
+                <LoveStudioCard design={{ ...template, templateSlug: slug, font: "display", recipientName: "", photoMediaId: null, voiceMediaId: null, scriptureRef: template.scriptureRef || "", scriptureText: template.scriptureText || "", caption: template.caption || "" }} />
               </button>
-              <button type="button" className="mt-2 min-h-11 text-sm" onClick={() => void post({ action: "favorite", templateSlug: template.slug || template.templateSlug })}>
-                {favorites.includes(template.slug || template.templateSlug) ? "Saved template" : "Save template"}
+              <button type="button" className="mt-2 min-h-11 text-sm" onClick={() => void post({ action: "favorite", templateSlug: slug })}>
+                {favorites.includes(slug) ? "Saved template" : "Save template"}
               </button>
             </li>
-          ))}
+            );
+          })}
         </ul>
         {sent.length > 0 ? (
           <section className="mt-6">

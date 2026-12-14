@@ -49,6 +49,7 @@ export type CoupleLoveNoteView = CoupleLoveNoteRecord & {
   isFavorite: boolean;
   isScheduled: boolean;
   studio?: {
+    templateSlug: string;
     layout: string;
     motif: string;
     paper: string;

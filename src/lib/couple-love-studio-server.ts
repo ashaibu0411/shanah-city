@@ -288,7 +288,7 @@ export async function saveLoveStudioMedia(user: PublicMember, input: { kind: str
   if (!bytes.length) throw new Error("The file was empty.");
   let contentType = input.contentType;
   if (kind === "photo") {
-    bytes = stripJpegMetadata(bytes);
+    bytes = Buffer.from(stripJpegMetadata(bytes));
     if (bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new Error("Photographs must be JPEG images.");
     if (bytes.length > MAX_IMAGE) throw new Error("Photograph must be under about 900 KB.");
     contentType = "image/jpeg";
