@@ -75,7 +75,7 @@ Phase 1 left the redesign, recurrence, and games for later. Those first two are 
 
 ## Content library and daily connection
 
-Status: implemented on `feature/couples-content-center`. Production deployment is recorded after this branch is merged. Migration `20261214050000_couples_content_center` is additive and is applied only after a recovery snapshot.
+Status: pull request #358. Migration `20261214050000_couples_content_center` was applied after snapshot `snap-round-sky-au704lr4` (`pre-couples-content-center-20261214`, 2026-12-14T04:48:26Z). Existing couple links, love notes, calendar events, and game sessions were unchanged (4, 2, 3, and 0). The new tables were empty. Production deployment is recorded when this pull request merges. No production test push was sent.
 
 ### Library
 
