@@ -13,7 +13,10 @@ const TABS = [
 ] as const;
 
 const MORE_LINKS = [
+  { label: "Daily", href: "/couples/marriage/daily" },
   { label: "Devotionals", href: "/couples/marriage/devotionals" },
+  { label: "Marriage library", href: "/couples/marriage/devotionals/library" },
+  { label: "Intimacy Corner", href: "/couples/marriage/intimacy" },
   { label: "Prayer journal", href: "/couples/marriage/prayer" },
   { label: "Check-in", href: "/couples/marriage/check-in" },
   { label: "Goals", href: "/couples/marriage/goals" },

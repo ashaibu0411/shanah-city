@@ -2,14 +2,9 @@ import type { PublicMember } from "@/lib/auth-types";
 import { assertActiveCoupleWorkspace } from "@/lib/couple-workspace-access-server";
 import { partnerIdFromLink } from "@/lib/couple-link-utils";
 import { getUserById } from "@/lib/auth-server";
-import {
-  contentById,
-  formatById,
-  GAME_MOODS,
-  libraryCounts,
-  publishedFormats,
-  type GameMood,
-} from "@/lib/couple-game-catalog";
+import { formatById, GAME_MOODS, publishedFormats, type GameMood } from "@/lib/couple-game-catalog";
+import { libraryReport } from "@/lib/couple-content-library";
+import { contentLookup, playablePool } from "@/lib/couple-content-server";
 import {
   currentItem,
   deckSize,
@@ -58,15 +53,25 @@ async function requireSession(user: PublicMember, sessionId: string) {
   return { link, session, partnerId };
 }
 
+function weeklyFeatured(now = new Date()) {
+  const formats = publishedFormats().filter((format) => format.category !== "intimacy");
+  const parts = getZonedDateParts(now);
+  const week = Math.floor(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / 86400000 / 7);
+  return formats[week % formats.length] ?? formats[0];
+}
+
 async function playerView(user: PublicMember, session: GameSessionRecord, partnerId: string): Promise<EngineCardView | null> {
   const answers = await store().listEngineAnswers(session.id);
   const partner = await getUserById(partnerId);
+  const ids = session.publicPick ? [...session.contentIds, session.publicPick] : session.contentIds;
+  const lookup = await contentLookup(ids);
   return viewForPlayer({
     session,
     answers,
     userId: user.id,
     partnerId,
     partnerName: partner?.name ?? "Your spouse",
+    lookup,
   });
 }
 
@@ -83,12 +88,12 @@ export async function getCoupleGamesHome(user: PublicMember) {
   const continueSession = sessions.find((session) => session.status === "active") ?? null;
   const invitations = sessions.filter((session) => session.status === "invited" && session.hostUserId !== user.id);
   const recent = [...sessions].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 4);
-  const daily = sessions.find((session) => session.formatId === "seven-days" && session.status === "active") ?? null;
+  const report = libraryReport();
   return {
     moods: GAME_MOODS,
     mood,
-    library: libraryCounts(),
-    featured: formats.find((format) => format.featured) ?? formats[0],
+    library: { total: report.published, byCategory: report.byCategory, byStatus: report.byStatus },
+    featured: weeklyFeatured(),
     formats: formats.map((format) => ({
       ...format,
       played: played.has(format.id),
@@ -110,10 +115,13 @@ export async function getCoupleGamesHome(user: PublicMember) {
       title: formatById(session.formatId)?.title ?? "Game",
       status: session.status,
     })),
-    daily: daily
-      ? { id: daily.id, title: "Seven Days of Love", cursor: daily.cursor, total: daily.contentIds.length }
-      : { id: null, title: "Daily Love Challenge", prompt: "Start seven small practices. Progress stays on your account." },
+    daily: {
+      href: "/couples/marriage/daily",
+      title: "Daily Love Challenge",
+      prompt: "One practice for today. Nothing is lost if you skip it.",
+    },
     seenCount: seen.length,
+    recentlyPublished: report.published,
   };
 }
 
@@ -126,9 +134,16 @@ export async function startCoupleGame(user: PublicMember, body: Record<string, u
   }
   const seen = new Set(await store().listSeenContent(link.id));
   const replay = body.replay === true;
-  const pool = unseenContent(format, seen, replay);
+  const pool = unseenContent(format, seen, replay, await playablePool(format.id));
   if (pool.length === 0) {
-    return { exhausted: true as const, formatId: format.id };
+    const alternatives = [];
+    for (const candidate of publishedFormats()) {
+      if (candidate.id === format.id || candidate.category === "intimacy" || !candidate.live) continue;
+      const other = unseenContent(candidate, seen, false, await playablePool(candidate.id));
+      if (other.length > 0) alternatives.push({ id: candidate.id, title: candidate.title });
+      if (alternatives.length >= 3) break;
+    }
+    return { exhausted: true as const, formatId: format.id, alternatives, replayAvailable: true };
   }
   const count = Math.min(deckSize(format), pool.length);
   const contentIds = format.mechanic === "wheel" ? [] : pool.slice(0, count).map((item) => item.id);
@@ -176,8 +191,9 @@ export async function spinCoupleGame(user: PublicMember, sessionId: string) {
     return { view: await playerView(user, session, partnerId) };
   }
   const seen = new Set(await store().listSeenContent(link.id));
-  const pool = unseenContent(format, seen, false);
-  const pick = (pool[0] ?? unseenContent(format, new Set(), true)[0]);
+  const available = await playablePool(format.id);
+  const pool = unseenContent(format, seen, false, available);
+  const pick = pool[0] ?? unseenContent(format, new Set(), true, available)[0];
   if (!pick) throw new Error("There is nothing on the wheel yet.");
   const next = await store().updateEngineSession(session.id, {
     publicPick: pick.id,
@@ -195,7 +211,9 @@ export async function submitCoupleGameAnswer(user: PublicMember, sessionId: stri
   if (session.status === "invited") throw new Error("Accept the invitation before you play.");
   if (session.status === "declined" || session.status === "completed") throw new Error("This game is finished.");
   const format = formatById(session.formatId);
-  const item = currentItem(session);
+  const ids = session.publicPick ? [...session.contentIds, session.publicPick] : session.contentIds;
+  const lookup = await contentLookup(ids);
+  const item = currentItem(session, lookup);
   if (!format || !item) throw new Error("Spin or start the round first.");
   if (body.choiceId !== undefined && (format.mechanic === "choice-match" || format.mechanic === "vote")) {
     const choice = String(body.choiceId);
@@ -225,6 +243,7 @@ export async function submitCoupleGameAnswer(user: PublicMember, sessionId: stri
     userId: user.id,
     partnerId,
     partnerName: (await getUserById(partnerId))?.name ?? "Your spouse",
+    lookup,
   });
   if (view && !view.partnerSubmitted && view.iSubmitted) {
     notifyPartner(link, user.id, format.mechanic === "challenge" ? "turn" : "round", session);
@@ -242,7 +261,8 @@ export async function advanceCoupleGame(user: PublicMember, sessionId: string) {
   const { link, session, partnerId } = await requireSession(user, sessionId);
   const view = await playerView(user, session, partnerId);
   if (!view || !roundComplete(view)) throw new Error("Finish this round together before moving on.");
-  const item = currentItem(session);
+  const lookup = await contentLookup(session.contentIds);
+  const item = currentItem(session, lookup);
   if (item) await store().markContentSeen({ coupleLinkId: link.id, contentId: item.id, sessionId: session.id });
   if (session.cursor + 1 >= session.contentIds.length) {
     const next = await store().updateEngineSession(session.id, { status: "completed" });
@@ -270,7 +290,9 @@ export async function setCoupleGameMood(user: PublicMember, mood: string) {
 export async function saveCoupleGameToCalendar(user: PublicMember, sessionId: string, body: Record<string, unknown>) {
   if (body.confirm !== true) throw new Error("Confirm before adding this to your calendar.");
   const { session } = await requireSession(user, sessionId);
-  const item = contentById(session.publicPick ?? session.contentIds[session.cursor] ?? "");
+  const ids = session.publicPick ? [...session.contentIds, session.publicPick] : session.contentIds;
+  const lookup = await contentLookup(ids);
+  const item = lookup(session.publicPick ?? session.contentIds[session.cursor] ?? "");
   if (!item) throw new Error("There is no plan to save yet.");
   const dateKey = String(body.dateKey ?? getZonedDateParts().dateKey);
   await createCoupleCalendarEventForUser(user, {

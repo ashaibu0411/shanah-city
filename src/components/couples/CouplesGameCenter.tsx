@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CouplesGameOverlay } from "@/components/couples/CouplesGameOverlay";
 import { CouplesPrimaryButton, CouplesSecondaryButton } from "@/components/couples/design-system";
@@ -26,7 +27,7 @@ type GamesHome = {
   continueSession: { id: string; formatId: string; title: string } | null;
   invitations: { id: string; title: string }[];
   recent: { id: string; title: string; status: string }[];
-  daily: { id: string | null; title: string; cursor?: number; total?: number; prompt?: string };
+  daily: { href?: string; title: string; prompt?: string };
 };
 
 async function postEngine(body: Record<string, unknown>) {
@@ -82,6 +83,7 @@ export function CouplesGameCenter({
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmDate, setConfirmDate] = useState(false);
   const [exhausted, setExhausted] = useState<string | null>(null);
+  const [alternatives, setAlternatives] = useState<{ id: string; title: string }[]>([]);
 
   const loadHome = useCallback(() => {
     if (locked) return Promise.resolve();
@@ -130,6 +132,7 @@ export function CouplesGameCenter({
       const data = await postEngine({ action: "start", formatId, ...extra });
       if (data.exhausted) {
         setExhausted(formatId);
+        setAlternatives(Array.isArray(data.alternatives) ? (data.alternatives as { id: string; title: string }[]) : []);
         return;
       }
       const session = data.session as { id: string };
@@ -179,15 +182,16 @@ export function CouplesGameCenter({
 
       {home?.daily ? (
         <Section title="Daily Love Challenge">
-          <RowButton
-            label={home.daily.title}
-            detail={
-              home.daily.id
-                ? `Day ${Math.min((home.daily.cursor ?? 0) + 1, home.daily.total ?? 7)} of ${home.daily.total ?? 7}`
-                : home.daily.prompt
-            }
-            onClick={() => (home.daily.id ? void openSession(home.daily.id) : void start("seven-days"))}
-          />
+          <Link
+            href={home.daily.href ?? "/couples/marriage/daily"}
+            className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-[var(--couples-border)]"
+          >
+            <span>
+              <span className="block text-sm font-semibold text-[var(--couples-text)]">{home.daily.title}</span>
+              {home.daily.prompt ? <span className="mt-0.5 block text-xs text-[var(--couples-muted)]">{home.daily.prompt}</span> : null}
+            </span>
+            <span aria-hidden className="text-[var(--couples-midnight)]">›</span>
+          </Link>
         </Section>
       ) : null}
 
@@ -320,6 +324,11 @@ export function CouplesGameCenter({
             <CouplesSecondaryButton disabled={busy} onClick={() => setExhausted(null)}>
               Choose another
             </CouplesSecondaryButton>
+            {alternatives.map((format) => (
+              <CouplesSecondaryButton key={format.id} disabled={busy} onClick={() => void start(format.id)}>
+                {format.title}
+              </CouplesSecondaryButton>
+            ))}
           </div>
         </div>
       ) : null}

@@ -2183,6 +2183,100 @@ model CoupleGameMood {
   @@id([coupleLinkId, userId])
 }
 
+model CoupleHubContent {
+  id         String    @id
+  sourceKey  String    @unique
+  kind       String
+  category   String
+  formatId   String?
+  title      String    @default("")
+  prompt     String
+  bodyJson   String    @default("{}")
+  audience   String    @default("couple")
+  status     String    @default("draft")
+  publishAt  DateTime?
+  revision   Int       @default(1)
+  createdBy  String?
+  updatedBy  String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([status, category])
+  @@index([formatId, status])
+  @@index([kind, status])
+}
+
+model CoupleHubContentRevision {
+  id        String   @id
+  contentId String
+  revision  Int
+  prompt    String
+  status    String
+  bodyJson  String   @default("{}")
+  editedBy  String?
+  createdAt DateTime @default(now())
+
+  @@index([contentId, revision])
+}
+
+model CoupleDailyAssignment {
+  id           String   @id
+  coupleLinkId String
+  dateKey      String
+  contentId    String
+  createdAt    DateTime @default(now())
+
+  @@unique([coupleLinkId, dateKey])
+}
+
+model CoupleDailyCompletion {
+  id           String   @id
+  coupleLinkId String
+  dateKey      String
+  userId       String
+  completedAt  DateTime @default(now())
+
+  @@unique([coupleLinkId, dateKey, userId])
+}
+
+model CoupleDailyFavorite {
+  id           String   @id
+  coupleLinkId String
+  userId       String
+  contentId    String
+  createdAt    DateTime @default(now())
+
+  @@unique([coupleLinkId, userId, contentId])
+}
+
+model CoupleDailyReminder {
+  coupleLinkId String
+  userId       String
+  enabled      Boolean  @default(false)
+  updatedAt    DateTime @updatedAt
+
+  @@id([coupleLinkId, userId])
+}
+
+model CoupleIntimacyConsent {
+  coupleLinkId   String
+  userId         String
+  adultConfirmed Boolean  @default(false)
+  status         String
+  updatedAt      DateTime @updatedAt
+
+  @@id([coupleLinkId, userId])
+}
+
+model CoupleMarriageDevotionRead {
+  coupleLinkId String
+  contentId    String
+  userId       String
+  readAt       DateTime @default(now())
+
+  @@id([coupleLinkId, contentId, userId])
+}
+
 model CoupleHubAnnouncement {
   groupId       String   @id
   title         String
