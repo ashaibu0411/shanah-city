@@ -14,6 +14,7 @@ const TABS = [
 
 const MORE_LINKS = [
   { label: "Daily", href: "/couples/marriage/daily" },
+  { label: "Academy", href: "/couples/marriage/academy" },
   { label: "Devotionals", href: "/couples/marriage/devotionals" },
   { label: "Marriage library", href: "/couples/marriage/devotionals/library" },
   { label: "Intimacy Corner", href: "/couples/marriage/intimacy" },

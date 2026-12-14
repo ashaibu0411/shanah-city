@@ -7384,6 +7384,9 @@ body[data-couples-composer="true"] .couples-hub-dock {
 .couples-hub-more__panel {
   display: grid;
   width: min(24rem, 100%);
+  max-height: min(70vh, calc(100dvh - 7rem - env(safe-area-inset-bottom)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   gap: 0.35rem;
   border-radius: 1.25rem;
   background: var(--couples-surface);

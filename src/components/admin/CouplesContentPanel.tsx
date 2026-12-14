@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { CouplesAcademyEditor } from "@/components/admin/CouplesAcademyEditor";
 import { Button, Card } from "@/components/ui";
 
 type EditorItem = {
@@ -260,6 +261,7 @@ export function CouplesContentPanel() {
           Import drafts
         </Button>
       </Card>
+      <CouplesAcademyEditor />
     </div>
   );
 }

@@ -2021,6 +2021,94 @@ model CoupleNotifyPreference {
   updatedAt      DateTime @updatedAt
 }
 
+model CoupleAcademyCourse {
+  id                String    @id
+  slug              String    @unique
+  title             String
+  summary           String
+  category          String
+  sortOrder         Int
+  status            String    @default("draft")
+  featured          Boolean   @default(false)
+  publishAt         DateTime?
+  certificateTitle  String
+  createdBy         String?
+  updatedBy         String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([status, sortOrder])
+}
+
+model CoupleAcademyLesson {
+  id               String   @id
+  courseId         String
+  slug             String
+  sortOrder        Int
+  title            String
+  scriptureRef     String
+  scriptureText    String
+  teaching         String
+  discussionJson   String   @default("[]")
+  reflectionPrompt String
+  assignment       String
+  prayersJson      String   @default("[]")
+  videoUrl         String?
+  status           String   @default("draft")
+  updatedAt        DateTime @updatedAt
+
+  @@unique([courseId, slug])
+  @@index([courseId, sortOrder])
+}
+
+model CoupleAcademyProgress {
+  id           String    @id
+  coupleLinkId String
+  userId       String
+  lessonId     String
+  completedAt  DateTime?
+  saved        Boolean   @default(false)
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([userId, lessonId])
+  @@index([coupleLinkId])
+}
+
+model CoupleAcademyReflection {
+  id           String   @id
+  coupleLinkId String
+  userId       String
+  lessonId     String
+  body         String
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, lessonId])
+}
+
+model CoupleAcademyAssignment {
+  id           String   @id
+  coupleLinkId String
+  userId       String
+  lessonId     String
+  body         String
+  shared       Boolean  @default(false)
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, lessonId])
+  @@index([coupleLinkId, lessonId])
+}
+
+model CoupleAcademyCertificate {
+  id           String   @id
+  coupleLinkId String
+  userId       String
+  courseId     String
+  holderName   String
+  issuedAt     DateTime @default(now())
+
+  @@unique([userId, courseId])
+}
+
 model CoupleCheckInWeek {
   id           String   @id
   coupleLinkId String
