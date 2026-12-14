@@ -242,3 +242,27 @@ Physical iPhone and Android display of an academy invitation is not verified. An
 ### Rollback
 
 Drop only the academy tables, in this order: `CoupleAcademyCertificate`, `CoupleAcademyAssignment`, `CoupleAcademyReflection`, `CoupleAcademyProgress`, `CoupleAcademyLesson`, `CoupleAcademyCourse`. Do not drop love notes, calendars, memories, notification preferences, or couple links.
+
+## Love Studio
+
+Status: released for member use. Pull request #372 merged at `04e89a382a8ab51fe85a430bfab6355743444df1`. Production deployment `dpl_EsxgCpN5MsULi2GDMrY7w5icJWmR` on shanahcity.org. Snapshot before the tables: `snap-holy-block-aufqfgym` (`pre-couples-love-studio-20261214`, 2026-12-14T23:14:21Z) on `br-shy-math-aujxfhs0`. Migration `20261214220000_couple_love_studio` adds template, card, draft, media, and favorite tables. After the tables existed, couple links were 4 and love notes were 5. Template rows were 0, cards 0, drafts 0, media 0, and favorites 0. Academy courses were still 0 and lessons were still 0. The migration did not insert templates and did not change existing couple records. Templates are inserted the first time a linked member or a content editor opens Love Studio, and only when a slug is missing.
+
+### What shipped
+
+- Power Couples → More → Love Studio, and Love Notes → Open Love Studio. The studio uses the existing love-note inbox, schedule, and linked-partner check. It does not create a second message list.
+- The card library has 190 original designs: romantic 30, appreciation 20, good morning 15, good night 15, anniversary 20, birthday 15, encouragement 20, forgiveness and reconciliation 15, scripture and blessings 20, and just because 20. Each card has its own message. Artwork is original line motifs and the couples typefaces. They are published so a linked couple can send one. An editor can revise, unpublish, or archive a template in the existing Couples content page. A sent card keeps the design that was sent.
+- The editor is a full-screen sheet with back, cancel, and send or schedule. The footer stays above the keyboard inset and the home-indicator safe area. A member can change the message, the spouse's name, an approved paper, ink, or accent, and the type style, then preview, save a draft, send now, or schedule. A photograph can include a short caption. A failed send leaves the card on screen.
+- Voice recording starts only after Record is tapped. The page shows a fallback when the phone cannot record. Playback uses controls and does not start by itself. Recordings stop at 45 seconds and stay under about 1 MB. Photographs are re-encoded as JPEG, location metadata is removed, and the file stays under about 900 KB. Media is served only to the signed-in sender, or to the linked recipient after the note is delivered. A scheduled attachment stays unavailable to the recipient until delivery. Unlinking removes that access. Existing rows are kept until the broader retention decision.
+- Alerts use the existing love-notes preference, quiet hours, and one delivery key per note. The lock screen says a love card, a voice message, or a surprise is waiting. It does not include the message, a photograph, a recording, or relationship detail. A scheduled card does not alert at the moment it is scheduled. No production test alert was sent.
+
+### Editorial status
+
+The 190 templates are published for member testing and can be edited in Couples content. They are original designs, not licensed photographs of people. The 12 Academy courses and 76 lessons stay unpublished. Intimacy Corner stays closed. Content editors can manage templates and cannot open private messages, drafts, photographs, or recordings.
+
+### Phone check still open
+
+Physical iPhone and Android recording, playback, photograph upload, keyboard behavior, and lock-screen display are not verified on a real phone. An inbox row or a provider acceptance is not proof the phone showed an alert.
+
+### Rollback
+
+Drop only the Love Studio tables, in this order: `CoupleLoveStudioFavorite`, `CoupleLoveStudioMedia`, `CoupleLoveStudioDraft`, `CoupleLoveStudioCard`, `CoupleLoveStudioTemplate`. Do not drop love notes, academy rows, calendars, memories, or notification preferences.
