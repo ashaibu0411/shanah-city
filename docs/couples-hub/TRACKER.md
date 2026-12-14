@@ -217,3 +217,28 @@ Do this yourselves. Do not treat this tracker as a completed phone test.
 ### Rollback
 
 `DROP TABLE IF EXISTS "CoupleNotifyPreference";` Do not drop inbox rows, subscriptions, native tokens, memories, notes, or calendar events.
+
+## Marriage Academy
+
+Status: released as draft infrastructure. Pull request #370 merged at `6ffc7e92b00a028f515a5b3befcb0191aba523cd`. Production deployment `dpl_JBmvq8m5C84t5iHXJB6cQBrjVbYX` on shanahcity.org. Snapshot before the tables: `snap-gentle-cherry-aum8t1kd` (`pre-couples-academy-20261214`, 2026-12-14T21:22:04Z) on `br-shy-math-aujxfhs0`. Migration `20261214200000_couple_academy` adds course, lesson, progress, reflection, assignment, and certificate tables. After the tables existed, couple links were still 4. Course rows were 0, lesson rows were 0, and reflections were 0. The migration did not insert teaching and did not change existing couple records.
+
+### What shipped
+
+- Power Couples → More → Academy. The library, a course, and a lesson page are in place. Both partners can learn separately. Completion is shared as a yes or no. A saved lesson stays with the person who saved it.
+- Twelve courses and 76 lessons are written in the application as draft teaching. They are not published. Members see that courses are being prepared. Opening a draft address does not start the course. No video address is attached, and the lesson page says no video has been added.
+- The same Couples content page now includes the academy editor: create a course or lesson, edit teaching, reorder lessons, preview, mark reviewed, publish, schedule a future publication time, archive, and set the certificate title. Publication requires review first. A future publication time stays hidden from members until that time.
+- A private reflection is stored only for the person who wrote it. The editor list and the spouse's lesson do not receive it. A practical assignment is shared only when that person offers it. The lock-screen text for an invitation or a shared assignment does not include the writing.
+- A certificate is created only after that person finishes every lesson of a published course. The name on it is the member's own name.
+- Academy invitations and shared assignments use the existing phone-alert path and the new Marriage Academy preference, which starts on. Quiet hours and the master phone switch still apply. No production test alert was sent.
+
+### Editorial status
+
+The teaching is draft. It has not had editorial or pastoral approval. Do not publish a course from the content center until that review is done. Intimacy Corner stays closed. The romance course is modest teaching and does not open Intimacy Corner.
+
+### Phone check still open
+
+Physical iPhone and Android display of an academy invitation is not verified. An inbox row or a provider acceptance is not proof the phone showed it.
+
+### Rollback
+
+Drop only the academy tables, in this order: `CoupleAcademyCertificate`, `CoupleAcademyAssignment`, `CoupleAcademyReflection`, `CoupleAcademyProgress`, `CoupleAcademyLesson`, `CoupleAcademyCourse`. Do not drop love notes, calendars, memories, notification preferences, or couple links.
