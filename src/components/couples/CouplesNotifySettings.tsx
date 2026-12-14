@@ -52,6 +52,7 @@ function urlBase64ToUint8Array(base64String: string) {
 
 export function CouplesNotifySettings() {
   const [health, setHealth] = useState<Health | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -63,12 +64,15 @@ export function CouplesNotifySettings() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error ?? "Could not open notification preferences.");
     setHealth(data);
+    setError("");
   }, []);
 
   useEffect(() => {
     setHomeScreen(isHomeScreenApp());
     setPermission(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
-    void load().catch((err) => setError(err instanceof Error ? err.message : "Could not open notification preferences."));
+    void load()
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not open notification preferences."))
+      .finally(() => setLoading(false));
   }, [load]);
 
   async function save(patch: Record<string, unknown>) {
@@ -196,10 +200,18 @@ export function CouplesNotifySettings() {
         <p className="text-base leading-relaxed text-[var(--couples-muted)]">
           These choices belong to you. Your spouse has a separate set. Lock-screen alerts stay general and open the matching page after you sign in.
         </p>
-        {error ? <p className="mt-3 text-base text-[var(--couples-mocha)]">{error}</p> : null}
+        {loading ? <p className="mt-3 text-base">Loading your notification choices.</p> : null}
+        {error ? <p className="mt-3 text-base">{error}</p> : null}
         {status ? <p className="mt-3 text-base leading-relaxed">{status}</p> : null}
+        {!loading && !health && error === "Sign in required." ? (
+          <p className="mt-4">
+            <Link href="/sign-in" className="inline-flex min-h-11 items-center text-base font-semibold underline">
+              Sign in to choose alerts
+            </Link>
+          </p>
+        ) : null}
 
-        <section className="mt-6" aria-labelledby="device-heading">
+        {health ? <section className="mt-6" aria-labelledby="device-heading">
           <h2 id="device-heading" className="text-base font-semibold">This phone</h2>
           <p className="mt-2 text-base leading-relaxed text-[var(--couples-muted)]">
             Permission: {permission === "unsupported" ? "not available in this browser" : permission}. Registered devices on this account: {registered}. Server phone delivery: {health?.configured ? "ready" : "not ready"}.
@@ -223,7 +235,7 @@ export function CouplesNotifySettings() {
               Send a test notification
             </button>
           </div>
-        </section>
+        </section> : null}
 
         {prefs ? (
           <section className="mt-8" aria-labelledby="prefs-heading">
@@ -283,7 +295,7 @@ export function CouplesNotifySettings() {
           </section>
         ) : null}
 
-        <section className="mt-8" aria-labelledby="health-heading">
+        {health ? <section className="mt-8" aria-labelledby="health-heading">
           <h2 id="health-heading" className="text-base font-semibold">Delivery health</h2>
           <p className="mt-2 text-base leading-relaxed text-[var(--couples-muted)]">
             {health?.latest
@@ -293,7 +305,7 @@ export function CouplesNotifySettings() {
           <p className="mt-2 text-base leading-relaxed text-[var(--couples-muted)]">
             {health?.lastOpenedAt ? `A Couples Hub alert was last opened ${new Date(health.lastOpenedAt).toLocaleString()}.` : "No Couples Hub alert has been opened on this account yet."}
           </p>
-        </section>
+        </section> : null}
       </main>
     </div>
   );
