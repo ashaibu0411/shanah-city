@@ -1,11 +1,5 @@
-import {
-  contentById,
-  contentForFormat,
-  formatById,
-  type GameContentItem,
-  type GameFormat,
-  type GameMechanic,
-} from "@/lib/couple-game-catalog";
+import { formatById, type GameContentItem, type GameFormat, type GameMechanic } from "@/lib/couple-game-catalog";
+import { builtInById, INTIMACY_CORNER_ENABLED, isPlayable, playableForFormat, type LibraryRecord } from "@/lib/couple-content-library";
 
 export type GameSessionStatus = "invited" | "active" | "completed" | "declined";
 
@@ -59,9 +53,13 @@ export type EngineCardView = {
   canSaveToCalendar: boolean;
 };
 
-export function unseenContent(format: GameFormat, seen: Set<string>, replay: boolean) {
-  const pool = contentForFormat(format.id).filter((item) => replay || !seen.has(item.id));
-  return pool;
+export function unseenContent(
+  format: GameFormat,
+  seen: Set<string>,
+  replay: boolean,
+  pool = playableForFormat(format.id),
+) {
+  return pool.filter((item) => item.formatId === format.id && (replay || !seen.has(item.id)));
 }
 
 export function deckSize(format: GameFormat) {
@@ -71,10 +69,30 @@ export function deckSize(format: GameFormat) {
   return 1;
 }
 
-export function currentItem(session: GameSessionRecord): GameContentItem | null {
-  if (session.publicPick) return contentById(session.publicPick);
+function defaultLookup(id: string): GameContentItem | null {
+  const record = builtInById(id);
+  if (!record) return null;
+  if (!INTIMACY_CORNER_ENABLED && (record.audience === "intimacy" || record.category === "intimacy" || record.status === "restricted")) {
+    return null;
+  }
+  return isPlayable(record) ? record : null;
+}
+
+export function currentItem(
+  session: GameSessionRecord,
+  lookup: (id: string) => GameContentItem | null = defaultLookup,
+): GameContentItem | null {
+  if (session.publicPick) return lookup(session.publicPick);
   const id = session.contentIds[session.cursor];
-  return id ? contentById(id) ?? null : null;
+  return id ? lookup(id) ?? null : null;
+}
+
+function itemHidden(item: GameContentItem) {
+  const record = item as LibraryRecord;
+  if (!INTIMACY_CORNER_ENABLED && (record.audience === "intimacy" || record.category === "intimacy" || record.status === "restricted")) {
+    return true;
+  }
+  return false;
 }
 
 function submitted(answer: GameAnswerRecord | undefined, mechanic: GameMechanic) {
@@ -91,9 +109,11 @@ export function viewForPlayer(input: {
   userId: string;
   partnerId: string;
   partnerName: string;
+  lookup?: (id: string) => GameContentItem | null;
 }): EngineCardView | null {
   const format = formatById(input.session.formatId);
-  const item = currentItem(input.session);
+  const item = currentItem(input.session, input.lookup);
+  if (item && itemHidden(item)) return null;
   if (!format || !item) return null;
   const mine = input.answers.find((answer) => answer.userId === input.userId && answer.contentId === item.id);
   const theirs = input.answers.find((answer) => answer.userId === input.partnerId && answer.contentId === item.id);

@@ -205,6 +205,12 @@ export function CouplesMarriageDevotionals() {
           <span className="h-11 w-11 shrink-0" aria-hidden />
         </header>
 
+        <p className="px-[var(--couples-page-padding)] pt-3 text-sm">
+          <Link href="/couples/marriage/devotionals/library" className="font-semibold text-[var(--couples-midnight)] underline-offset-2 hover:underline">
+            Marriage library
+          </Link>
+        </p>
+
         <section className="relative mx-[var(--couples-page-padding)] mt-2 overflow-hidden rounded-[var(--couples-radius-hero-home)]">
           <div className="relative h-[clamp(13rem,38vw,17rem)] w-full">
             <Image

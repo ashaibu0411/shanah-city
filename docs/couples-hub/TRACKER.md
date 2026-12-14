@@ -62,8 +62,8 @@ Verified unique published prompts: 53. That is not the 1,000-item library. No in
 
 ### Not in this release
 
-- Couples Content Management Center. Content administrators still have no game-session access because there is no admin reader.
-- Marriage-specific devotional feed, Daily Love Challenges as a separate product beyond the seven-day game, Shared Memories, Date Night Planner, Marriage Check-ins, Shared Dreams and Goals, Gratitude Journal, Couples Prayer Journal, Love Language Profiles, Relationship milestones, and Intimacy Corner. Intimacy Corner stays disabled until its privacy controls and content are reviewed.
+- The content center, daily challenges, and marriage library that followed this release are in the next section. At the time of the games release they were not shipped.
+- Shared Memories, Date Night Planner, Marriage Check-ins, Shared Dreams and Goals, Gratitude Journal, Couples Prayer Journal, Love Language Profiles, and relationship milestones. Intimacy Corner stays disabled until its privacy controls and content are reviewed.
 
 Phase 1 left the redesign, recurrence, and games for later. Those first two are in the Phase 2 section above. The church devotion feed is still what couples read. A live push to a production phone was not sent.
 
@@ -72,3 +72,36 @@ Phase 1 left the redesign, recurrence, and games for later. Those first two are 
 - Notifications go to `partnerIdFromLink` for the active couple, not to church administrators.
 - Push bodies are generic. Logs record delivery counts and dedupe keys, not note text or event notes.
 - A former partner is not in the active link, so the love-note list used by the deep link does not include the new note.
+
+## Content library and daily connection
+
+Status: pull request #358. Migration `20261214050000_couples_content_center` was applied after snapshot `snap-round-sky-au704lr4` (`pre-couples-content-center-20261214`, 2026-12-14T04:48:26Z). Existing couple links, love notes, calendar events, and game sessions were unchanged (4, 2, 3, and 0). The new tables were empty. Production deployment is recorded when this pull request merges. No production test push was sent.
+
+### Library
+
+Verified unique items: 1,016. Published and playable: 914. Restricted: 100. Draft: 2. Reviewed in the built-in library: 0. Editors can move items through draft, reviewed, published, and archived without a deploy.
+
+| Category | Items | Notes |
+| --- | --- | --- |
+| Fun and laughter | 152 | Published |
+| Know your partner | 152 | Published |
+| Deep conversations | 150 | Published |
+| Romance and affection | 150 | Published |
+| Faith and marriage | 100 published cards | Plus 2 draft marriage devotionals in the same category |
+| Relationship challenges | 107 | Includes Seven Days of Love and the separate daily practices |
+| Date night | 103 | Published |
+| Adult intimacy | 100 | Restricted. Not playable |
+
+Formats still served by the existing engine: know-me, match-me, most-likely, rather, truth-dare, wheel, date-roulette, firsts, finish, appreciation, love-language, dream, bingo, faith, heart, mystery-date, adventure, this-or-that, and seven-days. Daily practices use format `daily` and are not part of the seven-day deck. Intimacy cards stay off.
+
+### What this slice adds
+
+- Couples Content Management Center at `/admin/couples-content` for church admins. Search, filters, drafts, scheduled review, bulk import, duplicate detection, preview, revision history, and counts. The content module does not read game answers, love notes, calendars, or intimacy consent answers.
+- Published and due reviewed items join the existing two-player engine. Archived or edited items still open inside a session that already stored their id. Unseen prompts are preferred. An exhausted game can replay or offer another format. The featured game rotates by week.
+- Daily Love Challenges at `/couples/marriage/daily`, separate from Seven Days of Love. One stored practice per couple per day, individual completion, an invitation, optional reminders that default off, favorites, and history. No streak.
+- Marriage library at `/couples/marriage/devotionals/library`, separate from the church devotional feed. The two sample devotionals stay draft until an editor publishes them. Reading uses the Phase 1 reader. Each spouse marks their own reading.
+- Intimacy Corner at `/couples/marriage/intimacy` records an independent opt-in, decline, or withdrawal and shows no cards. `INTIMACY_CORNER_ENABLED` is false. The engine still refuses to start intimacy cards. Intimate prompts are not put in pushes, the content admin export of couple data, or the player view.
+
+### Still open
+
+Shared Memories, Date Night Planner, Marriage Check-ins, Shared Dreams and Goals, Gratitude Journal, Couples Prayer Journal, Love Language Profiles, and relationship milestones. Intimacy Corner activation waits for an explicit privacy and content review. A live push to a production phone was not sent. Physical-device checks for love-note, calendar, game, and daily reminders remain open.

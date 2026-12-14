@@ -29,6 +29,12 @@ export const ADMIN_PORTAL_LINKS = [
     adminOnly: true,
   },
   {
+    href: "/admin/couples-content",
+    label: "Couples content",
+    description: "Library, daily challenges, and marriage devotionals. Private couple answers stay out of this workspace",
+    adminOnly: true,
+  },
+  {
     href: "/admin/communications",
     label: "Communications",
     description: "Prepare SMS, push, email, and WhatsApp messages. Bulk sending and schedules stay off",

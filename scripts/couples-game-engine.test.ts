@@ -103,7 +103,8 @@ async function main() {
   const reopened = await engine.openCoupleGame(ben, week.session.id);
   assert.equal(reopened.session.cursor, 1);
 
-  const ratherIds = catalog.contentForFormat("rather").map((item) => item.id);
+  const contentLibrary = await import("../src/lib/couple-content-library");
+  const ratherIds = contentLibrary.playableForFormat("rather").map((item) => item.id);
   for (const contentId of ratherIds) {
     await seenStore.markContentSeen({ coupleLinkId: pending.id, contentId, sessionId: "seed" });
   }
