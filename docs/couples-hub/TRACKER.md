@@ -26,7 +26,19 @@ Status: implemented on `feature/couples-hub-phase1`. Not a visual redesign.
 
 ## Phase 2 and 3 — visual workspace, notes, and recurring calendar
 
-Status: implemented on `feature/couples-hub-phase2`. Not deployed. Production migration has not been applied. No production test push was sent.
+Status: live in production.
+
+- Pull request: https://github.com/ashaibu0411/shanah-city/pull/354 merged at `93579b076331157a71b17c07ce13435e3d7bc69d`
+- Production deployment: `dpl_XMZefhnrxqcPkJ14ZTe1i1P5wymy`, aliased to shanahcity.org
+- Migration `20261214020000_couples_hub_phase2` applied to Neon project `red-surf-98807264` after snapshot `snap-still-star-aux9f8jm` (`pre-couples-hub-phase2-20261214`)
+- Existing records kept: 4 couple links, 2 love notes, 3 calendar events. New columns default to empty or not cancelled.
+- Scheduler: `/api/cron/couples-reminders` every five minutes. `CRON_SECRET` is set on production. An anonymous call returns 401. The job was not invoked, so no production reminder was sent.
+- Isolated linked-couple test passed for notes, replies, reactions, saved notes, read state, scheduled hiding, weekly, monthly, yearly, custom recurrence, one date, future dates, series cancel, partner authorization, and no reminder after cancellation. Push was not configured in that test, so nothing was delivered to a phone.
+- Production pages show one Couples bar in light desktop and dark phone layouts. More → Shanah City opens the main app.
+
+### Still open on the phone
+
+Sign in on a physical phone and confirm a love note and a calendar change arrive as a notification. Provider acceptance in diagnostics still does not prove the phone displayed it.
 
 ### What this branch adds
 
@@ -37,10 +49,19 @@ Status: implemented on `feature/couples-hub-phase2`. Not deployed. Production mi
 - Reminders run on `/api/cron/couples-reminders` every five minutes. Both partners are notified only when their own push preference allows it. The dedupe key includes the occurrence time, so an edit does not reuse a stale reminder and a cancelled date is not expanded. Copy stays generic.
 - Partner-only notification diagnostics record push enabled, web subscription, native token, whether delivery was attempted, provider accepted or rejected, duplicate prevention, and the path. They do not store note text or event details. Provider acceptance is not treated as proof the phone displayed the alert.
 
-### Still open
+## Still on the development tracker
 
-- Game engine, the 1,000-item library, a marriage-only devotional feed, and Intimacy Corner. See `docs/couples-hub/GAMES-AUDIT.md`.
-- A physical phone check. Automated tests cover recurrence, daylight saving, month length, leap day, reminder keys, and the unchanged love-note payload.
+Do not drop these. The next build is the interactive two-player games engine on its own branch. The others stay queued.
+
+- Interactive Couples Games engine. Current games are audited in `docs/couples-hub/GAMES-AUDIT.md`.
+- 1,000-item game library, drawn so a finished item is not repeated until the unused pool is empty.
+- Daily challenges.
+- Marriage-specific devotional feed. Couples still read the church devotion library.
+- Shared memories.
+- Date night planner improvements beyond the current page.
+- Marriage check-ins.
+- Shared goals.
+- Adult-only Intimacy Corner. It stays off until a couple turns it on. No public scores.
 
 Phase 1 left the redesign, recurrence, and games for later. Those first two are in the Phase 2 section above. The church devotion feed is still what couples read. A live push to a production phone was not sent.
 
