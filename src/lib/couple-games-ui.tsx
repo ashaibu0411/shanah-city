@@ -138,7 +138,7 @@ export function CouplesGameListIcon({ icon }: { icon: CouplesGameListItem["icon"
 export function CouplesGamesHero() {
   return (
     <section
-      className="relative mx-[var(--couples-page-padding)] mt-2 overflow-hidden rounded-[22px] bg-gradient-to-br from-[#3d1f4a] via-[#5c2d6e] to-[#2a1840] px-6 py-7 text-center text-white shadow-md ring-1 ring-white/10"
+      className="relative mx-[var(--couples-page-padding)] mt-2 overflow-hidden rounded-[22px] bg-[var(--couples-midnight)] px-6 py-7 text-center text-white"
     >
       <div className="mx-auto flex max-w-sm flex-col items-center">
         <span className="text-[var(--couples-gold)]">
@@ -191,7 +191,7 @@ export function GameProgressBar({ current, total }: { current: number; total: nu
       </div>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--couples-ivory)] ring-1 ring-[var(--couples-border)]">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-[#5c2d6e] to-[var(--couples-gold)] transition-[width] duration-300 motion-reduce:transition-none"
+          className="h-full rounded-full bg-[var(--couples-midnight)] transition-[width] duration-300 motion-reduce:transition-none"
           style={{ width: `${pct}%` }}
         />
       </div>

@@ -31,6 +31,43 @@ export type CoupleCalendarNotifyEvent = {
   timezone: string;
 };
 
+const GAME_COPY = {
+  invite: {
+    title: "Couples game",
+    body: "Your partner invited you to play. Tap to open.",
+  },
+  turn: {
+    title: "Couples game",
+    body: "It's your turn. Tap to open.",
+  },
+  round: {
+    title: "Couples game",
+    body: "Your partner finished a round. Tap to open.",
+  },
+  reveal: {
+    title: "Couples game",
+    body: "Results are ready when you both agree to look. Tap to open.",
+  },
+  challenge: {
+    title: "Couples game",
+    body: "A shared challenge is waiting. Tap to open.",
+  },
+} as const;
+
+export type CoupleGameNotifyKind = keyof typeof GAME_COPY;
+
+export function gamePush(kind: CoupleGameNotifyKind, sessionId: string, marker: string) {
+  const id = sessionId.trim();
+  if (!id || /[\s/?#]/.test(id)) throw new Error("Invalid game.");
+  const copy = GAME_COPY[kind];
+  return {
+    title: copy.title,
+    body: copy.body,
+    url: `/couples/marriage/games?session=${encodeURIComponent(id)}`,
+    dedupeKey: `couple-game:${kind}:${id}:${marker}`,
+  };
+}
+
 export function loveNotePush(noteId: string) {
   const id = noteId.trim();
   if (!id || /[\s/?#]/.test(id)) {

@@ -26,7 +26,9 @@ Status: implemented on `feature/couples-hub-phase1`. Not a visual redesign.
 
 ## Phase 2 and 3 — visual workspace, notes, and recurring calendar
 
-Status: implemented on `feature/couples-hub-phase2`. Not deployed. Production migration has not been applied. No production test push was sent.
+Status: released. Pull request #354 merged at `93579b076331157a71b17c07ce13435e3d7bc69d`. Production deployment `dpl_XMZefhnrxqcPkJ14ZTe1i1P5wymy` on shanahcity.org. Migration `20261214020000_couples_hub_phase2` was applied after snapshot `snap-still-star-aux9f8jm`. No production test push was sent.
+
+The reminder job is configured in `vercel.json` as `*/5 * * * *` on `/api/cron/couples-reminders`. Production request logs show vercel-cron HTTP 200 at 2026-12-14T03:20:14.147Z and 2026-12-14T03:25:14.090Z on that deployment. No `CoupleNotifyDiagnostic` rows were written in that window, so the job found nothing due. An unauthenticated check returned 401. Physical phone display is still unconfirmed by the receiving partners.
 
 ### What this branch adds
 
@@ -37,10 +39,31 @@ Status: implemented on `feature/couples-hub-phase2`. Not deployed. Production mi
 - Reminders run on `/api/cron/couples-reminders` every five minutes. Both partners are notified only when their own push preference allows it. The dedupe key includes the occurrence time, so an edit does not reuse a stale reminder and a cancelled date is not expanded. Copy stays generic.
 - Partner-only notification diagnostics record push enabled, web subscription, native token, whether delivery was attempted, provider accepted or rejected, duplicate prevention, and the path. They do not store note text or event details. Provider acceptance is not treated as proof the phone displayed the alert.
 
-### Still open
+### Still open from the visual release
 
-- Game engine, the 1,000-item library, a marriage-only devotional feed, and Intimacy Corner. See `docs/couples-hub/GAMES-AUDIT.md`.
 - A physical phone check. Automated tests cover recurrence, daylight saving, month length, leap day, reminder keys, and the unchanged love-note payload.
+
+## Games engine
+
+Status: implemented on `feature/couples-games-engine`. Not deployed. Migration `20261214040000_couples_game_engine` is written and has not been applied.
+
+### What this branch adds
+
+- A server-persisted two-player engine for private written answers, matching choices, simultaneous votes, a shared spin, activity boards, multi-day challenges, and a blind date plan. Sessions, answers, seen prompts, favorites, and a chosen mood survive closing the app.
+- Games homepage sections come from that stored state: daily challenge, featured game, continue, invitations, recently played, new games, favorites, a recommendation, and mood categories. If no mood is stored, the moods are a picker.
+- Nineteen live formats. Intimacy Conversation Cards stay in the catalog with `live: false` and the server refuses to start them.
+- Partner alerts use the existing private notification path. Titles and bodies are generic. The link is `/couples/marriage/games?session={id}` and opens only for the signed-in couple. Dedupe keys are `couple-game:{kind}:{sessionId}:{marker}`.
+- A date-night idea can be saved to the existing calendar only after an explicit confirm. The event title is the published prompt, not a private answer.
+- The existing Know Your Spouse game and the on-this-phone decks stay.
+
+### Content library
+
+Verified unique published prompts: 53. That is not the 1,000-item library. No intimacy prompts are published. Completed prompts are marked seen when the round is finished, and an exhausted game offers a replay or another game.
+
+### Not in this release
+
+- Couples Content Management Center. Content administrators still have no game-session access because there is no admin reader.
+- Marriage-specific devotional feed, Daily Love Challenges as a separate product beyond the seven-day game, Shared Memories, Date Night Planner, Marriage Check-ins, Shared Dreams and Goals, Gratitude Journal, Couples Prayer Journal, Love Language Profiles, Relationship milestones, and Intimacy Corner. Intimacy Corner stays disabled until its privacy controls and content are reviewed.
 
 Phase 1 left the redesign, recurrence, and games for later. Those first two are in the Phase 2 section above. The church devotion feed is still what couples read. A live push to a production phone was not sent.
 
