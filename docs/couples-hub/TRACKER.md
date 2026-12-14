@@ -75,7 +75,7 @@ Phase 1 left the redesign, recurrence, and games for later. Those first two are 
 
 ## Content library and daily connection
 
-Status: pull request #358. Migration `20261214050000_couples_content_center` was applied after snapshot `snap-round-sky-au704lr4` (`pre-couples-content-center-20261214`, 2026-12-14T04:48:26Z). Existing couple links, love notes, calendar events, and game sessions were unchanged (4, 2, 3, and 0). The new tables were empty. Production deployment is recorded when this pull request merges. No production test push was sent.
+Status: released. Pull request #358 merged at `805574190d7e48f40b458a45748c8d1267aa0a1e`. Production deployment `dpl_3keYQycPfyg1oR4Ujt3PLKvLZqNw` on shanahcity.org. Migration `20261214050000_couples_content_center` was applied after snapshot `snap-round-sky-au704lr4` (`pre-couples-content-center-20261214`, 2026-12-14T04:48:26Z). Existing couple links, love notes, calendar events, and game sessions were unchanged (4, 2, 3, and 0). The new tables were empty. No production test push was sent.
 
 ### Library
 
