@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { CouplesCommunityFeedEmbedded } from "@/components/couples/CouplesCommunityFeedEmbedded";
 import {
   CouplesFeatureCard,
-  CouplesHeroCard,
   CouplesLoadingSkeleton,
   CouplesSecondaryButton,
   CouplesSectionHeading,
@@ -15,12 +15,11 @@ import {
   CouplesHomeGroupIcon,
   CouplesHomeLockHeartIcon,
 } from "@/components/couples/CouplesHubHomeIcons";
-import { CouplesHubChrome } from "@/components/couples/CouplesHubDock";
 import { CouplesMarriageDashboard } from "@/components/couples/CouplesMarriageDashboard";
 import { CouplesHubTabRow } from "@/components/couples/CouplesHubTabRow";
 import { CouplesHubTileGrid } from "@/components/couples/CouplesHubTileGrid";
 import { CouplesLinkGate } from "@/components/couples/CouplesLinkGate";
-import { couplesHubPremium } from "@/components/couples/couples-hub-premium";
+import { couplesHubPremium, COUPLES_HUB_HERO_IMAGE } from "@/components/couples/couples-hub-premium";
 import { couplesCommunityFeedPath } from "@/lib/couples-community-paths";
 import { communityTileTarget } from "@/lib/couples-hub-paths";
 import { couplesCommunityTiles, couplesMarriageTiles, type CouplesHubTile } from "@/lib/couples-hub-routes";
@@ -78,11 +77,13 @@ export function CouplesHubGroupDashboard({
   onQuickAction,
   onCommunityNavigate,
   onHubViewChange,
+  onManage,
 }: {
   joinSlot?: React.ReactNode;
   onQuickAction?: (action: GroupDashboardQuickAction) => void;
   onCommunityNavigate: (target: PowerCouplesCommunitySection) => void;
   onHubViewChange?: (view: CouplesHubDashboardView) => void;
+  onManage?: () => void;
 }) {
   const [overview, setOverview] = useState<CouplesHubOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -220,20 +221,31 @@ export function CouplesHubGroupDashboard({
 
   return (
     <div className="couples-hub-landing pb-28">
-      <CouplesHubChrome />
-      <CouplesHeroCard
-        layout="banner"
-        cropFlyerBranding
-        title="Power Couples"
-        tagline="Grow in faith. Love intentionally. Build together."
-        showHeart
-      >
+      <div className="px-[var(--couples-page-padding)] pt-3">
+        <div className="overflow-hidden rounded-[1.375rem] bg-[var(--couples-midnight)]">
+          <div className="relative mx-auto aspect-[4/5] max-h-[26rem] w-full">
+            <Image
+              src={COUPLES_HUB_HERO_IMAGE}
+              alt="Shanah City Power Couples"
+              fill
+              priority
+              className="object-contain object-center"
+              sizes="(max-width: 512px) 100vw, 512px"
+            />
+          </div>
+        </div>
+        <h2 className="mt-4 font-[family-name:var(--font-couples-display)] text-[1.75rem] font-semibold leading-tight text-[var(--couples-text)]">
+          Power Couples <span aria-hidden>♡</span>
+        </h2>
+        <p className="mt-1 text-[0.9375rem] leading-relaxed text-[var(--couples-muted)]">
+          Grow in faith. Love intentionally. Build together.
+        </p>
         {overview?.hasActiveLink && overview.partnerName ? (
-          <p className="mt-3 inline-block rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm">
+          <p className="mt-2 text-sm font-medium text-[var(--couples-mocha)]">
             Linked with {overview.partnerName}
           </p>
         ) : null}
-      </CouplesHeroCard>
+      </div>
 
       {joinSlot ? <div className="mt-4 px-[var(--couples-page-padding)]">{joinSlot}</div> : null}
 
@@ -244,6 +256,30 @@ export function CouplesHubGroupDashboard({
       ) : null}
 
       <div className="mt-4 flex flex-col gap-3 px-[var(--couples-page-padding)]">
+        {onManage ? (
+          <button
+            type="button"
+            onClick={onManage}
+            className="flex min-h-[4.25rem] w-full items-center gap-3 rounded-[1.25rem] border border-[var(--couples-gold)] bg-[var(--couples-surface)] px-4 py-3 text-left"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--couples-gold-light)] text-[var(--couples-mocha)]" aria-hidden>
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none">
+                <circle cx="8" cy="9" r="2.2" stroke="currentColor" strokeWidth="1.75" />
+                <circle cx="16" cy="9" r="2.2" stroke="currentColor" strokeWidth="1.75" />
+                <path d="M4.5 17.5c.6-2 2.2-3 3.5-3s2.9 1 3.5 3M12.5 17.5c.6-2 2.2-3 3.5-3s2.9 1 3.5 3" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+              </svg>
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-[family-name:var(--font-couples-display)] text-base font-semibold text-[var(--couples-mocha)]">
+                Manage Power Couples
+              </span>
+              <span className="mt-0.5 block text-sm text-[var(--couples-muted)]">
+                Members, leaders, announcements, and ministry settings
+              </span>
+            </span>
+            <span className="text-[var(--couples-mocha)]" aria-hidden>›</span>
+          </button>
+        ) : null}
         <CouplesFeatureCard
           variant="marriage"
           icon={<CouplesHomeLockHeartIcon />}
@@ -260,7 +296,7 @@ export function CouplesHubGroupDashboard({
         />
       </div>
 
-      <section className="mt-8 px-[var(--couples-page-padding)]">
+      <section className="mt-5 px-[var(--couples-page-padding)]">
         <h2 className="font-[family-name:var(--font-couples-display)] text-[1.25rem] font-semibold text-[var(--couples-text)]">
           For Your Marriage
         </h2>
@@ -280,7 +316,7 @@ export function CouplesHubGroupDashboard({
         </div>
       </section>
 
-      <section className="mt-8 px-[var(--couples-page-padding)]">
+      <section className="mt-5 px-[var(--couples-page-padding)]">
         <div className="flex items-end justify-between gap-3">
           <h2 className="font-[family-name:var(--font-couples-display)] text-[1.25rem] font-semibold text-[var(--couples-text)]">
             Upcoming Couples Events

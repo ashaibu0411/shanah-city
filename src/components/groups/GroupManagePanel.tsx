@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GroupIconEditor } from "@/components/groups/GroupIconEditor";
 import { GroupMemberAddForm } from "@/components/groups/GroupMemberAddForm";
@@ -14,6 +15,7 @@ import { ExternalLink } from "@/components/ui";
 import { getCampus } from "@/lib/site";
 import { remainingAdminCount } from "@/lib/group-admin-utils";
 import { groupUsesServiceRoster } from "@/lib/group-roster-types";
+import { SHANAH_POWER_COUPLES_GROUP_ID } from "@/lib/church-groups";
 import { groupRequiresMinistryReadiness } from "@/lib/ministry-readiness-types";
 import type { GroupDetail, GroupMemberPreview } from "@/lib/group-types";
 import { groupCategoryLabels } from "@/lib/group-types";
@@ -116,6 +118,17 @@ export function GroupManagePanel({
 
   return (
     <>
+      {detail.id === SHANAH_POWER_COUPLES_GROUP_ID ? (
+        <GroupPremiumStackCard>
+          <GroupPremiumSectionLabel>Ministry</GroupPremiumSectionLabel>
+          <p className={`${groupsPremium.cardMeta} mt-2`}>
+            The member directory, adding people, and leader changes are in the list below. This screen does not open private marriage records.
+          </p>
+          <Link href="/couples/community/announcements" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-night-900 underline">
+            Ministry announcements
+          </Link>
+        </GroupPremiumStackCard>
+      ) : null}
       {showReadinessSection ? (
         <GroupPremiumStackCard>
       <GroupPremiumSectionLabel>New volunteer training</GroupPremiumSectionLabel>

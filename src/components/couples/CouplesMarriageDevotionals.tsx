@@ -15,7 +15,6 @@ import {
 import { couplesHubPremium, COUPLES_DEVOTIONAL_HERO } from "@/components/couples/couples-hub-premium";
 import {
   COUPLES_DEVOTIONAL_READING_PLANS,
-  DEVOTIONAL_EXAMPLE_PREVIEW,
   formatDevotionalDate,
   gentleReadingStreak,
   parseScriptureBlock,
@@ -81,6 +80,7 @@ export function CouplesMarriageDevotionals() {
   const [devotionals, setDevotionals] = useState<CoupleMarriageDevotionalView[]>([]);
   const [todayId, setTodayId] = useState<string | null>(null);
   const [canManage, setCanManage] = useState(false);
+  const [marriagePublished, setMarriagePublished] = useState<number | null>(null);
   const [viewTab, setViewTab] = useState<DevotionalsTab>("daily");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -145,6 +145,16 @@ export function CouplesMarriageDevotionals() {
 
   useEffect(() => {
     void loadHub();
+    void fetch("/api/couples/marriage-devotions")
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) {
+          setMarriagePublished(0);
+          return;
+        }
+        setMarriagePublished(Array.isArray(data.items) ? data.items.length : 0);
+      })
+      .catch(() => setMarriagePublished(0));
   }, [loadHub]);
 
   useEffect(() => {
@@ -263,26 +273,17 @@ export function CouplesMarriageDevotionals() {
                   </div>
                 ) : (
                   <article className="reading-section reading-prose mt-5">
-                    {useExamplePreview ? (
+                    {marriagePublished == null ? null : marriagePublished === 0 ? (
                       <>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-[var(--couples-muted)]">
-                          Design preview
-                        </p>
-                        <p className="mt-2 text-sm text-[var(--couples-muted)]">Today</p>
-                        <h3
-                          className="mt-1 font-[family-name:var(--font-couples-display)] text-2xl font-semibold text-[var(--couples-text)]"
-                        >
-                          {DEVOTIONAL_EXAMPLE_PREVIEW.title}
+                        <h3 className="font-[family-name:var(--font-couples-display)] text-2xl font-semibold text-[var(--couples-text)]">
+                          No marriage devotional is published yet
                         </h3>
-                        <p className="mt-2 text-sm font-medium text-[var(--couples-gold)]">
-                          {DEVOTIONAL_EXAMPLE_PREVIEW.reference}
+                        <p className="mt-3 text-sm leading-relaxed text-[var(--couples-muted)]">
+                          The marriage readings stay unpublished until pastoral review is finished. Nothing here is a sample reading.
                         </p>
-                        <p className="mt-3 text-sm italic leading-relaxed text-[var(--couples-muted)]">
-                          {DEVOTIONAL_EXAMPLE_PREVIEW.preview}
-                        </p>
-                        <p className="mt-3 text-sm leading-relaxed text-[var(--couples-text)]">
-                          {DEVOTIONAL_EXAMPLE_PREVIEW.intro}
-                        </p>
+                        <Link href="/devotions" className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--couples-mocha)] underline">
+                          Church daily word
+                        </Link>
                       </>
                     ) : todayDevotional ? (
                       <>
@@ -313,15 +314,13 @@ export function CouplesMarriageDevotionals() {
                       </>
                     ) : null}
 
-                    <CouplesPrimaryButton
-                      className="mt-6"
-                      disabled={useExamplePreview}
-                      onClick={() => openReader()}
-                    >
-                      Read Today&apos;s Devotional
-                    </CouplesPrimaryButton>
+                    {marriagePublished != null && marriagePublished > 0 && todayDevotional ? (
+                      <CouplesPrimaryButton className="mt-6" onClick={() => openReader()}>
+                        Read Today&apos;s Devotional
+                      </CouplesPrimaryButton>
+                    ) : null}
 
-                    {todayDevotional && hub?.hasActiveLink ? (
+                    {marriagePublished != null && marriagePublished > 0 && todayDevotional && hub?.hasActiveLink ? (
                       <p className="mt-3 text-center text-xs text-[var(--couples-muted)]">
                         {todayDevotional.readByMe ? "You marked this as read." : "Read together, then mark as read."}
                         {todayDevotional.readBySpouse ? " Your spouse has read it too." : ""}

@@ -19,6 +19,7 @@ import {
   CouplesHubGroupDashboard,
   type CouplesHubDashboardView,
 } from "@/components/couples/CouplesHubGroupDashboard";
+import { CouplesHubChrome } from "@/components/couples/CouplesHubDock";
 import { CouplesHubGroupHeader } from "@/components/couples/CouplesHubGroupHeader";
 import { CouplesHubHomeHeader } from "@/components/couples/CouplesHubHomeHeader";
 import { CouplesHubTabRow } from "@/components/couples/CouplesHubTabRow";
@@ -374,7 +375,9 @@ export function GroupDetailView({
 
   if (detailSection === "chat" && hasMemberAccess && user) {
     return (
-      <GroupChatPanel
+      <>
+        {isPowerCouplesGroup ? <CouplesHubChrome /> : null}
+        <GroupChatPanel
         groupId={detail.id}
         groupName={detail.name}
         groupCategory={detail.category}
@@ -394,6 +397,7 @@ export function GroupDetailView({
         }))}
         onBack={() => setDetailSection("overview")}
       />
+      </>
     );
   }
 
@@ -405,9 +409,11 @@ export function GroupDetailView({
     isSiteAdminManaging ? (
       <div className="space-y-3">
         {isFollowUpGroup && <Button href="/follow-up" className="w-full">Open Follow-Up Ministry</Button>}
-        <p className="rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900 dark:bg-violet-950/45 dark:text-violet-100">
-          Admin access — open Manage to add members and assign a group leader.
-        </p>
+        {isPowerCouplesGroup ? null : (
+          <p className="rounded-xl bg-sand-100 px-3 py-2 text-sm text-night-800">
+            Open Manage to add members and assign a group leader.
+          </p>
+        )}
       </div>
     ) : (
       <div className="space-y-2">
@@ -454,6 +460,7 @@ export function GroupDetailView({
             }`
       }
     >
+      {isPowerCouplesGroup ? <CouplesHubChrome /> : null}
       {isPowerCouplesGroup ? (
         showPowerCouplesHomeHeader ? (
           <CouplesHubHomeHeader />
@@ -596,6 +603,7 @@ export function GroupDetailView({
               joinSlot={!hasMemberAccess ? joinSlot : undefined}
               onQuickAction={hasMemberAccess ? handleDashboardQuickAction : undefined}
               onHubViewChange={setCouplesHubView}
+              onManage={showManageTab ? () => openManageSection("members") : undefined}
               onCommunityNavigate={(target) => {
                 if (target === "devotions") {
                   router.push("/devotions");

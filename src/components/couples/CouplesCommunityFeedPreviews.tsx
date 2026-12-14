@@ -63,10 +63,10 @@ export function CouplesCommunityFeedPreviews() {
         </p>
         <div className="relative mt-3 h-44 w-full overflow-hidden rounded-xl">
           <Image
-            src="/couples/couples-hub-hero.jpg"
+            src="/couples/date-night-dinner.jpg"
             alt=""
             fill
-            className="object-cover"
+            className="object-cover object-[center_40%]"
             sizes="390px"
           />
         </div>

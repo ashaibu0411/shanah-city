@@ -158,3 +158,23 @@ After unlink, the rows remain in the database and are not readable by either for
 ### Rollback for the photograph table
 
 `DROP TABLE IF EXISTS "CouplePrayerPhoto";` Do not drop memories, notes, check-ins, journals, goals, or content. A recovery snapshot is taken before this table is created. Existing couple rows are not deleted.
+
+## Physical iPhone corrections
+
+Status: corrections on `feature/couples-iphone-corrections`. These change the existing Couples Hub. They do not rebuild it. The Senior Pastor's physical retest is still open.
+
+Snapshot before the shared-photograph table: `snap-rapid-feather-au7q525v` (`pre-couples-iphone-20261214`, 2026-12-14T15:00:16Z) on `br-shy-math-aujxfhs0`. Migration `20261214140000_couple_shared_portrait` creates only `CoupleSharedPortrait`. After the table was created the counts were couple links 4, love notes 2, calendar events 5, prayer photographs 0, shared portraits 0, and devotion reviews 0. This statement did not insert or delete those rows. The earlier quality pass had recorded 3 calendar events; the two additional events were already stored before this migration. The two marriage devotionals stay unpublished. Intimacy Corner stays closed. No production test push.
+
+### Root causes
+
+- The Power Couples hero used the original Shanah City photograph at `object-cover` with a 1.35 scale and a high focal point. That zoom cut the tops of both heads, and the title sat on the faces. The photograph is kept. It is now contained on a burgundy field, with the title and tagline underneath.
+- The homepage told an administrator to open Manage, then replaced the group header that owned the Manage action and hid the tab row. The existing member directory, add-member form, leader actions, and group settings were still in Group Manage. The homepage now has a Manage Power Couples button that opens that same panel. It does not open marriage records, photographs, journals, game answers, or intimacy content.
+- Plan Your Date was a short bottom sheet. Cancel sat below the fold, there was no back or close control, and the date and time fields stacked. New plans already left the surprise invitation and shared calendar unchecked, and the server still requires an explicit invite and confirm. The form is now a full-screen sheet with back, close, cancel, an unsaved-changes confirmation, side-by-side date and time, and the save action above the safe area. The sheet lifts when the keyboard changes the visual viewport.
+- Date Night used `/home/home-gallery-15.jpg`, a person on stage with a microphone. The devotionals banner used `/devotions/daily-word-portrait.jpg`, a sermon photograph. Both Couples Hub banners now use an original candlelight photograph made for this correction. The original church files stay on the church pages. The headline and supporting line are unchanged.
+- Our Marriage had no shared couple photograph. Profile pictures used `next/image` against an avatar URL that can 404, so a broken image stayed up. A private `CoupleSharedPortrait` row, readable only by the two linked partners, now holds one landscape photograph with a focal point. A missing profile photograph falls back to initials. Names and anniversaries are not invented.
+- Opening Our Marriage or Couples Community from the Power Couples group removed `CouplesHubChrome`, which cleared `data-couples-hub` and let the Shanah City bar (Home, Devotions, Media, More) return. A direct `/couples/marriage` visit stayed inside the couples layout, so that route kept Us, Notes, Calendar, Play, and More. The service worker does not cache the app shell. The couples chrome now stays mounted for every Power Couples section, including chat, and the main mobile bar does not render on Couples Hub routes. Leaving those routes brings the Shanah City bar back. The five couples labels have icons.
+- Today's Marriage Devotion could invite a reading from the church daily feed, or show a design-preview manuscript, when the marriage library had no published item. The invitation now follows `/api/couples/marriage-devotions`. With `mdev-001` and `mdev-002` still draft, the page says no marriage devotional is published and links to the church daily word separately.
+
+### Rollback for the shared photograph
+
+`DROP TABLE IF EXISTS "CoupleSharedPortrait";` Do not drop prayer photographs, memories, notes, check-ins, journals, goals, or content.
