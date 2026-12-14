@@ -45,7 +45,7 @@ The reminder job is configured in `vercel.json` as `*/5 * * * *` on `/api/cron/c
 
 ## Games engine
 
-Status: implemented on `feature/couples-games-engine`. Not deployed. Migration `20261214040000_couples_game_engine` is written and has not been applied.
+Status: released. Pull request #356 merged at `3a99c5154bd8b45b3e9c27601f0a5502572f5fb9`. Production deployment `dpl_GWWbSG8q252EkFBhrmXDsmQem3iK` on shanahcity.org. Migration `20261214040000_couples_game_engine` was applied after snapshot `snap-shiny-morning-aue0xfbb`. Existing couple links, love notes, and calendar events were unchanged (4, 2, and 3). No production test push was sent.
 
 ### What this branch adds
 
