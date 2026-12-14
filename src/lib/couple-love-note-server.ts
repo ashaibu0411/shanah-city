@@ -2,13 +2,14 @@ import type { PublicMember } from "@/lib/auth-types";
 import { getUserById } from "@/lib/auth-server";
 import { assertActiveCoupleWorkspace } from "@/lib/couple-workspace-access-server";
 import { partnerIdFromLink } from "@/lib/couple-link-utils";
+import { loveNotePush } from "@/lib/couple-notify-payload";
+import { notifyLinkedPartner } from "@/lib/couple-partner-notify";
 import {
   COUPLE_LOVE_NOTE_TYPES,
   type CoupleLoveNoteRecord,
   type CoupleLoveNoteType,
   type CoupleLoveNoteView,
 } from "@/lib/couple-love-note-types";
-import { sendPushToUsersWithPushEnabled } from "@/lib/push-server";
 import { useDatabase } from "@/lib/use-database";
 import * as coupleLoveNoteDb from "@/lib/stores/couple-love-note-db";
 import * as coupleLoveNoteJson from "@/lib/stores/couple-love-note-json";
@@ -99,12 +100,15 @@ export async function sendCoupleLoveNoteForUser(user: PublicMember, body: Record
   });
 
   const partnerId = partnerIdFromLink(link, user.id);
-  if (partnerId) {
-    void sendPushToUsersWithPushEnabled([partnerId], {
-      title: "Love note",
-      body: "Your spouse sent you a private note in Couples Hub.",
-      url: "/couples/marriage/love-notes",
-    }).catch(() => undefined);
+  if (partnerId && partnerId !== user.id) {
+    const push = loveNotePush(record.id);
+    void notifyLinkedPartner({
+      partnerId,
+      payload: { title: push.title, body: push.body, url: push.url },
+      dedupeKey: push.dedupeKey,
+    }).catch((error) => {
+      console.error("[couples-notify] love note", error instanceof Error ? error.message : "failed");
+    });
   }
 
   const view = await toView(record, user);

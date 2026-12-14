@@ -9,11 +9,32 @@ import {
   virtualAnniversaryPlannables,
 } from "@/lib/couple-calendar-utils";
 import type { CoupleCalendarPlannable } from "@/lib/couple-calendar-types";
+import { partnerIdFromLink } from "@/lib/couple-link-utils";
+import { calendarPush } from "@/lib/couple-notify-payload";
+import { notifyLinkedPartner } from "@/lib/couple-partner-notify";
 import { useDatabase } from "@/lib/use-database";
 import * as coupleCalendarDb from "@/lib/stores/couple-calendar-db";
 import * as coupleCalendarJson from "@/lib/stores/couple-calendar-json";
 
 const store = () => (useDatabase() ? coupleCalendarDb : coupleCalendarJson);
+
+function notifyCalendarPartner(
+  link: { userAId: string; userBId: string },
+  userId: string,
+  kind: "created" | "updated" | "cancelled",
+  event: { id: string; title: string; startAt: string; timezone: string },
+) {
+  const partnerId = partnerIdFromLink(link, userId);
+  if (!partnerId || partnerId === userId) return;
+  const push = calendarPush(kind, event);
+  void notifyLinkedPartner({
+    partnerId,
+    payload: { title: push.title, body: push.body, url: push.url },
+    dedupeKey: push.dedupeKey,
+  }).catch((error) => {
+    console.error("[couples-notify] calendar", error instanceof Error ? error.message : "failed");
+  });
+}
 
 export async function getCoupleCalendarForUser(user: PublicMember) {
   const link = await assertActiveCoupleWorkspace(user);
@@ -85,6 +106,7 @@ export async function createCoupleCalendarEventForUser(
     reminderMin: Number.isFinite(reminderMin) ? reminderMin : undefined,
   });
 
+  notifyCalendarPartner(link, user.id, "created", record);
   return recordToPlannable(record);
 }
 
@@ -93,7 +115,7 @@ export async function updateCoupleCalendarEventForUser(
   eventId: string,
   body: Record<string, unknown>,
 ) {
-  await assertEventAccess(user, eventId);
+  const { link } = await assertEventAccess(user, eventId);
 
   const title = body.title !== undefined ? String(body.title).trim() : undefined;
   if (title !== undefined && !title) throw new Error("Enter a title.");
@@ -134,12 +156,14 @@ export async function updateCoupleCalendarEventForUser(
   }
 
   const updated = await store().updateCoupleCalendarEvent(eventId, patch);
+  notifyCalendarPartner(link, user.id, "updated", updated);
   return recordToPlannable(updated);
 }
 
 export async function deleteCoupleCalendarEventForUser(user: PublicMember, eventId: string) {
-  await assertEventAccess(user, eventId);
+  const { link, event } = await assertEventAccess(user, eventId);
   await store().deleteCoupleCalendarEvent(eventId);
+  notifyCalendarPartner(link, user.id, "cancelled", event);
 }
 
 export async function getCoupleLinkAnniversaryForUser(userId: string) {

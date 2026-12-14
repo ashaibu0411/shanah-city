@@ -10,7 +10,7 @@ import { RichTextArea } from "@/components/ui/RichTextArea";
 import { RichTextContent } from "@/components/ui/RichTextContent";
 import { BIBLE_TRANSLATIONS, DEFAULT_BIBLE_TRANSLATION, type BibleTranslationId } from "@/lib/bible/bible-translations";
 import { DevotionScriptureProvider } from "@/components/devotions/DevotionScriptureContext";
-import { ScriptureAwareRichText } from "@/components/devotions/ScriptureAwareRichText";
+import { DevotionReading } from "@/components/devotions/DevotionReading";
 import { defaultDevotionScheduleTime } from "@/lib/devotion-schedule";
 import {
   defaultScheduleDateInput,
@@ -384,8 +384,8 @@ export function DevotionAdminPanel() {
                 <p className="mb-3 text-xs font-extrabold uppercase tracking-widest text-blue-700">{displayDate}</p>
                 <h2 className="mb-7 font-display text-2xl font-extrabold leading-tight text-slate-900 sm:text-3xl">{form.title || "Untitled devotion"}</h2>
                 <DevotionScriptureProvider devotion={previewDevotion}>
-                  <div className="whitespace-pre-wrap break-words text-[16px] leading-[1.9] text-slate-700 dark:text-sand-200">
-                    <ScriptureAwareRichText text={form.body || "Your devotion preview will appear here as you write."} />
+                  <div className="break-words text-[16px] leading-[1.9] text-slate-700 dark:text-sand-200">
+                    <DevotionReading text={form.body || "Your devotion preview will appear here as you write."} />
                   </div>
                 </DevotionScriptureProvider>
               </div>

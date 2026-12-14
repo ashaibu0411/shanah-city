@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CouplesLinkGate } from "@/components/couples/CouplesLinkGate";
 import { MarriageScriptureShell } from "@/components/marriage/MarriageScriptureShell";
+import { DevotionReading, DevotionReadingTools } from "@/components/devotions/DevotionReading";
+import { devotionPlainExcerpt } from "@/lib/devotion-reading";
 import { MarriageScriptureText } from "@/components/marriage/MarriageScriptureText";
 import {
   CouplesLoadingSkeleton,
@@ -298,7 +300,7 @@ export function CouplesMarriageDevotionals() {
                         ) : null}
                         {todayDevotional.teaching ? (
                           <p className="mt-3 text-sm leading-relaxed text-[var(--couples-text)] line-clamp-4">
-                            {todayDevotional.teaching.slice(0, 280)}
+                            {devotionPlainExcerpt(todayDevotional.teaching)}
                             {todayDevotional.teaching.length > 280 ? "…" : ""}
                           </p>
                         ) : null}
@@ -484,6 +486,14 @@ export function CouplesMarriageDevotionals() {
             <h2 className="mt-2 text-[clamp(1.75rem,4vw,2.15rem)] font-semibold leading-tight text-[var(--couples-text)]">
               {readingDevotional.title}
             </h2>
+            <p className="mt-3 text-sm text-[var(--couples-muted)]">
+              {readingDevotional.readBySpouse
+                ? "Your partner has finished this reading."
+                : "Your partner has not marked this reading complete yet."}
+            </p>
+            <div className="mt-4">
+              <DevotionReadingTools devotionId={readingDevotional.id} />
+            </div>
 
             {readingDevotional.scripture ? (
               <ReadingSection title="Scripture">
@@ -495,33 +505,31 @@ export function CouplesMarriageDevotionals() {
 
             {readingDevotional.teaching ? (
               <ReadingSection title="Devotional">
-                <MarriageScriptureText text={readingDevotional.teaching} />
+                <DevotionReading text={readingDevotional.teaching} />
               </ReadingSection>
             ) : null}
 
             {readingDevotional.discussion ? (
               <ReadingSection title="Discussion question">
-                <MarriageScriptureText text={readingDevotional.discussion} />
+                <DevotionReading text={readingDevotional.discussion} />
               </ReadingSection>
             ) : null}
 
             {readingDevotional.assignment ? (
               <ReadingSection title="Today's marriage assignment">
-                <MarriageScriptureText text={readingDevotional.assignment} />
+                <DevotionReading text={readingDevotional.assignment} />
               </ReadingSection>
             ) : null}
 
             {readingDevotional.prayer ? (
               <ReadingSection title="Prayer">
-                <p className="whitespace-pre-wrap">
-                  <MarriageScriptureText text={readingDevotional.prayer} />
-                </p>
+                <DevotionReading text={readingDevotional.prayer} />
               </ReadingSection>
             ) : null}
 
             {readingDevotional.declaration ? (
               <ReadingSection title="Declaration">
-                <MarriageScriptureText text={readingDevotional.declaration} />
+                <DevotionReading text={readingDevotional.declaration} />
               </ReadingSection>
             ) : null}
 
