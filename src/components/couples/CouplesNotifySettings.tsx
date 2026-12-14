@@ -104,7 +104,10 @@ export function CouplesNotifySettings() {
       if (isNativeAppPlatform()) {
         const { registerNativePush } = await import("@/lib/native-push-client");
         const result = await registerNativePush();
-        if (!result.ok) throw new Error(result.error ?? "Could not enable notifications on this phone.");
+        if (!result.ok) {
+          const message = "error" in result && result.error ? result.error : "Could not enable notifications on this phone.";
+          throw new Error(message);
+        }
         if (!(await save({ devicePush: true }))) return;
         await load();
         setStatus("This phone is registered. A test alert can confirm the push service accepted it.");
