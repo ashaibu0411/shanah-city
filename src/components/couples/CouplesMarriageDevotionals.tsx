@@ -238,7 +238,7 @@ export function CouplesMarriageDevotionals() {
           </div>
         </section>
 
-        <main className="px-[var(--couples-page-padding)] pb-10 pt-5">
+        <main className="px-[var(--couples-page-padding)] pb-28 pt-5">
           {showGate ? (
             <CouplesLinkGate pendingIncoming={hub?.pendingIncomingInvite} />
           ) : (

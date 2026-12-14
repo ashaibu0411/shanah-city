@@ -96,10 +96,15 @@ export async function listCoupleCheckInHistoryForUser(user: PublicMember) {
   const history = [];
   for (const week of weeks) {
     const answers = await store().listCheckInAnswers(week.id);
+    const myAnswers = answersForUser(answers, user.id);
+    const spouseShared = sharedFromSpouse(answers, partnerId);
+    const wrote = Object.values(myAnswers).some((item) => item?.reflection);
+    const shared = Object.values(spouseShared).some((item) => item?.reflection);
+    if (!wrote && !shared) continue;
     history.push({
       weekStart: week.weekStart,
-      myAnswers: answersForUser(answers, user.id),
-      spouseShared: sharedFromSpouse(answers, partnerId),
+      myAnswers,
+      spouseShared,
       discussion: CHECK_IN_DIMENSIONS.map((dimension) => ({
         id: dimension.id,
         prompt: dimension.conversationStarter,
