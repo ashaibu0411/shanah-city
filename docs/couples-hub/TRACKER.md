@@ -127,3 +127,34 @@ Drop only the new tables, in this order: `CoupleDevotionReview`, `CoupleDatePlan
 ### Still open
 
 Intimacy Corner activation. Publishing the two marriage devotionals, which still need the editorial checklist and pastoral approval. Physical-device checks for love-note, calendar, game, daily, anniversary, and goal reminders.
+
+## Production quality pass
+
+Status: fixes on `feature/couples-hub-qa`. Shared life remains the release above. This pass does not publish the two marriage devotionals and does not open Intimacy Corner.
+
+### What was verified without a production push
+
+Isolated linked accounts walked the hub, devotion reader gate, love notes (reply, reaction, and a scheduled note), a weekly calendar event, a private game answer, the daily practice, a memory photograph, date-night invite and calendar confirm gates, a private check-in, a personal goal that becomes shared only after the other partner accepts, gratitude, prayer, and love-language words. Re-reading the stores returned the same records. Push was not configured. Provider status in those logs was `not-configured` and `attempted: false`. That is not a phone delivery.
+
+Notification copy for love notes, calendar reminders, daily practice, date invitations, anniversaries, and goals does not include the private text. Deep links stay on the signed-in couple routes. A cancelled calendar event leaves the reminder candidate list. Push is skipped when that person's push preference is off. Production duplicate prevention is the `PushInboxItem` unique key. Diagnostics record the recipient, preference, device flags, attempt, provider status, and path, not the private text.
+
+Outsiders, a content editor who is not one of the two partners, and both former partners after unlink are rejected from memories, notes, and the prayer journal. The content editor list does not contain those private strings. The two marriage devotionals stay out of the marriage library. Restricted intimacy items remain 100 and Intimacy Corner stays closed.
+
+Phone-width layouts were checked at 390×844 and 412×915, in light and dark, including a long caption, the upload form, back navigation, and the single Couples Hub bar. Physical phones were not used.
+
+### Retention
+
+While the link is active, both partners can read, correct, export, and delete shared memories and photographs. A person can delete their own notes, check-in reflections, gratitude entries, and prayer entries. Personal goals, unshared gratitude, unshared check-in reflections, unshared love-language words, and personal prayers stay with the person who wrote them.
+
+After unlink, the rows remain in the database and are not readable by either former partner, an outsider, a general administrator, or a Senior Pastor who is not one of the two partners. There is no administrator archive. Nothing is deleted automatically. Deleting a photograph, memory, note, check-in, or journal entry is available only while the link is active. Removing retained rows later needs its own reviewed migration and approval.
+
+### Fixes
+
+- A scheduled love note can no longer be opened, reacted to, or deleted by the partner before it is delivered.
+- Check-in history skips weeks where nobody wrote a reflection and nothing was shared.
+- New prayer photographs are stored in `CouplePrayerPhoto` when the database is on. The previous files lived on disk, which the production host does not keep. Disk files that already disappeared are not reconstructed.
+- Check-in, goals, prayer, games, and the devotion reader keep enough space above the Couples Hub bar. Fields on these pages use 16px type so a phone keyboard does not zoom the page.
+
+### Rollback for the photograph table
+
+`DROP TABLE IF EXISTS "CouplePrayerPhoto";` Do not drop memories, notes, check-ins, journals, goals, or content. A recovery snapshot is taken before this table is created. Existing couple rows are not deleted.

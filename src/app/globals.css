@@ -7314,6 +7314,7 @@ body[data-couples-hub="true"] .mobile-bottom-nav {
   background: var(--couples-surface);
   color: var(--couples-text);
   border-color: var(--couples-border);
+  font-size: 16px !important;
 }
 
 .couples-hub-dock {

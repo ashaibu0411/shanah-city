@@ -1,5 +1,7 @@
 import { promises as fs } from "fs";
 import path from "path";
+import { prisma } from "@/lib/db";
+import { useDatabase } from "@/lib/use-database";
 
 const PHOTO_DIR = path.join(process.cwd(), "data", "couple-prayer-photos");
 const META_FILE = path.join(PHOTO_DIR, "meta.json");
@@ -45,6 +47,17 @@ export async function saveCouplePrayerPhoto(coupleLinkId: string, file: File) {
           ? ".gif"
           : ".jpg";
 
+  const dataBase64 = Buffer.from(bytes).toString("base64");
+  if (useDatabase()) {
+    const photos = (prisma as unknown as {
+      couplePrayerPhoto: { create: (args: unknown) => Promise<unknown> };
+    }).couplePrayerPhoto;
+    await photos.create({
+      data: { id, coupleLinkId, contentType: file.type, dataBase64 },
+    });
+    return id;
+  }
+
   const meta: PhotoMeta = { id, coupleLinkId, contentType: file.type, ext };
   const entries = await readMeta();
   entries.push(meta);
@@ -55,6 +68,16 @@ export async function saveCouplePrayerPhoto(coupleLinkId: string, file: File) {
 }
 
 export async function readCouplePrayerPhoto(coupleLinkId: string, photoKey: string) {
+  if (useDatabase()) {
+    const photos = (prisma as unknown as {
+      couplePrayerPhoto: {
+        findFirst: (args: unknown) => Promise<{ contentType: string; dataBase64: string } | null>;
+      };
+    }).couplePrayerPhoto;
+    const row = await photos.findFirst({ where: { id: photoKey, coupleLinkId } });
+    if (!row) return null;
+    return { buffer: Buffer.from(row.dataBase64, "base64"), contentType: row.contentType };
+  }
   const entries = await readMeta();
   const meta = entries.find((e) => e.id === photoKey);
   if (!meta || meta.coupleLinkId !== coupleLinkId) return null;

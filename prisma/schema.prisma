@@ -2374,6 +2374,15 @@ model CoupleDevotionReview {
   updatedAt   DateTime @updatedAt
 }
 
+model CouplePrayerPhoto {
+  id           String @id
+  coupleLinkId String
+  contentType  String
+  dataBase64   String
+
+  @@index([coupleLinkId])
+}
+
 model CoupleHubAnnouncement {
   groupId       String   @id
   title         String

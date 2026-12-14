@@ -88,6 +88,9 @@ async function assertNoteAccess(user: PublicMember, noteId: string) {
   if (!note || note.coupleLinkId !== link.id) {
     throw new Error("Note not found.");
   }
+  if (note.fromUserId !== user.id && note.scheduledFor && !note.deliveredAt) {
+    throw new Error("Note not found.");
+  }
   return { link, note };
 }
 

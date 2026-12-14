@@ -226,7 +226,7 @@ export function CouplesCheckIn() {
           </header>
         ) : null}
 
-        <main className="px-[var(--couples-page-padding)] pb-10 pt-4">
+        <main className="px-[var(--couples-page-padding)] pb-28 pt-4">
           {locked ? (
             <CouplesLinkGate pendingIncoming={hub?.pendingIncomingInvite} />
           ) : loading ? (

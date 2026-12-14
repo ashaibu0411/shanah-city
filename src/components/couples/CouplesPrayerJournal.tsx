@@ -267,7 +267,7 @@ export function CouplesPrayerJournal() {
           <span className="h-11 w-11 shrink-0" aria-hidden />
         </header>
 
-        <main className="px-[var(--couples-page-padding)] pb-10 pt-4">
+        <main className="px-[var(--couples-page-padding)] pb-28 pt-4">
           {locked ? (
             <CouplesLinkGate pendingIncoming={hub?.pendingIncomingInvite} />
           ) : (

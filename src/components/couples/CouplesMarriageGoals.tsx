@@ -368,7 +368,7 @@ export function CouplesMarriageGoals() {
           <span className="h-11 w-11 shrink-0" aria-hidden />
         </header>
 
-        <main className="flex flex-1 flex-col px-[var(--couples-page-padding)] pb-6 pt-4">
+        <main className="flex flex-1 flex-col px-[var(--couples-page-padding)] pb-28 pt-4">
           {locked ? (
             <CouplesLinkGate pendingIncoming={hub?.pendingIncomingInvite} />
           ) : (
