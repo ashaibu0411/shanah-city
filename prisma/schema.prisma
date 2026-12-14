@@ -2109,6 +2109,74 @@ model CoupleAcademyCertificate {
   @@unique([userId, courseId])
 }
 
+model CoupleLoveStudioTemplate {
+  id             String   @id
+  slug           String   @unique
+  category       String
+  title          String
+  layout         String
+  motif          String
+  paper          String
+  ink            String
+  accent         String
+  greeting       String
+  message        String
+  scriptureRef   String?
+  scriptureText  String?
+  closing        String
+  status         String   @default("published")
+  sortOrder      Int
+  updatedAt      DateTime @updatedAt
+
+  @@index([status, category, sortOrder])
+}
+
+model CoupleLoveStudioCard {
+  id           String   @id
+  noteId       String   @unique
+  coupleLinkId String
+  templateSlug String
+  designJson   String
+  createdAt    DateTime @default(now())
+
+  @@index([coupleLinkId])
+}
+
+model CoupleLoveStudioDraft {
+  id           String    @id
+  coupleLinkId String
+  userId       String
+  templateSlug String
+  designJson   String
+  updatedAt    DateTime  @updatedAt
+
+  @@index([userId, coupleLinkId])
+}
+
+model CoupleLoveStudioMedia {
+  id           String    @id
+  coupleLinkId String
+  ownerUserId  String
+  noteId       String?
+  kind         String
+  contentType  String
+  dataBase64   String
+  byteSize     Int
+  durationMs   Int?
+  createdAt    DateTime  @default(now())
+
+  @@index([coupleLinkId, noteId])
+}
+
+model CoupleLoveStudioFavorite {
+  id           String   @id
+  userId       String
+  templateSlug String
+  createdAt    DateTime @default(now())
+
+  @@unique([userId, templateSlug])
+}
+
 model CoupleCheckInWeek {
   id           String   @id
   coupleLinkId String

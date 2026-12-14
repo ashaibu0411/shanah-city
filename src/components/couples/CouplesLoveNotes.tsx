@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { CouplesLinkGate } from "@/components/couples/CouplesLinkGate";
+import { LoveStudioCard } from "@/components/couples/LoveStudioCard";
 import {
   CouplesLoadingSkeleton,
   CouplesPrimaryButton,
@@ -402,6 +403,9 @@ export function CouplesLoveNotes() {
           <p className="text-sm text-[var(--couples-muted)]">
             Private between you and {partnerName} — never shared on community feeds.
           </p>
+          <Link href="/couples/marriage/love-studio" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--couples-mocha)]">
+            Open Love Studio
+          </Link>
 
           {locked ? (
             <div className="mt-6">
@@ -705,9 +709,19 @@ export function CouplesLoveNotes() {
             <p className="text-xs text-[var(--couples-muted)]">
               {formatWhen(detailNote.createdAt)} · {detailNote.isFromMe ? "You" : detailNote.fromUserName}
             </p>
-            <p className="mt-4 whitespace-pre-wrap font-[family-name:var(--font-couples-display)] text-lg leading-relaxed text-[var(--couples-text)]">
-              {detailNote.body}
-            </p>
+            {detailNote.studio ? (
+              <div className="mt-4">
+                <LoveStudioCard
+                  design={detailNote.studio}
+                  photoUrl={detailNote.studio.photoMediaId ? `/api/couples/love-studio/media?id=${encodeURIComponent(detailNote.studio.photoMediaId)}` : null}
+                  voiceUrl={detailNote.studio.voiceMediaId ? `/api/couples/love-studio/media?id=${encodeURIComponent(detailNote.studio.voiceMediaId)}` : null}
+                />
+              </div>
+            ) : (
+              <p className="mt-4 whitespace-pre-wrap font-[family-name:var(--font-couples-display)] text-lg leading-relaxed text-[var(--couples-text)]">
+                {detailNote.body}
+              </p>
+            )}
             {detailNote.scriptureRef ? (
               <p className="mt-4 text-sm font-medium text-[var(--couples-mocha)]">{detailNote.scriptureRef}</p>
             ) : null}

@@ -2,7 +2,7 @@ import { getActiveCoupleLinkForUserId, getCoupleLinkById } from "@/lib/couple-li
 import { publishedDevotionals } from "@/lib/couple-content-server";
 import { listCoupleDevotionReminderUserIds } from "@/lib/couple-notify-prefs";
 import { sendDueDateReminders } from "@/lib/couple-date-night-server";
-import { calendarReminderPush, loveNotePush } from "@/lib/couple-notify-payload";
+import { calendarReminderPush, loveNotePush, loveStudioPush } from "@/lib/couple-notify-payload";
 import { notifyLinkedPartner } from "@/lib/couple-partner-notify";
 import {
   occurrenceDateKeysInWindow,
@@ -17,6 +17,8 @@ import * as coupleCalendarDb from "@/lib/stores/couple-calendar-db";
 import * as coupleCalendarJson from "@/lib/stores/couple-calendar-json";
 import * as coupleLoveNoteDb from "@/lib/stores/couple-love-note-db";
 import * as coupleLoveNoteJson from "@/lib/stores/couple-love-note-json";
+import * as coupleLoveStudioDb from "@/lib/stores/couple-love-studio-db";
+import * as coupleLoveStudioJson from "@/lib/stores/couple-love-studio-json";
 import { sendDueDailyReminders } from "@/lib/couple-daily-server";
 import { sendDueAnniversaryReminders, sendDueGoalReminders } from "@/lib/couple-shared-life-server";
 
@@ -106,11 +108,16 @@ export async function processCoupleReminders(now = new Date()) {
     }
     const partnerId = note.fromUserId === link.userAId ? link.userBId : link.userAId;
     try {
-      const push = loveNotePush(note.id);
+      const studio = useDatabase() ? coupleLoveStudioDb : coupleLoveStudioJson;
+      const studioCard = await studio.getStudioCardByNoteId(note.id);
+      const design = studioCard ? (JSON.parse(studioCard.designJson) as { voiceMediaId?: string | null }) : null;
+      const push = studioCard
+        ? loveStudioPush(note.id, design?.voiceMediaId ? "voice" : "surprise")
+        : loveNotePush(note.id);
       await notifyLinkedPartner({
         partnerId,
         coupleLinkId: link.id,
-        kind: "love-note",
+        kind: studioCard ? "love-studio" : "love-note",
         payload: { title: push.title, body: push.body, url: push.url },
         dedupeKey: push.dedupeKey,
       });

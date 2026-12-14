@@ -1,3 +1,5 @@
+import type { LoveStudioDesign } from "@/lib/couple-love-studio-server";
+
 export const COUPLE_LOVE_NOTE_TYPES = [
   { id: "appreciation", label: "Appreciation", emoji: "💛" },
   { id: "encouragement", label: "Encouragement", emoji: "🌿" },
@@ -48,4 +50,5 @@ export type CoupleLoveNoteView = CoupleLoveNoteRecord & {
   isUnread: boolean;
   isFavorite: boolean;
   isScheduled: boolean;
+  studio?: LoveStudioDesign | null;
 };

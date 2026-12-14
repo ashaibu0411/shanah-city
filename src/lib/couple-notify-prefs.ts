@@ -79,7 +79,7 @@ function merge(stored?: Partial<Stored> | null): CoupleNotifyPrefs {
 }
 
 export function categoryForCoupleKind(kind: string): CoupleNotifyCategory | null {
-  if (kind === "love-note") return "loveNotes";
+  if (kind === "love-note" || kind.startsWith("love-studio")) return "loveNotes";
   if (kind.startsWith("calendar")) return "calendar";
   if (kind.startsWith("game")) return "games";
   if (kind === "daily-invite") return "dailyInvite";
