@@ -178,3 +178,42 @@ Snapshot before the shared-photograph table: `snap-rapid-feather-au7q525v` (`pre
 ### Rollback for the shared photograph
 
 `DROP TABLE IF EXISTS "CoupleSharedPortrait";` Do not drop prayer photographs, memories, notes, check-ins, journals, goals, or content.
+
+## Device push for Couples Hub
+
+Status: released. Pull request #368 merged at `6a5293445b1be849bc338833547ec548299afc85`. Production deployment `dpl_JD5UNqStLoJN91wRACTkm3pxp74h` on shanahcity.org. Snapshot before the preference table: `snap-sweet-truth-aufbburw` (`pre-couples-device-push-20261214`, 2026-12-14T18:36:51Z) on `br-shy-math-aujxfhs0`. Migration `20261214180000_couple_notify_preference` creates `CoupleNotifyPreference` and an index on existing delivery diagnostics. After the table existed, couple links were 4, love notes 5, and calendar events 5. This statement did not insert or delete those rows. The two marriage devotionals stay unpublished. Intimacy Corner stays closed. No production test push was sent. Physical phone display is not verified.
+
+### Root cause
+
+Couples Hub events that already called `notifyLinkedPartner` do transmit through the shared Web Push and native push path. They also write an in-app inbox row first. That inbox row is not phone delivery.
+
+Production has VAPID, Firebase, and Apple push credentials. The database has 0 Web Push subscriptions and 97 native tokens across 44 accounts. Every stored Couples Hub diagnostic had a native token and no web subscription: 10 provider acceptances (love notes, calendar changes, game invitations and rounds) and 1 rejection. Provider acceptance does not prove a phone displayed the alert.
+
+iPhone Safari was told that web push required the App Store app. A Home Screen install can receive Web Push on iOS 16.4 and later, but nobody had a stored web subscription.
+
+These events never called the push path: a new shared memory, a gratitude entry marked shared, a prayer marked for the couple, a check-in reflection marked shared, a goal share invitation and its acceptance, date-night acceptance, a date reminder, and an optional marriage devotional reminder. Personal gratitude, personal prayers, unshared check-ins, and unpublished devotionals stay silent.
+
+### What shipped
+
+- Those missing events use the same partner-only path, generic lock-screen copy, and a deep link that still requires an active couple link.
+- Power Couples → More → Notification preferences. Each partner has their own master phone switch, category switches, quiet hours, permission status, Enable Notifications, Repair registration, registered-device count, and Send a test notification. The test goes only to the signed-in member's devices, and only after that tap. Optional devotion reminders stay off until chosen. Daily, anniversary, and goal reminders still require the switches already on those pages.
+- Quiet hours skip the phone and keep the in-app record. A turned-off category does not send.
+- Turning Couples Hub phone alerts off does not change church devotion, prayer, or other topic switches.
+- The delivery note separates inbox, subscription, permission, attempt, provider accepted, provider rejected, expired registration, and opened. Opened means the alert was tapped, not that it was displayed.
+- On iPhone, Enable Notifications explains Add to Home Screen and does not ask again after a denial.
+
+### Phone test for the Senior Pastor and spouse
+
+Do this yourselves. Do not treat this tracker as a completed phone test.
+
+1. On each phone, open Power Couples → More → Notification preferences.
+2. iPhone: if Shanah City is not on the Home Screen, add it from Safari and open it from that icon. Tap Enable Notifications once. If the phone already refused, turn notifications on in Settings and tap Repair registration.
+3. Android: tap Enable Notifications.
+4. Close the app, lock the screen, and tap Send a test notification on that same phone. Repeat with the app closed and with the screen locked. The page may say the push service accepted the test. That still does not prove the banner appeared.
+5. Send a love note, change a shared calendar event, and invite a game. Only the other linked partner should be alerted. The lock screen must not show the note, the place, or an answer.
+6. Turn one category off and repeat that action. It should not alert.
+7. A scheduled love note or reminder waits until its time.
+
+### Rollback
+
+`DROP TABLE IF EXISTS "CoupleNotifyPreference";` Do not drop inbox rows, subscriptions, native tokens, memories, notes, or calendar events.
