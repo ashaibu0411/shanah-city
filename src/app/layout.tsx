@@ -71,6 +71,8 @@ export default async function RootLayout({
   const headerStore = await headers();
   const publicHome = headerStore.get("x-shanah-public-home") === "1";
   const standalonePublic = headerStore.get("x-shanah-standalone-public") === "1";
+  const designPreview = headerStore.get("x-shanah-design-preview") === "1";
+  const lightLocked = standalonePublic || designPreview;
   return (
     <html lang="en" suppressHydrationWarning style={{ background: "#f8f7f4" }}>
       <head>
@@ -78,7 +80,7 @@ export default async function RootLayout({
         <link rel="preload" as="image" href={bootLogoSrc} />
         <script
           dangerouslySetInnerHTML={{
-            __html: standalonePublic
+            __html: lightLocked
               ? `(function(){try{document.documentElement.classList.remove("dark");delete document.documentElement.dataset.theme;document.documentElement.style.colorScheme="light";document.documentElement.style.background="#f8f7f4";var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#f5f2e8")}catch(e){}})();`
               : `(function(){try{var t=localStorage.getItem(${JSON.stringify(APP_THEME_STORAGE_KEY)});var m=document.querySelector('meta[name="theme-color"]');if(t==="dark"){document.documentElement.classList.add("dark");document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark";document.documentElement.style.background="#0c111b";if(m)m.setAttribute("content","#0c111b")}else{document.documentElement.style.background="#f8f7f4";if(m)m.setAttribute("content","#f5f2e8")}}catch(e){}})();`,
           }}
@@ -111,7 +113,7 @@ export default async function RootLayout({
         </div>
         {standalonePublic ? (
           <PublicComplianceChrome>{children}</PublicComplianceChrome>
-        ) : publicHome ? (
+        ) : publicHome || designPreview ? (
           children
         ) : (
           <AppShell>{children}</AppShell>
