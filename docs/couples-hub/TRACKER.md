@@ -130,7 +130,7 @@ Intimacy Corner activation. Publishing the two marriage devotionals, which still
 
 ## Production quality pass
 
-Status: fixes on `feature/couples-hub-qa`. Shared life remains the release above. This pass does not publish the two marriage devotionals and does not open Intimacy Corner.
+Status: released. Pull request #362 merged at `513216eab9b921bdcd3368fec4e22e2485cfd917`. Production deployment `dpl_5EGNpiaEeEvfYyKXuaGZTAEvrEws` on shanahcity.org. Migration `20261214070000_couple_prayer_photo` was applied after snapshot `snap-patient-scene-audioskc` (`pre-couples-hub-qa-20261214`, 2026-12-14T06:33:34Z). Existing couple links, love notes, calendar events, reviews, and prayer photographs were 4, 2, 3, 0, and 0. No production test push was sent. The two marriage devotionals stay unpublished and Intimacy Corner stays closed.
 
 ### What was verified without a production push
 
