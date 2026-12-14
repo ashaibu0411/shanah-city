@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CouplesAcademyEditor } from "@/components/admin/CouplesAcademyEditor";
+import { CouplesLoveStudioEditor } from "@/components/admin/CouplesLoveStudioEditor";
 import { Button, Card } from "@/components/ui";
 
 type EditorItem = {
@@ -262,6 +263,7 @@ export function CouplesContentPanel() {
         </Button>
       </Card>
       <CouplesAcademyEditor />
+      <CouplesLoveStudioEditor />
     </div>
   );
 }

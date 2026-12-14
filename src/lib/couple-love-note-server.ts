@@ -12,6 +12,7 @@ import {
   type CoupleLoveNoteView,
   type LoveNoteReactionEmoji,
 } from "@/lib/couple-love-note-types";
+import { cardsForNotes } from "@/lib/couple-love-studio-server";
 import { useDatabase } from "@/lib/use-database";
 import * as coupleLoveNoteDb from "@/lib/stores/couple-love-note-db";
 import * as coupleLoveNoteJson from "@/lib/stores/couple-love-note-json";
@@ -76,6 +77,8 @@ export async function getCoupleLoveNotesForUser(
     (record) => record.fromUserId === user.id || record.deliveredAt || !record.scheduledFor,
   );
   const views = await Promise.all(visible.map((record) => toView(record, user)));
+  const designs = await cardsForNotes(link.id);
+  for (const view of views) view.studio = designs.get(view.id) ?? null;
   const notes = filterNotes(views, options);
   const unreadCount = views.filter((note) => note.isUnread).length;
 

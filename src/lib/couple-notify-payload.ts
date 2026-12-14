@@ -81,6 +81,22 @@ export function loveNotePush(noteId: string) {
   };
 }
 
+export function loveStudioPush(noteId: string, mode: "card" | "voice" | "surprise") {
+  const id = noteId.trim();
+  if (!id || /[\s/?#]/.test(id)) throw new Error("Invalid love note.");
+  const copy = {
+    card: { title: "You have received a love card.", body: "Your partner has sent you something special." },
+    voice: { title: "A voice message", body: "Your partner has sent you a voice message." },
+    surprise: { title: "A special surprise", body: "A special surprise is waiting for you." },
+  }[mode];
+  return {
+    title: copy.title,
+    body: copy.body,
+    url: `/couples/marriage/love-notes?note=${encodeURIComponent(id)}`,
+    dedupeKey: `couple-love-note:${id}`,
+  };
+}
+
 export function calendarDateKey(startAt: string, timezone: string) {
   const date = new Date(startAt);
   if (Number.isNaN(date.getTime())) return "";

@@ -48,4 +48,21 @@ export type CoupleLoveNoteView = CoupleLoveNoteRecord & {
   isUnread: boolean;
   isFavorite: boolean;
   isScheduled: boolean;
+  studio?: {
+    layout: string;
+    motif: string;
+    paper: string;
+    ink: string;
+    accent: string;
+    font: "display" | "plain";
+    greeting: string;
+    message: string;
+    scriptureRef: string;
+    scriptureText: string;
+    closing: string;
+    recipientName: string;
+    caption: string;
+    photoMediaId: string | null;
+    voiceMediaId: string | null;
+  } | null;
 };
