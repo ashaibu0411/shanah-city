@@ -8,6 +8,7 @@ import { DevotionCoverArt } from "@/components/devotions/DevotionCoverArt";
 import type { Devotion } from "@/lib/types";
 import { Button } from "@/components/ui";
 import { DevotionBody } from "@/components/devotions/DevotionBody";
+import { DevotionReadingTools } from "@/components/devotions/DevotionReading";
 import { DevotionScriptureProvider } from "@/components/devotions/DevotionScriptureContext";
 import { DevotionListenPlayer } from "@/components/devotions/DevotionListenPlayer";
 import { DevotionPromoCard } from "@/components/devotions/DevotionPromoCard";
@@ -144,6 +145,7 @@ export function DevotionDetail({
       </div>
 
       {mode === "listen" && <div className="mt-4"><DevotionListenPlayer devotion={devotion} /></div>}
+      {mode === "read" ? <DevotionReadingTools devotionId={devotion.id} /> : null}
       <DevotionBody devotion={devotion} className="mt-4" />
 
       <div className="mt-5 border-t border-night-900/8 pt-4 dark:border-white/10">

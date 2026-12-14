@@ -106,6 +106,11 @@ export function CouplesMarriageCalendar() {
     void loadCalendar();
   }, [loadHub, loadCalendar]);
 
+  useEffect(() => {
+    const date = new URLSearchParams(window.location.search).get("date")?.trim();
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) setSelectedDate(date);
+  }, []);
+
   const locked = !hub?.hasActiveLink;
 
   function openCreate(prefillDate?: string) {

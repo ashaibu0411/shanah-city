@@ -1,5 +1,6 @@
 import type { Devotion } from "@/lib/types";
 import { devotionHasLegacySections } from "@/lib/devotion-utils";
+import { DevotionReading } from "@/components/devotions/DevotionReading";
 import { ScriptureAwareRichText } from "@/components/devotions/ScriptureAwareRichText";
 export function DevotionBody({
   devotion,
@@ -13,7 +14,7 @@ export function DevotionBody({
   if (!legacy) {
     return (
       <div className={`text-base leading-7 text-night-700 dark:text-sand-200 ${className}`.trim()}>
-        <ScriptureAwareRichText text={devotion.content} />
+        <DevotionReading text={devotion.content} />
       </div>
     );
   }
@@ -39,14 +40,14 @@ export function DevotionBody({
 
       {devotion.content ? (
         <div className="mt-4 text-base leading-7 text-night-700 dark:text-sand-200">
-          <ScriptureAwareRichText text={devotion.content} />
+          <DevotionReading text={devotion.content} />
         </div>
       ) : null}
 
       {devotion.prayer ? (
         <div className="mt-4 rounded-xl bg-sand-50 p-3 text-sm text-night-600 dark:bg-[var(--color-bg-soft)] dark:text-sand-200">
           <span className="font-semibold text-night-800 dark:text-sand-50">Prayer: </span>
-          <ScriptureAwareRichText text={devotion.prayer} className="inline" />
+          <DevotionReading text={devotion.prayer} className="inline" />
         </div>
       ) : null}
     </div>

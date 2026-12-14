@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { CouplesLinkGate } from "@/components/couples/CouplesLinkGate";
 import {
@@ -131,6 +131,7 @@ export function CouplesLoveNotes() {
   const [sendPulse, setSendPulse] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [showNotifyHint, setShowNotifyHint] = useState(false);
+  const openedNoteRef = useRef<string | null>(null);
 
   const locked = !hub?.hasActiveLink;
   const partnerName = hub?.partnerName ?? "your spouse";
@@ -232,6 +233,15 @@ export function CouplesLoveNotes() {
     setDetailNote(note);
     await markRead(note);
   }
+
+  useEffect(() => {
+    const noteId = new URLSearchParams(window.location.search).get("note")?.trim();
+    if (!noteId || openedNoteRef.current === noteId) return;
+    const match = notes.find((item) => item.id === noteId);
+    if (!match) return;
+    openedNoteRef.current = noteId;
+    void openNote(match);
+  }, [notes]);
 
   async function removeNote(note: CoupleLoveNoteView) {
     if (!window.confirm("Remove this note from your shared history?")) return;
