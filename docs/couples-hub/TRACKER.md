@@ -161,7 +161,7 @@ After unlink, the rows remain in the database and are not readable by either for
 
 ## Physical iPhone corrections
 
-Status: corrections on `feature/couples-iphone-corrections`. These change the existing Couples Hub. They do not rebuild it. The Senior Pastor's physical retest is still open.
+Status: released. Pull request #364 merged at `1adc1aeb9ad67735f1035f4a270612c33896c538`. Production deployment `dpl_CEYxfw6aScjSNv32yFkoefp5zzBi` on shanahcity.org. These change the existing Couples Hub. They do not rebuild it. The Senior Pastor's physical retest is still open.
 
 Snapshot before the shared-photograph table: `snap-rapid-feather-au7q525v` (`pre-couples-iphone-20261214`, 2026-12-14T15:00:16Z) on `br-shy-math-aujxfhs0`. Migration `20261214140000_couple_shared_portrait` creates only `CoupleSharedPortrait`. After the table was created the counts were couple links 4, love notes 2, calendar events 5, prayer photographs 0, shared portraits 0, and devotion reviews 0. This statement did not insert or delete those rows. The earlier quality pass had recorded 3 calendar events; the two additional events were already stored before this migration. The two marriage devotionals stay unpublished. Intimacy Corner stays closed. No production test push.
 
