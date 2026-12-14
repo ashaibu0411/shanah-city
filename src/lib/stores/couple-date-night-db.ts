@@ -38,6 +38,11 @@ function mapRow(row: {
   };
 }
 
+export async function listAllCoupleDateNightPlans() {
+  const rows = await prisma.coupleDateNightPlan.findMany();
+  return rows.map(mapRow);
+}
+
 export async function listCoupleDateNightPlans(coupleLinkId: string) {
   const rows = await prisma.coupleDateNightPlan.findMany({
     where: { coupleLinkId },

@@ -1,6 +1,7 @@
 import type { PublicMember } from "@/lib/auth-types";
 import { assertActiveCoupleWorkspace } from "@/lib/couple-workspace-access-server";
 import { getCoupleLinkById } from "@/lib/couple-link-server";
+import { partnerIdFromLink } from "@/lib/couple-link-utils";
 import { notifyLinkedPartner } from "@/lib/couple-partner-notify";
 import { getZonedDateParts } from "@/lib/denver-time";
 import { useDatabase } from "@/lib/use-database";
@@ -15,6 +16,12 @@ export const MEMORY_RETENTION = {
   whileLinked: "Both partners can read, correct, export, and delete memories.",
   afterUnlink: "Memories stay stored and become inaccessible to both former partners, church administrators, and anyone else. Deletion is available only while the link is active.",
 };
+
+function pingPartner(input: Parameters<typeof notifyLinkedPartner>[0]) {
+  void notifyLinkedPartner(input).catch((error) => {
+    console.error("[couples-notify]", error instanceof Error ? error.message : "failed");
+  });
+}
 
 function dateKeyOrNull(value: unknown) {
   const raw = String(value ?? "").trim();
@@ -63,6 +70,20 @@ export async function createMemoryForUser(user: PublicMember, body: Record<strin
     dateKey: dateKeyOrNull(body.dateKey),
     location: String(body.location ?? "").trim().slice(0, 160) || null,
   });
+  const partnerId = partnerIdFromLink(link, user.id);
+  if (partnerId && partnerId !== user.id) {
+    pingPartner({
+      partnerId,
+      coupleLinkId: link.id,
+      kind: "memory",
+      payload: {
+        title: "A shared memory",
+        body: "Your partner added something to your memories.",
+        url: "/couples/marriage/memories",
+      },
+      dedupeKey: `couple-memory:${row.id}:${partnerId}`,
+    });
+  }
   return listMemoriesForUser(user, {});
 }
 
@@ -205,13 +226,29 @@ export async function createGratitudeForUser(user: PublicMember, body: Record<st
   const text = String(body.body ?? "").trim();
   if (!text) throw new Error("Write what you are grateful for.");
   const privacy = body.privacy === "shared" ? "shared" : "personal";
-  await store().createGratitude({
+  const row = await store().createGratitude({
     coupleLinkId: link.id,
     userId: user.id,
     body: text.slice(0, 2000),
     dateKey: dateKeyOrNull(body.dateKey) ?? getZonedDateParts().dateKey,
     privacy,
   });
+  if (privacy === "shared") {
+    const partnerId = partnerIdFromLink(link, user.id);
+    if (partnerId && partnerId !== user.id) {
+      pingPartner({
+        partnerId,
+        coupleLinkId: link.id,
+        kind: "gratitude",
+        payload: {
+          title: "A shared gratitude",
+          body: "Your partner shared something they are grateful for.",
+          url: "/couples/marriage/gratitude",
+        },
+        dedupeKey: `couple-gratitude:${row.id}:${partnerId}`,
+      });
+    }
+  }
   return listGratitudeForUser(user);
 }
 

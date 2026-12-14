@@ -2008,6 +2008,17 @@ model CoupleNotifyDiagnostic {
   createdAt            DateTime @default(now())
 
   @@index([coupleLinkId, createdAt])
+  @@index([recipientUserId, createdAt])
+}
+
+model CoupleNotifyPreference {
+  userId         String   @id
+  devicePush     Boolean  @default(true)
+  categoriesJson String   @default("{}")
+  quietEnabled   Boolean  @default(false)
+  quietStart     String   @default("22:00")
+  quietEnd       String   @default("07:00")
+  updatedAt      DateTime @updatedAt
 }
 
 model CoupleCheckInWeek {

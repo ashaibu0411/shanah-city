@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chdir } from "node:process";
+
+const sourceRoot = process.cwd();
 
 process.env.USE_DATABASE = "0";
 process.env.MARRIAGE_E2E_ISOLATED = "1";
@@ -46,6 +48,14 @@ async function main() {
   const reminders = await import("../src/lib/couple-reminders-server");
   const payloads = await import("../src/lib/couple-notify-payload");
   const prefs = await import("../src/lib/push-delivery-utils");
+  const notifyPrefs = await import("../src/lib/couple-notify-prefs");
+  const notify = await import("../src/lib/couple-partner-notify");
+  const pushed: string[] = [];
+  const originalInfo = console.info;
+  console.info = (...args: unknown[]) => {
+    pushed.push(args.map((item) => (typeof item === "string" ? item : JSON.stringify(item))).join(" "));
+    originalInfo(...args);
+  };
 
   const password = "isolated-test-password";
   const make = async (name: string, email: string) =>
@@ -200,8 +210,53 @@ async function main() {
   assert.equal(corner.open, false);
 
   assert.equal(prefs.preferenceMatchesPushEnabled({ pushEnabled: false } as never), false);
+  assert.equal(prefs.preferenceMatchesTopic({ pushEnabled: true, devotions: true, messages: true, groupChat: true, announcements: true, worship: true, kids: true }, "devotions"), true);
+  assert.equal(notifyPrefs.defaultCoupleNotifyPrefs().categories.devotionReminder, false);
+  assert.equal(notifyPrefs.categoryForCoupleKind("love-note"), "loveNotes");
+  assert.equal(notifyPrefs.categoryForCoupleKind("calendar-created"), "calendar");
+  assert.equal(notifyPrefs.categoryForCoupleKind("game-invite"), "games");
+  assert.equal(notifyPrefs.isQuietHour(new Date("2026-06-15T06:30:00.000Z"), { quietEnabled: true, quietStart: "22:00", quietEnd: "07:00" }), true);
+  assert.equal(notifyPrefs.isQuietHour(new Date("2026-06-15T18:00:00.000Z"), { quietEnabled: true, quietStart: "22:00", quietEnd: "07:00" }), false);
+  assert.equal(notifyPrefs.coupleDeviceGate(notifyPrefs.defaultCoupleNotifyPrefs(), "devotion-reminder"), "skipped-category");
+  await notifyPrefs.saveCoupleNotifyPrefs(ben.id, { categories: { gratitude: false } });
+  const skipped = await notify.notifyLinkedPartner({
+    partnerId: ben.id,
+    coupleLinkId: pending.id,
+    kind: "gratitude",
+    payload: { title: "A shared gratitude", body: "His patience stays private", url: "/couples/marriage/gratitude" },
+    dedupeKey: "qa-gratitude-off",
+  });
+  assert.equal(skipped.status, "skipped-category");
+  await life.createGratitudeForUser(ada, { body: "The garden path", privacy: "shared" });
+  assert.equal((await life.listGratitudeForUser(ben)).items.some((item) => item.body.includes("garden")), true);
+  await prayer.createCouplePrayerJournalEntryForUser(ada, { title: "Morning", body: "A prayer we chose to share", privacy: "couple" });
+  await checkIn.saveCoupleCheckInAnswerForUser(ada, {
+    dimension: "communication",
+    reflection: "A reflection we chose to share",
+    shareWithSpouse: true,
+  });
+  const benCheckShared = await checkIn.getCoupleCheckInForUser(ben);
+  assert.equal(JSON.stringify(benCheckShared).includes("A reflection we chose to share"), true);
+  const selfTest = await notifyPrefs.sendCoupleSelfTest(ada.id);
+  assert.equal(selfTest.configured, false);
+  assert.equal(selfTest.sent, 0);
+  const route = readFileSync(join(sourceRoot, "src/app/api/couples/notifications/route.ts"), "utf8");
+  assert.match(route, /sendCoupleSelfTest\(user\.id\)/);
+  assert.doesNotMatch(route, /partnerId/);
+  const worker = readFileSync(join(sourceRoot, "public/sw.js"), "utf8");
+  assert.match(worker, /markCoupleOpen/);
+  assert.doesNotMatch(worker, /fetch\(/);
+  console.info = originalInfo;
+  const deliveryLog = pushed.join("\n");
+  for (const secret of [NOTE, PRAYER, SECRET, "The hymn sheet", "The foyer", "His patience", "not ready", "A walk", "A class I want alone", "The garden path", "A prayer we chose to share", "A reflection we chose to share"]) {
+    assert.equal(deliveryLog.includes(secret), false, secret);
+  }
+  assert.equal(deliveryLog.includes("love-note"), true);
+  assert.equal(deliveryLog.includes("memory"), true);
+  assert.equal(deliveryLog.includes("date-invite"), true);
   const quiet = await reminders.processCoupleReminders(new Date("2026-06-15T15:00:00.000Z"));
   assert.equal(quiet.anniversaries, 0);
+  assert.equal(quiet.devotions, 0);
 
   for (const person of [outsider, pastor]) {
     await assert.rejects(() => life.listMemoriesForUser(person, {}), /marriage/);

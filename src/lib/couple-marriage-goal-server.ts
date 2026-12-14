@@ -1,5 +1,7 @@
 import type { PublicMember } from "@/lib/auth-types";
 import { assertActiveCoupleWorkspace } from "@/lib/couple-workspace-access-server";
+import { partnerIdFromLink } from "@/lib/couple-link-utils";
+import { notifyLinkedPartner } from "@/lib/couple-partner-notify";
 import {
   MARRIAGE_GOAL_CATEGORIES,
   type MarriageGoalCategory,
@@ -115,6 +117,21 @@ export async function updateCoupleMarriageGoalForUser(
   if (action === "request-share") {
     if (goal.createdBy !== user.id) throw new Error("Only the person who wrote this goal can ask to share it.");
     await saveGoalShareFor({ goalId, visibility: "pending", requestedBy: user.id, consentedBy: null });
+    const link = await assertActiveCoupleWorkspace(user);
+    const partnerId = partnerIdFromLink(link, user.id);
+    if (partnerId && partnerId !== user.id) {
+      void notifyLinkedPartner({
+        partnerId,
+        coupleLinkId: link.id,
+        kind: "goal",
+        payload: {
+          title: "A shared goal",
+          body: "Your spouse asked to share a goal with you.",
+          url: "/couples/marriage/goals",
+        },
+        dedupeKey: `couple-goal-invite:${goalId}:${partnerId}`,
+      }).catch(() => undefined);
+    }
     return getCoupleMarriageGoalsForUser(user);
   }
   if (action === "accept-share") {
@@ -122,6 +139,20 @@ export async function updateCoupleMarriageGoalForUser(
       throw new Error("This goal is not waiting for your consent.");
     }
     await saveGoalShareFor({ goalId, visibility: "shared", requestedBy: goal.createdBy, consentedBy: user.id });
+    if (goal.createdBy !== user.id) {
+      const link = await assertActiveCoupleWorkspace(user);
+      void notifyLinkedPartner({
+        partnerId: goal.createdBy,
+        coupleLinkId: link.id,
+        kind: "goal",
+        payload: {
+          title: "A shared goal",
+          body: "Your spouse accepted a goal you asked to share.",
+          url: "/couples/marriage/goals",
+        },
+        dedupeKey: `couple-goal-accept:${goalId}:${goal.createdBy}`,
+      }).catch(() => undefined);
+    }
     return getCoupleMarriageGoalsForUser(user);
   }
   if (action === "decline-share") {

@@ -24,6 +24,10 @@ async function writePlans(plans: CoupleDateNightPlanRecord[]) {
   await fs.writeFile(FILE, JSON.stringify(plans, null, 2));
 }
 
+export async function listAllCoupleDateNightPlans() {
+  return readPlans();
+}
+
 export async function listCoupleDateNightPlans(coupleLinkId: string) {
   const plans = await readPlans();
   return plans
