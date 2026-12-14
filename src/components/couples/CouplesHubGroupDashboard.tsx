@@ -19,7 +19,7 @@ import { CouplesMarriageDashboard } from "@/components/couples/CouplesMarriageDa
 import { CouplesHubTabRow } from "@/components/couples/CouplesHubTabRow";
 import { CouplesHubTileGrid } from "@/components/couples/CouplesHubTileGrid";
 import { CouplesLinkGate } from "@/components/couples/CouplesLinkGate";
-import { couplesHubPremium, COUPLES_HUB_HERO_IMAGE } from "@/components/couples/couples-hub-premium";
+import { couplesHubPremium, POWER_COUPLES_HERO_IMAGE } from "@/components/couples/couples-hub-premium";
 import { couplesCommunityFeedPath } from "@/lib/couples-community-paths";
 import { communityTileTarget } from "@/lib/couples-hub-paths";
 import { couplesCommunityTiles, couplesMarriageTiles, type CouplesHubTile } from "@/lib/couples-hub-routes";
@@ -222,17 +222,16 @@ export function CouplesHubGroupDashboard({
   return (
     <div className="couples-hub-landing pb-28">
       <div className="px-[var(--couples-page-padding)] pt-3">
-        <div className="overflow-hidden rounded-[1.375rem] bg-[var(--couples-midnight)]">
-          <div className="relative mx-auto aspect-[4/5] max-h-[26rem] w-full">
-            <Image
-              src={COUPLES_HUB_HERO_IMAGE}
-              alt="Shanah City Power Couples"
-              fill
-              priority
-              className="object-contain object-center"
-              sizes="(max-width: 512px) 100vw, 512px"
-            />
-          </div>
+        <div className="mx-auto w-full max-w-[32rem] overflow-hidden rounded-[1.375rem] bg-[var(--couples-midnight)]">
+          <Image
+            src={POWER_COUPLES_HERO_IMAGE}
+            alt="Shanah City Power Couples"
+            width={935}
+            height={1024}
+            priority
+            className="h-auto w-full"
+            sizes="(max-width: 32rem) 100vw, 32rem"
+          />
         </div>
         <h2 className="mt-4 font-[family-name:var(--font-couples-display)] text-[1.75rem] font-semibold leading-tight text-[var(--couples-text)]">
           Power Couples <span aria-hidden>♡</span>

@@ -109,8 +109,10 @@ export const couplesHubPremium = {
     "max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/10 bg-[var(--couples-surface)] p-5 shadow-xl",
 };
 
-/** Couples Hub landing hero (praying couple); cropFlyerBranding hides flyer text in the UI. */
+/** Original Prophetic Encounter artwork. Keep this file for every use outside the Power Couples homepage. */
 export const COUPLES_HUB_HERO_IMAGE = "/couples/couples-hub-hero.jpg";
+/** Edited ministry photograph for the Power Couples homepage only. */
+export const POWER_COUPLES_HERO_IMAGE = "/couples/power-couples-hero.webp";
 export const COUPLES_DEVOTIONAL_HERO = "/couples/date-night-dinner.jpg";
 export const COUPLES_DATE_NIGHT_HERO = "/couples/date-night-dinner.jpg";
 export const COUPLES_PORTRAIT_PLACEHOLDER = "/couples/couple-photo-placeholder.jpg";
