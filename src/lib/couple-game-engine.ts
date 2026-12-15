@@ -1,5 +1,6 @@
 import { formatById, type GameContentItem, type GameFormat, type GameMechanic } from "@/lib/couple-game-catalog";
 import { builtInById, INTIMACY_CORNER_ENABLED, isPlayable, playableForFormat, type LibraryRecord } from "@/lib/couple-content-library";
+import { displayTitleForFormat, playMetaForFormat } from "@/lib/couple-game-format-meta";
 
 export type GameSessionStatus = "invited" | "active" | "completed" | "declined";
 
@@ -51,6 +52,10 @@ export type EngineCardView = {
   total: number;
   hostUserId: string;
   canSaveToCalendar: boolean;
+  /** True when this was the last prompt and the round is complete. */
+  sessionComplete?: boolean;
+  conversationStarter?: string;
+  completionEncouragement?: string;
 };
 
 export function unseenContent(
@@ -66,7 +71,11 @@ export function deckSize(format: GameFormat) {
   if (format.mechanic === "challenge") return 7;
   if (format.mechanic === "wheel" || format.mechanic === "blind-plan") return 1;
   if (format.mechanic === "board") return 1;
-  return 1;
+  // Multi-round card games: prefer a short round of unseen prompts for replay value.
+  if (format.mechanic === "private-reveal" || format.mechanic === "choice-match" || format.mechanic === "vote") {
+    return 5;
+  }
+  return 3;
 }
 
 function defaultLookup(id: string): GameContentItem | null {
@@ -144,10 +153,19 @@ export function viewForPlayer(input: {
     partner: revealed ? theirs?.squares.includes(square.id) ?? false : false,
   }));
 
+  const meta = playMetaForFormat(format);
+  const total = Math.max(input.session.contentIds.length, 1);
+  const roundDone = (() => {
+    if (format.mechanic === "wheel") return Boolean(item.prompt);
+    if (format.mechanic === "board" || format.mechanic === "challenge") return iSubmitted && partnerSubmitted;
+    return revealed;
+  })();
+  const sessionComplete = roundDone && input.session.cursor + 1 >= total;
+
   return {
     sessionId: input.session.id,
     formatId: format.id,
-    title: format.title,
+    title: displayTitleForFormat(format),
     mechanic: format.mechanic,
     status: input.session.status,
     prompt: format.mechanic === "blind-plan" && input.userId !== input.session.hostUserId && !revealed
@@ -169,9 +187,12 @@ export function viewForPlayer(input: {
         : undefined,
     board,
     cursor: input.session.cursor,
-    total: Math.max(input.session.contentIds.length, 1),
+    total,
     hostUserId: input.session.hostUserId,
     canSaveToCalendar: format.category === "date" || format.mechanic === "wheel" || format.mechanic === "challenge",
+    sessionComplete,
+    conversationStarter: meta.conversationStarter,
+    completionEncouragement: meta.completionEncouragement,
   };
 }
 

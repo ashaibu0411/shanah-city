@@ -1,17 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CouplesGameOverlay } from "@/components/couples/CouplesGameOverlay";
+import { CouplesGamePlayPanel } from "@/components/couples/CouplesGamePlayPanel";
 import { CouplesPrimaryButton, CouplesSecondaryButton } from "@/components/couples/design-system";
-import { GameAnswerOption } from "@/lib/couple-games-ui";
-import { roundComplete, type EngineCardView } from "@/lib/couple-game-engine";
+import { formatById } from "@/lib/couple-game-catalog";
+import { type EngineCardView } from "@/lib/couple-game-engine";
+import {
+  displayTitleForFormat,
+  playMetaForFormat,
+  themeForMechanic,
+  type GamePlayMode,
+} from "@/lib/couple-game-format-meta";
 
 type FormatCard = {
   id: string;
   title: string;
   summary: string;
   category: string;
+  mechanic?: string;
   played: boolean;
   favorite: boolean;
 };
@@ -50,18 +58,39 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function RowButton({ label, detail, onClick }: { label: string; detail?: string; onClick: () => void }) {
+function FormatRow({
+  formatId,
+  label,
+  detail,
+  onClick,
+}: {
+  formatId: string;
+  label: string;
+  detail?: string;
+  onClick: () => void;
+}) {
+  const format = formatById(formatId);
+  const theme = themeForMechanic(format?.mechanic ?? "private-reveal");
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-[var(--couples-border)]"
+      className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-white px-3 py-3 text-left ring-1 ring-[var(--couples-border)] transition motion-safe:active:scale-[0.99]"
     >
-      <span>
+      <span
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[10px] font-bold uppercase tracking-wide text-white"
+        style={{ background: theme.accent }}
+        aria-hidden
+      >
+        {(format?.mechanic ?? "play").slice(0, 1)}
+      </span>
+      <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-[var(--couples-text)]">{label}</span>
         {detail ? <span className="mt-0.5 block text-xs text-[var(--couples-muted)]">{detail}</span> : null}
       </span>
-      <span aria-hidden className="text-[var(--couples-midnight)]">›</span>
+      <span aria-hidden className="text-[var(--couples-midnight)]">
+        ›
+      </span>
     </button>
   );
 }
@@ -84,6 +113,11 @@ export function CouplesGameCenter({
   const [confirmDate, setConfirmDate] = useState(false);
   const [exhausted, setExhausted] = useState<string | null>(null);
   const [alternatives, setAlternatives] = useState<{ id: string; title: string }[]>([]);
+  const [prepFormatId, setPrepFormatId] = useState<string | null>(null);
+  const [playMode, setPlayMode] = useState<GamePlayMode>("linked");
+
+  const prepFormat = prepFormatId ? formatById(prepFormatId) : null;
+  const prepMeta = playMetaForFormat(prepFormat);
 
   const loadHome = useCallback(() => {
     if (locked) return Promise.resolve();
@@ -99,6 +133,7 @@ export function CouplesGameCenter({
   const openSession = useCallback(async (id: string) => {
     setBusy(true);
     setError(null);
+    setPrepFormatId(null);
     try {
       const response = await fetch(`/api/couples/games/engine?session=${encodeURIComponent(id)}`);
       const data = await response.json();
@@ -128,11 +163,14 @@ export function CouplesGameCenter({
     setBusy(true);
     setNotice(null);
     setExhausted(null);
+    setPrepFormatId(null);
     try {
       const data = await postEngine({ action: "start", formatId, ...extra });
       if (data.exhausted) {
         setExhausted(formatId);
-        setAlternatives(Array.isArray(data.alternatives) ? (data.alternatives as { id: string; title: string }[]) : []);
+        setAlternatives(
+          Array.isArray(data.alternatives) ? (data.alternatives as { id: string; title: string }[]) : [],
+        );
         return;
       }
       const session = data.session as { id: string };
@@ -146,6 +184,12 @@ export function CouplesGameCenter({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function beginPrepared() {
+    if (!prepFormatId) return;
+    const invite = playMode === "invite";
+    await start(prepFormatId, { invite });
   }
 
   async function act(body: Record<string, unknown>) {
@@ -172,10 +216,12 @@ export function CouplesGameCenter({
   const moodFormats = home?.mood ? home.formats.filter((format) => format.category === home.mood) : [];
   const recommended = moodFormats.find((format) => !format.played) ?? home?.featured ?? null;
 
+  const allFormats = useMemo(() => home?.formats ?? [], [home]);
+
   return (
     <div className="mb-8">
       <p className="text-sm leading-relaxed text-[var(--couples-muted)]">
-        Play on your own phones. Answers stay between the two of you until you both agree to look.
+        Nineteen live games with distinct play styles. Answers stay between the two of you until you both agree to look.
         {home ? ` ${home.library.total} published prompts so far.` : ""}
       </p>
       {error ? <p className="mt-3 text-sm text-[var(--couples-midnight)]">{error}</p> : null}
@@ -188,26 +234,32 @@ export function CouplesGameCenter({
           >
             <span>
               <span className="block text-sm font-semibold text-[var(--couples-text)]">{home.daily.title}</span>
-              {home.daily.prompt ? <span className="mt-0.5 block text-xs text-[var(--couples-muted)]">{home.daily.prompt}</span> : null}
+              {home.daily.prompt ? (
+                <span className="mt-0.5 block text-xs text-[var(--couples-muted)]">{home.daily.prompt}</span>
+              ) : null}
             </span>
-            <span aria-hidden className="text-[var(--couples-midnight)]">›</span>
+            <span aria-hidden className="text-[var(--couples-midnight)]">
+              ›
+            </span>
           </Link>
         </Section>
       ) : null}
 
       {home?.featured ? (
         <Section title="Featured">
-          <RowButton
+          <FormatRow
+            formatId={home.featured.id}
             label={home.featured.title}
             detail={home.featured.summary}
-            onClick={() => void start(home.featured!.id)}
+            onClick={() => setPrepFormatId(home.featured!.id)}
           />
         </Section>
       ) : null}
 
       {home?.continueSession ? (
         <Section title="Continue">
-          <RowButton
+          <FormatRow
+            formatId={home.continueSession.formatId}
             label={home.continueSession.title}
             detail="Pick up where you left off."
             onClick={() => void openSession(home.continueSession!.id)}
@@ -249,7 +301,13 @@ export function CouplesGameCenter({
         <Section title="Recently played">
           <div className="space-y-2">
             {home.recent.map((item) => (
-              <RowButton key={item.id} label={item.title} detail={item.status} onClick={() => void openSession(item.id)} />
+              <FormatRow
+                key={item.id}
+                formatId={item.formatId}
+                label={item.title}
+                detail={item.status}
+                onClick={() => void openSession(item.id)}
+              />
             ))}
           </div>
         </Section>
@@ -258,9 +316,12 @@ export function CouplesGameCenter({
       {home && home.fresh.filter((item) => item.id !== home.featured?.id).length > 0 ? (
         <Section title="New games">
           <div className="space-y-2">
-            {home.fresh.filter((item) => item.id !== home.featured?.id).slice(0, 4).map((item) => (
-              <RowButton key={item.id} label={item.title} onClick={() => void start(item.id)} />
-            ))}
+            {home.fresh
+              .filter((item) => item.id !== home.featured?.id)
+              .slice(0, 4)
+              .map((item) => (
+                <FormatRow key={item.id} formatId={item.id} label={item.title} onClick={() => setPrepFormatId(item.id)} />
+              ))}
           </div>
         </Section>
       ) : null}
@@ -269,7 +330,7 @@ export function CouplesGameCenter({
         <Section title="Favorites">
           <div className="space-y-2">
             {home.favorites.map((item) => (
-              <RowButton key={item.id} label={item.title} onClick={() => void start(item.id)} />
+              <FormatRow key={item.id} formatId={item.id} label={item.title} onClick={() => setPrepFormatId(item.id)} />
             ))}
           </div>
         </Section>
@@ -277,10 +338,11 @@ export function CouplesGameCenter({
 
       {recommended && recommended.id !== home?.featured?.id ? (
         <Section title="Recommended">
-          <RowButton
+          <FormatRow
+            formatId={recommended.id}
             label={recommended.title}
             detail={"summary" in recommended ? recommended.summary : undefined}
-            onClick={() => void start(recommended.id)}
+            onClick={() => setPrepFormatId(recommended.id)}
           />
         </Section>
       ) : null}
@@ -292,7 +354,11 @@ export function CouplesGameCenter({
               key={mood.id}
               type="button"
               disabled={busy}
-              onClick={() => void postEngine({ action: "mood", mood: mood.id }).then((data) => setHome(data as unknown as GamesHome))}
+              onClick={() =>
+                void postEngine({ action: "mood", mood: mood.id }).then((data) =>
+                  setHome(data as unknown as GamesHome),
+                )
+              }
               className={`min-h-11 rounded-full px-3 text-sm ${
                 home?.mood === mood.id
                   ? "bg-[var(--couples-midnight)] text-[#fff8f4]"
@@ -306,12 +372,32 @@ export function CouplesGameCenter({
         {home?.mood ? (
           <div className="mt-3 space-y-2">
             {moodFormats.map((format) => (
-              <RowButton key={format.id} label={format.title} detail={format.summary} onClick={() => void start(format.id)} />
+              <FormatRow
+                key={format.id}
+                formatId={format.id}
+                label={format.title}
+                detail={format.summary}
+                onClick={() => setPrepFormatId(format.id)}
+              />
             ))}
           </div>
         ) : (
           <p className="mt-3 text-sm text-[var(--couples-muted)]">Pick a mood when you want the list to follow it.</p>
         )}
+      </Section>
+
+      <Section title="All games">
+        <div className="space-y-2">
+          {allFormats.map((format) => (
+            <FormatRow
+              key={format.id}
+              formatId={format.id}
+              label={format.title}
+              detail={format.summary}
+              onClick={() => setPrepFormatId(format.id)}
+            />
+          ))}
+        </div>
       </Section>
 
       {exhausted ? (
@@ -325,13 +411,65 @@ export function CouplesGameCenter({
               Choose another
             </CouplesSecondaryButton>
             {alternatives.map((format) => (
-              <CouplesSecondaryButton key={format.id} disabled={busy} onClick={() => void start(format.id)}>
+              <CouplesSecondaryButton key={format.id} disabled={busy} onClick={() => setPrepFormatId(format.id)}>
                 {format.title}
               </CouplesSecondaryButton>
             ))}
           </div>
         </div>
       ) : null}
+
+      <CouplesGameOverlay
+        open={Boolean(prepFormatId) && !sessionId}
+        title={displayTitleForFormat(prepFormat)}
+        subtitle="How to play"
+        onClose={() => setPrepFormatId(null)}
+      >
+        {prepFormat ? (
+          <div className="motion-safe:animate-[couplesFadeIn_280ms_ease-out]">
+            <p className="text-sm leading-relaxed text-[var(--couples-muted)]">{prepFormat.summary}</p>
+            <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-[var(--couples-text)]">
+              {prepMeta.instructions.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ol>
+            <p className="mt-4 text-sm leading-relaxed text-[var(--couples-muted)]">{prepMeta.togetherHint}</p>
+
+            <p className="mt-5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--couples-muted)]">
+              How you will play
+            </p>
+            <div className="mt-2 grid gap-2">
+              {(
+                [
+                  ["linked", "Both of us on our phones"],
+                  ["together", "Together on this device (take turns signed in)"],
+                  ["invite", "Invite spouse first"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setPlayMode(value)}
+                  className={`min-h-11 rounded-2xl px-4 text-left text-sm font-semibold ring-1 transition ${
+                    playMode === value
+                      ? "bg-[color-mix(in_srgb,var(--couples-blush)_16%,white)] text-[var(--couples-midnight)] ring-[var(--couples-blush)]"
+                      : "bg-white text-[var(--couples-text)] ring-[var(--couples-border)]"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <CouplesPrimaryButton className="mt-6" disabled={busy} onClick={() => void beginPrepared()}>
+              {busy ? "Starting…" : "Start game"}
+            </CouplesPrimaryButton>
+            <CouplesSecondaryButton className="mt-3" onClick={() => setPrepFormatId(null)}>
+              Back
+            </CouplesSecondaryButton>
+          </div>
+        ) : null}
+      </CouplesGameOverlay>
 
       <CouplesGameOverlay
         open={Boolean(sessionId)}
@@ -343,145 +481,24 @@ export function CouplesGameCenter({
           setNeedsSpin(false);
         }}
       >
-        {needsSpin || view?.mechanic === "wheel" && !view.revealed ? (
+        {view ? (
+          <CouplesGamePlayPanel
+            view={view}
+            needsSpin={needsSpin}
+            draft={draft}
+            busy={busy}
+            notice={notice}
+            confirmDate={confirmDate}
+            onDraftChange={setDraft}
+            onAct={(body) => void act(body)}
+            onConfirmDate={setConfirmDate}
+            onFavorite={() => void postEngine({ action: "favorite", formatId: view.formatId })}
+            onRefresh={() => void openSession(sessionId!)}
+          />
+        ) : needsSpin ? (
           <CouplesPrimaryButton disabled={busy} onClick={() => void act({ action: "spin" })}>
             Spin
           </CouplesPrimaryButton>
-        ) : null}
-
-        {view ? (
-          <div>
-            <p className="text-lg font-medium leading-relaxed text-[var(--couples-text)]">{view.prompt}</p>
-            {view.choices.length > 0 && !view.iSubmitted ? (
-              <div className="mt-4 grid gap-3">
-                {view.choices.map((choice) => (
-                  <GameAnswerOption
-                    key={choice.id}
-                    label={choice.label}
-                    selected={view.myChoiceId === choice.id}
-                    disabled={busy}
-                    onSelect={() => void act({ action: "submit", choiceId: choice.id })}
-                  />
-                ))}
-              </div>
-            ) : null}
-
-            {view.board.length > 0 ? (
-              <div className="mt-4 grid gap-2">
-                {view.board.map((square) => (
-                  <button
-                    key={square.id}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      const next = square.mine
-                        ? view.board.filter((item) => item.mine && item.id !== square.id).map((item) => item.id)
-                        : [...view.board.filter((item) => item.mine).map((item) => item.id), square.id];
-                      void act({ action: "submit", squares: next });
-                    }}
-                    className="min-h-11 rounded-2xl bg-white px-4 py-3 text-left text-sm text-[var(--couples-text)] ring-1 ring-[var(--couples-border)]"
-                  >
-                    {square.mine ? "Marked · " : ""}
-                    {square.label}
-                    {square.partner ? " · your spouse marked this too" : ""}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-
-            {(view.mechanic === "private-reveal" || view.mechanic === "blind-plan" || view.mechanic === "challenge") &&
-            view.choices.length === 0 &&
-            view.board.length === 0 ? (
-              <div className="mt-4">
-                {view.mechanic === "blind-plan" && view.hostUserId !== undefined && !view.revealed && view.prompt.startsWith("A surprise") ? (
-                  <CouplesPrimaryButton disabled={busy} onClick={() => void act({ action: "submit", text: "accepted" })}>
-                    Accept the surprise
-                  </CouplesPrimaryButton>
-                ) : view.mechanic === "challenge" ? (
-                  <CouplesPrimaryButton disabled={busy || view.iSubmitted} onClick={() => void act({ action: "submit", text: "done" })}>
-                    {view.iSubmitted ? "Marked done" : "We did this"}
-                  </CouplesPrimaryButton>
-                ) : (
-                  <>
-                    <textarea
-                      className="min-h-[7rem] w-full rounded-2xl border border-[var(--couples-border)] bg-white px-3 py-3 text-sm text-[var(--couples-text)]"
-                      value={draft}
-                      maxLength={2000}
-                      onChange={(event) => setDraft(event.target.value)}
-                    />
-                    <CouplesPrimaryButton
-                      className="mt-3"
-                      disabled={busy || !draft.trim()}
-                      onClick={() => void act({ action: "submit", text: draft })}
-                    >
-                      Save privately
-                    </CouplesPrimaryButton>
-                  </>
-                )}
-              </div>
-            ) : null}
-
-            {view.iSubmitted && !view.revealed && (view.mechanic === "private-reveal" || view.mechanic === "blind-plan") ? (
-              <div className="mt-4">
-                <p className="text-sm text-[var(--couples-muted)]">
-                  {view.partnerSubmitted
-                    ? "You both answered. Open the answers only if you both agree."
-                    : "Waiting on your spouse. Their answer stays hidden."}
-                </p>
-                <CouplesPrimaryButton
-                  className="mt-3"
-                  disabled={busy || view.myReveal}
-                  onClick={() => void act({ action: "submit", reveal: true })}
-                >
-                  {view.myReveal ? "Waiting on their yes" : "I agree to reveal"}
-                </CouplesPrimaryButton>
-              </div>
-            ) : null}
-
-            {view.revealed && view.partnerChoiceId ? (
-              <p className="mt-4 text-sm text-[var(--couples-text)]">
-                Your spouse chose {view.choices.find((choice) => choice.id === view.partnerChoiceId)?.label ?? "an option"}.
-              </p>
-            ) : null}
-            {view.revealed && view.partnerText ? (
-              <div className="mt-4 rounded-2xl bg-white p-4 ring-1 ring-[var(--couples-border)]">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--couples-muted)]">Your spouse</p>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--couples-text)]">{view.partnerText}</p>
-              </div>
-            ) : null}
-            {view.revealed && view.matched !== undefined ? (
-              <p className="mt-4 text-sm text-[var(--couples-text)]">
-                {view.matched ? "You picked the same option." : "You picked different options."}
-              </p>
-            ) : null}
-
-            {view.canSaveToCalendar ? (
-              <div className="mt-5">
-                {confirmDate ? (
-                  <CouplesPrimaryButton disabled={busy} onClick={() => void act({ action: "calendar", confirm: true })}>
-                    Confirm and add to the calendar
-                  </CouplesPrimaryButton>
-                ) : (
-                  <CouplesSecondaryButton disabled={busy} onClick={() => setConfirmDate(true)}>
-                    Save this plan
-                  </CouplesSecondaryButton>
-                )}
-              </div>
-            ) : null}
-            {notice ? <p className="mt-3 text-sm text-[var(--couples-muted)]">{notice}</p> : null}
-
-            <div className="mt-5 flex flex-wrap gap-2">
-              <CouplesSecondaryButton disabled={busy || !view || !roundComplete(view)} onClick={() => void act({ action: "advance" })}>
-                Next
-              </CouplesSecondaryButton>
-              <CouplesSecondaryButton disabled={busy} onClick={() => void postEngine({ action: "favorite", formatId: view.formatId })}>
-                Favorite
-              </CouplesSecondaryButton>
-              <CouplesSecondaryButton disabled={busy} onClick={() => void openSession(sessionId!)}>
-                Refresh
-              </CouplesSecondaryButton>
-            </div>
-          </div>
         ) : null}
       </CouplesGameOverlay>
     </div>
