@@ -73,6 +73,6 @@ Feasible with Postgres/`ILIKE` over plans, songs, recordings, announcements (non
 - Comparison hub: `/worship-redesign-preview/` on staging (Deployment Protection)  
 - **Warm** vs **Studio** dashboards linked from the hub and `TRACKER.md`  
 - Five-tab IA (Home · Music · Schedule · Connect · More); Music groups setlists/recordings/rehearsal  
-- Live authenticated choir screenshot matrix still blocked — see `AUTHENTICATED_AUDIT.md`  
+- Populated staging audit complete for member / instrumentalist / leader / pastor / outsider — see `AUTHENTICATED_AUDIT.md` + `screenshots/populated/`  
 
-Static HTML only — production worship routes unchanged.
+Static HTML only — production worship routes unchanged. Staging soft-flower only for synthetic data.

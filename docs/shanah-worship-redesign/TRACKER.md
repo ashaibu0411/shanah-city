@@ -14,7 +14,7 @@ Constraint: Do not merge until Senior Pastor approves. Do not touch Couples Hub 
 | Studio palette previews | Done |
 | Comparison hub | Done — `/worship-redesign-preview/` |
 | Accessibility / responsive notes for previews | Done — `ACCESSIBILITY_AND_RESPONSIVE.md` |
-| Authenticated live choir audit (member + leader) | Partial — staging QA admin/follower captures in `screenshots/live/`; populated choir member/leader still blocked |
+| Authenticated populated staging audit (5 roles) | Done — `AUTHENTICATED_AUDIT.md` + `screenshots/populated/` (staging soft-flower only) |
 | Draft PR | https://github.com/ashaibu0411/shanah-city/pull/394 |
 | Senior Pastor design choice (Warm vs Studio) | Not started |
 | Production redesign merge | Blocked until approval |

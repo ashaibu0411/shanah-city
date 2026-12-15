@@ -99,9 +99,10 @@ ${topbar({ title: "Shanah Worship", back: "index.html" })}
       </section>
       <section class="card">
         <h3>Preparation</h3>
-        <div class="check"><input type="checkbox" checked disabled /><div><strong style="color:var(--ink)">Listen to full mix</strong><p class="meta">Done</p></div></div>
-        <div class="check"><input type="checkbox" disabled /><div><strong style="color:var(--ink)">Practice alto stem</strong><p class="meta">Due before Saturday</p></div></div>
-        <div class="check"><input type="checkbox" disabled /><div><strong style="color:var(--ink)">Confirm availability</strong><p class="meta"><a href="06-schedule.html">Respond</a></p></div></div>
+        <div class="check"><input type="checkbox" disabled /><div><strong style="color:var(--ink)">Listen to assigned songs</strong></div></div>
+        <div class="check"><input type="checkbox" disabled /><div><strong style="color:var(--ink)">Practice my vocal or instrumental part</strong></div></div>
+        <div class="check"><input type="checkbox" disabled /><div><strong style="color:var(--ink)">Review service notes</strong></div></div>
+        <div class="check"><input type="checkbox" disabled /><div><strong style="color:var(--ink)">Confirm my availability</strong><p class="meta"><a href="06-schedule.html">Confirm</a></p></div></div>
       </section>
       <section class="card">
         <p class="eyebrow">Upcoming rehearsal</p>
@@ -421,9 +422,10 @@ ${topbar({ title: "Academy", back: "08-team.html" })}
           </section>
           <section class="card">
             <h3>Preparation</h3>
-            <div class="check"><input type="checkbox" checked disabled /><div><strong style="color:var(--ink)">Listen to full mix</strong></div></div>
-            <div class="check"><input type="checkbox" disabled /><div><strong style="color:var(--ink)">Practice alto stem</strong></div></div>
-            <div class="check"><input type="checkbox" disabled /><div><strong style="color:var(--ink)">Confirm availability</strong></div></div>
+            <div class="check"><input type="checkbox" disabled /><div><strong style="color:var(--ink)">Listen to assigned songs</strong></div></div>
+            <div class="check"><input type="checkbox" disabled /><div><strong style="color:var(--ink)">Practice my vocal or instrumental part</strong></div></div>
+            <div class="check"><input type="checkbox" disabled /><div><strong style="color:var(--ink)">Review service notes</strong></div></div>
+            <div class="check"><input type="checkbox" disabled /><div><strong style="color:var(--ink)">Confirm my availability</strong></div></div>
           </section>
         </div>
         <div>
@@ -469,7 +471,7 @@ const compare = `<!DOCTYPE html>
       <button type="button" class="icon-btn" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'" aria-label="Theme">◐</button>
     </header>
     <main class="page">
-      <p class="lede">Choose a visual direction. Both share the same IA: Home · Music · Schedule · Connect · More, with search in the top bar.</p>
+      <p class="lede">Choose a visual direction. Both propose the same IA over <strong>existing</strong> features: Home · Music (Setlists / Recordings / Rehearsal) · Schedule · Connect · More. Top-bar worship search is proposed (not shipped). No new ministry products.</p>
       <div class="compare-grid">
         <div class="compare-card">
           <h2>A · Warm proposed</h2>
