@@ -198,7 +198,7 @@ export function CouplesMarriageDevotionals() {
     <div className={`${couplesHubPremium.page} couples-hub-typography min-h-full`}>
       <div className="reading-page couples-reading w-full">
         <header
-          className="sticky top-0 z-30 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] py-3 text-white safe-top"
+          className="sticky top-0 z-30 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] text-white couples-page-header"
         >
           <Link
             href="/couples/marriage"

@@ -203,7 +203,7 @@ export function CouplesCheckIn() {
       <div className="mx-auto w-full max-w-lg">
         {!activeDimension ? (
           <header
-            className="sticky top-0 z-20 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] py-3 text-white safe-top"
+            className="sticky top-0 z-20 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] text-white couples-page-header"
           >
             <Link
               href="/couples/marriage"

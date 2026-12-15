@@ -52,7 +52,7 @@ export function CouplesDailyChallenge() {
 
   return (
     <div className="couples-hub-page couples-hub-typography min-h-full">
-      <header className="sticky top-0 z-30 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] py-3 text-white">
+      <header className="sticky top-0 z-30 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] text-white couples-page-header">
         <Link href="/couples/marriage/games" className="flex h-11 w-11 items-center justify-center text-2xl" aria-label="Back to games">
           ‹
         </Link>

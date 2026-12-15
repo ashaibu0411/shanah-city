@@ -8169,3 +8169,57 @@ html body[data-couples-hub="true"] nav.app-mobile-bottom-nav,
 html body[data-shell="mobile"][data-couples-hub="true"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock {
   display: none !important;
 }
+
+/* One Couples page shell. The header owns the status-bar inset. Nested pages must not add a second safe-top. */
+html body[data-couples-hub="true"] {
+  background: #fff8f4;
+}
+html.dark body[data-couples-hub="true"] {
+  background: #1a1216;
+}
+html body[data-couples-hub="true"] .app-main:has(.couples-hub-page) {
+  max-width: none !important;
+  padding: 0 !important;
+  background: #fff8f4 !important;
+}
+html.dark body[data-couples-hub="true"] .app-main:has(.couples-hub-page) {
+  background: #1a1216 !important;
+}
+.couples-hub-page {
+  min-height: 100dvh;
+  background: var(--couples-background);
+  padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px) + var(--couples-keyboard-inset, 0px));
+}
+.couples-page-header,
+.couples-hub-page > header,
+.couples-hub-group-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  box-sizing: border-box;
+  min-height: calc(3.25rem + env(safe-area-inset-top, 0px));
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 0.25rem) max(0.75rem, env(safe-area-inset-right, 0px)) 0.35rem max(0.75rem, env(safe-area-inset-left, 0px)) !important;
+  background: var(--couples-midnight, #682d42) !important;
+  color: #fff8f4;
+}
+.couples-page-header h1,
+.couples-hub-page > header h1 {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  text-align: center;
+}
+.couples-page-header > a,
+.couples-page-header > button,
+.couples-hub-page > header > a,
+.couples-hub-page > header > button {
+  display: inline-flex;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+}

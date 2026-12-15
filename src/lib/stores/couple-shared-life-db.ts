@@ -195,6 +195,25 @@ export async function createGratitude(input: Omit<GratitudeRow, "id" | "createdA
   };
 }
 
+export async function updateGratitude(id: string, coupleLinkId: string, userId: string, patch: { body: string; privacy: string }) {
+  const existing = await model("coupleGratitudeEntry").findFirst({ where: { id, coupleLinkId, userId } });
+  if (!existing) return null;
+  const becameShared = String(existing.privacy) !== "shared" && patch.privacy === "shared";
+  const row = await model("coupleGratitudeEntry").update({ where: { id }, data: { body: patch.body, privacy: patch.privacy } });
+  return {
+    becameShared,
+    row: {
+      id: String(row.id),
+      coupleLinkId: String(row.coupleLinkId),
+      userId: String(row.userId),
+      body: String(row.body),
+      dateKey: String(row.dateKey),
+      privacy: String(row.privacy),
+      createdAt: iso(row.createdAt),
+    },
+  };
+}
+
 export async function deleteGratitude(id: string, coupleLinkId: string, userId: string) {
   await model("coupleGratitudeEntry").deleteMany({ where: { id, coupleLinkId, userId } });
 }

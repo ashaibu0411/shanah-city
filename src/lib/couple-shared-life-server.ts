@@ -252,6 +252,32 @@ export async function createGratitudeForUser(user: PublicMember, body: Record<st
   return listGratitudeForUser(user);
 }
 
+export async function updateGratitudeForUser(user: PublicMember, entryId: string, body: Record<string, unknown>) {
+  const link = await assertActiveCoupleWorkspace(user);
+  const text = String(body.body ?? "").trim();
+  if (!text) throw new Error("Write what you are grateful for.");
+  const privacy = body.privacy === "shared" ? "shared" : "personal";
+  const updated = await store().updateGratitude(entryId, link.id, user.id, { body: text.slice(0, 2000), privacy });
+  if (!updated) throw new Error("That entry could not be changed.");
+  if (updated.becameShared) {
+    const partnerId = partnerIdFromLink(link, user.id);
+    if (partnerId && partnerId !== user.id) {
+      pingPartner({
+        partnerId,
+        coupleLinkId: link.id,
+        kind: "gratitude",
+        payload: {
+          title: "A shared gratitude",
+          body: "Your partner shared something they are grateful for.",
+          url: "/couples/marriage/gratitude",
+        },
+        dedupeKey: `couple-gratitude:${entryId}:${partnerId}`,
+      });
+    }
+  }
+  return listGratitudeForUser(user);
+}
+
 export async function deleteGratitudeForUser(user: PublicMember, entryId: string) {
   const link = await assertActiveCoupleWorkspace(user);
   await store().deleteGratitude(entryId, link.id, user.id);

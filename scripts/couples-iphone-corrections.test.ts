@@ -43,6 +43,18 @@ async function main() {
   assert.equal(seen?.focalX, 40);
   await portraits.focusCoupleSharedPortrait(ben, 55, 20);
   assert.equal((await portraits.getCoupleSharedPortrait(ada))?.focalY, 20);
+  const framed = await portraits.focusCoupleSharedPortrait(ada, 62, 28, 1.4, "custom");
+  assert.equal(framed.zoom, 1.4);
+  assert.equal(framed.displayMode, "custom");
+  assert.equal(framed.dataBase64, PNG);
+  const restored = await portraits.getCoupleSharedPortrait(ben);
+  assert.equal(restored?.focalX, 62);
+  assert.equal(restored?.zoom, 1.4);
+  assert.equal(restored?.displayMode, "custom");
+  const fresh = await portraits.saveCoupleSharedPortrait(ben, file);
+  assert.equal(fresh.displayMode, "fit");
+  assert.equal(fresh.zoom, 1);
+  assert.equal((await portraits.getCoupleSharedPortrait(ada))?.displayMode, "fit");
   await assert.rejects(() => portraits.getCoupleSharedPortrait(outsider), /marriage/);
   await portraits.deleteCoupleSharedPortrait(ada);
   assert.equal(await portraits.getCoupleSharedPortrait(ben), null);
