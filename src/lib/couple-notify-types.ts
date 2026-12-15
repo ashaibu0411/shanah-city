@@ -13,6 +13,7 @@ export const COUPLE_NOTIFY_CATEGORIES = [
   { id: "anniversary", label: "Anniversary reminders", hint: "Only dates where you turned a reminder on.", optional: true },
   { id: "devotionReminder", label: "Marriage devotional reminder", hint: "Optional. Nothing is sent until you turn this on, and only when a devotional is published.", optional: true },
   { id: "academy", label: "Marriage Academy", hint: "An invitation to learn together, and a note when a shared assignment is offered. Lesson reflections stay private.", optional: false },
+  { id: "stories", label: "Our Love Stories", hint: "Spouse approval, publication, an encouraging comment, and a spotlight invitation. Reactions stay inside the app.", optional: false },
 ] as const;
 
 export type CoupleNotifyCategory = (typeof COUPLE_NOTIFY_CATEGORIES)[number]["id"];

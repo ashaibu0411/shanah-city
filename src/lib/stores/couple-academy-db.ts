@@ -183,6 +183,11 @@ export async function saveReflection(row: AcademyReflectionRow) {
   return getReflection(String(saved.userId), String(saved.lessonId)) as Promise<AcademyReflectionRow>;
 }
 
+export async function listSharedAssignmentsForCouple(coupleLinkId: string) {
+  const rows = await model("coupleAcademyAssignment").findMany({ where: { coupleLinkId, shared: true } });
+  return rows.map((row) => ({ id: String(row.id), userId: String(row.userId), lessonId: String(row.lessonId) }));
+}
+
 export async function listSharedAssignments(coupleLinkId: string, lessonId: string) {
   const rows = await model("coupleAcademyAssignment").findMany({ where: { coupleLinkId, lessonId, shared: true } });
   return rows.map(mapAssignment);

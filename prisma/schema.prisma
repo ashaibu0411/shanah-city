@@ -2177,6 +2177,115 @@ model CoupleLoveStudioFavorite {
   @@unique([userId, templateSlug])
 }
 
+model CoupleDashboardLayout {
+  id         String   @id
+  userId     String   @unique
+  orderJson  String
+  hiddenJson String
+  updatedAt  DateTime
+}
+
+model CoupleStoryProfile {
+  id           String    @id
+  coupleLinkId String    @unique
+  status       String    @default("draft")
+  version      Int       @default(1)
+  draftJson    String
+  liveJson     String    @default("")
+  updatedAt    DateTime
+  publishedAt  DateTime?
+
+  @@index([status])
+}
+
+model CoupleStoryApproval {
+  id        String   @id
+  profileId String
+  version   Int
+  userId    String
+  approvedAt DateTime @default(now())
+
+  @@unique([profileId, version, userId])
+}
+
+model CoupleStoryMedia {
+  id           String   @id
+  profileId    String
+  ownerUserId  String
+  album        String
+  caption      String   @default("")
+  alt          String   @default("")
+  takenOn      String?
+  sortOrder    Int      @default(0)
+  contentType  String
+  dataBase64   String
+  byteSize     Int
+  peopleConsent Boolean @default(false)
+  removed      Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([profileId])
+}
+
+model CoupleStoryComment {
+  id        String   @id
+  profileId String
+  userId    String
+  body      String
+  status    String   @default("visible")
+  createdAt DateTime @default(now())
+
+  @@index([profileId, status])
+}
+
+model CoupleStoryReaction {
+  id        String   @id
+  profileId String
+  userId    String
+  kind      String
+  createdAt DateTime @default(now())
+
+  @@unique([profileId, userId, kind])
+}
+
+model CoupleStoryReport {
+  id         String   @id
+  targetType String
+  targetId   String
+  userId     String
+  reason     String
+  status     String   @default("open")
+  createdAt  DateTime @default(now())
+
+  @@index([status])
+}
+
+model CoupleStorySpotlight {
+  id           String    @id
+  profileId    String
+  status       String
+  intro        String    @default("")
+  testimony    String    @default("")
+  wisdom       String    @default("")
+  publishAt    DateTime?
+  acceptedJson String    @default("[]")
+  createdAt    DateTime  @default(now())
+
+  @@index([profileId, status])
+}
+
+model CoupleStoryAnniversaryOptIn {
+  id             String   @id
+  coupleLinkId   String
+  userId         String
+  shareMonthDay  Boolean  @default(false)
+  shareYear      Boolean  @default(false)
+  shareDuration  Boolean  @default(false)
+  updatedAt      DateTime
+
+  @@unique([coupleLinkId, userId])
+}
+
 model CoupleCheckInWeek {
   id           String   @id
   coupleLinkId String

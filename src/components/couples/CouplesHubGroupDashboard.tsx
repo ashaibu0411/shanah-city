@@ -293,6 +293,9 @@ export function CouplesHubGroupDashboard({
           subtitle="Connect, encourage & grow together"
           onClick={() => setHubView("community")}
         />
+        <Link href="/couples/community/stories" className="mt-3 flex min-h-11 items-center px-1 text-sm font-semibold text-[var(--couples-text)]">
+          Our Love Stories
+        </Link>
       </div>
 
       <section className="mt-5 px-[var(--couples-page-padding)]">

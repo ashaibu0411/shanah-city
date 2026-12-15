@@ -161,6 +161,8 @@ export async function removeCoupleLink(viewer: PublicMember, linkId: string) {
     throw new Error("You are not part of this link.");
   }
   await store().deleteCoupleLink(linkId);
+  const { withdrawStoriesForLink } = await import("@/lib/couple-stories-server");
+  await withdrawStoriesForLink(linkId);
 }
 
 export async function getActiveCoupleLinkForUserId(userId: string) {

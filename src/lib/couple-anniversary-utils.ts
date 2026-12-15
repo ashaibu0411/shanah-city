@@ -38,6 +38,30 @@ export function yearsMarried(anniversaryDate: string, reference = new Date()) {
   return Math.max(0, years);
 }
 
+export function marriageDuration(anniversaryDate: string, reference = new Date()) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(anniversaryDate.trim());
+  if (!match) return null;
+  const start = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (Number.isNaN(start.getTime()) || start.getDate() !== Number(match[3])) return null;
+  const now = new Date(reference);
+  now.setHours(0, 0, 0, 0);
+  start.setHours(0, 0, 0, 0);
+  if (start.getTime() > now.getTime()) return null;
+  let years = now.getFullYear() - start.getFullYear();
+  let months = now.getMonth() - start.getMonth();
+  let days = now.getDate() - start.getDate();
+  if (days < 0) {
+    months -= 1;
+    days += new Date(now.getFullYear(), now.getMonth(), 0).getDate();
+  }
+  if (months < 0) {
+    years -= 1;
+    months += 12;
+  }
+  if (years < 0) return null;
+  return { years, months, days };
+}
+
 export function shouldShowAnniversaryNudge(anniversaryDate: string | null | undefined, reference = new Date()) {
   if (!anniversaryDate) return false;
   const days = daysUntilAnniversary(anniversaryDate, reference);
