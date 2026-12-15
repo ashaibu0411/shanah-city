@@ -7,9 +7,11 @@ import {
   ensureTriviaBankSeeded,
   getTriviaRoundForUser,
   playCardForRound,
+  reportTriviaQuestion,
   resultsForRound,
   startTriviaRound,
   triviaCoverage,
+  triviaEditorAccess,
 } from "@/lib/couple-trivia-server";
 import type { TriviaCategory, TriviaDifficulty, TriviaRoundMode } from "@/lib/couple-trivia-types";
 import { getActiveCoupleLinkForUserId } from "@/lib/couple-link-server";
@@ -30,15 +32,25 @@ export async function GET(request: Request) {
   const roundId = url.searchParams.get("round");
   try {
     await ensureTriviaBankSeeded();
+    const canEditQuestions = await triviaEditorAccess(user);
     if (roundId) {
       const round = await getTriviaRoundForUser(user, roundId);
       if (!round) return NextResponse.json({ error: "Round not found." }, { status: 404 });
       if (round.status === "completed") {
-        return NextResponse.json({ round, card: null, results: await resultsForRound(round) });
+        return NextResponse.json({
+          round,
+          card: null,
+          results: await resultsForRound(round),
+          canEditQuestions,
+        });
       }
-      return NextResponse.json({ round, card: await playCardForRound(round) });
+      return NextResponse.json({
+        round,
+        card: await playCardForRound(round),
+        canEditQuestions,
+      });
     }
-    return NextResponse.json({ coverage: await triviaCoverage() });
+    return NextResponse.json({ coverage: await triviaCoverage(), canEditQuestions });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Could not open trivia." },
@@ -79,7 +91,11 @@ export async function POST(request: Request) {
           }).catch(() => undefined);
         }
       }
-      return NextResponse.json({ round, card: await playCardForRound(round) });
+      return NextResponse.json({
+        round,
+        card: await playCardForRound(round),
+        canEditQuestions: await triviaEditorAccess(user),
+      });
     }
     if (action === "answer") {
       const card = await answerTrivia(user, String(body.roundId ?? ""), String(body.choiceId ?? ""));
@@ -92,6 +108,15 @@ export async function POST(request: Request) {
       const round = await getTriviaRoundForUser(user, String(body.roundId ?? ""));
       if (!round) return NextResponse.json({ error: "Round not found." }, { status: 404 });
       return NextResponse.json({ results: await resultsForRound(round) });
+    }
+    if (action === "report") {
+      const report = await reportTriviaQuestion(user, {
+        questionId: String(body.questionId ?? ""),
+        roundId: typeof body.roundId === "string" ? body.roundId : null,
+        reason: String(body.reason ?? ""),
+        details: typeof body.details === "string" ? body.details : "",
+      });
+      return NextResponse.json({ report });
     }
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });
   } catch (error) {

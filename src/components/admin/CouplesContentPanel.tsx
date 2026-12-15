@@ -24,7 +24,11 @@ type Counts = { total: number; byCategory: Record<string, number>; byStatus: Rec
 
 const inputClass = "min-h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm text-inherit";
 
-export function CouplesContentPanel() {
+type Props = {
+  initialEditTrivia?: string | null;
+};
+
+export function CouplesContentPanel({ initialEditTrivia = null }: Props) {
   const [items, setItems] = useState<EditorItem[]>([]);
   const [counts, setCounts] = useState<Counts | null>(null);
   const [q, setQ] = useState("");
@@ -264,7 +268,7 @@ export function CouplesContentPanel() {
           Import drafts
         </Button>
       </Card>
-      <CouplesTriviaEditor />
+      <CouplesTriviaEditor initialEditId={initialEditTrivia} />
       <CouplesAcademyEditor />
       <CouplesLoveStudioEditor />
       <CouplesLoveStoriesModeration />
