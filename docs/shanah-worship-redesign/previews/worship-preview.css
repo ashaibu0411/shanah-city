@@ -1,0 +1,374 @@
+/* Shanah Worship — Phase Zero design previews (not production) */
+:root {
+  --worship-page: #f7f4ef;
+  --worship-surface: #ffffff;
+  --worship-surface-soft: #efebe3;
+  --worship-ink: #1f1a22;
+  --worship-body: #4a4450;
+  --worship-muted: #7a7380;
+  --worship-border: #e3dcd2;
+  --worship-accent: #8b6914;
+  --worship-accent-soft: #f0e6cf;
+  --worship-focus: #2f6b5a;
+  --worship-danger: #a33b3b;
+  --shell: 56px;
+  --radius: 12px;
+  --shadow: 0 1px 2px rgba(31, 26, 34, 0.06), 0 8px 24px rgba(31, 26, 34, 0.04);
+  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --worship-page: #14121a;
+  --worship-surface: #1e1b24;
+  --worship-surface-soft: #25222c;
+  --worship-ink: #f3eee6;
+  --worship-body: #c9c2b8;
+  --worship-muted: #9a928a;
+  --worship-border: #332f3a;
+  --worship-accent: #d4b45a;
+  --worship-accent-soft: #3a3420;
+  --worship-focus: #5cb89a;
+  --worship-danger: #e07a7a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans);
+  background: var(--worship-page);
+  color: var(--worship-body);
+  line-height: 1.5;
+  min-height: 100dvh;
+  padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+
+a { color: var(--worship-accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.preview-banner {
+  background: var(--worship-accent-soft);
+  color: var(--worship-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid var(--worship-border);
+}
+
+.shell {
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  background: var(--worship-page);
+}
+.shell.desktop {
+  max-width: 1100px;
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 0;
+  min-height: 100dvh;
+  padding-bottom: 0;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: calc(var(--shell) + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 1rem 0.5rem;
+  background: color-mix(in srgb, var(--worship-page) 92%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--worship-border);
+}
+.topbar h1 {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--worship-ink);
+  margin: 0;
+  flex: 1;
+}
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--worship-border);
+  background: var(--worship-surface);
+  color: var(--worship-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 1rem;
+}
+.search-pill {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--worship-border);
+  background: var(--worship-surface);
+  color: var(--worship-muted);
+  font-size: 0.9rem;
+}
+
+.page { padding: 1rem 1rem 1.5rem; }
+.eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--worship-muted);
+  margin: 0 0 0.35rem;
+}
+.page-title {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--worship-ink);
+  margin: 0 0 0.35rem;
+  line-height: 1.2;
+}
+.lede { margin: 0 0 1.25rem; color: var(--worship-muted); font-size: 0.95rem; }
+
+.card {
+  background: var(--worship-surface);
+  border: 1px solid var(--worship-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1rem;
+  margin-bottom: 0.85rem;
+}
+.card h2, .card h3 {
+  font-family: var(--font-display);
+  color: var(--worship-ink);
+  margin: 0 0 0.35rem;
+}
+.card h2 { font-size: 1.15rem; }
+.card h3 { font-size: 1rem; }
+.meta { font-size: 0.8125rem; color: var(--worship-muted); margin: 0; }
+.row { display: flex; align-items: center; gap: 0.75rem; }
+.row + .row { margin-top: 0.65rem; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.btn-primary {
+  background: var(--worship-accent);
+  color: #fff;
+}
+[data-theme="dark"] .btn-primary { color: #1a1608; }
+.btn-ghost {
+  background: var(--worship-surface-soft);
+  color: var(--worship-ink);
+  border-color: var(--worship-border);
+}
+.btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.85rem; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: var(--worship-accent-soft);
+  color: var(--worship-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--worship-border);
+}
+.check:last-child { border-bottom: 0; }
+.check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--worship-focus); }
+
+.pulse {
+  max-height: 148px;
+  overflow: hidden;
+}
+.msg {
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  background: var(--worship-surface-soft);
+  font-size: 0.85rem;
+  margin-bottom: 0.45rem;
+}
+.msg strong { color: var(--worship-ink); }
+
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--worship-border);
+}
+.list-item:last-child { border-bottom: 0; }
+.thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, var(--worship-accent-soft), var(--worship-surface-soft));
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--worship-accent);
+  font-weight: 700;
+}
+.grow { flex: 1; min-width: 0; }
+.grow p { margin: 0; }
+.grow .t { color: var(--worship-ink); font-weight: 600; font-size: 0.95rem; }
+
+.tabs-bottom {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0;
+  background: var(--worship-surface);
+  border-top: 1px solid var(--worship-border);
+  padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
+  max-width: 480px;
+  margin: 0 auto;
+}
+.tabs-bottom a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 48px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--worship-muted);
+  text-decoration: none;
+}
+.tabs-bottom a.active { color: var(--worship-accent); }
+.tabs-bottom .ico { font-size: 1.05rem; line-height: 1; }
+
+.side-nav {
+  background: var(--worship-surface);
+  border-right: 1px solid var(--worship-border);
+  padding: 1.25rem 1rem;
+}
+.side-nav .brand {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--worship-ink);
+  margin-bottom: 1.25rem;
+}
+.side-nav a {
+  display: block;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  color: var(--worship-body);
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+  margin-bottom: 0.25rem;
+}
+.side-nav a:hover, .side-nav a.active {
+  background: var(--worship-accent-soft);
+  color: var(--worship-ink);
+  text-decoration: none;
+}
+.desktop-main { padding: 1.25rem 1.5rem 2rem; }
+.desktop .tabs-bottom { display: none; }
+.desktop body, body:has(.shell.desktop) { padding-bottom: 0; }
+
+.hero-band {
+  height: 120px;
+  border-radius: var(--radius);
+  background:
+    linear-gradient(180deg, rgba(31, 26, 34, 0.15), rgba(31, 26, 34, 0.45)),
+    linear-gradient(120deg, #6b5a3e, #2c2433);
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: flex-end;
+  padding: 0.85rem 1rem;
+  color: #f7f4ef;
+}
+.hero-band span { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; }
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+@media (max-width: 360px) {
+  .grid-2 { grid-template-columns: 1fr; }
+}
+
+.toolbar {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+.seg {
+  min-height: 36px;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--worship-border);
+  background: var(--worship-surface);
+  color: var(--worship-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.seg.on {
+  background: var(--worship-accent-soft);
+  color: var(--worship-ink);
+  border-color: transparent;
+}
+
+.result {
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--worship-border);
+}
+.result .type {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--worship-accent);
+  margin: 0 0 0.2rem;
+}
+
+.theme-toggle {
+  position: fixed;
+  top: 2.6rem;
+  right: 0.75rem;
+  z-index: 40;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+@media (min-width: 1100px) {
+  .shell:not(.desktop) { max-width: 480px; }
+}
