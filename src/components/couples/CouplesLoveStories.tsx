@@ -52,13 +52,13 @@ export function CouplesLoveStories() {
         {error ? <p className="mt-4 text-sm">{error}</p> : null}
         {loading ? <div className="mt-6"><CouplesLoadingSkeleton rows={3} /></div> : null}
         {data?.featured?.card ? (
-          <section className="mt-6 rounded-2xl bg-[var(--couples-midnight)] p-5 text-white">
-            <p className="text-xs font-semibold tracking-wide text-[#D6B78A]">Couple Spotlight</p>
-            <h2 className="mt-2 font-[family-name:var(--font-couples-display)] text-2xl">{data.featured.card.names.join(" and ")}</h2>
-            {data.featured.intro ? <p className="mt-2 text-sm leading-relaxed">{data.featured.intro}</p> : null}
-            {data.featured.testimony ? <p className="mt-2 text-sm leading-relaxed">{data.featured.testimony}</p> : null}
-            {data.featured.wisdom ? <p className="mt-2 text-sm">Wisdom: {data.featured.wisdom}</p> : null}
-            <Link href={`/couples/community/stories/${data.featured.card.id}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[#D6B78A]">Read Full Story</Link>
+          <section className="mt-6 rounded-[1.125rem] bg-[var(--couples-midnight)] p-5 text-white">
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-[var(--couples-ornament,#b49a72)]">Couple Spotlight</p>
+            <h2 className="couples-editorial-heading mt-2 text-[1.75rem] text-white">{data.featured.card.names.join(" and ")}</h2>
+            {data.featured.intro ? <p className="mt-2 text-sm leading-relaxed text-white/90">{data.featured.intro}</p> : null}
+            {data.featured.testimony ? <p className="mt-2 text-sm leading-relaxed text-white/90">{data.featured.testimony}</p> : null}
+            {data.featured.wisdom ? <p className="mt-2 text-sm text-white/90">Wisdom: {data.featured.wisdom}</p> : null}
+            <Link href={`/couples/community/stories/${data.featured.card.id}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-white">Read Full Story</Link>
           </section>
         ) : null}
         {data && data.anniversaries.length > 0 ? (

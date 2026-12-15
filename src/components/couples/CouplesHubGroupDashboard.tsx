@@ -14,6 +14,11 @@ import {
 import {
   CouplesHomeGroupIcon,
   CouplesHomeLockHeartIcon,
+  CouplesIconCalendar,
+  CouplesIconDateNight,
+  CouplesIconDevotional,
+  CouplesIconLoveNotes,
+  CouplesIconStories,
 } from "@/components/couples/CouplesHubHomeIcons";
 import { CouplesMarriageDashboard } from "@/components/couples/CouplesMarriageDashboard";
 import { CouplesHubTabRow } from "@/components/couples/CouplesHubTabRow";
@@ -47,14 +52,21 @@ const TAB_TILE_IDS: Record<CommunityTab, CouplesHubCommunityTileId[]> = {
 const HOME_MARRIAGE_SHORTCUTS: {
   id: CouplesHubMarriageTileId;
   title: string;
-  emoji: string;
   tone: "sage" | "blush" | "blue" | "lavender";
+  icon: "calendar" | "date-night" | "love-notes" | "devotionals";
 }[] = [
-  { id: "calendar", title: "Our Calendar", emoji: "📅", tone: "blue" },
-  { id: "date-night", title: "Date Night", emoji: "💕", tone: "blush" },
-  { id: "love-notes", title: "Love Notes", emoji: "💌", tone: "lavender" },
-  { id: "devotionals", title: "Devotionals", emoji: "📖", tone: "sage" },
+  { id: "calendar", title: "Our Calendar", tone: "blue", icon: "calendar" },
+  { id: "date-night", title: "Date Night", tone: "blush", icon: "date-night" },
+  { id: "love-notes", title: "Love Notes", tone: "lavender", icon: "love-notes" },
+  { id: "devotionals", title: "Devotionals", tone: "sage", icon: "devotionals" },
 ];
+
+function shortcutIcon(kind: (typeof HOME_MARRIAGE_SHORTCUTS)[number]["icon"]) {
+  if (kind === "calendar") return <CouplesIconCalendar />;
+  if (kind === "date-night") return <CouplesIconDateNight />;
+  if (kind === "love-notes") return <CouplesIconLoveNotes />;
+  return <CouplesIconDevotional />;
+}
 
 function parseEventDay(event: ChurchEvent): Date | null {
   const raw = event.startsOn?.trim() || event.date?.trim();
@@ -134,13 +146,7 @@ export function CouplesHubGroupDashboard({
     return HOME_MARRIAGE_SHORTCUTS.map((shortcut) => {
       const tile = byId.get(shortcut.id);
       return tile ? { ...shortcut, href: tile.href } : null;
-    }).filter(Boolean) as Array<{
-      id: CouplesHubMarriageTileId;
-      title: string;
-      emoji: string;
-      tone: "sage" | "blush" | "blue" | "lavender";
-      href: string;
-    }>;
+    }).filter(Boolean) as Array<(typeof HOME_MARRIAGE_SHORTCUTS)[number] & { href: string }>;
   }, []);
 
   const communityTiles = useMemo(() => {
@@ -220,27 +226,28 @@ export function CouplesHubGroupDashboard({
   const eventPreview = nextEvent ? formatEventPreview(nextEvent) : null;
 
   return (
-    <div className="couples-hub-landing pb-28">
-      <div className="px-[var(--couples-page-padding)] pt-3">
-        <div className="mx-auto w-full max-w-[32rem] overflow-hidden rounded-[1.375rem] bg-[var(--couples-midnight)]">
-          <Image
-            src={POWER_COUPLES_HERO_IMAGE}
-            alt="Shanah City Power Couples"
-            width={935}
-            height={1024}
-            priority
-            className="h-auto w-full"
-            sizes="(max-width: 32rem) 100vw, 32rem"
-          />
+    <div className="couples-hub-landing">
+      <div className="px-[var(--couples-page-padding)] pt-4">
+        <div className="mx-auto w-full max-w-[32rem] overflow-hidden rounded-[1.125rem] bg-[var(--couples-midnight)]">
+          <div className="relative aspect-[16/10] w-full">
+            <Image
+              src={POWER_COUPLES_HERO_IMAGE}
+              alt="Shanah City Power Couples"
+              fill
+              priority
+              className="object-cover object-[center_28%]"
+              sizes="(max-width: 32rem) 100vw, 32rem"
+            />
+          </div>
         </div>
-        <h2 className="mt-4 font-[family-name:var(--font-couples-display)] text-[1.75rem] font-semibold leading-tight text-[var(--couples-text)]">
-          Power Couples <span aria-hidden>♡</span>
+        <h2 className="couples-editorial-heading mt-5 text-[1.875rem] leading-tight sm:text-[2rem]">
+          Power Couples
         </h2>
-        <p className="mt-1 text-[0.9375rem] leading-relaxed text-[var(--couples-muted)]">
+        <p className="mt-1.5 max-w-[28rem] text-[0.9375rem] leading-relaxed text-[var(--couples-muted)]">
           Grow in faith. Love intentionally. Build together.
         </p>
         {overview?.hasActiveLink && overview.partnerName ? (
-          <p className="mt-2 text-sm font-medium text-[var(--couples-mocha)]">
+          <p className="mt-2 text-sm font-medium text-[var(--couples-blush)]">
             Linked with {overview.partnerName}
           </p>
         ) : null}
@@ -254,31 +261,7 @@ export function CouplesHubGroupDashboard({
         </div>
       ) : null}
 
-      <div className="mt-4 flex flex-col gap-3 px-[var(--couples-page-padding)]">
-        {onManage ? (
-          <button
-            type="button"
-            onClick={onManage}
-            className="flex min-h-[4.25rem] w-full items-center gap-3 rounded-[1.25rem] border border-[var(--couples-gold)] bg-[var(--couples-surface)] px-4 py-3 text-left"
-          >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--couples-gold-light)] text-[var(--couples-mocha)]" aria-hidden>
-              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none">
-                <circle cx="8" cy="9" r="2.2" stroke="currentColor" strokeWidth="1.75" />
-                <circle cx="16" cy="9" r="2.2" stroke="currentColor" strokeWidth="1.75" />
-                <path d="M4.5 17.5c.6-2 2.2-3 3.5-3s2.9 1 3.5 3M12.5 17.5c.6-2 2.2-3 3.5-3s2.9 1 3.5 3" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-              </svg>
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-[family-name:var(--font-couples-display)] text-base font-semibold text-[var(--couples-mocha)]">
-                Manage Power Couples
-              </span>
-              <span className="mt-0.5 block text-sm text-[var(--couples-muted)]">
-                Members, leaders, announcements, and ministry settings
-              </span>
-            </span>
-            <span className="text-[var(--couples-mocha)]" aria-hidden>›</span>
-          </button>
-        ) : null}
+      <div className="mt-6 flex flex-col gap-3 px-[var(--couples-page-padding)]">
         <CouplesFeatureCard
           variant="marriage"
           icon={<CouplesHomeLockHeartIcon />}
@@ -286,46 +269,72 @@ export function CouplesHubGroupDashboard({
           subtitle="Your private space to grow together"
           onClick={() => setHubView("modules")}
         />
+        <section className="mt-1">
+          <h3 className="font-[family-name:var(--font-couples-ui)] text-[0.8125rem] font-semibold uppercase tracking-[0.14em] text-[var(--couples-muted)]">
+            Marriage shortcuts
+          </h3>
+          <div
+            className="couples-hub-landing-scroll -mx-[var(--couples-page-padding)] mt-3 flex gap-3 overflow-x-auto px-[var(--couples-page-padding)] pb-1"
+            role="list"
+          >
+            {marriageShortcutTiles.map((shortcut) => (
+              <CouplesShortcutTile
+                key={shortcut.id}
+                title={shortcut.title}
+                icon={shortcutIcon(shortcut.icon)}
+                href={shortcut.href}
+                tone={shortcut.tone}
+              />
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <section className="mt-8 px-[var(--couples-page-padding)]">
+        <Link
+          href="/couples/community/stories"
+          className="block overflow-hidden rounded-[1.125rem] border border-[var(--couples-border)] bg-[var(--couples-surface)] shadow-[var(--couples-shadow-card)] transition active:scale-[0.99] motion-reduce:transition-none"
+        >
+          <div className="flex items-start gap-3 p-4">
+            <span
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--couples-blush)_12%,var(--couples-surface))] text-[var(--couples-midnight)]"
+              aria-hidden
+            >
+              <CouplesIconStories className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-[family-name:var(--font-couples-display)] text-[1.25rem] font-semibold leading-snug text-[var(--couples-text)]">
+                Our Love Stories
+              </span>
+              <span className="mt-1 block text-[0.875rem] leading-relaxed text-[var(--couples-muted)]">
+                Celebrate marriages in the Power Couples community with shared photographs and stories both spouses approve.
+              </span>
+              <span className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--couples-midnight)]">
+                Browse stories ›
+              </span>
+            </span>
+          </div>
+        </Link>
+      </section>
+
+      <div className="mt-6 px-[var(--couples-page-padding)]">
         <CouplesFeatureCard
           variant="community"
           icon={<CouplesHomeGroupIcon />}
           title="Couples Community"
-          subtitle="Connect, encourage & grow together"
+          subtitle="Connect, encourage, and grow together"
           onClick={() => setHubView("community")}
         />
-        <Link href="/couples/community/stories" className="mt-3 flex min-h-11 items-center px-1 text-sm font-semibold text-[var(--couples-text)]">
-          Our Love Stories
-        </Link>
       </div>
 
-      <section className="mt-5 px-[var(--couples-page-padding)]">
-        <h2 className="font-[family-name:var(--font-couples-display)] text-[1.25rem] font-semibold text-[var(--couples-text)]">
-          For Your Marriage
-        </h2>
-        <div
-          className="couples-hub-landing-scroll -mx-[var(--couples-page-padding)] mt-4 flex gap-3 overflow-x-auto px-[var(--couples-page-padding)] pb-1"
-          role="list"
-        >
-          {marriageShortcutTiles.map((shortcut) => (
-            <CouplesShortcutTile
-              key={shortcut.id}
-              title={shortcut.title}
-              icon={shortcut.emoji}
-              href={shortcut.href}
-              tone={shortcut.tone}
-            />
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-5 px-[var(--couples-page-padding)]">
+      <section className="mt-8 px-[var(--couples-page-padding)]">
         <div className="flex items-end justify-between gap-3">
-          <h2 className="font-[family-name:var(--font-couples-display)] text-[1.25rem] font-semibold text-[var(--couples-text)]">
-            Upcoming Couples Events
+          <h2 className="couples-editorial-heading text-[1.375rem] leading-snug">
+            Upcoming events
           </h2>
           <button
             type="button"
-            className="shrink-0 pb-0.5 text-[0.8125rem] font-semibold text-[var(--couples-gold)] transition hover:text-[var(--couples-mocha)]"
+            className="shrink-0 pb-0.5 text-[0.8125rem] font-semibold text-[var(--couples-blush)] transition hover:text-[var(--couples-midnight)]"
             onClick={() => onCommunityNavigate("calendar")}
           >
             View all
@@ -337,16 +346,16 @@ export function CouplesHubGroupDashboard({
           ) : nextEvent && eventPreview ? (
             <Link
               href={powerCouplesGroupSectionPath("calendar")}
-              className="flex gap-3 rounded-[var(--couples-radius-card)] bg-[var(--couples-surface)] p-4 transition active:scale-[0.99] motion-reduce:transition-none"
+              className="flex gap-3 rounded-[1rem] border border-[var(--couples-border)] bg-[var(--couples-surface)] p-4 transition active:scale-[0.99] motion-reduce:transition-none"
             >
               <span
                 className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-[var(--couples-gold-light)] text-center"
                 aria-hidden
               >
-                <span className="text-[0.625rem] font-bold uppercase tracking-wide text-[var(--couples-mocha)]">
+                <span className="text-[0.625rem] font-bold uppercase tracking-wide text-[var(--couples-midnight)]">
                   {parseEventDay(nextEvent)?.toLocaleDateString(undefined, { month: "short" })}
                 </span>
-                <span className="text-lg font-semibold leading-none text-[var(--couples-mocha)]">
+                <span className="text-lg font-semibold leading-none text-[var(--couples-midnight)]">
                   {parseEventDay(nextEvent)?.getDate()}
                 </span>
               </span>
@@ -366,11 +375,11 @@ export function CouplesHubGroupDashboard({
               <span className="self-center text-[var(--couples-muted)]" aria-hidden>›</span>
             </Link>
           ) : (
-            <div className="rounded-[var(--couples-radius-card)] bg-[var(--couples-surface)] px-4 py-6 text-center text-sm text-[var(--couples-muted)]">
+            <div className="rounded-[1rem] border border-[var(--couples-border)] bg-[var(--couples-surface)] px-4 py-6 text-center text-sm text-[var(--couples-muted)]">
               No upcoming events on the calendar yet.
               <button
                 type="button"
-                className="mt-2 block w-full text-sm font-semibold text-[var(--couples-gold)]"
+                className="mt-2 block w-full text-sm font-semibold text-[var(--couples-midnight)]"
                 onClick={() => onCommunityNavigate("calendar")}
               >
                 Open group calendar
@@ -380,8 +389,42 @@ export function CouplesHubGroupDashboard({
         </div>
       </section>
 
+      <section className="mt-8 px-[var(--couples-page-padding)]">
+        <CouplesSectionHeading
+          title="Marriage enrichment"
+          description="Devotionals, Academy lessons, and Love Studio cards stay private to your marriage unless you choose to share."
+        />
+        <div className="mt-1 flex flex-col gap-2">
+          <Link href="/couples/marriage/devotionals" className="flex min-h-11 items-center justify-between rounded-[1rem] border border-[var(--couples-border)] bg-[var(--couples-surface)] px-4 text-sm font-semibold text-[var(--couples-text)]">
+            Marriage devotionals <span aria-hidden>›</span>
+          </Link>
+          <Link href="/couples/marriage/academy" className="flex min-h-11 items-center justify-between rounded-[1rem] border border-[var(--couples-border)] bg-[var(--couples-surface)] px-4 text-sm font-semibold text-[var(--couples-text)]">
+            Marriage Academy <span aria-hidden>›</span>
+          </Link>
+          <Link href="/couples/marriage/love-studio" className="flex min-h-11 items-center justify-between rounded-[1rem] border border-[var(--couples-border)] bg-[var(--couples-surface)] px-4 text-sm font-semibold text-[var(--couples-text)]">
+            Love Studio <span aria-hidden>›</span>
+          </Link>
+        </div>
+      </section>
+
+      {onManage ? (
+        <section className="mt-10 mb-2 px-[var(--couples-page-padding)]">
+          <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-[var(--couples-muted)]">
+            Ministry management
+          </p>
+          <button
+            type="button"
+            onClick={onManage}
+            className="mt-2 flex min-h-11 w-full items-center justify-between rounded-[1rem] border border-[var(--couples-border)] bg-[var(--couples-surface)] px-4 py-3 text-left text-sm font-semibold text-[var(--couples-text)]"
+          >
+            Manage Power Couples
+            <span aria-hidden>›</span>
+          </button>
+        </section>
+      ) : null}
+
       {overview?.canManageMarriageMinistry ? (
-        <section className="mx-[var(--couples-page-padding)] mt-8 mb-4 rounded-[var(--couples-radius-card)] bg-[var(--couples-surface)] p-4">
+        <section className="mx-[var(--couples-page-padding)] mt-4 mb-4 rounded-[1rem] border border-[var(--couples-border)] bg-[var(--couples-surface)] p-4">
           <CouplesSectionHeading
             eyebrow="Ministry leaders"
             title="Marriage ministry tools"

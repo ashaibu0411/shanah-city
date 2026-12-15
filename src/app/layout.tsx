@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { Inter } from "next/font/google";
+import { Cormorant_Garamond, Figtree, Inter } from "next/font/google";
 import { AppShell } from "@/components/app/AppShell";
 import { PublicComplianceChrome } from "@/components/compliance/PublicComplianceChrome";
 import { APP_THEME_STORAGE_KEY } from "@/lib/theme";
@@ -26,15 +26,16 @@ const homeHero = Inter({
   variable: "--font-home-hero",
 });
 
-/** Power Couples hub (scoped via `.couples-hub-typography` / `.couples-hub-page`) */
-const couplesUi = Inter({
+/** Power Couples UI only (Figtree). Church pages keep Inter via --font-sans. */
+const couplesUi = Figtree({
   subsets: ["latin"],
   variable: "--font-couples-ui",
   display: "swap",
 });
 
-const couplesDisplay = Inter({
+const couplesDisplay = Cormorant_Garamond({
   subsets: ["latin"],
+  weight: ["500", "600"],
   variable: "--font-couples-display",
   display: "swap",
 });

@@ -6,8 +6,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { MemberAvatarLink } from "@/components/auth/MemberAvatarLink";
 import { CouplesLinkGate } from "@/components/couples/CouplesLinkGate";
-import { CouplesLoadingSkeleton, CouplesPageHeader } from "@/components/couples/design-system";
+import { CouplesActivityRow, CouplesLoadingSkeleton, CouplesPageHeader } from "@/components/couples/design-system";
 import { CouplesSharedPortrait } from "@/components/couples/CouplesSharedPortrait";
+import {
+  CouplesIconChallenge,
+  CouplesIconMemories,
+  CouplesIconMilestones,
+  CouplesIconStory,
+} from "@/components/couples/CouplesHubHomeIcons";
 import { couplesHubPremium } from "@/components/couples/couples-hub-premium";
 import { powerCouplesGroupHubPath } from "@/lib/couples-hub-paths";
 import { DASHBOARD_SECTIONS, type DashboardSectionId } from "@/lib/couple-dashboard-sections";
@@ -54,7 +60,17 @@ function whenLabel(value: string) {
 }
 
 function SectionTitle({ children }: { children: string }) {
-  return <h3 className="font-[family-name:var(--font-couples-display)] text-lg font-semibold text-[var(--couples-text)]">{children}</h3>;
+  return (
+    <h3 className="couples-editorial-heading text-[1.25rem] leading-snug text-[var(--couples-text)]">
+      {children}
+    </h3>
+  );
+}
+
+function challengeActionLabel(challenge: NonNullable<Dashboard["challenge"]>) {
+  if (challenge.mineCompleted && challenge.partnerCompleted) return "Complete";
+  if (challenge.mineCompleted) return "Continue";
+  return "Begin";
 }
 
 export function CouplesMarriageDashboard({ backHref, onBack, embedded = false }: { backHref?: string; onBack?: () => void; embedded?: boolean }) {
@@ -112,28 +128,45 @@ export function CouplesMarriageDashboard({ backHref, onBack, embedded = false }:
 
   const sections: Record<DashboardSectionId, ReactNode> = {
     challenge: dashboard?.challenge ? (
-      <section>
-        <SectionTitle>Today's Love Challenge</SectionTitle>
-        <div className="mt-3">
-          <p className="font-semibold text-[var(--couples-text)]">{dashboard.challenge.title}</p>
-          <p className="mt-1 text-sm leading-relaxed text-[var(--couples-muted)]">{dashboard.challenge.prompt}</p>
-          <p className="mt-2 text-sm text-[var(--couples-text)]">
-            {dashboard.challenge.mineCompleted ? "You finished today's practice." : "Yours is still open."}
-            {dashboard.challenge.partnerCompleted ? " Your spouse has finished too." : ""}
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Link href={dashboard.challenge.href} className="inline-flex min-h-11 items-center rounded-full bg-[var(--couples-midnight)] px-4 text-sm font-semibold text-white">
-              {dashboard.challenge.mineCompleted ? "Open today's practice" : "Begin"}
-            </Link>
-            <Link href={dashboard.challenge.href} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[var(--couples-text)]">Invite spouse</Link>
+      <section className="rounded-[1.125rem] border border-[var(--couples-border)] bg-[var(--couples-surface)] p-4">
+        <div className="flex items-start gap-3">
+          <span
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--couples-blush)_12%,var(--couples-surface))] text-[var(--couples-midnight)]"
+            aria-hidden
+          >
+            <CouplesIconChallenge />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-[var(--couples-blush)]">
+              Today’s Love Challenge
+            </p>
+            <p className="couples-editorial-heading mt-1 text-[1.25rem] leading-snug">{dashboard.challenge.title}</p>
+            <p className="mt-2 text-[0.9375rem] leading-relaxed text-[var(--couples-muted)]">{dashboard.challenge.prompt}</p>
+            <p className="mt-2 text-sm text-[var(--couples-text)]">
+              {dashboard.challenge.mineCompleted ? "You finished today’s practice." : "Yours is still open."}
+              {dashboard.challenge.partnerCompleted ? " Your spouse has finished too." : ""}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link
+                href={dashboard.challenge.href}
+                className="inline-flex min-h-11 items-center rounded-full bg-[var(--couples-midnight)] px-5 text-sm font-semibold text-white"
+              >
+                {challengeActionLabel(dashboard.challenge)}
+              </Link>
+              <Link href={dashboard.challenge.href} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[var(--couples-blush)]">
+                Invite spouse
+              </Link>
+            </div>
           </div>
         </div>
       </section>
     ) : (
-      <section>
-        <SectionTitle>Today's Love Challenge</SectionTitle>
-        <p className="mt-2 text-sm text-[var(--couples-muted)]">Today's practice will appear here when one is ready.</p>
-        <Link href="/couples/marriage/daily" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold">Open Daily</Link>
+      <section className="rounded-[1.125rem] border border-[var(--couples-border)] bg-[var(--couples-surface)] p-4">
+        <SectionTitle>Today’s Love Challenge</SectionTitle>
+        <p className="mt-2 text-sm text-[var(--couples-muted)]">Today’s practice will appear here when one is ready.</p>
+        <Link href="/couples/marriage/daily" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--couples-midnight)]">
+          Open Daily
+        </Link>
       </section>
     ),
     "love-space": (
@@ -255,35 +288,68 @@ export function CouplesMarriageDashboard({ backHref, onBack, embedded = false }:
         rightSlot={<MemberAvatarLink user={user} loading={authLoading} size="sm" className="!h-10 !w-10 ring-white/20" />}
       />
       <div className="mx-auto w-full max-w-lg px-[var(--couples-page-padding)] pt-4">
-        <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <h2 className="font-[family-name:var(--font-couples-display)] text-xl font-semibold leading-tight text-[var(--couples-text)]">Growing Together</h2>
-            {dashboard?.linked && user ? (
-              <p className="mt-1 truncate text-sm text-[var(--couples-text)]">{getPublicDisplayName(user)} and {partnerName}</p>
-            ) : (
-              <p className="mt-1 text-sm leading-relaxed text-[var(--couples-muted)]">Every day is another opportunity to love intentionally.</p>
-            )}
-            {dashboard?.marriedLabel ? <p className="mt-0.5 text-sm text-[var(--couples-muted)]">Married {dashboard.marriedLabel}</p> : null}
-            {dashboard?.countdownDays === 0 ? <p className="text-sm font-semibold">Today is your anniversary.</p> : null}
-            {dashboard?.countdownDays != null && dashboard.countdownDays > 0 ? (
-              <p className="text-sm text-[var(--couples-muted)]">Anniversary in {dashboard.countdownDays} {dashboard.countdownDays === 1 ? "day" : "days"}</p>
-            ) : null}
-            {dashboard?.linked && !dashboard.anniversaryDate ? (
-              <Link href="/profile#spouse-account" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold">Add your wedding date</Link>
+        <section className="rounded-[1.125rem] border border-[var(--couples-border)] bg-[var(--couples-surface)] p-3 shadow-[var(--couples-shadow-card)]">
+          <div className="flex items-start gap-3 px-1 pt-1">
+            <div className="min-w-0 flex-1">
+              <h2 className="couples-editorial-heading text-[1.375rem] leading-tight text-[var(--couples-text)]">
+                Growing Together
+              </h2>
+              {dashboard?.linked && user ? (
+                <p className="mt-1 text-[0.9375rem] font-medium leading-snug text-[var(--couples-text)]">
+                  {getPublicDisplayName(user)} and {partnerName}
+                </p>
+              ) : (
+                <p className="mt-1 text-sm leading-relaxed text-[var(--couples-muted)]">
+                  Every day is another opportunity to love intentionally.
+                </p>
+              )}
+              {dashboard?.marriedLabel ? (
+                <p className="mt-1 text-[0.8125rem] text-[var(--couples-muted)]">Married {dashboard.marriedLabel}</p>
+              ) : null}
+              {dashboard?.countdownDays === 0 ? (
+                <p className="mt-0.5 text-sm font-semibold text-[var(--couples-midnight)]">Today is your anniversary.</p>
+              ) : null}
+              {dashboard?.countdownDays != null && dashboard.countdownDays > 0 ? (
+                <p className="mt-0.5 text-[0.8125rem] text-[var(--couples-muted)]">
+                  Anniversary in {dashboard.countdownDays} {dashboard.countdownDays === 1 ? "day" : "days"}
+                </p>
+              ) : null}
+              {dashboard?.linked && !dashboard.anniversaryDate ? (
+                <Link href="/profile#spouse-account" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--couples-midnight)]">
+                  Add your wedding date
+                </Link>
+              ) : null}
+            </div>
+            {dashboard?.linked && user && partnerId ? (
+              <div className="flex shrink-0 items-center" aria-label={`You and ${partnerName}`}>
+                <CoupleAvatarBubble userId={user.id} name={getPublicDisplayName(user)} avatarUrl={user.avatarUrl} updatedAt={user.updatedAt} className="z-10 !h-9 !w-9" />
+                <CoupleAvatarBubble userId={partnerId} name={partnerName} avatarUrl={partnerAvatarUrl} updatedAt={partnerUpdatedAt} className="z-0 -ml-2 !h-9 !w-9" />
+              </div>
             ) : null}
           </div>
-          {dashboard?.linked && user && partnerId ? (
-            <div className="flex shrink-0 items-center" aria-label={`You and ${partnerName}`}>
-              <CoupleAvatarBubble userId={user.id} name={getPublicDisplayName(user)} avatarUrl={user.avatarUrl} updatedAt={user.updatedAt} className="z-10 !h-9 !w-9" />
-              <CoupleAvatarBubble userId={partnerId} name={partnerName} avatarUrl={partnerAvatarUrl} updatedAt={partnerUpdatedAt} className="z-0 -ml-2 !h-9 !w-9" />
+          {dashboard?.linked ? (
+            <div className="mt-3">
+              <CouplesSharedPortrait />
             </div>
           ) : null}
-        </div>
-        {dashboard?.linked ? <CouplesSharedPortrait /> : null}
-        {dashboard?.linked ? (
-          <Link href="/couples/marriage/memories" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold">Memories and milestones</Link>
-        ) : null}
-        {error ? <p className="mt-4 text-sm">{error}</p> : null}
+          {dashboard?.linked ? (
+            <div className="mt-2 grid grid-cols-3 gap-1">
+              <Link href="/couples/marriage/memories" className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[0.75rem] font-semibold text-[var(--couples-midnight)]">
+                <CouplesIconMemories className="h-4 w-4" />
+                Memories
+              </Link>
+              <Link href="/couples/marriage/memories" className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[0.75rem] font-semibold text-[var(--couples-midnight)]">
+                <CouplesIconMilestones className="h-4 w-4" />
+                Milestones
+              </Link>
+              <Link href="/couples/community/stories/edit" className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[0.75rem] font-semibold text-[var(--couples-midnight)]">
+                <CouplesIconStory className="h-4 w-4" />
+                Our Story
+              </Link>
+            </div>
+          ) : null}
+        </section>
+        {error ? <p className="mt-4 text-sm" role="alert">{error}</p> : null}
         {loading ? <div className="mt-8"><CouplesLoadingSkeleton rows={4} /></div> : null}
         {!loading && dashboard && !dashboard.linked ? (
           <div className="mt-6"><CouplesLinkGate tone="sheet" pendingIncoming={dashboard.pendingIncoming} /></div>
@@ -291,18 +357,18 @@ export function CouplesMarriageDashboard({ backHref, onBack, embedded = false }:
         {!loading && dashboard?.linked ? (
           <>
             {dashboard.activities.length > 0 ? (
-              <section className="mt-6">
+              <section className="mt-7">
                 <SectionTitle>For you now</SectionTitle>
-                <ul className="mt-2 divide-y divide-[var(--couples-border)]">
+                <div className="mt-2">
                   {dashboard.activities.map((item) => (
-                    <li key={item.id}>
-                      <Link href={item.href} className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm font-semibold">
-                        {item.label}
-                        <span aria-hidden>›</span>
-                      </Link>
-                    </li>
+                    <CouplesActivityRow
+                      key={item.id}
+                      href={item.href}
+                      title={item.label}
+                      description="Open this next step together"
+                    />
                   ))}
-                </ul>
+                </div>
               </section>
             ) : null}
             <div className="mt-8 space-y-8">
