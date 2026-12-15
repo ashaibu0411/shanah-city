@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { ChoirMySchedulePage } from "@/components/groups/choir/schedule/ChoirMySchedulePage";
+import { WorshipStudioRouteFrame } from "@/components/groups/choir/studio-shell/WorshipStudioRouteFrame";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { buildChoirMySchedulePayload } from "@/lib/choir-availability-server";
 import { SHANAH_WORSHIP_GROUP_ID } from "@/lib/choir-group-constants";
@@ -49,10 +50,10 @@ export default async function GroupMySchedulePage({ params }: MySchedulePageProp
   }
 
   return (
-    <div className="min-h-full bg-[#FAF7F1] px-4 pb-6 pt-2 dark:bg-[var(--color-bg)]">
-      <Suspense fallback={<div className="py-6 text-sm text-night-500">Loading your schedule…</div>}>
+    <WorshipStudioRouteFrame groupId={id} activeTab="schedule" title="Schedule">
+      <Suspense fallback={<div className="py-6 text-sm text-[var(--choir-muted)]">Loading your schedule…</div>}>
         <ChoirMySchedulePage groupId={id} initialData={initialData} initialError={initialError} />
       </Suspense>
-    </div>
+    </WorshipStudioRouteFrame>
   );
 }

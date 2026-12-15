@@ -19,8 +19,9 @@ assert.match(css, /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
 assert.match(css, /\.choir-group-home \.choir-tile:focus-visible/);
 
 assert.ok(!dashboard.includes("ChoirExploreNav"), "Explore nav duplicates music/schedule shortcuts");
+assert.match(dashboard, /WorshipStudioShell/);
 
-const renderBody = dashboard.slice(dashboard.indexOf("return ("));
+const renderBody = dashboard.slice(dashboard.lastIndexOf("return ("));
 const orderMarkers = [
   "<ChoirNextWorshipAssignmentCard",
   "<ChoirPreparationChecklist",

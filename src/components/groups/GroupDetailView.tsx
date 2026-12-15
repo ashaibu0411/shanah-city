@@ -450,7 +450,7 @@ export function GroupDetailView({
   const standardGroupPageClass = [
     groupsPremium.page,
     "overflow-hidden",
-    showChoirHome ? "bg-[#FAF7F1] dark:bg-[var(--color-bg)]" : "",
+    showChoirHome ? "bg-[#FAF9F6] dark:bg-[#142238]" : "",
     isMobileApp
       ? "-mx-4 -mt-4"
       : "rounded-[1.5rem] border border-night-900/8 shadow-[0_8px_32px_rgba(15,23,42,0.06)]",
@@ -642,17 +642,7 @@ export function GroupDetailView({
             <ChoirGroupDashboard
               groupId={detail.id}
               isLeader={detail.isAdmin || detail.isAssistantLeader}
-              sectionTabs={detailTabs}
-              activeSectionId={defaultSectionForTabs}
-              onSectionChange={(id) => {
-                setDetailSection(id as DetailSection);
-                if (id !== "manage") {
-                  setManageScrollTarget(null);
-                }
-              }}
-              onOpenChat={() => setDetailSection("chat")}
               onOpenCalendar={() => setDetailSection("calendar")}
-              onOpenInfo={() => setDetailSection("info")}
               onOpenManage={() => openManageSection("members")}
             />
           ) : hasMemberAccess ? (
