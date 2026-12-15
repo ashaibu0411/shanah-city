@@ -68,7 +68,14 @@ async function main() {
 
   const before = await academy.listAcademyForMember(ada);
   assert.equal(before.preparing, true);
-  assert.equal(JSON.stringify(before).includes("God's Design"), false);
+  assert.equal(before.courses.length, 0);
+  assert.equal(before.upcomingCatalog?.length, 12);
+  assert.ok(before.upcomingCatalog?.some((course) => course.title.includes("God's Design")));
+  for (const course of before.upcomingCatalog ?? []) {
+    assert.equal("teaching" in course, false);
+    assert.equal("lessons" in course, false);
+    assert.ok(typeof course.summary === "string" && course.summary.length > 0);
+  }
 
   const drafted = await academy.listAcademyForEditor(editor);
   assert.equal(drafted.counts.courses, 12);

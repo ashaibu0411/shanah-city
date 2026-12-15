@@ -153,13 +153,26 @@ export async function listAcademyForMember(user: PublicMember) {
       certificate: certificates.some((row) => row.courseId === course.id),
     });
   }
+  const upcomingCatalog = ACADEMY_CURRICULUM.map((course) => ({
+    slug: course.slug,
+    title: course.title,
+    summary: course.summary,
+    category: course.category,
+    lessonCount: course.lessons.length,
+  }));
+
   return {
     preparing: items.length === 0,
-    message: items.length === 0 ? "Marriage Academy courses are being prepared. Nothing is available to begin yet." : "",
+    message:
+      items.length === 0
+        ? "Marriage Academy courses are being prepared. You can preview the library below. Lessons stay closed until pastoral publication."
+        : "",
     courses: items,
     featured: items.filter((item) => item.featured),
     continueLesson,
     savedLessons: items.filter((item) => item.saved > 0),
+    /** Titles and summaries only — no teaching text until a course is published. */
+    upcomingCatalog,
     certificates: certificates
       .map((row) => {
         const course = courses.find((item) => item.id === row.courseId);
