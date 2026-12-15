@@ -1,0 +1,208 @@
+/* Shanah Worship Studio shell — approved palette (#142238 / #20252C / #FAF9F6 / #B49A68 / #667085 / #32634F) */
+
+.worship-studio-shell.choir-group-home {
+  --choir-page: #faf9f6;
+  --choir-surface: #ffffff;
+  --choir-surface-soft: #eef1f4;
+  --choir-gold: #b49a68;
+  --choir-gold-dark: #32634f;
+  --choir-gold-soft: #f3eee4;
+  --choir-heading: #142238;
+  --choir-body: #20252c;
+  --choir-muted: #667085;
+  --choir-border: #d8dde4;
+  --choir-hero-dark: #142238;
+  --choir-success: #32634f;
+  --worship-primary: #32634f;
+  --worship-primary-ink: #ffffff;
+  --worship-shell: 52px;
+  --worship-radius: 10px;
+  --worship-shadow: 0 1px 2px rgba(20, 34, 56, 0.06);
+  min-height: 100%;
+  background: var(--choir-page);
+  color: var(--choir-body);
+  padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+
+html.dark .worship-studio-shell.choir-group-home {
+  --choir-page: #142238;
+  --choir-surface: #20252c;
+  --choir-surface-soft: #27303a;
+  --choir-gold: #b49a68;
+  --choir-gold-dark: #4a8f74;
+  --choir-gold-soft: #2a3138;
+  --choir-heading: #faf9f6;
+  --choir-body: #e6e8ec;
+  --choir-muted: #9aa3b2;
+  --choir-border: #323b48;
+  --choir-hero-dark: #0f1a2a;
+  --choir-success: #3f7a62;
+  --worship-primary: #3f7a62;
+  --worship-primary-ink: #faf9f6;
+  --worship-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+
+.worship-studio-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  min-height: calc(var(--worship-shell) + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 12px 8px;
+  background: color-mix(in srgb, var(--choir-page) 92%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--choir-border);
+}
+
+.worship-studio-title {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--choir-heading);
+  line-height: 1.2;
+}
+
+.worship-studio-icon-btn {
+  display: inline-flex;
+  height: 44px;
+  width: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid var(--choir-border);
+  background: var(--choir-surface);
+  color: var(--choir-heading);
+}
+
+.worship-studio-icon-btn:focus-visible {
+  outline: 2px solid var(--worship-primary);
+  outline-offset: 2px;
+}
+
+.worship-studio-icon-btn-spacer {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.worship-studio-main {
+  padding: 12px 16px 24px;
+}
+
+.worship-studio-tabs {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--choir-border);
+  background: color-mix(in srgb, var(--choir-surface) 94%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.worship-studio-tab {
+  display: flex;
+  min-height: 48px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 10px;
+  color: var(--choir-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.worship-studio-tab-active {
+  color: var(--worship-primary);
+  background: color-mix(in srgb, var(--worship-primary) 12%, transparent);
+}
+
+.worship-studio-tab:focus-visible {
+  outline: 2px solid var(--worship-primary);
+  outline-offset: 2px;
+}
+
+.worship-studio-lede {
+  margin: 0 0 1rem;
+  color: var(--choir-muted);
+  font-size: 0.9rem;
+}
+
+.worship-studio-tile {
+  display: block;
+  padding: 1rem 1.05rem;
+  border: 1px solid var(--choir-border);
+  border-radius: var(--worship-radius);
+  background: var(--choir-surface);
+  box-shadow: var(--worship-shadow);
+  text-decoration: none;
+  color: inherit;
+}
+
+.worship-studio-tile + .worship-studio-tile {
+  margin-top: 0.65rem;
+}
+
+.worship-studio-tile h3 {
+  margin: 0;
+  color: var(--choir-heading);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.worship-studio-tile p {
+  margin: 0.25rem 0 0;
+  color: var(--choir-muted);
+  font-size: 0.8125rem;
+}
+
+.worship-studio-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+}
+
+.worship-studio-seg a {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  padding: 0 0.85rem;
+  border-radius: 9999px;
+  border: 1px solid var(--choir-border);
+  background: var(--choir-surface);
+  color: var(--choir-body);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.worship-studio-seg a[aria-current="page"] {
+  border-color: var(--worship-primary);
+  background: var(--worship-primary);
+  color: var(--worship-primary-ink);
+}
+
+@media (min-width: 900px) {
+  .worship-studio-shell.choir-group-home {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .worship-studio-shell * {
+    transition: none !important;
+  }
+}

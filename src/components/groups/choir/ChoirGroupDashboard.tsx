@@ -3,9 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ChoirHomeDashboard } from "@/lib/choir-dashboard-types";
 import { SHANAH_WORSHIP_GROUP_ID } from "@/lib/choir-group-constants";
-import { ChoirGroupHeader } from "@/components/groups/choir/ChoirGroupHeader";
-import { ChoirSectionTabs } from "@/components/groups/choir/ChoirSectionTabs";
-import type { GroupBandTab } from "@/components/groups/GroupBandTabs";
 import { ChoirHomeWelcome } from "@/components/groups/choir/ChoirHomeWelcome";
 import { ChoirHomePinnedAnnouncement } from "@/components/groups/choir/ChoirHomePinnedAnnouncement";
 import { ChoirHomeTeamConversation } from "@/components/groups/choir/ChoirHomeTeamConversation";
@@ -17,32 +14,23 @@ import { ChoirUpcomingRehearsal } from "@/components/groups/choir/ChoirUpcomingR
 import { ChoirAnnouncements } from "@/components/groups/choir/ChoirAnnouncements";
 import { ChoirPreparationChecklist } from "@/components/groups/choir/ChoirPreparationChecklist";
 import { ChoirWordForTeam } from "@/components/groups/choir/ChoirWordForTeam";
+import { WorshipStudioShell } from "@/components/groups/choir/studio-shell/WorshipStudioShell";
+import { worshipStudioMoreHref } from "@/lib/worship-studio-nav";
 import "./choir-premium.css";
 
 type ChoirGroupDashboardProps = {
   groupId: string;
   isLeader: boolean;
-  sectionTabs: GroupBandTab[];
-  activeSectionId: string;
-  onSectionChange: (id: string) => void;
-  onOpenChat: () => void;
   onOpenCalendar: () => void;
-  onOpenInfo: () => void;
   onOpenManage: () => void;
 };
 
 export function ChoirGroupDashboard({
   groupId,
   isLeader,
-  sectionTabs,
-  activeSectionId,
-  onSectionChange,
-  onOpenChat,
   onOpenCalendar,
-  onOpenInfo: _onOpenInfo,
   onOpenManage,
 }: ChoirGroupDashboardProps) {
-  void _onOpenInfo;
   const [home, setHome] = useState<ChoirHomeDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -143,87 +131,85 @@ export function ChoirGroupDashboard({
 
   if (loading) {
     return (
-      <div className="choir-group-home rounded-2xl p-4">
+      <WorshipStudioShell groupId={groupId} activeTab="home">
         <p className="text-sm text-[var(--choir-muted)]">Loading worship home…</p>
-      </div>
+      </WorshipStudioShell>
     );
   }
 
   if (error || !home) {
     return (
-      <div className="choir-group-home rounded-2xl p-4">
+      <WorshipStudioShell groupId={groupId} activeTab="home">
         <p className="text-sm text-red-700">{error ?? "Unavailable."}</p>
         <button type="button" className="choir-setlist-manage-link mt-3" onClick={() => load()}>
           Retry
         </button>
-      </div>
+      </WorshipStudioShell>
     );
   }
 
   return (
-    <div className="choir-group-home choir-page-shell space-y-5 pb-2">
-      <ChoirGroupHeader onChatClick={onOpenChat} />
+    <WorshipStudioShell groupId={groupId} activeTab="home">
+      <div className="space-y-5 pb-2">
+        <ChoirHomeWelcome />
 
-      {sectionTabs.length > 0 ? (
-        <ChoirSectionTabs
-          tabs={sectionTabs}
-          activeId={activeSectionId}
-          onChange={onSectionChange}
+        {home.pinnedLeadershipAnnouncement ? (
+          <ChoirHomePinnedAnnouncement announcement={home.pinnedLeadershipAnnouncement} />
+        ) : null}
+
+        <ChoirNextWorshipAssignmentCard
+          assignment={home.assignment}
+          upcomingPreview={home.upcomingServicePreview}
         />
-      ) : null}
 
-      <ChoirHomeWelcome />
-
-      {home.pinnedLeadershipAnnouncement ? (
-        <ChoirHomePinnedAnnouncement announcement={home.pinnedLeadershipAnnouncement} />
-      ) : null}
-
-      {/* Sprint A home order: assignment → preparation → rehearsal → music → compact connect → announcements */}
-      <ChoirNextWorshipAssignmentCard
-        assignment={home.assignment}
-        upcomingPreview={home.upcomingServicePreview}
-      />
-
-      <ChoirPreparationChecklist
-        planKey={home.preparationPlanKey}
-        checked={checked}
-        onChange={updatePreparation}
-      />
-
-      <ChoirUpcomingRehearsal
-        rehearsal={home.rehearsal}
-        calendarHref={rehearsalsSeeAllHref}
-        canManageSchedule={home.canManageSchedule}
-        onManageSchedule={onOpenCalendar}
-      />
-
-      <ChoirQuickActions
-        setlistsHref={quickLinks.setlists}
-        recordingsHref={quickLinks.recordings}
-        rehearsalRoomHref={home.rehearsalRoomHref}
-      />
-
-      {home.canAccessTeamChat && home.chatContext ? (
-        <ChoirHomeTeamConversation
-          chatContext={home.chatContext}
-          fullConversationHref={home.teamConnectChatHref}
-          unreadCount={home.chatUnreadCount}
+        <ChoirPreparationChecklist
+          planKey={home.preparationPlanKey}
+          checked={checked}
+          onChange={updatePreparation}
         />
-      ) : null}
 
-      <ChoirAnnouncements items={home.announcements} />
+        <ChoirUpcomingRehearsal
+          rehearsal={home.rehearsal}
+          calendarHref={rehearsalsSeeAllHref}
+          canManageSchedule={home.canManageSchedule}
+          onManageSchedule={onOpenCalendar}
+        />
 
-      {isLeader ? (
-        <button
-          type="button"
-          onClick={onOpenManage}
-          className="choir-card w-full px-4 py-3 text-left text-sm font-semibold text-[var(--choir-gold-dark)]"
-        >
-          Manage worship team →
-        </button>
-      ) : null}
+        <ChoirQuickActions
+          setlistsHref={quickLinks.setlists}
+          recordingsHref={quickLinks.recordings}
+          rehearsalRoomHref={home.rehearsalRoomHref}
+        />
 
-      <ChoirWordForTeam />
-    </div>
+        {home.canAccessTeamChat && home.chatContext ? (
+          <ChoirHomeTeamConversation
+            chatContext={home.chatContext}
+            fullConversationHref={home.teamConnectChatHref}
+            unreadCount={home.chatUnreadCount}
+          />
+        ) : null}
+
+        <ChoirAnnouncements items={home.announcements} />
+
+        {isLeader ? (
+          <button
+            type="button"
+            onClick={onOpenManage}
+            className="choir-card w-full px-4 py-3 text-left text-sm font-semibold text-[var(--choir-gold-dark)]"
+          >
+            Manage worship team →
+          </button>
+        ) : (
+          <a
+            href={worshipStudioMoreHref(groupId)}
+            className="choir-card block w-full px-4 py-3 text-left text-sm font-semibold text-[var(--choir-gold-dark)]"
+          >
+            More ministry tools →
+          </a>
+        )}
+
+        <ChoirWordForTeam />
+      </div>
+    </WorshipStudioShell>
   );
 }
