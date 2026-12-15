@@ -313,3 +313,29 @@ These corrections are on production. They are not confirmed on a physical iPhone
 ### Rollback
 
 `ALTER TABLE "CoupleSharedPortrait" DROP COLUMN IF EXISTS "displayMode";` then `ALTER TABLE "CoupleSharedPortrait" DROP COLUMN IF EXISTS "zoom";`. Do not drop the photograph column or any other Couples table.
+
+## Premium Couples UI shell and design system
+
+Status: released for member use. Pull request #378 merged at `a688b37085da98d7ecfb7b716bce454355845c70` (app commits `7b865042` and TypeScript fix `ce8a4d21`). Production deployment `dpl_9yLNWdwaszpk1SNfbSvUocFFa3gJ` on shanahcity.org and www.shanahcity.org. No database migration. Academy courses stay unpublished. Intimacy Corner stays restricted. Website redesign PR #352 was not changed.
+
+### Root cause
+
+- Missing side margins: `padding: 0 !important` on `.app-main:has(.couples-hub-page)` removed the app gutters, and the Power Couples group page also used `-mx-4` on mobile, so text, cards, and photographs could sit on the screen edge.
+- Status-bar overlap: headers were `position: sticky` inside the same document scroll as the page content. With `viewport-fit: cover`, scrolled content could pass under the iPhone status bar. The earlier sticky safe-area pad painted the bar only while the sticky header covered that region.
+
+### What shipped
+
+- Fixed Couples page headers with a solid deep-wine fill (`#42232E`), reserved page `padding-top` for the header band, full-bleed ivory background, and 16–20px padded content. Dialog and full-screen editor headers stay inside their overlays. Power Couples no longer uses the mobile `-mx-4` breakout.
+- Couples-only palette: wine `#42232E`, muted rose `#79515D`, antique gold ornament `#B49A72`, ivory `#F7F4EF`, porcelain `#FFFFFF`, text `#262124` / `#62565B`, border `#E5DFDA`; dark `#191619` / `#292226` / accent `#D5BFA0`. Pastel feature-tile gradients removed. Functional labels and links use wine or muted rose, not gold on ivory.
+- Figtree for UI; Cormorant Garamond for editorial headings. Refined dock selected state (muted rose surface instead of a solid burgundy pill). Theme-color `#42232E` while Couples Hub is open.
+- Power Couples homepage: shorter editorial hero with the existing ministry photograph, line-icon marriage shortcuts, Our Love Stories as a visual feature, Manage demoted for leaders, enrichment links.
+- Our Marriage: compact Growing Together card, Memories / Milestones / Our Story actions, activity rows, editorial Love Challenge with Begin / Continue / Complete. Shared portrait framing from PR #376 is preserved.
+- Route inventory: `docs/couples-hub/PREMIUM-UI-ROUTE-INVENTORY.md`.
+
+### Checks
+
+Both verify jobs and critical theme checks passed on `ce8a4d21`. Isolated portrait test `scripts/couples-iphone-corrections.test.ts` passed. Signed-in browser review at 390px covered the ministry home, Our Marriage, and Gratitude: fixed header stayed at the top while scrolling, measured 18px gutters, no horizontal overflow. Browser emulation does not supply the iPhone status-bar inset.
+
+### Phone check still open
+
+Physical iPhone confirmation is still required for status-bar clearance, gutters, saved photograph framing, keyboard clearance above Save/Send, and the dock. Do not treat this release as complete on a phone until the pastor confirms it.
