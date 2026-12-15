@@ -373,3 +373,34 @@ Senior Pastor authorized publication of the Marriage Bible Trivia bank without i
 - Batch 2 (review) PR #384 → production `dpl_2RPK7T8xd6Z57v88nncW2vn1udKG`.
 - Full bank publish + Report Question PR #386 → production `dpl_HBePu7W8YuEZKdfKMST61KvHN8Wg` on shanahcity.org.
 - Neon snapshot before trivia tables: `snap-wandering-rice-aua3dhnx`. Migration `20261215160000_couple_trivia` applied.
+
+## Couples Games completion (Phase 1 continued)
+
+Status: in progress on `feature/couples-games-complete`. Trivia engine left untouched. Intimacy Corner remains restricted. PR #352 untouched. Senior Pastor deferred physical phone acceptance until a later stage.
+
+### Shipped in this slice
+
+- Pre-start instructions for every live format, with play-mode choice (both phones / together on device / invite).
+- Multi-round decks (5 prompts) for private-reveal, choice-match, and vote formats (was 1).
+- Distinct mechanic presentation (theme chip, layout, results, conversation starter, completion encouragement without scores).
+- Pastoral display titles aligned (Match Your Answers, Appreciation Challenge, Love Language Discovery, Couples Bingo, Heart-to-Heart, Seven-Day Marriage Challenge, etc.).
+- Expanded Dream / Bingo / Adventure boards; reduced-motion-safe fade-in.
+- All-games list on the Couples Games home for discovery beyond mood filters.
+
+### Deferred physical acceptance tests
+
+Recorded for later pastoral phone validation (do not block production deploys):
+
+- [ ] Games home: featured, continue, favorites, mood filter, all-games list on a physical iPhone.
+- [ ] Pre-start instructions + start for at least one private-reveal, choice-match, vote, wheel, board, challenge, and blind-plan format.
+- [ ] Mutual reveal and generic partner notification on a linked pair of devices.
+- [ ] Resume unfinished session after killing the app.
+- [ ] Unseen-first rotation and replay-when-exhausted.
+- [ ] Date Night Roulette calendar confirm path.
+- [ ] Reduced-motion: no jarring motion when system setting is on.
+- [ ] Safe-area / keyboard clearance on answer textareas.
+- [ ] Marriage Academy unpublished surfaces (after Phase 2): browse only, no public publish.
+
+### Next
+
+- Phase 2 Marriage Academy premium UX (courses remain unpublished until separate authorization).

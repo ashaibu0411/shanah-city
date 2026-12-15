@@ -50,6 +50,10 @@ async function main() {
   const started = await engine.startCoupleGame(ada, { formatId: "know-me" });
   assert.equal(started.exhausted, false);
   if (started.exhausted) return;
+  assert.ok(
+    started.session.contentIds.length >= 3,
+    `know-me rounds should use a multi-prompt deck, got ${started.session.contentIds.length}`,
+  );
   const sessionId = started.session.id;
   await assert.rejects(() => engine.openCoupleGame(outsider, sessionId), /marriage/);
 
