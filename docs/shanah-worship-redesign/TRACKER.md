@@ -15,8 +15,19 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | Phase Zero | Audit, previews, populated auth | Done (PR #394 draft) |
 | **A** | Trust & usability | **Merged** PR #395 → `2a198129` · prod `dpl_2AC27L5nGVGpCRRLUJ8JcZcc2g8F` |
 | **B** | Studio shell + 5-tab nav + Music hub | **Merged** PR #396 → `3b90f4eb` · prod `dpl_95Vkk9pFE2FReueGkhu5S5jvwwGm` |
-| **C** | Search + Studio subpages | In progress — this branch |
-| D | Verification, staging cleanup, deploy | Pending |
+| **C** | Search + Studio subpages | **Merged** PR #397 → `37357e0b` · prod `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` |
+| **D** | Verification, staging cleanup, guards, deploy | In progress — this branch |
+
+## Merged PRs & deployment IDs
+
+| Sprint | PR | Merge commit | Production deployment | Notes |
+|--------|----|--------------|----------------------|-------|
+| A | [#395](https://github.com/ashaibu0411/shanah-city/pull/395) | `2a198129` | `dpl_2AC27L5nGVGpCRRLUJ8JcZcc2g8F` | Independently verified Ready |
+| B | [#396](https://github.com/ashaibu0411/shanah-city/pull/396) | `3b90f4eb` | `dpl_95Vkk9pFE2FReueGkhu5S5jvwwGm` | Independently verified Ready; all three Sprint B CI workflows green |
+| C | [#397](https://github.com/ashaibu0411/shanah-city/pull/397) | `37357e0b` | `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` | Staging preview OOM flake (`dpl_HiED8Nr6J2LFxb3PJi9aogSxB5R7`); prod Ready |
+| D | *(this PR)* | *(fill after merge)* | *(fill after Ready)* | Staging cleanup + script guards + regression tests |
+
+Prod recovery snapshot (pre-A): `snap-polished-morning-autwl84h`
 
 ## Sprint A checklist
 
@@ -37,7 +48,8 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | Music / More hubs; wrap core routes | Done |
 | Planner stays off primary tabs (leaders-only under More → `/worship`) | Verified |
 | Merged / deploy | `3b90f4eb` / `dpl_95Vkk9pFE2FReueGkhu5S5jvwwGm` |
-| Staging main preview build | Failed once (`dpl_8n3FtEYEuPiyki3eJ1A8kW74oWwi`); production Ready independently verified |
+| Staging main preview build | Failed once on OOM flake; production Ready independently verified |
+| CI workflows | All three Sprint B workflows successful |
 
 ## Sprint C checklist
 
@@ -48,15 +60,33 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | Hide legacy duplicate headers inside Studio shell | Done |
 | Wrap academy / team / availability / calendar / resources / events / suggestions / studio / announcements | Done |
 | Light + dark Studio tokens | Done (`html.dark .choir-group-home`) |
+| Merged | PR #397 → `37357e0b` |
+| Production deploy | `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` Ready |
+
+## Sprint D checklist
+
+| Item | Status |
+|------|--------|
+| Staging Sunday plan date corrected to `2026-12-20` | Done (Neon soft-flower verified) |
+| `PastoralRoleSlot.senior_pastor` cleared of missing/QA user | Done (`userId` null on staging) |
+| QA worship sessions revoked | Done (0 `qa-worship*` sessions) |
+| Shared `assertStagingDatabaseUrl` guard | Done — `scripts/lib/assert-staging-database.ts` |
+| Wire guards into worship/QA provision + mint scripts | Done |
+| Cleanup script | `scripts/_staging-worship-qa-cleanup.ts` |
+| Eliminate remaining `#d6a64c` gold-wash CTA | Done — assignment card uses `--choir-primary` |
+| Auth separation regression (tabs vs `/worship` planner) | Automated in `worship-studio-sprint-d.test.ts` |
+| Client Link nav for audio continuity | Asserted in Sprint D test (shell uses `next/link`) |
+| Tracker updated with PRs / dpl IDs / physical tests | This file |
 
 ## Physical device tests (outstanding — not blocking deploy)
 
 | Test | Status | Notes |
 |------|--------|-------|
-| iPhone Team Connect + audio seek across tab navigation | Outstanding | Sprint D tracker |
-| Android dark mode + safe-area | Outstanding | Sprint D |
-| Native recording upload on device | Outstanding | Sprint D |
-| Audio continues during supported in-shell navigation | Outstanding | Client Link nav; confirm on device |
+| iPhone Team Connect + audio seek across tab navigation | Outstanding | Confirm playback survives Home ↔ Music ↔ Schedule tab Links |
+| Android dark mode + safe-area | Outstanding | Status bar / home indicator insets on Studio shell |
+| Native recording upload on device | Outstanding | Capacitor mic → rehearsal upload |
+| Audio continues during supported in-shell navigation | Outstanding | Automated guard: shell uses client `Link`; confirm on device |
+| Search first-character results on device keyboard | Outstanding | Member vs leader scoped hits |
 
 ## Preview / Phase Zero references
 
