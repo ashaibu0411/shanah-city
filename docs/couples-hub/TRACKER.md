@@ -266,3 +266,27 @@ Physical iPhone and Android recording, playback, photograph upload, keyboard beh
 ### Rollback
 
 Drop only the Love Studio tables, in this order: `CoupleLoveStudioFavorite`, `CoupleLoveStudioMedia`, `CoupleLoveStudioDraft`, `CoupleLoveStudioCard`, `CoupleLoveStudioTemplate`. Do not drop love notes, academy rows, calendars, memories, or notification preferences.
+
+## Marriage dashboard and Our Love Stories
+
+Status: released for member use. Pull request #374 merged at `cc7f0949d70c406a2154d38b36070f05ed9795e3`. Production deployment `dpl_Bp47B37rZEho2GuAmWdvkaVzDw8m` on shanahcity.org. Snapshot before the tables: `snap-nameless-wildflower-auz6w0x5` (`pre-couples-dashboard-stories-20261215`, 2026-12-15T01:04:55Z) on `br-shy-math-aujxfhs0`. Migration `20261215010000_couple_dashboard_stories` adds a per-person dashboard layout and the community story tables. After the tables existed, story profiles were 0 and dashboard layouts were 0. Academy courses were still 0. Love Studio already held 190 distinct published templates. The migration did not insert a community profile and did not rewrite those templates.
+
+### What shipped
+
+- Our Marriage is one signed-in daily page. It keeps the shared photograph, both names, and a wedding date only when that date is already stored. Years, months, days, and a countdown appear only for a valid date. The page lists real pending actions, today's existing love challenge, Love Notes, Love Studio, games, and the shared calendar, the next real date or an empty plan-a-date state, a published marriage devotional, Academy when a course is published, and links into goals, check-ins, gratitude, love language, memories, and milestones. Private journal entries and reflections are not summarized for the spouse.
+- Each spouse can hide or reorder the optional sections. The other spouse keeps a separate layout. The photograph, the heading, and pending actions stay. Opening the page does not send an alert.
+- Our Love Stories is a separate Power Couples page, linked from the ministry home, Community, and More. A profile stays a private draft until both spouses approve the same version. A later edit stays private until both approve it again. Either spouse can hide the profile or remove a photograph immediately. Unlinking hides the profile and does not publish it again after a new link. Photographs are chosen for the community; Love Studio and private memories are not copied in. A photograph requires a permission confirmation, is re-encoded as JPEG, and is served only to a signed-in Power Couples member when the profile is visible, or to the couple while they are editing.
+- Leaders can review published profiles, reports, comments, and a spotlight. A spotlight waits until both spouses accept. Leaders do not see a private draft and cannot publish one. Anniversary recognition uses the stored wedding date only when both spouses opt in, and it stays on this page.
+- Story alerts use the existing phone path, a new Our Love Stories preference that starts on, quiet hours, and generic lock-screen copy. A reaction does not send a push. No production test alert was sent. No community profile was created for an existing couple.
+
+### Privacy checks
+
+Isolated accounts covered a new link, an unread note, a Love Studio card, a calendar event, a quiet couple, an unlinked account, and a member outside Power Couples. One approval did not publish. Both approvals did. A community member could not read a photograph before publication or after the profile was hidden. Unlinking hid the profile, and linking again left it hidden. The dashboard summary did not include a note body, a card message, or a draft course title. The 190 Love Studio templates stayed unique, and a later editorial change survived a second open.
+
+### Phone check still open
+
+Physical iPhone and Android layout, photograph upload, pinch-to-zoom, keyboard behavior, and lock-screen display are not verified on a real phone. An inbox row or a provider acceptance is not proof the phone showed an alert.
+
+### Rollback
+
+Drop only the new tables, in this order: `CoupleStoryAnniversaryOptIn`, `CoupleStorySpotlight`, `CoupleStoryReport`, `CoupleStoryReaction`, `CoupleStoryComment`, `CoupleStoryMedia`, `CoupleStoryApproval`, `CoupleStoryProfile`, `CoupleDashboardLayout`. Do not drop love notes, Love Studio, academy, calendars, memories, or notification preferences.
