@@ -7,20 +7,36 @@ import {
   FASTING_GUIDE_START,
   fastingGuideDay,
 } from "@/lib/fasting-guide-2026";
+import { FASTING_PRAYING_2027_PROGRAM_ID } from "@/lib/prayer-fasting-programs";
+import { getPrayerFastingProgramView } from "@/lib/prayer-fasting-program-server";
 
 export const metadata = {
   title: "14 Days of Fasting & Praying into 2027 | Shanah City",
   description: "Our Year of Expansion — 14 days of fasting and prophetic prayer.",
 };
 
-export default function FastingPrayerGuidePage() {
+export const dynamic = "force-dynamic";
+
+export default async function FastingPrayerGuidePage() {
   const current = fastingGuideDay();
+  const program = await getPrayerFastingProgramView(FASTING_PRAYING_2027_PROGRAM_ID);
+  const archived = program?.status === "archived";
   return (
     <AboutScriptureProvider>
     <main className="directory-page pb-8 pt-3 text-night-900 dark:text-sand-100">
+      {archived ? (
+        <div className="mb-4 rounded-2xl border border-night-900/10 bg-amber-50 px-4 py-3 text-sm text-night-800 dark:border-white/10 dark:bg-white/5 dark:text-sand-100">
+          This program is archived in{" "}
+          <Link href="/spiritual-resources" className="font-semibold underline">
+            Past Prayer &amp; Fasting Programs
+          </Link>
+          . The complete 14-day guide remains available. Program reminders and homepage promotions are off.
+        </div>
+      ) : null}
       <div className="rounded-2xl bg-[#122c54] px-4 py-6 text-white sm:px-8 sm:py-8">
         <p className="text-xs font-bold uppercase tracking-[.2em] text-amber-200">
           Shanah City · 14 days of fasting & prayers
+          {archived ? " · Archived" : ""}
         </p>
         <h1 className="mt-2 font-display text-3xl font-semibold leading-tight sm:text-5xl">
           Our Year of Expansion

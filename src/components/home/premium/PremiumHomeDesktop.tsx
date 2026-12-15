@@ -7,6 +7,7 @@ import { site } from "@/lib/site";
 import { homeTimeGreeting } from "@/lib/home-premium";
 import { PrayerHomeBanner } from "@/components/meetings/PrayerHomeBanner";
 import { UpperRoomHomeCard } from "@/components/upper-room/UpperRoomHomeCard";
+import { PrayerFastingHomePromos } from "@/components/home/PrayerFastingHomePromos";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AboutShanahHomeLink } from "@/components/home/premium/AboutShanahHomeLink";
@@ -81,7 +82,7 @@ export function PremiumHomeDesktop({
           {urgentAlerts.length > 0 ? <UrgentNewsHomeStrip alerts={urgentAlerts} highlightAlertId={highlightAlertId} variant="desktop" /> : null}
           <MiracleWallHomeSection className="px-6 lg:px-16" />
           <div className="px-6 lg:px-16">
-            <Link href="/fasting-prayer-2027" className="block rounded-lg bg-[#2D2418] p-6 !text-white"><span className="text-xs uppercase tracking-widest">November 30 – December 13</span><h2 className="mt-2 text-2xl !text-white">14 Days of Fasting &amp; Praying into 2027</h2><p>Read the complete daily guide →</p></Link>
+            <PrayerFastingHomePromos variant="desktop-porcelain" />
           </div>
         </AppHomePromos>
       <nav aria-label="Explore Shanah City" className="grid grid-cols-2 divide-x divide-[#ded5c8] border-b border-[#ded5c8] md:grid-cols-4">
@@ -121,7 +122,7 @@ export function PremiumHomeDesktop({
             variant="desktop"
           />
         ) : null}
-        <Link href="/fasting-prayer-2027" className="block rounded-2xl bg-[#122c54] px-6 py-5 text-white"><span className="text-xs font-semibold uppercase tracking-widest text-amber-200">November 30 – December 13</span><h2 className="mt-2 text-2xl font-semibold">14 Days of Fasting & Praying into 2027</h2><p className="mt-1 text-sm text-slate-200">Read the complete daily guide →</p></Link>
+        <PrayerFastingHomePromos variant="desktop" />
         <MiracleWallHomeSection />
         <PremiumEngagementRail variant="desktop" />
       </AppHomePromos>
