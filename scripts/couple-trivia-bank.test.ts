@@ -54,7 +54,13 @@ function run() {
     assert.equal(byCategory[category], target, `${category} expected ${target}`);
   }
 
-  assert.equal(byStatus.published ?? 0, 8, "Exactly 8 published defect-fix questions");
+  assert.ok((byStatus.published ?? 0) >= 30, "Batch 1 requires at least 30 published questions");
+  assert.equal(byStatus.published ?? 0, 30, "Phase 1 ships exactly 30 published questions");
+  for (const item of TRIVIA_BANK.filter((row) => (row.status ?? "review") === "published")) {
+    for (const choice of item.choices) {
+      assert.ok(!/\(set \d/.test(choice.label), `Published ${item.id} has template distractor`);
+    }
+  }
   const maxReuse = Math.max(0, ...distractors.values());
   assert.ok(maxReuse <= 3, `Distractor reused too often (${maxReuse})`);
 

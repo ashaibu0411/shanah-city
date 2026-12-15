@@ -247,27 +247,27 @@
     "choices": [
       {
         "id": "a",
-        "label": "Seeking control instead of covenant care (set 1.1)"
+        "label": "Abraham and Sarah"
       },
       {
         "id": "b",
-        "label": "Keeping score of household favors (set 1.2)"
+        "label": "Isaac and Rebekah"
       },
       {
         "id": "c",
-        "label": "Treating silence as identical to peace (set 1.3)"
+        "label": "Boaz and Ruth"
       },
       {
         "id": "d",
-        "label": "Abraham and Sarah"
+        "label": "Aquila and Priscilla"
       }
     ],
-    "correctChoiceId": "d",
+    "correctChoiceId": "a",
     "scriptureRef": "Genesis 12; 21",
     "translation": "ESV paraphrase noted where used",
     "explanation": "Abram and Sarai journeyed by faith and received Isaac in old age.",
     "takeaway": "Shared faith can carry a marriage through long waiting seasons.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-biblical-couples-003",
@@ -281,15 +281,15 @@
       },
       {
         "id": "b",
-        "label": "Measuring love only by expensive gifts (set 1.4)"
+        "label": "Jacob"
       },
       {
         "id": "c",
-        "label": "Avoiding hard talks until resentment hardens (set 1.5)"
+        "label": "Elkanah"
       },
       {
         "id": "d",
-        "label": "Using Scripture as a weapon in arguments (set 1.6)"
+        "label": "Zechariah"
       }
     ],
     "correctChoiceId": "a",
@@ -297,7 +297,7 @@
     "translation": "ESV paraphrase noted where used",
     "explanation": "Abraham’s servant sought God’s guidance and found Rebekah.",
     "takeaway": "Invite God into decisions that shape your marriage.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-biblical-couples-004",
@@ -307,27 +307,27 @@
     "choices": [
       {
         "id": "a",
-        "label": "Delaying apologies until the other person begs (set 1.7)"
-      },
-      {
-        "id": "b",
         "label": "Rachel"
       },
       {
+        "id": "b",
+        "label": "Leah"
+      },
+      {
         "id": "c",
-        "label": "Comparing your marriage publicly for applause (set 1.8)"
+        "label": "Rebekah"
       },
       {
         "id": "d",
-        "label": "Hiding financial choices from your spouse (set 1.9)"
+        "label": "Hannah"
       }
     ],
-    "correctChoiceId": "b",
+    "correctChoiceId": "a",
     "scriptureRef": "Genesis 29",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Jacob loved Rachel and served Laban twice seven years.",
+    "explanation": "Jacob loved Rachel and served Laban twice seven years after being deceived with Leah.",
     "takeaway": "Love perseveres, but deception wounds — pursue honesty in covenants.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-biblical-couples-005",
@@ -337,27 +337,27 @@
     "choices": [
       {
         "id": "a",
-        "label": "Replacing prayer with endless advice-giving (set 1.10)"
-      },
-      {
-        "id": "b",
-        "label": "Making romance contingent on perfect behavior (set 1.11)"
-      },
-      {
-        "id": "c",
         "label": "Ruth"
       },
       {
+        "id": "b",
+        "label": "Orpah"
+      },
+      {
+        "id": "c",
+        "label": "Hannah"
+      },
+      {
         "id": "d",
-        "label": "Parenting as rivals instead of teammates (set 1.12)"
+        "label": "Elizabeth"
       }
     ],
-    "correctChoiceId": "c",
+    "correctChoiceId": "a",
     "scriptureRef": "Ruth 1–4",
     "translation": "ESV paraphrase noted where used",
     "explanation": "Ruth’s faithfulness led to redemption through Boaz.",
     "takeaway": "Loyalty and kindness can rebuild a family’s story.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-biblical-couples-006",
@@ -367,27 +367,27 @@
     "choices": [
       {
         "id": "a",
-        "label": "Equating volume with honesty (set 1.13)"
+        "label": "Elkanah"
       },
       {
         "id": "b",
-        "label": "Waiting for feelings before keeping vows (set 1.14)"
+        "label": "Boaz"
       },
       {
         "id": "c",
-        "label": "Treating covenant as a renewable subscription (set 1.15)"
+        "label": "Zechariah"
       },
       {
         "id": "d",
-        "label": "Elkanah"
+        "label": "Joseph"
       }
     ],
-    "correctChoiceId": "d",
+    "correctChoiceId": "a",
     "scriptureRef": "1 Samuel 1",
     "translation": "ESV paraphrase noted where used",
     "explanation": "Elkanah loved Hannah and sought to comfort her in barrenness.",
     "takeaway": "Comfort your spouse when others misread their pain.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-biblical-couples-007",
@@ -401,15 +401,15 @@
       },
       {
         "id": "b",
-        "label": "Seeking counsel only to win the fight (set 1.16)"
+        "label": "Aquila and Priscilla"
       },
       {
         "id": "c",
-        "label": "Neglecting friendship inside the marriage (set 1.17)"
+        "label": "Joseph and Mary"
       },
       {
         "id": "d",
-        "label": "Using busyness as cover for emotional distance (set 1.18)"
+        "label": "Abraham and Sarah"
       }
     ],
     "correctChoiceId": "a",
@@ -417,7 +417,7 @@
     "translation": "ESV paraphrase noted where used",
     "explanation": "Both were righteous; Elizabeth conceived John in old age.",
     "takeaway": "God can renew hope after long disappointment.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-biblical-couples-008",
@@ -427,27 +427,27 @@
     "choices": [
       {
         "id": "a",
-        "label": "Demanding mind-reading instead of clear requests (set 1.19)"
-      },
-      {
-        "id": "b",
         "label": "Joseph"
       },
       {
+        "id": "b",
+        "label": "Zechariah"
+      },
+      {
         "id": "c",
-        "label": "Confusing control with protection (set 1.20)"
+        "label": "Boaz"
       },
       {
         "id": "d",
-        "label": "Outsourcing all spiritual leadership to one spouse (set 1.21)"
+        "label": "Elkanah"
       }
     ],
-    "correctChoiceId": "b",
+    "correctChoiceId": "a",
     "scriptureRef": "Matthew 1–2",
     "translation": "ESV paraphrase noted where used",
     "explanation": "Joseph obeyed angelic guidance to marry Mary and flee danger.",
     "takeaway": "Protective obedience is a form of marital love.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-biblical-couples-009",
@@ -457,27 +457,27 @@
     "choices": [
       {
         "id": "a",
-        "label": "Mocking a spouse’s tears as weakness (set 1.22)"
-      },
-      {
-        "id": "b",
-        "label": "Postponing repentance for a more convenient week (set 1.23)"
-      },
-      {
-        "id": "c",
         "label": "Aquila and Priscilla"
       },
       {
+        "id": "b",
+        "label": "Zechariah and Elizabeth"
+      },
+      {
+        "id": "c",
+        "label": "Boaz and Ruth"
+      },
+      {
         "id": "d",
-        "label": "Assuming public ministry excuses private neglect (set 1.24)"
+        "label": "Isaac and Rebekah"
       }
     ],
-    "correctChoiceId": "c",
+    "correctChoiceId": "a",
     "scriptureRef": "Acts 18",
     "translation": "ESV paraphrase noted where used",
     "explanation": "They partnered in work, hospitality, and teaching.",
     "takeaway": "Serve side by side with shared purpose.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-biblical-couples-010",
@@ -487,27 +487,27 @@
     "choices": [
       {
         "id": "a",
-        "label": "Turning every disagreement into a courtroom (set 1.25)"
+        "label": "He holds fast to his wife and they become one flesh"
       },
       {
         "id": "b",
-        "label": "Withholding affection as leverage (set 1.26)"
+        "label": "He builds a separate altar only for himself"
       },
       {
         "id": "c",
-        "label": "Relocating blame onto childhood forever (set 1.27)"
+        "label": "He returns home each Sabbath alone"
       },
       {
         "id": "d",
-        "label": "He holds fast to his wife and they become one flesh"
+        "label": "He delays commitment until wealth arrives"
       }
     ],
-    "correctChoiceId": "d",
+    "correctChoiceId": "a",
     "scriptureRef": "Genesis 2:24",
     "translation": "ESV paraphrase noted where used",
     "explanation": "Marriage forms a new primary loyalty and unity.",
     "takeaway": "Guard oneness as your first earthly allegiance after God.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-biblical-couples-011",
@@ -1421,15 +1421,15 @@
       },
       {
         "id": "b",
-        "label": "Skipping Sabbath rest as a badge of honor (set 3.38)"
+        "label": "That work existed before rest"
       },
       {
         "id": "c",
-        "label": "Teaching children to fear one parent (set 3.39)"
+        "label": "That animals needed names"
       },
       {
         "id": "d",
-        "label": "Using sarcasm to dodge vulnerability (set 3.40)"
+        "label": "That gardens required care"
       }
     ],
     "correctChoiceId": "a",
@@ -1437,7 +1437,7 @@
     "translation": "ESV paraphrase noted where used",
     "explanation": "God declared aloneness not good and made a fitting helper.",
     "takeaway": "Companionship is part of God’s kindness.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-covenant-004",
@@ -1447,63 +1447,63 @@
     "choices": [
       {
         "id": "a",
-        "label": "Seeking control instead of covenant care (set 4.1)"
-      },
-      {
-        "id": "b",
         "label": "Let no one separate it"
       },
       {
+        "id": "b",
+        "label": "It may be remade each year"
+      },
+      {
         "id": "c",
-        "label": "Keeping score of household favors (set 4.2)"
+        "label": "It depends on romantic feeling"
       },
       {
         "id": "d",
-        "label": "Treating silence as identical to peace (set 4.3)"
+        "label": "It ends when hardship begins"
       }
     ],
-    "correctChoiceId": "b",
+    "correctChoiceId": "a",
     "scriptureRef": "Matthew 19:6",
     "translation": "ESV paraphrase noted where used",
     "explanation": "Jesus affirms permanence in God’s joining.",
     "takeaway": "Treat conflict as something to heal, not an exit door.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-covenant-005",
     "category": "covenant",
-    "difficulty": "intermediate",
-    "question": "Proverbs 2:17 warns against forsaking what?",
+    "difficulty": "beginner",
+    "question": "In Mark 10:9, Jesus says what God has joined must not be what?",
     "choices": [
       {
         "id": "a",
-        "label": "Measuring love only by expensive gifts (set 4.4)"
+        "label": "Separated by people"
       },
       {
         "id": "b",
-        "label": "Avoiding hard talks until resentment hardens (set 4.5)"
+        "label": "Managed by Rome alone"
       },
       {
         "id": "c",
-        "label": "The companion of her youth and the covenant of her God"
+        "label": "Hidden from the church"
       },
       {
         "id": "d",
-        "label": "Using Scripture as a weapon in arguments (set 4.6)"
+        "label": "Renewed every harvest"
       }
     ],
-    "correctChoiceId": "c",
-    "scriptureRef": "Proverbs 2:17",
+    "correctChoiceId": "a",
+    "scriptureRef": "Mark 10:9",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Covenant faithfulness includes the marriage companion.",
-    "takeaway": "Protect promises made before God.",
-    "status": "review"
+    "explanation": "Jesus upholds the permanence of God-joined marriage.",
+    "takeaway": "Stay in the hard work of unity.",
+    "status": "published"
   },
   {
     "id": "trivia-covenant-006",
     "category": "covenant",
-    "difficulty": "beginner",
-    "question": "In Mark 10:9, Jesus says what God has joined must not be what?",
+    "difficulty": "advanced",
+    "question": "Malachi 2:16 says God hates treacherous divorce and warns against what else?",
     "choices": [
       {
         "id": "a",
@@ -1519,25 +1519,25 @@
       },
       {
         "id": "d",
-        "label": "Separated by people"
+        "label": "Covering one’s garment with violence"
       }
     ],
     "correctChoiceId": "d",
-    "scriptureRef": "Mark 10:9",
+    "scriptureRef": "Malachi 2:16",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Jesus upholds the permanence of God-joined marriage.",
-    "takeaway": "Stay in the hard work of unity.",
+    "explanation": "God opposes treacherous breaking of covenant and violence.",
+    "takeaway": "Pursue faithfulness and non-violence in conflict.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-007",
     "category": "covenant",
-    "difficulty": "advanced",
-    "question": "Malachi 2:16 says God hates treacherous divorce and warns against what else?",
+    "difficulty": "beginner",
+    "question": "Ephesians 5:31 quotes Genesis about a man leaving parents to do what?",
     "choices": [
       {
         "id": "a",
-        "label": "Covering one’s garment with violence"
+        "label": "Hold fast to his wife"
       },
       {
         "id": "b",
@@ -1553,17 +1553,17 @@
       }
     ],
     "correctChoiceId": "a",
-    "scriptureRef": "Malachi 2:16",
+    "scriptureRef": "Ephesians 5:31",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "God opposes treacherous breaking of covenant and violence.",
-    "takeaway": "Pursue faithfulness and non-violence in conflict.",
+    "explanation": "Paul roots Christian marriage in creation’s one-flesh union.",
+    "takeaway": "Keep forming a new household loyalty under Christ.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-008",
     "category": "covenant",
     "difficulty": "beginner",
-    "question": "Ephesians 5:31 quotes Genesis about a man leaving parents to do what?",
+    "question": "What does Proverbs 18:22 say about finding a wife?",
     "choices": [
       {
         "id": "a",
@@ -1571,7 +1571,7 @@
       },
       {
         "id": "b",
-        "label": "Hold fast to his wife"
+        "label": "He finds a good thing and obtains favor from the Lord"
       },
       {
         "id": "c",
@@ -1583,17 +1583,17 @@
       }
     ],
     "correctChoiceId": "b",
-    "scriptureRef": "Ephesians 5:31",
+    "scriptureRef": "Proverbs 18:22",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Paul roots Christian marriage in creation’s one-flesh union.",
-    "takeaway": "Keep forming a new household loyalty under Christ.",
+    "explanation": "A wife is described as a good gift and divine favor.",
+    "takeaway": "Receive your spouse as a gift, not a project.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-009",
     "category": "covenant",
-    "difficulty": "beginner",
-    "question": "What does Proverbs 18:22 say about finding a wife?",
+    "difficulty": "advanced",
+    "question": "In Matthew 5:32, Jesus warns that unrighteous dismissal can lead to what?",
     "choices": [
       {
         "id": "a",
@@ -1605,7 +1605,7 @@
       },
       {
         "id": "c",
-        "label": "He finds a good thing and obtains favor from the Lord"
+        "label": "Adultery connected with remarriage after wrongful divorce"
       },
       {
         "id": "d",
@@ -1613,17 +1613,17 @@
       }
     ],
     "correctChoiceId": "c",
-    "scriptureRef": "Proverbs 18:22",
+    "scriptureRef": "Matthew 5:32",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "A wife is described as a good gift and divine favor.",
-    "takeaway": "Receive your spouse as a gift, not a project.",
+    "explanation": "Jesus intensifies the seriousness of marital faithfulness.",
+    "takeaway": "Take vows and exits with holy fear.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-010",
     "category": "covenant",
-    "difficulty": "advanced",
-    "question": "In Matthew 5:32, Jesus warns that unrighteous dismissal can lead to what?",
+    "difficulty": "intermediate",
+    "question": "What covenant sign did God give Abraham with household implications?",
     "choices": [
       {
         "id": "a",
@@ -1639,25 +1639,25 @@
       },
       {
         "id": "d",
-        "label": "Adultery connected with remarriage after wrongful divorce"
+        "label": "Circumcision as covenant marker"
       }
     ],
     "correctChoiceId": "d",
-    "scriptureRef": "Matthew 5:32",
+    "scriptureRef": "Genesis 17:10–11",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Jesus intensifies the seriousness of marital faithfulness.",
-    "takeaway": "Take vows and exits with holy fear.",
+    "explanation": "Covenant identity shaped the family’s belonging to God.",
+    "takeaway": "Let your home’s identity be marked by belonging to God.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-011",
     "category": "covenant",
     "difficulty": "intermediate",
-    "question": "What covenant sign did God give Abraham with household implications?",
+    "question": "Ecclesiastes 5:4–5 warns about delaying what before God?",
     "choices": [
       {
         "id": "a",
-        "label": "Circumcision as covenant marker"
+        "label": "Paying a vow you have made"
       },
       {
         "id": "b",
@@ -1673,17 +1673,17 @@
       }
     ],
     "correctChoiceId": "a",
-    "scriptureRef": "Genesis 17:10–11",
+    "scriptureRef": "Ecclesiastes 5:4–5",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Covenant identity shaped the family’s belonging to God.",
-    "takeaway": "Let your home’s identity be marked by belonging to God.",
+    "explanation": "It is better not to vow than to vow and not pay.",
+    "takeaway": "Keep the promises you speak, including marital ones.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-012",
     "category": "covenant",
-    "difficulty": "intermediate",
-    "question": "Ecclesiastes 5:4–5 warns about delaying what before God?",
+    "difficulty": "advanced",
+    "question": "Psalm 15 includes keeping an oath even when it what?",
     "choices": [
       {
         "id": "a",
@@ -1691,7 +1691,7 @@
       },
       {
         "id": "b",
-        "label": "Paying a vow you have made"
+        "label": "Hurts"
       },
       {
         "id": "c",
@@ -1703,17 +1703,17 @@
       }
     ],
     "correctChoiceId": "b",
-    "scriptureRef": "Ecclesiastes 5:4–5",
+    "scriptureRef": "Psalm 15:4",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "It is better not to vow than to vow and not pay.",
-    "takeaway": "Keep the promises you speak, including marital ones.",
+    "explanation": "Integrity keeps one’s word when costly.",
+    "takeaway": "Honor commitments when feelings cool.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-013",
     "category": "covenant",
     "difficulty": "advanced",
-    "question": "Psalm 15 includes keeping an oath even when it what?",
+    "question": "Jeremiah 31:32 recalls God as a husband to Israel regarding what?",
     "choices": [
       {
         "id": "a",
@@ -1725,7 +1725,7 @@
       },
       {
         "id": "c",
-        "label": "Hurts"
+        "label": "A broken covenant"
       },
       {
         "id": "d",
@@ -1733,17 +1733,17 @@
       }
     ],
     "correctChoiceId": "c",
-    "scriptureRef": "Psalm 15:4",
+    "scriptureRef": "Jeremiah 31:31–32",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Integrity keeps one’s word when costly.",
-    "takeaway": "Honor commitments when feelings cool.",
+    "explanation": "God uses marriage imagery for covenant faithfulness.",
+    "takeaway": "Let God’s faithful love shape how you keep promises.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-014",
     "category": "covenant",
-    "difficulty": "advanced",
-    "question": "Jeremiah 31:32 recalls God as a husband to Israel regarding what?",
+    "difficulty": "intermediate",
+    "question": "Deuteronomy 24:5 frees a newly married man for a year from what?",
     "choices": [
       {
         "id": "a",
@@ -1759,25 +1759,25 @@
       },
       {
         "id": "d",
-        "label": "A broken covenant"
+        "label": "War and other duties, to bring happiness to his wife"
       }
     ],
     "correctChoiceId": "d",
-    "scriptureRef": "Jeremiah 31:31–32",
+    "scriptureRef": "Deuteronomy 24:5",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "God uses marriage imagery for covenant faithfulness.",
-    "takeaway": "Let God’s faithful love shape how you keep promises.",
+    "explanation": "Early marriage was protected for bonding.",
+    "takeaway": "Protect rhythms that strengthen your bond.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-015",
     "category": "covenant",
-    "difficulty": "intermediate",
-    "question": "Deuteronomy 24:5 frees a newly married man for a year from what?",
+    "difficulty": "beginner",
+    "question": "What does Proverbs 31:11 say a husband does regarding a noble wife?",
     "choices": [
       {
         "id": "a",
-        "label": "War and other duties, to bring happiness to his wife"
+        "label": "Trusts in her and lacks no gain"
       },
       {
         "id": "b",
@@ -1793,17 +1793,17 @@
       }
     ],
     "correctChoiceId": "a",
-    "scriptureRef": "Deuteronomy 24:5",
+    "scriptureRef": "Proverbs 31:11",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Early marriage was protected for bonding.",
-    "takeaway": "Protect rhythms that strengthen your bond.",
+    "explanation": "Trust and mutual benefit mark the relationship.",
+    "takeaway": "Practice transparent trust.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-016",
     "category": "covenant",
-    "difficulty": "beginner",
-    "question": "What does Proverbs 31:11 say a husband does regarding a noble wife?",
+    "difficulty": "intermediate",
+    "question": "1 Corinthians 7:10–11 urges reconciliation rather than what after separation?",
     "choices": [
       {
         "id": "a",
@@ -1811,7 +1811,7 @@
       },
       {
         "id": "b",
-        "label": "Trusts in her and lacks no gain"
+        "label": "Casual remarriage as the first instinct"
       },
       {
         "id": "c",
@@ -1823,17 +1823,17 @@
       }
     ],
     "correctChoiceId": "b",
-    "scriptureRef": "Proverbs 31:11",
+    "scriptureRef": "1 Corinthians 7:10–11",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Trust and mutual benefit mark the relationship.",
-    "takeaway": "Practice transparent trust.",
+    "explanation": "Paul presses toward reconciliation where possible.",
+    "takeaway": "Seek wise help toward repair when rupture happens.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-017",
     "category": "covenant",
-    "difficulty": "intermediate",
-    "question": "1 Corinthians 7:10–11 urges reconciliation rather than what after separation?",
+    "difficulty": "beginner",
+    "question": "Genesis 24:67 says Isaac loved Rebekah and was comforted after what?",
     "choices": [
       {
         "id": "a",
@@ -1845,7 +1845,7 @@
       },
       {
         "id": "c",
-        "label": "Casual remarriage as the first instinct"
+        "label": "His mother’s death"
       },
       {
         "id": "d",
@@ -1853,17 +1853,17 @@
       }
     ],
     "correctChoiceId": "c",
-    "scriptureRef": "1 Corinthians 7:10–11",
+    "scriptureRef": "Genesis 24:67",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Paul presses toward reconciliation where possible.",
-    "takeaway": "Seek wise help toward repair when rupture happens.",
+    "explanation": "Marriage brought companionship in grief.",
+    "takeaway": "Offer comfort as part of covenant love.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-018",
     "category": "covenant",
-    "difficulty": "beginner",
-    "question": "Genesis 24:67 says Isaac loved Rebekah and was comforted after what?",
+    "difficulty": "advanced",
+    "question": "Hosea’s marriage becomes a living parable of what?",
     "choices": [
       {
         "id": "a",
@@ -1879,25 +1879,25 @@
       },
       {
         "id": "d",
-        "label": "His mother’s death"
+        "label": "God’s faithful love toward unfaithful people"
       }
     ],
     "correctChoiceId": "d",
-    "scriptureRef": "Genesis 24:67",
+    "scriptureRef": "Hosea 1–3",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Marriage brought companionship in grief.",
-    "takeaway": "Offer comfort as part of covenant love.",
+    "explanation": "Covenant love pursues even after betrayal.",
+    "takeaway": "Remember God’s faithfulness is the model; not every narrative detail is a modern how-to.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-019",
     "category": "covenant",
-    "difficulty": "advanced",
-    "question": "Hosea’s marriage becomes a living parable of what?",
+    "difficulty": "beginner",
+    "question": "Joshua 24:15 declares what about household allegiance?",
     "choices": [
       {
         "id": "a",
-        "label": "God’s faithful love toward unfaithful people"
+        "label": "As for me and my house, we will serve the Lord"
       },
       {
         "id": "b",
@@ -1913,17 +1913,17 @@
       }
     ],
     "correctChoiceId": "a",
-    "scriptureRef": "Hosea 1–3",
+    "scriptureRef": "Joshua 24:15",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Covenant love pursues even after betrayal.",
-    "takeaway": "Remember God’s faithfulness is the model; not every narrative detail is a modern how-to.",
+    "explanation": "Leaders set a clear direction of worship for the home.",
+    "takeaway": "Choose a shared spiritual direction out loud.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-020",
     "category": "covenant",
-    "difficulty": "beginner",
-    "question": "Joshua 24:15 declares what about household allegiance?",
+    "difficulty": "advanced",
+    "question": "Nehemiah 13 confronts marriages that threatened what among God’s people?",
     "choices": [
       {
         "id": "a",
@@ -1931,7 +1931,7 @@
       },
       {
         "id": "b",
-        "label": "As for me and my house, we will serve the Lord"
+        "label": "Faithfulness to the covenant and language of faith"
       },
       {
         "id": "c",
@@ -1943,17 +1943,17 @@
       }
     ],
     "correctChoiceId": "b",
-    "scriptureRef": "Joshua 24:15",
+    "scriptureRef": "Nehemiah 13:23–27",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Leaders set a clear direction of worship for the home.",
-    "takeaway": "Choose a shared spiritual direction out loud.",
+    "explanation": "Unequal spiritual allegiance endangered covenant identity.",
+    "takeaway": "Take shared faith seriously when forming a household.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-021",
     "category": "covenant",
-    "difficulty": "advanced",
-    "question": "Nehemiah 13 confronts marriages that threatened what among God’s people?",
+    "difficulty": "intermediate",
+    "question": "In Exodus 19:5, Israel is called to keep God’s covenant and be what?",
     "choices": [
       {
         "id": "a",
@@ -1965,7 +1965,7 @@
       },
       {
         "id": "c",
-        "label": "Faithfulness to the covenant and language of faith"
+        "label": "His treasured possession"
       },
       {
         "id": "d",
@@ -1973,17 +1973,17 @@
       }
     ],
     "correctChoiceId": "c",
-    "scriptureRef": "Nehemiah 13:23–27",
+    "scriptureRef": "Exodus 19:5",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Unequal spiritual allegiance endangered covenant identity.",
-    "takeaway": "Take shared faith seriously when forming a household.",
+    "explanation": "Covenant keeping and treasured belonging go together.",
+    "takeaway": "Treat your marriage belonging as treasured, not casual.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-022",
     "category": "covenant",
-    "difficulty": "intermediate",
-    "question": "In Exodus 19:5, Israel is called to keep God’s covenant and be what?",
+    "difficulty": "beginner",
+    "question": "Song of Songs 8:6 asks to set the beloved as a seal where?",
     "choices": [
       {
         "id": "a",
@@ -1999,25 +1999,25 @@
       },
       {
         "id": "d",
-        "label": "His treasured possession"
+        "label": "Upon the heart and arm"
       }
     ],
     "correctChoiceId": "d",
-    "scriptureRef": "Exodus 19:5",
+    "scriptureRef": "Song of Songs 8:6",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Covenant keeping and treasured belonging go together.",
-    "takeaway": "Treat your marriage belonging as treasured, not casual.",
+    "explanation": "Love is portrayed as strong and fiercely loyal.",
+    "takeaway": "Wear loyalty publicly and privately.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-023",
     "category": "covenant",
-    "difficulty": "beginner",
-    "question": "Song of Songs 8:6 asks to set the beloved as a seal where?",
+    "difficulty": "intermediate",
+    "question": "Proverbs 5:15–17 urges drinking water from what?",
     "choices": [
       {
         "id": "a",
-        "label": "Upon the heart and arm"
+        "label": "Your own cistern — delight at home"
       },
       {
         "id": "b",
@@ -2033,17 +2033,17 @@
       }
     ],
     "correctChoiceId": "a",
-    "scriptureRef": "Song of Songs 8:6",
+    "scriptureRef": "Proverbs 5:15–17",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Love is portrayed as strong and fiercely loyal.",
-    "takeaway": "Wear loyalty publicly and privately.",
+    "explanation": "Exclusive delight belongs at home.",
+    "takeaway": "Guard exclusivity as a gift.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-024",
     "category": "covenant",
-    "difficulty": "intermediate",
-    "question": "Proverbs 5:15–17 urges drinking water from what?",
+    "difficulty": "advanced",
+    "question": "Ezra 9–10 records a crisis about marriages compromising what?",
     "choices": [
       {
         "id": "a",
@@ -2051,7 +2051,7 @@
       },
       {
         "id": "b",
-        "label": "Your own cistern — delight at home"
+        "label": "Holiness among the returned community"
       },
       {
         "id": "c",
@@ -2063,17 +2063,17 @@
       }
     ],
     "correctChoiceId": "b",
-    "scriptureRef": "Proverbs 5:15–17",
+    "scriptureRef": "Ezra 9–10",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Exclusive delight belongs at home.",
-    "takeaway": "Guard exclusivity as a gift.",
+    "explanation": "Covenant purity of worship was at stake.",
+    "takeaway": "Treat holiness as non-negotiable without forcing every ancient response as today’s template.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-025",
     "category": "covenant",
-    "difficulty": "advanced",
-    "question": "Ezra 9–10 records a crisis about marriages compromising what?",
+    "difficulty": "beginner",
+    "question": "What does 1 Corinthians 7:3 say spouses should give each other?",
     "choices": [
       {
         "id": "a",
@@ -2085,7 +2085,7 @@
       },
       {
         "id": "c",
-        "label": "Holiness among the returned community"
+        "label": "What is due in marital care"
       },
       {
         "id": "d",
@@ -2093,17 +2093,17 @@
       }
     ],
     "correctChoiceId": "c",
-    "scriptureRef": "Ezra 9–10",
+    "scriptureRef": "1 Corinthians 7:3",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Covenant purity of worship was at stake.",
-    "takeaway": "Treat holiness as non-negotiable without forcing every ancient response as today’s template.",
+    "explanation": "Mutual care is a duty of love.",
+    "takeaway": "Ask what care your spouse needs this week.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-026",
     "category": "covenant",
-    "difficulty": "beginner",
-    "question": "What does 1 Corinthians 7:3 say spouses should give each other?",
+    "difficulty": "advanced",
+    "question": "Genesis 15 shows God cutting a covenant with Abram using what imagery?",
     "choices": [
       {
         "id": "a",
@@ -2119,25 +2119,25 @@
       },
       {
         "id": "d",
-        "label": "What is due in marital care"
+        "label": "Passing between divided animals while Abram slept"
       }
     ],
     "correctChoiceId": "d",
-    "scriptureRef": "1 Corinthians 7:3",
+    "scriptureRef": "Genesis 15",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Mutual care is a duty of love.",
-    "takeaway": "Ask what care your spouse needs this week.",
+    "explanation": "God stakes himself on the promise.",
+    "takeaway": "Rest in God’s promise-keeping more than your performance.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-027",
     "category": "covenant",
-    "difficulty": "advanced",
-    "question": "Genesis 15 shows God cutting a covenant with Abram using what imagery?",
+    "difficulty": "beginner",
+    "question": "Malachi 2:14 says the Lord is a witness between you and what?",
     "choices": [
       {
         "id": "a",
-        "label": "Passing between divided animals while Abram slept"
+        "label": "The wife of your youth"
       },
       {
         "id": "b",
@@ -2153,17 +2153,17 @@
       }
     ],
     "correctChoiceId": "a",
-    "scriptureRef": "Genesis 15",
+    "scriptureRef": "Malachi 2:14",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "God stakes himself on the promise.",
-    "takeaway": "Rest in God’s promise-keeping more than your performance.",
+    "explanation": "God witnesses marriage vows.",
+    "takeaway": "Live as if God is present at every promise.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-028",
     "category": "covenant",
-    "difficulty": "beginner",
-    "question": "Malachi 2:14 says the Lord is a witness between you and what?",
+    "difficulty": "intermediate",
+    "question": "Psalm 128 pictures a blessed wife like what?",
     "choices": [
       {
         "id": "a",
@@ -2171,7 +2171,7 @@
       },
       {
         "id": "b",
-        "label": "The wife of your youth"
+        "label": "A fruitful vine"
       },
       {
         "id": "c",
@@ -2183,17 +2183,17 @@
       }
     ],
     "correctChoiceId": "b",
-    "scriptureRef": "Malachi 2:14",
+    "scriptureRef": "Psalm 128:3",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "God witnesses marriage vows.",
-    "takeaway": "Live as if God is present at every promise.",
+    "explanation": "The blessing image is flourishing companionship.",
+    "takeaway": "Pray for your home to be a place of life.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-029",
     "category": "covenant",
-    "difficulty": "intermediate",
-    "question": "Psalm 128 pictures a blessed wife like what?",
+    "difficulty": "beginner",
+    "question": "In Matthew 19:4–5, Jesus roots marriage ethics in what?",
     "choices": [
       {
         "id": "a",
@@ -2205,7 +2205,7 @@
       },
       {
         "id": "c",
-        "label": "A fruitful vine"
+        "label": "Creation: male and female, leaving and cleaving"
       },
       {
         "id": "d",
@@ -2213,17 +2213,17 @@
       }
     ],
     "correctChoiceId": "c",
-    "scriptureRef": "Psalm 128:3",
+    "scriptureRef": "Matthew 19:4–5",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "The blessing image is flourishing companionship.",
-    "takeaway": "Pray for your home to be a place of life.",
+    "explanation": "Jesus returns to Genesis design.",
+    "takeaway": "Let creation and Christ form your vision more than culture alone.",
     "status": "review"
   },
   {
     "id": "trivia-covenant-030",
     "category": "covenant",
-    "difficulty": "beginner",
-    "question": "In Matthew 19:4–5, Jesus roots marriage ethics in what?",
+    "difficulty": "intermediate",
+    "question": "Proverbs 19:14 says a prudent wife is from whom?",
     "choices": [
       {
         "id": "a",
@@ -2239,14 +2239,14 @@
       },
       {
         "id": "d",
-        "label": "Creation: male and female, leaving and cleaving"
+        "label": "The Lord"
       }
     ],
     "correctChoiceId": "d",
-    "scriptureRef": "Matthew 19:4–5",
+    "scriptureRef": "Proverbs 19:14",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Jesus returns to Genesis design.",
-    "takeaway": "Let creation and Christ form your vision more than culture alone.",
+    "explanation": "House and wealth are inherited, but a prudent wife is from the Lord.",
+    "takeaway": "Thank God for wisdom in your spouse.",
     "status": "review"
   },
   {
@@ -2257,27 +2257,27 @@
     "choices": [
       {
         "id": "a",
-        "label": "Keeping score of household favors (set 6.2)"
-      },
-      {
-        "id": "b",
         "label": "Mutual affection expressed with honor"
       },
       {
+        "id": "b",
+        "label": "Affection withheld as leverage"
+      },
+      {
         "id": "c",
-        "label": "Treating silence as identical to peace (set 6.3)"
+        "label": "Romance without covenant commitment"
       },
       {
         "id": "d",
-        "label": "Measuring love only by expensive gifts (set 6.4)"
+        "label": "Public display without private kindness"
       }
     ],
-    "correctChoiceId": "b",
+    "correctChoiceId": "a",
     "scriptureRef": "Song of Songs 1–8",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "The book honors exclusive, joyful love.",
+    "explanation": "The book honors exclusive, joyful love within covenant.",
     "takeaway": "Practice warm affection as a covenant habit.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-love-005",
@@ -2287,27 +2287,27 @@
     "choices": [
       {
         "id": "a",
-        "label": "Avoiding hard talks until resentment hardens (set 6.5)"
-      },
-      {
-        "id": "b",
-        "label": "Using Scripture as a weapon in arguments (set 6.6)"
-      },
-      {
-        "id": "c",
         "label": "Caring for his own body"
       },
       {
+        "id": "b",
+        "label": "Managing a household staff"
+      },
+      {
+        "id": "c",
+        "label": "Winning community praise"
+      },
+      {
         "id": "d",
-        "label": "Delaying apologies until the other person begs (set 6.7)"
+        "label": "Avoiding all conflict forever"
       }
     ],
-    "correctChoiceId": "c",
+    "correctChoiceId": "a",
     "scriptureRef": "Ephesians 5:28–29",
     "translation": "ESV paraphrase noted where used",
     "explanation": "He who loves his wife loves himself; Christ nourishes the church.",
     "takeaway": "Nourish your spouse’s wellbeing as carefully as your own.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-love-006",
@@ -3067,27 +3067,27 @@
     "choices": [
       {
         "id": "a",
-        "label": "Treating silence as identical to peace (set 8.3)"
+        "label": "Quick to hear, slow to speak, slow to anger"
       },
       {
         "id": "b",
-        "label": "Measuring love only by expensive gifts (set 8.4)"
+        "label": "Quick to reply and defend"
       },
       {
         "id": "c",
-        "label": "Avoiding hard talks until resentment hardens (set 8.5)"
+        "label": "Silent so issues disappear"
       },
       {
         "id": "d",
-        "label": "Quick to hear, slow to speak, slow to anger"
+        "label": "Loud enough to win the point"
       }
     ],
-    "correctChoiceId": "d",
+    "correctChoiceId": "a",
     "scriptureRef": "James 1:19",
     "translation": "ESV paraphrase noted where used",
     "explanation": "Listening precedes wise speech.",
     "takeaway": "Ask one clarifying question before answering in conflict.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-communication-002",
@@ -3101,23 +3101,23 @@
       },
       {
         "id": "b",
-        "label": "Using Scripture as a weapon in arguments (set 8.6)"
+        "label": "Avoids all truth"
       },
       {
         "id": "c",
-        "label": "Delaying apologies until the other person begs (set 8.7)"
+        "label": "Ends the need for apology"
       },
       {
         "id": "d",
-        "label": "Comparing your marriage publicly for applause (set 8.8)"
+        "label": "Guarantees agreement"
       }
     ],
     "correctChoiceId": "a",
     "scriptureRef": "Proverbs 15:1",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Gentle speech can de-escalate.",
+    "explanation": "Gentle speech can de-escalate anger.",
     "takeaway": "Lower your volume before raising your point.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-communication-003",
@@ -3127,27 +3127,27 @@
     "choices": [
       {
         "id": "a",
-        "label": "Hiding financial choices from your spouse (set 8.9)"
-      },
-      {
-        "id": "b",
         "label": "Build up and give grace"
       },
       {
+        "id": "b",
+        "label": "Win every debate"
+      },
+      {
         "id": "c",
-        "label": "Replacing prayer with endless advice-giving (set 8.10)"
+        "label": "Expose weaknesses publicly"
       },
       {
         "id": "d",
-        "label": "Making romance contingent on perfect behavior (set 8.11)"
+        "label": "Stay vague to keep peace"
       }
     ],
-    "correctChoiceId": "b",
+    "correctChoiceId": "a",
     "scriptureRef": "Ephesians 4:29",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Words should fit the need and give grace.",
+    "explanation": "Words should fit the need and give grace to those who hear.",
     "takeaway": "Replace sarcasm with specific encouragement.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-communication-004",
@@ -3967,27 +3967,27 @@
     "choices": [
       {
         "id": "a",
-        "label": "Equating volume with honesty (set 10.13)"
+        "label": "Receiving the Father’s forgiveness"
       },
       {
         "id": "b",
-        "label": "Waiting for feelings before keeping vows (set 10.14)"
+        "label": "Earning salvation by works"
       },
       {
         "id": "c",
-        "label": "Treating covenant as a renewable subscription (set 10.15)"
+        "label": "Avoiding all confrontation"
       },
       {
         "id": "d",
-        "label": "Receiving the Father’s forgiveness"
+        "label": "Forgetting wisdom and boundaries"
       }
     ],
-    "correctChoiceId": "d",
+    "correctChoiceId": "a",
     "scriptureRef": "Matthew 6:14–15",
     "translation": "ESV paraphrase noted where used",
     "explanation": "Jesus connects our forgiveness practice with the Father’s mercy.",
     "takeaway": "Hold honesty and forgiveness together.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-forgiveness-004",
@@ -4001,15 +4001,15 @@
       },
       {
         "id": "b",
-        "label": "Seeking counsel only to win the fight (set 10.16)"
+        "label": "Only after perfect restitution"
       },
       {
         "id": "c",
-        "label": "Neglecting friendship inside the marriage (set 10.17)"
+        "label": "Never mentioning the hurt"
       },
       {
         "id": "d",
-        "label": "Using busyness as cover for emotional distance (set 10.18)"
+        "label": "Only once per year"
       }
     ],
     "correctChoiceId": "a",
@@ -4017,7 +4017,7 @@
     "translation": "ESV paraphrase noted where used",
     "explanation": "Kindness and tender hearts accompany Christlike forgiveness.",
     "takeaway": "Let Christ’s mercy set your standard.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-forgiveness-005",
@@ -4802,32 +4802,32 @@
   {
     "id": "trivia-faith-prayer-001",
     "category": "faith-prayer",
-    "difficulty": "beginner",
+    "difficulty": "intermediate",
     "question": "1 Peter 3:7 warns husbands to honor their wives so that what may not be hindered?",
     "choices": [
       {
         "id": "a",
-        "label": "Neglecting friendship inside the marriage (set 12.17)"
-      },
-      {
-        "id": "b",
-        "label": "Using busyness as cover for emotional distance (set 12.18)"
-      },
-      {
-        "id": "c",
         "label": "Their prayers"
       },
       {
+        "id": "b",
+        "label": "Their careers"
+      },
+      {
+        "id": "c",
+        "label": "Their hobbies"
+      },
+      {
         "id": "d",
-        "label": "Demanding mind-reading instead of clear requests (set 12.19)"
+        "label": "Their travel plans"
       }
     ],
-    "correctChoiceId": "c",
+    "correctChoiceId": "a",
     "scriptureRef": "1 Peter 3:7",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "How you treat your spouse connects to prayer.",
+    "explanation": "How a husband treats his wife connects to unhindered prayer.",
     "takeaway": "Spiritual life and marital honor belong together.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-faith-prayer-002",
@@ -7507,27 +7507,27 @@
     "choices": [
       {
         "id": "a",
-        "label": "Delaying apologies until the other person begs (set 19.7)"
-      },
-      {
-        "id": "b",
-        "label": "Comparing your marriage publicly for applause (set 19.8)"
-      },
-      {
-        "id": "c",
         "label": "You shall not commit adultery"
       },
       {
+        "id": "b",
+        "label": "Hide temptation without seeking help"
+      },
+      {
+        "id": "c",
+        "label": "Compare spouses publicly"
+      },
+      {
         "id": "d",
-        "label": "Hiding financial choices from your spouse (set 19.9)"
+        "label": "Treat vows as flexible preferences"
       }
     ],
-    "correctChoiceId": "c",
+    "correctChoiceId": "a",
     "scriptureRef": "Exodus 20:14",
     "translation": "ESV paraphrase noted where used",
     "explanation": "The commandment protects marital faithfulness.",
     "takeaway": "Guard eyes, devices, and friendships.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-faithfulness-002",
@@ -8257,27 +8257,27 @@
     "choices": [
       {
         "id": "a",
-        "label": "Keeping score of household favors (set 21.2)"
+        "label": "A good return for their labor and help when one falls"
       },
       {
         "id": "b",
-        "label": "Treating silence as identical to peace (set 21.3)"
+        "label": "No need for God"
       },
       {
         "id": "c",
-        "label": "Measuring love only by expensive gifts (set 21.4)"
+        "label": "Guaranteed wealth"
       },
       {
         "id": "d",
-        "label": "A good return for their labor and help in falling"
+        "label": "Freedom from all conflict"
       }
     ],
-    "correctChoiceId": "d",
+    "correctChoiceId": "a",
     "scriptureRef": "Ecclesiastes 4:9–12",
     "translation": "ESV paraphrase noted where used",
     "explanation": "Companionship strengthens work and rescue; a cord of three strands is not quickly broken.",
     "takeaway": "Invite God as the third strand in your partnership.",
-    "status": "review"
+    "status": "published"
   },
   {
     "id": "trivia-unity-002",

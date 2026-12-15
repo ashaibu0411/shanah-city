@@ -3,7 +3,6 @@ export const COVENANT_FACTS = [
   ["beginner", "What does Genesis 2:18 say was not good?", "That the man should be alone", "Genesis 2:18", "God declared aloneness not good and made a fitting helper.", "Companionship is part of God’s kindness."],
   ["beginner", "In Matthew 19:6, what does Jesus say about what God has joined?", "Let no one separate it", "Matthew 19:6", "Jesus affirms permanence in God’s joining.", "Treat conflict as something to heal, not an exit door."],
   ["intermediate", "Proverbs 2:17 warns against forsaking what?", "The companion of her youth and the covenant of her God", "Proverbs 2:17", "Covenant faithfulness includes the marriage companion.", "Protect promises made before God."],
-  ["beginner", "In Mark 10:9, Jesus says what God has joined must not be what?", "Separated by people", "Mark 10:9", "Jesus upholds the permanence of God-joined marriage.", "Stay in the hard work of unity."],
   ["advanced", "Malachi 2:16 says God hates treacherous divorce and warns against what else?", "Covering one’s garment with violence", "Malachi 2:16", "God opposes treacherous breaking of covenant and violence.", "Pursue faithfulness and non-violence in conflict."],
   ["beginner", "Ephesians 5:31 quotes Genesis about a man leaving parents to do what?", "Hold fast to his wife", "Ephesians 5:31", "Paul roots Christian marriage in creation’s one-flesh union.", "Keep forming a new household loyalty under Christ."],
   ["beginner", "What does Proverbs 18:22 say about finding a wife?", "He finds a good thing and obtains favor from the Lord", "Proverbs 18:22", "A wife is described as a good gift and divine favor.", "Receive your spouse as a gift, not a project."],
@@ -28,6 +27,7 @@ export const COVENANT_FACTS = [
   ["beginner", "Malachi 2:14 says the Lord is a witness between you and what?", "The wife of your youth", "Malachi 2:14", "God witnesses marriage vows.", "Live as if God is present at every promise."],
   ["intermediate", "Psalm 128 pictures a blessed wife like what?", "A fruitful vine", "Psalm 128:3", "The blessing image is flourishing companionship.", "Pray for your home to be a place of life."],
   ["beginner", "In Matthew 19:4–5, Jesus roots marriage ethics in what?", "Creation: male and female, leaving and cleaving", "Matthew 19:4–5", "Jesus returns to Genesis design.", "Let creation and Christ form your vision more than culture alone."],
+  ["intermediate", "Proverbs 19:14 says a prudent wife is from whom?", "The Lord", "Proverbs 19:14", "House and wealth are inherited, but a prudent wife is from the Lord.", "Thank God for wisdom in your spouse."],
 ];
 
 export const LOVE_FACTS = [
