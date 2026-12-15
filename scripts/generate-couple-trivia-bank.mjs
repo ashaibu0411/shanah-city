@@ -10,6 +10,7 @@ import { BIBLICAL_FACTS } from "./trivia-bank/facts-biblical.mjs";
 import { COVENANT_FACTS, LOVE_FACTS, COMMUNICATION_FACTS } from "./trivia-bank/facts-rest.mjs";
 import { FORGIVENESS_FACTS, FAITH_PRAYER_FACTS } from "./trivia-bank/facts-rest2.mjs";
 import { FAMILY_FACTS, WISDOM_FACTS, FAITHFULNESS_FACTS, UNITY_FACTS } from "./trivia-bank/facts-rest3.mjs";
+import { BATCH1_PUBLISHED } from "./trivia-bank/batch1-published.mjs";
 
 const publishedFixes = [
   q({
@@ -180,7 +181,7 @@ const skipCovenant = new Set(["trivia-covenant-001", "trivia-covenant-002"]);
 const skipLove = new Set(["trivia-love-001", "trivia-love-002", "trivia-love-003"]);
 const skipForgiveness = new Set(["trivia-forgiveness-001", "trivia-forgiveness-002"]);
 
-const bank = [
+const draftBank = [
   ...publishedFixes,
   ...expand("biblical-couples", BIBLICAL_FACTS, { startAt: 1, skip: skipBiblical }),
   ...expand("covenant", COVENANT_FACTS, { startAt: 1, skip: skipCovenant }),
@@ -193,6 +194,13 @@ const bank = [
   ...expand("faithfulness", FAITHFULNESS_FACTS, { startAt: 1 }),
   ...expand("unity", UNITY_FACTS, { startAt: 1 }),
 ];
+
+/** Overlay Batch 1 authored published rows (keeps ids stable; replaces template distractors). */
+const batch1ById = new Map(BATCH1_PUBLISHED.map((item) => [item.id, item]));
+const bank = draftBank.map((item) => batch1ById.get(item.id) ?? item);
+for (const item of BATCH1_PUBLISHED) {
+  if (!bank.some((row) => row.id === item.id)) bank.push(item);
+}
 
 const questions = new Set();
 const distractors = new Map();

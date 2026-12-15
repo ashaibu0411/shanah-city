@@ -53,11 +53,33 @@ function normalizeSeed(item: TriviaQuestionSeed): TriviaQuestionRecord {
 
 export async function ensureTriviaBankSeeded() {
   const existing = await store().listQuestions();
-  const have = new Set(existing.map((row) => row.id));
-  const missing = TRIVIA_BANK.filter((item) => !have.has(item.id)).map(normalizeSeed);
-  if (missing.length === 0) return { inserted: 0, total: existing.length };
-  await store().insertQuestions(missing);
-  return { inserted: missing.length, total: existing.length + missing.length };
+  const byId = new Map(existing.map((row) => [row.id, row]));
+  const missing = TRIVIA_BANK.filter((item) => !byId.has(item.id)).map(normalizeSeed);
+  if (missing.length > 0) await store().insertQuestions(missing);
+
+  // Sync published seed rows that editors have not revised (revision === 1).
+  // Never overwrite pastoral edits (revision > 1).
+  let synced = 0;
+  for (const seed of TRIVIA_BANK.filter((item) => (item.status ?? "review") === "published")) {
+    const row = normalizeSeed(seed);
+    const current = byId.get(row.id);
+    if (!current) continue;
+    if (current.revision > 1) continue;
+    const same =
+      current.status === row.status &&
+      current.question === row.question &&
+      current.correctChoiceId === row.correctChoiceId &&
+      JSON.stringify(current.choices) === JSON.stringify(row.choices);
+    if (same) continue;
+    await store().upsertQuestion({ ...row, revision: 1, createdAt: current.createdAt });
+    synced += 1;
+  }
+
+  return {
+    inserted: missing.length,
+    synced,
+    total: existing.length + missing.length,
+  };
 }
 
 export async function listTriviaQuestions(filter?: {
@@ -99,13 +121,8 @@ async function pickQuestionIds(input: {
   roundId: string;
 }) {
   const rows = await listTriviaQuestions();
-  let pool = publishedPool(rows, input.category, input.difficulty);
-  if (pool.length === 0) {
-    // Until pastoral publish of the full bank, include review items so play is possible after the defect fix.
-    pool = rows.filter((row) => row.status === "published" || row.status === "review");
-    if (input.category) pool = pool.filter((row) => row.category === input.category);
-    if (input.difficulty) pool = pool.filter((row) => row.difficulty === input.difficulty);
-  }
+  // Play uses published items only. Review/draft stay in the admin queue until pastoral publish.
+  const pool = publishedPool(rows, input.category, input.difficulty);
   const seen = await store().listSeen(input.coupleLinkId);
   const unseen = pool.filter((row) => !seen.has(row.id));
   const orderedUnseen = shuffle(unseen, `${input.roundId}:unseen`);
