@@ -34,7 +34,7 @@ type GamesHome = {
   fresh: { id: string; title: string }[];
   continueSession: { id: string; formatId: string; title: string } | null;
   invitations: { id: string; title: string }[];
-  recent: { id: string; title: string; status: string }[];
+  recent: { id: string; formatId: string; title: string; status: string }[];
   daily: { href?: string; title: string; prompt?: string };
 };
 
