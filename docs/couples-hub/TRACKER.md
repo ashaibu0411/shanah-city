@@ -339,3 +339,33 @@ Both verify jobs and critical theme checks passed on `ce8a4d21`. Isolated portra
 ### Phone check still open
 
 Physical iPhone confirmation is still required for status-bar clearance, gutters, saved photograph framing, keyboard clearance above Save/Send, and the dock. Do not treat this release as complete on a phone until the pastor confirms it.
+
+## Marriage Bible Trivia content and engine upgrade
+
+Status: in release on `feature/couples-trivia-upgrade`. Academy stays unpublished. Intimacy Corner stays restricted. Website redesign PR #352 unchanged. Premium UI from PR #378 / #380 preserved.
+
+### Root cause
+
+Incorrect choices such as “Love covers a multitude of sins” and “Bear with one another…” repeated across unrelated cards because `buildTriviaOptions` borrowed other cards’ correct answers from the tiny client `BIBLE_TRIVIA` pool and truncated labels at 72 characters. Documented in `docs/couples-hub/TRIVIA_ROOT_CAUSE.md`.
+
+### What this branch adds
+
+- Authored bank of 300 distinct questions with four fixed choices each (no play-time distractor pooling). Category targets met. Eight screenshot defect-fix questions are `published`; 292 remain `review` for pastoral approval. Seeding inserts missing ids only and does not overwrite editorial revisions.
+- Persisted rounds: sizes 5 / 10 / 20 / 30; difficulty and category filters; alone / together / spouse challenge; unseen-first rotation; stable question and answer order; server scoring by choice id; correct id withheld until answer.
+- Premium trivia UI with A–D options, full answer text, progress, score, scripture, explanation, takeaway, results review, Play again / Challenge spouse.
+- Couples content admin trivia review queue: edit, filters, duplicate detection, status controls, bulk import validation, coverage stats.
+- Other on-phone and engine game prompts expanded with marriage-specific content (finances, friendship, conflict repair, parenting, faith). Preference games remain unscored. Intimacy formats stay inactive.
+- Additive migration `20261215160000_couple_trivia` after Neon snapshot `snap-wandering-rice-aua3dhnx` (`pre-couples-trivia-upgrade-20261215`).
+
+### Audit snapshot (pre-merge)
+
+- Existing client trivia cards audited: 11 (retired).
+- Semantic distractor defect: shared correct-answer pool (not duplicate authored stems in DB).
+- Questions corrected for live play: 8 published.
+- New questions created: 300 total bank (292 review).
+- Published vs draft/review: 8 published / 292 review / 0 draft.
+- Engine formats inventoried: 20 (intimacy still `live: false`). Engine content items: 82 after expansion.
+
+### Deployment
+
+Production deployment id and merged PR number are recorded after verify + critical theme + merge.

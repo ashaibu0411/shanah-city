@@ -11,8 +11,8 @@ import {
   CouplesSecondaryButton,
 } from "@/components/couples/design-system";
 import { couplesHubPremium } from "@/components/couples/couples-hub-premium";
+import { CouplesBibleTrivia } from "@/components/couples/CouplesBibleTrivia";
 import {
-  BIBLE_TRIVIA,
   CONVERSATION_PROMPTS,
   THIS_OR_THAT,
   WEEKLY_CHALLENGES,
@@ -20,7 +20,6 @@ import {
   type CoupleGameId,
 } from "@/lib/couple-games-catalog";
 import {
-  buildTriviaOptions,
   COUPLES_GAME_LIST,
   CouplesGameListCard,
   CouplesGamesHero,
@@ -149,21 +148,24 @@ function KnowSpouseGamePanel({
   );
 }
 
-export function CouplesMarriageGames({ initialSessionId = null }: { initialSessionId?: string | null }) {
+export function CouplesMarriageGames({
+  initialSessionId = null,
+  initialTriviaRoundId = null,
+}: {
+  initialSessionId?: string | null;
+  initialTriviaRoundId?: string | null;
+}) {
   const [hub, setHub] = useState<CouplesHubOverview | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeGame, setActiveGame] = useState<CoupleGameId | null>(null);
+  const [activeGame, setActiveGame] = useState<CoupleGameId | null>(
+    initialTriviaRoundId ? "bible-trivia" : null,
+  );
 
   const [knowView, setKnowView] = useState<KnowSpouseClientView | null>(null);
   const [knowLoading, setKnowLoading] = useState(false);
   const [knowError, setKnowError] = useState<string | null>(null);
   const [knowBusy, setKnowBusy] = useState(false);
   const [knowDraft, setKnowDraft] = useState("");
-
-  const [triviaDeck, setTriviaDeck] = useState<typeof BIBLE_TRIVIA>([]);
-  const [triviaIndex, setTriviaIndex] = useState(0);
-  const [triviaPicked, setTriviaPicked] = useState<string | null>(null);
-  const [triviaRevealed, setTriviaRevealed] = useState(false);
 
   const [conversationDeck, setConversationDeck] = useState<string[]>([]);
   const [conversationIndex, setConversationIndex] = useState(0);
@@ -225,12 +227,6 @@ export function CouplesMarriageGames({ initialSessionId = null }: { initialSessi
 
   const activeMeta = COUPLES_GAME_LIST.find((g) => g.id === activeGame);
 
-  const triviaCard = triviaDeck[triviaIndex] ?? BIBLE_TRIVIA[0];
-  const triviaOptions = useMemo(
-    () => buildTriviaOptions(triviaCard, triviaDeck.length ? triviaDeck : BIBLE_TRIVIA),
-    [triviaCard, triviaDeck],
-  );
-
   const conversationPrompt = conversationDeck[conversationIndex] ?? CONVERSATION_PROMPTS[0];
   const thisOrThat = thisOrThatDeck[thisOrThatIndex] ?? THIS_OR_THAT[0];
   const weeklyChallenge = weeklyDeck[weeklyIndex] ?? WEEKLY_CHALLENGES[0];
@@ -240,10 +236,6 @@ export function CouplesMarriageGames({ initialSessionId = null }: { initialSessi
     setKnowView(null);
     setKnowDraft("");
     setKnowError(null);
-    setTriviaDeck(shuffleDeck(BIBLE_TRIVIA));
-    setTriviaIndex(0);
-    setTriviaPicked(null);
-    setTriviaRevealed(false);
     setConversationDeck(shuffleDeck(CONVERSATION_PROMPTS));
     setConversationIndex(0);
     setThisOrThatDeck(shuffleDeck(THIS_OR_THAT));
@@ -281,7 +273,7 @@ export function CouplesMarriageGames({ initialSessionId = null }: { initialSessi
       return knowView.progress;
     }
     if (activeGame === "bible-trivia") {
-      return { current: triviaIndex + 1, total: triviaDeck.length || BIBLE_TRIVIA.length };
+      return undefined;
     }
     if (activeGame === "conversation") {
       return { current: conversationIndex + 1, total: conversationDeck.length || CONVERSATION_PROMPTS.length };
@@ -296,8 +288,6 @@ export function CouplesMarriageGames({ initialSessionId = null }: { initialSessi
   }, [
     activeGame,
     knowView,
-    triviaIndex,
-    triviaDeck.length,
     conversationIndex,
     conversationDeck.length,
     thisOrThatIndex,
@@ -377,46 +367,10 @@ export function CouplesMarriageGames({ initialSessionId = null }: { initialSessi
         ) : null}
 
         {activeGame === "bible-trivia" ? (
-          <div>
-            <p className="text-lg font-medium leading-relaxed text-[var(--couples-text)]">
-              {triviaCard.question}
-            </p>
-            <div className="mt-5 grid gap-3">
-              {triviaOptions.options.map((option) => (
-                <GameAnswerOption
-                  key={option}
-                  label={option}
-                  selected={triviaPicked === option}
-                  disabled={triviaRevealed}
-                  onSelect={() => {
-                    setTriviaPicked(option);
-                    setTriviaRevealed(true);
-                  }}
-                />
-              ))}
-            </div>
-            {triviaRevealed ? (
-              <div className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-[var(--couples-border)]">
-                <p className="text-sm leading-relaxed text-[var(--couples-text)]">{triviaCard.answer}</p>
-                <p className="mt-2 text-xs font-semibold text-[var(--couples-blush)]">{triviaCard.reference}</p>
-                {triviaPicked !== triviaOptions.correct ? (
-                  <p className="mt-2 text-xs text-[var(--couples-muted)]">No worries — talk through it together.</p>
-                ) : null}
-              </div>
-            ) : null}
-            {triviaRevealed ? (
-              <CouplesPrimaryButton
-                className="mt-5"
-                onClick={() => {
-                  setTriviaPicked(null);
-                  setTriviaRevealed(false);
-                  advanceDeck(triviaDeck, triviaIndex, setTriviaDeck, setTriviaIndex);
-                }}
-              >
-                Next question
-              </CouplesPrimaryButton>
-            ) : null}
-          </div>
+          <CouplesBibleTrivia
+            initialRoundId={initialTriviaRoundId}
+            onExit={closeGame}
+          />
         ) : null}
 
         {activeGame === "conversation" ? (

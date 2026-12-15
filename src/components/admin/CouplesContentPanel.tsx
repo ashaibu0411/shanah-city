@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CouplesAcademyEditor } from "@/components/admin/CouplesAcademyEditor";
 import { CouplesLoveStoriesModeration } from "@/components/admin/CouplesLoveStoriesModeration";
 import { CouplesLoveStudioEditor } from "@/components/admin/CouplesLoveStudioEditor";
+import { CouplesTriviaEditor } from "@/components/admin/CouplesTriviaEditor";
 import { Button, Card } from "@/components/ui";
 
 type EditorItem = {
@@ -263,6 +264,7 @@ export function CouplesContentPanel() {
           Import drafts
         </Button>
       </Card>
+      <CouplesTriviaEditor />
       <CouplesAcademyEditor />
       <CouplesLoveStudioEditor />
       <CouplesLoveStoriesModeration />

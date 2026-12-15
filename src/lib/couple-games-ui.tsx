@@ -1,7 +1,6 @@
 "use client";
 
 import type { CoupleGameId } from "@/lib/couple-games-catalog";
-import { BIBLE_TRIVIA, shuffleDeck } from "@/lib/couple-games-catalog";
 
 export type CouplesGameListItem = {
   id: CoupleGameId;
@@ -241,24 +240,3 @@ export function GameDiscussionPanel({
   );
 }
 
-export function triviaAnswerLabel(answer: string) {
-  const part = answer.split("—")[0]?.trim() ?? answer;
-  return part.length > 72 ? `${part.slice(0, 69)}…` : part;
-}
-
-export function buildTriviaOptions(
-  card: (typeof BIBLE_TRIVIA)[number],
-  pool: (typeof BIBLE_TRIVIA)[number][],
-) {
-  const correct = triviaAnswerLabel(card.answer);
-  const decoys = pool
-    .filter((entry) => entry !== card)
-    .map((entry) => triviaAnswerLabel(entry.answer))
-    .filter((label) => label !== correct);
-  const uniqueDecoys = [...new Set(decoys)].slice(0, 3);
-  while (uniqueDecoys.length < 2) {
-    uniqueDecoys.push(`Reflect on ${card.reference}`);
-  }
-  const options = shuffleDeck([correct, uniqueDecoys[0], uniqueDecoys[1]]);
-  return { options, correct };
-}
