@@ -123,6 +123,13 @@ export function worshipStudioMoreLinks(
       href: choirLeaderStudioHref(groupId),
       leadersOnly: true,
     },
+    {
+      id: "team-readiness",
+      title: "Team readiness",
+      description: "Preparation overview for assigned services",
+      href: `${choirLeaderStudioHref(groupId, "team")}&focus=readiness`,
+      leadersOnly: true,
+    },
   ];
 
   return items.filter((item) => !("leadersOnly" in item && item.leadersOnly) || isLeader);

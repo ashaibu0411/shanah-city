@@ -54,7 +54,7 @@
     },
     {
       "path": "/api/cron/worship-reminders",
-      "schedule": "0 14 * * *"
+      "schedule": "15 * * * *"
     },
     {
       "path": "/api/cron/outlook-calendar",

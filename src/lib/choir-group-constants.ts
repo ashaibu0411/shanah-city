@@ -14,14 +14,24 @@ export const CHOIR_WORD_FOR_TEAM = {
   text: "Serve the LORD with gladness: come before his presence with singing.",
 };
 
+/** Self-reported preparation tasks (availability is tracked separately). */
+export const CHOIR_PREPARATION_TASK_ITEMS = [
+  { id: "listen", label: "I have listened to the assigned songs." },
+  { id: "practice", label: "I have practiced my vocal or instrumental parts." },
+  { id: "notes", label: "I have reviewed the lyrics and rehearsal notes." },
+] as const;
+
 export const CHOIR_PREPARATION_ITEMS = [
-  { id: "listen", label: "Listen to assigned songs" },
-  { id: "practice", label: "Practice my vocal or instrumental part" },
-  { id: "notes", label: "Review service notes" },
-  { id: "availability", label: "Confirm my availability" },
+  ...CHOIR_PREPARATION_TASK_ITEMS,
+  { id: "availability", label: "I have confirmed my rehearsal availability." },
 ] as const;
 
 export type ChoirPreparationItemId = (typeof CHOIR_PREPARATION_ITEMS)[number]["id"];
+export type ChoirPreparationTaskId = (typeof CHOIR_PREPARATION_TASK_ITEMS)[number]["id"];
+
+export const CHOIR_PREPARATION_TASK_IDS: ChoirPreparationTaskId[] = CHOIR_PREPARATION_TASK_ITEMS.map(
+  (item) => item.id,
+);
 
 export function choirPlanKey(serviceDate: string, serviceTime: string) {
   return `${serviceDate}|${serviceTime}`;

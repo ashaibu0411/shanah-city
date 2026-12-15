@@ -165,7 +165,29 @@ export function ChoirGroupDashboard({
         <ChoirPreparationChecklist
           planKey={home.preparationPlanKey}
           checked={checked}
+          needsAssistance={home.preparationNeedsAssistance}
+          assistanceNote={home.preparationAssistanceNote}
+          assistanceFocus={home.preparationAssistanceFocus}
+          status={home.preparationStatus}
+          setlistHref={quickLinks.setlists}
+          recordingsHref={quickLinks.recordings}
+          rehearsalHref={home.rehearsalRoomHref}
           onChange={updatePreparation}
+          onAssistanceChange={async (input) => {
+            if (!home.preparationPlanKey) return;
+            await fetch("/api/groups/choir-home", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({
+                action: "preparation_assistance",
+                groupId: SHANAH_WORSHIP_GROUP_ID,
+                planKey: home.preparationPlanKey,
+                ...input,
+              }),
+            });
+            load({ quiet: true });
+          }}
         />
 
         <ChoirUpcomingRehearsal

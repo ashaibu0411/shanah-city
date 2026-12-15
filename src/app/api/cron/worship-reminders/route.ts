@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { processChoirPreparationReminders } from "@/lib/choir-preparation-notify-server";
 import { processWorshipRehearsalReminders, processWorshipUploadDutyReminders } from "@/lib/worship-notify-server";
 
 export async function GET(request: Request) {
@@ -12,9 +13,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
-  const [rehearsal, uploadDuty] = await Promise.all([
+  const [rehearsal, uploadDuty, preparation] = await Promise.all([
     processWorshipRehearsalReminders(),
     processWorshipUploadDutyReminders(),
+    processChoirPreparationReminders(),
   ]);
-  return NextResponse.json({ ...rehearsal, ...uploadDuty });
+  return NextResponse.json({ ...rehearsal, ...uploadDuty, preparation });
 }

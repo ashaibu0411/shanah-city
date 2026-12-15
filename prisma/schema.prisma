@@ -1954,13 +1954,39 @@ model ChoirServiceSchedule {
 }
 
 model ChoirPreparationChecklist {
-  userId    String
-  planKey   String
-  checked   Json     @default("[]")
-  updatedAt DateTime @updatedAt
+  userId          String
+  planKey         String
+  checked         Json     @default("[]")
+  needsAssistance Boolean  @default(false)
+  assistanceNote  String?
+  assistanceFocus String?
+  updatedAt       DateTime @updatedAt
 
   @@id([userId, planKey])
   @@index([userId])
+  @@index([planKey])
+}
+
+/// Dedupes worship preparation reminder deliveries (in-app/push). userId "*" = leadership broadcast.
+model ChoirPreparationReminderDelivery {
+  id      String   @id
+  planKey String
+  userId  String
+  kind    String
+  sentAt  DateTime @default(now())
+
+  @@unique([planKey, userId, kind])
+  @@index([planKey, kind])
+}
+
+model ChoirPreparationReminderSettings {
+  groupId                      String   @id
+  enabled                      Boolean  @default(true)
+  onPublish                    Boolean  @default(true)
+  hoursBeforeRehearsal         Json     @default("[48, 24, 3]")
+  leadershipSummaryHoursBefore Int      @default(2)
+  updatedAt                    DateTime @updatedAt
+  updatedBy                    String?
 }
 
 // —— Couples Hub (private marriage workspace; scoped by coupleLinkId) ——
