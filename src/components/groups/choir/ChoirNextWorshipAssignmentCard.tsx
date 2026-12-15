@@ -104,7 +104,7 @@ export function ChoirNextWorshipAssignmentCard({
 
           <Link
             href={planHref}
-            className="mt-4 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[14px] bg-[#d6a64c] text-[0.9rem] font-bold tracking-wide text-[#25202a] transition active:scale-[0.98]"
+            className="mt-4 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[14px] bg-[var(--choir-primary,#32634f)] text-[0.9rem] font-bold tracking-wide text-white transition active:scale-[0.98]"
           >
             View worship plan
             <span aria-hidden>→</span>
