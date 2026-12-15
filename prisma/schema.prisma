@@ -2664,7 +2664,9 @@ model CoupleSharedPortrait {
   contentType  String
   dataBase64   String
   focalX       Float    @default(50)
-  focalY       Float    @default(40)
+  focalY       Float    @default(50)
+  zoom         Float    @default(1)
+  displayMode  String   @default("fit")
   updatedBy    String
   updatedAt    DateTime @updatedAt
 }

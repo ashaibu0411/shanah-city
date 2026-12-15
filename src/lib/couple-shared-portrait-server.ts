@@ -9,20 +9,67 @@ const FILE = path.join(process.cwd(), "data", "couple-shared-portraits.json");
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_BYTES = 1_500_000;
 
+export type PortraitDisplayMode = "fit" | "fill" | "custom";
+
 export type CoupleSharedPortrait = {
   coupleLinkId: string;
   contentType: string;
   dataBase64: string;
   focalX: number;
   focalY: number;
+  zoom: number;
+  displayMode: PortraitDisplayMode;
   updatedBy: string;
+  updatedAt: string;
+};
+
+export type PortraitFrame = {
+  focalX: number;
+  focalY: number;
+  zoom: number;
+  displayMode: PortraitDisplayMode;
   updatedAt: string;
 };
 
 function clampFocal(value: unknown, fallback: number) {
   const number = Number(value);
   if (!Number.isFinite(number)) return fallback;
-  return Math.min(100, Math.max(0, Math.round(number)));
+  return Math.min(100, Math.max(0, Math.round(number * 10) / 10));
+}
+
+function clampZoom(value: unknown, fallback: number) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(3, Math.max(1, Math.round(number * 100) / 100));
+}
+
+function displayModeOf(value: unknown, focalX: number, focalY: number): PortraitDisplayMode {
+  if (value === "fit" || value === "fill" || value === "custom") return value;
+  return focalX === 50 && focalY === 40 ? "fit" : focalX === 50 && focalY === 50 ? "fit" : "fill";
+}
+
+function normalizePortrait(row: CoupleSharedPortrait | (Omit<CoupleSharedPortrait, "zoom" | "displayMode"> & { zoom?: number; displayMode?: string }) | null) {
+  if (!row) return null;
+  const focalX = clampFocal(row.focalX, 50);
+  const focalY = clampFocal(row.focalY, 50);
+  return {
+    ...row,
+    focalX,
+    focalY,
+    zoom: clampZoom(row.zoom, 1),
+    displayMode: displayModeOf(row.displayMode, focalX, focalY),
+    updatedAt: typeof row.updatedAt === "string" ? row.updatedAt : new Date(row.updatedAt).toISOString(),
+  } satisfies CoupleSharedPortrait;
+}
+
+export function portraitFrame(row: CoupleSharedPortrait): PortraitFrame {
+  return {
+    focalX: row.focalX,
+    focalY: row.focalY,
+    zoom: row.zoom,
+    displayMode: row.displayMode,
+    updatedAt: row.updatedAt,
+  };
 }
 
 async function readJson(): Promise<CoupleSharedPortrait[]> {
@@ -52,10 +99,10 @@ export async function getCoupleSharedPortrait(user: PublicMember) {
   const link = await assertActiveCoupleWorkspace(user);
   if (useDatabase()) {
     const row = await db().findUnique({ where: { coupleLinkId: link.id } });
-    return row;
+    return normalizePortrait(row);
   }
   const rows = await readJson();
-  return rows.find((row) => row.coupleLinkId === link.id) ?? null;
+  return normalizePortrait(rows.find((row) => row.coupleLinkId === link.id) ?? null);
 }
 
 export async function saveCoupleSharedPortrait(
@@ -63,18 +110,24 @@ export async function saveCoupleSharedPortrait(
   file: File,
   focalX?: unknown,
   focalY?: unknown,
+  displayMode?: unknown,
+  zoom?: unknown,
 ) {
   const link = await assertActiveCoupleWorkspace(user);
   if (!ALLOWED.has(file.type)) throw new Error("Use a JPEG, PNG, or WebP image.");
   const bytes = Buffer.from(await file.arrayBuffer());
   if (bytes.byteLength === 0) throw new Error("Choose an image to upload.");
   if (bytes.byteLength > MAX_BYTES) throw new Error("Image must be under 1.5 MB.");
+  const nextFocalX = clampFocal(focalX, 50);
+  const nextFocalY = clampFocal(focalY, 50);
   const record: CoupleSharedPortrait = {
     coupleLinkId: link.id,
     contentType: file.type,
     dataBase64: bytes.toString("base64"),
-    focalX: clampFocal(focalX, 50),
-    focalY: clampFocal(focalY, 40),
+    focalX: nextFocalX,
+    focalY: nextFocalY,
+    zoom: clampZoom(zoom, 1),
+    displayMode: displayModeOf(displayMode ?? "fit", nextFocalX, nextFocalY),
     updatedBy: user.id,
     updatedAt: new Date().toISOString(),
   };
@@ -93,13 +146,25 @@ export async function saveCoupleSharedPortrait(
   return record;
 }
 
-export async function focusCoupleSharedPortrait(user: PublicMember, focalX: unknown, focalY: unknown) {
+export async function focusCoupleSharedPortrait(
+  user: PublicMember,
+  focalX: unknown,
+  focalY: unknown,
+  zoom?: unknown,
+  displayMode?: unknown,
+) {
   const current = await getCoupleSharedPortrait(user);
   if (!current) throw new Error("Upload a photograph before repositioning it.");
-  const next = {
+  const nextFocalX = clampFocal(focalX, current.focalX);
+  const nextFocalY = clampFocal(focalY, current.focalY);
+  const next: CoupleSharedPortrait = {
     ...current,
-    focalX: clampFocal(focalX, current.focalX),
-    focalY: clampFocal(focalY, current.focalY),
+    dataBase64: current.dataBase64,
+    contentType: current.contentType,
+    focalX: nextFocalX,
+    focalY: nextFocalY,
+    zoom: clampZoom(zoom, current.zoom),
+    displayMode: displayModeOf(displayMode ?? "custom", nextFocalX, nextFocalY),
     updatedBy: user.id,
     updatedAt: new Date().toISOString(),
   };

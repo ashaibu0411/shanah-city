@@ -256,7 +256,7 @@ export function CouplesLoveStudio() {
 
   return (
     <div className="couples-hub-page couples-hub-typography min-h-full">
-      <header className="sticky top-0 z-30 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] py-3 text-white">
+      <header className="sticky top-0 z-30 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] text-white couples-page-header">
         <Link href="/couples/marriage/love-notes" className="flex h-11 min-w-11 items-center justify-center text-2xl" aria-label="Back">‹</Link>
         <h1 className="min-w-0 flex-1 truncate text-center text-[1.05rem] font-semibold">Love Studio</h1>
         <Link href="/couples/marriage/love-notes" className="flex h-11 min-w-11 items-center justify-center text-sm" aria-label="Close">Close</Link>

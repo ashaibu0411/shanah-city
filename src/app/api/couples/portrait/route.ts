@@ -5,8 +5,11 @@ import {
   deleteCoupleSharedPortrait,
   focusCoupleSharedPortrait,
   getCoupleSharedPortrait,
+  portraitFrame,
   saveCoupleSharedPortrait,
 } from "@/lib/couple-shared-portrait-server";
+
+export const dynamic = "force-dynamic";
 
 async function userFromRequest() {
   const cookieStore = await cookies();
@@ -14,18 +17,22 @@ async function userFromRequest() {
   return getUserFromSession(token);
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const user = await userFromRequest();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   try {
     const portrait = await getCoupleSharedPortrait(user);
     if (!portrait) return NextResponse.json({ error: "No photograph yet." }, { status: 404 });
+    const frame = portraitFrame(portrait);
+    const url = new URL(request.url);
+    if (url.searchParams.get("meta") === "1") {
+      return NextResponse.json(frame, { headers: { "Cache-Control": "private, no-store" } });
+    }
     return new Response(Buffer.from(portrait.dataBase64, "base64"), {
       headers: {
         "Content-Type": portrait.contentType,
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
-        "X-Portrait-Focal": `${portrait.focalX} ${portrait.focalY}`,
       },
     });
   } catch (error) {
@@ -47,16 +54,16 @@ export async function POST(request: Request) {
         await deleteCoupleSharedPortrait(user);
         return NextResponse.json({ ok: true });
       }
-      const portrait = await focusCoupleSharedPortrait(user, body.focalX, body.focalY);
-      return NextResponse.json({ ok: true, focalX: portrait.focalX, focalY: portrait.focalY });
+      const portrait = await focusCoupleSharedPortrait(user, body.focalX, body.focalY, body.zoom, body.displayMode);
+      return NextResponse.json({ ok: true, ...portraitFrame(portrait) });
     }
     const form = await request.formData();
     const file = form.get("file");
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "Choose an image to upload." }, { status: 400 });
     }
-    const portrait = await saveCoupleSharedPortrait(user, file, form.get("focalX"), form.get("focalY"));
-    return NextResponse.json({ ok: true, focalX: portrait.focalX, focalY: portrait.focalY });
+    const portrait = await saveCoupleSharedPortrait(user, file, 50, 50, "fit", 1);
+    return NextResponse.json({ ok: true, ...portraitFrame(portrait) });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Upload failed." },

@@ -24,7 +24,7 @@ export function CouplesPageHeader({
   const backClass =
     "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl font-light transition hover:bg-white/10 active:scale-95";
   return (
-    <header className="couples-page-header sticky top-0 z-20 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] py-3 text-white safe-top">
+    <header className="couples-page-header">
       {onBack ? (
         <button type="button" className={backClass} onClick={onBack} aria-label={backLabel}>
           ‹

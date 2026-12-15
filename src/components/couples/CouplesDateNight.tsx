@@ -573,7 +573,7 @@ export function CouplesDateNight() {
 
       {scheduleOpen && !locked ? (
         <div className="fixed inset-0 z-[70] flex flex-col bg-[var(--couples-background)]" role="dialog" aria-modal="true" aria-label="Plan your date">
-          <header className="flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-3 py-2 text-white safe-top">
+          <header className="couples-page-header">
             <button type="button" className="flex h-11 w-11 items-center justify-center text-2xl" aria-label="Back" onClick={closeSchedule}>
               ‹
             </button>

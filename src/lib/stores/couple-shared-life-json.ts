@@ -242,6 +242,19 @@ export async function createGratitude(input: Omit<GratitudeRow, "id" | "createdA
   });
 }
 
+export async function updateGratitude(id: string, coupleLinkId: string, userId: string, patch: { body: string; privacy: string }) {
+  return enqueue(async () => {
+    const data = await readFileShape();
+    const row = data.gratitude.find((item) => item.id === id && item.coupleLinkId === coupleLinkId && item.userId === userId);
+    if (!row) return null;
+    const becameShared = row.privacy !== "shared" && patch.privacy === "shared";
+    row.body = patch.body;
+    row.privacy = patch.privacy;
+    await writeFileShape(data);
+    return { row, becameShared };
+  });
+}
+
 export async function deleteGratitude(id: string, coupleLinkId: string, userId: string) {
   return enqueue(async () => {
     const data = await readFileShape();

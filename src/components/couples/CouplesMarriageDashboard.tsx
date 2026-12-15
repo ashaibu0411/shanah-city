@@ -254,28 +254,28 @@ export function CouplesMarriageDashboard({ backHref, onBack, embedded = false }:
         backLabel="Back to Power Couples"
         rightSlot={<MemberAvatarLink user={user} loading={authLoading} size="sm" className="!h-10 !w-10 ring-white/20" />}
       />
-      <div className="mx-auto w-full max-w-lg px-[var(--couples-page-padding)] pb-28 pt-5">
-        <div className="flex items-start justify-between gap-4">
+      <div className="mx-auto w-full max-w-lg px-[var(--couples-page-padding)] pt-4">
+        <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="font-[family-name:var(--font-couples-display)] text-[1.625rem] font-semibold leading-tight text-[var(--couples-text)]">Growing Together</h2>
+            <h2 className="font-[family-name:var(--font-couples-display)] text-xl font-semibold leading-tight text-[var(--couples-text)]">Growing Together</h2>
             {dashboard?.linked && user ? (
-              <p className="mt-2 text-sm text-[var(--couples-text)]">{getPublicDisplayName(user)} and {partnerName}</p>
+              <p className="mt-1 truncate text-sm text-[var(--couples-text)]">{getPublicDisplayName(user)} and {partnerName}</p>
             ) : (
-              <p className="mt-2 text-sm leading-relaxed text-[var(--couples-muted)]">Every day is another opportunity to love intentionally.</p>
+              <p className="mt-1 text-sm leading-relaxed text-[var(--couples-muted)]">Every day is another opportunity to love intentionally.</p>
             )}
-            {dashboard?.marriedLabel ? <p className="mt-1 text-sm text-[var(--couples-muted)]">Married {dashboard.marriedLabel}</p> : null}
-            {dashboard?.countdownDays === 0 ? <p className="mt-1 text-sm font-semibold">Today is your anniversary.</p> : null}
+            {dashboard?.marriedLabel ? <p className="mt-0.5 text-sm text-[var(--couples-muted)]">Married {dashboard.marriedLabel}</p> : null}
+            {dashboard?.countdownDays === 0 ? <p className="text-sm font-semibold">Today is your anniversary.</p> : null}
             {dashboard?.countdownDays != null && dashboard.countdownDays > 0 ? (
-              <p className="mt-1 text-sm text-[var(--couples-muted)]">Anniversary in {dashboard.countdownDays} {dashboard.countdownDays === 1 ? "day" : "days"}</p>
+              <p className="text-sm text-[var(--couples-muted)]">Anniversary in {dashboard.countdownDays} {dashboard.countdownDays === 1 ? "day" : "days"}</p>
             ) : null}
             {dashboard?.linked && !dashboard.anniversaryDate ? (
-              <Link href="/profile#spouse-account" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold">Add your wedding date</Link>
+              <Link href="/profile#spouse-account" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold">Add your wedding date</Link>
             ) : null}
           </div>
           {dashboard?.linked && user && partnerId ? (
-            <div className="flex shrink-0 items-center pt-1" aria-label={`You and ${partnerName}`}>
-              <CoupleAvatarBubble userId={user.id} name={getPublicDisplayName(user)} avatarUrl={user.avatarUrl} updatedAt={user.updatedAt} className="z-10" />
-              <CoupleAvatarBubble userId={partnerId} name={partnerName} avatarUrl={partnerAvatarUrl} updatedAt={partnerUpdatedAt} className="-ml-3 z-0" />
+            <div className="flex shrink-0 items-center" aria-label={`You and ${partnerName}`}>
+              <CoupleAvatarBubble userId={user.id} name={getPublicDisplayName(user)} avatarUrl={user.avatarUrl} updatedAt={user.updatedAt} className="z-10 !h-9 !w-9" />
+              <CoupleAvatarBubble userId={partnerId} name={partnerName} avatarUrl={partnerAvatarUrl} updatedAt={partnerUpdatedAt} className="z-0 -ml-2 !h-9 !w-9" />
             </div>
           ) : null}
         </div>

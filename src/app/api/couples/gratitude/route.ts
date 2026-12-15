@@ -5,6 +5,7 @@ import {
   createGratitudeForUser,
   deleteGratitudeForUser,
   listGratitudeForUser,
+  updateGratitudeForUser,
 } from "@/lib/couple-shared-life-server";
 
 async function currentUser() {
@@ -28,6 +29,7 @@ export async function POST(request: Request) {
   const body = (await request.json()) as Record<string, unknown>;
   try {
     if (body.action === "delete") return NextResponse.json(await deleteGratitudeForUser(user, String(body.entryId ?? "")));
+    if (body.action === "update") return NextResponse.json(await updateGratitudeForUser(user, String(body.entryId ?? ""), body));
     return NextResponse.json(await createGratitudeForUser(user, body), { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Could not save." }, { status: 400 });

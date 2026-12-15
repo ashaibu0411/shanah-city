@@ -87,7 +87,21 @@ export function CouplesHubChrome() {
 
   useLayoutEffect(() => {
     document.body.setAttribute("data-couples-hub", "true");
-    return () => document.body.removeAttribute("data-couples-hub");
+    const viewport = window.visualViewport;
+    const applyInset = () => {
+      if (!viewport) return;
+      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      document.documentElement.style.setProperty("--couples-keyboard-inset", `${Math.round(inset)}px`);
+    };
+    applyInset();
+    viewport?.addEventListener("resize", applyInset);
+    viewport?.addEventListener("scroll", applyInset);
+    return () => {
+      document.body.removeAttribute("data-couples-hub");
+      document.documentElement.style.removeProperty("--couples-keyboard-inset");
+      viewport?.removeEventListener("resize", applyInset);
+      viewport?.removeEventListener("scroll", applyInset);
+    };
   }, []);
 
   useEffect(() => {

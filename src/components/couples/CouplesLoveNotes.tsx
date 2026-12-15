@@ -374,7 +374,7 @@ export function CouplesLoveNotes() {
 
       <div className="mx-auto w-full max-w-lg">
         <header
-          className="sticky top-0 z-20 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] py-3 text-white safe-top"
+          className="sticky top-0 z-20 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] text-white couples-page-header"
         >
           <Link
             href="/couples/marriage"
@@ -539,7 +539,7 @@ export function CouplesLoveNotes() {
           aria-modal="true"
           aria-label="New love note"
         >
-          <header className="flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-3 py-2 text-white safe-top">
+          <header className="couples-page-header">
             <button
               type="button"
               className="min-h-11 shrink-0 px-2 text-sm font-semibold text-[var(--couples-gold-light)]"
