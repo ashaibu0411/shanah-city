@@ -408,5 +408,5 @@ Recorded for later pastoral phone validation (do not block production deploys):
 
 ## Marriage Academy Phase 2 (premium UX, unpublished)
 
-Status: in progress on `feature/couples-academy-premium`. Curriculum remains **12 courses / 76 lessons as draft**. Members see a premium homepage and upcoming-course discovery (titles/summaries only). Lesson teaching stays closed until publication authorization. Intimacy Corner restricted. PR #352 untouched. Trivia engine untouched.
+Status: released. PR #389 → production `dpl_2GdEEouo1wQP7UVZH8EypgCL14VQ` on shanahcity.org. Curriculum remains **12 courses / 76 lessons as draft** (not published). Members see a premium homepage and upcoming-course discovery (titles/summaries only). Lesson teaching stays closed until separate publication authorization. Intimacy Corner restricted. PR #352 untouched. Trivia engine untouched.
 
