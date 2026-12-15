@@ -15,6 +15,7 @@ import {
   canManageWorshipPlan,
   canViewWorshipServicePlan,
 } from "@/lib/worship-access-server";
+import { worshipServiceDisplayTitle } from "@/lib/worship-display-title";
 import {
   combinePlanDateTime,
   serviceDateTimeLabel,
@@ -42,7 +43,7 @@ function toServiceSummary(plan: WorshipServicePlan): ChoirSetlistServiceSummary 
     planKey: choirPlanKey(plan.serviceDate, plan.serviceTime),
     serviceDate: plan.serviceDate,
     serviceTime: plan.serviceTime,
-    title: plan.title?.trim() || "Sunday Service",
+    title: worshipServiceDisplayTitle(plan),
     dateTimeLabel: serviceDateTimeLabel(plan.serviceDate, plan.serviceTime),
     songCount: plan.songs.length,
     status: plan.status,
@@ -77,7 +78,7 @@ function pickRehearsalFromPlans(plans: WorshipServicePlan[], now: Date): ChoirRe
   const date = new Date(`${next.plan.rehearsalDate!}T12:00:00`);
   return {
     id: `plan-rehearsal-${next.plan.serviceDate}-${next.plan.serviceTime}`,
-    title: `Rehearsal for ${next.plan.title?.trim() || "Sunday Service"}`,
+    title: `Rehearsal for ${worshipServiceDisplayTitle(next.plan)}`,
     dateLabel: date.toLocaleDateString(undefined, {
       weekday: "long",
       month: "short",

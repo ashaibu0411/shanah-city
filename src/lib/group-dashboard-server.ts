@@ -35,6 +35,7 @@ import type {
 import { listUsherSchedules } from "@/lib/usher-schedule-server";
 import { YOUNG_ADULTS_GROUP_ID } from "@/lib/church-groups";
 import { canManageWorshipPlan, isWorshipGroup } from "@/lib/worship-access-server";
+import { worshipServiceDisplayTitle } from "@/lib/worship-display-title";
 import { listWorshipPlans } from "@/lib/worship-server";
 import {
   combinePlanDateTime,
@@ -168,14 +169,14 @@ async function buildWorshipDashboard(
   let nextService: GroupDashboardNextService | null = null;
   if (nextPlan) {
     nextService = {
-      title: nextPlan.title?.trim() || "Sunday Service",
+      title: worshipServiceDisplayTitle(nextPlan),
       subtitle: serviceDateTimeLabel(nextPlan.serviceDate, nextPlan.serviceTime),
       roles: worshipRoleRows(nextPlan.team),
       href: `/worship?date=${encodeURIComponent(nextPlan.serviceDate)}&time=${encodeURIComponent(nextPlan.serviceTime)}`,
     };
   } else {
     nextService = {
-      title: "Sunday Service",
+      title: "Worship service",
       subtitle: "No published worship roster yet",
       roles: [],
       href: canManage ? "/worship" : undefined,
@@ -193,7 +194,7 @@ async function buildWorshipDashboard(
       return {
         id: `${plan.serviceDate}-${plan.serviceTime}`,
         leftLabel: `${shortAssignmentDate(plan.serviceDate)} · ${mine ? worshipMemberRoleLabel(mine) : "Team"}`,
-        rightLabel: plan.title?.trim() || "Sunday Service",
+        rightLabel: worshipServiceDisplayTitle(plan),
         href: `/worship?date=${encodeURIComponent(plan.serviceDate)}&time=${encodeURIComponent(plan.serviceTime)}`,
       };
     });

@@ -28,6 +28,7 @@ import { sendPushToUsers } from "@/lib/push-server";
 import { isGroupLeaderOrAssistant } from "@/lib/group-admin-utils";
 import { getGroups } from "@/lib/group-server";
 import { listWorshipPlans } from "@/lib/worship-server";
+import { worshipServiceDisplayTitle } from "@/lib/worship-display-title";
 import { site } from "@/lib/site";
 import {
   combinePlanDateTime,
@@ -400,7 +401,7 @@ export async function buildChoirMySchedulePayload(
     const rehearsalTime = plan.rehearsalTime?.trim() || "19:00";
     const startsAtMs = combinePlanDateTime(plan.rehearsalDate, rehearsalTime).getTime();
     if (startsAtMs < nowMs - 3_600_000) continue;
-    const serviceTitle = plan.title?.trim() || "Sunday Service";
+    const serviceTitle = worshipServiceDisplayTitle(plan);
     rehearsals.push({
       id: `rehearsal-${plan.serviceDate}-${plan.serviceTime}`,
       title: `Rehearsal — ${serviceTitle}`,

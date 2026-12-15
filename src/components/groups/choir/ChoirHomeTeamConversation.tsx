@@ -12,8 +12,9 @@ import {
   senderAccentColor,
 } from "@/lib/chat-ui-utils";
 
-const HOME_MESSAGE_LIMIT = 10;
-const MESSAGE_AREA_MAX_HEIGHT_PX = 320;
+const HOME_MESSAGE_LIMIT = 5;
+/** Compact Team Connect preview on worship home (full chat is one tap away). */
+const MESSAGE_AREA_MAX_HEIGHT_PX = 168;
 
 type ChoirHomeTeamConversationProps = {
   chatContext: ChoirHomeChatContext;
