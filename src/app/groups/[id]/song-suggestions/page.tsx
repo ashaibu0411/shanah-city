@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { ChoirSongSuggestionsPage } from "@/components/groups/choir/song-suggestions/ChoirSongSuggestionsPage";
+import { WorshipStudioRouteFrame } from "@/components/groups/choir/studio-shell/WorshipStudioRouteFrame";
 
 type SongSuggestionsPageProps = {
   params: Promise<{ id: string }>;
@@ -8,8 +9,10 @@ type SongSuggestionsPageProps = {
 export default async function GroupSongSuggestionsPage({ params }: SongSuggestionsPageProps) {
   const { id } = await params;
   return (
-    <Suspense fallback={<div className="py-6 text-sm text-night-500">Loading song suggestions…</div>}>
-      <ChoirSongSuggestionsPage groupId={id} />
-    </Suspense>
+    <WorshipStudioRouteFrame groupId={id} activeTab="more" title="Song suggestions">
+      <Suspense fallback={<div className="py-6 text-sm text-[var(--choir-muted)]">Loading song suggestions…</div>}>
+        <ChoirSongSuggestionsPage groupId={id} />
+      </Suspense>
+    </WorshipStudioRouteFrame>
   );
 }

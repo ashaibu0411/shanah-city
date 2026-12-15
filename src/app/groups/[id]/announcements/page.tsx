@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { ChoirAnnouncementsPage } from "@/components/groups/choir/announcements/ChoirAnnouncementsPage";
+import { WorshipStudioRouteFrame } from "@/components/groups/choir/studio-shell/WorshipStudioRouteFrame";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { SHANAH_WORSHIP_GROUP_ID } from "@/lib/choir-group-constants";
 
@@ -24,8 +25,8 @@ export default async function GroupAnnouncementsPage({ params }: AnnouncementsPa
   }
 
   return (
-    <div className="min-h-full bg-[#FAF7F1] pb-6 pt-2 dark:bg-[var(--color-bg)]">
+    <WorshipStudioRouteFrame groupId={id} activeTab="connect" title="Announcements">
       <ChoirAnnouncementsPage groupId={id} />
-    </div>
+    </WorshipStudioRouteFrame>
   );
 }

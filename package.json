@@ -92,6 +92,8 @@
     "test:choir:announcements-permissions": "tsx scripts/choir-announcements-permissions.test.ts",
     "test:worship:display-title": "tsx scripts/worship-display-title.test.ts",
     "test:worship:studio-shell": "tsx scripts/worship-studio-shell.test.ts",
+    "test:worship:search-match": "tsx scripts/worship-search-match.test.ts",
+    "test:worship:studio-sprint-c": "tsx scripts/worship-studio-sprint-c.test.ts && npm run test:worship:search-match && npm run test:worship:studio-shell",
     "test:worship:recording-audio": "tsx scripts/worship-recording-audio.test.ts",
     "test:worship:studio-sprint-a": "npm run test:choir:home-layout && npm run test:choir:preparation-items && npm run test:choir:announcements-no-samples && npm run test:choir:announcements-permissions && npm run test:worship:display-title",
     "test:worship:studio-sprint-b": "npm run test:worship:studio-shell && npm run test:choir:home-layout",

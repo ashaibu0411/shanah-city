@@ -51,9 +51,9 @@
 }
 
 .choir-section-tab-active {
-  border-color: var(--choir-gold);
-  background: var(--choir-gold);
-  color: var(--choir-heading);
+  border-color: var(--choir-primary);
+  background: var(--choir-primary);
+  color: var(--choir-primary-ink);
   font-weight: 700;
 }
 
@@ -96,20 +96,41 @@
 }
 
 .choir-group-home {
-  --choir-page: #faf7f1;
+  /* Studio palette (Senior Pastor approved) — brass is accent only, forest for primary fills */
+  --choir-page: #faf9f6;
   --choir-surface: #ffffff;
-  --choir-surface-soft: #f5efe5;
-  --choir-gold: #d6a64c;
-  --choir-gold-dark: #aa751d;
-  --choir-gold-soft: #f5e5c4;
-  --choir-heading: #25202a;
-  --choir-body: #49434a;
-  --choir-muted: #817a7b;
-  --choir-border: #eae2d7;
-  --choir-hero-dark: #181322;
-  --choir-success: #348567;
+  --choir-surface-soft: #eef1f4;
+  --choir-gold: #b49a68;
+  --choir-gold-dark: #32634f;
+  --choir-gold-soft: #f3eee4;
+  --choir-heading: #142238;
+  --choir-body: #20252c;
+  --choir-muted: #667085;
+  --choir-border: #d8dde4;
+  --choir-hero-dark: #142238;
+  --choir-success: #32634f;
+  --choir-primary: #32634f;
+  --choir-primary-ink: #ffffff;
   background: var(--choir-page);
   color: var(--choir-body);
+}
+
+html.dark .choir-group-home {
+  --choir-page: #142238;
+  --choir-surface: #20252c;
+  --choir-surface-soft: #27303a;
+  --choir-gold: #b49a68;
+  --choir-gold-dark: #4a8f74;
+  --choir-gold-soft: #2a3138;
+  --choir-heading: #faf9f6;
+  --choir-body: #e6e8ec;
+  --choir-muted: #9aa3b2;
+  --choir-border: #323b48;
+  --choir-hero-dark: #0f1a2a;
+  --choir-success: #3f7a62;
+  --choir-primary: #3f7a62;
+  --choir-primary-ink: #faf9f6;
+  color-scheme: dark;
 }
 
 .choir-group-home .choir-section-label {
@@ -198,7 +219,8 @@
   justify-content: center;
   gap: 8px;
   border-radius: 14px;
-  background: linear-gradient(90deg, var(--choir-gold) 0%, #c9923f 55%, var(--choir-gold-dark) 100%);
+  background: var(--choir-primary);
+  color: var(--choir-primary-ink);
   color: #fff;
   font-size: 0.9rem;
   font-weight: 700;
@@ -491,7 +513,8 @@
   justify-content: center;
   gap: 6px;
   border-radius: 12px;
-  background: linear-gradient(90deg, var(--choir-gold) 0%, #c9923f 55%, var(--choir-gold-dark) 100%);
+  background: var(--choir-primary);
+  color: var(--choir-primary-ink);
   padding: 0 14px;
   font-size: 13px;
   font-weight: 700;
@@ -523,7 +546,8 @@
   display: block;
   height: 100%;
   border-radius: 9999px;
-  background: linear-gradient(90deg, var(--choir-gold) 0%, var(--choir-gold-dark) 100%);
+  background: var(--choir-primary);
+  color: var(--choir-primary-ink);
 }
 
 .choir-group-home .choir-tile-sub {
@@ -1043,7 +1067,8 @@
 .choir-rehearsal-page .choir-rehearsal-progress-fill {
   height: 100%;
   border-radius: 9999px;
-  background: linear-gradient(90deg, var(--choir-gold) 0%, var(--choir-gold-dark) 100%);
+  background: var(--choir-primary);
+  color: var(--choir-primary-ink);
 }
 
 .choir-rehearsal-page .choir-rehearsal-now-playing {
@@ -2709,11 +2734,11 @@
   min-height: 44px;
   border-radius: 9999px;
   border: none;
-  background: #aa751d;
+  background: var(--choir-primary);
   padding: 0 16px;
   font-size: 12px;
   font-weight: 800;
-  color: #fff;
+  color: var(--choir-primary-ink);
   white-space: nowrap;
 }
 
@@ -2843,7 +2868,7 @@
 }
 
 .choir-availability-page .choir-avail-dot-maybe {
-  background: #d6a64c;
+  background: var(--choir-gold);
 }
 
 .choir-availability-page .choir-avail-dot-pending {

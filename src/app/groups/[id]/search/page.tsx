@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { WorshipStudioShell } from "@/components/groups/choir/studio-shell/WorshipStudioShell";
+import { WorshipSearchPage } from "@/components/groups/choir/studio-shell/WorshipSearchPage";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { SHANAH_WORSHIP_GROUP_ID } from "@/lib/choir-group-constants";
 import { getGroupDetail } from "@/lib/group-server";
@@ -10,10 +10,10 @@ export const dynamic = "force-dynamic";
 
 type SearchPageProps = {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ q?: string }>;
 };
 
-/** Sprint B shell stub — full permission-scoped search lands in Sprint C. */
-export default async function GroupWorshipSearchPage({ params }: SearchPageProps) {
+export default async function GroupWorshipSearchPage({ params, searchParams }: SearchPageProps) {
   const { id } = await params;
   if (id !== SHANAH_WORSHIP_GROUP_ID) {
     notFound();
@@ -34,15 +34,6 @@ export default async function GroupWorshipSearchPage({ params }: SearchPageProps
     redirect(`/groups/${id}?training=required`);
   }
 
-  return (
-    <WorshipStudioShell groupId={id} activeTab="home" title="Search" showSearch={false}>
-      <p className="choir-section-label">Worship search</p>
-      <h2 className="choir-section-heading" style={{ fontSize: "1.35rem", marginTop: "0.35rem" }}>
-        Search
-      </h2>
-      <p className="worship-studio-lede">
-        Permission-scoped worship search with first-character matching ships in the next Studio sprint.
-      </p>
-    </WorshipStudioShell>
-  );
+  const { q } = await searchParams;
+  return <WorshipSearchPage groupId={id} initialQuery={q?.trim() ?? ""} />;
 }
