@@ -35,7 +35,6 @@ function tileIcon(id: CouplesHubTile["id"]) {
     case "discussions":
     case "prayer":
     case "announcements":
-    case "community":
       return <CouplesHomeGroupIcon className="h-5 w-5" />;
     case "resources":
       return <CouplesIconMemories />;
