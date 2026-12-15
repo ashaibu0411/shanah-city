@@ -159,7 +159,15 @@ export async function withdrawStoriesForLink(coupleLinkId: string) {
 export async function listLoveStories(user: PublicMember, query = "") {
   await requireMember(user);
   const profiles = await store().listStoryProfiles();
-  const cards = [];
+  const cards: {
+    id: string;
+    names: [string, string];
+    tagline: string;
+    introduction: string;
+    years: number | null;
+    coverMediaId: string | null;
+    publishedAt: string | null;
+  }[] = [];
   for (const row of profiles) {
     if (!liveVisible(row)) continue;
     const people = await namesFor(row.coupleLinkId);
@@ -185,7 +193,14 @@ export async function listLoveStories(user: PublicMember, query = "") {
   const featured = spotlights[0]
     ? { ...spotlights[0], card: cards.find((card) => card.id === spotlights[0].profileId) ?? null }
     : null;
-  const anniversaries = [];
+  const anniversaries: {
+    id: string;
+    names: [string, string];
+    days: number;
+    monthDay: string;
+    year: string;
+    duration: ReturnType<typeof marriageDuration>;
+  }[] = [];
   for (const card of cards) {
     const profile = profiles.find((row) => row.id === card.id);
     if (!profile) continue;
@@ -220,7 +235,7 @@ export async function openLoveStory(user: PublicMember, profileId: string) {
   const media = (await store().listStoryMedia(row.id)).filter((item) => live.mediaIds.includes(item.id));
   const comments = (await store().listStoryComments(row.id)).filter((item) => item.status === "visible");
   const reactions = await store().listStoryReactions(row.id);
-  const namedComments = [];
+  const namedComments: { id: string; body: string; author: string; mine: boolean }[] = [];
   for (const comment of comments) {
     const author = await getUserById(comment.userId);
     namedComments.push({ id: comment.id, body: comment.body, author: author ? getPublicDisplayName(author) : "Member", mine: comment.userId === user.id });
@@ -534,7 +549,7 @@ export async function respondToSpotlight(user: PublicMember, spotlightId: string
 export async function listStoriesForLeader(user: PublicMember) {
   await requireLeader(user);
   const profiles = await store().listStoryProfiles();
-  const published = [];
+  const published: { id: string; status: string; names: string[]; hasLive: boolean }[] = [];
   for (const row of profiles) {
     if (!row.liveJson && row.status === "draft") continue;
     const people = await namesFor(row.coupleLinkId);
