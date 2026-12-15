@@ -1,12 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Card } from "@/components/ui";
 import {
   TRIVIA_CATEGORIES,
   TRIVIA_DIFFICULTIES,
+  TRIVIA_REPORT_REASON_LABELS,
   TRIVIA_STATUSES,
   type TriviaQuestionRecord,
+  type TriviaReportReason,
+  type TriviaReportRecord,
+  type TriviaRevisionRecord,
 } from "@/lib/couple-trivia-types";
 
 const inputClass = "min-h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm text-inherit";
@@ -18,12 +22,18 @@ type Coverage = {
   byStatus: Record<string, number>;
 };
 
-export function CouplesTriviaEditor() {
+type Props = {
+  initialEditId?: string | null;
+};
+
+export function CouplesTriviaEditor({ initialEditId = null }: Props) {
   const [items, setItems] = useState<TriviaQuestionRecord[]>([]);
   const [coverage, setCoverage] = useState<Coverage | null>(null);
   const [duplicates, setDuplicates] = useState<{ question: string; ids: string[] }[]>([]);
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("review");
+  const [reports, setReports] = useState<TriviaReportRecord[]>([]);
+  const [revisions, setRevisions] = useState<TriviaRevisionRecord[]>([]);
+  const [q, setQ] = useState(initialEditId ?? "");
+  const [status, setStatus] = useState("");
   const [category, setCategory] = useState("");
   const [difficulty, setDifficulty] = useState("");
   const [selected, setSelected] = useState<TriviaQuestionRecord | null>(null);
@@ -32,6 +42,15 @@ export function CouplesTriviaEditor() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const openedInitial = useRef(false);
+  const selectedId = draft?.id ?? "";
+
+  async function fetchQuestionById(id: string) {
+    const response = await fetch(`/api/admin/couples-content/trivia?q=${encodeURIComponent(id)}`);
+    const data = await response.json();
+    if (!response.ok) return null;
+    return ((data.items as TriviaQuestionRecord[]) ?? []).find((item) => item.id === id) ?? null;
+  }
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -40,17 +59,31 @@ export function CouplesTriviaEditor() {
     if (category) params.set("category", category);
     if (difficulty) params.set("difficulty", difficulty);
     if (status === "review") params.set("queue", "review");
+    if (selectedId) params.set("edit", selectedId);
     const response = await fetch(`/api/admin/couples-content/trivia?${params.toString()}`);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error ?? "Could not load trivia.");
     setItems(data.items ?? []);
     setCoverage(data.coverage ?? null);
     setDuplicates(data.duplicates ?? []);
-  }, [q, status, category, difficulty]);
+    setReports(data.reports ?? []);
+    setRevisions(data.revisions ?? []);
+  }, [q, status, category, difficulty, selectedId]);
 
   useEffect(() => {
     void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load trivia."));
   }, [load]);
+
+  useEffect(() => {
+    if (!initialEditId || openedInitial.current) return;
+    openedInitial.current = true;
+    void fetchQuestionById(initialEditId).then((match) => {
+      if (!match) return;
+      setSelected(match);
+      setDraft({ ...match, choices: match.choices.map((choice) => ({ ...choice })) });
+      setQ(initialEditId);
+    });
+  }, [initialEditId]);
 
   async function post(body: Record<string, unknown>) {
     setBusy(true);
@@ -79,7 +112,8 @@ export function CouplesTriviaEditor() {
     <Card className="mt-6 p-4">
       <h2 className="text-base font-semibold">Marriage Bible Trivia</h2>
       <p className="mt-1 text-sm opacity-80">
-        Review queue for authored questions. New seed rows stay in draft/review until pastoral publish. Seeding never overwrites existing editorial revisions.
+        Senior Pastor authorized progressive pastoral review during live play. Edit, unpublish, correct, and
+        republish without rewriting completed game results. Member reports appear below.
       </p>
       {coverage ? (
         <div className="mt-3 text-sm leading-relaxed">
@@ -107,6 +141,69 @@ export function CouplesTriviaEditor() {
       )}
       {error ? <p className="mt-2 text-sm">{error}</p> : null}
       {notice ? <p className="mt-2 text-sm">{notice}</p> : null}
+
+      <div className="mt-5 rounded-2xl bg-black/[0.03] p-4">
+        <h3 className="text-sm font-semibold">Member reports</h3>
+        <p className="mt-1 text-xs opacity-70">Open reports from answer review (biblical accuracy, ambiguity, duplicates, spelling).</p>
+        {reports.length === 0 ? (
+          <p className="mt-3 text-sm opacity-70">No open reports.</p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {reports.map((report) => (
+              <li key={report.id} className="rounded-xl bg-white p-3 ring-1 ring-black/10">
+                <p className="text-sm font-semibold">{report.questionId}</p>
+                <p className="mt-1 text-xs opacity-70">
+                  {TRIVIA_REPORT_REASON_LABELS[report.reason as TriviaReportReason] ?? report.reason}
+                  {report.details ? ` · ${report.details}` : ""}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      setQ(report.questionId);
+                      void fetchQuestionById(report.questionId).then((match) => {
+                        if (!match) return;
+                        setSelected(match);
+                        setDraft({ ...match, choices: match.choices.map((choice) => ({ ...choice })) });
+                      });
+                    }}
+                  >
+                    Open question
+                  </Button>
+                  <Button
+                    disabled={busy}
+                    onClick={() =>
+                      void post({
+                        action: "resolve-report",
+                        reportId: report.id,
+                        status: "resolved",
+                        resolutionNote: "Corrected or verified.",
+                      })
+                    }
+                  >
+                    Resolve
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      void post({
+                        action: "resolve-report",
+                        reportId: report.id,
+                        status: "dismissed",
+                        resolutionNote: "No change needed.",
+                      })
+                    }
+                  >
+                    Dismiss
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       <div className="mt-4 grid gap-2 sm:grid-cols-4">
         <input className={inputClass} value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search" aria-label="Search trivia" />
@@ -253,6 +350,19 @@ export function CouplesTriviaEditor() {
               </Button>
             ))}
           </div>
+          {revisions.length > 0 ? (
+            <div className="mt-3">
+              <p className="text-xs font-semibold uppercase tracking-wide opacity-70">Revision history</p>
+              <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-xs opacity-80">
+                {revisions.map((revision) => (
+                  <li key={revision.id}>
+                    rev {revision.revision} · {new Date(revision.createdAt).toLocaleString()}
+                    {revision.editedBy ? ` · ${revision.editedBy}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
       ) : null}
 

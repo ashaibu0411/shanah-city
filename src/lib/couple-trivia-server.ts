@@ -6,13 +6,16 @@ import type {
   TriviaPlayCard,
   TriviaQuestionRecord,
   TriviaQuestionSeed,
+  TriviaReportReason,
+  TriviaReportRecord,
   TriviaRoundMode,
   TriviaRoundRecord,
   TriviaRoundResults,
   TriviaRoundSize,
 } from "@/lib/couple-trivia-types";
-import { TRIVIA_ROUND_SIZES } from "@/lib/couple-trivia-types";
+import { TRIVIA_REPORT_REASONS, TRIVIA_ROUND_SIZES } from "@/lib/couple-trivia-types";
 import type { PublicMember } from "@/lib/auth-types";
+import { canManageAsAdmin } from "@/lib/admin-access-server";
 import { getActiveCoupleLinkForUserId } from "@/lib/couple-link-server";
 import { useDatabase } from "@/lib/use-database";
 import * as triviaDb from "@/lib/stores/couple-trivia-db";
@@ -57,14 +60,10 @@ export async function ensureTriviaBankSeeded() {
   const missing = TRIVIA_BANK.filter((item) => !byId.has(item.id)).map(normalizeSeed);
   if (missing.length > 0) await store().insertQuestions(missing);
 
-  // Sync Batch 1 published + Batch 2 authored review rows when editors have not revised (revision === 1).
-  // Never overwrite pastoral edits (revision > 1).
+  // Sync bank seed rows that editors have not revised (revision === 1).
+  // Never overwrite pastoral edits (revision > 1). Senior Pastor authorized bulk publish for progressive live review.
   let synced = 0;
   for (const seed of TRIVIA_BANK) {
-    const isPublishedSeed = (seed.status ?? "review") === "published";
-    const isBatch2 =
-      /^trivia-biblical-couples-0(1[1-9]|2\d|3\d|40)$/.test(seed.id);
-    if (!isPublishedSeed && !isBatch2) continue;
     const row = normalizeSeed(seed);
     const current = byId.get(row.id);
     if (!current) continue;
@@ -77,8 +76,7 @@ export async function ensureTriviaBankSeeded() {
     if (same) continue;
     await store().upsertQuestion({
       ...row,
-      // Preserve pastoral publish if an editor already published a Batch 2 id.
-      status: current.status === "published" ? "published" : row.status,
+      status: current.status === "archived" ? "archived" : row.status,
       revision: 1,
       createdAt: current.createdAt,
     });
@@ -231,6 +229,7 @@ export async function playCardForRound(round: TriviaRoundRecord, reveal = false)
   const answered = Boolean(selected);
   const card: TriviaPlayCard = {
     roundId: round.id,
+    questionId,
     index: round.cursor,
     total: round.questionIds.length,
     score: round.score,
@@ -334,7 +333,6 @@ export async function updateTriviaQuestion(
   id: string,
   patch: Partial<TriviaQuestionRecord>,
 ) {
-  void editorId;
   const [existing] = await store().getQuestionsByIds([id]);
   const now = new Date().toISOString();
   if (!existing) {
@@ -360,6 +358,14 @@ export async function updateTriviaQuestion(
     await store().upsertQuestion(created);
     return created;
   }
+  await store().saveRevision({
+    id: randomUUID(),
+    questionId: existing.id,
+    revision: existing.revision,
+    snapshot: existing,
+    editedBy: editorId,
+    createdAt: now,
+  });
   const next: TriviaQuestionRecord = {
     ...existing,
     ...patch,
@@ -369,4 +375,77 @@ export async function updateTriviaQuestion(
   };
   await store().upsertQuestion(next);
   return next;
+}
+
+export async function listTriviaRevisions(questionId: string) {
+  return store().listRevisions(questionId);
+}
+
+export async function reportTriviaQuestion(
+  user: PublicMember,
+  input: {
+    questionId: string;
+    roundId?: string | null;
+    reason: string;
+    details?: string;
+  },
+) {
+  const reason = String(input.reason ?? "") as TriviaReportReason;
+  if (!TRIVIA_REPORT_REASONS.includes(reason)) {
+    throw new Error("Choose a valid report reason.");
+  }
+  const [question] = await store().getQuestionsByIds([input.questionId]);
+  if (!question) throw new Error("Question not found.");
+  if (input.roundId) {
+    const round = await getTriviaRoundForUser(user, input.roundId);
+    if (!round) throw new Error("Round not found.");
+    if (!round.questionIds.includes(input.questionId)) {
+      throw new Error("That question is not part of this round.");
+    }
+  }
+  const link = await getActiveCoupleLinkForUserId(user.id);
+  const now = new Date().toISOString();
+  const report: TriviaReportRecord = {
+    id: randomUUID(),
+    questionId: input.questionId,
+    roundId: input.roundId ?? null,
+    reporterUserId: user.id,
+    coupleLinkId: link?.id ?? null,
+    reason,
+    details: String(input.details ?? "").trim().slice(0, 2000),
+    status: "open",
+    resolutionNote: "",
+    resolvedBy: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await store().saveReport(report);
+  return report;
+}
+
+export async function listTriviaReports(status?: string) {
+  return store().listReports(status);
+}
+
+export async function resolveTriviaReport(
+  editorId: string,
+  reportId: string,
+  input: { status: "resolved" | "dismissed"; resolutionNote?: string },
+) {
+  const existing = await store().getReport(reportId);
+  if (!existing) throw new Error("Report not found.");
+  const next: TriviaReportRecord = {
+    ...existing,
+    status: input.status,
+    resolutionNote: String(input.resolutionNote ?? "").trim().slice(0, 2000),
+    resolvedBy: editorId,
+    updatedAt: new Date().toISOString(),
+  };
+  await store().saveReport(next);
+  return next;
+}
+
+export async function triviaEditorAccess(user: PublicMember | null) {
+  if (!user) return false;
+  return canManageAsAdmin(user);
 }

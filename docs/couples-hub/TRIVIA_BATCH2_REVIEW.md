@@ -1,8 +1,8 @@
 # Marriage Bible Trivia — Batch 2 (pastoral review)
 
-Status: **review** (not published). IDs `trivia-biblical-couples-011` … `040`.
+Status: **published** under Senior Pastor authorization for progressive live review (not individual pre-publish checklists). IDs `trivia-biblical-couples-011` … `040`.
 
-Play still uses Batch 1 published only. Approve in Couples content admin, then mark published.
+Playable bank is now Batches 1–10 (300 questions). Ongoing corrections via Report Question + Couples Content admin.
 
 ## Replacements vs Batch 1 (semantic overlap)
 

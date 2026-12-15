@@ -2510,6 +2510,35 @@ model CoupleTriviaSeen {
   @@id([coupleLinkId, questionId])
 }
 
+model CoupleTriviaReport {
+  id             String   @id
+  questionId     String
+  roundId        String?
+  reporterUserId String
+  coupleLinkId   String?
+  reason         String
+  details        String   @default("")
+  status         String   @default("open")
+  resolutionNote String   @default("")
+  resolvedBy     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([questionId, status])
+}
+
+model CoupleTriviaRevision {
+  id         String   @id
+  questionId String
+  revision   Int
+  snapshot   String
+  editedBy   String?
+  createdAt  DateTime @default(now())
+
+  @@index([questionId, revision])
+}
+
 model CoupleHubContent {
   id         String    @id
   sourceKey  String    @unique

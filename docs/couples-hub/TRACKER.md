@@ -342,7 +342,7 @@ Physical iPhone confirmation is still required for status-bar clearance, gutters
 
 ## Marriage Bible Trivia content and engine upgrade
 
-Status: phased. PR #381 infrastructure + PR #382 Batch 1 published play. Batch 2 authored and held in **review** for pastoral approval. Academy unpublished. Intimacy Corner restricted. Website redesign PR #352 unchanged. Premium UI from PR #378 / #380 preserved.
+Status: **300 published / playable** under Senior Pastor authorization for bulk publication with progressive live review. Academy unpublished. Intimacy Corner restricted. Website redesign PR #352 unchanged. Premium UI from PR #378 / #380 preserved.
 
 ### Root cause
 
@@ -355,19 +355,21 @@ Incorrect choices such as “Love covers a multitude of sins” and “Bear with
 - Premium trivia UI (A–D, wrap, safe areas, results review).
 - Admin trivia review queue on Couples content.
 - Additive migration `20261215160000_couple_trivia` after snapshot `snap-wandering-rice-aua3dhnx`.
-- Bank scaffold of 300 unique stems (category targets met). **Play uses published only.**
-- Batch 1: **30 published** (playable).
-- Batch 2: **30 review** (`trivia-biblical-couples-011`–`040`) with authored distractors; nine Batch 1 overlaps replaced. Pastoral list: `docs/couples-hub/TRIVIA_BATCH2_REVIEW.md`. Remaining **240** review stems still need later batches.
+- Bank of **300 unique published** questions (category targets met). **Play uses published only.**
+- Batches 1–10 authored and published under Senior Pastor authorization (not recorded as individual manual pastoral checklists).
+- Member **Report Question** on answer review → Couples Content Administration.
+- Admin edit / unpublish / republish with **revision snapshots**; completed game results preserved.
+- Pastor / editor gameplay deep link: `/admin/couples-content?editTrivia=<id>`.
+- Migration `20261215190000_couple_trivia_reports` for reports + revision history (Neon snapshot before apply: `snap-floral-credit-aug5xhz5`).
 
-### Phased expansion (next)
+### Authorization note
 
-- Pastoral publish of Batch 2 after review.
-- Batch 3+: next 30 review stems, same validation gate.
-- Do not auto-publish remaining review rows.
+Senior Pastor authorized publication of the Marriage Bible Trivia bank without individual manual pastoral approval before release. Progressive pastoral review continues during live gameplay. Do not mark rows as individually pastor-reviewed unless an editor actually reviewed that question.
 
 ### Deployment
 
 - Infrastructure PR #381 → production `dpl_8N3hLMGMi1PfyEZk2a7UjVosytKs`.
 - Batch 1 hotfix PR #382 → production `dpl_Gy7uB3EuMyVESz5yYYrWoHZJmiGJ` on shanahcity.org.
-- Batch 2 PR #384 → production `dpl_2RPK7T8xd6Z57v88nncW2vn1udKG` (content in review, not auto-published to play).
+- Batch 2 (review) PR #384 → production `dpl_2RPK7T8xd6Z57v88nncW2vn1udKG`.
+- Full bank publish + Report Question: pending this release’s production `dpl_` after merge.
 - Neon snapshot before trivia tables: `snap-wandering-rice-aua3dhnx`. Migration `20261215160000_couple_trivia` applied.

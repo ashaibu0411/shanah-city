@@ -9,10 +9,13 @@ import { couplesHubPremium } from "@/components/couples/couples-hub-premium";
 import {
   TRIVIA_CATEGORIES,
   TRIVIA_DIFFICULTIES,
+  TRIVIA_REPORT_REASON_LABELS,
+  TRIVIA_REPORT_REASONS,
   TRIVIA_ROUND_SIZES,
   type TriviaCategory,
   type TriviaDifficulty,
   type TriviaPlayCard,
+  type TriviaReportReason,
   type TriviaRoundMode,
   type TriviaRoundResults,
   type TriviaRoundSize,
@@ -70,6 +73,11 @@ export function CouplesBibleTrivia({ initialRoundId = null, onExit }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingChoice, setPendingChoice] = useState<string | null>(null);
+  const [canEditQuestions, setCanEditQuestions] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState<TriviaReportReason>("biblical-inaccuracy");
+  const [reportDetails, setReportDetails] = useState("");
+  const [reportNotice, setReportNotice] = useState<string | null>(null);
 
   const loadRound = useCallback(async (id: string) => {
     setBusy(true);
@@ -78,6 +86,7 @@ export function CouplesBibleTrivia({ initialRoundId = null, onExit }: Props) {
       const response = await fetch(`/api/couples/trivia?round=${encodeURIComponent(id)}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not open this round.");
+      if (typeof data.canEditQuestions === "boolean") setCanEditQuestions(data.canEditQuestions);
       if (data.results) {
         setResults(data.results as TriviaRoundResults);
         setPhase("results");
@@ -117,9 +126,12 @@ export function CouplesBibleTrivia({ initialRoundId = null, onExit }: Props) {
       });
       const nextCard = data.card as TriviaPlayCard;
       const round = data.round as { id: string };
+      if (typeof data.canEditQuestions === "boolean") setCanEditQuestions(data.canEditQuestions);
       setRoundId(round.id);
       setCard(nextCard);
       setPendingChoice(null);
+      setReportOpen(false);
+      setReportNotice(null);
       setPhase("play");
       if (typeof window !== "undefined") {
         const url = new URL(window.location.href);
@@ -162,9 +174,35 @@ export function CouplesBibleTrivia({ initialRoundId = null, onExit }: Props) {
       } else {
         setCard(data.card as TriviaPlayCard);
         setPendingChoice(null);
+        setReportOpen(false);
+        setReportNotice(null);
+        setReportDetails("");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not continue.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitReport(questionId: string) {
+    if (!questionId || busy) return;
+    setBusy(true);
+    setError(null);
+    setReportNotice(null);
+    try {
+      await postTrivia({
+        action: "report",
+        questionId,
+        roundId,
+        reason: reportReason,
+        details: reportDetails,
+      });
+      setReportNotice("Thanks — your report was sent to Couples Content Administration.");
+      setReportOpen(false);
+      setReportDetails("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send the report.");
     } finally {
       setBusy(false);
     }
@@ -316,6 +354,14 @@ export function CouplesBibleTrivia({ initialRoundId = null, onExit }: Props) {
                   <p className="mt-2 text-sm italic leading-relaxed text-[var(--couples-muted)]">
                     {item.takeaway}
                   </p>
+                  {canEditQuestions ? (
+                    <a
+                      className="mt-3 inline-block text-xs font-semibold text-[var(--couples-midnight)] underline"
+                      href={`/admin/couples-content?editTrivia=${encodeURIComponent(item.questionId)}`}
+                    >
+                      Edit in Couples Content
+                    </a>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -444,6 +490,68 @@ export function CouplesBibleTrivia({ initialRoundId = null, onExit }: Props) {
           {card.takeaway ? (
             <p className="mt-2 text-sm italic leading-relaxed text-[var(--couples-muted)]">{card.takeaway}</p>
           ) : null}
+
+          <div className="mt-4 border-t border-[var(--couples-border)] pt-3">
+            {!reportOpen ? (
+              <button
+                type="button"
+                className="text-xs font-medium text-[var(--couples-muted)] underline-offset-2 hover:underline"
+                onClick={() => {
+                  setReportOpen(true);
+                  setReportNotice(null);
+                }}
+              >
+                Report question
+              </button>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--couples-muted)]">
+                  Report question
+                </p>
+                <select
+                  className="min-h-10 w-full rounded-xl border border-[var(--couples-border)] bg-white px-3 text-sm"
+                  value={reportReason}
+                  onChange={(event) => setReportReason(event.target.value as TriviaReportReason)}
+                  aria-label="Report reason"
+                >
+                  {TRIVIA_REPORT_REASONS.map((reason) => (
+                    <option key={reason} value={reason}>
+                      {TRIVIA_REPORT_REASON_LABELS[reason]}
+                    </option>
+                  ))}
+                </select>
+                <textarea
+                  className="min-h-20 w-full rounded-xl border border-[var(--couples-border)] bg-white px-3 py-2 text-sm"
+                  value={reportDetails}
+                  onChange={(event) => setReportDetails(event.target.value)}
+                  placeholder="Optional details"
+                  aria-label="Report details"
+                />
+                <div className="flex flex-wrap gap-2">
+                  <CouplesPrimaryButton
+                    disabled={busy}
+                    onClick={() => void submitReport(card.questionId)}
+                  >
+                    {busy ? "Sending…" : "Send report"}
+                  </CouplesPrimaryButton>
+                  <CouplesSecondaryButton onClick={() => setReportOpen(false)}>
+                    Cancel
+                  </CouplesSecondaryButton>
+                </div>
+              </div>
+            )}
+            {reportNotice ? (
+              <p className="mt-2 text-xs text-[var(--couples-muted)]">{reportNotice}</p>
+            ) : null}
+            {canEditQuestions ? (
+              <a
+                className="mt-3 inline-block text-xs font-semibold text-[var(--couples-midnight)] underline"
+                href={`/admin/couples-content?editTrivia=${encodeURIComponent(card.questionId)}`}
+              >
+                Edit in Couples Content
+              </a>
+            ) : null}
+          </div>
         </div>
       ) : null}
 

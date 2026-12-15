@@ -5,6 +5,9 @@ import { assertContentEditor } from "@/lib/couple-content-server";
 import {
   ensureTriviaBankSeeded,
   listTriviaQuestions,
+  listTriviaReports,
+  listTriviaRevisions,
+  resolveTriviaReport,
   triviaCoverage,
   updateTriviaQuestion,
 } from "@/lib/couple-trivia-server";
@@ -40,6 +43,8 @@ export async function GET(request: Request) {
     const difficulty = url.searchParams.get("difficulty") ?? "";
     const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
     const reviewQueue = url.searchParams.get("queue") === "review";
+    const reportStatus = url.searchParams.get("reportStatus") ?? "open";
+    const editId = url.searchParams.get("edit") ?? "";
     let items = await listTriviaQuestions({
       status: status || undefined,
       category: category || undefined,
@@ -54,10 +59,14 @@ export async function GET(request: Request) {
           item.id.toLowerCase().includes(q),
       );
     }
+    const reports = await listTriviaReports(reportStatus || undefined);
+    const revisions = editId ? await listTriviaRevisions(editId) : [];
     return NextResponse.json({
       items,
       coverage: await triviaCoverage(),
       duplicates: findDuplicates(await listTriviaQuestions()),
+      reports,
+      revisions,
     });
   } catch (error) {
     return NextResponse.json(
@@ -128,6 +137,13 @@ export async function POST(request: Request) {
         imported += 1;
       }
       return NextResponse.json({ imported, skipped });
+    }
+    if (action === "resolve-report") {
+      const report = await resolveTriviaReport(user.id, String(body.reportId ?? ""), {
+        status: body.status === "dismissed" ? "dismissed" : "resolved",
+        resolutionNote: typeof body.resolutionNote === "string" ? body.resolutionNote : "",
+      });
+      return NextResponse.json({ report });
     }
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });
   } catch (error) {

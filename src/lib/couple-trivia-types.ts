@@ -81,6 +81,7 @@ export type TriviaRoundRecord = {
 /** Client payload before an answer is submitted — never includes the correct id. */
 export type TriviaPlayCard = {
   roundId: string;
+  questionId: string;
   index: number;
   total: number;
   score: number;
@@ -111,4 +112,46 @@ export type TriviaRoundResults = {
     explanation: string;
     takeaway: string;
   }>;
+};
+
+export const TRIVIA_REPORT_REASONS = [
+  "biblical-inaccuracy",
+  "ambiguous-answer",
+  "repeated-question",
+  "spelling-error",
+  "other",
+] as const;
+
+export type TriviaReportReason = (typeof TRIVIA_REPORT_REASONS)[number];
+
+export type TriviaReportRecord = {
+  id: string;
+  questionId: string;
+  roundId: string | null;
+  reporterUserId: string;
+  coupleLinkId: string | null;
+  reason: TriviaReportReason | string;
+  details: string;
+  status: "open" | "resolved" | "dismissed";
+  resolutionNote: string;
+  resolvedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TriviaRevisionRecord = {
+  id: string;
+  questionId: string;
+  revision: number;
+  snapshot: TriviaQuestionRecord;
+  editedBy: string | null;
+  createdAt: string;
+};
+
+export const TRIVIA_REPORT_REASON_LABELS: Record<TriviaReportReason, string> = {
+  "biblical-inaccuracy": "Biblical inaccuracy",
+  "ambiguous-answer": "Ambiguous answer",
+  "repeated-question": "Repeated question",
+  "spelling-error": "Spelling or grammar",
+  other: "Other",
 };

@@ -24,7 +24,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Genesis 17",
     explanation: "God renamed them within the covenant promising nations and kings.",
     takeaway: "God’s calling can redefine a couple’s future together.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-012",
@@ -39,7 +39,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Genesis 25:21",
     explanation: "Isaac pleaded with the Lord for his wife, and she conceived.",
     takeaway: "Bring longing and disappointment to God together.",
-    status: "review",
+    status: "published",
   }),
   // Replaces Ruth-loyalty overlap with Batch 1
   q({
@@ -55,7 +55,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Genesis 2:23",
     explanation: "Adam recognized deep unity and shared humanity with his wife.",
     takeaway: "Speak belonging and honor over your spouse.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-014",
@@ -70,7 +70,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Ruth 2",
     explanation: "Boaz honored Ruth’s faithfulness with safety and food.",
     takeaway: "Notice and protect the vulnerable in practical ways.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-015",
@@ -85,7 +85,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "1 Samuel 1:11",
     explanation: "Hannah’s vow led to Samuel’s dedication to the Lord’s service.",
     takeaway: "Hold open hands with God about your deepest hopes.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-016",
@@ -100,7 +100,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Luke 1:18–20",
     explanation: "Unbelief at Gabriel’s promise brought temporary silence.",
     takeaway: "Meet surprising answers to prayer with humble trust.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-017",
@@ -115,7 +115,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Luke 1:38",
     explanation: "Mary received the word with surrendered faith.",
     takeaway: "Courageous yes to God can reshape a marriage’s future.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-018",
@@ -130,7 +130,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Matthew 1:19",
     explanation: "Being a just man, Joseph sought to spare Mary public disgrace.",
     takeaway: "Even hard decisions can aim at protecting dignity.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-019",
@@ -145,7 +145,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Romans 16:3–4",
     explanation: "Paul thanks them for costly courage on his behalf.",
     takeaway: "Shared ministry can include sacrificial bravery.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-020",
@@ -160,7 +160,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Genesis 24:67",
     explanation: "Isaac loved Rebekah and was comforted after Sarah’s death.",
     takeaway: "Offer comfort as part of covenant love.",
-    status: "review",
+    status: "published",
   }),
   // Cautionary lesson — not a model to copy
   q({
@@ -176,7 +176,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Genesis 12:11–13",
     explanation: "Fear led Abraham into a half-truth that endangered Sarah; Scripture records this as failure, not a pattern to imitate.",
     takeaway: "Choose truthful courage over fear-based shortcuts that put your spouse at risk.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-022",
@@ -191,7 +191,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Genesis 27",
     explanation: "Favoritism and deceit fractured the family; the text warns rather than recommends the scheme.",
     takeaway: "Hidden alliances in marriage damage household peace.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-023",
@@ -206,7 +206,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "1 Samuel 1:5",
     explanation: "Elkanah sought to honor Hannah despite barrenness.",
     takeaway: "Show tangible care when your spouse feels overlooked.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-024",
@@ -221,7 +221,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Luke 1:45",
     explanation: "Belief in God’s word marked Mary’s blessing.",
     takeaway: "Encourage each other’s trust in God’s promises.",
-    status: "review",
+    status: "published",
   }),
   // Replaces Aquila/Corinth overlap — cautionary royal marriage
   q({
@@ -237,7 +237,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "1 Kings 16:30–33; 21",
     explanation: "Ahab’s marriage to Jezebel is tied to idolatry and injustice; Scripture does not commend that partnership as a model.",
     takeaway: "Choose shared faith direction carefully; influence cuts both ways.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-026",
@@ -252,7 +252,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Ruth 3:10",
     explanation: "Boaz honored Ruth’s loyal character.",
     takeaway: "Praise character, not only usefulness.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-027",
@@ -267,7 +267,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Genesis 18:12; 21:1–3",
     explanation: "Sarah laughed, yet God kept the promise.",
     takeaway: "God’s timing can outlast our doubts.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-028",
@@ -282,7 +282,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Genesis 24:3–4",
     explanation: "Abraham sought covenant alignment in forming Isaac’s household.",
     takeaway: "Shared faith direction matters in forming a household.",
-    status: "review",
+    status: "published",
   }),
   // Replaces Jacob-seven-years overlap — Zipporah
   q({
@@ -298,7 +298,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Exodus 2:21; 18:1–6",
     explanation: "Moses married Zipporah while in Midian; Jethro later brought her and their sons to Moses.",
     takeaway: "Honor your spouse’s family relationships with wisdom and peace.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-030",
@@ -313,7 +313,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Matthew 1:19",
     explanation: "Justice and mercy shaped Joseph’s plan.",
     takeaway: "Let righteousness include mercy toward your spouse.",
-    status: "review",
+    status: "published",
   }),
   // Replaces tentmaking overlap — Peter’s wife
   q({
@@ -329,7 +329,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "1 Corinthians 9:5",
     explanation: "Paul acknowledges that Peter and others traveled with their believing wives.",
     takeaway: "Ministry and marriage can travel together with mutual support.",
-    status: "review",
+    status: "published",
   }),
   // Replaces “who was Isaac’s wife” overlap — Abigail
   q({
@@ -345,7 +345,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "1 Samuel 25:18–31",
     explanation: "Abigail’s wise intervention restrained bloodshed; the story honors wisdom, not Nabal’s folly.",
     takeaway: "Wise, timely peacemaking can protect a household from ruin.",
-    status: "review",
+    status: "published",
   }),
   // Replaces Ruth-leave-Naomi overlap — Job
   q({
@@ -361,7 +361,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Job 2:9–10",
     explanation: "Job rejected cursing God; the text shows strain in suffering without endorsing despairing counsel.",
     takeaway: "In crisis, help each other cling to God rather than to bitter speech.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-034",
@@ -376,7 +376,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "1 Samuel 2:1–10",
     explanation: "Worship followed costly obedience.",
     takeaway: "Let gratitude mark answered prayers in your marriage.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-035",
@@ -391,7 +391,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Ruth 3:1–5",
     explanation: "Naomi coached Ruth toward covenant security.",
     takeaway: "Invite godly counsel into relational turning points.",
-    status: "review",
+    status: "published",
   }),
   // Replaces Isaac/Abimelech sister overlap — Manoah and wife
   q({
@@ -407,7 +407,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Judges 13:8–12",
     explanation: "Manoah wanted shared guidance with his wife for raising the promised child.",
     takeaway: "Seek God’s wisdom together for parenting decisions.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-037",
@@ -422,7 +422,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Luke 1:60–63",
     explanation: "Obedience to God’s word overruled social pressure.",
     takeaway: "Keep shared commitments even when others push back.",
-    status: "review",
+    status: "published",
   }),
   q({
     id: "trivia-biblical-couples-038",
@@ -437,7 +437,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Genesis 18",
     explanation: "Hospitality accompanied the renewed promise of a son.",
     takeaway: "Open your home as a place of blessing together.",
-    status: "review",
+    status: "published",
   }),
   // Replaces Apollos teaching overlap — Ananias & Sapphira warning
   q({
@@ -453,7 +453,7 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Acts 5:1–11",
     explanation: "Their shared deceit is a warning: unity in sin is still sin.",
     takeaway: "Never partner in hidden dishonesty; choose truth together.",
-    status: "review",
+    status: "published",
   }),
   // Replaces Ruth-gleaning overlap — Noah’s household
   q({
@@ -469,6 +469,6 @@ export const BATCH2_REVIEW = [
     scriptureRef: "Genesis 6:18; 7:7",
     explanation: "God’s covenant with Noah included the household entering the ark together.",
     takeaway: "Face hard seasons as a household under God’s word.",
-    status: "review",
+    status: "published",
   }),
 ];

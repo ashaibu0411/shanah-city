@@ -1,4 +1,9 @@
-import type { TriviaQuestionRecord, TriviaRoundRecord } from "@/lib/couple-trivia-types";
+import type {
+  TriviaQuestionRecord,
+  TriviaReportRecord,
+  TriviaRevisionRecord,
+  TriviaRoundRecord,
+} from "@/lib/couple-trivia-types";
 import { prisma } from "@/lib/db";
 
 type Model = {
@@ -229,4 +234,114 @@ export async function markSeen(coupleLinkId: string, questionId: string) {
     create: { coupleLinkId, questionId, seenAt: new Date() },
     update: { seenAt: new Date() },
   });
+}
+
+type ReportRow = {
+  id: string;
+  questionId: string;
+  roundId: string | null;
+  reporterUserId: string;
+  coupleLinkId: string | null;
+  reason: string;
+  details: string;
+  status: string;
+  resolutionNote: string;
+  resolvedBy: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+function mapReport(row: ReportRow): TriviaReportRecord {
+  return {
+    id: row.id,
+    questionId: row.questionId,
+    roundId: row.roundId,
+    reporterUserId: row.reporterUserId,
+    coupleLinkId: row.coupleLinkId,
+    reason: row.reason,
+    details: row.details,
+    status: row.status as TriviaReportRecord["status"],
+    resolutionNote: row.resolutionNote,
+    resolvedBy: row.resolvedBy,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export async function saveReport(report: TriviaReportRecord) {
+  await model("coupleTriviaReport").upsert({
+    where: { id: report.id },
+    create: {
+      id: report.id,
+      questionId: report.questionId,
+      roundId: report.roundId,
+      reporterUserId: report.reporterUserId,
+      coupleLinkId: report.coupleLinkId,
+      reason: report.reason,
+      details: report.details,
+      status: report.status,
+      resolutionNote: report.resolutionNote,
+      resolvedBy: report.resolvedBy,
+      createdAt: new Date(report.createdAt),
+      updatedAt: new Date(report.updatedAt),
+    },
+    update: {
+      status: report.status,
+      resolutionNote: report.resolutionNote,
+      resolvedBy: report.resolvedBy,
+      updatedAt: new Date(report.updatedAt),
+    },
+  });
+}
+
+export async function listReports(status?: string) {
+  const rows = (await model("coupleTriviaReport").findMany({
+    where: status ? { status } : {},
+    orderBy: { createdAt: "desc" },
+  })) as ReportRow[];
+  return rows.map(mapReport);
+}
+
+export async function getReport(id: string) {
+  const row = (await model("coupleTriviaReport").findUnique({ where: { id } })) as ReportRow | null;
+  return row ? mapReport(row) : null;
+}
+
+type RevisionRow = {
+  id: string;
+  questionId: string;
+  revision: number;
+  snapshot: string;
+  editedBy: string | null;
+  createdAt: Date;
+};
+
+export async function saveRevision(revision: TriviaRevisionRecord) {
+  await model("coupleTriviaRevision").create({
+    data: {
+      id: revision.id,
+      questionId: revision.questionId,
+      revision: revision.revision,
+      snapshot: JSON.stringify(revision.snapshot),
+      editedBy: revision.editedBy,
+      createdAt: new Date(revision.createdAt),
+    },
+  });
+}
+
+export async function listRevisions(questionId: string) {
+  const rows = (await model("coupleTriviaRevision").findMany({
+    where: { questionId },
+    orderBy: { revision: "desc" },
+  })) as RevisionRow[];
+  return rows.map(
+    (row): TriviaRevisionRecord => ({
+      id: row.id,
+      questionId: row.questionId,
+      revision: row.revision,
+      snapshot: JSON.parse(row.snapshot) as TriviaQuestionRecord,
+      editedBy: row.editedBy,
+      createdAt: row.createdAt.toISOString(),
+    }),
+  );
 }

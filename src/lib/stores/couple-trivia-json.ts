@@ -1,11 +1,18 @@
 import { promises as fs } from "fs";
 import path from "path";
-import type { TriviaQuestionRecord, TriviaRoundRecord } from "@/lib/couple-trivia-types";
+import type {
+  TriviaQuestionRecord,
+  TriviaReportRecord,
+  TriviaRevisionRecord,
+  TriviaRoundRecord,
+} from "@/lib/couple-trivia-types";
 
 type FileShape = {
   questions: TriviaQuestionRecord[];
   rounds: TriviaRoundRecord[];
   seen: { coupleLinkId: string; questionId: string; seenAt: string }[];
+  reports: TriviaReportRecord[];
+  revisions: TriviaRevisionRecord[];
 };
 
 const FILE = path.join(process.cwd(), "data", "couple-trivia.json");
@@ -28,9 +35,11 @@ async function readShape(): Promise<FileShape> {
       questions: parsed.questions ?? [],
       rounds: parsed.rounds ?? [],
       seen: parsed.seen ?? [],
+      reports: parsed.reports ?? [],
+      revisions: parsed.revisions ?? [],
     };
   } catch {
-    return { questions: [], rounds: [], seen: [] };
+    return { questions: [], rounds: [], seen: [], reports: [], revisions: [] };
   }
 }
 
@@ -112,4 +121,41 @@ export async function markSeen(coupleLinkId: string, questionId: string) {
     data.seen.push({ coupleLinkId, questionId, seenAt: new Date().toISOString() });
     await writeShape(data);
   });
+}
+
+export async function saveReport(report: TriviaReportRecord) {
+  return enqueue(async () => {
+    const data = await readShape();
+    const index = data.reports.findIndex((row) => row.id === report.id);
+    if (index === -1) data.reports.push(report);
+    else data.reports[index] = report;
+    await writeShape(data);
+  });
+}
+
+export async function listReports(status?: string) {
+  const data = await readShape();
+  return data.reports
+    .filter((row) => (status ? row.status === status : true))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function getReport(id: string) {
+  const data = await readShape();
+  return data.reports.find((row) => row.id === id) ?? null;
+}
+
+export async function saveRevision(revision: TriviaRevisionRecord) {
+  return enqueue(async () => {
+    const data = await readShape();
+    data.revisions.push(revision);
+    await writeShape(data);
+  });
+}
+
+export async function listRevisions(questionId: string) {
+  const data = await readShape();
+  return data.revisions
+    .filter((row) => row.questionId === questionId)
+    .sort((a, b) => b.revision - a.revision);
 }
