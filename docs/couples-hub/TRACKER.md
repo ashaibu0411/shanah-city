@@ -290,3 +290,26 @@ Physical iPhone and Android layout, photograph upload, pinch-to-zoom, keyboard b
 ### Rollback
 
 Drop only the new tables, in this order: `CoupleStoryAnniversaryOptIn`, `CoupleStorySpotlight`, `CoupleStoryReport`, `CoupleStoryReaction`, `CoupleStoryComment`, `CoupleStoryMedia`, `CoupleStoryApproval`, `CoupleStoryProfile`, `CoupleDashboardLayout`. Do not drop love notes, Love Studio, academy, calendars, memories, or notification preferences.
+
+## Photograph framing and Couples page shell
+
+Status: released for member use. Pull request #376 merged at `14b43d98bb0a8332691972a66e996bac439301a4`. Production deployment `dpl_34DQVEJBoP7Ddxz7AH4AiJXDMAFF` on shanahcity.org. Snapshot before the columns: `snap-lingering-dream-auryzb1g` (`pre-couples-photo-shell-20261215`, 2026-12-15T05:45:39Z) on `br-shy-math-aujxfhs0`. Migration `20261215023000_couple_portrait_frame` adds `zoom` and `displayMode` to the existing shared portrait. It does not replace the photograph. After the columns existed, one shared photograph was still stored. Its earlier crop was kept as Fill Frame. Academy courses were still unpublished. Intimacy Corner stays closed.
+
+### What was wrong
+
+Moving the photograph changed only the open page. Save crop stored a horizontal and vertical percentage, with no zoom and no display mode, and the page always cropped the picture to fill the frame. The next visit read that percentage from a custom header on the image itself. The image address did not change, so a return visit could show the default crop again. Gratitude and Intimacy Corner used a short fixed header pad, so on an installed iPhone the title sat under the status bar, and the page background stopped before the Couples dock.
+
+### What shipped
+
+- Fit Entire Photo, Fill Frame, and Custom Position. A new photograph starts as Fit Entire Photo. Drag, pinch, a zoom slider, reset, preview, cancel, and Save Position. The preview uses the same 16:9 frame as Our Marriage. The page says the position is saved only after the server returns it. Both spouses read the same record. Change photo, Reposition, and Remove photo sit in one Photo menu. Remove asks for confirmation.
+- One Couples header includes the iPhone status-bar inset. The back control is at least 44 pixels. The title stays centered. The page background continues to the dock. The same header is used on Our Marriage, Love Notes, Love Studio, the calendar, games, the daily challenge, Academy, devotionals, date night, memories, check-ins, goals, gratitude, prayer, love language, Intimacy Corner, notification preferences, and the community stories pages.
+- Gratitude is A Grateful Heart: the date, an optional prompt, a labeled entry, private unless Share with my spouse is checked, previous entries, and edit or delete for the author. A private entry does not notify the spouse.
+- Intimacy Corner is Closer Together, marked under review. It shows only that person's choice and whether the section is available to both. The spouse's separate decision is not shown. The restricted items stay off.
+
+### Phone check still open
+
+These corrections are on production. They are not confirmed on a physical iPhone. The browser used for layout checks does not supply the iPhone status-bar inset, so the gap above Gratitude and Intimacy Corner still needs the pastor's phone. Saved framing was confirmed by leaving Our Marriage and returning in a signed-in browser, and by the other spouse reading the same record in an isolated test. That is not a phone test.
+
+### Rollback
+
+`ALTER TABLE "CoupleSharedPortrait" DROP COLUMN IF EXISTS "displayMode";` then `ALTER TABLE "CoupleSharedPortrait" DROP COLUMN IF EXISTS "zoom";`. Do not drop the photograph column or any other Couples table.
