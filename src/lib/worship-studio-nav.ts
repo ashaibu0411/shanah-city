@@ -3,6 +3,7 @@ import { choirAcademyHomeHref } from "@/lib/choir-academy-links";
 import { choirConnectHref } from "@/lib/choir-connect-links";
 import { SHANAH_WORSHIP_GROUP_ID } from "@/lib/choir-group-constants";
 import { choirLeaderStudioHref } from "@/lib/choir-leader-studio-links";
+import { choirTeamReadinessHref } from "@/lib/choir-team-readiness-links";
 import { choirRecordingsLibraryHref } from "@/lib/choir-recordings-links";
 import { choirResourcesHref } from "@/lib/choir-resource-links";
 import { choirSongSuggestionsHref } from "@/lib/choir-song-suggestion-links";
@@ -127,7 +128,7 @@ export function worshipStudioMoreLinks(
       id: "team-readiness",
       title: "Team readiness",
       description: "Preparation overview for assigned services",
-      href: `${choirLeaderStudioHref(groupId, "team")}&focus=readiness`,
+      href: choirTeamReadinessHref(groupId),
       leadersOnly: true,
     },
   ];

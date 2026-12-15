@@ -16,6 +16,7 @@ import { ChoirPreparationChecklist } from "@/components/groups/choir/ChoirPrepar
 import { ChoirWordForTeam } from "@/components/groups/choir/ChoirWordForTeam";
 import { WorshipStudioShell } from "@/components/groups/choir/studio-shell/WorshipStudioShell";
 import { worshipStudioMoreHref } from "@/lib/worship-studio-nav";
+import { choirTeamReadinessHref } from "@/lib/choir-team-readiness-links";
 import "./choir-premium.css";
 
 type ChoirGroupDashboardProps = {
@@ -71,6 +72,13 @@ export function ChoirGroupDashboard({
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!window.location.hash.includes("weekly-preparation")) return;
+    const el = document.getElementById("weekly-preparation");
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [home]);
 
   useEffect(() => {
     function refreshQuietly() {
@@ -162,6 +170,19 @@ export function ChoirGroupDashboard({
           upcomingPreview={home.upcomingServicePreview}
         />
 
+        {isLeader ? (
+          <a
+            href={choirTeamReadinessHref(groupId)}
+            className="choir-card block w-full px-4 py-3 text-left"
+          >
+            <p className="choir-section-label">Leadership</p>
+            <p className="mt-1 text-base font-bold text-[var(--choir-heading)]">Team Readiness</p>
+            <p className="mt-1 text-sm text-[var(--choir-muted)]">
+              See preparation progress and remind pending members.
+            </p>
+          </a>
+        ) : null}
+
         <ChoirPreparationChecklist
           planKey={home.preparationPlanKey}
           checked={checked}
@@ -190,17 +211,17 @@ export function ChoirGroupDashboard({
           }}
         />
 
+        <ChoirQuickActions
+          setlistsHref={quickLinks.setlists}
+          recordingsHref={quickLinks.recordings}
+          rehearsalRoomHref={home.rehearsalRoomHref}
+        />
+
         <ChoirUpcomingRehearsal
           rehearsal={home.rehearsal}
           calendarHref={rehearsalsSeeAllHref}
           canManageSchedule={home.canManageSchedule}
           onManageSchedule={onOpenCalendar}
-        />
-
-        <ChoirQuickActions
-          setlistsHref={quickLinks.setlists}
-          recordingsHref={quickLinks.recordings}
-          rehearsalRoomHref={home.rehearsalRoomHref}
         />
 
         {home.canAccessTeamChat && home.chatContext ? (

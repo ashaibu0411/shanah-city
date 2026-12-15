@@ -32,11 +32,22 @@ function checklistUrl(plan: Pick<WorshipServicePlan, "serviceDate" | "serviceTim
   return `/groups/${SHANAH_WORSHIP_GROUP_ID}?prep=${encodeURIComponent(key)}`;
 }
 
-function kindForHours(hours: number): ChoirPreparationReminderKind | null {
-  if (hours === 48) return "rehearsal_48h";
-  if (hours === 24) return "rehearsal_24h";
-  if (hours === 3) return "rehearsal_3h";
-  if (hours === 2) return "leadership_2h";
+function rehearsalKind(
+  base: "rehearsal_48h" | "rehearsal_24h" | "rehearsal_3h" | "leadership_2h",
+  plan: Pick<WorshipServicePlan, "rehearsalDate" | "rehearsalTime">,
+): ChoirPreparationReminderKind {
+  // Include rehearsal slot so reschedules can notify again; canceled rehearsals skip entirely.
+  return `${base}@${plan.rehearsalDate ?? ""}|${plan.rehearsalTime ?? ""}` as ChoirPreparationReminderKind;
+}
+
+function kindForHours(
+  hours: number,
+  plan: Pick<WorshipServicePlan, "rehearsalDate" | "rehearsalTime">,
+): ChoirPreparationReminderKind | null {
+  if (hours === 48) return rehearsalKind("rehearsal_48h", plan);
+  if (hours === 24) return rehearsalKind("rehearsal_24h", plan);
+  if (hours === 3) return rehearsalKind("rehearsal_3h", plan);
+  if (hours === 2) return rehearsalKind("leadership_2h", plan);
   return null;
 }
 
@@ -112,6 +123,10 @@ export async function notifyPreparationOnPublish(
 export async function notifyPreparationAfterSetlistChange(plan: WorshipServicePlan) {
   const planKey = choirPlanKey(plan.serviceDate, plan.serviceTime);
   await clearChoirPreparationTasksForPlan(planKey, [...CHOIR_PREPARATION_TASK_IDS]);
+  const settings = await getChoirPreparationReminderSettings(SHANAH_WORSHIP_GROUP_ID);
+  if (!settings.enabled) {
+    return { skipped: true as const, reason: "disabled", clearedTasks: true };
+  }
   const userIds = plan.team.map((member) => member.userId);
   return deliverToUsers({
     planKey,
@@ -147,9 +162,9 @@ export async function processChoirPreparationReminders(reference = new Date()) {
     const whenLabel = rehearsalDateTimeLabel(plan.rehearsalDate, plan.rehearsalTime);
 
     for (const hours of settings.hoursBeforeRehearsal) {
-      const kind = kindForHours(hours);
-      if (!kind || kind === "leadership_2h") continue;
-      // Window: within ~1 hour of the target offset (cron is daily at 14:00 UTC; also tolerate finer crons).
+      const kind = kindForHours(hours, plan);
+      if (!kind || String(kind).startsWith("leadership_2h")) continue;
+      // Window: within ~1 hour of the target offset (hourly cron).
       if (Math.abs(hoursUntil - hours) > 1.1) continue;
       if (outstanding.length === 0) continue;
       const result = await deliverToUsers({
@@ -179,11 +194,11 @@ export async function processChoirPreparationReminders(reference = new Date()) {
             : 0;
         const result = await deliverToUsers({
           planKey,
-          kind: "leadership_2h",
+          kind: rehearsalKind("leadership_2h", plan),
           userIds: uniqueLeaders,
           title: "Team readiness summary",
           body: `${readyPct}% fully prepared · ${outstanding.length} still outstanding before rehearsal ${whenLabel}.`,
-          url: `/groups/${SHANAH_WORSHIP_GROUP_ID}/studio?tab=team&readiness=${encodeURIComponent(planKey)}`,
+          url: `/groups/${SHANAH_WORSHIP_GROUP_ID}/team-readiness?planKey=${encodeURIComponent(planKey)}`,
         });
         leadershipSummaries += result.sent;
       }

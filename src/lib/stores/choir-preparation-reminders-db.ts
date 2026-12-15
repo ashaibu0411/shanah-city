@@ -10,7 +10,11 @@ export type ChoirPreparationReminderKind =
   | "leadership_2h"
   | "setlist_change"
   | "manual_remind"
-  | `manual_remind_${string}`;
+  | `manual_remind_${string}`
+  | `rehearsal_48h@${string}`
+  | `rehearsal_24h@${string}`
+  | `rehearsal_3h@${string}`
+  | `leadership_2h@${string}`;
 
 export async function getChoirPreparationReminderSettings(groupId = SHANAH_WORSHIP_GROUP_ID) {
   const row = await prisma.choirPreparationReminderSettings.findUnique({ where: { groupId } });
@@ -19,8 +23,9 @@ export async function getChoirPreparationReminderSettings(groupId = SHANAH_WORSH
     : [48, 24, 3];
   return {
     groupId,
-    enabled: row?.enabled ?? true,
-    onPublish: row?.onPublish ?? true,
+    // Default OFF until leadership explicitly enables automation (Sprint E approval gate).
+    enabled: row?.enabled ?? false,
+    onPublish: row?.onPublish ?? false,
     hoursBeforeRehearsal: hours.length > 0 ? hours : [48, 24, 3],
     leadershipSummaryHoursBefore: row?.leadershipSummaryHoursBefore ?? 2,
   };

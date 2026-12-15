@@ -61,11 +61,27 @@ const notify = readFileSync("src/lib/choir-preparation-notify-server.ts", "utf8"
 assert.match(notify, /America\/Denver|DENVER/);
 assert.ok(!/whatsapp|twilio|sms/i.test(notify), "preparation reminders must not expand SMS/WhatsApp");
 
+const remindersDb = readFileSync("src/lib/stores/choir-preparation-reminders-db.ts", "utf8");
+assert.match(remindersDb, /enabled: row\?\.enabled \?\? false/);
+assert.match(remindersDb, /onPublish: row\?\.onPublish \?\? false/);
+
+const migrationOff = readFileSync(
+  "prisma/migrations/20261216020000_choir_readiness_automation_off/migration.sql",
+  "utf8",
+);
+assert.match(migrationOff, /enabled.*false|SET DEFAULT false/i);
+
 const panel = readFileSync(
   "src/components/groups/choir/studio/ChoirTeamReadinessPanel.tsx",
   "utf8",
 );
 assert.match(panel, /Team Readiness Overview/);
 assert.match(panel, /Remind pending members/);
+assert.match(panel, /Notification settings/);
+assert.match(panel, /vocal sections/i);
+
+const page = readFileSync("src/app/groups/[id]/team-readiness/page.tsx", "utf8");
+assert.match(page, /assertCanViewTeamReadiness/);
+assert.match(page, /WorshipStudioRouteFrame/);
 
 console.log("choir-team-readiness.test.ts OK");

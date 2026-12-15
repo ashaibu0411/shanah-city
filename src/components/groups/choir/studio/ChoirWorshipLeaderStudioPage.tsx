@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChoirSetlistHeader } from "@/components/groups/choir/setlist/ChoirSetlistHeader";
-import { ChoirTeamReadinessPanel } from "@/components/groups/choir/studio/ChoirTeamReadinessPanel";
 import { LeaderStudioTabs } from "@/components/groups/choir/studio/LeaderStudioTabs";
 import {
   ChoirIconBook,
@@ -17,6 +16,7 @@ import {
 import { choirAvailabilityTeamHref, choirAvailabilityHref } from "@/lib/choir-availability-links";
 import { choirLeaderStudioHref } from "@/lib/choir-leader-studio-links";
 import { parseLeaderStudioTab } from "@/lib/choir-leader-studio-links";
+import { choirTeamReadinessHref } from "@/lib/choir-team-readiness-links";
 import type { LeaderStudioOverviewPayload } from "@/lib/choir-leader-studio-types";
 import { choirResourcesManageHref, choirResourcesHref } from "@/lib/choir-resource-links";
 import { choirSongSuggestionReviewHref } from "@/lib/choir-song-suggestion-links";
@@ -132,7 +132,7 @@ export function ChoirWorshipLeaderStudioPage({ groupId }: { groupId: string }) {
       key: "readiness",
       title: "Team Readiness",
       sub: "Preparation overview",
-      href: `${choirLeaderStudioHref(groupId, "team")}&focus=readiness`,
+      href: choirTeamReadinessHref(groupId),
       icon: <ChoirIconUsers />,
     },
     {
@@ -407,12 +407,13 @@ export function ChoirWorshipLeaderStudioPage({ groupId }: { groupId: string }) {
 
       {tab === "team" ? (
         <div className="choir-wls-stack">
-          <ChoirTeamReadinessPanel
-            groupId={groupId}
-            initialPlanKey={(() => {
-              const value = searchParams.get("readiness");
-              return value && value.includes("|") ? value : null;
-            })()}
+          <TabPanel
+            title="Team Readiness"
+            body="See preparation progress, assistance requests, and send pending reminders."
+            href={choirTeamReadinessHref(groupId)}
+            label="Open Team Readiness"
+            secondaryHref={`${choirTeamReadinessHref(groupId)}?tab=settings`}
+            secondaryLabel="Notification settings"
           />
           <TabPanel
             title="Team & Availability"

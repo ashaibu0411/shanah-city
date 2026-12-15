@@ -17,7 +17,7 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | **B** | Studio shell + 5-tab nav + Music hub | **Merged** PR #396 → `3b90f4eb` · prod `dpl_95Vkk9pFE2FReueGkhu5S5jvwwGm` |
 | **C** | Search + Studio subpages | **Merged** PR #397 → `37357e0b` · prod `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` |
 | **D** | Verification, staging cleanup, guards, deploy | **Merged** PR #398 → `17e7c201` · prod `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` |
-| **E** | Team Readiness & Weekly Preparation system | **Merged** PR #400 → `56bb1c1a` · prod `dpl_BPSUMV5452haaAYag81mYbzjANTr` |
+| **E** | Team Readiness & Weekly Preparation system | **Merged** PR #400 → `56bb1c1a` · prod `dpl_BPSUMV5452haaAYag81mYbzjANTr` · E2 polish in progress |
 
 ## Merged PRs & deployment IDs
 
@@ -29,7 +29,7 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | D | [#398](https://github.com/ashaibu0411/shanah-city/pull/398) | `17e7c201` | `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` | CI green (Build preflight, Ask Shepherd, Theme); staging preview Ready; prod Ready on `shanahcity.org` |
 | E | [#400](https://github.com/ashaibu0411/shanah-city/pull/400) | `56bb1c1a` | `dpl_BPSUMV5452haaAYag81mYbzjANTr` | Extends existing `ChoirPreparationChecklist`; migration `20261216010000_choir_team_readiness`; CI green; prod Ready |
 
-Prod recovery snapshot (pre-A): `snap-polished-morning-autwl84h`
+Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish `snap-lively-breeze-augha32c`
 
 ## Sprint A checklist
 
@@ -86,23 +86,32 @@ Prod recovery snapshot (pre-A): `snap-polished-morning-autwl84h`
 | Item | Status |
 |------|--------|
 | Extend `ChoirPreparationChecklist` (assistance fields) | Done — migration `20261216010000_choir_team_readiness` |
-| Member checklist: task links, assistance, status labels | Done — `ChoirPreparationChecklist` |
+| Member checklist: task links, assistance, status labels | Done — `ChoirPreparationChecklist` + homepage `#weekly-preparation` |
 | Statuses: not responded / not started / in progress / fully prepared / needs assistance | Done — `choir-preparation-status.ts` |
 | Availability separate from readiness % | Done — unavailable excluded from denominator |
-| Leadership Team Readiness Overview | Done — Leader Studio → Team tab + `/api/groups/choir-team-readiness` |
-| Remind pending / individual follow-up | Done — push only; daily manual dedupe key |
-| Notification automation (publish, 48/24/3h, leadership summary) | Done — hourly `/api/cron/worship-reminders`; America/Denver offsets; delivery dedupe table |
+| Dedicated Team Readiness page | Done — `/groups/group-choir/team-readiness` (Studio shell) |
+| Photos + vocal/instrument filters + first-char search | Done |
+| Senior Pastor / admin oversight | Done — `assertCanViewTeamReadiness` (worship leaders, admin group, senior pastor slot) |
+| Prominent home placements | Done — My Preparation near top; Team Readiness card for leaders |
+| Remind pending / individual follow-up | Done — push only; manual daily dedupe key (works while automation off) |
+| Notification settings UI (timing, preview, history, enable) | Done — Team Readiness → Notification settings |
+| Notification automation schedule | Implemented — **disabled by default** until explicit leader enable |
+| Reschedule/cancel handling | Done — rehearsal slot fingerprint in reminder kinds; no rehearsal → no auto remind |
 | No SMS/WhatsApp expansion | Done |
 | Couples Hub / PR #352 | Untouched |
+| Pre-migration prod snapshot (E2) | `snap-lively-breeze-augha32c` |
 | Physical iPhone acceptance | Pending Senior Pastor |
-| Merged / deploy | PR #400 → `56bb1c1a` / `dpl_BPSUMV5452haaAYag81mYbzjANTr` |
+| Merged / deploy (E foundation) | PR #400 → `56bb1c1a` / `dpl_BPSUMV5452haaAYag81mYbzjANTr` |
+| E2 polish merge / deploy | *(fill after this PR)* |
 
 ### Notification activation
 - Cron path: `/api/cron/worship-reminders` (hourly at :15)
 - Channels: existing push (`sendPushToUsersWithPushEnabled`) only
 - Deduped via `ChoirPreparationReminderDelivery`
-- Settings defaults enabled; leader settings API `save_settings` available
-- Dev/test: do not send real bulk notifications; use isolated accounts / simulated delivery
+- **Defaults: `enabled=false`, `onPublish=false`** (migration `20261216020000_choir_readiness_automation_off`)
+- Leaders enable via Team Readiness → Notification settings after pastoral approval
+- Manual remind/follow-up remain available for targeted testing with isolated accounts
+- Do not send real bulk notifications during testing
 
 ## Physical device tests (outstanding — not blocking deploy)
 

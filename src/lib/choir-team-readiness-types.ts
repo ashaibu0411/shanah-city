@@ -5,6 +5,9 @@ export type ChoirTeamReadinessMemberRow = {
   name: string;
   role: string;
   partRole: string | null;
+  photoUrl: string | null;
+  vocalSection: string | null;
+  instrument: string | null;
   status: ChoirPreparationReadinessStatus;
   statusLabel: string;
   taskDoneCount: number;
@@ -16,6 +19,14 @@ export type ChoirTeamReadinessMemberRow = {
   assistanceFocus: string | null;
   updatedAt: string | null;
   eligibleForReadinessPct: boolean;
+};
+
+export type ChoirPreparationDeliveryRow = {
+  id: string;
+  planKey: string;
+  userId: string;
+  kind: string;
+  sentAt: string;
 };
 
 export type ChoirTeamReadinessOverview = {
@@ -36,6 +47,11 @@ export type ChoirTeamReadinessOverview = {
   overallReadinessPct: number;
   taskBreakdown: Array<{ id: string; label: string; completedCount: number }>;
   members: ChoirTeamReadinessMemberRow[];
+  filterOptions: {
+    vocalSections: string[];
+    instruments: string[];
+    roles: string[];
+  };
   lastUpdatedAt: string | null;
   reminderSettings: {
     enabled: boolean;
@@ -43,6 +59,7 @@ export type ChoirTeamReadinessOverview = {
     hoursBeforeRehearsal: number[];
     leadershipSummaryHoursBefore: number;
   };
+  deliveryHistory: ChoirPreparationDeliveryRow[];
   history: Array<{
     planKey: string;
     serviceDate: string;
@@ -51,4 +68,5 @@ export type ChoirTeamReadinessOverview = {
     overallReadinessPct: number;
     href: string;
   }>;
+  automationApproved: boolean;
 };
