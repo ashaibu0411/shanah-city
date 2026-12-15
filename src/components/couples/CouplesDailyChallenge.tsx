@@ -52,30 +52,33 @@ export function CouplesDailyChallenge() {
 
   return (
     <div className="couples-hub-page couples-hub-typography min-h-full">
-      <header className="sticky top-0 z-30 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] text-white couples-page-header">
+      <header className="couples-page-header">
         <Link href="/couples/marriage/games" className="flex h-11 w-11 items-center justify-center text-2xl" aria-label="Back to games">
           ‹
         </Link>
         <h1 className="min-w-0 flex-1 truncate text-center text-[1.05rem] font-semibold">Daily Love Challenge</h1>
         <span className="h-11 w-11" aria-hidden />
       </header>
-      <main className="px-[var(--couples-page-padding)] py-5 pb-28">
-        <p className="text-sm leading-relaxed text-[var(--couples-muted)]">
+      <main className="mx-auto w-full max-w-lg px-[var(--couples-page-padding)] py-5">
+        <p className="text-[0.9375rem] leading-relaxed text-[var(--couples-muted)]">
           One practice for today. You can do it alone or together. Skipping it does not cost anything.
         </p>
-        {error ? <p className="mt-3 text-sm">{error}</p> : null}
+        {error ? <p className="mt-3 text-sm" role="alert">{error}</p> : null}
         {view?.challenge ? (
-          <article className="mt-4 rounded-2xl bg-[var(--couples-surface)] p-4 ring-1 ring-[var(--couples-border)]">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--couples-muted)]">{view.dateKey}</p>
-            <h2 className="mt-2 text-lg font-semibold">{view.challenge.title}</h2>
-            <p className="mt-2 text-base leading-relaxed">{view.challenge.prompt}</p>
+          <article className="mt-5 rounded-[1.125rem] border border-[var(--couples-border)] bg-[var(--couples-surface)] p-4 shadow-[var(--couples-shadow-card)]">
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-[var(--couples-blush)]">
+              Today’s Love Challenge
+            </p>
+            <p className="mt-1 text-[0.8125rem] text-[var(--couples-muted)]">{view.dateKey}</p>
+            <h2 className="couples-editorial-heading mt-2 text-[1.375rem] leading-snug">{view.challenge.title}</h2>
+            <p className="mt-2 text-[0.9375rem] leading-relaxed text-[var(--couples-text)]">{view.challenge.prompt}</p>
             <p className="mt-3 text-sm text-[var(--couples-muted)]">
               {view.mineCompleted ? "You marked this done." : "You have not marked this done."}
               {view.partnerCompleted ? " Your spouse has too." : ""}
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" disabled={busy || view.mineCompleted} className="min-h-11 rounded-full bg-[var(--couples-midnight)] px-4 text-sm font-semibold text-white disabled:opacity-50" onClick={() => void post({ action: "complete" })}>
-                Mark done
+              <button type="button" disabled={busy || view.mineCompleted} className="min-h-11 rounded-full bg-[var(--couples-midnight)] px-5 text-sm font-semibold text-white disabled:opacity-50" onClick={() => void post({ action: "complete" })}>
+                {view.mineCompleted ? "Complete" : "Begin"}
               </button>
               <button type="button" disabled={busy} className="min-h-11 rounded-full px-4 text-sm font-semibold ring-1 ring-[var(--couples-border)]" onClick={() => void post({ action: "favorite", contentId: view.challenge?.id })}>
                 {view.favorite ? "Saved" : "Save"}

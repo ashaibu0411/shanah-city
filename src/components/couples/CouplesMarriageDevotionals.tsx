@@ -198,7 +198,7 @@ export function CouplesMarriageDevotionals() {
     <div className={`${couplesHubPremium.page} couples-hub-typography min-h-full`}>
       <div className="reading-page couples-reading w-full">
         <header
-          className="sticky top-0 z-30 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] text-white couples-page-header"
+          className="couples-page-header"
         >
           <Link
             href="/couples/marriage"
@@ -296,7 +296,7 @@ export function CouplesMarriageDevotionals() {
                           {todayDevotional.title}
                         </h3>
                         {dailyScripture?.reference ? (
-                          <p className="mt-2 text-base font-medium text-[var(--couples-gold)]">
+                          <p className="mt-2 text-base font-medium text-[var(--couples-blush)]">
                             <MarriageScriptureText text={dailyScripture.reference} />
                           </p>
                         ) : null}
@@ -352,7 +352,7 @@ export function CouplesMarriageDevotionals() {
                         <div className="p-4">
                           <div className="h-2 overflow-hidden rounded-full bg-[var(--couples-ivory)]">
                             <div
-                              className="h-full rounded-full bg-[var(--couples-gold)] transition-[width]"
+                              className="h-full rounded-full bg-[var(--couples-midnight)] transition-[width]"
                               style={{ width: `${pct}%` }}
                             />
                           </div>
@@ -543,7 +543,7 @@ export function CouplesMarriageDevotionals() {
                 Mark as Read
               </CouplesPrimaryButton>
             ) : readingDevotional.readByMe ? (
-              <p className="mt-10 text-center text-sm font-medium text-[var(--couples-gold)]">Marked as read</p>
+              <p className="mt-10 text-center text-sm font-medium text-[var(--couples-blush)]">Marked as read</p>
             ) : null}
           </article>
         </div>

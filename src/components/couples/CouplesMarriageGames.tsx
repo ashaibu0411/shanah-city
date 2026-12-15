@@ -313,7 +313,7 @@ export function CouplesMarriageGames({ initialSessionId = null }: { initialSessi
       {!gameOpen ? (
         <div className="mx-auto w-full max-w-lg">
           <header
-            className="sticky top-0 z-30 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] text-white couples-page-header"
+            className="couples-page-header"
           >
             <Link
               href="/couples/marriage"
@@ -398,7 +398,7 @@ export function CouplesMarriageGames({ initialSessionId = null }: { initialSessi
             {triviaRevealed ? (
               <div className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-[var(--couples-border)]">
                 <p className="text-sm leading-relaxed text-[var(--couples-text)]">{triviaCard.answer}</p>
-                <p className="mt-2 text-xs font-semibold text-[var(--couples-gold)]">{triviaCard.reference}</p>
+                <p className="mt-2 text-xs font-semibold text-[var(--couples-blush)]">{triviaCard.reference}</p>
                 {triviaPicked !== triviaOptions.correct ? (
                   <p className="mt-2 text-xs text-[var(--couples-muted)]">No worries — talk through it together.</p>
                 ) : null}

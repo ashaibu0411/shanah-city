@@ -368,13 +368,13 @@ export function CouplesLoveNotes() {
           className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center motion-reduce:hidden"
           aria-hidden
         >
-          <span className="love-notes-send-heart text-6xl text-[var(--couples-gold)]">♥</span>
+          <span className="love-notes-send-heart text-6xl text-[var(--couples-blush)]">♥</span>
         </div>
       ) : null}
 
       <div className="mx-auto w-full max-w-lg">
         <header
-          className="sticky top-0 z-20 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] text-white couples-page-header"
+          className="couples-page-header"
         >
           <Link
             href="/couples/marriage"
@@ -391,7 +391,7 @@ export function CouplesLoveNotes() {
           <button
             type="button"
             disabled={locked}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--couples-gold)] text-2xl font-light text-white transition hover:brightness-110 active:scale-95 disabled:opacity-40"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--couples-midnight)] text-2xl font-light text-white transition hover:brightness-110 active:scale-95 disabled:opacity-40"
             aria-label="Write a new love note"
             onClick={() => setComposerOpen(true)}
           >
@@ -418,7 +418,7 @@ export function CouplesLoveNotes() {
               </div>
 
               {unreadCount > 0 && tab === "notes" ? (
-                <p className="mt-3 text-xs font-semibold text-[var(--couples-gold)]">
+                <p className="mt-3 text-xs font-semibold text-[var(--couples-blush)]">
                   {unreadCount} unread from {partnerName}
                 </p>
               ) : null}
@@ -427,7 +427,7 @@ export function CouplesLoveNotes() {
                 <div className="mt-4 rounded-[1.125rem] border border-[var(--couples-border)] bg-[var(--couples-surface)] px-4 py-3 text-sm text-[var(--couples-muted)]">
                   <p>
                     Push alerts say a note arrived — not the message itself. Manage notifications in{" "}
-                    <Link href="/profile" className="font-semibold text-[var(--couples-gold)]">
+                    <Link href="/profile" className="font-semibold text-[var(--couples-blush)]">
                       Profile
                     </Link>
                     .
@@ -484,12 +484,24 @@ export function CouplesLoveNotes() {
                           type="button"
                           onClick={() => void openNote(note)}
                           className={`flex w-full gap-3 rounded-[1.375rem] p-4 text-left transition active:scale-[0.99] motion-reduce:transition-none ${
-                            note.isUnread ? "ring-2 ring-[var(--couples-gold)]/70" : ""
+                            note.isUnread ? "ring-2 ring-[var(--couples-blush)]/70" : ""
                           }`}
                           style={{ backgroundColor: bg }}
                         >
-                          <span className="text-xl" aria-hidden>
-                            {note.noteType === "scripture" ? "📖" : "💌"}
+                          <span
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--couples-blush)_12%,var(--couples-surface))] text-[var(--couples-midnight)]"
+                            aria-hidden
+                          >
+                            {note.noteType === "scripture" ? (
+                              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
+                                <path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v16H7.5A2.5 2.5 0 0 0 5 21.5V5.5Z" stroke="currentColor" strokeWidth="1.75" />
+                              </svg>
+                            ) : (
+                              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
+                                <rect x="4" y="5" width="16" height="14" rx="2" stroke="currentColor" strokeWidth="1.75" />
+                                <path d="m4 8 8 5 8-5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+                              </svg>
+                            )}
                           </span>
                           <span className="min-w-0 flex-1">
                             <p className="font-[family-name:var(--font-couples-display)] text-[0.9375rem] font-semibold leading-snug text-[var(--couples-text)] line-clamp-3">

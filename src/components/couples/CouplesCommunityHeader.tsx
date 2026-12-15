@@ -10,7 +10,7 @@ export function CouplesCommunityHeader() {
 
   return (
     <header
-      className="sticky top-0 z-30 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] text-white couples-page-header"
+      className="couples-page-header"
     >
       <Link
         href={couplesCommunityHubBackPath()}

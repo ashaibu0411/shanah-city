@@ -192,7 +192,7 @@ export function CouplesNotifySettings() {
 
   return (
     <div className="couples-hub-page couples-hub-typography min-h-full">
-      <header className="sticky top-0 z-30 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] text-white couples-page-header">
+      <header className="couples-page-header">
         <Link href="/couples/marriage" className="flex h-11 w-11 items-center justify-center text-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Back">
           ‹
         </Link>

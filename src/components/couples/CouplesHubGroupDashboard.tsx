@@ -175,7 +175,7 @@ export function CouplesHubGroupDashboard({
         <div className="px-[var(--couples-page-padding)] pt-1">
           <button
             type="button"
-            className="inline-flex min-h-[2.75rem] items-center gap-1.5 text-sm font-semibold text-[var(--couples-gold)] transition active:opacity-80"
+            className="inline-flex min-h-[2.75rem] items-center gap-1.5 text-sm font-semibold text-[var(--couples-blush)] transition active:opacity-80"
             onClick={() => setHubView("landing")}
           >
             <span className="text-lg font-light" aria-hidden>‹</span>
