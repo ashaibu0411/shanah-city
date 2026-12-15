@@ -6,8 +6,8 @@ import { MiracleWallHomeSection } from "@/components/home/MiracleWallHomeSection
 import { PrayerHomeBanner } from "@/components/meetings/PrayerHomeBanner";
 import { UpperRoomHomeCard } from "@/components/upper-room/UpperRoomHomeCard";
 import { AboutShanahHomeLink } from "@/components/home/premium/AboutShanahHomeLink";
+import { PrayerFastingHomePromos } from "@/components/home/PrayerFastingHomePromos";
 
-import Link from "next/link";
 import { useApp } from "@/components/app/AppProvider";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { UrgentNewsHomeStrip } from "@/components/home/UrgentNewsHomeStrip";
@@ -58,13 +58,7 @@ export function PremiumHomeMobile({
         <AppHomePromos>
           <UpperRoomHomeCard />
           <PrayerHomeBanner variant="mobile" />
-          <Link href="/fasting-prayer-2027" className="home-fasting-banner">
-            <span className="home-fasting-banner__copy">
-              <span className="home-fasting-banner__kicker">November 30 – December 13</span>
-              <span className="home-fasting-banner__title">Fasting &amp; Praying into 2027</span>
-            </span>
-            <span className="home-fasting-banner__action">Open guide</span>
-          </Link>
+          <PrayerFastingHomePromos variant="mobile" />
           <MiracleWallHomeSection />
           {urgentAlerts.length > 0 ? (
             <UrgentNewsHomeStrip

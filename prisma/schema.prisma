@@ -4796,3 +4796,11 @@ model UpperRoomControl {
   updatedAt DateTime @updatedAt
   updatedBy String?
 }
+
+/** Admin archive / restore / extend controls for fasting & prayer programs. */
+model PrayerFastingProgramControl {
+  id        String   @id
+  stateJson String
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}

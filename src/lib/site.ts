@@ -76,6 +76,7 @@ export const site = {
     { label: "About Us", href: "/about", icon: "✦" },
     { label: "Media", href: "/live", icon: "▶" },
     { label: "Devotions", href: "/devotions", icon: "✦" },
+    { label: "Spiritual Resources", href: "/spiritual-resources", icon: "✝" },
     { label: "Meetings", href: "/meetings", icon: "▣" },
     { label: "Community", href: "/community", icon: "♡" },
     { label: "Groups", href: "/groups", icon: "◉" },

@@ -30,6 +30,11 @@ const resources = [
   { title: "Give", href: "/giving", description: "Support the work of ministry in Aurora and beyond." },
   { title: "Download the app", href: "/app", description: "Take sermons, devotionals and the church calendar with you." },
   { title: "Daily devotionals", href: "/devotions", description: "Spend time in the Word throughout the week." },
+  {
+    title: "Spiritual Resources",
+    href: "/spiritual-resources",
+    description: "Prayer guides and past fasting programs kept for reflection.",
+  },
   { title: "Contact us", href: "/contact", description: "Talk with our team about your next step." },
 ];
 

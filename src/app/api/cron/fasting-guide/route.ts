@@ -6,6 +6,8 @@ import { prisma } from "@/lib/db";
 import { fastingGuideDay, fastingGuideNotifySlotDue, fastingGuideSlotYieldsToUpperRoom } from "@/lib/fasting-guide-2026";
 import { fastingGuidePushPayload } from "@/lib/fasting-guide-notify-payload";
 import { isFastingGuideReminderEnabled } from "@/lib/fasting-guide-reminder-config-server";
+import { FASTING_PRAYING_2027_PROGRAM_ID } from "@/lib/prayer-fasting-programs";
+import { programNotificationsAllowed } from "@/lib/prayer-fasting-program-server";
 import {
   isAndroidNativePushConfigured,
   isIosNativePushConfigured,
@@ -45,6 +47,9 @@ async function sendAdministratorDeviceTest(userId: string) {
       { status: 403 },
     );
   }
+  if (!(await programNotificationsAllowed(FASTING_PRAYING_2027_PROGRAM_ID))) {
+    return NextResponse.json({ skipped: true, reason: "program_archived", test: true });
+  }
 
   const day = fastingGuideDay() ?? 1;
   const payload = fastingGuidePushPayload(day, "prayer_morning");
@@ -67,6 +72,9 @@ async function sendAdministratorDeviceTest(userId: string) {
 }
 
 async function run() {
+  if (!(await programNotificationsAllowed(FASTING_PRAYING_2027_PROGRAM_ID))) {
+    return NextResponse.json({ skipped: true, reason: "program_archived" });
+  }
   const slot = fastingGuideNotifySlotDue();
   if (!slot) {
     return NextResponse.json({ skipped: true, reason: "outside_daily_denver_window" });
