@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" data-variant="warm">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Music</title>
+  <link rel="stylesheet" href="worship-preview.css" />
+</head>
+<body>
+  <div class="preview-banner">Preview · Music hub · warm · <a href="../studio/index.html">Studio variant</a> · <a href="../index.html">Compare</a></div>
+  <div class="shell">
+
+    <header class="topbar">
+      <a class="icon-btn" href="01-dashboard.html" aria-label="Back">‹</a>
+      <h1>Music</h1>
+      <a class="icon-btn" href="02-search.html" aria-label="Search">⌕</a>
+      <button type="button" class="icon-btn" onclick="toggleTheme()" aria-label="Toggle theme">◐</button>
+    </header>
+    <main class="page">
+      <p class="eyebrow">Practice &amp; repertoire</p>
+      <h2 class="page-title">Music</h2>
+      <p class="lede">Setlists, recordings, and rehearsal room in one place.</p>
+      <div class="toolbar">
+        <a class="seg on" href="music.html">Overview</a>
+        <a class="seg" href="03-setlists.html">Setlists</a>
+        <a class="seg" href="04-recordings.html">Recordings</a>
+        <a class="seg" href="05-rehearsal.html">Rehearsal</a>
+      </div>
+      <a class="music-tile" href="03-setlists.html" style="margin-bottom:0.65rem"><h3>Setlists</h3><p>Current week · favorites · library</p></a>
+      <a class="music-tile" href="04-recordings.html" style="margin-bottom:0.65rem"><h3>Recordings</h3><p>Full mixes and vocal / instrumental parts</p></a>
+      <a class="music-tile" href="05-rehearsal.html"><h3>Rehearsal Room</h3><p>Part practice, segments, and takes</p></a>
+    </main>
+
+    <nav class="tabs-bottom" aria-label="Worship">
+      <a class="" href="01-dashboard.html"><span class="ico" aria-hidden="true">⌂</span>Home</a>
+      <a class="active" href="music.html"><span class="ico" aria-hidden="true">♪</span>Music</a>
+      <a class="" href="06-schedule.html"><span class="ico" aria-hidden="true">▦</span>Schedule</a>
+      <a class="" href="07-connect.html"><span class="ico" aria-hidden="true">◎</span>Connect</a>
+      <a class="" href="08-team.html"><span class="ico" aria-hidden="true">···</span>More</a>
+    </nav>
+  </div>
+  <script>
+    function toggleTheme() {
+      const root = document.documentElement;
+      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    }
+  </script>
+</body>
+</html>

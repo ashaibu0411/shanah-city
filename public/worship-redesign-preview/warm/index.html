@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" data-variant="warm">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Shanah Worship — Warm</title>
+  <link rel="stylesheet" href="worship-preview.css" />
+</head>
+<body>
+  <div class="preview-banner">Preview · Warm proposed · not production · <a href="../studio/index.html">Studio variant</a> · <a href="../index.html">Compare</a></div>
+  <div class="shell">
+
+    <header class="topbar">
+      <a class="icon-btn" href="../index.html" aria-label="Back">‹</a>
+      <h1>Shanah Worship</h1>
+      <a class="icon-btn" href="02-search.html" aria-label="Search">⌕</a>
+      <button type="button" class="icon-btn" onclick="toggleTheme()" aria-label="Toggle theme">◐</button>
+    </header>
+    <main class="page">
+      <p class="eyebrow">Warm proposal</p>
+      <h2 class="page-title">Warm workspace</h2>
+      <p class="lede">Five destinations · Music hub · Search in every top bar · Assignment before Connect.</p>
+      <div class="card">
+        <div class="list-item"><div class="grow"><p class="t"><a href="01-dashboard.html">Dashboard</a></p><p class="meta">Next assignment first</p></div></div>
+        <div class="list-item"><div class="grow"><p class="t"><a href="02-search.html">Search</a></p><p class="meta">Centralized</p></div></div>
+        <div class="list-item"><div class="grow"><p class="t"><a href="music.html">Music</a></p><p class="meta">Setlists · Recordings · Rehearsal</p></div></div>
+        <div class="list-item"><div class="grow"><p class="t"><a href="06-schedule.html">Schedule</a></p><p class="meta">Availability</p></div></div>
+        <div class="list-item"><div class="grow"><p class="t"><a href="07-connect.html">Connect</a></p><p class="meta">Team conversation</p></div></div>
+        <div class="list-item"><div class="grow"><p class="t"><a href="08-team.html">More / Team</a></p><p class="meta">Academy · Resources</p></div></div>
+        <div class="list-item"><div class="grow"><p class="t"><a href="09-academy.html">Academy</a></p><p class="meta">Training</p></div></div>
+        <div class="list-item"><div class="grow"><p class="t"><a href="10-desktop.html">Desktop</a></p><p class="meta">Unified shell + planner link</p></div></div>
+      </div>
+    </main>
+
+    <nav class="tabs-bottom" aria-label="Worship">
+      <a class="active" href="01-dashboard.html"><span class="ico" aria-hidden="true">⌂</span>Home</a>
+      <a class="" href="music.html"><span class="ico" aria-hidden="true">♪</span>Music</a>
+      <a class="" href="06-schedule.html"><span class="ico" aria-hidden="true">▦</span>Schedule</a>
+      <a class="" href="07-connect.html"><span class="ico" aria-hidden="true">◎</span>Connect</a>
+      <a class="" href="08-team.html"><span class="ico" aria-hidden="true">···</span>More</a>
+    </nav>
+  </div>
+  <script>
+    function toggleTheme() {
+      const root = document.documentElement;
+      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    }
+  </script>
+</body>
+</html>

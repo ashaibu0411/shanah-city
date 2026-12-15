@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en" data-variant="studio">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>More</title>
+  <link rel="stylesheet" href="worship-preview.css" />
+</head>
+<body>
+  <div class="preview-banner">Preview · More · studio · <a href="../warm/index.html">Warm variant</a> · <a href="../index.html">Compare</a></div>
+  <div class="shell">
+
+    <header class="topbar">
+      <a class="icon-btn" href="01-dashboard.html" aria-label="Back">‹</a>
+      <h1>More</h1>
+      <a class="icon-btn" href="02-search.html" aria-label="Search">⌕</a>
+      <button type="button" class="icon-btn" onclick="toggleTheme()" aria-label="Toggle theme">◐</button>
+    </header>
+    <main class="page">
+      <p class="eyebrow">Workspace</p>
+      <h2 class="page-title">More</h2>
+      <div class="card">
+        <h3>Worship team</h3>
+        <div class="list-item"><div class="thumb">WL</div><div class="grow"><p class="t">Worship Lead</p><p class="meta">Leader</p></div></div>
+        <div class="list-item"><div class="thumb">A</div><div class="grow"><p class="t">You</p><p class="meta">Alto</p></div></div>
+      </div>
+      <div class="card">
+        <h3>Also here</h3>
+        <div class="list-item"><div class="grow"><p class="t"><a href="09-academy.html">Worship Academy</a></p><p class="meta">Training paths</p></div></div>
+        <div class="list-item"><div class="grow"><p class="t">Resources</p><p class="meta">Charts &amp; guides</p></div></div>
+        <div class="list-item"><div class="grow"><p class="t">Song suggestions</p><p class="meta">Submit ideas</p></div></div>
+        <div class="list-item"><div class="grow"><p class="t">Worship planner</p><p class="meta">Same visual shell · separate routes &amp; permissions</p></div></div>
+      </div>
+    </main>
+
+    <nav class="tabs-bottom" aria-label="Worship">
+      <a class="" href="01-dashboard.html"><span class="ico" aria-hidden="true">⌂</span>Home</a>
+      <a class="" href="music.html"><span class="ico" aria-hidden="true">♪</span>Music</a>
+      <a class="" href="06-schedule.html"><span class="ico" aria-hidden="true">▦</span>Schedule</a>
+      <a class="" href="07-connect.html"><span class="ico" aria-hidden="true">◎</span>Connect</a>
+      <a class="active" href="08-team.html"><span class="ico" aria-hidden="true">···</span>More</a>
+    </nav>
+  </div>
+  <script>
+    function toggleTheme() {
+      const root = document.documentElement;
+      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    }
+  </script>
+</body>
+</html>
