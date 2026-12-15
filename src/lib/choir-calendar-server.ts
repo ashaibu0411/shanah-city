@@ -19,6 +19,7 @@ import {
   canManageWorshipPlan,
   canViewWorshipServicePlan,
 } from "@/lib/worship-access-server";
+import { worshipServiceDisplayTitle } from "@/lib/worship-display-title";
 import {
   combinePlanDateTime,
   worshipPartLabel,
@@ -60,7 +61,7 @@ function planServiceEvent(plan: WorshipServicePlan, userId: string): ChoirCalend
   if (plan.status !== "published") return null;
   const mine = plan.team.find((member) => member.userId === userId);
   const planKey = choirPlanKey(plan.serviceDate, plan.serviceTime);
-  const title = plan.title?.trim() || "Sunday Service";
+  const title = worshipServiceDisplayTitle(plan);
   return {
     id: `worship-service-${planKey}`,
     sourceType: "worship-plan",
@@ -87,7 +88,7 @@ function planRehearsalEvent(plan: WorshipServicePlan): ChoirCalendarEvent | null
   if (plan.status !== "published" || !plan.rehearsalDate?.trim()) return null;
   const planKey = choirPlanKey(plan.serviceDate, plan.serviceTime);
   const rehearsalTime = plan.rehearsalTime?.trim() || "19:00";
-  const title = `Rehearsal — ${plan.title?.trim() || "Sunday Service"}`;
+  const title = `Rehearsal — ${worshipServiceDisplayTitle(plan)}`;
   return {
     id: `worship-rehearsal-${planKey}`,
     sourceType: "worship-rehearsal",

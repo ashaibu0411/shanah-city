@@ -18,6 +18,7 @@ import type {
 import { site } from "@/lib/site";
 import { listWorshipPlans } from "@/lib/worship-server";
 import { canManageWorshipPlan } from "@/lib/worship-access-server";
+import { worshipServiceDisplayTitle } from "@/lib/worship-display-title";
 import {
   combinePlanDateTime,
   serviceDateTimeLabel,
@@ -66,7 +67,7 @@ function toAssignment(
     planKey: choirPlanKey(plan.serviceDate, plan.serviceTime),
     serviceDate: plan.serviceDate,
     serviceTime: plan.serviceTime,
-    title: plan.title?.trim() || "Sunday Service",
+    title: worshipServiceDisplayTitle(plan),
     dateTimeLabel: serviceDateTimeLabel(plan.serviceDate, plan.serviceTime),
     timeLabel: worshipTimeLabel(plan.serviceTime) || plan.serviceTime,
     location: site.heroChurchName,

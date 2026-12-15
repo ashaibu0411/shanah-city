@@ -10,10 +10,9 @@ import { ChoirHomeWelcome } from "@/components/groups/choir/ChoirHomeWelcome";
 import { ChoirHomePinnedAnnouncement } from "@/components/groups/choir/ChoirHomePinnedAnnouncement";
 import { ChoirHomeTeamConversation } from "@/components/groups/choir/ChoirHomeTeamConversation";
 import { ChoirNextWorshipAssignmentCard } from "@/components/groups/choir/ChoirNextWorshipAssignmentCard";
-import { ChoirExploreNav } from "@/components/groups/choir/ChoirExploreNav";
 import { ChoirQuickActions } from "@/components/groups/choir/ChoirQuickActions";
 import { choirCalendarRehearsalsHref } from "@/lib/choir-calendar-links";
-import { choirExploreNavItems, choirHomeQuickActionLinks } from "@/lib/choir-home-links";
+import { choirHomeQuickActionLinks } from "@/lib/choir-home-links";
 import { ChoirUpcomingRehearsal } from "@/components/groups/choir/ChoirUpcomingRehearsal";
 import { ChoirAnnouncements } from "@/components/groups/choir/ChoirAnnouncements";
 import { ChoirPreparationChecklist } from "@/components/groups/choir/ChoirPreparationChecklist";
@@ -40,9 +39,10 @@ export function ChoirGroupDashboard({
   onSectionChange,
   onOpenChat,
   onOpenCalendar,
-  onOpenInfo,
+  onOpenInfo: _onOpenInfo,
   onOpenManage,
 }: ChoirGroupDashboardProps) {
+  void _onOpenInfo;
   const [home, setHome] = useState<ChoirHomeDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -139,9 +139,7 @@ export function ChoirGroupDashboard({
   }
 
   const quickLinks = choirHomeQuickActionLinks(groupId);
-  const calendarHref = `/groups/${SHANAH_WORSHIP_GROUP_ID}/calendar`;
   const rehearsalsSeeAllHref = choirCalendarRehearsalsHref(groupId);
-  const exploreItems = choirExploreNavItems(groupId, { isLeader });
 
   if (loading) {
     return (
@@ -180,27 +178,16 @@ export function ChoirGroupDashboard({
         <ChoirHomePinnedAnnouncement announcement={home.pinnedLeadershipAnnouncement} />
       ) : null}
 
-      {home.canAccessTeamChat && home.chatContext ? (
-        <ChoirHomeTeamConversation
-          chatContext={home.chatContext}
-          fullConversationHref={home.teamConnectChatHref}
-          unreadCount={home.chatUnreadCount}
-        />
-      ) : null}
-
-      <ChoirQuickActions
-        setlistsHref={quickLinks.setlists}
-        myScheduleHref={quickLinks.mySchedule}
-        recordingsHref={quickLinks.recordings}
-        rehearsalRoomHref={home.rehearsalRoomHref}
-        worshipTeamHref={quickLinks.worshipTeam}
-        worshipAcademyHref={quickLinks.worshipAcademy}
-        teamConnectHref={quickLinks.teamConnect}
-      />
-
+      {/* Sprint A home order: assignment → preparation → rehearsal → music → compact connect → announcements */}
       <ChoirNextWorshipAssignmentCard
         assignment={home.assignment}
         upcomingPreview={home.upcomingServicePreview}
+      />
+
+      <ChoirPreparationChecklist
+        planKey={home.preparationPlanKey}
+        checked={checked}
+        onChange={updatePreparation}
       />
 
       <ChoirUpcomingRehearsal
@@ -210,7 +197,21 @@ export function ChoirGroupDashboard({
         onManageSchedule={onOpenCalendar}
       />
 
-      <ChoirExploreNav items={exploreItems} />
+      <ChoirQuickActions
+        setlistsHref={quickLinks.setlists}
+        recordingsHref={quickLinks.recordings}
+        rehearsalRoomHref={home.rehearsalRoomHref}
+      />
+
+      {home.canAccessTeamChat && home.chatContext ? (
+        <ChoirHomeTeamConversation
+          chatContext={home.chatContext}
+          fullConversationHref={home.teamConnectChatHref}
+          unreadCount={home.chatUnreadCount}
+        />
+      ) : null}
+
+      <ChoirAnnouncements items={home.announcements} />
 
       {isLeader ? (
         <button
@@ -221,14 +222,6 @@ export function ChoirGroupDashboard({
           Manage worship team →
         </button>
       ) : null}
-
-      <ChoirAnnouncements items={home.announcements} />
-
-      <ChoirPreparationChecklist
-        planKey={home.preparationPlanKey}
-        checked={checked}
-        onChange={updatePreparation}
-      />
 
       <ChoirWordForTeam />
     </div>

@@ -25,6 +25,7 @@ import { getEvents } from "@/lib/event-server";
 import { site } from "@/lib/site";
 import { listWorshipPlans } from "@/lib/worship-server";
 import { canManageWorshipPlan } from "@/lib/worship-access-server";
+import { worshipServiceDisplayTitle } from "@/lib/worship-display-title";
 import {
   combinePlanDateTime,
   serviceDateTimeLabel,
@@ -72,7 +73,7 @@ function planToAssignmentView(
     planKey: choirPlanKey(plan.serviceDate, plan.serviceTime),
     serviceDate: plan.serviceDate,
     serviceTime: plan.serviceTime,
-    title: plan.title?.trim() || "Sunday Service",
+    title: worshipServiceDisplayTitle(plan),
     dateTimeLabel: serviceDateTimeLabel(plan.serviceDate, plan.serviceTime),
     location: site.heroChurchName,
     roleLabel: isPersonal && mine ? memberRoleLabel(mine) : null,
@@ -153,7 +154,7 @@ function pickPlanScheduledRehearsals(
         when,
         view: {
           id: `plan-rehearsal-${plan.serviceDate}-${plan.serviceTime}`,
-          title: `Rehearsal for ${plan.title?.trim() || "Sunday Service"}`,
+          title: `Rehearsal for ${worshipServiceDisplayTitle(plan)}`,
           dateLabel: date.toLocaleDateString(undefined, {
             weekday: "long",
             month: "short",

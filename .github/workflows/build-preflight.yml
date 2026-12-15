@@ -16,6 +16,8 @@ jobs:
     name: verify
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      NODE_OPTIONS: "--max-old-space-size=4096"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,3 +29,4 @@ jobs:
       - run: npm run test:fasting:guide
       - run: npm run test:theme:qa
       - run: npx tsc --noEmit
+      - run: npm run test:worship:studio-sprint-a

@@ -10,12 +10,9 @@ import type {
   ChoirMinistryAnnouncement,
 } from "@/lib/choir-announcements-types";
 import type { ChoirAnnouncementCategory } from "@/lib/choir-announcements-types";
-import {
-  createChoirAnnouncementJson,
-  deleteChoirAnnouncementJson,
-  listChoirAnnouncementsJson,
-  updateChoirAnnouncementJson,
-} from "@/lib/stores/choir-announcements-json";
+import { useDatabase } from "@/lib/use-database";
+import * as announcementsDb from "@/lib/stores/choir-announcements-db";
+import * as announcementsJson from "@/lib/stores/choir-announcements-json";
 
 function excerpt(text: string, max = 160) {
   const trimmed = text.trim();
@@ -27,22 +24,6 @@ function announcementsPageHref(groupId: string, announcementId?: string) {
   const base = `/groups/${encodeURIComponent(groupId)}/announcements`;
   if (!announcementId) return base;
   return `${base}#announcement-${encodeURIComponent(announcementId)}`;
-}
-
-function sampleAnnouncements(groupId: string): ChoirMinistryAnnouncement[] {
-  const createdAt = new Date(Date.now() - 2 * 86_400_000).toISOString();
-  return [
-    {
-      id: "sample-choir-rehearsal",
-      groupId,
-      title: "Choir rehearsal this Saturday",
-      body:
-        "Please join us Saturday at 10:00 AM in the sanctuary for choir rehearsal. Review this week's setlist and come warmed up — we'll focus on vocals for Sunday service.",
-      authorId: "sample",
-      authorName: "Worship Team",
-      createdAt,
-    },
-  ];
 }
 
 function normalizeCategory(value?: string): ChoirAnnouncementCategory {
@@ -57,7 +38,7 @@ function normalizeCategory(value?: string): ChoirAnnouncementCategory {
   return "general";
 }
 
-function toFeedItem(groupId: string, row: ChoirMinistryAnnouncement, isSample = false): ChoirAnnouncementFeedItem {
+function toFeedItem(groupId: string, row: ChoirMinistryAnnouncement): ChoirAnnouncementFeedItem {
   const body = row.body.trim();
   const title = row.title.trim() || "Team update";
   return {
@@ -71,8 +52,15 @@ function toFeedItem(groupId: string, row: ChoirMinistryAnnouncement, isSample = 
     category: normalizeCategory(row.category),
     pinned: Boolean(row.pinned),
     imagePath: row.imagePath?.trim() || undefined,
-    isSample,
+    isSample: false,
   };
+}
+
+const store = () => (useDatabase() ? announcementsDb : announcementsJson);
+
+async function listStored(groupId: string) {
+  if (useDatabase()) return announcementsDb.listChoirAnnouncementsDb(groupId);
+  return announcementsJson.listChoirAnnouncementsJson(groupId);
 }
 
 export async function assertChoirAnnouncementsAccess(user: PublicMember, groupId: string) {
@@ -95,22 +83,19 @@ export async function canManageChoirAnnouncements(user: PublicMember, groupId: s
   return canManageGroupEvents(user, groupId);
 }
 
+/** Storage only — never invents sample / demo announcements. */
 export async function listChoirAnnouncementFeed(
   groupId: string,
   limit?: number,
 ): Promise<ChoirAnnouncementFeedItem[]> {
-  const stored = await listChoirAnnouncementsJson(groupId);
-  const source = stored.length > 0 ? stored : sampleAnnouncements(groupId);
-  const isSample = stored.length === 0;
-  const items = source.map((row, index) => toFeedItem(groupId, row, isSample && index === 0));
+  const stored = await listStored(groupId);
+  const items = stored.map((row) => toFeedItem(groupId, row));
   return limit ? items.slice(0, limit) : items;
 }
 
-/** Published choir announcements from storage only (no sample placeholders). */
+/** Alias kept for callers that already exclude samples. */
 export async function listStoredChoirAnnouncementFeed(groupId: string, limit?: number) {
-  const stored = await listChoirAnnouncementsJson(groupId);
-  const items = stored.map((row) => toFeedItem(groupId, row));
-  return limit ? items.slice(0, limit) : items;
+  return listChoirAnnouncementFeed(groupId, limit);
 }
 
 export async function buildChoirAnnouncementsPagePayload(
@@ -145,18 +130,46 @@ export async function createChoirAnnouncement(
     return { error: "Title and message are required." as const };
   }
 
-  const record = await createChoirAnnouncementJson({
-    groupId,
-    title,
-    body,
-    authorId: user.id,
-    authorName: user.name,
-    category: input.category ? normalizeCategory(input.category) : "general",
-    pinned: Boolean(input.pinned),
-    imagePath: input.imagePath?.trim() || undefined,
-  });
+  const record = useDatabase()
+    ? await announcementsDb.createChoirAnnouncementDb({
+        groupId,
+        title,
+        body,
+        authorId: user.id,
+        authorName: user.name,
+        category: normalizeCategory(input.category),
+        pinned: Boolean(input.pinned),
+        imagePath: input.imagePath,
+      })
+    : await announcementsJson.createChoirAnnouncementJson({
+        groupId,
+        title,
+        body,
+        authorId: user.id,
+        authorName: user.name,
+        category: normalizeCategory(input.category),
+        pinned: Boolean(input.pinned),
+        imagePath: input.imagePath,
+      });
 
   return { announcement: toFeedItem(groupId, record) };
+}
+
+export async function updateChoirAnnouncement(
+  user: PublicMember,
+  groupId: string,
+  id: string,
+  patch: Partial<Pick<ChoirMinistryAnnouncement, "pinned" | "category" | "title" | "body" | "imagePath">>,
+) {
+  if (!(await canManageChoirAnnouncements(user, groupId))) {
+    return { error: "Leader access required." as const };
+  }
+
+  const updated = useDatabase()
+    ? await announcementsDb.updateChoirAnnouncementDb(groupId, id, patch)
+    : await announcementsJson.updateChoirAnnouncementJson(groupId, id, patch);
+  if (!updated) return { error: "Announcement not found." as const };
+  return { announcement: toFeedItem(groupId, updated) };
 }
 
 export async function setChoirAnnouncementPinned(
@@ -168,13 +181,10 @@ export async function setChoirAnnouncementPinned(
   if (!(await canManageChoirAnnouncements(user, groupId))) {
     return { error: "Leader access required." as const };
   }
-  if (id.startsWith("sample-")) {
-    return { error: "Cannot pin sample content." as const };
-  }
-  const updated = await updateChoirAnnouncementJson(groupId, id, { pinned });
-  if (!updated) {
-    return { error: "Announcement not found." as const };
-  }
+  const updated = useDatabase()
+    ? await announcementsDb.updateChoirAnnouncementDb(groupId, id, { pinned })
+    : await announcementsJson.updateChoirAnnouncementJson(groupId, id, { pinned });
+  if (!updated) return { error: "Announcement not found." as const };
   return { announcement: toFeedItem(groupId, updated) };
 }
 
@@ -182,12 +192,9 @@ export async function deleteChoirAnnouncement(user: PublicMember, groupId: strin
   if (!(await canManageChoirAnnouncements(user, groupId))) {
     return { error: "Leader access required." as const };
   }
-  if (id.startsWith("sample-")) {
-    return { error: "Cannot delete sample content." as const };
-  }
-  const removed = await deleteChoirAnnouncementJson(groupId, id);
-  if (!removed) {
-    return { error: "Announcement not found." as const };
-  }
+  const ok = useDatabase()
+    ? await announcementsDb.deleteChoirAnnouncementDb(groupId, id)
+    : await announcementsJson.deleteChoirAnnouncementJson(groupId, id);
+  if (!ok) return { error: "Announcement not found." as const };
   return { ok: true as const };
 }
