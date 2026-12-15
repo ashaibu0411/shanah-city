@@ -218,6 +218,17 @@ export function CouplesMarriageDashboard({ backHref, onBack, embedded = false }:
         <SectionTitle>Grow Together in God</SectionTitle>
         <ul className="mt-2 divide-y divide-[var(--couples-border)]">
           <li>
+            <Link href="/couples/marriage/growing" className="flex min-h-11 items-center justify-between gap-3 py-2">
+              <span>
+                <span className="block text-sm font-semibold">Growing Together</span>
+                <span className="block text-xs text-[var(--couples-muted)]">
+                  One marriage. One altar. One purpose.
+                </span>
+              </span>
+              <span aria-hidden>›</span>
+            </Link>
+          </li>
+          <li>
             <Link href={dashboard?.devotion?.href ?? "/couples/marriage/devotionals"} className="flex min-h-11 items-center justify-between gap-3 py-2">
               <span>
                 <span className="block text-sm font-semibold">Marriage Devotional</span>
@@ -239,7 +250,7 @@ export function CouplesMarriageDashboard({ backHref, onBack, embedded = false }:
           </li>
           <li>
             <Link href="/couples/marriage/prayer" className="flex min-h-11 items-center justify-between gap-3 py-2">
-              <span className="text-sm font-semibold">Couples Prayer Journal</span>
+              <span className="text-sm font-semibold">Our Prayer Altar</span>
               <span aria-hidden>›</span>
             </Link>
           </li>

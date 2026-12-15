@@ -2539,6 +2539,118 @@ model CoupleTriviaRevision {
   @@index([questionId, revision])
 }
 
+/// Growing Together — Becoming One series days (importable; unpublished until ready).
+model CoupleGrowingSeriesDay {
+  id                  String   @id
+  seriesId            String
+  day                 Int
+  title               String
+  scriptureRef        String
+  body                String
+  marriageApplication String
+  prayerPointsJson    String
+  declaration         String
+  furtherStudyJson    String
+  discussionQuestion  String
+  assignment          String
+  published           Boolean  @default(false)
+  updatedAt           DateTime @updatedAt
+
+  @@unique([seriesId, day])
+  @@index([seriesId, published, day])
+}
+
+model CoupleGrowingDayProgress {
+  coupleLinkId     String
+  dayId            String
+  userId           String
+  completedAt      DateTime?
+  bookmarked       Boolean   @default(false)
+  favorite         Boolean   @default(false)
+  invitedPartnerAt DateTime?
+  updatedAt        DateTime  @updatedAt
+
+  @@id([coupleLinkId, dayId, userId])
+  @@index([coupleLinkId, userId])
+}
+
+model CouplePrayerPrayConfirm {
+  id           String   @id
+  entryId      String
+  coupleLinkId String
+  userId       String
+  prayedAt     DateTime @default(now())
+
+  @@unique([entryId, userId])
+  @@index([coupleLinkId, prayedAt])
+}
+
+model CouplePrayerAltarPrefs {
+  coupleLinkId    String
+  userId          String
+  scheduledTime   String?
+  reminderEnabled Boolean  @default(false)
+  updatedAt       DateTime @updatedAt
+
+  @@id([coupleLinkId, userId])
+}
+
+model CoupleScriptureFavorite {
+  id           String   @id
+  coupleLinkId String
+  userId       String
+  reference    String
+  translation  String   @default("ESV")
+  note         String   @default("")
+  shared       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([coupleLinkId, userId])
+}
+
+model CoupleScriptureReflection {
+  id           String   @id
+  coupleLinkId String
+  userId       String
+  reference    String
+  translation  String   @default("ESV")
+  body         String
+  shared       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([coupleLinkId, userId])
+}
+
+model CoupleScripturePlanProgress {
+  coupleLinkId String
+  planId       String
+  userId       String
+  cursor       Int      @default(0)
+  updatedAt    DateTime @updatedAt
+
+  @@id([coupleLinkId, planId, userId])
+}
+
+model CoupleSpiritualTestimony {
+  id             String   @id
+  coupleLinkId   String
+  createdBy      String
+  title          String
+  body           String
+  category       String
+  dateKey        String
+  privacy        String   @default("personal")
+  favorite       Boolean  @default(false)
+  photoKey       String?
+  sourcePrayerId String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([coupleLinkId, dateKey])
+  @@index([coupleLinkId, privacy])
+}
+
 model CoupleHubContent {
   id         String    @id
   sourceKey  String    @unique

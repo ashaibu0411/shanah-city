@@ -410,3 +410,30 @@ Recorded for later pastoral phone validation (do not block production deploys):
 
 Status: released. PR #389 → production `dpl_2GdEEouo1wQP7UVZH8EypgCL14VQ` on shanahcity.org. Curriculum remains **12 courses / 76 lessons as draft** (not published). Members see a premium homepage and upcoming-course discovery (titles/summaries only). Lesson teaching stays closed until separate publication authorization. Intimacy Corner restricted. PR #352 untouched. Trivia engine untouched.
 
+## Growing Together Phase 3 (spiritual growth & family altar)
+
+Status: in progress on `feature/couples-growing-together`. Extends existing prayer, devotion, gratitude, and shared-goal surfaces. Does not invent a competing spirituality stack. Marriage Academy stays unpublished (76 lessons). Intimacy Corner stays restricted. PR #352 untouched. Trivia engine untouched.
+
+### What this branch adds
+
+- Growing Together homepage at `/couples/marriage/growing` with subtitle “One marriage. One altar. One purpose.”
+- Becoming One 31-day series structure + Day 1 authored sample + ChatGPT import validation (`POST /api/couples/growing` action `import-days`). Days 2–31 remain unpublished placeholders until imported. Each spouse marks their own completion; never auto-completes the partner.
+- Our Prayer Altar extensions: pray-for-spouse / spiritual-growth / children / financial categories, voluntary “I prayed”, optional scheduled prayer time + reminder preference, answered-prayer → private Our Testimonies conversion.
+- Scripture Together via existing Bible API (`WEB` in-app text, independent reading progress, private-by-default reflections).
+- Our Testimonies private couple journal (categories, favorites, personal vs spouse-shared). Never auto-published to the church community.
+- Spiritual goal templates wired into Shared Goals (`?focus=spiritual`); spouse acceptance still required for shared goals.
+- Additive migration `20261215193000_couple_growing_together`. Neon recovery snapshot before apply: `snap-long-firefly-auumv2xj` (`pre-couples-growing-together-20261215`, 2026-12-15T19:17:03Z) on `br-shy-math-aujxfhs0`.
+
+### Deferred physical acceptance tests
+
+Recorded for later pastoral phone validation (do not block production deploys):
+
+- [ ] Growing Together homepage tiles and safe-area navigation on a physical iPhone.
+- [ ] Becoming One Day 1 read, bookmark, favorite, invite, independent complete for both spouses.
+- [ ] Prayer Altar “I prayed”, optional reminder preference, and spouse-category deep link.
+- [ ] Scripture Together of-the-day load with caching / rate-limit behavior.
+- [ ] Testimony create with personal vs shared visibility.
+- [ ] Spiritual goal template → spouse acceptance path.
+- [ ] Generic partner notification bodies (no prayer/reflection text in push).
+- [ ] Reduced-motion and keyboard clearance on devotion / reflection textareas.
+

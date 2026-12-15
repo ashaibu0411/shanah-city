@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CouplesLinkGate } from "@/components/couples/CouplesLinkGate";
 import {
@@ -26,6 +27,10 @@ import {
   type PrayerJournalTab,
 } from "@/lib/couple-prayer-journal-ui";
 import type { CouplesHubOverview } from "@/lib/couples-hub-types";
+
+function isPrayerCategory(value: string | null): value is CouplePrayerJournalCategoryId {
+  return COUPLE_PRAYER_JOURNAL_CATEGORIES.some((entry) => entry.id === value);
+}
 
 function TabSelector({ active, onChange }: { active: PrayerJournalTab; onChange: (tab: PrayerJournalTab) => void }) {
   const tabs: { id: PrayerJournalTab; label: string }[] = [
@@ -59,6 +64,7 @@ function TabSelector({ active, onChange }: { active: PrayerJournalTab; onChange:
 }
 
 export function CouplesPrayerJournal() {
+  const searchParams = useSearchParams();
   const [hub, setHub] = useState<CouplesHubOverview | null>(null);
   const [entries, setEntries] = useState<CouplePrayerJournalEntryView[]>([]);
   const [tab, setTab] = useState<PrayerJournalTab>("requests");
@@ -73,6 +79,8 @@ export function CouplesPrayerJournal() {
   const [category, setCategory] = useState<CouplePrayerJournalCategoryId>("our-marriage");
   const [scriptureRef, setScriptureRef] = useState("");
   const [privacy, setPrivacy] = useState<CouplePrayerJournalPrivacy>("couple");
+  const [scheduledTime, setScheduledTime] = useState("");
+  const [reminderEnabled, setReminderEnabled] = useState(false);
 
   const [detailEntry, setDetailEntry] = useState<CouplePrayerJournalEntryView | null>(null);
   const [answeredOpen, setAnsweredOpen] = useState(false);
@@ -81,8 +89,17 @@ export function CouplesPrayerJournal() {
   const [thanksgivingScripture, setThanksgivingScripture] = useState("");
   const [photoKey, setPhotoKey] = useState<string | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [prayedIds, setPrayedIds] = useState<Set<string>>(new Set());
 
   const locked = !hub?.hasActiveLink;
+
+  useEffect(() => {
+    const requested = searchParams.get("category");
+    if (isPrayerCategory(requested)) {
+      setCategory(requested);
+      setTab("add");
+    }
+  }, [searchParams]);
 
   const visible = useMemo(() => {
     if (tab === "add") return [];
@@ -232,6 +249,71 @@ export function CouplesPrayerJournal() {
     }
   }
 
+  async function markPrayed(entryId: string) {
+    setBusy(true);
+    setStatus(null);
+    const response = await fetch("/api/couples/growing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "mark-prayed", entryId }),
+    });
+    const data = await response.json();
+    setBusy(false);
+    if (!response.ok) {
+      setStatus(data.error ?? "Could not save.");
+      return;
+    }
+    setPrayedIds((prev) => new Set(prev).add(entryId));
+    setStatus("Noted that you prayed. No streaks — only faithfulness.");
+  }
+
+  async function saveAltarPrefs() {
+    setBusy(true);
+    setStatus(null);
+    const response = await fetch("/api/couples/growing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "altar-prefs",
+        scheduledTime: scheduledTime || null,
+        reminderEnabled,
+      }),
+    });
+    const data = await response.json();
+    setBusy(false);
+    if (!response.ok) {
+      setStatus(data.error ?? "Could not save prayer time.");
+      return;
+    }
+    setStatus("Prayer time preference saved. Reminders stay optional.");
+  }
+
+  async function saveGrowingTestimony(entry: CouplePrayerJournalEntryView) {
+    if (!entry.testimony?.trim()) {
+      setStatus("Add a testimony on the answered prayer first.");
+      return;
+    }
+    setBusy(true);
+    setStatus(null);
+    const response = await fetch("/api/couples/growing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "testimony-from-prayer",
+        prayerId: entry.id,
+        title: entry.title,
+        body: entry.testimony,
+      }),
+    });
+    const data = await response.json();
+    setBusy(false);
+    if (!response.ok) {
+      setStatus(data.error ?? "Could not save testimony.");
+      return;
+    }
+    setStatus("Saved to Our Testimonies (private couple journal).");
+  }
+
   return (
     <div className={`${couplesHubPremium.page} couples-hub-typography min-h-full`}>
       {celebrate ? (
@@ -262,7 +344,7 @@ export function CouplesPrayerJournal() {
           <h1
             className="min-w-0 flex-1 truncate text-center font-[family-name:var(--font-couples-display)] text-[1.05rem] font-semibold tracking-tight"
           >
-            Prayer Journal
+            Our Prayer Altar
           </h1>
           <span className="h-11 w-11 shrink-0" aria-hidden />
         </header>
@@ -274,7 +356,43 @@ export function CouplesPrayerJournal() {
             <>
               <TabSelector active={tab} onChange={setTab} />
 
+              <div className="mt-4 rounded-[var(--couples-radius-card)] bg-white p-4 shadow-sm ring-1 ring-[var(--couples-border)]">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--couples-muted)]">
+                  Optional prayer time
+                </p>
+                <p className="mt-1 text-sm text-[var(--couples-muted)]">
+                  Schedule a gentle reminder if you want one. There are no streaks or scores.
+                </p>
+                <div className="mt-3 flex flex-wrap items-end gap-3">
+                  <label className="text-sm">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-[var(--couples-muted)]">
+                      Time
+                    </span>
+                    <input
+                      type="time"
+                      className={`mt-1.5 ${couplesHubPremium.sheetInput}`}
+                      value={scheduledTime}
+                      onChange={(event) => setScheduledTime(event.target.value)}
+                    />
+                  </label>
+                  <label className="flex min-h-11 items-center gap-2 text-sm text-[var(--couples-muted)]">
+                    <input
+                      type="checkbox"
+                      checked={reminderEnabled}
+                      onChange={(event) => setReminderEnabled(event.target.checked)}
+                    />
+                    Remind me
+                  </label>
+                  <CouplesSecondaryButton disabled={busy} onClick={() => void saveAltarPrefs()}>
+                    Save preference
+                  </CouplesSecondaryButton>
+                </div>
+              </div>
+
               {error ? <p className={`mt-4 ${couplesHubPremium.sheetStatusError}`}>{error}</p> : null}
+              {status && tab !== "add" ? (
+                <p className={`mt-3 text-sm ${couplesHubPremium.sheetStatusOk}`}>{status}</p>
+              ) : null}
 
               {tab === "add" ? (
                 <div className="mt-5 rounded-[var(--couples-radius-card)] bg-white p-5 shadow-sm ring-1 ring-[var(--couples-border)]">
@@ -516,9 +634,22 @@ export function CouplesPrayerJournal() {
 
                   <div className="mt-6 flex flex-col gap-2">
                     {detailEntry.status === "praying" ? (
-                      <CouplesPrimaryButton disabled={busy} onClick={() => openAnsweredFlow(detailEntry)}>
-                        Mark as answered
-                      </CouplesPrimaryButton>
+                      <>
+                        <CouplesPrimaryButton
+                          disabled={busy || prayedIds.has(detailEntry.id)}
+                          onClick={() => void markPrayed(detailEntry.id)}
+                        >
+                          {prayedIds.has(detailEntry.id) ? "You prayed" : "I prayed"}
+                        </CouplesPrimaryButton>
+                        <CouplesSecondaryButton disabled={busy} onClick={() => openAnsweredFlow(detailEntry)}>
+                          Mark as answered
+                        </CouplesSecondaryButton>
+                      </>
+                    ) : null}
+                    {detailEntry.status === "answered" ? (
+                      <CouplesSecondaryButton disabled={busy} onClick={() => void saveGrowingTestimony(detailEntry)}>
+                        Save to Our Testimonies
+                      </CouplesSecondaryButton>
                     ) : null}
                     <button
                       type="button"

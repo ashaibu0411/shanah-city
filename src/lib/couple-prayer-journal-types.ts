@@ -11,14 +11,20 @@ export const COUPLE_PRAYER_JOURNAL_CATEGORIES = [
   },
   {
     id: "financial",
-    label: "Financial Breakthrough",
-    description: "Wisdom and provision",
+    label: "Financial & career",
+    description: "Wisdom, work and provision",
     icon: "praying-hands" as const,
   },
   {
     id: "our-marriage",
     label: "Our Marriage",
-    description: "Continued unity and love",
+    description: "Unity, love and relationship",
+    icon: "heart" as const,
+  },
+  {
+    id: "pray-for-spouse",
+    label: "Pray for my spouse",
+    description: "Intercession for your partner",
     icon: "heart" as const,
   },
   {
@@ -29,9 +35,15 @@ export const COUPLE_PRAYER_JOURNAL_CATEGORIES = [
   },
   {
     id: "our-children",
-    label: "Our Children",
+    label: "Children & family",
     description: "Health, purpose and favor",
     icon: "family" as const,
+  },
+  {
+    id: "spiritual-growth",
+    label: "Spiritual growth",
+    description: "Faith, prayer and discipleship",
+    icon: "praying-hands" as const,
   },
 ] as const;
 
