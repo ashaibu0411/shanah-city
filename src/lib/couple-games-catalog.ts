@@ -22,8 +22,8 @@ export const COUPLE_GAME_CATALOG: CoupleGameMeta[] = [
   {
     id: "bible-trivia",
     emoji: "📖",
-    title: "Marriage Bible trivia",
-    subtitle: "Scripture and wisdom for couples",
+    title: "Marriage Bible Trivia",
+    subtitle: "Authored Scripture questions with stable answers",
   },
   {
     id: "conversation",
@@ -68,63 +68,8 @@ export const KNOW_SPOUSE_QUESTIONS = [
   "What does “feeling pursued” look like for them — not just on date night?",
 ];
 
-export const BIBLE_TRIVIA = [
-  {
-    question: "In Ephesians 5, husbands are called to love their wives as Christ loved the church. What quality is named right before that command?",
-    answer: "Sacrificial love — “gave himself up” (Ephesians 5:25).",
-    reference: "Ephesians 5:25",
-  },
-  {
-    question: "Which book says two are better than one, because they have a good return for their labor?",
-    answer: "Ecclesiastes — a cord of three strands is not quickly broken (4:9–12).",
-    reference: "Ecclesiastes 4:9–12",
-  },
-  {
-    question: "What does 1 Peter 4:8 say love does?",
-    answer: "Love covers a multitude of sins.",
-    reference: "1 Peter 4:8",
-  },
-  {
-    question: "In 1 Corinthians 13, love is patient and kind. What is love NOT?",
-    answer: "Envious, boastful, rude, self-seeking, easily angered, or keeping a record of wrongs.",
-    reference: "1 Corinthians 13:4–5",
-  },
-  {
-    question: "What does Proverbs 31:10–11 celebrate about a wife of noble character?",
-    answer: "Her worth is far above jewels; her husband has full confidence in her.",
-    reference: "Proverbs 31:10–11",
-  },
-  {
-    question: "In Genesis 2:24, what happens when a man leaves his father and mother?",
-    answer: "He holds fast to his wife, and they become one flesh.",
-    reference: "Genesis 2:24",
-  },
-  {
-    question: "What counsel does Colossians 3:13 give married people about forgiveness?",
-    answer: "Bear with one another and forgive each other; as the Lord forgave you.",
-    reference: "Colossians 3:13",
-  },
-  {
-    question: "According to Hebrews 13:4, what should marriage be held in?",
-    answer: "Honor by all.",
-    reference: "Hebrews 13:4",
-  },
-  {
-    question: "In Mark 10:9, what did Jesus say about what God has joined?",
-    answer: "What God has joined together, let no one separate.",
-    reference: "Mark 10:9",
-  },
-  {
-    question: "What does Romans 12:10 say about honoring one another?",
-    answer: "Outdo one another in showing honor.",
-    reference: "Romans 12:10",
-  },
-  {
-    question: "Malachi 2:14–15 calls marriage a what?",
-    answer: "A covenant — faithfulness and godly offspring are part of God’s design.",
-    reference: "Malachi 2:14–15",
-  },
-];
+/** @deprecated Client bank retired — use /api/couples/trivia and couple-trivia bank. */
+export const BIBLE_TRIVIA: never[] = [];
 
 export const CONVERSATION_PROMPTS = [
   "What is one thing I did this week that made you feel cared for?",
@@ -145,6 +90,12 @@ export const CONVERSATION_PROMPTS = [
   "What is one thing we should start doing that would refresh us?",
   "How can we protect our Sabbath or rest day as a couple?",
   "What does forgiveness look like for the last disagreement we had?",
+  "What money conversation do we keep postponing, and what is one gentle next step?",
+  "How can we protect friendship in our marriage when the week is packed?",
+  "What is one way we handled conflict better than we used to?",
+  "Which shared memory do you want us to retell to our kids or friends this month?",
+  "What would make you feel more pursued in ordinary Tuesdays, not only on dates?",
+  "Where do you need more of my emotional presence and less of my advice?",
 ];
 
 export const THIS_OR_THAT = [
@@ -161,6 +112,10 @@ export const THIS_OR_THAT = [
   { a: "Talk it out right away", b: "Pause and pray first" },
   { a: "Beach vacation", b: "Mountain getaway" },
   { a: "Learn something new together", b: "Revisit a favorite place" },
+  { a: "Talk finances with a plan", b: "Talk finances with prayer first" },
+  { a: "Family movie night", b: "Adults-only quiet night after bedtime" },
+  { a: "Serve on a team together", b: "Invite someone for a simple meal" },
+  { a: "Write goals for the year", b: "Write gratitude for this month" },
 ];
 
 export const WEEKLY_CHALLENGES = [
@@ -175,6 +130,10 @@ export const WEEKLY_CHALLENGES = [
   "Plan a $0 date in the next 7 days and put it on the calendar now.",
   "Send your spouse a voice memo telling them why you’re grateful for them.",
   "Ask: “What can I carry for you this week?” — then follow through on one thing.",
+  "Have a 20-minute money check-in: one win, one worry, one next step — no blame.",
+  "Each share one way the other made home feel safer this month.",
+  "Choose a conflict repair phrase you both agree to use next time tension rises.",
+  "Plan one act of generosity as a couple before the week ends.",
 ];
 
 export function pickRandom<T>(items: readonly T[]): T {

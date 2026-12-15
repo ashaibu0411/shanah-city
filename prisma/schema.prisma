@@ -2459,6 +2459,57 @@ model CoupleGameMood {
   @@id([coupleLinkId, userId])
 }
 
+/** Marriage Bible Trivia — authored questions with per-question choices (never shared distractor pools). */
+model CoupleTriviaQuestion {
+  id               String   @id
+  category         String
+  difficulty       String
+  question         String
+  choicesJson      String
+  correctChoiceId  String
+  scriptureRef     String
+  translation      String   @default("ESV paraphrase noted where used")
+  explanation      String
+  takeaway         String
+  status           String   @default("review")
+  revision         Int      @default(1)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([status, category])
+  @@index([status, difficulty])
+}
+
+model CoupleTriviaRound {
+  id              String   @id
+  coupleLinkId    String
+  hostUserId      String
+  partnerUserId   String?
+  mode            String   @default("alone")
+  size            Int
+  difficulty      String?
+  category        String?
+  questionIdsJson String   @default("[]")
+  choiceOrderJson String   @default("{}")
+  answersJson     String   @default("{}")
+  cursor          Int      @default(0)
+  score           Int      @default(0)
+  status          String   @default("active")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([coupleLinkId, status])
+  @@index([hostUserId, status])
+}
+
+model CoupleTriviaSeen {
+  coupleLinkId String
+  questionId   String
+  seenAt       DateTime @default(now())
+
+  @@id([coupleLinkId, questionId])
+}
+
 model CoupleHubContent {
   id         String    @id
   sourceKey  String    @unique
