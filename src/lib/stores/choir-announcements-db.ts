@@ -1,6 +1,22 @@
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/db";
-import type { ChoirMinistryAnnouncement } from "@/lib/choir-announcements-types";
+import type {
+  ChoirAnnouncementCategory,
+  ChoirMinistryAnnouncement,
+} from "@/lib/choir-announcements-types";
+
+function normalizeCategory(value: string): ChoirAnnouncementCategory {
+  if (
+    value === "urgent" ||
+    value === "rehearsal" ||
+    value === "service" ||
+    value === "training" ||
+    value === "general"
+  ) {
+    return value;
+  }
+  return "general";
+}
 
 function mapRow(row: {
   id: string;
@@ -21,7 +37,7 @@ function mapRow(row: {
     body: row.body,
     authorId: row.authorId,
     authorName: row.authorName,
-    category: row.category,
+    category: normalizeCategory(row.category),
     pinned: row.pinned,
     imagePath: row.imagePath ?? undefined,
     createdAt: row.createdAt.toISOString(),
