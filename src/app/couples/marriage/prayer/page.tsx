@@ -1,5 +1,10 @@
+import { Suspense } from "react";
 import { CouplesPrayerJournal } from "@/components/couples/CouplesPrayerJournal";
 
 export default function CouplesPrayerJournalPage() {
-  return <CouplesPrayerJournal />;
+  return (
+    <Suspense fallback={null}>
+      <CouplesPrayerJournal />
+    </Suspense>
+  );
 }

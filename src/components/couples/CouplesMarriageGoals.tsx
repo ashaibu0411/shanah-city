@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CouplesLinkGate } from "@/components/couples/CouplesLinkGate";
@@ -26,6 +27,7 @@ import {
   type CoupleMarriageGoalRecord,
   type MarriageGoalCategory,
 } from "@/lib/couple-marriage-goal-types";
+import { SPIRITUAL_GOAL_TEMPLATES } from "@/lib/couple-growing-types";
 import type { CouplesHubOverview } from "@/lib/couples-hub-types";
 
 function categoryLabel(id: MarriageGoalCategory) {
@@ -134,6 +136,8 @@ function GoalCard({
 
 export function CouplesMarriageGoals() {
   const { user } = useAuth();
+  const searchParams = useSearchParams();
+  const spiritualFocus = searchParams.get("focus") === "spiritual";
   const [hub, setHub] = useState<CouplesHubOverview | null>(null);
   const [goals, setGoals] = useState<CoupleMarriageGoalRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -155,6 +159,13 @@ export function CouplesMarriageGoals() {
   const [status, setStatus] = useState<string | null>(null);
 
   const locked = !hub?.hasActiveLink;
+
+  useEffect(() => {
+    if (spiritualFocus) {
+      setCategory("spiritual");
+      setPersonalGoal(false);
+    }
+  }, [spiritualFocus]);
 
   const visibleGoals = useMemo(
     () =>
@@ -398,7 +409,45 @@ export function CouplesMarriageGoals() {
                 </ul>
               )}
 
-              {showPreviews ? (
+              {spiritualFocus || showPreviews ? (
+                <section className="mt-8" aria-labelledby="spiritual-goal-templates">
+                  <h2
+                    id="spiritual-goal-templates"
+                    className="text-xs font-semibold uppercase tracking-wide text-[var(--couples-muted)]"
+                  >
+                    Spiritual goal ideas
+                  </h2>
+                  <p className="mt-1 text-sm text-[var(--couples-muted)]">
+                    Shared goals still need spouse acceptance. Reminders stay optional.
+                  </p>
+                  <ul className="mt-3 grid gap-2">
+                    {SPIRITUAL_GOAL_TEMPLATES.map((template) => (
+                      <li key={template.id}>
+                        <button
+                          type="button"
+                          className="w-full rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-[var(--couples-border)]"
+                          onClick={() => {
+                            setTitle(template.title);
+                            setDescription(template.description);
+                            setCategory("spiritual");
+                            setPersonalGoal(false);
+                            setComposerOpen(true);
+                          }}
+                        >
+                          <span className="block text-sm font-semibold text-[var(--couples-text)]">
+                            {template.title}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-[var(--couples-muted)]">
+                            {template.description}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+
+              {showPreviews && !spiritualFocus ? (
                 <section className="mt-8" aria-labelledby="goal-preview-heading">
                   <h2
                     id="goal-preview-heading"

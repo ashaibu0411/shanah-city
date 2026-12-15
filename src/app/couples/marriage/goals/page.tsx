@@ -1,5 +1,10 @@
+import { Suspense } from "react";
 import { CouplesMarriageGoals } from "@/components/couples/CouplesMarriageGoals";
 
 export default function CouplesMarriageGoalsPage() {
-  return <CouplesMarriageGoals />;
+  return (
+    <Suspense fallback={null}>
+      <CouplesMarriageGoals />
+    </Suspense>
+  );
 }
