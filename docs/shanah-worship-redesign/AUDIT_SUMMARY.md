@@ -69,4 +69,7 @@ Feasible with Postgres/`ILIKE` over plans, songs, recordings, announcements (non
 
 ## Preview
 
-Protected preview URL for phone review will be recorded in `TRACKER.md` after deploy of preview-only artifacts (docs + static HTML — not replacing production routes).
+- Draft PR: https://github.com/ashaibu0411/shanah-city/pull/394  
+- Phone path (staging, Deployment Protection): https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/  
+
+Static HTML only — production worship routes unchanged. See `TRACKER.md`.

@@ -19,7 +19,7 @@ Constraint: Do not touch Couples Hub / PR #352. No production worship UI/DB/perm
 | Audit summary | Done |
 | HTML previews (10 surfaces) | Done — `docs/.../previews/` + `public/worship-redesign-preview/` |
 | Authenticated screenshot matrix (8 widths × L/D) | Blocked — needs signed-in choir account + runnable app; matrix documented |
-| Protected preview deploy for Pastor phone | Staging preview (Deployment Protection may apply) |
+| Protected preview deploy for Pastor phone | Ready on staging (Vercel login / Deployment Protection) |
 | Draft PR (docs + previews only) | Done — https://github.com/ashaibu0411/shanah-city/pull/394 (draft) |
 | Senior Pastor design approval | Not started |
 | Production redesign merge | Blocked until approval |
