@@ -20,7 +20,10 @@ import { canManageWorshipPlan } from "@/lib/worship-access-server";
 import { worshipServiceDisplayTitle } from "@/lib/worship-display-title";
 import { listWorshipPlans } from "@/lib/worship-server";
 import type { WorshipServicePlan } from "@/lib/worship-types";
-import type { ChoirTeamReadinessOverview } from "@/lib/choir-team-readiness-types";
+import type {
+  ChoirTeamReadinessMemberRow,
+  ChoirTeamReadinessOverview,
+} from "@/lib/choir-team-readiness-types";
 import { choirLeaderStudioHref } from "@/lib/choir-leader-studio-links";
 
 function comparePlan(a: WorshipServicePlan, b: WorshipServicePlan) {
@@ -87,7 +90,7 @@ export async function buildChoirTeamReadinessOverview(
     completedCount: 0,
   }));
 
-  const members = plan.team.map((member) => {
+  const members: ChoirTeamReadinessMemberRow[] = plan.team.map((member) => {
     const state = stateByUser.get(member.userId) ?? emptyChoirPreparationState();
     const status = deriveChoirPreparationStatus(state);
     const progress = preparationTaskProgress(state.checked);
@@ -97,7 +100,8 @@ export async function buildChoirTeamReadinessOverview(
         if (bucket) bucket.completedCount += 1;
       }
     }
-    const availabilityStatus = availabilityByUser.get(member.userId) ?? "unknown";
+    const availabilityStatus: ChoirTeamReadinessMemberRow["availabilityStatus"] =
+      availabilityByUser.get(member.userId) ?? "unknown";
     const unavailable = availabilityStatus === "unavailable";
     return {
       userId: member.userId,
