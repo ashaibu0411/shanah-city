@@ -156,6 +156,12 @@ export async function saveReflection(row: AcademyReflectionRow) {
   return row;
 }
 
+export async function listSharedAssignmentsForCouple(coupleLinkId: string) {
+  return (await readShape()).assignments
+    .filter((row) => row.coupleLinkId === coupleLinkId && row.shared)
+    .map((row) => ({ id: row.id, userId: row.userId, lessonId: row.lessonId }));
+}
+
 export async function listSharedAssignments(coupleLinkId: string, lessonId: string) {
   return (await readShape()).assignments.filter((row) => row.coupleLinkId === coupleLinkId && row.lessonId === lessonId && row.shared);
 }

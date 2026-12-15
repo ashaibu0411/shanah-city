@@ -118,6 +118,17 @@ async function saveKnowSpouseState(coupleLinkId: string, state: KnowSpouseStored
   });
 }
 
+export async function peekKnowSpouseForDashboard(user: PublicMember) {
+  const link = await assertActiveCoupleWorkspace(user);
+  const partnerId = partnerIdFromLink(link, user.id);
+  if (!partnerId) return null;
+  const record = await store().getCoupleGameState(link.id, COUPLE_GAME_STATE_KNOW_SPOUSE);
+  if (!record) return null;
+  const state = parseStored(record.stateJson);
+  if (!state.round) return null;
+  return { phase: phaseForUser(user.id, partnerId, state.round) };
+}
+
 export async function getKnowSpouseGameForUser(user: PublicMember) {
   const link = await assertActiveCoupleWorkspace(user);
   const partnerId = partnerIdFromLink(link, user.id);

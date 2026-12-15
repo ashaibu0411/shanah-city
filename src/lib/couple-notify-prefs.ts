@@ -31,6 +31,7 @@ const DEFAULTS: Record<CoupleNotifyCategory, boolean> = {
   anniversary: true,
   devotionReminder: false,
   academy: true,
+  stories: true,
 };
 
 const FILE = path.join(process.cwd(), "data", "couple-notify-prefs.json");
@@ -93,6 +94,7 @@ export function categoryForCoupleKind(kind: string): CoupleNotifyCategory | null
   if (kind === "anniversary") return "anniversary";
   if (kind === "devotion-reminder") return "devotionReminder";
   if (kind.startsWith("academy")) return "academy";
+  if (kind.startsWith("stories")) return "stories";
   return null;
 }
 

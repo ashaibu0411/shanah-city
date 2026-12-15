@@ -74,6 +74,7 @@ export const THEME_FIXTURE_VISITS: Record<string, string> = {
   "/groups/[id]/team": `/groups/${group}/team`,
   "/couples/marriage/academy/[courseSlug]": `/couples/marriage/academy/${THEME_QA_IDS.course}`,
   "/couples/marriage/academy/[courseSlug]/[lessonSlug]": `/couples/marriage/academy/${THEME_QA_IDS.course}/${THEME_QA_IDS.lesson}`,
+  "/couples/community/stories/[profileId]": "/couples/community/stories/theme-qa-story",
 };
 
 const ALREADY_COVERED = new Set([

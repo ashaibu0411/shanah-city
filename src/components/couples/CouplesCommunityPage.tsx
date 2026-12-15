@@ -61,6 +61,7 @@ export function CouplesCommunityPage({
         <CouplesCommunityHeader />
 
         <CouplesHubSheet overlap className="couples-community-sheet !px-[var(--couples-page-padding)] !pb-28 !pt-4">
+          <Link href="/couples/community/stories" className="mb-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--couples-text)]">Our Love Stories</Link>
           <CouplesHubTabRow
             variant="community"
             tabs={[
