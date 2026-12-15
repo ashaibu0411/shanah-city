@@ -16,7 +16,7 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | **A** | Trust & usability | **Merged** PR #395 → `2a198129` · prod `dpl_2AC27L5nGVGpCRRLUJ8JcZcc2g8F` |
 | **B** | Studio shell + 5-tab nav + Music hub | **Merged** PR #396 → `3b90f4eb` · prod `dpl_95Vkk9pFE2FReueGkhu5S5jvwwGm` |
 | **C** | Search + Studio subpages | **Merged** PR #397 → `37357e0b` · prod `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` |
-| **D** | Verification, staging cleanup, guards, deploy | In progress — this branch |
+| **D** | Verification, staging cleanup, guards, deploy | **Merged** PR #398 → `17e7c201` · prod `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` |
 
 ## Merged PRs & deployment IDs
 
@@ -24,8 +24,8 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 |--------|----|--------------|----------------------|-------|
 | A | [#395](https://github.com/ashaibu0411/shanah-city/pull/395) | `2a198129` | `dpl_2AC27L5nGVGpCRRLUJ8JcZcc2g8F` | Independently verified Ready |
 | B | [#396](https://github.com/ashaibu0411/shanah-city/pull/396) | `3b90f4eb` | `dpl_95Vkk9pFE2FReueGkhu5S5jvwwGm` | Independently verified Ready; all three Sprint B CI workflows green |
-| C | [#397](https://github.com/ashaibu0411/shanah-city/pull/397) | `37357e0b` | `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` | Staging preview OOM flake (`dpl_HiED8Nr6J2LFxb3PJi9aogSxB5R7`); prod Ready |
-| D | *(this PR)* | *(fill after merge)* | *(fill after Ready)* | Staging cleanup + script guards + regression tests |
+| C | [#397](https://github.com/ashaibu0411/shanah-city/pull/397) | `37357e0b` | `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` | Staging preview OOM flake once; prod Ready |
+| D | [#398](https://github.com/ashaibu0411/shanah-city/pull/398) | `17e7c201` | `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` | CI green (Build preflight, Ask Shepherd, Theme); staging preview Ready; prod Ready on `shanahcity.org` |
 
 Prod recovery snapshot (pre-A): `snap-polished-morning-autwl84h`
 
@@ -76,6 +76,7 @@ Prod recovery snapshot (pre-A): `snap-polished-morning-autwl84h`
 | Eliminate remaining `#d6a64c` gold-wash CTA | Done — assignment card uses `--choir-primary` |
 | Auth separation regression (tabs vs `/worship` planner) | Automated in `worship-studio-sprint-d.test.ts` |
 | Client Link nav for audio continuity | Asserted in Sprint D test (shell uses `next/link`) |
+| Merged / deploy | PR #398 → `17e7c201` / `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` |
 | Tracker updated with PRs / dpl IDs / physical tests | This file |
 
 ## Physical device tests (outstanding — not blocking deploy)
