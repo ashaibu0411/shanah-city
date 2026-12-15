@@ -446,20 +446,20 @@ export function GroupDetailView({
   const showPowerCouplesHomeHeader =
     powerCouplesHubHome && couplesHubView === "landing";
 
+  const powerCouplesPageClass = `${couplesHubPremium.page} couples-hub-typography min-h-full overflow-x-hidden`;
+  const standardGroupPageClass = [
+    groupsPremium.page,
+    "overflow-hidden",
+    showChoirHome ? "bg-[#FAF7F1] dark:bg-[var(--color-bg)]" : "",
+    isMobileApp
+      ? "-mx-4 -mt-4"
+      : "rounded-[1.5rem] border border-night-900/8 shadow-[0_8px_32px_rgba(15,23,42,0.06)]",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <div
-      className={
-        isPowerCouplesGroup
-          ? `${couplesHubPremium.page} couples-hub-typography min-h-full overflow-x-hidden ${
-              isMobileApp ? "-mx-4 -mt-4" : ""
-            }`
-          : `${groupsPremium.page} overflow-hidden ${
-              showChoirHome ? "bg-[#FAF7F1] dark:bg-[var(--color-bg)]" : ""
-            } ${
-              isMobileApp ? "-mx-4 -mt-4" : "rounded-[1.5rem] border border-night-900/8 shadow-[0_8px_32px_rgba(15,23,42,0.06)]"
-            }`
-      }
-    >
+    <div className={isPowerCouplesGroup ? powerCouplesPageClass : standardGroupPageClass}>
       {isPowerCouplesGroup ? <CouplesHubChrome /> : null}
       {isPowerCouplesGroup ? (
         showPowerCouplesHomeHeader ? (

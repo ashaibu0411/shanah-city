@@ -87,6 +87,9 @@ export function CouplesHubChrome() {
 
   useLayoutEffect(() => {
     document.body.setAttribute("data-couples-hub", "true");
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    const previousTheme = themeMeta?.getAttribute("content") ?? "";
+    themeMeta?.setAttribute("content", "#42232E");
     const viewport = window.visualViewport;
     const applyInset = () => {
       if (!viewport) return;
@@ -99,6 +102,9 @@ export function CouplesHubChrome() {
     return () => {
       document.body.removeAttribute("data-couples-hub");
       document.documentElement.style.removeProperty("--couples-keyboard-inset");
+      if (themeMeta) {
+        themeMeta.setAttribute("content", previousTheme || "#f5f2e8");
+      }
       viewport?.removeEventListener("resize", applyInset);
       viewport?.removeEventListener("scroll", applyInset);
     };

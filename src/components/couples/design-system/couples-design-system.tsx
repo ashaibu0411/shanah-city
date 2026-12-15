@@ -7,6 +7,17 @@ import { couplesHubPremium, COUPLES_HUB_HERO_IMAGE } from "@/components/couples/
 export const couplesDisplayFont = "font-[family-name:var(--font-couples-display)]";
 export const couplesUiFont = "font-[family-name:var(--font-couples-ui)]";
 
+/** Padded content column. Page background stays full-bleed. */
+export function CouplesPageBody({
+  children,
+  className = "",
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return <div className={`couples-page-body ${className}`.trim()}>{children}</div>;
+}
+
 /* 1. Page header (sub-pages; group shell uses CouplesHubGroupHeader) */
 export function CouplesPageHeader({
   title,
@@ -37,7 +48,7 @@ export function CouplesPageHeader({
         <span className="h-11 w-11 shrink-0" />
       )}
       <h1
-        className={`${couplesDisplayFont} min-w-0 flex-1 truncate text-center text-[1.05rem] font-semibold tracking-tight`}
+        className={`${couplesUiFont} min-w-0 flex-1 truncate text-center text-[1.0625rem] font-semibold tracking-tight`}
       >
         {title}
       </h1>
@@ -226,11 +237,11 @@ export function CouplesSectionHeading({
   return (
     <div className="mb-4">
       {eyebrow ? (
-        <p className="text-[0.6875rem] font-bold uppercase tracking-[0.2em] text-[var(--couples-gold)]">
+        <p className={`${couplesUiFont} text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-[var(--couples-blush)]`}>
           {eyebrow}
         </p>
       ) : null}
-      <h2 className={`${couplesDisplayFont} mt-1 text-[1.25rem] font-semibold text-[var(--couples-text)]`}>
+      <h2 className={`${couplesDisplayFont} mt-1 text-[1.375rem] font-semibold leading-snug text-[var(--couples-text)]`}>
         {title}
       </h2>
       {description ? (
@@ -507,12 +518,56 @@ export function CouplesShortcutTile({
   return (
     <Link
       href={href}
-      className={`couples-shortcut-tile couples-shortcut-tile--${tone} flex min-h-[5.5rem] w-[7.25rem] shrink-0 flex-col items-center justify-center gap-2 rounded-[1.125rem] px-3 py-3 text-center transition active:scale-[0.98] motion-reduce:transition-none`}
+      className={`couples-shortcut-tile couples-shortcut-tile--${tone} flex min-h-[5.5rem] w-[7.25rem] shrink-0 flex-col items-center justify-center gap-2 rounded-[1rem] px-3 py-3 text-center transition active:scale-[0.98] motion-reduce:transition-none`}
     >
-      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/55 text-lg shadow-sm">
+      <span className="flex h-10 w-10 items-center justify-center rounded-full">
         {icon}
       </span>
-      <span className="text-[0.8125rem] font-semibold leading-tight text-[var(--couples-text)]">{title}</span>
+      <span className={`${couplesUiFont} text-[0.8125rem] font-semibold leading-tight text-[var(--couples-text)]`}>
+        {title}
+      </span>
+    </Link>
+  );
+}
+
+/** Compact activity / pending-action row */
+export function CouplesActivityRow({
+  href,
+  title,
+  description,
+  icon,
+}: {
+  href: string;
+  title: string;
+  description?: string;
+  icon?: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className="flex min-h-11 items-center gap-3 border-b border-[var(--couples-border)] py-3 last:border-b-0"
+    >
+      {icon ? (
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--couples-blush)_12%,var(--couples-surface))] text-[var(--couples-midnight)]"
+          aria-hidden
+        >
+          {icon}
+        </span>
+      ) : null}
+      <span className="min-w-0 flex-1">
+        <span className={`${couplesUiFont} block text-[0.9375rem] font-semibold text-[var(--couples-text)]`}>
+          {title}
+        </span>
+        {description ? (
+          <span className="mt-0.5 block text-[0.8125rem] leading-snug text-[var(--couples-muted)]">
+            {description}
+          </span>
+        ) : null}
+      </span>
+      <span className="text-[var(--couples-muted)]" aria-hidden>
+        ›
+      </span>
     </Link>
   );
 }

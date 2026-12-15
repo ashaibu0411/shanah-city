@@ -8,10 +8,12 @@ export {
   CouplesMarriageFeatureCard,
   CouplesLoadingSkeleton,
   CouplesModal,
+  CouplesPageBody,
   CouplesPageHeader,
   CouplesPrimaryButton,
   CouplesProgressCard,
   CouplesSecondaryButton,
   CouplesSectionHeading,
   CouplesShortcutTile,
+  CouplesActivityRow,
 } from "./couples-design-system";

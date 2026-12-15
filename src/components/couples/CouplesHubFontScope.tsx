@@ -1,22 +1,21 @@
-import { Inter, Playfair_Display } from "next/font/google";
+"use client";
 
-const couplesUi = Inter({
+import { Cormorant_Garamond, Figtree } from "next/font/google";
+
+const couplesUi = Figtree({
   subsets: ["latin"],
   variable: "--font-couples-ui",
   display: "swap",
 });
 
-const couplesDisplay = Playfair_Display({
+const couplesDisplay = Cormorant_Garamond({
   subsets: ["latin"],
+  weight: ["500", "600"],
   variable: "--font-couples-display",
   display: "swap",
 });
 
-/** Scoped typography for Power Couples — does not replace global church fonts. */
+/** Optional scoped font override when a Couples subtree is rendered outside the root layout variables. */
 export function CouplesHubFontScope({ children }: { children: React.ReactNode }) {
-  return (
-    <div className={`${couplesUi.variable} ${couplesDisplay.variable} couples-hub-typography min-h-full`}>
-      {children}
-    </div>
-  );
+  return <div className={`${couplesUi.variable} ${couplesDisplay.variable}`}>{children}</div>;
 }

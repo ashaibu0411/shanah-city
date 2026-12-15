@@ -7216,22 +7216,25 @@ html.native-app-boot .native-boot-splash img {
 /* Power Couples premium design system */
 .couples-hub-typography {
   font-family: var(--font-couples-ui), var(--font-sans), system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
 .couples-hub-page {
-  --couples-background: #fff8f4;
+  --couples-background: #f7f4ef;
   --couples-surface: #ffffff;
-  --couples-midnight: #682d42;
-  --couples-gold: #d6b78a;
-  --couples-gold-light: #f3e6d4;
-  --couples-blush: #c98d9d;
-  --couples-mocha: #682d42;
-  --couples-text: #2a1a20;
-  --couples-muted: #6e5360;
-  --couples-border: #eadfd8;
-  --couples-sage: #e3ede5;
-  --couples-blue: #e7edf5;
-  --couples-lavender: #ede6f5;
+  --couples-midnight: #42232e;
+  --couples-gold: #5e4638;
+  --couples-ornament: #b49a72;
+  --couples-gold-light: #f3eee6;
+  --couples-blush: #79515d;
+  --couples-mocha: #42232e;
+  --couples-text: #262124;
+  --couples-muted: #62565b;
+  --couples-border: #e5dfda;
+  --couples-sage: #f1ebe4;
+  --couples-blue: #f1ebe4;
+  --couples-lavender: #f1ebe4;
   --couples-page-padding: 1.125rem;
   --couples-radius-card: 1.25rem;
   --couples-radius-button: 1rem;
@@ -7262,19 +7265,20 @@ html.native-app-boot .native-boot-splash img {
 }
 
 html.dark .couples-hub-page {
-  --couples-background: #1a1216;
-  --couples-surface: #2a1c22;
-  --couples-midnight: #682d42;
-  --couples-gold: #d6b78a;
+  --couples-background: #191619;
+  --couples-surface: #292226;
+  --couples-midnight: #42232e;
+  --couples-gold: #d5bfa0;
+  --couples-ornament: #d5bfa0;
   --couples-gold-light: #3a3228;
-  --couples-blush: #c98d9d;
-  --couples-mocha: #d6b78a;
-  --couples-text: #fff8f4;
-  --couples-muted: #d7c4cb;
-  --couples-border: #4a3540;
-  --couples-sage: #1f2a24;
-  --couples-blue: #1a2433;
-  --couples-lavender: #262033;
+  --couples-blush: #a57a86;
+  --couples-mocha: #f0e6dc;
+  --couples-text: #f7f4ef;
+  --couples-muted: #c4b8bc;
+  --couples-border: #3d3438;
+  --couples-sage: #2a2624;
+  --couples-blue: #2a2624;
+  --couples-lavender: #2a2624;
   --couples-header-text: #ffffff;
   --couples-shadow-card: 0 4px 24px rgba(0, 0, 0, 0.38);
   --couples-shadow-hero: 0 12px 40px rgba(0, 0, 0, 0.45);
@@ -7282,27 +7286,31 @@ html.dark .couples-hub-page {
 }
 
 body[data-couples-hub="true"] {
-  --couples-background: #fff8f4;
+  --couples-background: #f7f4ef;
   --couples-surface: #ffffff;
-  --couples-midnight: #682d42;
-  --couples-gold: #d6b78a;
-  --couples-gold-light: #f3e6d4;
-  --couples-blush: #c98d9d;
-  --couples-text: #2a1a20;
-  --couples-muted: #6e5360;
-  --couples-border: #eadfd8;
+  --couples-midnight: #42232e;
+  --couples-gold: #5e4638;
+  --couples-ornament: #b49a72;
+  --couples-gold-light: #f3eee6;
+  --couples-blush: #79515d;
+  --couples-mocha: #42232e;
+  --couples-text: #262124;
+  --couples-muted: #62565b;
+  --couples-border: #e5dfda;
 }
 
 html.dark body[data-couples-hub="true"] {
-  --couples-background: #1a1216;
-  --couples-surface: #2a1c22;
-  --couples-midnight: #682d42;
-  --couples-gold: #d6b78a;
+  --couples-background: #191619;
+  --couples-surface: #292226;
+  --couples-midnight: #42232e;
+  --couples-gold: #d5bfa0;
+  --couples-ornament: #d5bfa0;
   --couples-gold-light: #3a3228;
-  --couples-blush: #c98d9d;
-  --couples-text: #fff8f4;
-  --couples-muted: #d7c4cb;
-  --couples-border: #4a3540;
+  --couples-blush: #a57a86;
+  --couples-mocha: #f0e6dc;
+  --couples-text: #f7f4ef;
+  --couples-muted: #c4b8bc;
+  --couples-border: #3d3438;
 }
 
 body[data-couples-hub="true"] .app-mobile-bottom-nav,
@@ -7346,15 +7354,16 @@ body[data-couples-composer="true"] .couples-hub-dock {
   justify-content: center;
   border-radius: 0.85rem;
   color: var(--couples-muted);
-  font-size: 0.75rem;
-  font-weight: 650;
+  font-family: var(--font-couples-ui), var(--font-sans), system-ui, sans-serif;
+  font-size: 0.6875rem;
+  font-weight: 600;
   letter-spacing: 0.01em;
 }
 
 .couples-hub-dock a.is-active,
 .couples-hub-dock button.is-active {
-  background: var(--couples-midnight);
-  color: #fff8f4;
+  background: color-mix(in srgb, var(--couples-blush) 16%, var(--couples-surface));
+  color: var(--couples-midnight);
 }
 
 .couples-hub-dock__count {
@@ -7437,11 +7446,11 @@ body[data-couples-composer="true"] .couples-hub-dock {
 }
 
 .couples-feature-card--marriage {
-  background: linear-gradient(135deg, var(--couples-mocha) 0%, var(--couples-gold) 100%);
+  background: var(--couples-midnight);
 }
 
 .couples-feature-card--community {
-  background: linear-gradient(125deg, #5c2a32 0%, #7a3d48 45%, #9a5560 100%);
+  background: color-mix(in srgb, var(--couples-midnight) 88%, var(--couples-blush));
 }
 
 .couples-hero-banner__gradient {
@@ -7461,20 +7470,19 @@ body[data-couples-composer="true"] .couples-hub-dock {
     0 4px 16px rgba(0, 0, 0, 0.45);
 }
 
-.couples-shortcut-tile--sage {
-  background: var(--couples-sage);
-}
-.couples-shortcut-tile--blush {
-  background: var(--couples-blush);
-}
-.couples-shortcut-tile--blue {
-  background: var(--couples-blue);
-}
-.couples-shortcut-tile--lavender {
-  background: var(--couples-lavender);
-}
+.couples-shortcut-tile--sage,
+.couples-shortcut-tile--blush,
+.couples-shortcut-tile--blue,
+.couples-shortcut-tile--lavender,
 .couples-shortcut-tile--gold {
-  background: var(--couples-gold-light);
+  background: var(--couples-surface);
+  border: 1px solid var(--couples-border);
+  box-shadow: var(--couples-shadow-card);
+}
+.couples-shortcut-tile span:first-child {
+  background: color-mix(in srgb, var(--couples-blush) 12%, var(--couples-surface));
+  color: var(--couples-midnight);
+  box-shadow: none;
 }
 
 .couples-hub-home-header__bell button,
@@ -7594,41 +7602,18 @@ body[data-couples-composer="true"] .couples-hub-dock {
   color: var(--couples-sheet-text);
 }
 
-.couples-tile-tone-calendar {
-  background: linear-gradient(160deg, rgba(125, 211, 252, 0.45), rgba(14, 165, 233, 0.12));
-  border: 1px solid rgba(125, 211, 252, 0.28);
-}
-.couples-tile-tone-date-night {
-  background: linear-gradient(160deg, rgba(251, 146, 120, 0.5), rgba(234, 88, 12, 0.12));
-  border: 1px solid rgba(251, 146, 120, 0.3);
-}
-.couples-tile-tone-love-notes {
-  background: linear-gradient(160deg, rgba(244, 114, 182, 0.45), rgba(219, 39, 119, 0.12));
-  border: 1px solid rgba(244, 114, 182, 0.28);
-}
-.couples-tile-tone-check-in {
-  background: linear-gradient(160deg, rgba(96, 165, 250, 0.42), rgba(37, 99, 235, 0.12));
-  border: 1px solid rgba(96, 165, 250, 0.28);
-}
-.couples-tile-tone-prayer {
-  background: linear-gradient(160deg, rgba(251, 191, 36, 0.42), rgba(180, 83, 9, 0.12));
-  border: 1px solid rgba(251, 191, 36, 0.28);
-}
-.couples-tile-tone-goals {
-  background: linear-gradient(160deg, rgba(250, 204, 21, 0.42), rgba(161, 98, 7, 0.12));
-  border: 1px solid rgba(250, 204, 21, 0.28);
-}
-.couples-tile-tone-devotionals {
-  background: linear-gradient(160deg, rgba(110, 231, 183, 0.4), rgba(5, 150, 105, 0.12));
-  border: 1px solid rgba(110, 231, 183, 0.28);
-}
-.couples-tile-tone-games {
-  background: linear-gradient(160deg, rgba(192, 132, 252, 0.42), rgba(124, 58, 237, 0.12));
-  border: 1px solid rgba(192, 132, 252, 0.28);
-}
+.couples-tile-tone-calendar,
+.couples-tile-tone-date-night,
+.couples-tile-tone-love-notes,
+.couples-tile-tone-check-in,
+.couples-tile-tone-prayer,
+.couples-tile-tone-goals,
+.couples-tile-tone-devotionals,
+.couples-tile-tone-games,
 .couples-tile-tone-community {
-  background: linear-gradient(160deg, rgba(167, 139, 250, 0.35), rgba(91, 33, 182, 0.12));
-  border: 1px solid rgba(167, 139, 250, 0.25);
+  background: var(--couples-surface);
+  border: 1px solid var(--couples-border);
+  color: var(--couples-text);
 }
 
 .couples-hub-sheet .couples-hub-calendar > div > [class*="Card"] {
@@ -8170,41 +8155,68 @@ html body[data-shell="mobile"][data-couples-hub="true"] nav.app-mobile-bottom-na
   display: none !important;
 }
 
-/* One Couples page shell. The header owns the status-bar inset. Nested pages must not add a second safe-top. */
+/*
+  Couples page shell.
+  Root cause of missing margins: padding:0 on .app-main removed the app gutters.
+  Root cause of status-bar overlap: sticky headers share the document scrollport, so
+  content can pass under the iPhone status bar with viewport-fit:cover.
+  Fix: full-bleed background; fixed page headers; reserved header offset; padded content.
+*/
 html body[data-couples-hub="true"] {
-  background: #fff8f4;
+  background: #f7f4ef;
 }
 html.dark body[data-couples-hub="true"] {
-  background: #1a1216;
+  background: #191619;
 }
 html body[data-couples-hub="true"] .app-main:has(.couples-hub-page) {
   max-width: none !important;
-  padding: 0 !important;
-  background: #fff8f4 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  padding-top: 0 !important;
+  background: #f7f4ef !important;
 }
 html.dark body[data-couples-hub="true"] .app-main:has(.couples-hub-page) {
-  background: #1a1216 !important;
+  background: #191619 !important;
 }
 .couples-hub-page {
+  --couples-header-offset: calc(3.25rem + env(safe-area-inset-top, 0px));
   min-height: 100dvh;
   background: var(--couples-background);
+  padding-top: var(--couples-header-offset);
   padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px) + var(--couples-keyboard-inset, 0px));
+  overflow-x: clip;
 }
-.couples-page-header,
-.couples-hub-page > header,
-.couples-hub-group-header {
-  position: sticky;
+.couples-page-body {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 42rem;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: max(var(--couples-page-padding), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--couples-page-padding), env(safe-area-inset-right, 0px));
+}
+/* Page-level headers only. Dialog / fixed editor headers stay inside their overlay. */
+.couples-hub-page .couples-page-header,
+.couples-hub-page .couples-hub-group-header,
+.couples-hub-page .couples-hub-home-header {
+  position: fixed;
   top: 0;
-  z-index: 30;
+  right: 0;
+  left: 0;
+  z-index: 40;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--couples-header-offset);
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 0.25rem) max(0.75rem, env(safe-area-inset-right, 0px)) 0.35rem max(0.75rem, env(safe-area-inset-left, 0px)) !important;
+  background: var(--couples-midnight, #42232e) !important;
+  color: #f7f4ef;
+  backdrop-filter: none;
+}
+.couples-hub-page .couples-page-header {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  box-sizing: border-box;
-  min-height: calc(3.25rem + env(safe-area-inset-top, 0px));
-  margin: 0;
-  padding: calc(env(safe-area-inset-top, 0px) + 0.25rem) max(0.75rem, env(safe-area-inset-right, 0px)) 0.35rem max(0.75rem, env(safe-area-inset-left, 0px)) !important;
-  background: var(--couples-midnight, #682d42) !important;
-  color: #fff8f4;
 }
 .couples-page-header h1,
 .couples-hub-page > header h1 {
@@ -8212,6 +8224,10 @@ html.dark body[data-couples-hub="true"] .app-main:has(.couples-hub-page) {
   flex: 1;
   margin: 0;
   text-align: center;
+  font-family: var(--font-couples-ui), var(--font-sans), system-ui, sans-serif;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
 }
 .couples-page-header > a,
 .couples-page-header > button,
@@ -8222,4 +8238,27 @@ html.dark body[data-couples-hub="true"] .app-main:has(.couples-hub-page) {
   min-height: 2.75rem;
   align-items: center;
   justify-content: center;
+}
+/* Full-screen editors keep an in-dialog header that is not position:fixed to the viewport. */
+[role="dialog"] .couples-page-header,
+.fixed .couples-page-header {
+  position: relative;
+  top: auto;
+  right: auto;
+  left: auto;
+  z-index: 1;
+  width: 100%;
+  min-height: calc(3.25rem + env(safe-area-inset-top, 0px));
+  padding: calc(env(safe-area-inset-top, 0px) + 0.25rem) max(0.75rem, env(safe-area-inset-right, 0px)) 0.35rem max(0.75rem, env(safe-area-inset-left, 0px)) !important;
+  background: var(--couples-midnight, #42232e) !important;
+  color: #f7f4ef;
+}
+.couples-editorial-heading {
+  font-family: var(--font-couples-display), Georgia, "Times New Roman", serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--couples-text);
+}
+.couples-ornament {
+  color: var(--couples-ornament, #b49a72);
 }
