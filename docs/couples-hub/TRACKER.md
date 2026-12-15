@@ -412,9 +412,9 @@ Status: released. PR #389 → production `dpl_2GdEEouo1wQP7UVZH8EypgCL14VQ` on s
 
 ## Growing Together Phase 3 (spiritual growth & family altar)
 
-Status: in progress on `feature/couples-growing-together`. Extends existing prayer, devotion, gratitude, and shared-goal surfaces. Does not invent a competing spirituality stack. Marriage Academy stays unpublished (76 lessons). Intimacy Corner stays restricted. PR #352 untouched. Trivia engine untouched.
+Status: released. PR #391 → production `dpl_HQ51uzVY6az578gruGdtymo79U2T` on shanahcity.org. Extends existing prayer, devotion, gratitude, and shared-goal surfaces. Does not invent a competing spirituality stack. Marriage Academy stays unpublished (76 lessons). Intimacy Corner stays restricted. PR #352 untouched. Trivia engine untouched.
 
-### What this branch adds
+### What shipped
 
 - Growing Together homepage at `/couples/marriage/growing` with subtitle “One marriage. One altar. One purpose.”
 - Becoming One 31-day series structure + Day 1 authored sample + ChatGPT import validation (`POST /api/couples/growing` action `import-days`). Days 2–31 remain unpublished placeholders until imported. Each spouse marks their own completion; never auto-completes the partner.
@@ -422,7 +422,7 @@ Status: in progress on `feature/couples-growing-together`. Extends existing pray
 - Scripture Together via existing Bible API (`WEB` in-app text, independent reading progress, private-by-default reflections).
 - Our Testimonies private couple journal (categories, favorites, personal vs spouse-shared). Never auto-published to the church community.
 - Spiritual goal templates wired into Shared Goals (`?focus=spiritual`); spouse acceptance still required for shared goals.
-- Additive migration `20261215193000_couple_growing_together`. Neon recovery snapshot before apply: `snap-long-firefly-auumv2xj` (`pre-couples-growing-together-20261215`, 2026-12-15T19:17:03Z) on `br-shy-math-aujxfhs0`.
+- Additive migration `20261215193000_couple_growing_together` after Neon snapshot `snap-long-firefly-auumv2xj` (`pre-couples-growing-together-20261215`, 2026-12-15T19:17:03Z) on `br-shy-math-aujxfhs0`. After apply: couple links 4; Growing series/progress/testimony/scripture rows 0 (seeded on first open).
 
 ### Deferred physical acceptance tests
 
