@@ -54,12 +54,33 @@ function run() {
     assert.equal(byCategory[category], target, `${category} expected ${target}`);
   }
 
-  assert.ok((byStatus.published ?? 0) >= 30, "Batch 1 requires at least 30 published questions");
-  assert.equal(byStatus.published ?? 0, 30, "Phase 1 ships exactly 30 published questions");
+  assert.equal(byStatus.published ?? 0, 30, "Batch 1 remains exactly 30 published questions");
+  const batch2 = TRIVIA_BANK.filter((row) =>
+    /^trivia-biblical-couples-0(1[1-9]|2\d|3\d|40)$/.test(row.id),
+  );
+  assert.equal(batch2.length, 30, "Batch 2 must cover biblical-couples 011–040");
+  for (const item of batch2) {
+    assert.equal(item.status ?? "review", "review", `${item.id} must stay in review until pastoral publish`);
+    for (const choice of item.choices) {
+      assert.ok(!/\(set \d/.test(choice.label), `Batch 2 ${item.id} has template distractor`);
+    }
+  }
   for (const item of TRIVIA_BANK.filter((row) => (row.status ?? "review") === "published")) {
     for (const choice of item.choices) {
       assert.ok(!/\(set \d/.test(choice.label), `Published ${item.id} has template distractor`);
     }
+  }
+  // Batch 2 must not reuse Batch 1 question stems.
+  const publishedQuestions = new Set(
+    TRIVIA_BANK.filter((row) => (row.status ?? "review") === "published").map((row) =>
+      row.question.trim().toLowerCase(),
+    ),
+  );
+  for (const item of batch2) {
+    assert.ok(
+      !publishedQuestions.has(item.question.trim().toLowerCase()),
+      `Batch 2 duplicates Batch 1 stem: ${item.id}`,
+    );
   }
   const maxReuse = Math.max(0, ...distractors.values());
   assert.ok(maxReuse <= 3, `Distractor reused too often (${maxReuse})`);

@@ -57,10 +57,14 @@ export async function ensureTriviaBankSeeded() {
   const missing = TRIVIA_BANK.filter((item) => !byId.has(item.id)).map(normalizeSeed);
   if (missing.length > 0) await store().insertQuestions(missing);
 
-  // Sync published seed rows that editors have not revised (revision === 1).
+  // Sync Batch 1 published + Batch 2 authored review rows when editors have not revised (revision === 1).
   // Never overwrite pastoral edits (revision > 1).
   let synced = 0;
-  for (const seed of TRIVIA_BANK.filter((item) => (item.status ?? "review") === "published")) {
+  for (const seed of TRIVIA_BANK) {
+    const isPublishedSeed = (seed.status ?? "review") === "published";
+    const isBatch2 =
+      /^trivia-biblical-couples-0(1[1-9]|2\d|3\d|40)$/.test(seed.id);
+    if (!isPublishedSeed && !isBatch2) continue;
     const row = normalizeSeed(seed);
     const current = byId.get(row.id);
     if (!current) continue;
@@ -71,7 +75,13 @@ export async function ensureTriviaBankSeeded() {
       current.correctChoiceId === row.correctChoiceId &&
       JSON.stringify(current.choices) === JSON.stringify(row.choices);
     if (same) continue;
-    await store().upsertQuestion({ ...row, revision: 1, createdAt: current.createdAt });
+    await store().upsertQuestion({
+      ...row,
+      // Preserve pastoral publish if an editor already published a Batch 2 id.
+      status: current.status === "published" ? "published" : row.status,
+      revision: 1,
+      createdAt: current.createdAt,
+    });
     synced += 1;
   }
 

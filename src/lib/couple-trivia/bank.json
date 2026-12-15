@@ -521,21 +521,21 @@
       },
       {
         "id": "b",
-        "label": "Treating sexuality as a reward chart (set 1.28)"
+        "label": "Boaz and Ruth became Israel and Judah"
       },
       {
         "id": "c",
-        "label": "Ignoring in-law tension until it explodes (set 1.29)"
+        "label": "Jacob and Rachel became Israel and Leah"
       },
       {
         "id": "d",
-        "label": "Calling bitterness “just being honest” (set 1.30)"
+        "label": "Elkanah and Hannah were renamed only after Samuel’s birth"
       }
     ],
     "correctChoiceId": "a",
     "scriptureRef": "Genesis 17",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "God renamed them in the covenant of nations and kings.",
+    "explanation": "God renamed them within the covenant promising nations and kings.",
     "takeaway": "God’s calling can redefine a couple’s future together.",
     "status": "review"
   },
@@ -547,25 +547,25 @@
     "choices": [
       {
         "id": "a",
-        "label": "Preferring image management over confession (set 1.31)"
-      },
-      {
-        "id": "b",
         "label": "Barren, and the Lord granted her conception"
       },
       {
+        "id": "b",
+        "label": "Angry with Isaac’s family and refusing travel"
+      },
+      {
         "id": "c",
-        "label": "Leaving conflict unresolved before sleep as a habit of spite (set 1.32)"
+        "label": "Unable to leave Mesopotamia by law"
       },
       {
         "id": "d",
-        "label": "Making major moves without shared prayer (set 1.33)"
+        "label": "Forbidden from joining household worship"
       }
     ],
-    "correctChoiceId": "b",
+    "correctChoiceId": "a",
     "scriptureRef": "Genesis 25:21",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Isaac pleaded with God for his wife.",
+    "explanation": "Isaac pleaded with the Lord for his wife, and she conceived.",
     "takeaway": "Bring longing and disappointment to God together.",
     "status": "review"
   },
@@ -573,30 +573,30 @@
     "id": "trivia-biblical-couples-013",
     "category": "biblical-couples",
     "difficulty": "beginner",
-    "question": "Who told Naomi, “Your people shall be my people, and your God my God”?",
+    "question": "When God brought the woman to Adam, what did Adam say she was?",
     "choices": [
       {
         "id": "a",
-        "label": "Defining headship as unilateral announcements (set 1.34)"
+        "label": "Bone of my bones and flesh of my flesh"
       },
       {
         "id": "b",
-        "label": "Defining submission as erasing conviction (set 1.35)"
+        "label": "A hired helper for the garden only"
       },
       {
         "id": "c",
-        "label": "Ruth"
+        "label": "A rival for naming the animals"
       },
       {
         "id": "d",
-        "label": "Collecting screenshots for future fights (set 1.36)"
+        "label": "A temporary companion until wealth arrived"
       }
     ],
-    "correctChoiceId": "c",
-    "scriptureRef": "Ruth 1:16",
+    "correctChoiceId": "a",
+    "scriptureRef": "Genesis 2:23",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Ruth’s vow of loyalty shaped the redemption story.",
-    "takeaway": "Covenant loyalty shows up in costly belonging.",
+    "explanation": "Adam recognized deep unity and shared humanity with his wife.",
+    "takeaway": "Speak belonging and honor over your spouse.",
     "status": "review"
   },
   {
@@ -607,22 +607,22 @@
     "choices": [
       {
         "id": "a",
-        "label": "Flirting for attention while claiming innocence (set 1.37)"
+        "label": "He offered protection and gleaning provision"
       },
       {
         "id": "b",
-        "label": "Skipping Sabbath rest as a badge of honor (set 1.38)"
+        "label": "He demanded she leave Moab immediately"
       },
       {
         "id": "c",
-        "label": "Teaching children to fear one parent (set 1.39)"
+        "label": "He hid her identity from Naomi"
       },
       {
         "id": "d",
-        "label": "He offered protection and gleaning provision"
+        "label": "He refused her any grain until harvest ended"
       }
     ],
-    "correctChoiceId": "d",
+    "correctChoiceId": "a",
     "scriptureRef": "Ruth 2",
     "translation": "ESV paraphrase noted where used",
     "explanation": "Boaz honored Ruth’s faithfulness with safety and food.",
@@ -641,21 +641,21 @@
       },
       {
         "id": "b",
-        "label": "Using sarcasm to dodge vulnerability (set 1.40)"
+        "label": "To keep him hidden from Eli forever"
       },
       {
         "id": "c",
-        "label": "Seeking control instead of covenant care (set 2.1)"
+        "label": "To never return to Shiloh again"
       },
       {
         "id": "d",
-        "label": "Keeping score of household favors (set 2.2)"
+        "label": "To name him only after Elkanah’s father"
       }
     ],
     "correctChoiceId": "a",
     "scriptureRef": "1 Samuel 1:11",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Hannah’s vow led to Samuel’s dedication.",
+    "explanation": "Hannah’s vow led to Samuel’s dedication to the Lord’s service.",
     "takeaway": "Hold open hands with God about your deepest hopes.",
     "status": "review"
   },
@@ -667,25 +667,25 @@
     "choices": [
       {
         "id": "a",
-        "label": "Treating silence as identical to peace (set 2.3)"
-      },
-      {
-        "id": "b",
         "label": "He doubted the announcement of John’s birth"
       },
       {
+        "id": "b",
+        "label": "He refused to name the child John"
+      },
+      {
         "id": "c",
-        "label": "Measuring love only by expensive gifts (set 2.4)"
+        "label": "He argued with Elizabeth in the temple court"
       },
       {
         "id": "d",
-        "label": "Avoiding hard talks until resentment hardens (set 2.5)"
+        "label": "He left the temple without blessing the people"
       }
     ],
-    "correctChoiceId": "b",
+    "correctChoiceId": "a",
     "scriptureRef": "Luke 1:18–20",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Unbelief at the promise brought temporary silence.",
+    "explanation": "Unbelief at Gabriel’s promise brought temporary silence.",
     "takeaway": "Meet surprising answers to prayer with humble trust.",
     "status": "review"
   },
@@ -697,22 +697,22 @@
     "choices": [
       {
         "id": "a",
-        "label": "Using Scripture as a weapon in arguments (set 2.6)"
-      },
-      {
-        "id": "b",
-        "label": "Delaying apologies until the other person begs (set 2.7)"
-      },
-      {
-        "id": "c",
         "label": "“Let it be to me according to your word”"
       },
       {
+        "id": "b",
+        "label": "She demanded a public sign before agreeing"
+      },
+      {
+        "id": "c",
+        "label": "She asked Joseph to decide alone first"
+      },
+      {
         "id": "d",
-        "label": "Comparing your marriage publicly for applause (set 2.8)"
+        "label": "She hid the news from Elizabeth entirely"
       }
     ],
-    "correctChoiceId": "c",
+    "correctChoiceId": "a",
     "scriptureRef": "Luke 1:38",
     "translation": "ESV paraphrase noted where used",
     "explanation": "Mary received the word with surrendered faith.",
@@ -727,25 +727,25 @@
     "choices": [
       {
         "id": "a",
-        "label": "Hiding financial choices from your spouse (set 2.9)"
+        "label": "To divorce her quietly"
       },
       {
         "id": "b",
-        "label": "Replacing prayer with endless advice-giving (set 2.10)"
+        "label": "To expose her publicly at once"
       },
       {
         "id": "c",
-        "label": "Making romance contingent on perfect behavior (set 2.11)"
+        "label": "To leave Bethlehem forever that night"
       },
       {
         "id": "d",
-        "label": "To divorce her quietly"
+        "label": "To refuse any marriage under Roman law"
       }
     ],
-    "correctChoiceId": "d",
+    "correctChoiceId": "a",
     "scriptureRef": "Matthew 1:19",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Joseph sought to spare Mary public disgrace.",
+    "explanation": "Being a just man, Joseph sought to spare Mary public disgrace.",
     "takeaway": "Even hard decisions can aim at protecting dignity.",
     "status": "review"
   },
@@ -761,21 +761,21 @@
       },
       {
         "id": "b",
-        "label": "Parenting as rivals instead of teammates (set 2.12)"
+        "label": "Apollos alone"
       },
       {
         "id": "c",
-        "label": "Equating volume with honesty (set 2.13)"
+        "label": "Felix the governor"
       },
       {
         "id": "d",
-        "label": "Waiting for feelings before keeping vows (set 2.14)"
+        "label": "Barnabas only"
       }
     ],
     "correctChoiceId": "a",
     "scriptureRef": "Romans 16:3–4",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Paul thanks them for costly courage.",
+    "explanation": "Paul thanks them for costly courage on his behalf.",
     "takeaway": "Shared ministry can include sacrificial bravery.",
     "status": "review"
   },
@@ -787,25 +787,25 @@
     "choices": [
       {
         "id": "a",
-        "label": "Treating covenant as a renewable subscription (set 2.15)"
-      },
-      {
-        "id": "b",
         "label": "Rebekah; after his mother’s death"
       },
       {
+        "id": "b",
+        "label": "Leah; after fleeing Esau"
+      },
+      {
         "id": "c",
-        "label": "Seeking counsel only to win the fight (set 2.16)"
+        "label": "Rachel; after Laban’s feast"
       },
       {
         "id": "d",
-        "label": "Neglecting friendship inside the marriage (set 2.17)"
+        "label": "Hannah; after the visit to Shiloh"
       }
     ],
-    "correctChoiceId": "b",
+    "correctChoiceId": "a",
     "scriptureRef": "Genesis 24:67",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Marriage companionship met Isaac’s mourning.",
+    "explanation": "Isaac loved Rebekah and was comforted after Sarah’s death.",
     "takeaway": "Offer comfort as part of covenant love.",
     "status": "review"
   },
@@ -817,26 +817,26 @@
     "choices": [
       {
         "id": "a",
-        "label": "Using busyness as cover for emotional distance (set 2.18)"
-      },
-      {
-        "id": "b",
-        "label": "Demanding mind-reading instead of clear requests (set 2.19)"
-      },
-      {
-        "id": "c",
         "label": "That she was his sister"
       },
       {
+        "id": "b",
+        "label": "That she was a prophetess of Pharaoh"
+      },
+      {
+        "id": "c",
+        "label": "That she was barren by choice"
+      },
+      {
         "id": "d",
-        "label": "Confusing control with protection (set 2.20)"
+        "label": "That she served only in the royal kitchens"
       }
     ],
-    "correctChoiceId": "c",
+    "correctChoiceId": "a",
     "scriptureRef": "Genesis 12:11–13",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Fear endangered Sarah and trust.",
-    "takeaway": "Choose truthful courage over fear-based shortcuts.",
+    "explanation": "Fear led Abraham into a half-truth that endangered Sarah; Scripture records this as failure, not a pattern to imitate.",
+    "takeaway": "Choose truthful courage over fear-based shortcuts that put your spouse at risk.",
     "status": "review"
   },
   {
@@ -847,25 +847,25 @@
     "choices": [
       {
         "id": "a",
-        "label": "Outsourcing all spiritual leadership to one spouse (set 2.21)"
+        "label": "Jacob"
       },
       {
         "id": "b",
-        "label": "Mocking a spouse’s tears as weakness (set 2.22)"
+        "label": "Esau"
       },
       {
         "id": "c",
-        "label": "Postponing repentance for a more convenient week (set 2.23)"
+        "label": "Laban"
       },
       {
         "id": "d",
-        "label": "Jacob"
+        "label": "Ishmael"
       }
     ],
-    "correctChoiceId": "d",
+    "correctChoiceId": "a",
     "scriptureRef": "Genesis 27",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Favoritism and deceit fractured the family.",
+    "explanation": "Favoritism and deceit fractured the family; the text warns rather than recommends the scheme.",
     "takeaway": "Hidden alliances in marriage damage household peace.",
     "status": "review"
   },
@@ -881,15 +881,15 @@
       },
       {
         "id": "b",
-        "label": "Assuming public ministry excuses private neglect (set 2.24)"
+        "label": "No portion at all that year"
       },
       {
         "id": "c",
-        "label": "Turning every disagreement into a courtroom (set 2.25)"
+        "label": "Only what Peninnah left over"
       },
       {
         "id": "d",
-        "label": "Withholding affection as leverage (set 2.26)"
+        "label": "A portion only after the vow was paid"
       }
     ],
     "correctChoiceId": "a",
@@ -907,22 +907,22 @@
     "choices": [
       {
         "id": "a",
-        "label": "Relocating blame onto childhood forever (set 2.27)"
-      },
-      {
-        "id": "b",
         "label": "There would be a fulfillment of what the Lord spoke"
       },
       {
+        "id": "b",
+        "label": "She would never face hardship again"
+      },
+      {
         "id": "c",
-        "label": "Treating sexuality as a reward chart (set 2.28)"
+        "label": "Joseph would become high priest in Judea"
       },
       {
         "id": "d",
-        "label": "Ignoring in-law tension until it explodes (set 2.29)"
+        "label": "Her child would avoid all suffering"
       }
     ],
-    "correctChoiceId": "b",
+    "correctChoiceId": "a",
     "scriptureRef": "Luke 1:45",
     "translation": "ESV paraphrase noted where used",
     "explanation": "Belief in God’s word marked Mary’s blessing.",
@@ -932,31 +932,31 @@
   {
     "id": "trivia-biblical-couples-025",
     "category": "biblical-couples",
-    "difficulty": "beginner",
-    "question": "In which city did Aquila and Priscilla first meet Paul?",
+    "difficulty": "intermediate",
+    "question": "Which king’s marriage to Jezebel is presented as a caution about ungodly influence?",
     "choices": [
       {
         "id": "a",
-        "label": "Calling bitterness “just being honest” (set 2.30)"
+        "label": "Ahab"
       },
       {
         "id": "b",
-        "label": "Preferring image management over confession (set 2.31)"
+        "label": "Hezekiah"
       },
       {
         "id": "c",
-        "label": "Corinth"
+        "label": "Josiah"
       },
       {
         "id": "d",
-        "label": "Leaving conflict unresolved before sleep as a habit of spite (set 2.32)"
+        "label": "Jehoshaphat alone without alliance"
       }
     ],
-    "correctChoiceId": "c",
-    "scriptureRef": "Acts 18:1–3",
+    "correctChoiceId": "a",
+    "scriptureRef": "1 Kings 16:30–33; 21",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "They shared a trade and hosted gospel work.",
-    "takeaway": "Ordinary work can open doors for kingdom partnership.",
+    "explanation": "Ahab’s marriage to Jezebel is tied to idolatry and injustice; Scripture does not commend that partnership as a model.",
+    "takeaway": "Choose shared faith direction carefully; influence cuts both ways.",
     "status": "review"
   },
   {
@@ -967,22 +967,22 @@
     "choices": [
       {
         "id": "a",
-        "label": "Making major moves without shared prayer (set 2.33)"
+        "label": "Her later kindness as greater than the first"
       },
       {
         "id": "b",
-        "label": "Defining headship as unilateral announcements (set 2.34)"
+        "label": "Her ambition to seize the estate quickly"
       },
       {
         "id": "c",
-        "label": "Defining submission as erasing conviction (set 2.35)"
+        "label": "Her refusal to work in any field"
       },
       {
         "id": "d",
-        "label": "Her later kindness as greater than the first"
+        "label": "Her silence toward Naomi’s counsel"
       }
     ],
-    "correctChoiceId": "d",
+    "correctChoiceId": "a",
     "scriptureRef": "Ruth 3:10",
     "translation": "ESV paraphrase noted where used",
     "explanation": "Boaz honored Ruth’s loyal character.",
@@ -1001,21 +1001,21 @@
       },
       {
         "id": "b",
-        "label": "Collecting screenshots for future fights (set 2.36)"
+        "label": "Rebekah"
       },
       {
         "id": "c",
-        "label": "Flirting for attention while claiming innocence (set 2.37)"
+        "label": "Rachel"
       },
       {
         "id": "d",
-        "label": "Skipping Sabbath rest as a badge of honor (set 2.38)"
+        "label": "Hannah"
       }
     ],
     "correctChoiceId": "a",
     "scriptureRef": "Genesis 18:12; 21:1–3",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "God kept the promise despite skepticism.",
+    "explanation": "Sarah laughed, yet God kept the promise.",
     "takeaway": "God’s timing can outlast our doubts.",
     "status": "review"
   },
@@ -1027,56 +1027,56 @@
     "choices": [
       {
         "id": "a",
-        "label": "Teaching children to fear one parent (set 2.39)"
-      },
-      {
-        "id": "b",
         "label": "Not to take a wife from the Canaanites but from his kindred"
       },
       {
+        "id": "b",
+        "label": "To choose only the wealthiest bride available"
+      },
+      {
         "id": "c",
-        "label": "Using sarcasm to dodge vulnerability (set 2.40)"
+        "label": "To decide without any prayer"
       },
       {
         "id": "d",
-        "label": "Seeking control instead of covenant care (set 3.1)"
+        "label": "To marry Isaac to Hagar’s relatives"
       }
     ],
-    "correctChoiceId": "b",
+    "correctChoiceId": "a",
     "scriptureRef": "Genesis 24:3–4",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Abraham sought covenant alignment in marriage.",
+    "explanation": "Abraham sought covenant alignment in forming Isaac’s household.",
     "takeaway": "Shared faith direction matters in forming a household.",
     "status": "review"
   },
   {
     "id": "trivia-biblical-couples-029",
     "category": "biblical-couples",
-    "difficulty": "beginner",
-    "question": "How many years did Jacob serve for Rachel before the wedding-week deception?",
+    "difficulty": "intermediate",
+    "question": "Who was Moses’ Midianite wife, the daughter of Jethro?",
     "choices": [
       {
         "id": "a",
-        "label": "Keeping score of household favors (set 3.2)"
+        "label": "Zipporah"
       },
       {
         "id": "b",
-        "label": "Treating silence as identical to peace (set 3.3)"
+        "label": "Miriam"
       },
       {
         "id": "c",
-        "label": "Seven"
+        "label": "Deborah"
       },
       {
         "id": "d",
-        "label": "Measuring love only by expensive gifts (set 3.4)"
+        "label": "Abigail"
       }
     ],
-    "correctChoiceId": "c",
-    "scriptureRef": "Genesis 29:20",
+    "correctChoiceId": "a",
+    "scriptureRef": "Exodus 2:21; 18:1–6",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "The years seemed few because of his love.",
-    "takeaway": "Enduring love still needs clear, honest agreements.",
+    "explanation": "Moses married Zipporah while in Midian; Jethro later brought her and their sons to Moses.",
+    "takeaway": "Honor your spouse’s family relationships with wisdom and peace.",
     "status": "review"
   },
   {
@@ -1087,116 +1087,116 @@
     "choices": [
       {
         "id": "a",
-        "label": "Avoiding hard talks until resentment hardens (set 3.5)"
+        "label": "Being a just man"
       },
       {
         "id": "b",
-        "label": "Using Scripture as a weapon in arguments (set 3.6)"
+        "label": "Being primarily ambitious for status"
       },
       {
         "id": "c",
-        "label": "Delaying apologies until the other person begs (set 3.7)"
+        "label": "Being indifferent to Mary’s future"
       },
       {
         "id": "d",
-        "label": "Being a just man"
+        "label": "Being a priest of the tribe of Levi"
       }
     ],
-    "correctChoiceId": "d",
+    "correctChoiceId": "a",
     "scriptureRef": "Matthew 1:19",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Justice and mercy shaped his plan.",
+    "explanation": "Justice and mercy shaped Joseph’s plan.",
     "takeaway": "Let righteousness include mercy toward your spouse.",
     "status": "review"
   },
   {
     "id": "trivia-biblical-couples-031",
     "category": "biblical-couples",
-    "difficulty": "beginner",
-    "question": "What shared trade did Aquila and Priscilla practice with Paul?",
+    "difficulty": "advanced",
+    "question": "In 1 Corinthians 9:5, Paul notes that other apostles, including Cephas, take along what?",
     "choices": [
       {
         "id": "a",
-        "label": "Tentmaking"
+        "label": "A believing wife"
       },
       {
         "id": "b",
-        "label": "Comparing your marriage publicly for applause (set 3.8)"
+        "label": "A hired bodyguard only"
       },
       {
         "id": "c",
-        "label": "Hiding financial choices from your spouse (set 3.9)"
+        "label": "A second household in every city"
       },
       {
         "id": "d",
-        "label": "Replacing prayer with endless advice-giving (set 3.10)"
+        "label": "A vow never to marry"
       }
     ],
     "correctChoiceId": "a",
-    "scriptureRef": "Acts 18:3",
+    "scriptureRef": "1 Corinthians 9:5",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Work and gospel partnership intertwined.",
-    "takeaway": "Build rhythms where work and faith serve the same Lord.",
+    "explanation": "Paul acknowledges that Peter and others traveled with their believing wives.",
+    "takeaway": "Ministry and marriage can travel together with mutual support.",
     "status": "review"
   },
   {
     "id": "trivia-biblical-couples-032",
     "category": "biblical-couples",
-    "difficulty": "beginner",
-    "question": "Who was Isaac’s wife, found through prayerful providence?",
+    "difficulty": "intermediate",
+    "question": "How did Abigail respond when Nabal insulted David’s men?",
     "choices": [
       {
         "id": "a",
-        "label": "Making romance contingent on perfect behavior (set 3.11)"
+        "label": "She acted quickly with gifts and peacemaking words"
       },
       {
         "id": "b",
-        "label": "Rebekah"
+        "label": "She urged David to destroy the household at once"
       },
       {
         "id": "c",
-        "label": "Parenting as rivals instead of teammates (set 3.12)"
+        "label": "She hid and refused any conversation"
       },
       {
         "id": "d",
-        "label": "Equating volume with honesty (set 3.13)"
+        "label": "She mocked David’s men publicly"
       }
     ],
-    "correctChoiceId": "b",
-    "scriptureRef": "Genesis 24",
+    "correctChoiceId": "a",
+    "scriptureRef": "1 Samuel 25:18–31",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "God directed the servant’s steps.",
-    "takeaway": "Ask God to guide major household decisions.",
+    "explanation": "Abigail’s wise intervention restrained bloodshed; the story honors wisdom, not Nabal’s folly.",
+    "takeaway": "Wise, timely peacemaking can protect a household from ruin.",
     "status": "review"
   },
   {
     "id": "trivia-biblical-couples-033",
     "category": "biblical-couples",
-    "difficulty": "beginner",
-    "question": "What did Ruth refuse to do when Orpah turned back?",
+    "difficulty": "advanced",
+    "question": "When Job’s wife urged him to curse God and die, what did Job refuse to do?",
     "choices": [
       {
         "id": "a",
-        "label": "Waiting for feelings before keeping vows (set 3.14)"
+        "label": "Sin with his lips by charging God with wrong"
       },
       {
         "id": "b",
-        "label": "Treating covenant as a renewable subscription (set 3.15)"
+        "label": "Pray ever again for his household"
       },
       {
         "id": "c",
-        "label": "Leave Naomi"
+        "label": "Sit with those who mourned with him"
       },
       {
         "id": "d",
-        "label": "Seeking counsel only to win the fight (set 3.16)"
+        "label": "Acknowledge any suffering as real"
       }
     ],
-    "correctChoiceId": "c",
-    "scriptureRef": "Ruth 1:14–17",
+    "correctChoiceId": "a",
+    "scriptureRef": "Job 2:9–10",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Ruth clung to Naomi in loyal love.",
-    "takeaway": "Faithful presence is a powerful form of love.",
+    "explanation": "Job rejected cursing God; the text shows strain in suffering without endorsing despairing counsel.",
+    "takeaway": "In crisis, help each other cling to God rather than to bitter speech.",
     "status": "review"
   },
   {
@@ -1207,22 +1207,22 @@
     "choices": [
       {
         "id": "a",
-        "label": "Neglecting friendship inside the marriage (set 3.17)"
+        "label": "A song exalting the Lord’s holiness and reversing fortunes"
       },
       {
         "id": "b",
-        "label": "Using busyness as cover for emotional distance (set 3.18)"
+        "label": "A request to keep Samuel at home after one year"
       },
       {
         "id": "c",
-        "label": "Demanding mind-reading instead of clear requests (set 3.19)"
+        "label": "A curse on Peninnah’s household"
       },
       {
         "id": "d",
-        "label": "A song exalting the Lord’s holiness and reversing fortunes"
+        "label": "A vow never to return to worship"
       }
     ],
-    "correctChoiceId": "d",
+    "correctChoiceId": "a",
     "scriptureRef": "1 Samuel 2:1–10",
     "translation": "ESV paraphrase noted where used",
     "explanation": "Worship followed costly obedience.",
@@ -1241,15 +1241,15 @@
       },
       {
         "id": "b",
-        "label": "Confusing control with protection (set 3.20)"
+        "label": "Forbidding Ruth from the fields entirely"
       },
       {
         "id": "c",
-        "label": "Outsourcing all spiritual leadership to one spouse (set 3.21)"
+        "label": "Sending Ruth back to Moab at harvest"
       },
       {
         "id": "d",
-        "label": "Mocking a spouse’s tears as weakness (set 3.22)"
+        "label": "Hiding Boaz’s identity from Ruth"
       }
     ],
     "correctChoiceId": "a",
@@ -1262,31 +1262,31 @@
   {
     "id": "trivia-biblical-couples-036",
     "category": "biblical-couples",
-    "difficulty": "advanced",
-    "question": "Why did Isaac tell Abimelech that Rebekah was his sister?",
+    "difficulty": "intermediate",
+    "question": "When the angel announced Samson’s birth, whom did Manoah ask to teach them how to raise the child?",
     "choices": [
       {
         "id": "a",
-        "label": "Postponing repentance for a more convenient week (set 3.23)"
+        "label": "The man of God who had come to his wife"
       },
       {
         "id": "b",
-        "label": "Fear that men would kill him because of her beauty"
+        "label": "Only the Philistine rulers nearby"
       },
       {
         "id": "c",
-        "label": "Assuming public ministry excuses private neglect (set 3.24)"
+        "label": "A medium in the region of Endor"
       },
       {
         "id": "d",
-        "label": "Turning every disagreement into a courtroom (set 3.25)"
+        "label": "No one; he refused all instruction"
       }
     ],
-    "correctChoiceId": "b",
-    "scriptureRef": "Genesis 26:7",
+    "correctChoiceId": "a",
+    "scriptureRef": "Judges 13:8–12",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Fear again threatened marital integrity.",
-    "takeaway": "Name fear honestly instead of hiding behind half-truths.",
+    "explanation": "Manoah wanted shared guidance with his wife for raising the promised child.",
+    "takeaway": "Seek God’s wisdom together for parenting decisions.",
     "status": "review"
   },
   {
@@ -1297,25 +1297,25 @@
     "choices": [
       {
         "id": "a",
-        "label": "Withholding affection as leverage (set 3.26)"
-      },
-      {
-        "id": "b",
-        "label": "Relocating blame onto childhood forever (set 3.27)"
-      },
-      {
-        "id": "c",
         "label": "Elizabeth, with Zechariah confirming in writing"
       },
       {
+        "id": "b",
+        "label": "Mary alone without Zechariah"
+      },
+      {
+        "id": "c",
+        "label": "Joseph of Nazareth in Judea"
+      },
+      {
         "id": "d",
-        "label": "Treating sexuality as a reward chart (set 3.28)"
+        "label": "Simeon in the temple courts"
       }
     ],
-    "correctChoiceId": "c",
+    "correctChoiceId": "a",
     "scriptureRef": "Luke 1:60–63",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Obedience to God’s word overruled pressure.",
+    "explanation": "Obedience to God’s word overruled social pressure.",
     "takeaway": "Keep shared commitments even when others push back.",
     "status": "review"
   },
@@ -1327,25 +1327,25 @@
     "choices": [
       {
         "id": "a",
-        "label": "Ignoring in-law tension until it explodes (set 3.29)"
+        "label": "A meal of hospitality"
       },
       {
         "id": "b",
-        "label": "Calling bitterness “just being honest” (set 3.30)"
+        "label": "A military alliance scroll"
       },
       {
         "id": "c",
-        "label": "Preferring image management over confession (set 3.31)"
+        "label": "A divorce certificate for Sarah"
       },
       {
         "id": "d",
-        "label": "A meal of hospitality"
+        "label": "A temple tax payment only"
       }
     ],
-    "correctChoiceId": "d",
+    "correctChoiceId": "a",
     "scriptureRef": "Genesis 18",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Hospitality accompanied the renewed promise.",
+    "explanation": "Hospitality accompanied the renewed promise of a son.",
     "takeaway": "Open your home as a place of blessing together.",
     "status": "review"
   },
@@ -1353,60 +1353,60 @@
     "id": "trivia-biblical-couples-039",
     "category": "biblical-couples",
     "difficulty": "advanced",
-    "question": "What did Priscilla and Aquila explain more accurately to Apollos?",
+    "question": "What did Ananias and Sapphira agree together to do regarding their gift?",
     "choices": [
       {
         "id": "a",
-        "label": "The way of God"
+        "label": "Lie about the proceeds while appearing fully generous"
       },
       {
         "id": "b",
-        "label": "Leaving conflict unresolved before sleep as a habit of spite (set 3.32)"
+        "label": "Give everything with open books to the apostles"
       },
       {
         "id": "c",
-        "label": "Making major moves without shared prayer (set 3.33)"
+        "label": "Sell nothing and leave Jerusalem at once"
       },
       {
         "id": "d",
-        "label": "Defining headship as unilateral announcements (set 3.34)"
+        "label": "Ask the church to manage their land publicly"
       }
     ],
     "correctChoiceId": "a",
-    "scriptureRef": "Acts 18:26",
+    "scriptureRef": "Acts 5:1–11",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "They discipled with hospitality and clarity.",
-    "takeaway": "Grow together by humbly sharpening others in truth.",
+    "explanation": "Their shared deceit is a warning: unity in sin is still sin.",
+    "takeaway": "Never partner in hidden dishonesty; choose truth together.",
     "status": "review"
   },
   {
     "id": "trivia-biblical-couples-040",
     "category": "biblical-couples",
-    "difficulty": "intermediate",
-    "question": "Behind whom did Ruth glean in Boaz’s field by permission?",
+    "difficulty": "beginner",
+    "question": "Whom did God tell Noah to bring into the ark with him?",
     "choices": [
       {
         "id": "a",
-        "label": "Defining submission as erasing conviction (set 3.35)"
+        "label": "His sons, his wife, and his sons’ wives"
       },
       {
         "id": "b",
-        "label": "The reapers"
+        "label": "Only his sons, leaving the women behind"
       },
       {
         "id": "c",
-        "label": "Collecting screenshots for future fights (set 3.36)"
+        "label": "The city elders without his household"
       },
       {
         "id": "d",
-        "label": "Flirting for attention while claiming innocence (set 3.37)"
+        "label": "Strangers instead of his own family"
       }
     ],
-    "correctChoiceId": "b",
-    "scriptureRef": "Ruth 2:7–9",
+    "correctChoiceId": "a",
+    "scriptureRef": "Genesis 6:18; 7:7",
     "translation": "ESV paraphrase noted where used",
-    "explanation": "Provision came through honorable work and kindness.",
-    "takeaway": "Create pathways of dignity when helping others.",
+    "explanation": "God’s covenant with Noah included the household entering the ark together.",
+    "takeaway": "Face hard seasons as a household under God’s word.",
     "status": "review"
   },
   {
