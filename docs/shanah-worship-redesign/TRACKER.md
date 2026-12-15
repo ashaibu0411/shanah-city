@@ -17,7 +17,7 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | **B** | Studio shell + 5-tab nav + Music hub | **Merged** PR #396 → `3b90f4eb` · prod `dpl_95Vkk9pFE2FReueGkhu5S5jvwwGm` |
 | **C** | Search + Studio subpages | **Merged** PR #397 → `37357e0b` · prod `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` |
 | **D** | Verification, staging cleanup, guards, deploy | **Merged** PR #398 → `17e7c201` · prod `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` |
-| **E** | Team Readiness & Weekly Preparation system | In progress — this branch |
+| **E** | Team Readiness & Weekly Preparation system | **Merged** PR #400 → `56bb1c1a` · prod `dpl_BPSUMV5452haaAYag81mYbzjANTr` |
 
 ## Merged PRs & deployment IDs
 
@@ -27,7 +27,7 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | B | [#396](https://github.com/ashaibu0411/shanah-city/pull/396) | `3b90f4eb` | `dpl_95Vkk9pFE2FReueGkhu5S5jvwwGm` | Independently verified Ready; all three Sprint B CI workflows green |
 | C | [#397](https://github.com/ashaibu0411/shanah-city/pull/397) | `37357e0b` | `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` | Staging preview OOM flake once; prod Ready |
 | D | [#398](https://github.com/ashaibu0411/shanah-city/pull/398) | `17e7c201` | `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` | CI green (Build preflight, Ask Shepherd, Theme); staging preview Ready; prod Ready on `shanahcity.org` |
-| E | *(this PR)* | *(fill after merge)* | *(fill after Ready)* | Extends existing `ChoirPreparationChecklist`; migration `20261216010000_choir_team_readiness` |
+| E | [#400](https://github.com/ashaibu0411/shanah-city/pull/400) | `56bb1c1a` | `dpl_BPSUMV5452haaAYag81mYbzjANTr` | Extends existing `ChoirPreparationChecklist`; migration `20261216010000_choir_team_readiness`; CI green; prod Ready |
 
 Prod recovery snapshot (pre-A): `snap-polished-morning-autwl84h`
 
@@ -95,7 +95,7 @@ Prod recovery snapshot (pre-A): `snap-polished-morning-autwl84h`
 | No SMS/WhatsApp expansion | Done |
 | Couples Hub / PR #352 | Untouched |
 | Physical iPhone acceptance | Pending Senior Pastor |
-| Merged / deploy | Pending |
+| Merged / deploy | PR #400 → `56bb1c1a` / `dpl_BPSUMV5452haaAYag81mYbzjANTr` |
 
 ### Notification activation
 - Cron path: `/api/cron/worship-reminders` (hourly at :15)
