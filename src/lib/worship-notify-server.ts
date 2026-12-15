@@ -89,7 +89,10 @@ export async function publishWorshipPlanNotifications(
   plan: WorshipServicePlan,
   actor: { id: string; name: string },
 ) {
-  return notifyChoirWorshipPlanPublished(plan, actor);
+  const published = await notifyChoirWorshipPlanPublished(plan, actor);
+  const { notifyPreparationOnPublish } = await import("@/lib/choir-preparation-notify-server");
+  const preparation = await notifyPreparationOnPublish(plan, actor);
+  return { ...published, preparation };
 }
 
 export async function publishWorshipRotationScheduleNotifications(input: {

@@ -6,7 +6,10 @@ import {
   CHOIR_PREPARATION_ITEMS,
   SHANAH_WORSHIP_GROUP_ID,
 } from "@/lib/choir-group-constants";
-import { setChoirPreparationChecked } from "@/lib/choir-preparation-server";
+import {
+  setChoirPreparationAssistance,
+  setChoirPreparationChecked,
+} from "@/lib/choir-preparation-server";
 
 export async function GET(request: Request) {
   const cookieStore = await cookies();
@@ -72,6 +75,19 @@ export async function POST(request: Request) {
 
     const next = await setChoirPreparationChecked(user.id, planKey, itemId, checked);
     return NextResponse.json({ checked: next });
+  }
+
+  if (action === "preparation_assistance") {
+    const planKey = String(body.planKey ?? "").trim();
+    if (!planKey || planKey !== home.preparationPlanKey) {
+      return NextResponse.json({ error: "Invalid plan." }, { status: 400 });
+    }
+    const state = await setChoirPreparationAssistance(user.id, planKey, {
+      needsAssistance: Boolean(body.needsAssistance),
+      assistanceNote: body.assistanceNote != null ? String(body.assistanceNote) : null,
+      assistanceFocus: body.assistanceFocus != null ? String(body.assistanceFocus) : null,
+    });
+    return NextResponse.json({ preparation: state });
   }
 
   return NextResponse.json({ error: "Unknown action." }, { status: 400 });

@@ -17,6 +17,7 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | **B** | Studio shell + 5-tab nav + Music hub | **Merged** PR #396 → `3b90f4eb` · prod `dpl_95Vkk9pFE2FReueGkhu5S5jvwwGm` |
 | **C** | Search + Studio subpages | **Merged** PR #397 → `37357e0b` · prod `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` |
 | **D** | Verification, staging cleanup, guards, deploy | **Merged** PR #398 → `17e7c201` · prod `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` |
+| **E** | Team Readiness & Weekly Preparation system | In progress — this branch |
 
 ## Merged PRs & deployment IDs
 
@@ -26,6 +27,7 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | B | [#396](https://github.com/ashaibu0411/shanah-city/pull/396) | `3b90f4eb` | `dpl_95Vkk9pFE2FReueGkhu5S5jvwwGm` | Independently verified Ready; all three Sprint B CI workflows green |
 | C | [#397](https://github.com/ashaibu0411/shanah-city/pull/397) | `37357e0b` | `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` | Staging preview OOM flake once; prod Ready |
 | D | [#398](https://github.com/ashaibu0411/shanah-city/pull/398) | `17e7c201` | `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` | CI green (Build preflight, Ask Shepherd, Theme); staging preview Ready; prod Ready on `shanahcity.org` |
+| E | *(this PR)* | *(fill after merge)* | *(fill after Ready)* | Extends existing `ChoirPreparationChecklist`; migration `20261216010000_choir_team_readiness` |
 
 Prod recovery snapshot (pre-A): `snap-polished-morning-autwl84h`
 
@@ -79,6 +81,29 @@ Prod recovery snapshot (pre-A): `snap-polished-morning-autwl84h`
 | Merged / deploy | PR #398 → `17e7c201` / `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` |
 | Tracker updated with PRs / dpl IDs / physical tests | This file |
 
+## Sprint E — Team Readiness & Preparation
+
+| Item | Status |
+|------|--------|
+| Extend `ChoirPreparationChecklist` (assistance fields) | Done — migration `20261216010000_choir_team_readiness` |
+| Member checklist: task links, assistance, status labels | Done — `ChoirPreparationChecklist` |
+| Statuses: not responded / not started / in progress / fully prepared / needs assistance | Done — `choir-preparation-status.ts` |
+| Availability separate from readiness % | Done — unavailable excluded from denominator |
+| Leadership Team Readiness Overview | Done — Leader Studio → Team tab + `/api/groups/choir-team-readiness` |
+| Remind pending / individual follow-up | Done — push only; daily manual dedupe key |
+| Notification automation (publish, 48/24/3h, leadership summary) | Done — hourly `/api/cron/worship-reminders`; America/Denver offsets; delivery dedupe table |
+| No SMS/WhatsApp expansion | Done |
+| Couples Hub / PR #352 | Untouched |
+| Physical iPhone acceptance | Pending Senior Pastor |
+| Merged / deploy | Pending |
+
+### Notification activation
+- Cron path: `/api/cron/worship-reminders` (hourly at :15)
+- Channels: existing push (`sendPushToUsersWithPushEnabled`) only
+- Deduped via `ChoirPreparationReminderDelivery`
+- Settings defaults enabled; leader settings API `save_settings` available
+- Dev/test: do not send real bulk notifications; use isolated accounts / simulated delivery
+
 ## Physical device tests (outstanding — not blocking deploy)
 
 | Test | Status | Notes |
@@ -88,6 +113,7 @@ Prod recovery snapshot (pre-A): `snap-polished-morning-autwl84h`
 | Native recording upload on device | Outstanding | Capacitor mic → rehearsal upload |
 | Audio continues during supported in-shell navigation | Outstanding | Automated guard: shell uses client `Link`; confirm on device |
 | Search first-character results on device keyboard | Outstanding | Member vs leader scoped hits |
+| Team Readiness on device (member checklist + leader overview) | Outstanding | Senior Pastor physical acceptance |
 
 ## Preview / Phase Zero references
 

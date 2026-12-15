@@ -18,7 +18,14 @@ import type {
   ChoirHomeDashboard,
   ChoirRehearsalView,
 } from "@/lib/choir-dashboard-types";
-import { getChoirPreparation, setChoirPreparationChecked } from "@/lib/choir-preparation-server";
+import {
+  getChoirPreparationState,
+  setChoirPreparationChecked,
+} from "@/lib/choir-preparation-server";
+import {
+  deriveChoirPreparationStatus,
+  emptyChoirPreparationState,
+} from "@/lib/choir-preparation-status";
 import { userHasAvailabilityResponseForPlan } from "@/lib/choir-preparation-availability-sync";
 import { nextDefaultChoirRehearsal } from "@/lib/choir-default-rehearsal";
 import { getEvents } from "@/lib/event-server";
@@ -239,26 +246,28 @@ export async function buildChoirHomeDashboard(
 
   const preparationPlanKey =
     assignment?.planKey ?? upcomingServicePreview?.planKey ?? null;
-  let preparationChecked: string[] = [];
+  let preparationState = emptyChoirPreparationState();
   if (preparationPlanKey) {
     try {
-      preparationChecked = await getChoirPreparation(user.id, preparationPlanKey);
+      preparationState = await getChoirPreparationState(user.id, preparationPlanKey);
       if (
-        !preparationChecked.includes("availability") &&
+        !preparationState.checked.includes("availability") &&
         (await userHasAvailabilityResponseForPlan(user, groupId, preparationPlanKey))
       ) {
-        preparationChecked = await setChoirPreparationChecked(
+        const checked = await setChoirPreparationChecked(
           user.id,
           preparationPlanKey,
           "availability",
           true,
         );
+        preparationState = { ...preparationState, checked };
       }
     } catch (error) {
       console.error("[choir-home] preparation load failed", error);
-      preparationChecked = [];
+      preparationState = emptyChoirPreparationState();
     }
   }
+  const preparationChecked = preparationState.checked;
 
   const rehearsalRoomHref = (() => {
     const target = assignment ?? upcomingServicePreview;
@@ -335,6 +344,10 @@ export async function buildChoirHomeDashboard(
     canAccessTeamChat,
     preparationPlanKey,
     preparationChecked,
+    preparationNeedsAssistance: preparationState.needsAssistance,
+    preparationAssistanceNote: preparationState.assistanceNote,
+    preparationAssistanceFocus: preparationState.assistanceFocus,
+    preparationStatus: deriveChoirPreparationStatus(preparationState),
     canManageSchedule,
     canManageWorship: canManage,
     rehearsalRoomHref,

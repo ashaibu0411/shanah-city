@@ -88,6 +88,7 @@
     "test:choir:recordings-access": "tsx scripts/choir-rehearsal-recordings-access.test.ts",
     "test:choir:home-layout": "tsx scripts/choir-home-quick-actions-layout.test.ts",
     "test:choir:preparation-items": "tsx scripts/choir-preparation-items.test.ts",
+    "test:choir:team-readiness": "tsx scripts/choir-team-readiness.test.ts && npm run test:choir:preparation-items",
     "test:choir:announcements-no-samples": "tsx scripts/choir-announcements-no-samples.test.ts",
     "test:choir:announcements-permissions": "tsx scripts/choir-announcements-permissions.test.ts",
     "test:worship:display-title": "tsx scripts/worship-display-title.test.ts",

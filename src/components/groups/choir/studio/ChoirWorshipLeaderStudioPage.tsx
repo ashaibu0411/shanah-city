@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChoirSetlistHeader } from "@/components/groups/choir/setlist/ChoirSetlistHeader";
+import { ChoirTeamReadinessPanel } from "@/components/groups/choir/studio/ChoirTeamReadinessPanel";
 import { LeaderStudioTabs } from "@/components/groups/choir/studio/LeaderStudioTabs";
 import {
   ChoirIconBook,
@@ -126,6 +127,13 @@ export function ChoirWorshipLeaderStudioPage({ groupId }: { groupId: string }) {
       sub: "Responses & deadlines",
       href: choirAvailabilityTeamHref(groupId),
       icon: <ChoirIconCalendar />,
+    },
+    {
+      key: "readiness",
+      title: "Team Readiness",
+      sub: "Preparation overview",
+      href: `${choirLeaderStudioHref(groupId, "team")}&focus=readiness`,
+      icon: <ChoirIconUsers />,
     },
     {
       key: "events",
@@ -398,14 +406,23 @@ export function ChoirWorshipLeaderStudioPage({ groupId }: { groupId: string }) {
       ) : null}
 
       {tab === "team" ? (
-        <TabPanel
-          title="Team & Availability"
-          body="Review team roster, availability responses, and schedule change requests."
-          href={choirAvailabilityTeamHref(groupId)}
-          label="Open team availability"
-          secondaryHref={choirAvailabilityHref(groupId)}
-          secondaryLabel="Availability center"
-        />
+        <div className="choir-wls-stack">
+          <ChoirTeamReadinessPanel
+            groupId={groupId}
+            initialPlanKey={(() => {
+              const value = searchParams.get("readiness");
+              return value && value.includes("|") ? value : null;
+            })()}
+          />
+          <TabPanel
+            title="Team & Availability"
+            body="Review team roster, availability responses, and schedule change requests."
+            href={choirAvailabilityTeamHref(groupId)}
+            label="Open team availability"
+            secondaryHref={choirAvailabilityHref(groupId)}
+            secondaryLabel="Availability center"
+          />
+        </div>
       ) : null}
 
       {tab === "events" ? (

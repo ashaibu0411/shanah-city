@@ -71,6 +71,10 @@ export type ChoirHomeDashboard = {
   canAccessTeamChat: boolean;
   preparationPlanKey: string | null;
   preparationChecked: string[];
+  preparationNeedsAssistance: boolean;
+  preparationAssistanceNote: string | null;
+  preparationAssistanceFocus: string | null;
+  preparationStatus: string;
   canManageSchedule: boolean;
   canManageWorship: boolean;
   rehearsalRoomHref: string | null;
