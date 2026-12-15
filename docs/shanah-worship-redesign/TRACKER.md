@@ -37,7 +37,7 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | Production synthetic data | None left (`ChoirMinistryAnnouncement` count 0) |
 | Worship dates after migrate | Unchanged: `2026-12-06 10:00`, `2026-12-13 10:00`, `2026-12-19 19:00` |
 | Merged commit | `2a198129` (PR #395) |
-| Production deployment | Pending Ready — Vercel `2AC27L5nGVGpCRRLUJ8JcZcc2g8F` / `dpl_2AC27L5nGVGpCRRLUJ8JcZcc2g8F` |
+| Production deployment | Ready — `dpl_2AC27L5nGVGpCRRLUJ8JcZcc2g8F` (Vercel shanah-city, commit `2a198129`) |
 
 ## Sprint B checklist
 
