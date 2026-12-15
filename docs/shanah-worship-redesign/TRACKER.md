@@ -1,66 +1,43 @@
 # Shanah Worship Phase Zero — Tracker
 
 Branch: `feature/shanah-worship-phase0-audit`  
-Worktree: `shanah-wt-worship-audit`  
-Base: `origin/main`  
-Constraint: Do not touch Couples Hub / PR #352. No production worship UI/DB/permission changes.
+Constraint: Do not merge until Senior Pastor approves. Do not touch Couples Hub / PR #352. No production worship UI changes.
 
 ## Checklist
 
 | Item | Status |
 |------|--------|
 | Architecture / route inventory | Done |
-| Current design system extract | Done (source); live computed DevTools capture pending auth env |
 | Functional inventory + screenshot defect causes | Done |
-| User journeys (member + leader) | Done |
-| Permissions audit | Done |
-| Search feasibility | Done |
-| Proposed design system + implementation plan | Done |
-| Audit summary | Done |
-| HTML previews (10 surfaces) | Done — `docs/.../previews/` + `public/worship-redesign-preview/` |
-| Authenticated screenshot matrix (8 widths × L/D) | Blocked — needs signed-in choir account + runnable app; matrix documented |
-| Protected preview deploy for Pastor phone | Ready on staging (Vercel login / Deployment Protection) |
-| Draft PR (docs + previews only) | Done — https://github.com/ashaibu0411/shanah-city/pull/394 (draft) |
-| Senior Pastor design approval | Not started |
+| User journeys / permissions / search feasibility | Done |
+| Warm proposed previews | Done (refined: 5-tab, Music hub, forest CTAs) |
+| Studio palette previews | Done |
+| Comparison hub | Done — `/worship-redesign-preview/` |
+| Accessibility / responsive notes for previews | Done — `ACCESSIBILITY_AND_RESPONSIVE.md` |
+| Authenticated live choir audit (member + leader) | Partial — staging QA admin/follower captures in `screenshots/live/`; populated choir member/leader still blocked |
+| Draft PR | https://github.com/ashaibu0411/shanah-city/pull/394 |
+| Senior Pastor design choice (Warm vs Studio) | Not started |
 | Production redesign merge | Blocked until approval |
 
-## Preview link
+## Preview links (protected staging)
 
-- Draft PR: https://github.com/ashaibu0411/shanah-city/pull/394  
-- Staging preview host: https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app  
-- Phone path: https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/  
+Base (after Vercel auth):  
+https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/
 
-Vercel Deployment Protection may require Senior Pastor / team auth to open. Production `shanah-city` ignored this docs/static commit (expected).
+| View | Warm | Studio |
+|------|------|--------|
+| Comparison hub | [index](https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/) | same |
+| Dashboard | [warm](https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/warm/01-dashboard.html) | [studio](https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/studio/01-dashboard.html) |
+| Music hub | [warm](https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/warm/music.html) | [studio](https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/studio/music.html) |
+| Search | [warm](https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/warm/02-search.html) | [studio](https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/studio/02-search.html) |
+| Schedule | [warm](https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/warm/06-schedule.html) | [studio](https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/studio/06-schedule.html) |
+| Connect | [warm](https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/warm/07-connect.html) | [studio](https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/studio/07-connect.html) |
+| Desktop | [warm](https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/warm/10-desktop.html) | [studio](https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/studio/10-desktop.html) |
 
-## Screenshot inventory
-
-Place redacted captures under `screenshots/`:
-
-```
-screenshots/
-  home/
-  setlists/
-  recordings/
-  rehearsal/
-  schedule/
-  availability/
-  connect/
-  team/
-  academy/
-  planner/
-  states/   # empty, loading, error
-```
-
-Naming: `{route}-{viewport}-{theme}-{section}.png` e.g. `home-390-light-top.png`.
+Branch URL may refresh after each push; open PR #394 → Vercel staging Preview if the git alias changes.
 
 ## Pastoral review notes
 
 | Date | Reviewer | Decision | Notes |
 |------|----------|----------|-------|
-| — | — | — | — |
-
-## Known blockers
-
-1. Worktree may not have `node_modules` — theme inventory / local app for screenshots need install or main-repo env.  
-2. Auth-gated pages — use authorized test accounts only; redact member PII.  
-3. Sample announcements and title-default defects are **code-confirmed**; do not patch production in this PR.
+| — | — | Warm / Studio / iterate | — |

@@ -6,7 +6,8 @@
 
 ## Capture status
 
-Authenticated browser captures for every viewport/theme are tracked under `screenshots/` and `TRACKER.md`. Where live capture is blocked (auth, missing `node_modules` in worktree, or secrets), use production-authorized test accounts in a secured environment and redact PII before attaching artifacts.
+- **Design previews:** responsive + dark toggle verified locally for warm/studio hubs (safe-area CSS, 5-tab bar, contrast notes in `ACCESSIBILITY_AND_RESPONSIVE.md`).
+- **Live staging:** partial captures under `screenshots/live/` using synthetic QA sessions — see `AUTHENTICATED_AUDIT.md`. Populated choir member/leader matrix still needs dedicated worship test accounts.
 
 ## Structural mobile issues (code-backed)
 

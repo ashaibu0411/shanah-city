@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" data-variant="studio">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Academy</title>
+  <link rel="stylesheet" href="worship-preview.css" />
+</head>
+<body>
+  <div class="preview-banner">Preview · Academy · studio · <a href="../warm/index.html">Warm variant</a> · <a href="../index.html">Compare</a></div>
+  <div class="shell">
+
+    <header class="topbar">
+      <a class="icon-btn" href="08-team.html" aria-label="Back">‹</a>
+      <h1>Academy</h1>
+      <a class="icon-btn" href="02-search.html" aria-label="Search">⌕</a>
+      <button type="button" class="icon-btn" onclick="toggleTheme()" aria-label="Toggle theme">◐</button>
+    </header>
+    <main class="page">
+      <p class="eyebrow">Training</p>
+      <h2 class="page-title">Worship Academy</h2>
+      <div class="card">
+        <span class="chip accent">In progress</span>
+        <h3 style="margin-top:0.45rem">Vocal foundations</h3>
+        <p class="meta">3 of 8 lessons</p>
+        <div class="btn-row"><button type="button" class="btn btn-primary">Continue</button></div>
+      </div>
+      <div class="card">
+        <h3>Paths</h3>
+        <div class="list-item"><div class="grow"><p class="t">New team orientation</p><p class="meta">Required · 4 lessons</p></div></div>
+        <div class="list-item"><div class="grow"><p class="t">Harmony &amp; blend</p><p class="meta">Intermediate</p></div></div>
+      </div>
+    </main>
+
+    <nav class="tabs-bottom" aria-label="Worship">
+      <a class="" href="01-dashboard.html"><span class="ico" aria-hidden="true">⌂</span>Home</a>
+      <a class="" href="music.html"><span class="ico" aria-hidden="true">♪</span>Music</a>
+      <a class="" href="06-schedule.html"><span class="ico" aria-hidden="true">▦</span>Schedule</a>
+      <a class="" href="07-connect.html"><span class="ico" aria-hidden="true">◎</span>Connect</a>
+      <a class="active" href="08-team.html"><span class="ico" aria-hidden="true">···</span>More</a>
+    </nav>
+  </div>
+  <script>
+    function toggleTheme() {
+      const root = document.documentElement;
+      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    }
+  </script>
+</body>
+</html>

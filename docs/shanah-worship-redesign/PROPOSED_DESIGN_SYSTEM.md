@@ -1,87 +1,82 @@
 # Shanah Worship — Proposed Design System
 
-Phase Zero proposal only. Aligns with `shanah-design-system` (porcelain / warm church aesthetic) while giving Worship a dedicated workspace shell. No production changes until Senior Pastor approval.
+Phase Zero proposal only. No production changes until Senior Pastor chooses a visual direction and approves implementation.
 
 ## Design principles
 
-1. **Ministry first, chrome second** — one worship shell; collapse redundant global + emoji explore duplication.
-2. **Assignment before chat** — home hierarchy: next service → prep → rehearsal → compact team pulse → deeper tools.
-3. **One visual language** — retire dual ivory-gold choir vs night planner clash for member-facing choir pages; planner tools can keep denser admin patterns.
-4. **Authentic imagery** — use existing Shanah Worship photography sparingly (one hero moment, not every card).
-5. **No new ministry products** — redesign navigation and density; preserve working features.
+1. **Ministry first, chrome second** — compact worship shell; five primary destinations.
+2. **Assignment before chat** — next service → preparation → rehearsal → Music shortcuts → compact team pulse.
+3. **One visual language** — choir workspace and worship planner share the same shell tokens while keeping separate routes and authorization.
+4. **Music hub** — Setlists, Recordings, and Rehearsal Room live under **Music** (not three bottom tabs).
+5. **Search always available** — top-bar search on every workspace surface.
+6. **No new ministry products** — redesign density and IA only.
 
-## Refined color palette
+## Two preview variants (choose one)
 
-Stay warm and church-authentic; reduce “gold wash.”
+### A · Warm proposed (refined)
 
-| Token | Light | Dark | Role |
-|-------|-------|------|------|
-| `--worship-page` | `#F7F4EF` | `#14121A` | Page |
-| `--worship-surface` | `#FFFFFF` | `#1E1B24` | Cards / panels |
-| `--worship-surface-soft` | `#EFEBE3` | `#25222C` | Soft wells |
-| `--worship-ink` | `#1F1A22` | `#F3EEE6` | Headings |
-| `--worship-body` | `#4A4450` | `#C9C2B8` | Body |
-| `--worship-muted` | `#7A7380` | `#9A928A` | Secondary |
-| `--worship-border` | `#E3DCD2` | `#332F3A` | Borders |
-| `--worship-accent` | `#8B6914` | `#D4B45A` | Accent (deeper gold, less candy) |
-| `--worship-accent-soft` | `#F0E6CF` | `#3A3420` | Soft accent fill |
-| `--worship-focus` | `#2F6B5A` | `#5CB89A` | Focus / success / links alt |
-| `--worship-danger` | `#A33B3B` | `#E07A7A` | Errors |
+Porcelain / near-white page, forest-green primary actions, restrained brass accents. Less cream wash; primary CTAs are **not** gold-filled.
 
-Avoid purple gradients, glow, oversized radii, and beige-on-beige stacked cards.
+### B · Studio palette (new)
+
+| Token | Hex | Role |
+|-------|-----|------|
+| Midnight navy | `#142238` | Dark page / hero / ink (light mode) |
+| Studio charcoal | `#20252C` | Dark surfaces |
+| Warm white | `#FAF9F6` | Light page / text on dark |
+| White | `#FFFFFF` | Light cards |
+| Muted brass | `#B49A68` | Accent (borders, labels — not filled buttons) |
+| Slate gray | `#667085` | Muted text |
+| Forest green | `#32634F` | Primary actions / focus |
+
+## Shared tokens (both variants)
+
+| Role | Approach |
+|------|----------|
+| Primary button | Forest green fill (not gold) |
+| Accent | Brass for labels / optional outline — sparingly |
+| Page | Near-white or navy; avoid heavy cream stacks |
+| Cards | White / charcoal; single soft shadow; 10px radius |
+| Headers | Compact (~52px + safe-area); no oversized dual chrome |
+
+### Dark mode
+
+Both variants define full dark tokens. Studio dark uses midnight navy page + charcoal surfaces + warm-white ink.
 
 ## Typography
 
 | Role | Spec |
 |------|------|
-| Brand (workspace) | `font-display`, 1.125–1.5rem, weight 700, normal case (not all-caps tracking) |
-| Page title | `font-display`, 1.5–1.75rem / 700 / tight |
-| Section title | 1.05rem / 700 |
-| Eyebrow | 0.6875rem / 600 / 0.06em tracking / muted — use sparingly |
-| Body | 0.9375–1rem / 400 / 1.5 |
-| Meta | 0.8125rem / 500 / muted |
+| Brand / titles | `font-display`, normal case, 1.05–1.45rem |
+| Body | 0.875–0.95rem / 400 / 1.5 |
+| Meta | 0.8125rem / muted |
+| Eyebrow | 0.6875rem / 600 — sparingly |
 
-One type scale across dashboard and subpages. Drop emoji-as-icon labels in primary nav.
+## Navigation IA
 
-## Spacing & chrome
+**Bottom tabs (5):** Home · Music · Schedule · Connect · More
 
-| Element | Proposal |
-|---------|----------|
-| Worship top bar | Compact: back/campus affordance + title + search + overflow (≈52–56px + safe-area) |
-| Section nav | Horizontal icon+label tabs, 44px min height, single row |
-| Page padding | 16px mobile / 24px tablet+; max content width ~720px for reading, ~1100px for desktop workspace |
-| Card radius | 12px (tighter than current 16–18) |
-| Shadows | Single soft rest shadow; no stacked glow |
-| Home chat preview | Max ~140–160px message area **or** 3-message stack; “Open Team Connect” |
-| Checklist | Directly under next assignment |
+| Tab | Contains |
+|-----|----------|
+| Home | Assignment, checklist, rehearsal, Music shortcuts, team pulse, announcements |
+| Music | Overview + Setlists + Recordings + Rehearsal Room (internal segs) |
+| Schedule | Mine / Calendar / Availability |
+| Connect | Full team conversation |
+| More | Team, Academy, Resources, Suggestions, Planner entry (leaders) |
 
-## Components to preserve / refine
+**Search:** top-bar control on all surfaces → centralized results.
 
-| Keep | Refine |
-|------|--------|
-| Assignment cards, availability flows, rehearsal room, recordings player, academy content models, planner CRUD | Home order, search, icon system, announcement empty state, title defaults, subpage header consistency |
-
-## Iconography
-
-Single SVG set (existing Lucide / app icons). Map former emoji explore items to icons. Photography: one approved hero on dashboard; elsewhere use tonal surfaces.
-
-## Navigation IA (proposed)
-
-Primary tabs: **Home · Setlists · Practice · Schedule · Connect · More**
-
-- Practice → Rehearsal Room + Recordings (unified).  
-- Schedule → My schedule + Calendar + Availability.  
-- More → Team, Academy, Resources, Suggestions, Studio (leaders), Planner.
-
-Sticky **Search** opens centralized results (`SEARCH_FEASIBILITY.md`).
-
-## Light / dark
-
-Define full `--worship-*` dark tokens (above). Do not rely on incomplete fallthrough from ivory-only choir vars.
+**Planner:** linked from More / desktop side nav; same visual shell; routes and permissions unchanged.
 
 ## Accessibility
 
-- Accent text on soft fills must meet WCAG AA.  
-- Touch targets ≥44×44.  
-- Visible focus rings using `--worship-focus`.  
-- `prefers-reduced-motion` for any shell transitions.
+- Forest green on white / navy on warm white checked for AA body text; verify brass-on-soft fills before shipping.
+- Touch targets ≥44×44; safe-area padding on top bar and bottom tabs.
+- Visible `:focus-visible` rings using `--focus`.
+- `prefers-reduced-motion` respected.
+
+## Comparison previews
+
+- Hub: `/worship-redesign-preview/`
+- Warm dashboard: `/worship-redesign-preview/warm/01-dashboard.html`
+- Studio dashboard: `/worship-redesign-preview/studio/01-dashboard.html`

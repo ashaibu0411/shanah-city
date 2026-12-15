@@ -1,0 +1,202 @@
+[
+  {
+    "key": "assignAdmin",
+    "email": "qa-staging-admin@shanah-city-qa.invalid",
+    "route": "home",
+    "viewport": "390",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": true,
+    "file": "assignAdmin-home-390-light.png"
+  },
+  {
+    "key": "assignAdmin",
+    "email": "qa-staging-admin@shanah-city-qa.invalid",
+    "route": "setlists",
+    "viewport": "390",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "assignAdmin-setlists-390-light.png"
+  },
+  {
+    "key": "assignAdmin",
+    "email": "qa-staging-admin@shanah-city-qa.invalid",
+    "route": "schedule",
+    "viewport": "390",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "assignAdmin-schedule-390-light.png"
+  },
+  {
+    "key": "assignAdmin",
+    "email": "qa-staging-admin@shanah-city-qa.invalid",
+    "route": "connect",
+    "viewport": "390",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "assignAdmin-connect-390-light.png"
+  },
+  {
+    "key": "assignAdmin",
+    "email": "qa-staging-admin@shanah-city-qa.invalid",
+    "route": "planner",
+    "viewport": "390",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "assignAdmin-planner-390-light.png"
+  },
+  {
+    "key": "assignAdmin",
+    "email": "qa-staging-admin@shanah-city-qa.invalid",
+    "route": "home",
+    "viewport": "1440",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "assignAdmin-home-1440-light.png"
+  },
+  {
+    "key": "assignAdmin",
+    "email": "qa-staging-admin@shanah-city-qa.invalid",
+    "route": "setlists",
+    "viewport": "1440",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "assignAdmin-setlists-1440-light.png"
+  },
+  {
+    "key": "assignAdmin",
+    "email": "qa-staging-admin@shanah-city-qa.invalid",
+    "route": "schedule",
+    "viewport": "1440",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "assignAdmin-schedule-1440-light.png"
+  },
+  {
+    "key": "assignAdmin",
+    "email": "qa-staging-admin@shanah-city-qa.invalid",
+    "route": "connect",
+    "viewport": "1440",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "assignAdmin-connect-1440-light.png"
+  },
+  {
+    "key": "assignAdmin",
+    "email": "qa-staging-admin@shanah-city-qa.invalid",
+    "route": "planner",
+    "viewport": "1440",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "assignAdmin-planner-1440-light.png"
+  },
+  {
+    "key": "followUpLeader",
+    "email": "qa-staging-follow-leader@shanah-city-qa.invalid",
+    "route": "home",
+    "viewport": "390",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "followUpLeader-home-390-light.png"
+  },
+  {
+    "key": "followUpLeader",
+    "email": "qa-staging-follow-leader@shanah-city-qa.invalid",
+    "route": "setlists",
+    "viewport": "390",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": true,
+    "file": "followUpLeader-setlists-390-light.png"
+  },
+  {
+    "key": "followUpLeader",
+    "email": "qa-staging-follow-leader@shanah-city-qa.invalid",
+    "route": "schedule",
+    "viewport": "390",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "followUpLeader-schedule-390-light.png"
+  },
+  {
+    "key": "followUpLeader",
+    "email": "qa-staging-follow-leader@shanah-city-qa.invalid",
+    "route": "connect",
+    "viewport": "390",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "followUpLeader-connect-390-light.png"
+  },
+  {
+    "key": "followUpLeader",
+    "email": "qa-staging-follow-leader@shanah-city-qa.invalid",
+    "route": "planner",
+    "viewport": "390",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "followUpLeader-planner-390-light.png"
+  },
+  {
+    "key": "followUpLeader",
+    "email": "qa-staging-follow-leader@shanah-city-qa.invalid",
+    "route": "home",
+    "viewport": "1440",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "followUpLeader-home-1440-light.png"
+  },
+  {
+    "key": "followUpLeader",
+    "email": "qa-staging-follow-leader@shanah-city-qa.invalid",
+    "route": "setlists",
+    "viewport": "1440",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": true,
+    "file": "followUpLeader-setlists-1440-light.png"
+  },
+  {
+    "key": "followUpLeader",
+    "email": "qa-staging-follow-leader@shanah-city-qa.invalid",
+    "route": "schedule",
+    "viewport": "1440",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "followUpLeader-schedule-1440-light.png"
+  },
+  {
+    "key": "followUpLeader",
+    "email": "qa-staging-follow-leader@shanah-city-qa.invalid",
+    "route": "connect",
+    "viewport": "1440",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "followUpLeader-connect-1440-light.png"
+  },
+  {
+    "key": "followUpLeader",
+    "email": "qa-staging-follow-leader@shanah-city-qa.invalid",
+    "route": "planner",
+    "viewport": "1440",
+    "status": 200,
+    "title": "Shanah City App",
+    "looksDenied": false,
+    "file": "followUpLeader-planner-1440-light.png"
+  }
+]

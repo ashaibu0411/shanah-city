@@ -13,10 +13,10 @@
 
 ### P1 — Navigation & search
 
-5. Dedicated worship shell (compact header + primary tabs).  
-6. Deduplicate quick actions vs explore vs tabs.  
-7. Centralized search API + UI (`SEARCH_FEASIBILITY.md`).  
-8. Unify Practice entry (Rehearsal + Recordings).
+5. Dedicated worship shell (compact header + **five** tabs: Home · Music · Schedule · Connect · More).  
+6. Music hub grouping Setlists + Recordings + Rehearsal; remove duplicate explore tiles.  
+7. Centralized search API + UI (`SEARCH_FEASIBILITY.md`) in every top bar.  
+8. Apply chosen palette (Warm **or** Studio) across choir + planner chrome; keep routes/auth separate.
 
 ### P2 — Visual system
 

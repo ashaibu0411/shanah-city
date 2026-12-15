@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" data-variant="warm">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Schedule</title>
+  <link rel="stylesheet" href="worship-preview.css" />
+</head>
+<body>
+  <div class="preview-banner">Preview · Schedule · warm · <a href="../studio/index.html">Studio variant</a> · <a href="../index.html">Compare</a></div>
+  <div class="shell">
+
+    <header class="topbar">
+      <a class="icon-btn" href="01-dashboard.html" aria-label="Back">‹</a>
+      <h1>Schedule</h1>
+      <a class="icon-btn" href="02-search.html" aria-label="Search">⌕</a>
+      <button type="button" class="icon-btn" onclick="toggleTheme()" aria-label="Toggle theme">◐</button>
+    </header>
+    <main class="page">
+      <div class="toolbar">
+        <button type="button" class="seg on">Mine</button>
+        <button type="button" class="seg">Calendar</button>
+        <button type="button" class="seg">Availability</button>
+      </div>
+      <div class="card">
+        <p class="eyebrow">Needs response</p>
+        <h3>Saturday Prayer &amp; Worship</h3>
+        <p class="meta">Sat · Dec 19 · 7:00 PM</p>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary">Available</button>
+          <button type="button" class="btn btn-ghost">Unavailable</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Upcoming</h3>
+        <div class="list-item"><div class="grow"><p class="t">Thursday rehearsal</p><p class="meta">Dec 18 · 6:30 PM</p></div><span class="chip accent">Confirmed</span></div>
+        <div class="list-item"><div class="grow"><p class="t">Saturday Prayer &amp; Worship</p><p class="meta">Dec 19 · 7:00 PM · Alto</p></div><span class="chip">Pending</span></div>
+        <div class="list-item"><div class="grow"><p class="t">Sunday Morning Worship</p><p class="meta">Dec 21 · 10:00 AM</p></div></div>
+      </div>
+    </main>
+
+    <nav class="tabs-bottom" aria-label="Worship">
+      <a class="" href="01-dashboard.html"><span class="ico" aria-hidden="true">⌂</span>Home</a>
+      <a class="" href="music.html"><span class="ico" aria-hidden="true">♪</span>Music</a>
+      <a class="active" href="06-schedule.html"><span class="ico" aria-hidden="true">▦</span>Schedule</a>
+      <a class="" href="07-connect.html"><span class="ico" aria-hidden="true">◎</span>Connect</a>
+      <a class="" href="08-team.html"><span class="ico" aria-hidden="true">···</span>More</a>
+    </nav>
+  </div>
+  <script>
+    function toggleTheme() {
+      const root = document.documentElement;
+      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    }
+  </script>
+</body>
+</html>

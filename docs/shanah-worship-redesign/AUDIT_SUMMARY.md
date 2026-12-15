@@ -67,9 +67,12 @@ Feasible with Postgres/`ILIKE` over plans, songs, recordings, announcements (non
 3. **Couples Hub / PR #352** must remain untouched; Phase Zero ships as its own draft PR.  
 4. Do not “fix” service titles/dates by rewriting production plan rows during redesign.
 
-## Preview
+## Preview (design refinement)
 
 - Draft PR: https://github.com/ashaibu0411/shanah-city/pull/394  
-- Phone path (staging, Deployment Protection): https://shanah-city-staging-git-feature-9f2bdc-zaqnombre-9816s-projects.vercel.app/worship-redesign-preview/  
+- Comparison hub: `/worship-redesign-preview/` on staging (Deployment Protection)  
+- **Warm** vs **Studio** dashboards linked from the hub and `TRACKER.md`  
+- Five-tab IA (Home · Music · Schedule · Connect · More); Music groups setlists/recordings/rehearsal  
+- Live authenticated choir screenshot matrix still blocked — see `AUTHENTICATED_AUDIT.md`  
 
-Static HTML only — production worship routes unchanged. See `TRACKER.md`.
+Static HTML only — production worship routes unchanged.

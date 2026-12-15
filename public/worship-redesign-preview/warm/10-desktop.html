@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en" data-variant="warm">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Desktop Workspace</title>
+  <link rel="stylesheet" href="worship-preview.css" />
+</head>
+<body>
+  <div class="preview-banner">Preview · Desktop · warm · <a href="../studio/index.html">Studio variant</a> · <a href="../index.html">Compare</a></div>
+  <div class="shell desktop">
+
+    <aside class="side-nav">
+      <div class="brand">Shanah Worship</div>
+      <a class="active" href="10-desktop.html">Home</a>
+      <a href="02-search.html">Search</a>
+      <a href="music.html">Music</a>
+      <a href="03-setlists.html">— Setlists</a>
+      <a href="04-recordings.html">— Recordings</a>
+      <a href="05-rehearsal.html">— Rehearsal</a>
+      <a href="06-schedule.html">Schedule</a>
+      <a href="07-connect.html">Connect</a>
+      <a href="08-team.html">More</a>
+      <a href="09-academy.html">Academy</a>
+      <p class="meta" style="margin:1rem 0.65rem 0.35rem">Planner (leaders)</p>
+      <a href="#">Worship planner</a>
+      <button type="button" class="btn btn-ghost" style="width:100%;margin-top:1rem" onclick="toggleTheme()">Toggle theme</button>
+    </aside>
+    <main class="desktop-main">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;margin-bottom:0.85rem">
+        <div>
+          <p class="eyebrow">Dashboard</p>
+          <h2 class="page-title" style="margin-bottom:0.2rem">This week</h2>
+          <p class="meta">Unified shell with choir + planner entry · separate auth</p>
+        </div>
+        <a class="search-pill" href="02-search.html" style="max-width:280px;flex:1">⌕ &nbsp; Search worship…</a>
+      </div>
+      <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:0.85rem">
+        <div>
+          <section class="card">
+            <p class="eyebrow">Next assignment</p>
+            <h2>Saturday Prayer &amp; Worship</h2>
+            <p class="meta">Sat · Dec 19 · 7:00 PM · Alto</p>
+            <div class="btn-row">
+              <a class="btn btn-primary" href="03-setlists.html">Open setlist</a>
+              <a class="btn btn-ghost" href="music.html">Music</a>
+            </div>
+          </section>
+          <section class="card">
+            <h3>Preparation</h3>
+            <div class="check"><input type="checkbox" checked disabled /><div><strong style="color:var(--ink)">Listen to full mix</strong></div></div>
+            <div class="check"><input type="checkbox" disabled /><div><strong style="color:var(--ink)">Practice alto stem</strong></div></div>
+            <div class="check"><input type="checkbox" disabled /><div><strong style="color:var(--ink)">Confirm availability</strong></div></div>
+          </section>
+        </div>
+        <div>
+          <section class="card">
+            <h3>Thursday rehearsal</h3>
+            <p class="meta">Dec 18 · 6:30 PM · Choir room</p>
+          </section>
+          <section class="card">
+            <div class="row" style="justify-content:space-between"><h3 style="margin:0">Team pulse</h3><a href="07-connect.html">Open</a></div>
+            <div class="pulse" style="margin-top:0.55rem">
+              <div class="msg"><strong>Worship Lead</strong> · Arrive 15 min early.</div>
+              <div class="msg"><strong>Jordan</strong> · Alto stem uploaded.</div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+  </div>
+  <script>
+    function toggleTheme() {
+      const root = document.documentElement;
+      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    }
+  </script>
+</body>
+</html>

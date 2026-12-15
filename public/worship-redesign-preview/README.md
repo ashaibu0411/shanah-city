@@ -1,7 +1,7 @@
-# Shanah Worship redesign previews (static)
+# Shanah Worship redesign previews
 
-Phase Zero HTML mockups for Senior Pastor review on the **preview deployment** only.
+- `/worship-redesign-preview/` comparison hub
+- `/warm/` warm proposed
+- `/studio/` studio palette
 
-Open `/worship-redesign-preview/` (or `index.html`) on the Vercel preview URL.
-
-These files do **not** replace production worship routes. Remove or keep gated until design approval; do not treat as shipping UI.
+Not production UI.
