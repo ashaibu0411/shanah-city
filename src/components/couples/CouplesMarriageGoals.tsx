@@ -351,7 +351,7 @@ export function CouplesMarriageGoals() {
     <div className={`${couplesHubPremium.page} couples-hub-typography min-h-full`}>
       <div className="mx-auto flex min-h-full w-full max-w-lg flex-col">
         <header
-          className="sticky top-0 z-20 flex min-h-[3.25rem] shrink-0 items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] text-white couples-page-header"
+          className="couples-page-header"
         >
           <Link
             href="/couples/marriage"

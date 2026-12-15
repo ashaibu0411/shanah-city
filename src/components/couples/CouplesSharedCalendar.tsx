@@ -120,7 +120,7 @@ function DayCell({
           isSelected
             ? "bg-[var(--couples-midnight)] text-white"
             : isToday
-              ? "ring-2 ring-[var(--couples-gold)] text-[var(--couples-text)]"
+              ? "ring-2 ring-[var(--couples-blush)] text-[var(--couples-text)]"
               : "text-[var(--couples-text)]"
         }`}
       >
@@ -386,14 +386,14 @@ export function CouplesCalendarEventCard({
         style={{ backgroundColor: ui.iconBg, color: ui.iconColor }}
         aria-hidden
       >
-        {item.category === "date-night" ? "♥" : item.category === "church" ? "✦" : "•"}
+        {item.category === "date-night" ? "♡" : item.category === "church" ? "†" : "•"}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[0.9375rem] font-semibold text-[var(--couples-text)]">{item.title}</span>
         <span className="mt-0.5 block text-[0.8125rem] text-[var(--couples-muted)]">
           {formatEventTimeLine(item)}
         </span>
-        <span className="mt-1 inline-block text-[0.6875rem] font-semibold uppercase tracking-wide text-[var(--couples-gold)]">
+        <span className="mt-1 inline-block text-[0.6875rem] font-semibold uppercase tracking-wide text-[var(--couples-blush)]">
           {ui.label}
         </span>
       </span>

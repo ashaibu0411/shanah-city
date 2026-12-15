@@ -301,12 +301,23 @@ export function CouplesDateNight() {
       <li className="rounded-[1.25rem] bg-[var(--couples-surface)] px-4 py-3.5">
         <div className="flex items-start gap-3">
           <span
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg ${
-              completed ? "bg-[var(--couples-sage)]" : "bg-[var(--couples-blush)]"
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[var(--couples-midnight)] ${
+              completed
+                ? "bg-[color-mix(in_srgb,var(--couples-blush)_14%,var(--couples-surface))]"
+                : "bg-[var(--couples-gold-light)]"
             }`}
             aria-hidden
           >
-            {completed ? "♥" : "📅"}
+            {completed ? (
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
+                <path d="M12 20s-6.5-3.8-6.5-8.2A3.7 3.7 0 0 1 12 9a3.7 3.7 0 0 1 6.5 2.8C18.5 16.2 12 20 12 20Z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
+                <rect x="4" y="5" width="16" height="15" rx="2" stroke="currentColor" strokeWidth="1.75" />
+                <path d="M8 3.5v3M16 3.5v3M4 10h16" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+              </svg>
+            )}
           </span>
           <div className="min-w-0 flex-1">
             <p className="font-[family-name:var(--font-couples-display)] text-base font-semibold text-[var(--couples-text)]">
@@ -321,7 +332,7 @@ export function CouplesDateNight() {
               {plan.canAcceptSurprise ? (
                 <button
                   type="button"
-                  className="text-xs font-semibold text-[var(--couples-gold)]"
+                  className="text-xs font-semibold text-[var(--couples-blush)]"
                   disabled={busy}
                   onClick={() => void acceptSurprise(plan)}
                 >
@@ -429,15 +440,17 @@ export function CouplesDateNight() {
                         type="button"
                         onClick={() => onCategoryTap(category.id)}
                         className={`flex min-h-[7.5rem] w-[11.5rem] shrink-0 flex-col justify-between rounded-[1.25rem] p-4 text-left transition active:scale-[0.98] ${
-                          selectedCategory === category.id ? "ring-2 ring-[var(--couples-gold)]" : ""
+                          selectedCategory === category.id ? "ring-2 ring-[var(--couples-blush)]" : ""
                         }`}
-                        style={{ backgroundColor: category.iconBg }}
+                        style={{ backgroundColor: "var(--couples-surface)" }}
                       >
                         <span
-                          className="flex h-10 w-10 items-center justify-center rounded-full bg-white/70 text-xl"
+                          className="flex h-10 w-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--couples-blush)_12%,var(--couples-surface))] text-[var(--couples-midnight)]"
                           aria-hidden
                         >
-                          {category.emoji}
+                          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
+                            <path d="M12 20s-6.5-3.8-6.5-8.2A3.7 3.7 0 0 1 12 9a3.7 3.7 0 0 1 6.5 2.8C18.5 16.2 12 20 12 20Z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+                          </svg>
                         </span>
                         <span>
                           <span className="block font-[family-name:var(--font-couples-display)] text-[0.9375rem] font-semibold leading-snug text-[var(--couples-text)]">
@@ -465,8 +478,10 @@ export function CouplesDateNight() {
                             onClick={() => openSchedule(item, selectedCategory)}
                             className="flex w-full items-center gap-3 rounded-[1.125rem] bg-[var(--couples-surface)] px-4 py-3.5 text-left transition active:scale-[0.99]"
                           >
-                            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--couples-blush)] text-lg">
-                              💕
+                            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--couples-blush)_12%,var(--couples-surface))] text-[var(--couples-midnight)]">
+                              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden>
+                                <path d="M12 20s-6.5-3.8-6.5-8.2A3.7 3.7 0 0 1 12 9a3.7 3.7 0 0 1 6.5 2.8C18.5 16.2 12 20 12 20Z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+                              </svg>
                             </span>
                             <span className="min-w-0 flex-1">
                               <span className="block text-[0.9375rem] font-semibold text-[var(--couples-text)]">
@@ -539,7 +554,7 @@ export function CouplesDateNight() {
                             </p>
                             <p className="mt-1 text-sm text-[var(--couples-muted)]">{challenge.description}</p>
                           </div>
-                          <span className="text-xs font-semibold text-[var(--couples-gold)]">{pct}%</span>
+                          <span className="text-xs font-semibold text-[var(--couples-blush)]">{pct}%</span>
                         </div>
                         <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--couples-border)]">
                           <div

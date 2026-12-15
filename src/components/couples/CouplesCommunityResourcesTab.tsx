@@ -44,7 +44,7 @@ export function CouplesCommunityResourcesTab() {
       </p>
 
       <section className="mt-5">
-        <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--couples-gold)]">
+        <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--couples-blush)]">
           From Shanah City
         </h2>
         <ul className="mt-3 space-y-3">
@@ -76,7 +76,7 @@ export function CouplesCommunityResourcesTab() {
       ) : (
         grouped.map(([category, items]) => (
           <section key={category} className="mt-8">
-            <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--couples-gold)]">
+            <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--couples-blush)]">
               {category}
             </h2>
             <ul className="mt-3 space-y-3">
@@ -92,7 +92,7 @@ export function CouplesCommunityResourcesTab() {
                         href={resource.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mt-3 inline-flex text-sm font-semibold text-[var(--couples-gold)] underline-offset-2 hover:underline"
+                        className="mt-3 inline-flex text-sm font-semibold text-[var(--couples-blush)] underline-offset-2 hover:underline"
                       >
                         Open resource
                       </a>

@@ -22,14 +22,14 @@ function CouplesEventCard({
 
   return (
     <article className="overflow-hidden rounded-[1.125rem] bg-white shadow-sm ring-1 ring-[var(--couples-border)]">
-      <div className="relative h-40 w-full bg-gradient-to-br from-[#3d1f4a]/20 to-[var(--couples-gold-light)]/40">
+      <div className="relative h-40 w-full bg-[color-mix(in_srgb,var(--couples-midnight)_12%,var(--couples-gold-light))]">
         {image ? (
           <Image src={image} alt="" fill className="object-cover" sizes="(max-width: 480px) 100vw, 480px" />
         ) : null}
         <div className="absolute inset-0 bg-gradient-to-t from-[var(--couples-midnight)]/55 to-transparent" />
       </div>
       <div className="p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-[var(--couples-gold)]">
+        <p className="text-xs font-semibold uppercase tracking-wide text-[var(--couples-blush)]">
           {dateLabel}
           {event.time ? ` · ${event.time}` : ""}
         </p>

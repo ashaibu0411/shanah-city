@@ -203,7 +203,7 @@ export function CouplesCheckIn() {
       <div className="mx-auto w-full max-w-lg">
         {!activeDimension ? (
           <header
-            className="sticky top-0 z-20 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] text-white couples-page-header"
+            className="couples-page-header"
           >
             <Link
               href="/couples/marriage"
@@ -314,7 +314,7 @@ export function CouplesCheckIn() {
                         </span>
                         <span className="flex shrink-0 items-center gap-2 text-[var(--couples-muted)]">
                           {done ? (
-                            <span className="text-xs font-semibold text-[var(--couples-gold)]">Done</span>
+                            <span className="text-xs font-semibold text-[var(--couples-blush)]">Done</span>
                           ) : null}
                           <span className="text-lg" aria-hidden>›</span>
                         </span>
@@ -405,7 +405,7 @@ function ReflectionFlow({
 
       <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-[var(--couples-gold-light)]/45">
         <div
-          className="h-full rounded-full bg-[var(--couples-gold)] transition-[width]"
+          className="h-full rounded-full bg-[var(--couples-midnight)] transition-[width]"
           style={{ width: `${((stepIndex + 1) / totalSteps) * 100}%` }}
         />
       </div>
@@ -436,11 +436,11 @@ function ReflectionFlow({
           disabled={busy}
           className={`mt-5 flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3.5 text-sm font-semibold transition motion-reduce:transition-none ${
             draft.shareWithSpouse
-              ? "bg-[var(--couples-gold-light)] text-[var(--couples-text)] ring-2 ring-[var(--couples-gold)]"
+              ? "bg-[var(--couples-gold-light)] text-[var(--couples-text)] ring-2 ring-[var(--couples-blush)]"
               : "bg-[var(--couples-ivory)] text-[var(--couples-text)] ring-1 ring-[var(--couples-border)] hover:bg-white"
           }`}
         >
-          <span aria-hidden>{draft.shareWithSpouse ? "♥" : "○"}</span>
+          <span aria-hidden>{draft.shareWithSpouse ? "Shared" : "Private"}</span>
           {draft.shareWithSpouse ? "Sharing with " + partnerName : "Share my reflection"}
         </button>
 

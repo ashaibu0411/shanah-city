@@ -240,7 +240,7 @@ export function CouplesPrayerJournal() {
           aria-hidden
         >
           <span className="prayer-journal-celebrate text-center">
-            <span className="block text-5xl text-[var(--couples-gold)]">✦</span>
+            <span className="block text-5xl text-[var(--couples-blush)]">✦</span>
             <span className="mt-2 block font-[family-name:var(--font-couples-display)] text-lg text-white drop-shadow">
               God is faithful
             </span>
@@ -250,7 +250,7 @@ export function CouplesPrayerJournal() {
 
       <div className="mx-auto w-full max-w-lg">
         <header
-          className="sticky top-0 z-20 flex min-h-[3.25rem] items-center gap-2 bg-[var(--couples-midnight)] px-[var(--couples-page-padding)] text-white couples-page-header"
+          className="couples-page-header"
         >
           <Link
             href="/couples/marriage"
@@ -358,14 +358,14 @@ export function CouplesPrayerJournal() {
                           onClick={() => setPrivacy(option.id)}
                           className={`flex w-full items-start gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition ${
                             privacy === option.id
-                              ? "bg-[var(--couples-gold-light)]/40 ring-[var(--couples-gold)]"
+                              ? "bg-[var(--couples-gold-light)]/40 ring-[var(--couples-blush)]"
                               : "bg-[var(--couples-ivory)] ring-[var(--couples-border)]"
                           }`}
                         >
                           <span
                             className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 ${
                               privacy === option.id
-                                ? "border-[var(--couples-gold)] bg-[var(--couples-gold)]"
+                                ? "border-[var(--couples-midnight)] bg-[var(--couples-midnight)]"
                                 : "border-[var(--couples-muted)]"
                             }`}
                           />
@@ -490,7 +490,7 @@ export function CouplesPrayerJournal() {
                   </div>
 
                   {detailEntry.scriptureRef ? (
-                    <p className="mt-4 text-sm font-medium text-[var(--couples-gold)]">{detailEntry.scriptureRef}</p>
+                    <p className="mt-4 text-sm font-medium text-[var(--couples-blush)]">{detailEntry.scriptureRef}</p>
                   ) : null}
 
                   <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-[var(--couples-text)]">
