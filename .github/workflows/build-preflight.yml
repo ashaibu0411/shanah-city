@@ -30,3 +30,4 @@ jobs:
       - run: npm run test:theme:qa
       - run: npx tsc --noEmit
       - run: npm run test:worship:studio-sprint-a
+      - run: npm run test:worship:studio-sprint-c

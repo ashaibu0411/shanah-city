@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { ChoirTeamPage } from "@/components/groups/choir/team/ChoirTeamPage";
+import { WorshipStudioRouteFrame } from "@/components/groups/choir/studio-shell/WorshipStudioRouteFrame";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { SHANAH_WORSHIP_GROUP_ID } from "@/lib/choir-group-constants";
 import { getGroupDetail } from "@/lib/group-server";
@@ -36,10 +37,10 @@ export default async function GroupWorshipTeamPage({ params }: TeamPageProps) {
   }
 
   return (
-    <div className="min-h-full bg-[#FAF7F1] px-4 pb-6 pt-2 dark:bg-[var(--color-bg)]">
-      <Suspense fallback={<div className="py-6 text-sm text-night-500">Loading worship team…</div>}>
+    <WorshipStudioRouteFrame groupId={id} activeTab="more" title="Worship team">
+      <Suspense fallback={<div className="py-6 text-sm text-[var(--choir-muted)]">Loading worship team…</div>}>
         <ChoirTeamPage groupId={id} />
       </Suspense>
-    </div>
+    </WorshipStudioRouteFrame>
   );
 }

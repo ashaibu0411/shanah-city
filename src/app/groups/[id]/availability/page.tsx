@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { ChoirAvailabilityCenterPage } from "@/components/groups/choir/availability/ChoirAvailabilityCenterPage";
+import { WorshipStudioRouteFrame } from "@/components/groups/choir/studio-shell/WorshipStudioRouteFrame";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import {
   buildChoirAvailabilityHomePayload,
@@ -53,14 +54,16 @@ export default async function GroupAvailabilityPage({ params, searchParams }: Av
   }
 
   return (
-    <Suspense fallback={<div className="py-6 text-sm text-night-500">Loading availability center…</div>}>
-      <ChoirAvailabilityCenterPage
-        groupId={id}
-        initialHomePayload={initialHomePayload}
-        initialHomeError={initialHomeError}
-        initialMySchedule={initialMySchedule}
-        initialMyScheduleError={initialMyScheduleError}
-      />
-    </Suspense>
+    <WorshipStudioRouteFrame groupId={id} activeTab="schedule" title="Availability">
+      <Suspense fallback={<div className="py-6 text-sm text-[var(--choir-muted)]">Loading availability center…</div>}>
+        <ChoirAvailabilityCenterPage
+          groupId={id}
+          initialHomePayload={initialHomePayload}
+          initialHomeError={initialHomeError}
+          initialMySchedule={initialMySchedule}
+          initialMyScheduleError={initialMyScheduleError}
+        />
+      </Suspense>
+    </WorshipStudioRouteFrame>
   );
 }

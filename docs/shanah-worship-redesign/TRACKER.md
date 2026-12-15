@@ -13,54 +13,53 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | Sprint | Scope | Status |
 |--------|-------|--------|
 | Phase Zero | Audit, previews, populated auth | Done (PR #394 draft) |
-| **A** | Trust & usability | **Merged** PR #395 → `2a198129` |
-| **B** | Studio shell + 5-tab nav + Music hub | In progress — this branch |
-| C | Search + Studio subpages | Pending |
+| **A** | Trust & usability | **Merged** PR #395 → `2a198129` · prod `dpl_2AC27L5nGVGpCRRLUJ8JcZcc2g8F` |
+| **B** | Studio shell + 5-tab nav + Music hub | **Merged** PR #396 → `3b90f4eb` · prod `dpl_95Vkk9pFE2FReueGkhu5S5jvwwGm` |
+| **C** | Search + Studio subpages | In progress — this branch |
 | D | Verification, staging cleanup, deploy | Pending |
 
 ## Sprint A checklist
 
 | Item | Status |
 |------|--------|
-| Remove sample announcement fallbacks | Done — storage-only feed |
-| Durable announcements on Vercel (Postgres dual-store) | Done — `ChoirMinistryAnnouncement` + migration |
-| Correct empty title defaults (no silent date rewrites) | Done — `worshipServiceDisplayTitle` |
-| Dashboard order: assignment → prep → rehearsal → music → compact connect → announcements | Done |
-| Remove duplicate Explore / non-music home shortcuts | Done |
-| Compact Team Connect preview height | Done (`168px`, 5 messages) |
-| Preparation checklist IDs listen\|practice\|notes\|availability | Verified + unit test |
-| Automated tests for Sprint A | Done — `npm run test:worship:studio-sprint-a` |
-| Prod recovery snapshot | `snap-polished-morning-autwl84h` (`pre-choir-ministry-announcements-20261215`) on `br-shy-math-aujxfhs0` |
-| Historical announcement import | N/A — no durable legacy rows (empty hub table; JSON ephemeral) |
-| Migration applied to production | Done — `ChoirMinistryAnnouncement` (idempotent `IF NOT EXISTS`); staging applied too |
-| Staging CRUD smoke | Insert/edit/delete on soft-flower staging; leftover rows 0 |
-| Production synthetic data | None left (`ChoirMinistryAnnouncement` count 0) |
-| Worship dates after migrate | Unchanged: `2026-12-06 10:00`, `2026-12-13 10:00`, `2026-12-19 19:00` |
-| Merged commit | `2a198129` (PR #395) |
-| Production deployment | Ready — `dpl_2AC27L5nGVGpCRRLUJ8JcZcc2g8F` (Vercel shanah-city, commit `2a198129`) |
+| Sample announcements removed; Postgres durability | Done |
+| Title defaults / checklist IDs / home reorder | Done |
+| Prod recovery snapshot | `snap-polished-morning-autwl84h` |
+| Migration | Applied prod + staging (empty table, no samples) |
+| Merged / deploy | `2a198129` / `dpl_2AC27L5nGVGpCRRLUJ8JcZcc2g8F` |
 
 ## Sprint B checklist
 
 | Item | Status |
 |------|--------|
-| Studio palette + dark tokens on shell | In progress |
-| Persistent tabs Home · Music · Schedule · Connect · More | In progress |
-| Music hub (setlists / recordings / rehearsal) | In progress |
-| Compact headers + safe-area + exit to Shanah City | In progress |
-| Wrap schedule / connect / music subroutes in shell | In progress |
-| Preserve choir vs planner auth boundaries | Yes — routes unchanged |
+| Studio shell + dark tokens + safe-area header | Done |
+| Tabs Home · Music · Schedule · Connect · More | Done |
+| Music / More hubs; wrap core routes | Done |
+| Planner stays off primary tabs (leaders-only under More → `/worship`) | Verified |
+| Merged / deploy | `3b90f4eb` / `dpl_95Vkk9pFE2FReueGkhu5S5jvwwGm` |
+| Staging main preview build | Failed once (`dpl_8n3FtEYEuPiyki3eJ1A8kW74oWwi`); production Ready independently verified |
+
+## Sprint C checklist
+
+| Item | Status |
+|------|--------|
+| Permission-scoped search + first-character match | Done — `/api/groups/choir-search` + Search UI |
+| Studio tokens across choir surfaces; forest primary fills | Done |
+| Hide legacy duplicate headers inside Studio shell | Done |
+| Wrap academy / team / availability / calendar / resources / events / suggestions / studio / announcements | Done |
+| Light + dark Studio tokens | Done (`html.dark .choir-group-home`) |
 
 ## Physical device tests (outstanding — not blocking deploy)
 
 | Test | Status | Notes |
 |------|--------|-------|
-| iPhone Team Connect + audio seek | Outstanding | Record after Studio shell ships |
-| Android dark mode + safe-area | Outstanding | Sprint B/D |
+| iPhone Team Connect + audio seek across tab navigation | Outstanding | Sprint D tracker |
+| Android dark mode + safe-area | Outstanding | Sprint D |
 | Native recording upload on device | Outstanding | Sprint D |
+| Audio continues during supported in-shell navigation | Outstanding | Client Link nav; confirm on device |
 
 ## Preview / Phase Zero references
 
-- Comparison hub (staging): `/worship-redesign-preview/`
-- Studio dashboard preview: `/worship-redesign-preview/studio/01-dashboard.html`
+- Comparison hub: `/worship-redesign-preview/`
 - Authenticated audit: `AUTHENTICATED_AUDIT.md`
-- Implementation plan: `IMPLEMENTATION_PLAN.md`
+- Search feasibility: `SEARCH_FEASIBILITY.md`

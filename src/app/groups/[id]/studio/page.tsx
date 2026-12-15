@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { ChoirWorshipLeaderStudioPage } from "@/components/groups/choir/studio/ChoirWorshipLeaderStudioPage";
+import { WorshipStudioRouteFrame } from "@/components/groups/choir/studio-shell/WorshipStudioRouteFrame";
 
 type LeaderStudioPageProps = {
   params: Promise<{ id: string }>;
@@ -8,8 +9,10 @@ type LeaderStudioPageProps = {
 export default async function GroupWorshipLeaderStudioPage({ params }: LeaderStudioPageProps) {
   const { id } = await params;
   return (
-    <Suspense fallback={<div className="py-6 text-sm text-night-500">Loading leader studio…</div>}>
-      <ChoirWorshipLeaderStudioPage groupId={id} />
-    </Suspense>
+    <WorshipStudioRouteFrame groupId={id} activeTab="more" title="Leader studio">
+      <Suspense fallback={<div className="py-6 text-sm text-[var(--choir-muted)]">Loading leader studio…</div>}>
+        <ChoirWorshipLeaderStudioPage groupId={id} />
+      </Suspense>
+    </WorshipStudioRouteFrame>
   );
 }

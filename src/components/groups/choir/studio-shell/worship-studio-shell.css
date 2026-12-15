@@ -201,6 +201,68 @@ html.dark .worship-studio-shell.choir-group-home {
   }
 }
 
+/* Drop legacy page chrome when Studio shell owns navigation/header */
+.worship-studio-shell .choir-group-header,
+.worship-studio-shell .choir-setlist-header {
+  display: none;
+}
+
+.worship-search-input {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--choir-border);
+  border-radius: var(--worship-radius);
+  background: var(--choir-surface);
+  color: var(--choir-heading);
+  padding: 0 0.95rem;
+  font-size: 1rem;
+}
+
+.worship-search-input:focus-visible {
+  outline: 2px solid var(--worship-primary);
+  outline-offset: 2px;
+}
+
+.worship-search-group {
+  margin-top: 1.15rem;
+}
+
+.worship-search-list {
+  list-style: none;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  border: 1px solid var(--choir-border);
+  border-radius: var(--worship-radius);
+  background: var(--choir-surface);
+  overflow: hidden;
+}
+
+.worship-search-hit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.85rem 0.95rem;
+  text-decoration: none;
+  color: inherit;
+  border-bottom: 1px solid var(--choir-border);
+  min-height: 48px;
+}
+
+.worship-search-list li:last-child .worship-search-hit {
+  border-bottom: 0;
+}
+
+.worship-search-hit-title {
+  color: var(--choir-heading);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.worship-search-hit-sub {
+  color: var(--choir-muted);
+  font-size: 0.8125rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .worship-studio-shell * {
     transition: none !important;
