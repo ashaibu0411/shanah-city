@@ -378,8 +378,9 @@ Senior Pastor authorized publication of the Marriage Bible Trivia bank without i
 
 Status: in progress on `feature/couples-games-complete`. Trivia engine left untouched. Intimacy Corner remains restricted. PR #352 untouched. Senior Pastor deferred physical phone acceptance until a later stage.
 
-### Shipped in this slice
+### Shipped
 
+- PR #388 → production `dpl_6rndhCSpk5QhPXE4SXLCKMFdZPR8` on shanahcity.org.
 - Pre-start instructions for every live format, with play-mode choice (both phones / together on device / invite).
 - Multi-round decks (5 prompts) for private-reveal, choice-match, and vote formats (was 1).
 - Distinct mechanic presentation (theme chip, layout, results, conversation starter, completion encouragement without scores).
@@ -403,4 +404,9 @@ Recorded for later pastoral phone validation (do not block production deploys):
 
 ### Next
 
-- Phase 2 Marriage Academy premium UX (courses remain unpublished until separate authorization).
+- Phase 2 Marriage Academy premium UX (in progress; courses remain unpublished until separate authorization).
+
+## Marriage Academy Phase 2 (premium UX, unpublished)
+
+Status: in progress on `feature/couples-academy-premium`. Curriculum remains **12 courses / 76 lessons as draft**. Members see a premium homepage and upcoming-course discovery (titles/summaries only). Lesson teaching stays closed until publication authorization. Intimacy Corner restricted. PR #352 untouched. Trivia engine untouched.
+
