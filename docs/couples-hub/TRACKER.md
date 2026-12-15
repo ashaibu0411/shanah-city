@@ -371,5 +371,5 @@ Senior Pastor authorized publication of the Marriage Bible Trivia bank without i
 - Infrastructure PR #381 → production `dpl_8N3hLMGMi1PfyEZk2a7UjVosytKs`.
 - Batch 1 hotfix PR #382 → production `dpl_Gy7uB3EuMyVESz5yYYrWoHZJmiGJ` on shanahcity.org.
 - Batch 2 (review) PR #384 → production `dpl_2RPK7T8xd6Z57v88nncW2vn1udKG`.
-- Full bank publish + Report Question: pending this release’s production `dpl_` after merge.
+- Full bank publish + Report Question PR #386 → production `dpl_HBePu7W8YuEZKdfKMST61KvHN8Wg` on shanahcity.org.
 - Neon snapshot before trivia tables: `snap-wandering-rice-aua3dhnx`. Migration `20261215160000_couple_trivia` applied.
