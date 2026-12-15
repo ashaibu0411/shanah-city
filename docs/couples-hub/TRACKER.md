@@ -369,5 +369,5 @@ Incorrect choices such as “Love covers a multitude of sins” and “Bear with
 
 - Infrastructure PR #381 → production `dpl_8N3hLMGMi1PfyEZk2a7UjVosytKs`.
 - Batch 1 hotfix PR #382 → production `dpl_Gy7uB3EuMyVESz5yYYrWoHZJmiGJ` on shanahcity.org.
-- Batch 2 PR / `dpl_` recorded after merge.
+- Batch 2 PR #384 → production `dpl_2RPK7T8xd6Z57v88nncW2vn1udKG` (content in review, not auto-published to play).
 - Neon snapshot before trivia tables: `snap-wandering-rice-aua3dhnx`. Migration `20261215160000_couple_trivia` applied.
