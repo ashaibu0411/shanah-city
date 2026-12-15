@@ -11,6 +11,7 @@ import { COVENANT_FACTS, LOVE_FACTS, COMMUNICATION_FACTS } from "./trivia-bank/f
 import { FORGIVENESS_FACTS, FAITH_PRAYER_FACTS } from "./trivia-bank/facts-rest2.mjs";
 import { FAMILY_FACTS, WISDOM_FACTS, FAITHFULNESS_FACTS, UNITY_FACTS } from "./trivia-bank/facts-rest3.mjs";
 import { BATCH1_PUBLISHED } from "./trivia-bank/batch1-published.mjs";
+import { BATCH2_REVIEW } from "./trivia-bank/batch2-review.mjs";
 
 const publishedFixes = [
   q({
@@ -195,10 +196,13 @@ const draftBank = [
   ...expand("unity", UNITY_FACTS, { startAt: 1 }),
 ];
 
-/** Overlay Batch 1 authored published rows (keeps ids stable; replaces template distractors). */
-const batch1ById = new Map(BATCH1_PUBLISHED.map((item) => [item.id, item]));
-const bank = draftBank.map((item) => batch1ById.get(item.id) ?? item);
-for (const item of BATCH1_PUBLISHED) {
+/** Overlay Batch 1 published + Batch 2 review authored rows (stable ids). */
+const overlays = new Map([
+  ...BATCH1_PUBLISHED.map((item) => [item.id, item]),
+  ...BATCH2_REVIEW.map((item) => [item.id, item]),
+]);
+const bank = draftBank.map((item) => overlays.get(item.id) ?? item);
+for (const item of [...BATCH1_PUBLISHED, ...BATCH2_REVIEW]) {
   if (!bank.some((row) => row.id === item.id)) bank.push(item);
 }
 

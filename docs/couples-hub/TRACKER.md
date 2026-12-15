@@ -342,7 +342,7 @@ Physical iPhone confirmation is still required for status-bar clearance, gutters
 
 ## Marriage Bible Trivia content and engine upgrade
 
-Status: phased. PR #381 merged infrastructure. Follow-up hotfix ships Batch 1 play quality. Academy unpublished. Intimacy Corner restricted. Website redesign PR #352 unchanged. Premium UI from PR #378 / #380 preserved.
+Status: phased. PR #381 infrastructure + PR #382 Batch 1 published play. Batch 2 authored and held in **review** for pastoral approval. Academy unpublished. Intimacy Corner restricted. Website redesign PR #352 unchanged. Premium UI from PR #378 / #380 preserved.
 
 ### Root cause
 
@@ -356,15 +356,18 @@ Incorrect choices such as “Love covers a multitude of sins” and “Bear with
 - Admin trivia review queue on Couples content.
 - Additive migration `20261215160000_couple_trivia` after snapshot `snap-wandering-rice-aua3dhnx`.
 - Bank scaffold of 300 unique stems (category targets met). **Play uses published only.**
-- Batch 1: **30 published** questions with individually authored distractors (8 screenshot fixes + 22 authored). Remaining **270 review** keep stems for later batches; template distractors on review rows are not served in play.
+- Batch 1: **30 published** (playable).
+- Batch 2: **30 review** (`trivia-biblical-couples-011`–`040`) with authored distractors; nine Batch 1 overlaps replaced. Pastoral list: `docs/couples-hub/TRIVIA_BATCH2_REVIEW.md`. Remaining **240** review stems still need later batches.
 
 ### Phased expansion (next)
 
-- Batches of 30: rewrite review distractors to authored choices, pastoral review, then publish.
-- Do not auto-publish the remaining 270.
+- Pastoral publish of Batch 2 after review.
+- Batch 3+: next 30 review stems, same validation gate.
+- Do not auto-publish remaining review rows.
 
 ### Deployment
 
 - Infrastructure PR #381 → production `dpl_8N3hLMGMi1PfyEZk2a7UjVosytKs`.
 - Batch 1 hotfix PR #382 → production `dpl_Gy7uB3EuMyVESz5yYYrWoHZJmiGJ` on shanahcity.org.
+- Batch 2 PR / `dpl_` recorded after merge.
 - Neon snapshot before trivia tables: `snap-wandering-rice-aua3dhnx`. Migration `20261215160000_couple_trivia` applied.
