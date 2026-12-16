@@ -617,17 +617,25 @@ html.dark .choir-group-home {
 }
 
 .choir-setlist-page .choir-setlist-tab-active {
-  background: var(--choir-gold);
-  color: var(--choir-heading);
-  box-shadow: 0 2px 8px rgba(214, 166, 76, 0.35);
+  background: var(--choir-success);
+  color: #fff;
+  box-shadow: none;
 }
 
 .choir-setlist-page .choir-setlist-hero {
   position: relative;
-  min-height: 210px;
+  min-height: clamp(260px, 38vw, 380px);
   border-radius: 18px;
   overflow: hidden;
   background: var(--choir-hero-dark);
+}
+
+@media (min-width: 768px) {
+  .choir-setlist-page .choir-setlist-hero { min-height: clamp(310px, 34vw, 420px); }
+}
+.choir-setlist-page .choir-setlist-hero-image {
+  object-fit: cover;
+  object-position: center 12%;
 }
 
 .choir-setlist-page .choir-setlist-hero-overlay {
@@ -700,6 +708,39 @@ html.dark .choir-group-home {
   font-size: 13px;
   font-weight: 600;
   color: rgba(250, 247, 241, 0.92);
+}
+
+@media (max-width: 480px) {
+  .choir-setlist-page .choir-setlist-hero {
+    min-height: clamp(320px, 80vw, 340px);
+  }
+  .choir-setlist-page .choir-setlist-hero-image {
+    object-position: center top;
+  }
+  .choir-setlist-page .choir-setlist-hero-copy {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 12px 16px 14px;
+  }
+  .choir-setlist-page .choir-setlist-hero-title {
+    font-size: 1.25rem;
+    line-height: 1.12;
+  }
+  .choir-setlist-page .choir-setlist-hero-datetime {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+  .choir-setlist-page .choir-setlist-hero-meta,
+  .choir-setlist-page .choir-setlist-hero-location {
+    display: none;
+  }
+}
+
+.choir-setlist-page .choir-setlist-service-select:focus-visible {
+  outline: 3px solid var(--choir-success);
+  outline-offset: 2px;
 }
 
 .choir-setlist-page .choir-setlist-service-select {
