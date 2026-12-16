@@ -3914,10 +3914,11 @@ html.dark .choir-group-home {
 }
 
 .worship-studio-hero.choir-home-welcome-photo {
-  min-height: 200px;
-  border-radius: 12px;
-  margin-left: -4px;
-  margin-right: -4px;
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(164px, 46vw, 268px);
+  border-radius: 10px;
+  box-shadow: none;
 }
 
 .worship-studio-hero .choir-home-welcome-title {
@@ -3927,10 +3928,10 @@ html.dark .choir-group-home {
 
 .worship-studio-hero .choir-home-welcome-overlay {
   background: linear-gradient(
-    160deg,
-    rgba(20, 34, 56, 0.82) 0%,
-    rgba(20, 34, 56, 0.55) 48%,
-    rgba(20, 34, 56, 0.28) 100%
+    20deg,
+    rgba(11, 25, 46, 0.94),
+    rgba(11, 25, 46, 0.52) 55%,
+    rgba(11, 25, 46, 0.08)
   );
 }
 

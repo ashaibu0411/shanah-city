@@ -201,6 +201,18 @@ Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish
 | Senior Pastor visual acceptance | **Pending** — do not mark accepted until confirmed |
 | Couples Hub / PR #352 | Untouched |
 
+### Visual correction verification for PR #409
+
+- The dedicated Studio runs under `/groups/group-choir`. Standalone planner pages at `/worship` and `/worship/service` retain their app navigation. Restricted and training-pending visitors have a Groups exit.
+- Home compares service and rehearsal times independently of the member's preparation plan. Restored team and schedule management. Recording actions use the same permission checks as the server.
+- Authenticated browser QA uses the current Prisma schema in disposable local PostgreSQL with synthetic staging fixtures. Shared staging returned an authentication error for missing columns. No shared schema changes were made.
+- Baseline from `f84d5d9a` and corrected build use the same QA accounts. The original signed-out captures are excluded from acceptance evidence.
+- [Member before](visual-v/qa-before-member-390.png) and [after](visual-v/qa-after-member-390.png), [leader before](visual-v/qa-before-leader-390.png) and [after](visual-v/qa-after-leader-390.png). The baseline shows the development issue indicator. After screenshots use the production build.
+- Production build and 19 Worship/choir regression scripts passed. Browser checks cover role access, checklist persistence, assistance, global navigation restoration, event order, and playback across Home, Music and Schedule with a synthetic audio track.
+- Chromium covered 25 authorized route and role combinations at 375, 390, 430 and 1280 px in light and dark themes. Checked horizontal overflow, fixed tabs and Connect composer position. Simulated 44 px top and 34 px bottom safe insets on Home.
+- Preparation automation and publish reminders verified off with zero deliveries before release. Physical-device and Senior Pastor acceptance remain open.
+- Phone review after deployment at https://shanahcity.org/groups/group-choir
+
 ## Worship cycle close-out
 
 **Do not close Worship or resume Couples Hub** until the Senior Pastor confirms the visual redesign on a physical device after production deploy of sprint V. Functional A–F remain deployed with automation locked off. PR #352 remains untouched.

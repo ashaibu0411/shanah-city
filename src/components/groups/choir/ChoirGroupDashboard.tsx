@@ -9,7 +9,8 @@ import { ChoirHomeTeamConversation } from "@/components/groups/choir/ChoirHomeTe
 import { ChoirHomeNextMoment } from "@/components/groups/choir/ChoirHomeNextMoment";
 import { ChoirHomeAssignedMusic } from "@/components/groups/choir/ChoirHomeAssignedMusic";
 import { WorshipStudioToolsGrid } from "@/components/groups/choir/WorshipStudioToolsGrid";
-import { choirCalendarRehearsalsHref } from "@/lib/choir-calendar-links";
+import Link from "next/link";
+import { worshipStudioScheduleHref } from "@/lib/worship-studio-nav";
 import { choirHomeQuickActionLinks } from "@/lib/choir-home-links";
 import { ChoirAnnouncements } from "@/components/groups/choir/ChoirAnnouncements";
 import { ChoirPreparationChecklist } from "@/components/groups/choir/ChoirPreparationChecklist";
@@ -28,10 +29,13 @@ type ChoirGroupDashboardProps = {
 export function ChoirGroupDashboard({
   groupId,
   isLeader,
+  onOpenManage,
+  onOpenCalendar,
 }: ChoirGroupDashboardProps) {
   const [home, setHome] = useState<ChoirHomeDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState(false);
   const [checked, setChecked] = useState<string[]>([]);
 
   const applyHomePayload = useCallback((homePayload: ChoirHomeDashboard) => {
@@ -111,28 +115,31 @@ export function ChoirGroupDashboard({
           : [...current, itemId]
         : current.filter((id) => id !== itemId),
     );
-    const response = await fetch("/api/groups/choir-home", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({
-        action: "preparation",
-        groupId: SHANAH_WORSHIP_GROUP_ID,
-        planKey: home.preparationPlanKey,
-        itemId,
-        checked: isChecked,
-      }),
-    });
-    const data = await response.json();
-    if (response.ok) {
+    setSaveError(false);
+    try {
+      const response = await fetch("/api/groups/choir-home", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          action: "preparation",
+          groupId: SHANAH_WORSHIP_GROUP_ID,
+          planKey: home.preparationPlanKey,
+          itemId,
+          checked: isChecked,
+        }),
+      });
+      if (!response.ok) throw new Error("Preparation save failed");
+      const data = await response.json();
       setChecked(data.checked ?? []);
-    } else {
+      load({ quiet: true });
+    } catch {
       setChecked(previous);
+      setSaveError(true);
     }
   }
 
   const quickLinks = choirHomeQuickActionLinks(groupId);
-  const rehearsalsSeeAllHref = choirCalendarRehearsalsHref(groupId);
   const serviceCard = home?.assignment ?? home?.upcomingServicePreview ?? null;
   const setlistHref = serviceCard
     ? `/groups/${SHANAH_WORSHIP_GROUP_ID}/setlists?date=${encodeURIComponent(serviceCard.serviceDate)}&time=${encodeURIComponent(serviceCard.serviceTime)}`
@@ -170,14 +177,14 @@ export function ChoirGroupDashboard({
         {/* 4. Next rehearsal or service */}
         <ChoirHomeNextMoment
           rehearsal={home.rehearsal}
-          assignment={home.assignment}
-          upcomingPreview={home.upcomingServicePreview}
-          calendarHref={rehearsalsSeeAllHref}
-          setlistHref={setlistHref}
+          service={home.nextService}
+          calendarHref={worshipStudioScheduleHref(groupId)}
+          setlistHref={home.nextService?.planKey === serviceCard?.planKey ? setlistHref : null}
         />
 
         {/* 5. My Preparation */}
         <ChoirPreparationChecklist
+          key={home.preparationPlanKey}
           planKey={home.preparationPlanKey}
           checked={checked}
           needsAssistance={home.preparationNeedsAssistance}
@@ -191,7 +198,8 @@ export function ChoirGroupDashboard({
           onChange={updatePreparation}
           onAssistanceChange={async (input) => {
             if (!home.preparationPlanKey) return;
-            await fetch("/api/groups/choir-home", {
+            setSaveError(false);
+            const response = await fetch("/api/groups/choir-home", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               credentials: "include",
@@ -201,10 +209,13 @@ export function ChoirGroupDashboard({
                 planKey: home.preparationPlanKey,
                 ...input,
               }),
-            });
-            load({ quiet: true });
+            }).catch(() => null);
+            if (!response?.ok) setSaveError(true);
+            else load({ quiet: true });
           }}
         />
+
+        {saveError && <p role="alert">Could not save your preparation. Please try again.</p>}
 
         {/* 6. Assigned music and recordings */}
         <ChoirHomeAssignedMusic
@@ -219,7 +230,7 @@ export function ChoirGroupDashboard({
 
         {/* 8. Team Readiness for authorized leaders */}
         {isLeader ? (
-          <a
+          <Link
             href={choirTeamReadinessHref(groupId)}
             className="worship-leader-readiness-card block w-full px-4 py-3 text-left"
           >
@@ -228,7 +239,14 @@ export function ChoirGroupDashboard({
             <p className="mt-1 text-sm text-[var(--choir-muted)]">
               Preparation progress and pending members.
             </p>
-          </a>
+          </Link>
+        ) : null}
+
+        {isLeader || home.canManageSchedule ? (
+          <div className="flex flex-wrap justify-between gap-x-3 text-sm font-semibold text-[var(--choir-gold-dark)]">
+            {isLeader && <button type="button" className="min-h-11" onClick={onOpenManage}>Manage worship team</button>}
+            {home.canManageSchedule && <button type="button" className="min-h-11" onClick={onOpenCalendar}>Manage schedule</button>}
+          </div>
         ) : null}
 
         {/* 9. Compact Team Connect preview */}

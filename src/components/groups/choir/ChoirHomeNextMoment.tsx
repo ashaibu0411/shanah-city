@@ -4,8 +4,7 @@ import { WorshipIconSchedule } from "@/components/groups/choir/studio-shell/Wors
 
 type ChoirHomeNextMomentProps = {
   rehearsal: ChoirRehearsalView | null;
-  assignment: ChoirAssignmentView | null;
-  upcomingPreview: ChoirAssignmentView | null;
+  service: ChoirAssignmentView | null;
   calendarHref: string;
   setlistHref: string | null;
 };
@@ -13,15 +12,11 @@ type ChoirHomeNextMomentProps = {
 /** Compact next rehearsal / next service strip — homepage priority #4. */
 export function ChoirHomeNextMoment({
   rehearsal,
-  assignment,
-  upcomingPreview,
+  service,
   calendarHref,
   setlistHref,
 }: ChoirHomeNextMomentProps) {
-  const service = assignment ?? upcomingPreview;
-  const preferRehearsal = Boolean(rehearsal);
-
-  if (!preferRehearsal && !service) {
+  if (!rehearsal && !service) {
     return (
       <section className="worship-next-moment" aria-labelledby="worship-next-moment-heading">
         <div className="worship-next-moment-card">
@@ -43,10 +38,10 @@ export function ChoirHomeNextMoment({
     );
   }
 
-  if (preferRehearsal && rehearsal) {
+  if (!service && rehearsal) {
     return (
       <section className="worship-next-moment" aria-labelledby="worship-next-moment-heading">
-        <Link href={calendarHref} className="worship-next-moment-card worship-next-moment-card-link">
+        <Link href={rehearsal.calendarHref} className="worship-next-moment-card worship-next-moment-card-link">
           <span className="worship-next-moment-icon" aria-hidden>
             <WorshipIconSchedule className="h-5 w-5" />
           </span>
@@ -72,7 +67,7 @@ export function ChoirHomeNextMoment({
         </span>
         <div className="min-w-0 flex-1">
           <p className="worship-next-moment-label">
-            {assignment ? "Your next service" : "Next service"}
+            {service.isPersonal ? "Your next service" : "Next service"}
           </p>
           <h2 id="worship-next-moment-heading" className="worship-next-moment-title">
             {service.title}
@@ -80,7 +75,7 @@ export function ChoirHomeNextMoment({
           <p className="worship-next-moment-meta">
             {service.dateTimeLabel}
             {service.location ? ` · ${service.location}` : ""}
-            {assignment?.roleLabel ? ` · ${assignment.roleLabel}` : ""}
+            {service.roleLabel ? ` · ${service.roleLabel}` : ""}
           </p>
         </div>
         {setlistHref ? (

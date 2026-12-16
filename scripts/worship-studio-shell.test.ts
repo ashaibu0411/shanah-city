@@ -14,7 +14,8 @@ assert.deepEqual(
 
 assert.equal(worshipUsesDedicatedMobileChrome(`/groups/${SHANAH_WORSHIP_GROUP_ID}`), true);
 assert.equal(worshipUsesDedicatedMobileChrome(`/groups/${SHANAH_WORSHIP_GROUP_ID}/music`), true);
-assert.equal(worshipUsesDedicatedMobileChrome("/worship"), true);
+assert.equal(worshipUsesDedicatedMobileChrome("/worship"), false);
+assert.equal(worshipUsesDedicatedMobileChrome("/worship/service"), false);
 assert.equal(worshipUsesDedicatedMobileChrome("/groups/other"), false);
 assert.equal(worshipUsesDedicatedMobileChrome("/"), false);
 

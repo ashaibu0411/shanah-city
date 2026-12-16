@@ -74,7 +74,6 @@ export function ChoirPreparationChecklist({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="choir-section-label">My Preparation</p>
           <h2 id="choir-prep-heading" className="mt-1 text-base font-bold text-[var(--choir-heading)]">
             My Preparation
           </h2>
@@ -95,38 +94,13 @@ export function ChoirPreparationChecklist({
       </div>
 
       {compact && !expanded ? (
-        <div className="mt-3 space-y-2">
-          <ul className="space-y-1.5">
-            {CHOIR_PREPARATION_ITEMS.slice(0, 4).map((item) => {
-              const isChecked = checked.includes(item.id);
-              return (
-                <li
-                  key={item.id}
-                  className={`flex items-center gap-2 text-sm ${
-                    isChecked ? "text-[var(--choir-muted)] line-through" : "text-[var(--choir-body)]"
-                  }`}
-                >
-                  <span
-                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${
-                      isChecked
-                        ? "border-[var(--choir-primary)] bg-[var(--choir-primary)] text-white"
-                        : "border-[var(--choir-border)] bg-[var(--choir-surface)]"
-                    }`}
-                    aria-hidden
-                  >
-                    {isChecked ? "✓" : ""}
-                  </span>
-                  {item.label}
-                </li>
-              );
-            })}
-          </ul>
-          <Link href={continueHref} className="worship-prep-cta">
-            Continue Preparation →
+        <div className="mt-3 flex flex-wrap items-center gap-x-3">
+          <Link href={continueHref} className="worship-prep-cta !mt-0 min-w-32 flex-1">
+            Practice
           </Link>
           <button
             type="button"
-            className="mt-1 w-full min-h-[40px] text-center text-xs font-semibold text-[var(--choir-gold-dark)]"
+            className="min-h-11 px-1 text-sm font-semibold text-[var(--choir-gold-dark)]"
             onClick={() => setExpanded(true)}
           >
             Update checklist
@@ -198,7 +172,7 @@ export function ChoirPreparationChecklist({
                       type="checkbox"
                       className="h-4 w-4 accent-[var(--choir-primary)]"
                       checked={isChecked}
-                      disabled={busyId === item.id}
+                      disabled={busyId !== null}
                       onChange={(event) => {
                         const next = event.target.checked;
                         setBusyId(item.id);
@@ -225,6 +199,7 @@ export function ChoirPreparationChecklist({
                   type="checkbox"
                   className="h-4 w-4 accent-[var(--choir-primary)]"
                   checked={assistOpen}
+                  disabled={assistBusy}
                   onChange={(event) => {
                     const next = event.target.checked;
                     setAssistOpen(next);
@@ -243,14 +218,16 @@ export function ChoirPreparationChecklist({
               {assistOpen ? (
                 <div className="mt-2 space-y-2">
                   <input
-                    className="w-full min-h-[44px] rounded-lg border border-[var(--choir-border,#E3E5E8)] bg-white px-3 text-sm"
+                    className="w-full min-h-[44px] rounded-lg border border-[var(--choir-border,#E3E5E8)] bg-[var(--choir-surface)] text-[var(--choir-body)] px-3 text-sm"
+                    aria-label="Song or part needing help"
                     placeholder="Song or part needing help"
                     value={focus}
                     onChange={(event) => setFocus(event.target.value)}
                   />
                   <textarea
-                    className="w-full rounded-lg border border-[var(--choir-border,#E3E5E8)] bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[var(--choir-border,#E3E5E8)] bg-[var(--choir-surface)] text-[var(--choir-body)] px-3 py-2 text-sm"
                     rows={3}
+                    aria-label="Optional note for leadership"
                     placeholder="Optional note for leadership"
                     value={note}
                     onChange={(event) => setNote(event.target.value)}

@@ -3,7 +3,6 @@ import type { ChoirRehearsalView } from "@/lib/choir-dashboard-types";
 import { SHANAH_WORSHIP_GROUP_ID } from "@/lib/choir-group-constants";
 import { getZonedDateParts } from "@/lib/denver-time";
 import { site } from "@/lib/site";
-import { combinePlanDateTime } from "@/lib/worship-types";
 
 /** Arizona — fixed MST (no daylight saving). */
 export const CHOIR_DEFAULT_REHEARSAL_TIMEZONE = "America/Phoenix";
@@ -30,10 +29,11 @@ export function nextDefaultChoirRehearsal(now = new Date()): ChoirRehearsalView 
     const parts = getZonedDateParts(probe, zone);
     if (parts.weekday !== 2) continue;
 
-    const when = combinePlanDateTime(parts.dateKey, CHOIR_DEFAULT_REHEARSAL_TIME);
-    if (when.getTime() < now.getTime() - 3_600_000) continue;
+    const when = new Date(parts.dateKey + "T" + CHOIR_DEFAULT_REHEARSAL_TIME + ":00-07:00");
+    if (when.getTime() < now.getTime()) continue;
 
     return {
+      startsAt: when.getTime(),
       id: `default-tuesday-rehearsal-${parts.dateKey}`,
       title: "Weekly worship rehearsal",
       dateLabel: formatRehearsalDateLabel(parts.dateKey, zone),

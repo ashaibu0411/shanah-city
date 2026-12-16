@@ -12,6 +12,8 @@ import {
 } from "@/lib/choir-rehearsal-recording-types";
 import { choirRecordingsLibraryHref } from "@/lib/choir-recordings-links";
 
+type LibraryEntry = ChoirRehearsalLibraryRecording & { canRename: boolean; canDelete: boolean };
+
 type LibraryFilter =
   | "all"
   | "mine"
@@ -32,10 +34,9 @@ export function RehearsalRecordingLibrary({ groupId, initialFilter = "all" }: Re
   const [filter, setFilter] = useState<LibraryFilter>(initialFilter);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"newest" | "oldest" | "title" | "duration">("newest");
-  const [recordings, setRecordings] = useState<ChoirRehearsalLibraryRecording[]>([]);
+  const [recordings, setRecordings] = useState<LibraryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [canManage, setCanManage] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
 
@@ -55,7 +56,6 @@ export function RehearsalRecordingLibrary({ groupId, initialFilter = "all" }: Re
         } else {
           setError(null);
           setRecordings(data.recordings ?? []);
-          setCanManage(Boolean(data.canManage));
         }
         setLoading(false);
       })
@@ -210,9 +210,7 @@ export function RehearsalRecordingLibrary({ groupId, initialFilter = "all" }: Re
                   <p className="mt-1 text-xs font-semibold text-amber-800">Upload: {entry.uploadStatus}</p>
                 ) : null}
               </div>
-              <span className="text-lg" aria-hidden>
-                {entry.mediaType === "video" ? "🎬" : "🎙️"}
-              </span>
+              <span className="text-xs text-[var(--choir-muted)]">{entry.mediaType === "video" ? "Video" : "Audio"}</span>
             </div>
 
             {entry.uploadStatus === "ready" ? (
@@ -231,27 +229,29 @@ export function RehearsalRecordingLibrary({ groupId, initialFilter = "all" }: Re
               />
             ) : null}
 
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="text-xs font-bold text-[var(--choir-gold-dark)] underline"
-                onClick={() => {
-                  setEditingId(entry.id);
-                  setEditTitle(entry.title);
-                }}
-              >
-                Rename
-              </button>
-              {(canManage || entry.visibility !== "official") && (
+            {entry.canRename && (
+              <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"
-                  className="text-xs font-bold text-red-700 underline"
-                  onClick={() => void deleteRecording(entry.id, entry.title)}
+                  className="min-h-11 px-2 text-xs font-bold text-[var(--choir-gold-dark)] underline"
+                  onClick={() => {
+                    setEditingId(entry.id);
+                    setEditTitle(entry.title);
+                  }}
                 >
-                  Delete
+                  Rename
                 </button>
-              )}
-            </div>
+                {entry.canDelete && (
+                  <button
+                    type="button"
+                    className="min-h-11 px-2 text-xs font-bold text-red-700 dark:text-red-300 underline"
+                    onClick={() => void deleteRecording(entry.id, entry.title)}
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ul>

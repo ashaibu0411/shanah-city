@@ -19,7 +19,6 @@ const WORSHIP_GROUP_PATH = `/groups/${SHANAH_WORSHIP_GROUP_ID}`;
 export function worshipUsesDedicatedMobileChrome(pathname: string): boolean {
   if (!pathname) return false;
   if (pathname === WORSHIP_GROUP_PATH || pathname.startsWith(`${WORSHIP_GROUP_PATH}/`)) return true;
-  if (pathname === "/worship" || pathname.startsWith("/worship/")) return true;
   return false;
 }
 

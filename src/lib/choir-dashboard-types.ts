@@ -14,6 +14,7 @@ export type ChoirAssignmentView = {
 };
 
 export type ChoirRehearsalView = {
+  startsAt?: number;
   id: string;
   title: string;
   dateLabel: string;
@@ -60,6 +61,7 @@ export type ChoirHomeChatContext = {
 };
 
 export type ChoirHomeDashboard = {
+  nextService: ChoirAssignmentView | null;
   assignment: ChoirAssignmentView | null;
   upcomingServicePreview: ChoirAssignmentView | null;
   rehearsal: ChoirRehearsalView | null;
