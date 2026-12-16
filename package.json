@@ -95,6 +95,7 @@
     "test:worship:studio-shell": "tsx scripts/worship-studio-shell.test.ts",
     "test:worship:search-match": "tsx scripts/worship-search-match.test.ts",
     "test:worship:studio-sprint-c": "tsx scripts/worship-studio-sprint-c.test.ts && npm run test:worship:search-match && npm run test:worship:studio-shell",
+    "test:worship:planner-member-integration": "tsx scripts/worship-planner-member-integration.test.ts",
     "test:worship:studio-sprint-d": "tsx scripts/worship-studio-sprint-d.test.ts && npm run test:assert-staging-database && npm run test:worship:studio-sprint-c && npm run test:worship:display-title",
     "test:assert-staging-database": "tsx scripts/assert-staging-database.test.ts",
     "test:worship:recording-audio": "tsx scripts/worship-recording-audio.test.ts",

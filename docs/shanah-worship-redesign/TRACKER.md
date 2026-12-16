@@ -19,6 +19,7 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | **D** | Verification, staging cleanup, guards, deploy | **Merged** PR #398 → `17e7c201` · prod `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` |
 | **E** | Team Readiness & Weekly Preparation system | **Merged** PR #400 + #402 → `f6fa9afd` · prod `dpl_7c7BGabg9g7JPWiPhovB5hFdNkPZ` |
 | **F** | Notification controls, delivery verification & operational completion | **Closed** PR #404 + #406 → `5af756f9` · prod `dpl_DY7qct1hjpkUE1oMoFkCgkZntBJL` · automation **not activated** |
+| **F+** | Planner member integration (empty `plan.team` blocker) | In progress — `feature/shanah-worship-planner-member-integration` |
 
 ## Merged PRs & deployment IDs
 
@@ -173,9 +174,24 @@ Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish
 | Leadership summary deep link opens live overview | Outstanding | After controlled test authorization |
 | Planner team populated for next rehearsal | Outstanding | Ops: empty `WorshipServicePlan.team` blocks real eligibility |
 
+## Planner member integration (operational blocker after Sprint F)
+
+| Item | Status |
+|------|--------|
+| Authoritative roster | `WorshipServicePlan.team` (linked `userId` + optional guests) |
+| Directory search / select | First-character search with photo + role; no manual DB ids |
+| Guests without accounts | Supported as `guest:…` / `linked:false`; ineligible for prep reminders |
+| Schedule assignments | Optional `userId` when picked from roster; publish syncs schedule from plan.team |
+| Name-only reconciliation | Import suggests matches; leadership must confirm; no auto-link on ambiguity |
+| Publish safeguards | Linked / unlinked / eligible counts + confirm when zero linked |
+| Automation | Remains **off**; no bulk real pushes |
+| Couples Hub / PR #352 | Untouched |
+| Tests | `npm run test:worship:planner-member-integration` |
+| Merged / deploy | Pending |
+
 ## Worship cycle close-out
 
-Studio A–D, Team Readiness E/E2, and Sprint F (+ quiet-hour catch-up) are deployed with automation locked off. Physical device acceptance remains pending and does not block Couples Hub work. **Return next work to Couples Hub** (`docs/couples-hub/TRACKER.md`) — PR #352 remains untouched. Do not start another Worship sprint unless a genuine defect is identified.
+Studio A–D, Team Readiness E/E2, and Sprint F (+ quiet-hour catch-up) are deployed with automation locked off. Planner member integration closes the empty `plan.team` ops blocker. Physical device acceptance remains pending and does not block Couples Hub work. After this integration ships, **return next work to Couples Hub** (`docs/couples-hub/TRACKER.md`) — PR #352 remains untouched. Do not start another Worship sprint unless a genuine defect is identified.
 
 ## Preview / Phase Zero references
 

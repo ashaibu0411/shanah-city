@@ -29,6 +29,7 @@ import {
 import { listChoirAvailabilityResponsesForGroupJson } from "@/lib/stores/choir-availability-json";
 import { sendPushToUsers } from "@/lib/push-server";
 import { combinePlanDateTime, rehearsalDateTimeLabel, type WorshipServicePlan } from "@/lib/worship-types";
+import { isLinkedWorshipTeamMember, linkedWorshipTeamUserIds } from "@/lib/worship-team-link";
 import { listWorshipPlans } from "@/lib/worship-server";
 import { canManageWorshipPlan } from "@/lib/worship-access-server";
 import { getGroups } from "@/lib/group-server";
@@ -107,6 +108,7 @@ async function outstandingMemberIds(plan: WorshipServicePlan) {
   const unavailable = await unavailableMemberIds(plan);
   return plan.team
     .filter((member) => {
+      if (!isLinkedWorshipTeamMember(member)) return false;
       if (unavailable.has(member.userId)) return false;
       const state = byUser.get(member.userId) ?? emptyChoirPreparationState();
       const status = deriveChoirPreparationStatus(state);
@@ -175,9 +177,9 @@ export async function notifyPreparationOnPublish(
   }
   const planKey = choirPlanKey(plan.serviceDate, plan.serviceTime);
   const unavailable = await unavailableMemberIds(plan);
-  const userIds = plan.team
-    .map((member) => member.userId)
-    .filter((userId) => !unavailable.has(userId));
+  const userIds = linkedWorshipTeamUserIds(plan.team).filter(
+    (userId) => !unavailable.has(userId),
+  );
   return deliverToUsers({
     planKey,
     kind: "publish",
@@ -199,9 +201,9 @@ export async function notifyPreparationAfterSetlistChange(plan: WorshipServicePl
     return { skipped: true as const, reason: "quiet_hours", clearedTasks: true };
   }
   const unavailable = await unavailableMemberIds(plan);
-  const userIds = plan.team
-    .map((member) => member.userId)
-    .filter((userId) => !unavailable.has(userId));
+  const userIds = linkedWorshipTeamUserIds(plan.team).filter(
+    (userId) => !unavailable.has(userId),
+  );
   return deliverToUsers({
     planKey,
     kind: "setlist_change",

@@ -10,6 +10,7 @@ import {
   WORSHIP_SERVICE_SCHEDULE,
   WORSHIP_SERVICE_TIMES,
   clonePlanContent,
+  normalizeTeam,
   serviceDateTimeLabel,
   suggestedRehearsalDate,
   type WorshipServicePlan,
@@ -38,8 +39,9 @@ import {
 } from "@/lib/worship-member-actions-server";
 import { getEvents } from "@/lib/event-server";
 import { getGroupDetail } from "@/lib/group-server";
-import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
+import { getUserById, getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
 import { coerceWorshipServiceTime } from "@/lib/worship-plan-event-resolve";
+import { syncServiceScheduleFromWorshipTeam } from "@/lib/worship-schedule-sync-server";
 
 async function requireWorshipAccess() {
   const cookieStore = await cookies();
@@ -72,7 +74,7 @@ function parseSongs(body: Record<string, unknown>): WorshipSong[] {
 
 function parseTeam(body: Record<string, unknown>): WorshipTeamMember[] {
   if (!Array.isArray(body.team)) return [];
-  return body.team as WorshipTeamMember[];
+  return normalizeTeam(body.team as WorshipTeamMember[]);
 }
 
 function canViewPlan(canManage: boolean, plan: Pick<WorshipServicePlan, "status">) {
@@ -109,8 +111,33 @@ export async function GET(request: Request) {
     }
 
     const group = await getGroupDetail(getConfiguredWorshipGroupId(), auth.user!.id);
+    const baseMembers = group?.members ?? [];
+    const enriched = await Promise.all(
+      baseMembers.map(async (member) => {
+        try {
+          const account = await getUserById(member.id);
+          return {
+            ...member,
+            photoUrl: account?.avatarUrl?.trim() || null,
+            partRole: null as string | null,
+            roleLabel: member.isAdmin
+              ? "Worship leader"
+              : member.isAssistantLeader
+                ? "Assistant leader"
+                : "Team member",
+          };
+        } catch {
+          return {
+            ...member,
+            photoUrl: null as string | null,
+            partRole: null as string | null,
+            roleLabel: "Team member",
+          };
+        }
+      }),
+    );
     return NextResponse.json({
-      members: group?.members ?? [],
+      members: enriched,
       roles: [
         { value: "worship-leader", label: "Worship leader" },
         { value: "singer", label: "Singer" },
@@ -408,12 +435,27 @@ export async function POST(request: Request) {
       });
       if (action === "publish") {
         void trackLibrarySongUsage(plan.songs).catch(() => {});
+        void syncServiceScheduleFromWorshipTeam(plan, actor).catch((error) => {
+          console.error("worship schedule sync failed", error);
+        });
       }
     }
 
     const calendarSynced = plan.status === "published" ? await syncChoirCalendarForWorshipPlan() : null;
 
-    return NextResponse.json({ plan, calendarSynced });
+    return NextResponse.json({
+      plan,
+      calendarSynced,
+      publishSummary: {
+        totalAssigned: plan.team.length,
+        linkedCount: plan.team.filter(
+          (member) => member.linked !== false && !String(member.userId).startsWith("guest:"),
+        ).length,
+        unlinkedCount: plan.team.filter(
+          (member) => member.linked === false || String(member.userId).startsWith("guest:"),
+        ).length,
+      },
+    });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Could not update worship plan." },

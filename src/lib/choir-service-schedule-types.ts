@@ -13,6 +13,8 @@ export type ChoirAssignmentRole =
 export type GroupScheduleAssignment = {
   role: string;
   personName: string;
+  /** Optional app account id when picked from the Worship Team directory. */
+  userId?: string | null;
 };
 
 /** @deprecated Use GroupScheduleAssignment */

@@ -31,6 +31,7 @@ import type {
   ChoirTeamReadinessMemberRow,
   ChoirTeamReadinessOverview,
 } from "@/lib/choir-team-readiness-types";
+import { isLinkedWorshipTeamMember } from "@/lib/worship-team-link";
 
 function comparePlan(a: WorshipServicePlan, b: WorshipServicePlan) {
   return `${a.serviceDate}T${a.serviceTime}`.localeCompare(`${b.serviceDate}T${b.serviceTime}`);
@@ -151,26 +152,31 @@ export async function buildChoirTeamReadinessOverview(
     const availabilityStatus: ChoirTeamReadinessMemberRow["availabilityStatus"] =
       availabilityByUser.get(member.userId) ?? "unknown";
     const unavailable = availabilityStatus === "unavailable";
+    const linked = isLinkedWorshipTeamMember(member);
     const parts = classifyPart(member.partRole, member.role);
     return {
       userId: member.userId,
       name: member.name,
       role: member.role,
       partRole: member.partRole ?? null,
-      photoUrl: photoByUser.get(member.userId) ?? null,
+      photoUrl: linked
+        ? photoByUser.get(member.userId) ?? member.photoUrl ?? null
+        : member.photoUrl ?? null,
       vocalSection: parts.vocalSection,
       instrument: parts.instrument,
-      status,
-      statusLabel: choirPreparationStatusLabel(status),
-      taskDoneCount: progress.doneCount,
+      status: linked ? status : ("not_responded" as const),
+      statusLabel: linked
+        ? choirPreparationStatusLabel(status)
+        : "Unlinked guest — not eligible for reminders",
+      taskDoneCount: linked ? progress.doneCount : 0,
       taskTotalCount: progress.totalCount,
-      availabilityConfirmed: state.checked.includes("availability"),
-      availabilityStatus,
-      needsAssistance: state.needsAssistance,
-      assistanceNote: state.assistanceNote,
-      assistanceFocus: state.assistanceFocus,
-      updatedAt: state.updatedAt,
-      eligibleForReadinessPct: !unavailable,
+      availabilityConfirmed: linked && state.checked.includes("availability"),
+      availabilityStatus: linked ? availabilityStatus : "unknown",
+      needsAssistance: linked ? state.needsAssistance : false,
+      assistanceNote: linked ? state.assistanceNote : null,
+      assistanceFocus: linked ? state.assistanceFocus : null,
+      updatedAt: linked ? state.updatedAt : null,
+      eligibleForReadinessPct: linked && !unavailable,
     };
   });
 
