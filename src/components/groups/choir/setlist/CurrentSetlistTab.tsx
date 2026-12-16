@@ -108,7 +108,7 @@ export function CurrentSetlistTab({
       ) : null}
 
       <div className="choir-setlist-hero choir-page-bleed">
-        <Image src={CHOIR_HERO_IMAGE_PATH} alt="" fill className="object-cover object-center" sizes="100vw" priority />
+        <Image src={CHOIR_HERO_IMAGE_PATH} alt="" fill className="choir-setlist-hero-image" sizes="100vw" priority />
         <div className="choir-setlist-hero-overlay" />
         {isPublished ? (
           <span className="choir-setlist-published-badge">

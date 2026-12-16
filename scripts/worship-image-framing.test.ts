@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import postcss from "postcss";
+const css=readFileSync("src/components/groups/choir/choir-premium.css","utf8");
+const tab=readFileSync("src/components/groups/choir/setlist/CurrentSetlistTab.tsx","utf8");
+assert.doesNotThrow(() => postcss.parse(css), "Worship stylesheet must remain valid CSS");
+assert.match(tab,/choir-setlist-hero-image/);
+assert.match(css,/\.choir-setlist-page \.choir-setlist-hero-image[\s\S]{0,100}object-position:\s*center 12%/);
+const mobile = css.match(/@media \(max-width: 480px\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+assert.match(mobile,/min-height:\s*clamp\(320px, 80vw, 340px\)/);
+assert.match(mobile,/\.choir-setlist-page \.choir-setlist-hero-image[\s\S]{0,80}object-position:\s*center top/);
+assert.match(mobile,/\.choir-setlist-page \.choir-setlist-hero-copy\s*\{[^}]*position:\s*absolute/s);
+assert.match(mobile,/\.choir-setlist-page \.choir-setlist-hero-meta,[\s\S]*?display:\s*none/);
+assert.match(css,/min-height:\s*clamp\(260px, 38vw, 380px\)/);
+assert.match(css,/\.choir-setlist-page \.choir-setlist-tab-active[\s\S]{0,100}var\(--choir-success\)/);
+console.log("Setlist focal point, responsive hero, and forest green active tab passed");
