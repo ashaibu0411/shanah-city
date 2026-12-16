@@ -17,7 +17,7 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | **B** | Studio shell + 5-tab nav + Music hub | **Merged** PR #396 → `3b90f4eb` · prod `dpl_95Vkk9pFE2FReueGkhu5S5jvwwGm` |
 | **C** | Search + Studio subpages | **Merged** PR #397 → `37357e0b` · prod `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` |
 | **D** | Verification, staging cleanup, guards, deploy | **Merged** PR #398 → `17e7c201` · prod `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` |
-| **E** | Team Readiness & Weekly Preparation system | **Merged** PR #400 → `56bb1c1a` · prod `dpl_BPSUMV5452haaAYag81mYbzjANTr` · E2 polish in progress |
+| **E** | Team Readiness & Weekly Preparation system | **Merged** PR #400 + #402 → `f6fa9afd` · prod `dpl_7c7BGabg9g7JPWiPhovB5hFdNkPZ` |
 
 ## Merged PRs & deployment IDs
 
@@ -27,7 +27,8 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | B | [#396](https://github.com/ashaibu0411/shanah-city/pull/396) | `3b90f4eb` | `dpl_95Vkk9pFE2FReueGkhu5S5jvwwGm` | Independently verified Ready; all three Sprint B CI workflows green |
 | C | [#397](https://github.com/ashaibu0411/shanah-city/pull/397) | `37357e0b` | `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` | Staging preview OOM flake once; prod Ready |
 | D | [#398](https://github.com/ashaibu0411/shanah-city/pull/398) | `17e7c201` | `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` | CI green (Build preflight, Ask Shepherd, Theme); staging preview Ready; prod Ready on `shanahcity.org` |
-| E | [#400](https://github.com/ashaibu0411/shanah-city/pull/400) | `56bb1c1a` | `dpl_BPSUMV5452haaAYag81mYbzjANTr` | Extends existing `ChoirPreparationChecklist`; migration `20261216010000_choir_team_readiness`; CI green; prod Ready |
+| E | [#400](https://github.com/ashaibu0411/shanah-city/pull/400) | `56bb1c1a` | `dpl_BPSUMV5452haaAYag81mYbzjANTr` | Foundation readiness + checklist |
+| E2 | [#402](https://github.com/ashaibu0411/shanah-city/pull/402) | `f6fa9afd` | `dpl_7c7BGabg9g7JPWiPhovB5hFdNkPZ` | Dedicated page, settings UI, automation OFF by default; snapshot `snap-lively-breeze-augha32c` |
 
 Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish `snap-lively-breeze-augha32c`
 
@@ -102,7 +103,7 @@ Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish
 | Pre-migration prod snapshot (E2) | `snap-lively-breeze-augha32c` |
 | Physical iPhone acceptance | Pending Senior Pastor |
 | Merged / deploy (E foundation) | PR #400 → `56bb1c1a` / `dpl_BPSUMV5452haaAYag81mYbzjANTr` |
-| E2 polish merge / deploy | *(fill after this PR)* |
+| E2 polish merge / deploy | PR #402 → `f6fa9afd` / `dpl_7c7BGabg9g7JPWiPhovB5hFdNkPZ` |
 
 ### Notification activation
 - Cron path: `/api/cron/worship-reminders` (hourly at :15)
