@@ -9,7 +9,7 @@ import {
 import { buildChoirTeamReadinessOverview } from "@/lib/choir-team-readiness-server";
 import { saveChoirPreparationReminderSettings } from "@/lib/stores/choir-preparation-reminders-db";
 import { listWorshipPlans } from "@/lib/worship-server";
-import { canManageWorshipPlan } from "@/lib/worship-access-server";
+import { assertCanViewTeamReadiness } from "@/lib/choir-team-readiness-server";
 
 export async function GET(request: Request) {
   const cookieStore = await cookies();
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   const user = await getUserFromSession(token);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!(await canManageWorshipPlan(user))) {
+  if (!(await assertCanViewTeamReadiness(user))) {
     return NextResponse.json({ error: "Leaders only." }, { status: 403 });
   }
 

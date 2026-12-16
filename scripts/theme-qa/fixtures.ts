@@ -75,6 +75,7 @@ export const THEME_FIXTURE_VISITS: Record<string, string> = {
   "/groups/[id]/song-suggestions/review": `/groups/${group}/song-suggestions/review`,
   "/groups/[id]/studio": `/groups/${group}/studio`,
   "/groups/[id]/team": `/groups/${group}/team`,
+  "/groups/[id]/team-readiness": `/groups/${group}/team-readiness`,
   "/couples/marriage/academy/[courseSlug]": `/couples/marriage/academy/${THEME_QA_IDS.course}`,
   "/couples/marriage/academy/[courseSlug]/[lessonSlug]": `/couples/marriage/academy/${THEME_QA_IDS.course}/${THEME_QA_IDS.lesson}`,
   "/couples/marriage/growing/devotions/[dayId]": "/couples/marriage/growing/devotions/becoming-one-31-day-01",

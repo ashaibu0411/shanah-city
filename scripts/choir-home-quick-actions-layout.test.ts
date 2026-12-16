@@ -25,8 +25,8 @@ const renderBody = dashboard.slice(dashboard.lastIndexOf("return ("));
 const orderMarkers = [
   "<ChoirNextWorshipAssignmentCard",
   "<ChoirPreparationChecklist",
-  "<ChoirUpcomingRehearsal",
   "<ChoirQuickActions",
+  "<ChoirUpcomingRehearsal",
   "<ChoirHomeTeamConversation",
   "<ChoirAnnouncements",
 ];

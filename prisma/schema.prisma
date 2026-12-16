@@ -1981,8 +1981,9 @@ model ChoirPreparationReminderDelivery {
 
 model ChoirPreparationReminderSettings {
   groupId                      String   @id
-  enabled                      Boolean  @default(true)
-  onPublish                    Boolean  @default(true)
+  /// Automation stays off until Worship leadership explicitly enables it.
+  enabled                      Boolean  @default(false)
+  onPublish                    Boolean  @default(false)
   hoursBeforeRehearsal         Json     @default("[48, 24, 3]")
   leadershipSummaryHoursBefore Int      @default(2)
   updatedAt                    DateTime @updatedAt

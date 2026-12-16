@@ -1,4 +1,6 @@
 import type { PublicMember } from "@/lib/auth-types";
+import { canManageAsAdmin } from "@/lib/admin-access-server";
+import { getUserById } from "@/lib/auth-server";
 import {
   CHOIR_PREPARATION_TASK_ITEMS,
   SHANAH_WORSHIP_GROUP_ID,
@@ -14,8 +16,13 @@ import {
   choirPreparationStatusLabel,
   preparationTaskProgress,
 } from "@/lib/choir-preparation-status";
-import { getChoirPreparationReminderSettings } from "@/lib/stores/choir-preparation-reminders-db";
+import { choirTeamReadinessHref } from "@/lib/choir-team-readiness-links";
+import {
+  getChoirPreparationReminderSettings,
+  listChoirPreparationReminderDeliveries,
+} from "@/lib/stores/choir-preparation-reminders-db";
 import { listChoirAvailabilityResponsesForGroupJson } from "@/lib/stores/choir-availability-json";
+import { getPastoralRoleAssignments } from "@/lib/pastoral-roles-server";
 import { canManageWorshipPlan } from "@/lib/worship-access-server";
 import { worshipServiceDisplayTitle } from "@/lib/worship-display-title";
 import { listWorshipPlans } from "@/lib/worship-server";
@@ -24,19 +31,48 @@ import type {
   ChoirTeamReadinessMemberRow,
   ChoirTeamReadinessOverview,
 } from "@/lib/choir-team-readiness-types";
-import { choirLeaderStudioHref } from "@/lib/choir-leader-studio-links";
 
 function comparePlan(a: WorshipServicePlan, b: WorshipServicePlan) {
   return `${a.serviceDate}T${a.serviceTime}`.localeCompare(`${b.serviceDate}T${b.serviceTime}`);
 }
 
 function memberChecklistHref(plan: WorshipServicePlan) {
-  return `/groups/${SHANAH_WORSHIP_GROUP_ID}?prep=${encodeURIComponent(choirPlanKey(plan.serviceDate, plan.serviceTime))}`;
+  return `/groups/${SHANAH_WORSHIP_GROUP_ID}?prep=${encodeURIComponent(choirPlanKey(plan.serviceDate, plan.serviceTime))}#weekly-preparation`;
+}
+
+const VOCAL_HINTS = ["soprano", "alto", "tenor", "bass", "vocal", "choir", "worship"];
+const INSTRUMENT_HINTS = [
+  "guitar",
+  "piano",
+  "keys",
+  "drums",
+  "bass",
+  "violin",
+  "sax",
+  "trumpet",
+  "flute",
+  "percussion",
+  "instrument",
+];
+
+function classifyPart(partRole: string | null | undefined, role: string) {
+  const raw = (partRole || role || "").trim();
+  const lower = raw.toLowerCase();
+  const vocal = VOCAL_HINTS.some((hint) => lower.includes(hint)) ? raw : null;
+  const instrument =
+    !vocal && INSTRUMENT_HINTS.some((hint) => lower.includes(hint)) ? raw : role === "musician" ? raw || "Musician" : null;
+  return {
+    vocalSection: vocal,
+    instrument: instrument && instrument !== vocal ? instrument : role === "musician" ? instrument : null,
+  };
 }
 
 export async function assertCanViewTeamReadiness(user: PublicMember | null) {
   if (!user) return false;
-  return canManageWorshipPlan(user);
+  if (await canManageWorshipPlan(user)) return true;
+  if (await canManageAsAdmin(user)) return true;
+  const pastoral = await getPastoralRoleAssignments();
+  return pastoral.seniorPastorUserId === user.id;
 }
 
 export async function buildChoirTeamReadinessOverview(
@@ -90,6 +126,18 @@ export async function buildChoirTeamReadinessOverview(
     completedCount: 0,
   }));
 
+  const photoEntries = await Promise.all(
+    plan.team.map(async (member) => {
+      try {
+        const account = await getUserById(member.userId);
+        return [member.userId, account?.avatarUrl?.trim() || null] as const;
+      } catch {
+        return [member.userId, null] as const;
+      }
+    }),
+  );
+  const photoByUser = new Map(photoEntries);
+
   const members: ChoirTeamReadinessMemberRow[] = plan.team.map((member) => {
     const state = stateByUser.get(member.userId) ?? emptyChoirPreparationState();
     const status = deriveChoirPreparationStatus(state);
@@ -103,11 +151,15 @@ export async function buildChoirTeamReadinessOverview(
     const availabilityStatus: ChoirTeamReadinessMemberRow["availabilityStatus"] =
       availabilityByUser.get(member.userId) ?? "unknown";
     const unavailable = availabilityStatus === "unavailable";
+    const parts = classifyPart(member.partRole, member.role);
     return {
       userId: member.userId,
       name: member.name,
       role: member.role,
       partRole: member.partRole ?? null,
+      photoUrl: photoByUser.get(member.userId) ?? null,
+      vocalSection: parts.vocalSection,
+      instrument: parts.instrument,
       status,
       statusLabel: choirPreparationStatusLabel(status),
       taskDoneCount: progress.doneCount,
@@ -141,6 +193,7 @@ export async function buildChoirTeamReadinessOverview(
       .at(-1) ?? null;
 
   const reminderSettings = await getChoirPreparationReminderSettings(groupId);
+  const deliveries = await listChoirPreparationReminderDeliveries(activeKey);
 
   const history = await Promise.all(
     plans.slice(0, 8).map(async (entry) => {
@@ -160,10 +213,14 @@ export async function buildChoirTeamReadinessOverview(
         serviceTime: entry.serviceTime,
         title: worshipServiceDisplayTitle(entry),
         overallReadinessPct: eligibleCount > 0 ? Math.round((ready / eligibleCount) * 100) : 0,
-        href: `${choirLeaderStudioHref(groupId)}?tab=team&readiness=${encodeURIComponent(key)}`,
+        href: choirTeamReadinessHref(groupId, key),
       };
     }),
   );
+
+  const vocalSections = [...new Set(members.map((m) => m.vocalSection).filter(Boolean))] as string[];
+  const instruments = [...new Set(members.map((m) => m.instrument).filter(Boolean))] as string[];
+  const roles = [...new Set(members.map((m) => m.role).filter(Boolean))];
 
   return {
     groupId,
@@ -183,6 +240,7 @@ export async function buildChoirTeamReadinessOverview(
     overallReadinessPct,
     taskBreakdown,
     members,
+    filterOptions: { vocalSections, instruments, roles },
     lastUpdatedAt,
     reminderSettings: {
       enabled: reminderSettings.enabled,
@@ -190,7 +248,15 @@ export async function buildChoirTeamReadinessOverview(
       hoursBeforeRehearsal: reminderSettings.hoursBeforeRehearsal,
       leadershipSummaryHoursBefore: reminderSettings.leadershipSummaryHoursBefore,
     },
+    deliveryHistory: deliveries.map((row) => ({
+      id: row.id,
+      planKey: row.planKey,
+      userId: row.userId,
+      kind: row.kind,
+      sentAt: row.sentAt.toISOString(),
+    })),
     history,
+    automationApproved: reminderSettings.enabled,
   };
 }
 
