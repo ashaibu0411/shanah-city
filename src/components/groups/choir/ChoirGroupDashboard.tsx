@@ -93,11 +93,13 @@ export function ChoirGroupDashboard({
       refreshQuietly();
     }
 
+    const timer = window.setInterval(refreshQuietly, 120_000);
     window.addEventListener("pageshow", refreshQuietly);
     window.addEventListener("focus", refreshQuietly);
     document.addEventListener("visibilitychange", refreshQuietly);
     window.addEventListener("shanah:choir-availability-updated", onAvailabilityUpdated);
     return () => {
+      window.clearInterval(timer);
       window.removeEventListener("pageshow", refreshQuietly);
       window.removeEventListener("focus", refreshQuietly);
       document.removeEventListener("visibilitychange", refreshQuietly);
@@ -140,7 +142,7 @@ export function ChoirGroupDashboard({
   }
 
   const quickLinks = choirHomeQuickActionLinks(groupId);
-  const serviceCard = home?.assignment ?? home?.upcomingServicePreview ?? null;
+  const serviceCard = home?.nextService ?? home?.assignment ?? null;
   const setlistHref = serviceCard
     ? `/groups/${SHANAH_WORSHIP_GROUP_ID}/setlists?date=${encodeURIComponent(serviceCard.serviceDate)}&time=${encodeURIComponent(serviceCard.serviceTime)}`
     : quickLinks.setlists;
@@ -177,6 +179,7 @@ export function ChoirGroupDashboard({
         {/* 4. Next rehearsal or service */}
         <ChoirHomeNextMoment
           rehearsal={home.rehearsal}
+          event={home.nextEvent}
           service={home.nextService}
           calendarHref={worshipStudioScheduleHref(groupId)}
           setlistHref={home.nextService?.planKey === serviceCard?.planKey ? setlistHref : null}
@@ -191,7 +194,7 @@ export function ChoirGroupDashboard({
           assistanceNote={home.preparationAssistanceNote}
           assistanceFocus={home.preparationAssistanceFocus}
           status={home.preparationStatus}
-          setlistHref={quickLinks.setlists}
+          setlistHref={setlistHref}
           recordingsHref={quickLinks.recordings}
           rehearsalHref={home.rehearsalRoomHref}
           compact
@@ -219,7 +222,7 @@ export function ChoirGroupDashboard({
 
         {/* 6. Assigned music and recordings */}
         <ChoirHomeAssignedMusic
-          assignment={home.assignment}
+          assignment={serviceCard}
           setlistHref={setlistHref}
           recordingsHref={quickLinks.recordings}
           rehearsalHref={home.rehearsalRoomHref}

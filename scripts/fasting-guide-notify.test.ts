@@ -125,15 +125,17 @@ test("push payloads use the fasting wording and open the guide or prayer line", 
   assert.equal(midnight.url, "/fasting-prayer-2027/day/14#prayer-line");
 });
 
-test("6:00 PM and 8:00 PM prayer sessions stay cancelled while midnight remains", () => {
+test("Fasting cancellations are independent of the weekly evening meeting", () => {
   assert.equal(isCancelledFastingPrayerKind("prayer_6pm"), true);
   assert.equal(isCancelledFastingPrayerKind("prayer_8pm"), true);
   assert.equal(isCancelledFastingPrayerKind("prayer_midnight"), false);
   assert.deepEqual([...FASTING_GUIDE_PRAYER_TIMES_MST], ["8:00 AM", "12:00 AM — Midnight"]);
-  assert.equal(shiftYourEveningMeeting().published, false);
-  assert.equal(shiftYourEveningMeeting().notifyEnabled, false);
+  assert.equal(shiftYourEveningMeeting().published, true);
+  assert.equal(shiftYourEveningMeeting().notifyEnabled, true);
   assert.equal(isPrayerReminderDue("shift-your-evening", new Date("2026-12-16T02:57:00Z")), false);
-  assert.deepEqual(listScheduleAssignmentDates("evening", "2026-12-15", 2), []);
+  assert.deepEqual(listScheduleAssignmentDates("evening", "2026-12-15", 1), [
+    "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-22",
+  ]);
   assert.equal(isPrayerReminderDue("shift-your-morning", new Date("2026-12-14T14:55:00Z")), true);
 });
 

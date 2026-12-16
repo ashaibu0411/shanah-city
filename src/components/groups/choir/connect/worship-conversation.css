@@ -1,0 +1,89 @@
+[data-worship-connect] .worship-message-width {
+  max-width: min(88%, 34rem);
+  overflow-wrap: anywhere;
+}
+[data-worship-connect] .messaging-v2-bubble-out {
+  background: #203752 !important;
+  color: white;
+}
+[data-worship-connect] .messaging-v2-bubble p {
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+[data-worship-connect] .messaging-v2-composer-voice:not(.messages-hub-composer-icon-recording) {
+  background: var(--choir-primary) !important;
+  color: white;
+}
+[data-worship-connect] .messaging-v2-thread-header {
+  min-height: 48px;
+  padding-bottom: 3px;
+}
+[data-worship-connect] .connect-setlist {
+  width: min(65vw, 24rem);
+  max-width: 100%;
+  font-size: 0.9375rem;
+}
+[data-worship-connect] .connect-setlist p,
+[data-worship-connect] .connect-setlist small {
+  display: block;
+  font-size: 0.8125rem;
+}
+.connect-setlist ol { margin-block: 8px; }
+.connect-setlist li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 5px;
+  line-height: 1.3;
+  border-top: 1px solid var(--choir-border);
+}
+.connect-setlist b { font-variant-numeric: tabular-nums; }
+[data-worship-connect] .connect-setlist a {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 6px;
+  min-height: 44px;
+  background: #32634f;
+  color: white !important;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: 8px;
+  text-decoration: none !important;
+}
+@media (max-width: 1023px) {
+  .worship-studio-shell:has([data-worship-connect]) {
+    --studio-tab-height: calc(53px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 0;
+  }
+  .worship-studio-shell:has([data-worship-connect]) .worship-studio-tabs {
+    padding-block: 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    height: var(--studio-tab-height);
+  }
+  .worship-studio-shell:has([data-worship-connect]) .worship-studio-tab { min-height: 44px; }
+  .worship-studio-shell:has([data-worship-connect]) .worship-studio-topbar,
+  .worship-studio-shell:has([data-worship-connect][data-keyboard]) .worship-studio-tabs {
+    display: none;
+  }
+}
+/* The fixed tab bar owns the bottom inset. The composer nests two bars. */
+body .worship-studio-main [data-worship-connect] .messaging-v2-composer-bar {
+  flex: none;
+  padding: 5px 8px !important;
+  margin: 0;
+}
+body .worship-studio-main [data-worship-connect] .messaging-v2-composer-bar:has(> .messaging-v2-composer-bar) {
+  padding: 0 !important;
+  border: 0;
+}
+
+@media (min-width: 1024px) {
+  body .worship-studio-main [data-worship-connect].messaging-conversation {
+    position: fixed;
+    inset: calc(var(--worship-shell) + env(safe-area-inset-top, 0px)) 0 var(--studio-tab-height);
+    margin: auto;
+    width: min(100%, 828px);
+    height: auto;
+    min-height: 0;
+  }
+}

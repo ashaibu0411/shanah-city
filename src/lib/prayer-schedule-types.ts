@@ -80,7 +80,7 @@ export const SCHEDULE_SLOT_META: Record<ScheduleSlotType, SlotMeta> = {
   evening: {
     label: "Shift Your Evening",
     meetingId: SHIFT_YOUR_EVENING_ID,
-    whenLabel: "Cancelled",
+    whenLabel: AUTOMATED_MEETING_REMINDERS[SHIFT_YOUR_EVENING_ID].whenLabel,
     notifyGroupId: PRAYER_MINISTRY_GROUP_ID,
     memberUrl: "/meetings",
     pushPreference: "devotions",

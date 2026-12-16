@@ -50,7 +50,7 @@ export function worshipMemberServiceUrl(
   plan: Pick<WorshipServicePlan, "serviceDate" | "serviceTime">,
   songId?: string,
 ) {
-  return `${getAppBaseUrl()}${worshipMemberServicePath(plan, songId)}`;
+  return "https://shanahcity.org" + worshipMemberServicePath(plan, songId);
 }
 
 export function worshipPlannerUrl(
@@ -98,21 +98,22 @@ export function formatWorshipPlanSetlistForPush(plan: WorshipServicePlan) {
   return `${headline} — ${listed.join(" · ")}${suffix}`;
 }
 
-export function formatWorshipPlanSetlistForChat(plan: WorshipServicePlan) {
+export function formatWorshipPlanSetlistForChat(plan: WorshipServicePlan, artists = new Map<string, string>()) {
   const songs = normalizeSongs(plan.songs);
   const headline = plan.title?.trim() || serviceDateTimeLabel(plan.serviceDate, plan.serviceTime);
   const setlistUrl = worshipMemberServiceUrl(plan);
 
   if (songs.length === 0) {
-    return `🎵 Worship plan published: ${headline}\n\nOpen setlist & practice:\n${setlistUrl}`;
+    return `Worship plan published: ${headline}\n\nOpen setlist & practice:\n${setlistUrl}`;
   }
 
-  const lines = songs.slice(0, 8).map((song, index) => {
+  const lines = songs.map((song, index) => {
     const title = song.title.trim() || "Untitled";
+    const artist = artists.get(song.librarySongId ?? "");
+    const credit = artist ? " — " + artist.replace(/[\r\n]+/g, " ") : "";
     const key = song.key?.trim() ? ` · ${song.key.trim()}` : "";
-    return `${index + 1}. ${title}${key}`;
+    return `${index + 1}. ${title}${credit}${key}`;
   });
-  const more = songs.length > 8 ? `\n… +${songs.length - 8} more on the setlist page` : "";
 
-  return `🎵 Worship plan: ${headline}\n\nOpen setlist & practice (tap link):\n${setlistUrl}\n\n${lines.join("\n")}${more}`;
+  return `Worship plan: ${headline}\n\nOpen setlist & practice:\n${setlistUrl}\n\n${lines.join("\n")}`;
 }

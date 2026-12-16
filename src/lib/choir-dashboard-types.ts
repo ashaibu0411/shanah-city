@@ -61,6 +61,7 @@ export type ChoirHomeChatContext = {
 };
 
 export type ChoirHomeDashboard = {
+  nextEvent: ReturnType<typeof import("./worship-studio-calendar").studioEventView>;
   nextService: ChoirAssignmentView | null;
   assignment: ChoirAssignmentView | null;
   upcomingServicePreview: ChoirAssignmentView | null;

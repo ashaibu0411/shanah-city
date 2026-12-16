@@ -16,6 +16,7 @@ import { choirConnectHref } from "@/lib/choir-connect-links";
 import type { ChoirConnectHomePayload, ChoirConnectTabId } from "@/lib/choir-connect-types";
 import type { ChoirAnnouncementFeedItem } from "@/lib/choir-announcements-types";
 import "../choir-premium.css";
+import "./worship-conversation.css";
 
 type ChoirTeamConnectPageProps = {
   groupId: string;
@@ -130,6 +131,7 @@ export function ChoirTeamConnectPage({ groupId }: ChoirTeamConnectPageProps) {
     return (
       <GroupChatPanel
         groupId={ctx.groupId}
+        worshipConnect
         groupName={ctx.groupName}
         groupCategory={ctx.groupCategory}
         groupIconUrl={ctx.groupIconUrl}

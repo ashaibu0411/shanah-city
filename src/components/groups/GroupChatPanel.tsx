@@ -71,6 +71,7 @@ function MenuIcon() {
 }
 
 type GroupChatPanelProps = {
+  worshipConnect?: boolean;
   groupId: string;
   groupName: string;
   groupCategory: GroupCategory;
@@ -84,6 +85,7 @@ type GroupChatPanelProps = {
 };
 
 export function GroupChatPanel({
+  worshipConnect = false,
   groupId,
   groupName,
   groupCategory,
@@ -453,12 +455,13 @@ export function GroupChatPanel({
   return (
     <div
       ref={frameRef}
+      data-worship-connect={worshipConnect || undefined}
       data-no-pull-refresh
       data-messaging-frame={standaloneConversation || undefined}
       className={`${messagingUi.shell} messaging-conversation ${groupsPremium.chatPanel} flex min-h-0 flex-1 flex-col overflow-hidden`}
     >
       <ChatThreadHeader
-        title={groupName}
+        title={worshipConnect ? "Shanah Worship" : groupName}
         subtitle={subtitle}
         onBack={onBack}
         onAvatarClick={() => setShowParticipants(true)}
@@ -665,6 +668,7 @@ export function GroupChatPanel({
                 {message.id === unreadStart.current ? <p className="messaging-unread-divider">Unread messages</p> : null}
                 <div className={group.isFirst ? "pt-1" : "pt-0.5"}>
                   <ChatMessageBubble
+                    worshipConnect={worshipConnect}
                     messageId={message.id}
                     messageSenderId={message.senderId}
                     messageSenderName={message.senderName}

@@ -27,7 +27,10 @@ import {
   emptyChoirPreparationState,
 } from "@/lib/choir-preparation-status";
 import { userHasAvailabilityResponseForPlan } from "@/lib/choir-preparation-availability-sync";
-import { nextDefaultChoirRehearsal } from "@/lib/choir-default-rehearsal";
+import { churchEventOccurrenceDate } from "@/lib/home-upcoming-events";
+import { publicEventVisible } from "@/lib/event-presentation";
+import { eventClock, studioAgenda, studioEventView } from "@/lib/worship-studio-calendar";
+import type { ChurchEvent } from "@/lib/types";
 import { getEvents } from "@/lib/event-server";
 import { site } from "@/lib/site";
 import { listWorshipPlans } from "@/lib/worship-server";
@@ -46,13 +49,6 @@ import { getZonedDateParts, wallClockInTimeZoneToInstant } from "@/lib/denver-ti
 
 function combinePlanDateTime(date: string, time: string) {
   return wallClockInTimeZoneToInstant(date, time || "19:00") ?? new Date(NaN);
-}
-
-function comparePlan(a: WorshipServicePlan, b: WorshipServicePlan) {
-  return (
-    combinePlanDateTime(a.serviceDate, a.serviceTime).getTime() -
-    combinePlanDateTime(b.serviceDate, b.serviceTime).getTime()
-  );
 }
 
 function worshipHref(plan: Pick<WorshipServicePlan, "serviceDate" | "serviceTime">) {
@@ -95,30 +91,16 @@ function isLeaderRehearsalEvent(title: string) {
   return title.toLowerCase().includes("rehearsal");
 }
 
-function eventTimeToPlanTime(time: string | undefined) {
-  const raw = time?.trim() ?? "";
-  const match = raw.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-  if (!match) return raw || "18:00";
-  let hour = Number.parseInt(match[1], 10);
-  const minute = match[2];
-  const meridiem = match[3].toUpperCase();
-  if (meridiem === "PM" && hour < 12) hour += 12;
-  if (meridiem === "AM" && hour === 12) hour = 0;
-  return `${String(hour).padStart(2, "0")}:${minute}`;
-}
-
-async function pickLeaderScheduledRehearsals(
-  groupId: string,
-  now: Date,
-): Promise<Array<{ when: number; view: ChoirRehearsalView }>> {
-  const events = await getEvents({ groupId });
+function pickLeaderScheduledRehearsals(events: ChurchEvent[], now: Date) {
   const results: Array<{ when: number; view: ChoirRehearsalView }> = [];
 
   for (const event of events) {
-    const dateKey = event.startsOn?.trim();
+    if (!publicEventVisible(event)) continue;
+    const dateKey = churchEventOccurrenceDate(event, getZonedDateParts(now).dateKey);
     if (!dateKey || !isLeaderRehearsalEvent(event.title ?? "")) continue;
 
-    const planTime = eventTimeToPlanTime(event.time);
+    const planTime = eventClock(event.time ?? "");
+    if (!planTime || /cancelled|canceled/i.test(event.title)) continue;
     const when = combinePlanDateTime(dateKey, planTime).getTime();
     if (!Number.isFinite(when) || when < now.getTime()) continue;
 
@@ -178,18 +160,6 @@ function pickPlanScheduledRehearsals(
     });
 }
 
-async function resolveUpcomingRehearsal(
-  groupId: string,
-  plans: WorshipServicePlan[],
-  now: Date,
-): Promise<ChoirRehearsalView> {
-  const leaderEvents = await pickLeaderScheduledRehearsals(groupId, now);
-  const planRehearsals = pickPlanScheduledRehearsals(plans, now);
-  const candidates = [...planRehearsals, ...leaderEvents].sort((a, b) => a.when - b.when);
-  if (candidates[0]) return { ...candidates[0].view, startsAt: candidates[0].when };
-  return nextDefaultChoirRehearsal(now);
-}
-
 export async function buildChoirHomeDashboard(
   user: PublicMember,
   groupId: string,
@@ -211,29 +181,23 @@ export async function buildChoirHomeDashboard(
   const canManage = await canManageWorshipPlan(user);
   const canManageSchedule = await canManageGroupEvents(user, groupId);
   const now = new Date();
-  const since = getZonedDateParts(now).dateKey;
 
-  const publishedPlans = (await listWorshipPlans({ since }))
-    .filter((plan) => plan.status === "published")
-    .filter((plan) => combinePlanDateTime(plan.serviceDate, plan.serviceTime) >= now)
-    .sort(comparePlan);
-
-  const nextPublished = publishedPlans[0] ?? null;
-  const personalPlans = publishedPlans.filter((plan) =>
-    plan.team.some((member) => member.userId === user.id),
-  );
-  const nextPersonal = personalPlans[0] ?? null;
-
-  let assignment: ChoirAssignmentView | null = null;
-  let upcomingServicePreview: ChoirAssignmentView | null = null;
-
-  if (nextPersonal) {
-    assignment = planToAssignmentView(nextPersonal, user.id, true);
-  } else if (nextPublished) {
-    upcomingServicePreview = planToAssignmentView(nextPublished, user.id, false);
-  }
-
-  const rehearsal = await resolveUpcomingRehearsal(groupId, publishedPlans, now);
+  const [churchEvents, choirEvents, plans] = await Promise.all([
+    getEvents({ groupId: null }), getEvents({ groupId }), listWorshipPlans({ status: "published" }),
+  ]);
+  const agenda = studioAgenda([...churchEvents, ...choirEvents], plans, now);
+  const nextPublished = agenda.next?.plan;
+  const nextPersonal = agenda.activePlans.find(plan => plan.team.some(member => member.userId === user.id));
+  const assignment = nextPersonal ? planToAssignmentView(nextPersonal, user.id, true) : null;
+  const upcomingServicePreview = nextPublished && nextPublished !== nextPersonal
+    ? planToAssignmentView(nextPublished, user.id, false) : null;
+  const nextService = nextPublished === nextPersonal ? assignment : upcomingServicePreview;
+  const candidates = [
+    ...pickLeaderScheduledRehearsals(choirEvents, now),
+    ...pickPlanScheduledRehearsals(agenda.activePlans, now),
+  ].filter(entry => !agenda.replacesRehearsal(entry.when) && (!agenda.next || entry.when < agenda.next.when))
+    .sort((a, b) => a.when - b.when);
+  const rehearsal = candidates[0]?.view ?? null;
 
   const feed = await listChoirAnnouncementFeed(groupId, 3);
   const announcements: ChoirAnnouncementView[] = feed.map((item) => ({
@@ -247,7 +211,7 @@ export async function buildChoirHomeDashboard(
   }));
 
   const preparationPlanKey =
-    assignment?.planKey ?? upcomingServicePreview?.planKey ?? null;
+    nextService?.planKey ?? assignment?.planKey ?? null;
   let preparationState = emptyChoirPreparationState();
   if (preparationPlanKey) {
     try {
@@ -272,7 +236,7 @@ export async function buildChoirHomeDashboard(
   const preparationChecked = preparationState.checked;
 
   const rehearsalRoomHref = (() => {
-    const target = assignment ?? upcomingServicePreview;
+    const target = nextService ?? assignment;
     if (target) {
       const params = new URLSearchParams({
         date: target.serviceDate,
@@ -336,9 +300,8 @@ export async function buildChoirHomeDashboard(
 
   return {
     assignment,
-    nextService: nextPublished && combinePlanDateTime(nextPublished.serviceDate, nextPublished.serviceTime).getTime() < (rehearsal.startsAt ?? Infinity)
-      ? planToAssignmentView(nextPublished, user.id, nextPersonal === nextPublished)
-      : null,
+    nextService,
+    nextEvent: agenda.next ? studioEventView(agenda.next) : null,
     upcomingServicePreview,
     rehearsal,
     announcements: announcementsWithoutPinnedDuplicate,

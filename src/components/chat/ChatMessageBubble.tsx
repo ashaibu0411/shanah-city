@@ -12,6 +12,8 @@ import {
   messageIsUnsent,
   parseDirectChatImageUrl,
 } from "@/lib/chat-utils";
+import { ChatSetlist } from "@/components/groups/choir/connect/ChatSetlist";
+import { parseChatSetlist, chatScheduleAction } from "@/lib/worship-chat-setlist";
 import { ChatMessageText } from "@/components/chat/ChatMessageText";
 import { ChatWorshipActionButton } from "@/components/chat/ChatWorshipActionButton";
 import { ChatPollEmbed } from "@/components/polls/ChatPollEmbed";
@@ -79,6 +81,7 @@ type ChatMessageBubbleProps = {
   onMessagePrivately?: () => void;
   /** When set, embedded poll cards in group chat can load vote state. */
   groupId?: string;
+  worshipConnect?: boolean;
 };
 
 export function ChatMessageBubble({
@@ -119,6 +122,7 @@ export function ChatMessageBubble({
   canMessagePrivately = false,
   onMessagePrivately,
   groupId,
+  worshipConnect,
 }: ChatMessageBubbleProps) {
   const [viewerOpen, setViewerOpen] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -171,6 +175,8 @@ export function ChatMessageBubble({
         : worshipChatActionForMessage(visibleText),
     [visibleText, unsent, embeddedPollId, embeddedStoryId],
   );
+  const setlist = worshipConnect && worshipChatAction ? parseChatSetlist(visibleText) : null;
+  const schedule = worshipConnect && worshipChatAction ? chatScheduleAction(visibleText) : null;
   const imageSrc =
     getChatAttachmentApiUrl(attachmentUrl) &&
     isChatImageAttachment(attachmentType, attachmentName)
@@ -557,7 +563,7 @@ export function ChatMessageBubble({
       )}
       {actionError && <p role="status" className="text-xs text-clay-700 dark:text-clay-300">{actionError}</p>}
       <div
-        className={`min-w-0 ${compact || hub ? "max-w-[78%]" : "max-w-[85%]"} ${mine ? "items-end" : "items-start"} flex flex-col`}
+        className={`min-w-0 ${worshipConnect ? "worship-message-width" : compact || hub ? "max-w-[78%]" : "max-w-[85%]"} ${mine ? "items-end" : "items-start"} flex flex-col`}
       >
         {compact && !mine && senderName && (
           <p
@@ -722,9 +728,9 @@ export function ChatMessageBubble({
                   />
                 </button>
               )}
-              {bubbleText ? (
+              {setlist && !editing ? <ChatSetlist plan={setlist} /> : bubbleText ? (
                 <ChatMessageText
-                  text={bubbleText}
+                  text={schedule?.text ?? bubbleText}
                   className="whitespace-pre-wrap break-words"
                   linkClassName={
                     hub
@@ -750,8 +756,8 @@ export function ChatMessageBubble({
               {embeddedPollId && groupId && !editing ? (
                 <ChatPollEmbed pollId={embeddedPollId} groupId={groupId} mine={mine} />
               ) : null}
-              {worshipChatAction && !editing ? (
-                <ChatWorshipActionButton action={worshipChatAction} mine={mine} hub={hub} />
+              {worshipChatAction && !setlist && !editing ? (
+                <ChatWorshipActionButton action={schedule ? { ...worshipChatAction, href: schedule.href } : worshipChatAction} mine={mine} hub={hub} />
               ) : null}
               {youtubeVideoIds.map((videoId) => (
                 <ChatYouTubeEmbed key={videoId} videoId={videoId} vertical={hub} />

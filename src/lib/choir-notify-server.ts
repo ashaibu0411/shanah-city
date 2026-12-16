@@ -18,7 +18,7 @@ import {
   worshipMemberServicePath,
   worshipMemberServiceUrl,
 } from "@/lib/worship-plan-links";
-import { getAppBaseUrl } from "@/lib/share-urls";
+import { listWorshipLibrarySongs } from "@/lib/worship-song-library-server";
 import type { ChurchEvent } from "@/lib/types";
 
 function choirGroupId() {
@@ -183,11 +183,15 @@ export async function notifyChoirWorshipPlanPublished(
   plan: WorshipServicePlan,
   actor: { id: string; name: string },
 ) {
+  const artists = new Map<string, string>();
+  for (const entry of await listWorshipLibrarySongs().catch(() => [])) {
+    if (entry.artist?.trim()) artists.set(entry.id, entry.artist.trim());
+  }
   return broadcastChoirUpdate({
     actor,
     pushTitle: "Worship plan published",
     pushBody: formatWorshipPlanSetlistForPush(plan),
-    chatBody: formatWorshipPlanSetlistForChat(plan),
+    chatBody: formatWorshipPlanSetlistForChat(plan, artists),
     pushUrl: worshipMemberServicePath(plan),
     includeActorInPush: true,
   });
@@ -201,7 +205,7 @@ export async function notifyChoirWorshipRotationPublished(input: {
     actor: input.actor,
     pushTitle: "Worship leader schedule published",
     pushBody: input.body,
-    chatBody: `📋 Worship leader schedule published\n${input.body}\n\nOpen worship schedule:\n${getAppBaseUrl()}/worship?tab=schedule`,
+    chatBody: `📋 Worship leader schedule published\n${input.body}\n\nOpen worship schedule:\nhttps://shanahcity.org/worship?tab=schedule`,
     pushUrl: "/worship?tab=schedule",
   });
 }

@@ -434,9 +434,10 @@ export async function sendPushToUsersWithAnyPreference(
   userIds: string[],
   payload: { title: string; body: string; url: string },
   preferenceKeys: NotificationTopic[],
+  deviceScope?: string,
 ) {
   return dispatchPushToUsers(userIds, payload, (prefs) =>
-    preferenceMatchesAnyTopic(prefs, preferenceKeys),
+    preferenceMatchesAnyTopic(prefs, preferenceKeys), false, false, deviceScope,
   );
 }
 
@@ -881,6 +882,7 @@ export async function notifyChurchAnnouncement(input: {
 }
 
 export async function notifyScheduledMeeting(input: {
+  deviceScope?: string;
   id: string;
   title: string;
   schedule: string;
@@ -903,7 +905,7 @@ export async function notifyScheduledMeeting(input: {
       "devotions",
       "announcements",
       "worship",
-    ]);
+    ], input.deviceScope);
   }
 
   const groupId = MANUAL_PUSH_MEETING_GROUP_IDS[input.id];

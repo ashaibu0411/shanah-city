@@ -1,9 +1,9 @@
 import { getZonedDateParts, type ZonedDateParts } from "@/lib/denver-time";
-import { AUTOMATED_MEETING_REMINDERS, SHIFT_YOUR_MORNING_ID } from "@/lib/meeting-catalog";
+import { AUTOMATED_MEETING_REMINDERS, SHIFT_YOUR_EVENING_ID, SHIFT_YOUR_MORNING_ID } from "@/lib/meeting-catalog";
 import type { AutomatedReminderRule } from "@/lib/meeting-catalog";
 import type { Meeting } from "@/lib/types";
 
-const PRAYER_HOME_IDS = [SHIFT_YOUR_MORNING_ID] as const;
+const PRAYER_HOME_IDS = [SHIFT_YOUR_MORNING_ID, SHIFT_YOUR_EVENING_ID] as const;
 
 function minutesSinceMidnight(parts: ZonedDateParts) {
   return parts.hour * 60 + parts.minute;
@@ -40,6 +40,8 @@ export function isPrayerReminderDue(meetingId: string, reference = new Date()) {
   const notifyAt = rule.notifyHour * 60 + rule.notifyMinute;
   const endAt = rule.endHour * 60 + rule.endMinute;
   const now = minutesSinceMidnight(denver);
+  // One on-time tick and one retry before the meeting. Never backfill after 8 PM.
+  if (meetingId === SHIFT_YOUR_EVENING_ID) return now >= notifyAt && now < rule.startHour * 60 + rule.startMinute;
   const windowStart = notifyAt - 5;
   const windowEnd = Math.max(notifyAt + 20, endAt);
   return now >= windowStart && now < windowEnd;
