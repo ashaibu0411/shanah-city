@@ -63,6 +63,7 @@ export const THEME_FIXTURE_VISITS: Record<string, string> = {
   "/groups/[id]/events/[eventId]": `/groups/${group}/events/${THEME_QA_IDS.event}`,
   "/groups/[id]/more": `/groups/${group}/more`,
   "/groups/[id]/music": `/groups/${group}/music`,
+  "/groups/[id]/notes": `/groups/${group}/notes`,
   "/groups/[id]/my-schedule": `/groups/${group}/my-schedule`,
   "/groups/[id]/rehearsal": `/groups/${group}/rehearsal`,
   "/groups/[id]/rehearsal/recordings": `/groups/${group}/rehearsal/recordings`,

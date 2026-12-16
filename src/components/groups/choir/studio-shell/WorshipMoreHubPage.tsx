@@ -16,6 +16,7 @@ export function WorshipMoreHubPage({ groupId, isLeader }: WorshipMoreHubPageProp
     <WorshipStudioShell groupId={groupId} activeTab="more" title="More">
       <p className="worship-studio-lede">Team, academy, resources, and leadership tools.</p>
 
+      <Link href={"/groups/"+groupId+"/notes"} className="worship-studio-tile"><h3>My Worship Notes</h3><p>Your private song, rehearsal, service, and reflection notebook</p></Link>
       <div className="worship-more-hub-list">
         {links.map((item) => (
           <Link key={item.id} href={item.href} className="worship-studio-tile">

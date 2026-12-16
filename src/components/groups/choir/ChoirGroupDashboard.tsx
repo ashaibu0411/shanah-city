@@ -229,6 +229,7 @@ export function ChoirGroupDashboard({
         />
 
         {/* 7. Compact Studio tools */}
+        <Link href={"/groups/"+groupId+"/notes"} className="worship-studio-tile block"><p className="font-semibold text-[var(--choir-heading)]">My Worship Notes</p><p className="text-sm text-[var(--choir-muted)]">Your private notebook</p></Link>
         <WorshipStudioToolsGrid groupId={groupId} rehearsalHref={home.rehearsalRoomHref} />
 
         {/* 8. Team Readiness for authorized leaders */}

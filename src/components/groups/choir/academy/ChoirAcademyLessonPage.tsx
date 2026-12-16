@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SHANAH_WORSHIP_GROUP_ID } from "@/lib/choir-group-constants";
 import { useCallback, useEffect, useState } from "react";
 import { WorshipYouTubeReference } from "@/components/worship/WorshipYouTubeReference";
 import { ChoirAcademyShell } from "@/components/groups/choir/academy/ChoirAcademyShell";
@@ -190,6 +191,7 @@ export function ChoirAcademyLessonPage({ groupId, courseId, lessonId }: ChoirAca
         {payload.nextHref ? (
           <Link href={payload.nextHref} className="choir-btn-primary text-center">Next lesson</Link>
         ) : null}
+        <Link href={"/groups/"+SHANAH_WORSHIP_GROUP_ID+"/notes?contextType=lesson&contextId="+encodeURIComponent(lesson.id)+"&title="+encodeURIComponent(lesson.title)} className="choir-setlist-manage-link text-center">My notes for this lesson</Link>
         <Link href={payload.courseHref} className="choir-setlist-manage-link text-center">Back to course</Link>
       </div>
     </ChoirAcademyShell>

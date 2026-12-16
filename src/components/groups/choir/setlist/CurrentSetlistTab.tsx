@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { ChoirSetlistServiceSummary } from "@/lib/choir-setlist-types";
-import { CHOIR_HERO_IMAGE_PATH } from "@/lib/choir-group-constants";
+import { CHOIR_HERO_IMAGE_PATH, SHANAH_WORSHIP_GROUP_ID } from "@/lib/choir-group-constants";
 import { site } from "@/lib/site";
 import { normalizeSongs, type WorshipServicePlan } from "@/lib/worship-types";
 import { worshipPlannerPath } from "@/lib/worship-plan-links";
@@ -131,6 +131,7 @@ export function CurrentSetlistTab({
         </div>
       </div>
 
+      {plan && <Link className="choir-setlist-manage-link" href={"/groups/"+SHANAH_WORSHIP_GROUP_ID+"/notes?contextType=setlist&contextId="+encodeURIComponent(plan.serviceDate+"|"+plan.serviceTime)+"&title="+encodeURIComponent(title)}>My notes for this setlist</Link>}
       {canManage && plan ? (
         <Link href={worshipPlannerPath(plan)} className="choir-setlist-manage-link">
           Manage setlist →
@@ -153,17 +154,24 @@ export function CurrentSetlistTab({
         </div>
       ) : (
         <div className="space-y-3">
-          {songs.map((song, index) => (
-            <SetlistSongRow
-              key={song.id}
-              position={index + 1}
-              song={song}
-              onOpen={() => onOpenSong(song, index + 1)}
-              onLyrics={() => onLyrics(song)}
-              onChords={() => onChords(song)}
-              onAudio={() => onAudio(song)}
-            />
-          ))}
+          {songs.map((song, index) => {
+            const songContextId = song.librarySongId || song.id;
+            return (
+            <div key={song.id} className="space-y-1">
+              <SetlistSongRow
+                position={index + 1}
+                song={song}
+                onOpen={() => onOpenSong(song, index + 1)}
+                onLyrics={() => onLyrics(song)}
+                onChords={() => onChords(song)}
+                onAudio={() => onAudio(song)}
+              />
+              <Link className="choir-setlist-manage-link text-[var(--choir-primary)]" href={`/groups/${SHANAH_WORSHIP_GROUP_ID}/notes?contextType=song&contextId=${encodeURIComponent(songContextId)}&title=${encodeURIComponent(song.title)}`}>
+                My notes for {song.title}
+              </Link>
+            </div>
+            );
+          })}
         </div>
       )}
 
