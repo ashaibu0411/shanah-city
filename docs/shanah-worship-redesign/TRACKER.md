@@ -18,7 +18,7 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | **C** | Search + Studio subpages | **Merged** PR #397 → `37357e0b` · prod `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` |
 | **D** | Verification, staging cleanup, guards, deploy | **Merged** PR #398 → `17e7c201` · prod `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` |
 | **E** | Team Readiness & Weekly Preparation system | **Merged** PR #400 + #402 → `f6fa9afd` · prod `dpl_7c7BGabg9g7JPWiPhovB5hFdNkPZ` |
-| **F** | Notification controls, delivery verification & operational completion | In progress — branch `feature/shanah-worship-team-readiness-sprint-f` |
+| **F** | Notification controls, delivery verification & operational completion | **PR [#404](https://github.com/ashaibu0411/shanah-city/pull/404)** — verification complete; automation **not activated** |
 
 ## Merged PRs & deployment IDs
 
@@ -127,14 +127,28 @@ Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish
 | Leadership summary (counts only, live overview deep link) | Done — no member names / assistance in push body |
 | Automated verification | Done — `npm run test:choir:team-readiness` |
 | Couples Hub / PR #352 | Untouched |
-| Migration | `20261216030000_choir_readiness_sprint_f` |
-| Merged / deploy | Pending |
+| Migration | `20261216030000_choir_readiness_sprint_f` (pending prod apply via PR #404 merge) |
+| Merged / deploy | Pending merge of PR #404 after CI green |
 | Notification activation | **Not activated** — awaiting Senior Pastor controlled real-device approval |
-| Controlled real-device push test | Prepared for Senior Pastor approval only (no bulk) |
+| Controlled real-device push test | Prepared — Senior Pastor slot assigned (`user-178…`); **do not send** until authorization |
+| Simulated delivery verification | Done — `scripts/choir-readiness-sprint-f-verify.test.ts` |
+
+### Production verification (2026-12-16, Neon `red-surf-98807264`)
+
+| Check | Result |
+|-------|--------|
+| Automation enabled | **false** (`updatedBy=sprint-f-audit`, `onPublish=false`) |
+| Readiness deliveries before corrective migration | **0** rows in `ChoirPreparationReminderDelivery` |
+| Migrations applied | `…010000…` + `…020000…automation_off` applied; Sprint F `…030000…` **not yet** (awaits #404 deploy) |
+| Persisted offsets | `[48,24,3]`, leadership summary `2h` |
+| Scheduler precision | Hourly cron **insufficient** for 3h window; Sprint F uses `*/15` + ~20m window |
+| Quiet hours / prefs / dedupe / deep links | Simulated OK (worship pref, Denver 21–08, slot fingerprint, Team Readiness live URL) |
+| Leadership dashboard data | Logic OK in simulation; **ops finding:** published `WorshipServicePlan.team` arrays are empty while `ChoirServiceSchedule` has name-only assignments — overview shows 0 assigned until planner team is populated with userIds. No Dec 20 published plan row yet. |
+| Bulk / auto enable | **Not done** (explicit) |
 
 ### Activation vs deployment readiness
-- **Deployment readiness:** code + migration ship with automation OFF.
-- **Activation readiness:** blocked until Senior Pastor approves a controlled single-device push test and leaders explicitly enable Preparation Reminders.
+- **Deployment readiness:** code + migration ship with automation OFF (PR #404).
+- **Activation readiness:** **not ready** — blocked until (1) Senior Pastor authorizes a controlled single-device push, (2) planner team userIds are populated for the target rehearsal, (3) leaders explicitly enable Preparation Reminders.
 
 ## Physical device tests (outstanding — not blocking deploy)
 
@@ -146,6 +160,14 @@ Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish
 | Audio continues during supported in-shell navigation | Outstanding | Automated guard: shell uses client `Link`; confirm on device |
 | Search first-character results on device keyboard | Outstanding | Member vs leader scoped hits |
 | Team Readiness on device (member checklist + leader overview) | Outstanding | Senior Pastor physical acceptance |
+| Preparation Reminders settings on phone | Outstanding | Master switch stays OFF; confirm UI + save |
+| Controlled Senior Pastor push (single device) | Outstanding | Pending authorization — no bulk |
+| Leadership summary deep link opens live overview | Outstanding | After controlled test authorization |
+| Planner team populated for next rehearsal | Outstanding | Ops: empty `WorshipServicePlan.team` blocks real eligibility |
+
+## Worship cycle close-out
+
+Studio A–D and Team Readiness E/E2 are deployed. Sprint F notification controls verified with automation locked off. **Return next work to Couples Hub** (`docs/couples-hub/TRACKER.md`) — PR #352 remains untouched.
 
 ## Preview / Phase Zero references
 
