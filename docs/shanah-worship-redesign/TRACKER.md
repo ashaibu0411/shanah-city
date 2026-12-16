@@ -18,7 +18,7 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | **C** | Search + Studio subpages | **Merged** PR #397 → `37357e0b` · prod `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` |
 | **D** | Verification, staging cleanup, guards, deploy | **Merged** PR #398 → `17e7c201` · prod `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` |
 | **E** | Team Readiness & Weekly Preparation system | **Merged** PR #400 + #402 → `f6fa9afd` · prod `dpl_7c7BGabg9g7JPWiPhovB5hFdNkPZ` |
-| **F** | Notification controls, delivery verification & operational completion | **Merged** PR #404 → `785e570c` · prod `dpl_5sHhVsRmCyxN23v4xrJEHhmHghde` · automation **not activated** |
+| **F** | Notification controls, delivery verification & operational completion | **Merged** PR #404 → `785e570c` · prod `dpl_5sHhVsRmCyxN23v4xrJEHhmHghde` · quiet-hour catch-up hotfix pending · automation **not activated** |
 
 ## Merged PRs & deployment IDs
 
@@ -125,9 +125,12 @@ Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish
 | Temporarily disable readiness automation only | Done — migration keeps `enabled`/`onPublish` false; other ministry workflows untouched |
 | Preparation Reminders settings UI | Done — master + individual switches, offsets, publish, leadership timing, recipient preview, message preview, history, scheduler status, save + restore defaults |
 | Cron precision | Done — `*/15` schedule, ~20m window, lease, quiet hours, cancel/reschedule fingerprint |
+| Quiet-hour catch-up (genuine defect) | Hotfix — deferred offsets remain due for up to 11h after quiet without prior claim |
 | Leadership summary (counts only, live overview deep link) | Done — no member names / assistance in push body |
+| Preparation Reminders settings + leadership ACL | Done — page + API gated by `assertCanViewTeamReadiness` (worship leaders, admins, senior pastor) |
 | Automated verification | Done — `npm run test:choir:team-readiness` |
 | Couples Hub / PR #352 | Untouched |
+| Recovery snapshot | `snap-flat-mud-aunkumxu` (`pre-sprint-f-closeout-20261216`, 2026-12-16T00:57:18Z) on `br-shy-math-aujxfhs0` |
 | Migration | `20261216030000_choir_readiness_sprint_f` applied prod 2026-12-16T00:26:58Z |
 | Merged / deploy | PR #404 → `785e570c` / `dpl_5sHhVsRmCyxN23v4xrJEHhmHghde` Ready on shanahcity.org |
 | Notification activation | **Not activated** — awaiting Senior Pastor controlled real-device approval |
@@ -138,17 +141,20 @@ Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish
 
 | Check | Result |
 |-------|--------|
-| Automation enabled | **false** (post-deploy recheck; `updatedBy=sprint-f-audit`, `onPublish=false`) |
-| Readiness deliveries before corrective migration | **0** rows in `ChoirPreparationReminderDelivery` (still 0 after Sprint F deploy) |
+| Automation enabled | **false** (`updatedBy=sprint-f-audit`, `onPublish=false`) — rechecked after deploy + scheduler tick |
+| Readiness deliveries | **0** before corrective migration and **0** after Sprint F deploy |
 | Migrations applied | `…010000…`, `…020000…automation_off`, `…030000…sprint_f` all applied |
-| Persisted settings | offsets `[48,24,3]`; per-offset switches true; leadership summary on @ 2h; `lastSchedulerAt` null |
-| Scheduler precision | Hourly cron **insufficient** for 3h window; deployed `*/15` + ~20m window + overlap lease |
-| Quiet hours / prefs / dedupe / deep links | Simulated OK (worship pref, Denver 21–08, slot fingerprint, Team Readiness live URL) |
-| Leadership dashboard data | Logic OK in simulation; **ops finding:** published `WorshipServicePlan.team` arrays are empty while `ChoirServiceSchedule` has name-only assignments — overview shows 0 assigned until planner team is populated with userIds. No Dec 20 published plan row yet. |
+| Persisted settings | offsets `[48,24,3]`; per-offset switches true; leadership summary on @ 2h |
+| Scheduler + lease | `*/15` live; `lastSchedulerAt=2026-12-16 00:45:38Z` with `enabled:false` / 0 sent; lease row released (`expiresAt` epoch) |
+| Quiet hours | Skip without claim during 21–08 Denver; catch-up hotfix ensures deferred reminders are not permanently lost |
+| Prefs / dedupe / deep links | Simulated OK (worship pref, slot fingerprint, live Team Readiness URL) |
+| Settings ACL | Leaders-only (`assertCanViewTeamReadiness`) for overview + Preparation Reminders save/preview |
+| Leadership dashboard data | Logic OK; **ops finding:** published `WorshipServicePlan.team` empty (schedule has name-only assignments) — 0 assigned until planner team userIds populated |
 | Bulk / auto enable | **Not done** (explicit) |
+| Recovery snapshot | `snap-flat-mud-aunkumxu` |
 
 ### Activation vs deployment readiness
-- **Deployment readiness:** **Ready** — PR #404 / `dpl_5sHhVsRmCyxN23v4xrJEHhmHghde` with automation OFF.
+- **Deployment readiness:** **Ready** — PR #404 / `dpl_5sHhVsRmCyxN23v4xrJEHhmHghde` with automation OFF (quiet-hour catch-up hotfix follows).
 - **Activation readiness:** **not ready** — blocked until (1) Senior Pastor authorizes a controlled single-device push, (2) planner team userIds are populated for the target rehearsal, (3) leaders explicitly enable Preparation Reminders.
 
 ## Physical device tests (outstanding — not blocking deploy)

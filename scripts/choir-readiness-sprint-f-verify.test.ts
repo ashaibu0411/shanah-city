@@ -3,7 +3,11 @@
  * Covers eligibility gates, quiet hours, window precision, dedupe keys, and deep links.
  */
 import assert from "node:assert/strict";
-import { activeMemberReminderHours } from "../src/lib/choir-preparation-reminder-hours";
+import {
+  activeMemberReminderHours,
+  isChoirPreparationReminderDue,
+  withinChoirPreparationReminderWindow,
+} from "../src/lib/choir-preparation-reminder-hours";
 import { choirTeamReadinessHref } from "../src/lib/choir-team-readiness-links";
 import { inQuietHours } from "../src/lib/covenant-partners/logic";
 import {
@@ -12,12 +16,6 @@ import {
 } from "../src/lib/choir-preparation-status";
 import { SHANAH_WORSHIP_GROUP_ID } from "../src/lib/choir-group-constants";
 import { readFileSync } from "node:fs";
-
-const REMINDER_WINDOW_HOURS = 20 / 60;
-
-function withinReminderWindow(hoursUntil: number, targetHours: number) {
-  return Math.abs(hoursUntil - targetHours) <= REMINDER_WINDOW_HOURS;
-}
 
 function rehearsalKind(
   base: "rehearsal_48h" | "rehearsal_24h" | "rehearsal_3h" | "leadership_2h",
@@ -135,11 +133,45 @@ assert.equal(inQuietHours(15), false);
 assert.equal(inQuietHours(20), false);
 
 // 4) Hourly cron cannot reliably hit a 3h window; */15 + 20m window can.
-assert.equal(withinReminderWindow(3.55, 3), false, "hourly ±1.1 would fire late; 20m window rejects 3.55h");
-assert.equal(withinReminderWindow(3.1, 3), true);
-assert.equal(withinReminderWindow(2.95, 3), true);
-assert.equal(withinReminderWindow(48.05, 48), true);
-assert.equal(withinReminderWindow(47.5, 48), false);
+assert.equal(
+  withinChoirPreparationReminderWindow(3.55, 3),
+  false,
+  "hourly ±1.1 would fire late; 20m window rejects 3.55h",
+);
+assert.equal(withinChoirPreparationReminderWindow(3.1, 3), true);
+assert.equal(withinChoirPreparationReminderWindow(2.95, 3), true);
+assert.equal(withinChoirPreparationReminderWindow(48.05, 48), true);
+assert.equal(withinChoirPreparationReminderWindow(47.5, 48), false);
+
+// 4b) Quiet-hour deferral must not permanently lose reminders (no claim while quiet).
+// Target 3h at 05:00 during quiet → at 08:00 after quiet, hoursUntil≈2.0 → catch-up due.
+assert.equal(isChoirPreparationReminderDue(3.0, 3), true, "on-window");
+assert.equal(isChoirPreparationReminderDue(2.0, 3), true, "quiet catch-up after deferral");
+assert.equal(isChoirPreparationReminderDue(2.5, 3), true, "partial lag still catch-up");
+assert.equal(isChoirPreparationReminderDue(0, 3), false, "after rehearsal starts — stop");
+assert.equal(
+  isChoirPreparationReminderDue(-0.1, 3),
+  false,
+  "past rehearsal — stop",
+);
+assert.equal(
+  isChoirPreparationReminderDue(36, 48),
+  false,
+  "beyond 11h quiet catch-up — stale (48h target, 12h late)",
+);
+assert.equal(
+  isChoirPreparationReminderDue(37, 48),
+  true,
+  "within 11h quiet catch-up — still due",
+);
+const notifySrc = readFileSync("src/lib/choir-preparation-notify-server.ts", "utf8");
+assert.match(notifySrc, /isInQuietHours/);
+assert.match(notifySrc, /isChoirPreparationReminderDue/);
+assert.match(notifySrc, /skippedQuietHours:\s*true/);
+assert.ok(
+  notifySrc.indexOf("isInQuietHours") < notifySrc.indexOf("deliverToUsers"),
+  "quiet hours gate must run before delivery claims",
+);
 
 const vercel = readFileSync("vercel.json", "utf8");
 assert.match(vercel, /worship-reminders[\s\S]*\*\/15 \* \* \* \*/);
