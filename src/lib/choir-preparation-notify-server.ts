@@ -14,7 +14,11 @@ import {
 import { choirTeamReadinessHref } from "@/lib/choir-team-readiness-links";
 import { denverParts } from "@/lib/communications/schedule";
 import { inQuietHours } from "@/lib/covenant-partners/logic";
-import { activeMemberReminderHours } from "@/lib/choir-preparation-reminder-hours";
+import {
+  activeMemberReminderHours,
+  CHOIR_PREPARATION_REMINDER_WINDOW_HOURS,
+  isChoirPreparationReminderDue,
+} from "@/lib/choir-preparation-reminder-hours";
 import {
   claimChoirPreparationReminder,
   getChoirPreparationReminderSettings,
@@ -31,17 +35,15 @@ import { getGroups } from "@/lib/group-server";
 import { getUserById } from "@/lib/auth-server";
 import type { PublicMember } from "@/lib/auth-types";
 
-export { activeMemberReminderHours } from "@/lib/choir-preparation-reminder-hours";
+export {
+  activeMemberReminderHours,
+  isChoirPreparationReminderDue,
+} from "@/lib/choir-preparation-reminder-hours";
 
 const DENVER = "America/Denver";
 /** Church quiet window (America/Denver) for automated preparation pushes. */
 const QUIET_START = 21;
 const QUIET_END = 8;
-/**
- * Cron runs every 15 minutes. Accept reminders within ~20 minutes of the target
- * offset so a 3h window is reachable without hourly drift.
- */
-const REMINDER_WINDOW_HOURS = 20 / 60;
 
 function checklistUrl(plan: Pick<WorshipServicePlan, "serviceDate" | "serviceTime">) {
   const key = choirPlanKey(plan.serviceDate, plan.serviceTime);
@@ -73,10 +75,6 @@ function kindForHours(
 
 function hoursUntilInDenver(target: Date, reference: Date) {
   return (target.getTime() - reference.getTime()) / (1000 * 60 * 60);
-}
-
-function withinReminderWindow(hoursUntil: number, targetHours: number) {
-  return Math.abs(hoursUntil - targetHours) <= REMINDER_WINDOW_HOURS;
 }
 
 function isInQuietHours(reference: Date) {
@@ -275,7 +273,7 @@ export async function processChoirPreparationReminders(reference = new Date()) {
     for (const hours of memberHours) {
       const kind = kindForHours(hours, plan);
       if (!kind || String(kind).startsWith("leadership_")) continue;
-      if (!withinReminderWindow(hoursUntil, hours)) continue;
+      if (!isChoirPreparationReminderDue(hoursUntil, hours)) continue;
       if (outstanding.length === 0) continue;
       const result = await deliverToUsers({
         planKey,
@@ -295,7 +293,7 @@ export async function processChoirPreparationReminders(reference = new Date()) {
     const leadHours = settings.leadershipSummaryHoursBefore;
     if (
       settings.leadershipSummaryEnabled &&
-      withinReminderWindow(hoursUntil, leadHours)
+      isChoirPreparationReminderDue(hoursUntil, leadHours)
     ) {
       const groups = await getGroups();
       const group = groups.find((entry) => entry.id === SHANAH_WORSHIP_GROUP_ID);
@@ -334,7 +332,7 @@ export async function processChoirPreparationReminders(reference = new Date()) {
     skippedPref,
     skippedNoDevice,
     checkedPlans: plans.length,
-    windowHours: REMINDER_WINDOW_HOURS,
+    windowHours: CHOIR_PREPARATION_REMINDER_WINDOW_HOURS,
   };
   await recordChoirPreparationSchedulerRun(SHANAH_WORSHIP_GROUP_ID, result);
   return result;
