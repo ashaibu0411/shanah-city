@@ -18,7 +18,7 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | **C** | Search + Studio subpages | **Merged** PR #397 → `37357e0b` · prod `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` |
 | **D** | Verification, staging cleanup, guards, deploy | **Merged** PR #398 → `17e7c201` · prod `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` |
 | **E** | Team Readiness & Weekly Preparation system | **Merged** PR #400 + #402 → `f6fa9afd` · prod `dpl_7c7BGabg9g7JPWiPhovB5hFdNkPZ` |
-| **F** | Notification controls, delivery verification & operational completion | **Merged** PR #404 → `785e570c` · prod `dpl_5sHhVsRmCyxN23v4xrJEHhmHghde` · quiet-hour catch-up hotfix pending · automation **not activated** |
+| **F** | Notification controls, delivery verification & operational completion | **Closed** PR #404 + #406 → `5af756f9` · prod `dpl_DY7qct1hjpkUE1oMoFkCgkZntBJL` · automation **not activated** |
 
 ## Merged PRs & deployment IDs
 
@@ -31,6 +31,7 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | E | [#400](https://github.com/ashaibu0411/shanah-city/pull/400) | `56bb1c1a` | `dpl_BPSUMV5452haaAYag81mYbzjANTr` | Foundation readiness + checklist |
 | E2 | [#402](https://github.com/ashaibu0411/shanah-city/pull/402) | `f6fa9afd` | `dpl_7c7BGabg9g7JPWiPhovB5hFdNkPZ` | Dedicated page, settings UI, automation OFF by default; snapshot `snap-lively-breeze-augha32c` |
 | F | [#404](https://github.com/ashaibu0411/shanah-city/pull/404) | `785e570c` | `dpl_5sHhVsRmCyxN23v4xrJEHhmHghde` | Preparation Reminders controls; `*/15` cron; automation OFF; 0 readiness deliveries |
+| F hotfix | [#406](https://github.com/ashaibu0411/shanah-city/pull/406) | `5af756f9` | `dpl_DY7qct1hjpkUE1oMoFkCgkZntBJL` | Quiet-hour catch-up; snapshot `snap-flat-mud-aunkumxu`; automation still OFF |
 
 Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish `snap-lively-breeze-augha32c`
 
@@ -125,14 +126,14 @@ Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish
 | Temporarily disable readiness automation only | Done — migration keeps `enabled`/`onPublish` false; other ministry workflows untouched |
 | Preparation Reminders settings UI | Done — master + individual switches, offsets, publish, leadership timing, recipient preview, message preview, history, scheduler status, save + restore defaults |
 | Cron precision | Done — `*/15` schedule, ~20m window, lease, quiet hours, cancel/reschedule fingerprint |
-| Quiet-hour catch-up (genuine defect) | Hotfix — deferred offsets remain due for up to 11h after quiet without prior claim |
+| Quiet-hour catch-up (genuine defect) | **Merged** PR #406 — deferred offsets remain due for up to 11h after quiet without prior claim |
 | Leadership summary (counts only, live overview deep link) | Done — no member names / assistance in push body |
 | Preparation Reminders settings + leadership ACL | Done — page + API gated by `assertCanViewTeamReadiness` (worship leaders, admins, senior pastor) |
 | Automated verification | Done — `npm run test:choir:team-readiness` |
 | Couples Hub / PR #352 | Untouched |
 | Recovery snapshot | `snap-flat-mud-aunkumxu` (`pre-sprint-f-closeout-20261216`, 2026-12-16T00:57:18Z) on `br-shy-math-aujxfhs0` |
 | Migration | `20261216030000_choir_readiness_sprint_f` applied prod 2026-12-16T00:26:58Z |
-| Merged / deploy | PR #404 → `785e570c` / `dpl_5sHhVsRmCyxN23v4xrJEHhmHghde` Ready on shanahcity.org |
+| Merged / deploy | PR #404 → `785e570c` / `dpl_5sHhVsRmCyxN23v4xrJEHhmHghde`; hotfix PR #406 → `5af756f9` / `dpl_DY7qct1hjpkUE1oMoFkCgkZntBJL` Ready |
 | Notification activation | **Not activated** — awaiting Senior Pastor controlled real-device approval |
 | Controlled real-device push test | Prepared — Senior Pastor slot assigned (`user-178…`); **do not send** until authorization |
 | Simulated delivery verification | Done — `scripts/choir-readiness-sprint-f-verify.test.ts` |
@@ -141,20 +142,20 @@ Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish
 
 | Check | Result |
 |-------|--------|
-| Automation enabled | **false** (`updatedBy=sprint-f-audit`, `onPublish=false`) — rechecked after deploy + scheduler tick |
-| Readiness deliveries | **0** before corrective migration and **0** after Sprint F deploy |
+| Automation enabled | **false** (`updatedBy=sprint-f-audit`, `onPublish=false`) — rechecked after #404 and #406 |
+| Readiness deliveries | **0** before corrective migration and **0** after Sprint F + hotfix |
 | Migrations applied | `…010000…`, `…020000…automation_off`, `…030000…sprint_f` all applied |
 | Persisted settings | offsets `[48,24,3]`; per-offset switches true; leadership summary on @ 2h |
-| Scheduler + lease | `*/15` live; `lastSchedulerAt=2026-12-16 00:45:38Z` with `enabled:false` / 0 sent; lease row released (`expiresAt` epoch) |
-| Quiet hours | Skip without claim during 21–08 Denver; catch-up hotfix ensures deferred reminders are not permanently lost |
+| Scheduler + lease | `*/15` live; `lastSchedulerAt` advancing with `enabled:false` / 0 sent; lease row present and released after ticks |
+| Quiet hours | Skip without claim during 21–08 Denver; catch-up (#406) keeps deferred reminders due ≤11h while rehearsal ahead |
 | Prefs / dedupe / deep links | Simulated OK (worship pref, slot fingerprint, live Team Readiness URL) |
 | Settings ACL | Leaders-only (`assertCanViewTeamReadiness`) for overview + Preparation Reminders save/preview |
 | Leadership dashboard data | Logic OK; **ops finding:** published `WorshipServicePlan.team` empty (schedule has name-only assignments) — 0 assigned until planner team userIds populated |
 | Bulk / auto enable | **Not done** (explicit) |
-| Recovery snapshot | `snap-flat-mud-aunkumxu` |
+| Recovery snapshot | `snap-flat-mud-aunkumxu` (`pre-sprint-f-closeout-20261216`) |
 
 ### Activation vs deployment readiness
-- **Deployment readiness:** **Ready** — PR #404 / `dpl_5sHhVsRmCyxN23v4xrJEHhmHghde` with automation OFF (quiet-hour catch-up hotfix follows).
+- **Deployment readiness:** **Ready** — PR #406 / `dpl_DY7qct1hjpkUE1oMoFkCgkZntBJL` (includes #404) with automation OFF.
 - **Activation readiness:** **not ready** — blocked until (1) Senior Pastor authorizes a controlled single-device push, (2) planner team userIds are populated for the target rehearsal, (3) leaders explicitly enable Preparation Reminders.
 
 ## Physical device tests (outstanding — not blocking deploy)
@@ -174,7 +175,7 @@ Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish
 
 ## Worship cycle close-out
 
-Studio A–D and Team Readiness E/E2 are deployed. Sprint F notification controls verified with automation locked off. **Return next work to Couples Hub** (`docs/couples-hub/TRACKER.md`) — PR #352 remains untouched.
+Studio A–D, Team Readiness E/E2, and Sprint F (+ quiet-hour catch-up) are deployed with automation locked off. Physical device acceptance remains pending and does not block Couples Hub work. **Return next work to Couples Hub** (`docs/couples-hub/TRACKER.md`) — PR #352 remains untouched. Do not start another Worship sprint unless a genuine defect is identified.
 
 ## Preview / Phase Zero references
 
