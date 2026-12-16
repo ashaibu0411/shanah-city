@@ -1,5 +1,8 @@
+import { prisma } from "@/lib/db";
+import { useDatabase } from "@/lib/use-database";
 import { getZonedDateParts } from "@/lib/denver-time";
 import {
+  SHIFT_YOUR_EVENING_ID,
   AUTOMATED_MEETING_REMINDERS,
   isAutomatedReminderMeeting,
   MONTHLY_MEETING_REMINDERS,
@@ -37,6 +40,7 @@ export async function deliverMeetingReminderPush(
     id: meeting.id,
     title: meeting.title,
     schedule: meeting.schedule,
+    deviceScope: meeting.id === SHIFT_YOUR_EVENING_ID ? meeting.id + ":" + denverDateKey : undefined,
     platform: meeting.platform,
   });
 
@@ -45,6 +49,34 @@ export async function deliverMeetingReminderPush(
   }
 
   return result;
+}
+
+async function dispatchDueMeeting(meeting: Meeting, date: string) {
+  if (meeting.id !== SHIFT_YOUR_EVENING_ID || !useDatabase()) {
+    return deliverMeetingReminderPush(meeting, date);
+  }
+
+  // Vercel and the Actions fallback can overlap. Only the winner sends.
+  const previous = meeting.lastNotifiedOn ?? null;
+  const claim = await prisma.meeting.updateMany({
+    where: { id: meeting.id, published: true, notifyEnabled: true, lastNotifiedOn: previous },
+    data: { lastNotifiedOn: date },
+  });
+  if (!claim.count) return null;
+  let complete = false;
+  try {
+    const result = await deliverMeetingReminderPush(meeting, date);
+    complete = shouldMarkScheduledPushComplete(result);
+    console.info("[evening-prayer]", { date, sent: result.sent, failed: result.failedUsers,
+      skippedPreferences: result.skippedPrefUsers, noDevice: result.skippedNoDeviceUsers, complete });
+    return result;
+  } finally {
+    // Allow a retry for failed devices only. Successful targets have scoped receipts.
+    if (!complete) await prisma.meeting.updateMany({
+      where: { id: meeting.id, lastNotifiedOn: date },
+      data: { lastNotifiedOn: previous },
+    });
+  }
 }
 
 export async function processScheduledMeetingReminders(reference = new Date()) {
@@ -84,7 +116,8 @@ export async function processScheduledMeetingReminders(reference = new Date()) {
   const results: MeetingReminderAttempt[] = [];
 
   for (const meeting of due) {
-    const result = await deliverMeetingReminderPush(meeting, denver.dateKey);
+    const result = await dispatchDueMeeting(meeting, denver.dateKey);
+    if (!result) continue;
     sent += result.sent;
     results.push({
       id: meeting.id,

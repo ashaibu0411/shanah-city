@@ -1,6 +1,6 @@
 name: Prayer reminders
 
-# Primary scheduler: every 5 min. Vercel also runs a daily backup (vercel.json).
+# Vercel handles exact Denver prayer times. Actions provides best-effort recovery.
 # Requires GitHub secret CRON_SECRET (same value as on Vercel).
 # Use "Run workflow" (not "Re-run jobs") after workflow changes — re-runs keep the old script.
 
@@ -9,8 +9,8 @@ on:
     - cron: "*/5 * * * *"
     # Shift Your Morning ~7:52–8:17 AM Denver (MST/MDT via 13–15 UTC)
     - cron: "52,57,2,7,12,17 13,14,15 * * 1-5"
-    # Shift Your Evening ~7:52–8:40 PM Denver Tue–Thu (UTC day Wed–Fri)
-    - cron: "52,57,0,5,10,15,20,25,30,35,40 1,2,3 * * 3-5"
+    # Tue-Thu Denver 19:58 is Wed-Fri 01:58 MDT / 02:58 MST in UTC.
+    - cron: "58 1,2 * * 3-5"
   workflow_dispatch:
 
 concurrency:
@@ -27,7 +27,7 @@ jobs:
       - name: GET /api/cron/morning-prayer (Shift Your Morning + Evening)
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          APP_URL: https://shanah-city.vercel.app
+          APP_URL: https://shanahcity.org
         run: |
           if [ -z "$CRON_SECRET" ]; then
             echo "::error title=CRON_SECRET missing::Prayer pushes are skipped. Add CRON_SECRET to GitHub repo secrets (same value as Vercel)."

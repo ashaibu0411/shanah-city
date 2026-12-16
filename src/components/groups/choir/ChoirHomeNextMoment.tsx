@@ -1,93 +1,59 @@
 import Link from "next/link";
-import type { ChoirAssignmentView, ChoirRehearsalView } from "@/lib/choir-dashboard-types";
+import type { ChoirHomeDashboard } from "@/lib/choir-dashboard-types";
 import { WorshipIconSchedule } from "@/components/groups/choir/studio-shell/WorshipStudioIcons";
 
-type ChoirHomeNextMomentProps = {
-  rehearsal: ChoirRehearsalView | null;
-  service: ChoirAssignmentView | null;
+type Props = {
+  rehearsal: ChoirHomeDashboard["rehearsal"];
+  service: ChoirHomeDashboard["nextService"];
+  event: ChoirHomeDashboard["nextEvent"];
   calendarHref: string;
   setlistHref: string | null;
 };
 
-/** Compact next rehearsal / next service strip — homepage priority #4. */
-export function ChoirHomeNextMoment({
-  rehearsal,
-  service,
-  calendarHref,
-  setlistHref,
-}: ChoirHomeNextMomentProps) {
-  if (!rehearsal && !service) {
-    return (
-      <section className="worship-next-moment" aria-labelledby="worship-next-moment-heading">
+export function ChoirHomeNextMoment({ rehearsal, service, event, calendarHref, setlistHref }: Props) {
+  const date = event && new Date(event.date + "T12:00:00Z").toLocaleDateString("en-US", {
+    timeZone: "UTC", weekday: "short", month: "short", day: "numeric",
+  });
+  return (
+    <section className="worship-next-moment space-y-2" aria-label="Upcoming worship">
+      {event || service ? (
         <div className="worship-next-moment-card">
-          <span className="worship-next-moment-icon" aria-hidden>
-            <WorshipIconSchedule className="h-5 w-5" />
-          </span>
-          <div className="min-w-0">
-            <p className="worship-next-moment-label">Up next</p>
-            <h2 id="worship-next-moment-heading" className="worship-next-moment-title">
-              No rehearsal or service scheduled yet
+          {event?.flyer ? (
+            <Link href={event.href} aria-label="View event flyer" className="shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={event.flyer} alt="" className="h-20 w-20 rounded-lg object-contain" />
+            </Link>
+          ) : null}
+          <div className="min-w-0 flex-1 break-words">
+            <p className="worship-next-moment-label">{service || event?.service ? "Next Service" : "Next Worship Event"}</p>
+            <h2 className="worship-next-moment-title">
+              <Link href={event?.href ?? calendarHref}>{event?.title ?? service?.title}</Link>
             </h2>
-            <p className="worship-next-moment-meta">Check Schedule for updates.</p>
+            <p className="worship-next-moment-meta">{event ? date + " · " + event.time : service?.dateTimeLabel}</p>
+            <p className="worship-next-moment-meta">{event?.location ?? service?.location}</p>
+            {service?.roleLabel && <p className="worship-next-moment-meta">{service.roleLabel}</p>}
+            <div className="flex flex-wrap items-center gap-x-4 text-sm font-semibold text-[var(--choir-gold-dark)]">
+              {setlistHref && <Link className="inline-flex min-h-11 items-center" href={setlistHref}>Setlist</Link>}
+              {service && <Link className="inline-flex min-h-11 items-center" href={service.worshipHref}>Planner</Link>}
+              {service && <a className="inline-flex min-h-11 items-center" href="#weekly-preparation">Preparation</a>}
+              {!service && event && <Link className="inline-flex min-h-11 items-center" href={event.href}>Event details</Link>}
+            </div>
           </div>
-          <Link href={calendarHref} className="worship-next-moment-link">
-            Schedule
-          </Link>
         </div>
-      </section>
-    );
-  }
-
-  if (!service && rehearsal) {
-    return (
-      <section className="worship-next-moment" aria-labelledby="worship-next-moment-heading">
-        <Link href={rehearsal.calendarHref} className="worship-next-moment-card worship-next-moment-card-link">
-          <span className="worship-next-moment-icon" aria-hidden>
-            <WorshipIconSchedule className="h-5 w-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="worship-next-moment-label">Next rehearsal</p>
-            <h2 id="worship-next-moment-heading" className="worship-next-moment-title">
-              {rehearsal.dateLabel} · {rehearsal.timeLabel}
-            </h2>
-            <p className="worship-next-moment-meta">{rehearsal.location}</p>
+      ) : null}
+      {rehearsal && (
+        <Link href={rehearsal.calendarHref} className="worship-next-moment-card">
+          <span className="worship-next-moment-icon" aria-hidden><WorshipIconSchedule className="h-5 w-5" /></span>
+          <div className="min-w-0">
+            <p className="worship-next-moment-label">Next Rehearsal</p>
+            <h2 className="worship-next-moment-title">{rehearsal.title}</h2>
+            <p className="worship-next-moment-meta">{rehearsal.dateLabel} · {rehearsal.timeLabel} · {rehearsal.location}</p>
           </div>
         </Link>
-      </section>
-    );
-  }
-
-  if (!service) return null;
-
-  return (
-    <section className="worship-next-moment" aria-labelledby="worship-next-moment-heading">
-      <div className="worship-next-moment-card">
-        <span className="worship-next-moment-icon" aria-hidden>
-          <WorshipIconSchedule className="h-5 w-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="worship-next-moment-label">
-            {service.isPersonal ? "Your next service" : "Next service"}
-          </p>
-          <h2 id="worship-next-moment-heading" className="worship-next-moment-title">
-            {service.title}
-          </h2>
-          <p className="worship-next-moment-meta">
-            {service.dateTimeLabel}
-            {service.location ? ` · ${service.location}` : ""}
-            {service.roleLabel ? ` · ${service.roleLabel}` : ""}
-          </p>
-        </div>
-        {setlistHref ? (
-          <Link href={setlistHref} className="worship-next-moment-link">
-            Setlist
-          </Link>
-        ) : (
-          <Link href={calendarHref} className="worship-next-moment-link">
-            Schedule
-          </Link>
-        )}
-      </div>
+      )}
+      {!event && !service && !rehearsal && (
+        <Link href={calendarHref} className="worship-next-moment-card">No upcoming services or rehearsals. View schedule</Link>
+      )}
     </section>
   );
 }

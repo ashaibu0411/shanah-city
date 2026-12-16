@@ -24,6 +24,16 @@ export type AutomatedReminderRule = {
 };
 
 export const AUTOMATED_MEETING_REMINDERS: Record<string, AutomatedReminderRule> = {
+  [SHIFT_YOUR_EVENING_ID]: {
+    weekdays: [2, 3, 4],
+    startHour: 20,
+    startMinute: 0,
+    endHour: 20,
+    endMinute: 40,
+    notifyHour: 19,
+    notifyMinute: 58,
+    whenLabel: "Tuesday through Thursday at 8:00 PM Mountain Time",
+  },
   [SHIFT_YOUR_MORNING_ID]: {
     weekdays: [1, 2, 3, 4, 5],
     startHour: 8,
@@ -138,13 +148,13 @@ export function shiftYourEveningMeeting(): Meeting {
     title: "Shift Your Evening",
     campusId: "online",
     host: "Mary Asibey",
-    schedule: "Cancelled",
+    schedule: "Tuesday through Thursday, 8:00 PM Mountain Time",
     platform: "zoom",
     joinUrl: SHIFT_YOUR_EVENING_ZOOM_URL,
     meetingId: "6504487390",
     recurringWeekdays: [2, 3, 4],
-    notifyEnabled: false,
-    published: false,
+    notifyEnabled: true,
+    published: true,
     sortOrder: 1,
   };
 }
@@ -241,7 +251,7 @@ export function applyCanonicalMeeting(existing: Meeting | undefined, canonical: 
     published: canonical.published !== false,
     sortOrder: canonical.sortOrder ?? existing.sortOrder,
     notifyEnabled: isAutomatedReminderMeeting(canonical.id)
-      ? (existing.notifyEnabled ?? canonical.notifyEnabled ?? true)
+      ? (canonical.id === SHIFT_YOUR_EVENING_ID || (existing.notifyEnabled ?? canonical.notifyEnabled ?? true))
       : false,
   };
 }

@@ -46,11 +46,7 @@
     },
     {
       "path": "/api/cron/evening-prayer",
-      "schedule": "52,57 1,2 * * 3-5"
-    },
-    {
-      "path": "/api/cron/evening-prayer",
-      "schedule": "2,7,12,17,22,27,32,37 2,3 * * 3-5"
+      "schedule": "58,59 1,2 * * 3-5"
     },
     {
       "path": "/api/cron/worship-reminders",
