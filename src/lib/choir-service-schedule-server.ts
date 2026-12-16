@@ -122,6 +122,7 @@ export async function persistGroupServiceSchedule(
       .map((item) => ({
         role: item.role,
         personName: item.personName.trim(),
+        userId: item.userId?.trim() || null,
       })),
   });
   await syncGroupServiceScheduleToCalendar(entry);

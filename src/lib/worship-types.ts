@@ -147,11 +147,15 @@ export type WorshipScheduleRotationConfig = {
 };
 
 export type WorshipTeamMember = {
+  /** App account id, or `guest:…` for unlinked musicians without accounts. */
   userId: string;
   name: string;
   role: WorshipRole;
   partRole?: WorshipPartRole | string;
   ready: boolean;
+  /** False for guests / unlinked schedule names. Defaults true for real account ids. */
+  linked?: boolean;
+  photoUrl?: string | null;
 };
 
 export type WorshipRehearsalRecording = {
@@ -529,13 +533,22 @@ export function normalizeSongs(songs: WorshipSong[] | undefined) {
 }
 
 export function normalizeTeam(team: WorshipTeamMember[] | undefined) {
-  return (team ?? []).map((member) => ({
-    userId: member.userId,
-    name: member.name.trim(),
-    role: member.role,
-    partRole: member.partRole?.trim() || undefined,
-    ready: Boolean(member.ready),
-  }));
+  return (team ?? []).map((member) => {
+    const userId = String(member.userId ?? "").trim();
+    const linked =
+      member.linked === false
+        ? false
+        : Boolean(userId) && !userId.startsWith("guest:");
+    return {
+      userId,
+      name: member.name.trim(),
+      role: member.role,
+      partRole: member.partRole?.trim() || undefined,
+      ready: Boolean(member.ready),
+      linked,
+      photoUrl: member.photoUrl ?? null,
+    };
+  });
 }
 
 export function countSongsPrepared(userId: string, songs: WorshipSong[]) {
@@ -566,28 +579,58 @@ export function worshipRoleFromScheduleAssignment(role: string): WorshipRole {
   return "singer";
 }
 
-/** Match schedule names to choir roster accounts for worship plan team import. */
+/**
+ * Match schedule names to choir roster accounts for worship plan team import.
+ * Only auto-links exact unique name matches (or schedule rows that already carry userId).
+ * Ambiguous names are omitted — use importTeamFromScheduleAssignments for reconciliation UI.
+ */
 export function teamMembersFromScheduleAssignments(
-  assignments: Array<{ role: string; personName: string }>,
-  roster: Array<{ id: string; name: string }>,
+  assignments: Array<{ role: string; personName: string; userId?: string | null }>,
+  roster: Array<{ id: string; name: string; photoUrl?: string | null; partRole?: string | null }>,
 ): WorshipTeamMember[] {
-  const rosterByName = new Map(
-    roster.map((member) => [member.name.trim().toLowerCase(), member] as const),
-  );
+  const rosterById = new Map(roster.map((member) => [member.id, member] as const));
+  const rosterByName = new Map<string, typeof roster>();
+  for (const member of roster) {
+    const key = member.name.trim().toLowerCase();
+    const bucket = rosterByName.get(key) ?? [];
+    bucket.push(member);
+    rosterByName.set(key, bucket);
+  }
+
   const seen = new Set<string>();
   const team: WorshipTeamMember[] = [];
 
   for (const assignment of assignments) {
     const name = assignment.personName.trim();
     if (!name) continue;
-    const rosterMember = rosterByName.get(name.toLowerCase());
-    if (!rosterMember || seen.has(rosterMember.id)) continue;
+    const byId = assignment.userId ? rosterById.get(assignment.userId) : undefined;
+    if (byId) {
+      if (seen.has(byId.id)) continue;
+      seen.add(byId.id);
+      team.push({
+        userId: byId.id,
+        name: byId.name,
+        role: worshipRoleFromScheduleAssignment(assignment.role),
+        partRole: byId.partRole ?? undefined,
+        ready: false,
+        linked: true,
+        photoUrl: byId.photoUrl ?? null,
+      });
+      continue;
+    }
+    const exact = rosterByName.get(name.toLowerCase()) ?? [];
+    if (exact.length !== 1) continue;
+    const rosterMember = exact[0];
+    if (seen.has(rosterMember.id)) continue;
     seen.add(rosterMember.id);
     team.push({
       userId: rosterMember.id,
       name: rosterMember.name,
       role: worshipRoleFromScheduleAssignment(assignment.role),
+      partRole: rosterMember.partRole ?? undefined,
       ready: false,
+      linked: true,
+      photoUrl: rosterMember.photoUrl ?? null,
     });
   }
 

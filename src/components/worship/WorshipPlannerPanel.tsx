@@ -17,6 +17,10 @@ import { WorshipSchedulePanel } from "@/components/worship/WorshipSchedulePanel"
 import { WorshipTeamCalendarPanel } from "@/components/worship/WorshipTeamCalendarPanel";
 import { WorshipChoirServicePanel } from "@/components/worship/WorshipChoirServicePanel";
 import { WorshipMemberSuggestions } from "@/components/worship/WorshipMemberSuggestions";
+import {
+  WorshipPlannerTeamEditor,
+  WorshipPublishSafeguard,
+} from "@/components/worship/WorshipPlannerTeamEditor";
 import { WorshipSongWorkspace } from "@/components/worship/WorshipSongWorkspace";
 import { WorshipSetlistGroupHeader } from "@/components/worship/WorshipSetlistGroupHeader";
 import { WorshipSongBreakdownListen } from "@/components/worship/WorshipSongBreakdownListen";
@@ -32,11 +36,9 @@ import {
   serviceDateTimeLabel,
   songFromLibrary,
   suggestedRehearsalDate,
-  teamMembersFromScheduleAssignments,
   worshipRoleLabel,
   worshipPartLabel,
   worshipSegmentLabel,
-  WORSHIP_GROUP_ID,
   WORSHIP_PART_ROLES,
   WORSHIP_ROLES,
   WORSHIP_SERVICE_TIMES,
@@ -50,12 +52,16 @@ import {
   type WorshipTeamMember,
   type WorshipMemberSuggestion,
 } from "@/lib/worship-types";
+import { isLinkedWorshipTeamMember, worshipTeamPublishSummary } from "@/lib/worship-team-link";
 import { formatSegmentRangeLabel } from "@/lib/worship-youtube-timestamp-utils";
 import type { ChurchEvent } from "@/lib/types";
 
 type RosterMember = {
   id: string;
   name: string;
+  photoUrl?: string | null;
+  partRole?: string | null;
+  roleLabel?: string | null;
 };
 
 function initials(name: string) {
@@ -143,9 +149,8 @@ export function WorshipPlannerPanel({
   const [saveAction, setSaveAction] = useState<"save" | "publish" | "unpublish" | "delete" | null>(
     null,
   );
-  const [importingTeam, setImportingTeam] = useState(false);
-
   const readiness = useMemo(() => buildTeamReadiness({ team, songs }), [team, songs]);
+  const publishSummary = useMemo(() => worshipTeamPublishSummary(team), [team]);
   const setlistGroups = useMemo(() => buildSetlistDisplayGroups(songs), [songs]);
   const myMember = team.find((member) => member.userId === user?.id);
   const songLeaderOptions = useMemo(() => {
@@ -331,6 +336,18 @@ export function WorshipPlannerPanel({
   async function savePlan(action: "save" | "publish" | "unpublish" | "delete") {
     if (savingPlan) return;
 
+    if (action === "publish") {
+      const summary = worshipTeamPublishSummary(team);
+      const warning =
+        summary.linkedCount === 0
+          ? `Publish with ${summary.totalAssigned} assignment(s) and 0 linked app accounts?\n\nMembers will not get personal preparation checklists or reminder eligibility until accounts are linked.`
+          : `Publish for ${summary.linkedCount} linked member(s)` +
+            (summary.unlinkedCount
+              ? ` and ${summary.unlinkedCount} unlinked guest(s)?`
+              : "?");
+      if (!window.confirm(warning)) return;
+    }
+
     setSavingPlan(true);
     setSaveAction(action);
     setMessage(null);
@@ -372,7 +389,12 @@ export function WorshipPlannerPanel({
         } else if (data.plan) {
           applyLoadedPlan(data.plan);
           if (action === "publish") {
-            setMessage("Plan published for the worship team. Notifications are on the way.");
+            const linked = data.publishSummary?.linkedCount ?? publishSummary.linkedCount;
+            setMessage(
+              linked > 0
+                ? `Plan published. ${linked} linked member(s) can use preparation checklists. Automated readiness pushes stay off until activation.`
+                : "Plan published with no linked members. Link Worship Team accounts to enable preparation checklists.",
+            );
           } else if (action === "unpublish") {
             setMessage("Plan moved back to draft.");
           } else {
@@ -580,69 +602,8 @@ export function WorshipPlannerPanel({
     });
   }
 
-  function addTeamMember(memberId: string, role: WorshipRole) {
-    const member = roster.find((entry) => entry.id === memberId);
-    if (!member) return;
-    if (team.some((entry) => entry.userId === memberId)) return;
-    setTeam((current) => [
-      ...current,
-      { userId: member.id, name: member.name, role, ready: false },
-    ]);
-  }
-
-  async function importTeamFromServiceSchedule() {
-    setImportingTeam(true);
-    setMessage(null);
-    const response = await fetch(
-      `/api/groups/service-schedule?groupId=${encodeURIComponent(WORSHIP_GROUP_ID)}`,
-    );
-    const data = await response.json();
-    setImportingTeam(false);
-
-    if (!response.ok) {
-      setMessage(data.error ?? "Could not load service schedule.");
-      return;
-    }
-
-    const entries = (data.entries ?? []) as Array<{
-      serviceDate: string;
-      serviceTime: string;
-      assignments: Array<{ role: string; personName: string }>;
-    }>;
-    const match = entries.find(
-      (entry) => entry.serviceDate === serviceDate && entry.serviceTime === serviceTime,
-    );
-
-    if (!match) {
-      setMessage(
-        "No choir service schedule for this date and time. Add leaders under Groups → Choir → Service schedule.",
-      );
-      return;
-    }
-
-    const imported = teamMembersFromScheduleAssignments(match.assignments, roster);
-    if (imported.length === 0) {
-      setMessage(
-        "Schedule names did not match choir roster accounts. Match spelling to member profiles, or add people manually below.",
-      );
-      return;
-    }
-
-    setTeam((current) => {
-      const seen = new Set(current.map((entry) => entry.userId));
-      const merged = [...current];
-      for (const member of imported) {
-        if (!seen.has(member.userId)) {
-          merged.push(member);
-          seen.add(member.userId);
-        }
-      }
-      return merged;
-    });
-
-    setMessage(
-      `Imported ${imported.length} team member${imported.length === 1 ? "" : "s"} from the service schedule. Save the plan when you are done.`,
-    );
+  function removeTeamMember(userId: string) {
+    setTeam((current) => current.filter((entry) => entry.userId !== userId));
   }
 
   async function reviewStem(songId: string, partRole: string, decision: "approve" | "remove") {
@@ -779,10 +740,6 @@ export function WorshipPlannerPanel({
     } catch {
       // Lyrics lookup is best-effort.
     }
-  }
-
-  function removeTeamMember(userId: string) {
-    setTeam((current) => current.filter((member) => member.userId !== userId));
   }
 
   function syncWorshipPlannerUrl(next: {
@@ -1132,20 +1089,13 @@ export function WorshipPlannerPanel({
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button
                     variant="secondary"
-                    disabled={importingTeam}
-                    onClick={() => importTeamFromServiceSchedule()}
-                  >
-                    {importingTeam ? "Importing…" : "Import from service schedule"}
-                  </Button>
-                  <Button
-                    variant="secondary"
                     onClick={() =>
                       document
                         .getElementById("worship-team-roster")
                         ?.scrollIntoView({ behavior: "smooth", block: "start" })
                     }
                   >
-                    Add team manually
+                    Assign team members
                   </Button>
                 </div>
               ) : null}
@@ -1505,128 +1455,35 @@ export function WorshipPlannerPanel({
           </Card>
 
           <div id="worship-team-roster">
-          <Card className="mb-6">
-            <h3 className="font-display text-lg font-semibold text-night-900">Team roster</h3>
-            <p className="mt-1 text-sm text-night-600">
-              Assign who is serving this service. Team readiness counts only people listed here—not
-              every choir member.
-            </p>
+            <Card className="mb-6">
+              <WorshipPlannerTeamEditor
+                team={team}
+                setTeam={setTeam}
+                roster={roster}
+                serviceDate={serviceDate}
+                serviceTime={serviceTime}
+                onMessage={setMessage}
+              />
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button
-                variant="secondary"
-                disabled={importingTeam}
-                onClick={() => importTeamFromServiceSchedule()}
-              >
-                {importingTeam ? "Importing…" : "Import from service schedule"}
-              </Button>
-              <select
-                id="roster-add"
-                defaultValue=""
-                className="rounded-xl border border-night-900/10 bg-white px-3 py-2.5 text-sm outline-none ring-night-900/5 focus:ring-2"
-                onChange={(event) => {
-                  const memberId = event.target.value;
-                  if (!memberId) return;
-                  addTeamMember(memberId, "singer");
-                  event.currentTarget.value = "";
-                }}
-              >
-                <option value="">Add team member…</option>
-                {roster
-                  .filter((member) => !team.some((entry) => entry.userId === member.id))
-                  .map((member) => (
-                    <option key={member.id} value={member.id}>
+              <label className="mt-4 block text-sm text-night-700">
+                <span className="font-semibold">Upload duty (song &amp; YouTube links)</span>
+                <select
+                  value={uploadDutyUserId}
+                  onChange={(event) => setUploadDutyUserId(event.target.value)}
+                  className="mt-1 block w-full rounded-xl border border-night-900/10 bg-white px-3 py-2.5 text-sm"
+                >
+                  <option value="">Not assigned</option>
+                  {team.filter(isLinkedWorshipTeamMember).map((member) => (
+                    <option key={member.userId} value={member.userId}>
                       {member.name}
                     </option>
                   ))}
-              </select>
-            </div>
-
-            <div className="mt-4 space-y-2">
-              {team.length === 0 ? (
-                <p className="text-sm text-night-500">No one assigned yet.</p>
-              ) : (
-                team.map((member) => (
-                  <div
-                    key={member.userId}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sand-50 px-4 py-3"
-                  >
-                    <div>
-                      <p className="font-semibold text-night-900">{member.name}</p>
-                      <div className="mt-1 flex flex-wrap gap-2">
-                        <select
-                          value={member.role}
-                          onChange={(event) =>
-                            setTeam((current) =>
-                              current.map((entry) =>
-                                entry.userId === member.userId
-                                  ? { ...entry, role: event.target.value as WorshipRole }
-                                  : entry,
-                              ),
-                            )
-                          }
-                          className="rounded-lg border border-night-900/10 bg-white px-2 py-1 text-xs"
-                        >
-                          {WORSHIP_ROLES.map((role) => (
-                            <option key={role.value} value={role.value}>
-                              {role.label}
-                            </option>
-                          ))}
-                        </select>
-                        <select
-                          value={member.partRole ?? ""}
-                          onChange={(event) =>
-                            setTeam((current) =>
-                              current.map((entry) =>
-                                entry.userId === member.userId
-                                  ? {
-                                      ...entry,
-                                      partRole: (event.target.value ||
-                                        undefined) as WorshipPartRole | undefined,
-                                    }
-                                  : entry,
-                              ),
-                            )
-                          }
-                          className="rounded-lg border border-night-900/10 bg-white px-2 py-1 text-xs"
-                          aria-label={`Part for ${member.name}`}
-                        >
-                          <option value="">Assign part…</option>
-                          {WORSHIP_PART_ROLES.map((part) => (
-                            <option key={part.value} value={part.value}>
-                              {part.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                    <Button variant="secondary" onClick={() => removeTeamMember(member.userId)}>
-                      Remove
-                    </Button>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <label className="mt-4 block text-sm text-night-700">
-              <span className="font-semibold">Upload duty (song &amp; YouTube links)</span>
-              <select
-                value={uploadDutyUserId}
-                onChange={(event) => setUploadDutyUserId(event.target.value)}
-                className="mt-1 block w-full rounded-xl border border-night-900/10 bg-white px-3 py-2.5 text-sm"
-              >
-                <option value="">Not assigned</option>
-                {team.map((member) => (
-                  <option key={member.userId} value={member.userId}>
-                    {member.name}
-                  </option>
-                ))}
-              </select>
-              <span className="mt-1 block text-xs text-night-500">
-                This person gets a push reminder a few days before service to upload songs.
-              </span>
-            </label>
-          </Card>
+                </select>
+                <span className="mt-1 block text-xs text-night-500">
+                  This person gets a push reminder a few days before service to upload songs.
+                </span>
+              </label>
+            </Card>
           </div>
 
           <WorshipMemberSuggestions
@@ -1646,6 +1503,8 @@ export function WorshipPlannerPanel({
             <p className="mt-1 text-sm text-night-600">
               Save rehearsal notes, setlist, and team before publishing for the choir.
             </p>
+
+            <WorshipPublishSafeguard team={team} />
 
             <div className="mt-4 flex flex-wrap gap-2">
               <Button disabled={savingPlan} onClick={() => savePlan("save")}>

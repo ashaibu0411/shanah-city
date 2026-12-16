@@ -23,11 +23,12 @@ function parseAssignments(
   if (!Array.isArray(value)) return null;
   const assignments: GroupScheduleAssignment[] = [];
   for (const row of value) {
-    const item = row as { role?: unknown; personName?: unknown };
+    const item = row as { role?: unknown; personName?: unknown; userId?: unknown };
     const role = parseRoleForGroup(config, item.role);
     const personName = String(item.personName ?? "").trim();
     if (!role || !personName) continue;
-    assignments.push({ role, personName });
+    const userId = String(item.userId ?? "").trim() || null;
+    assignments.push({ role, personName, userId });
   }
   return assignments.length > 0 ? assignments : null;
 }

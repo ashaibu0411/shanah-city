@@ -19,7 +19,7 @@ import { programLabel } from "@/lib/group-service-schedule-config";
 import { WORSHIP_SERVICE_TIMES } from "@/lib/worship-types";
 
 type RosterMember = { id: string; name: string };
-type AssignmentRow = { role: string; personName: string };
+type AssignmentRow = { role: string; personName: string; userId?: string | null };
 
 type ScheduleConfig = {
   programs: GroupScheduleProgramOption[];
@@ -32,7 +32,7 @@ function defaultForm(config: ScheduleConfig) {
     serviceTime: "10:00",
     program: config.programs[0]?.value ?? "sunday-service",
     notes: "",
-    assignments: [{ role: config.roles[0]?.value ?? "lead", personName: "" }] as AssignmentRow[],
+    assignments: [{ role: config.roles[0]?.value ?? "lead", personName: "", userId: null }] as AssignmentRow[],
   };
 }
 
@@ -113,8 +113,9 @@ export function GroupServiceSchedulePanel({
           ? entry.assignments.map((item) => ({
               role: item.role,
               personName: item.personName,
+              userId: item.userId ?? null,
             }))
-          : [{ role: config.roles[0]?.value ?? "lead", personName: "" }],
+          : [{ role: config.roles[0]?.value ?? "lead", personName: "", userId: null }],
     });
   }
 
@@ -132,7 +133,7 @@ export function GroupServiceSchedulePanel({
       ...current,
       assignments: [
         ...current.assignments,
-        { role: config.roles[0]?.value ?? "lead", personName: "" },
+        { role: config.roles[0]?.value ?? "lead", personName: "", userId: null },
       ],
     }));
   }
@@ -145,7 +146,7 @@ export function GroupServiceSchedulePanel({
         assignments:
           next.length > 0
             ? next
-            : [{ role: config.roles[0]?.value ?? "lead", personName: "" }],
+            : [{ role: config.roles[0]?.value ?? "lead", personName: "", userId: null }],
       };
     });
   }
@@ -153,7 +154,7 @@ export function GroupServiceSchedulePanel({
   function pickRosterName(index: number, memberId: string) {
     const member = roster.find((item) => item.id === memberId);
     if (!member) return;
-    updateAssignment(index, { personName: member.name });
+    updateAssignment(index, { personName: member.name, userId: member.id });
   }
 
   async function saveEntry() {
@@ -162,6 +163,7 @@ export function GroupServiceSchedulePanel({
       .map((row) => ({
         role: row.role,
         personName: row.personName.trim(),
+        userId: row.userId?.trim() || null,
       }));
 
     if (!form.serviceDate || assignments.length === 0) {
@@ -390,7 +392,10 @@ export function GroupServiceSchedulePanel({
                     <input
                       value={row.personName}
                       onChange={(event) =>
-                        updateAssignment(index, { personName: event.target.value })
+                        updateAssignment(index, {
+                          personName: event.target.value,
+                          userId: null,
+                        })
                       }
                       placeholder="Person's name"
                       className="min-w-[10rem] flex-1 rounded-xl border border-night-900/10 bg-white px-3 py-2.5 text-sm"
@@ -404,7 +409,7 @@ export function GroupServiceSchedulePanel({
                         }}
                         className="rounded-xl border border-night-900/10 bg-white px-3 py-2.5 text-sm"
                       >
-                        <option value="">Roster…</option>
+                        <option value="">Link account…</option>
                         {roster.map((member) => (
                           <option key={member.id} value={member.id}>
                             {member.name}
@@ -413,6 +418,13 @@ export function GroupServiceSchedulePanel({
                       </select>
                     ) : null}
                   </div>
+                  {row.userId ? (
+                    <p className="mt-1 text-xs text-night-500">Linked to app account</p>
+                  ) : row.personName.trim() ? (
+                    <p className="mt-1 text-xs text-amber-800">
+                      Unlinked guest name — not eligible for preparation reminders
+                    </p>
+                  ) : null}
                 </label>
                 {form.assignments.length > 1 ? (
                   <button
