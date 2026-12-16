@@ -703,6 +703,14 @@ function EventDetailSheet({
           <Link href={choirWorshipEventsHref(groupId)} className="choir-btn-secondary text-center">
             Worship Events
           </Link>
+          {(event.category === "service" || event.category === "rehearsal" || event.category === "event") ? (
+            <Link
+              href={`/groups/${groupId}/notes?contextType=${event.category === "rehearsal" ? "rehearsal" : "service"}&contextId=${encodeURIComponent(event.id)}&title=${encodeURIComponent(event.title)}`}
+              className="choir-btn-secondary text-center"
+            >
+              My notes for this {event.category === "rehearsal" ? "rehearsal" : "service"}
+            </Link>
+          ) : null}
           <button type="button" className="choir-btn-secondary" onClick={onAddToCalendar}>
             Add to device calendar
           </button>

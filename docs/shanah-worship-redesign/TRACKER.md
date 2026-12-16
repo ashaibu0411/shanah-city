@@ -222,3 +222,20 @@ Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish
 - Comparison hub: `/worship-redesign-preview/`
 - Authenticated audit: `AUTHENTICATED_AUDIT.md`
 - Search feasibility: `SEARCH_FEASIBILITY.md`
+
+## Sprint G2 — My Worship Notes
+
+| Gate | Status | Evidence / notes |
+|------|--------|------------------|
+| G1 banner and Studio tab correction | Deployed | PR #411 merged; production deployment `dpl_EphTqXsCJFYVA6uNfJ5RB4XFrHqU` independently confirmed Ready. |
+| Notes implementation | Implemented on `feature/worship-sprint-g-notes-g2` | Private notebook, autosave/version conflicts, explicit sharing and revocation, stable song context, private voice attachments, contextual Studio entry points. |
+| Isolated QA migration | Passed | Existing local QA at `127.0.0.1:55489/shanah_worship_sprint_g_qa`; migration was already applied. No migration replay or production/staging data writes. |
+| Authenticated functionality and privacy | Passed | Edge with synthetic sessions: autosave and cross-session persistence, stale-write conflict, two-setlist song context, member/leader/admin/pastor/non-Worship isolation, explicit share/recipient playback/revocation, audio upload/playback ACL, and pin/favorite/archive/restore content preservation. |
+| Responsive editor | Passed in browser viewport checks | 390/768/1280 px, light/dark; reduced keyboard viewport. Fixed flex shrinking that collapsed the formatting toolbar. Actual iOS/Android keyboard behavior remains a physical check. Captures: `test-results/worship/g2-notes-390-{light,dark}.png`, `g2-notes-768-{light,dark}.png`, `g2-notes-1280-{light,dark}.png`, `g2-notes-keyboard-simulated-390.png` (local ignored artifacts). |
+| Regression and production build | Passed locally | Notes service regression; Worship Studio sprint C, recording access and G1 image framing; TypeScript; `node test-results/worship/run.cjs build`. |
+| Current-schema staging migration | Pending | Existing soft-flower staging remains unchanged because it is 61 migrations behind. Production main schema is current. Need an approved data-free current-schema migration target; no migration has been run on shared staging or production. |
+| Production recovery snapshot / migration | Not started | Take snapshot immediately before the approved production migration after all release gates pass. |
+| PR / CI / production deployment | Pending | Release awaits staging migration verification. |
+| Physical phone acceptance | Pending | Verify full-screen editor, safe areas, keyboard and audio controls on iPhone/Android; do not treat viewport emulation as physical acceptance. |
+
+Preparation automation remains disabled. Shift Your Evening schedule is unchanged. Couples Hub and PR #352 remain untouched.

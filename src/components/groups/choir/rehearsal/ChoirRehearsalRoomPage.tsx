@@ -399,6 +399,7 @@ export function ChoirRehearsalRoomPage({ groupId }: ChoirRehearsalRoomPageProps)
 
       {tab === "notes" ? (
         <RehearsalNotesTab
+          groupId={groupId}
           noteBullets={noteBullets}
           serviceTitle={serviceTitle}
           rehearsal={payload.rehearsal}
@@ -915,11 +916,13 @@ function RehearsalPartsTab({
 }
 
 function RehearsalNotesTab({
+  groupId,
   noteBullets,
   serviceTitle,
   rehearsal,
   songs,
 }: {
+  groupId: string;
   noteBullets: string[];
   serviceTitle: string;
   rehearsal: ChoirRehearsalPagePayload["rehearsal"];
@@ -967,6 +970,9 @@ function RehearsalNotesTab({
             {rehearsal.notes ? <p className="mt-2 text-sm text-[var(--choir-body)]">{rehearsal.notes}</p> : null}
             <Link href={rehearsal.calendarHref} className="choir-setlist-manage-link mt-3 inline-flex">
               View rehearsal details
+            </Link>
+            <Link href={`/groups/${groupId}/notes?contextType=rehearsal&contextId=${encodeURIComponent(rehearsal.id)}&title=${encodeURIComponent(rehearsal.title)}`} className="choir-setlist-manage-link mt-3 inline-flex">
+              My notes for this rehearsal
             </Link>
           </>
         ) : (

@@ -1401,6 +1401,26 @@ model ChatTypingIndicator {
   @@index([channelType, channelId])
 }
 
+model WorshipPersonalNote {
+  id            String   @id
+  ownerId       String
+  title         String   @default("")
+  content       String   @default("")
+  category      String   @default("general")
+  contextType   String   @default("general")
+  contextId     String?
+  archivedAt    DateTime?
+  pinnedAt      DateTime?
+  favorite      Boolean  @default(false)
+  attachmentIds Json     @default("[]")
+  sharedWith    Json     @default("[]")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  @@index([ownerId, updatedAt])
+  @@index([ownerId, category, updatedAt])
+  @@index([ownerId, contextType, contextId])
+}
+
 model ChatAttachmentMeta {
   id          String   @id
   ownerId     String

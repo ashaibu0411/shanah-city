@@ -15,6 +15,7 @@ export function WorshipMusicHubPage({ groupId }: WorshipMusicHubPageProps) {
     <WorshipStudioShell groupId={groupId} activeTab="music" title="Music">
       <p className="worship-studio-lede">Setlists, recordings, and rehearsal room.</p>
 
+      <Link href={"/groups/"+groupId+"/notes?contextType=song"} className="worship-studio-tile">My notes for a song or arrangement</Link>
       <div className="worship-music-hub-grid" role="list">
         <Link href={links.setlists} className="worship-studio-tile" role="listitem">
           <h3>Setlists</h3>

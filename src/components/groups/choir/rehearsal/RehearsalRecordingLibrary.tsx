@@ -11,6 +11,7 @@ import {
   type ChoirRehearsalLibraryRecording,
 } from "@/lib/choir-rehearsal-recording-types";
 import { choirRecordingsLibraryHref } from "@/lib/choir-recordings-links";
+import { SHANAH_WORSHIP_GROUP_ID } from "@/lib/choir-group-constants";
 
 type LibraryEntry = ChoirRehearsalLibraryRecording & { canRename: boolean; canDelete: boolean };
 
@@ -214,19 +215,22 @@ export function RehearsalRecordingLibrary({ groupId, initialFilter = "all" }: Re
             </div>
 
             {entry.uploadStatus === "ready" ? (
-              <WorshipAudioPlayer
-                className="mt-3"
-                src={entry.audioUrl}
-                fileName={entry.fileName}
-                globalPlayer={{
-                  id: entry.id,
-                  title: entry.title,
-                  artist: entry.recordedByName,
-                  kind: "worship-rehearsal",
-                  mediaType: entry.mediaType,
-                  href: choirRecordingsLibraryHref(groupId),
-                }}
-              />
+              <>
+                <WorshipAudioPlayer
+                  className="mt-3"
+                  src={entry.audioUrl}
+                  fileName={entry.fileName}
+                  globalPlayer={{
+                    id: entry.id,
+                    title: entry.title,
+                    artist: entry.recordedByName,
+                    kind: "worship-rehearsal",
+                    mediaType: entry.mediaType,
+                    href: choirRecordingsLibraryHref(groupId),
+                  }}
+                />
+                <Link className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--choir-primary)]" href={`/groups/${SHANAH_WORSHIP_GROUP_ID}/notes?contextType=recording&contextId=${encodeURIComponent(entry.id)}&title=${encodeURIComponent(entry.title)}`}>My notes for this recording</Link>
+              </>
             ) : null}
 
             {entry.canRename && (

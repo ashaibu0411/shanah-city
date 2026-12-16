@@ -1,0 +1,124 @@
+.worship-notes-page {
+  --notes-ink: #142238;
+  --notes-green: #32634f;
+  --notes-paper: #faf9f6;
+  --notes-slate: #667085;
+  --notes-border: #e3e5e8;
+  max-width: 880px;
+  min-height: calc(100dvh - 8rem);
+  margin: 0 auto;
+  padding: 16px 16px calc(112px + env(safe-area-inset-bottom, 0px));
+  color: var(--choir-body, #20252c);
+  background: var(--choir-page, var(--notes-paper));
+}
+.worship-notes-page button,
+.worship-notes-page input,
+.worship-notes-page select,
+.worship-notes-page textarea { font: inherit; }
+.worship-notes-page button,
+.worship-notes-page select,
+.worship-notes-page input[type="search"] {
+  min-height: 44px;
+  border: 1px solid var(--notes-border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: var(--choir-heading, var(--notes-ink));
+  background: var(--choir-surface, #fff);
+}
+.worship-notes-page button { cursor: pointer; }
+.worship-notes-page button:focus-visible,
+.worship-notes-page input:focus-visible,
+.worship-notes-page select:focus-visible,
+.worship-notes-page textarea:focus-visible { outline: 2px solid var(--notes-green); outline-offset: 2px; }
+.worship-notes-list-header,
+.worship-notes-editor-header,
+.worship-notes-list-controls,
+.worship-notes-editor-actions,
+.worship-notes-toolbar { display: flex; align-items: center; gap: 8px; }
+.worship-notes-list-header { justify-content: space-between; margin-bottom: 16px; }
+.worship-notes-list-header h2 { margin: 0; color: var(--choir-heading, var(--notes-ink)); font-size: 1.25rem; }
+.worship-notes-list-controls { align-items: stretch; margin-bottom: 12px; }
+.worship-notes-list-controls input { min-width: 0; flex: 1; }
+.worship-notes-list { margin: 0; padding: 0; border-top: 1px solid var(--notes-border); }
+.worship-notes-list li { list-style: none; border-bottom: 1px solid var(--notes-border); }
+.worship-notes-list li button { display: block; width: 100%; border: 0; border-radius: 0; padding: 14px 8px; text-align: left; background: transparent; }
+.worship-notes-list li button span { display: block; color: var(--choir-heading, var(--notes-ink)); font-weight: 650; }
+.worship-notes-list li button small { display: block; margin-top: 3px; color: var(--notes-slate); }
+.worship-notes-create { margin-top: 16px; border-color: var(--notes-green) !important; color: #fff !important; background: var(--notes-green) !important; }
+.worship-notes-editor {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px calc(env(safe-area-inset-bottom, 0px) + 12px);
+  color: var(--choir-body, #20252c);
+  background: var(--choir-page, var(--notes-paper));
+  -webkit-overflow-scrolling: touch;
+}
+.worship-notes-editor-header { position: sticky; top: 0; z-index: 1; flex: 0 0 auto; justify-content: space-between; min-height: 48px; padding-block: 4px; background: var(--choir-page, var(--notes-paper)); }
+.worship-notes-editor-header [role="status"] { color: var(--notes-slate); font-size: .875rem; }
+.worship-notes-editor-actions { justify-content: flex-end; min-width: 0; overflow-x: auto; }
+.worship-notes-editor-actions button,
+.worship-notes-toolbar button { flex: 0 0 auto; }
+.worship-notes-category { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; color: var(--notes-slate); font-size: .875rem; }
+.worship-notes-category select { max-width: 70%; }
+.worship-notes-title { flex: 0 0 auto; width: 100%; min-height: 48px; border: 0; border-bottom: 1px solid var(--notes-border); border-radius: 0; padding: 4px 0; color: var(--choir-heading, var(--notes-ink)); background: transparent; font-family: var(--font-display, Georgia, serif) !important; font-size: 1.5rem !important; font-weight: 650 !important; }
+.worship-notes-toolbar { flex: 0 0 auto; min-height: 44px; overflow-x: auto; padding-block: 1px 4px; }
+.worship-notes-toolbar button { min-height: 40px; padding-inline: 10px; color: var(--notes-ink); }
+.worship-notes-content-editor {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 48dvh;
+  resize: none;
+  border: 1px solid var(--notes-border);
+  border-radius: 8px;
+  padding: 14px;
+  color: var(--choir-body, #20252c);
+  background: var(--choir-surface, #fff);
+  font-size: 1rem !important;
+  line-height: 1.7;
+  -webkit-overflow-scrolling: touch;
+}
+.worship-notes-preview { flex: 1 1 auto; min-height: 40dvh; overflow-y: auto; border: 1px solid var(--notes-border); border-radius: 8px; padding: 14px; background: var(--choir-surface, #fff); line-height: 1.7; }
+.worship-notes-preview h2,.worship-notes-preview h3 { margin: 1em 0 .35em; color: var(--choir-heading, var(--notes-ink)); font-weight: 700; }
+.worship-notes-preview h2 { font-size: 1.3rem; }
+.worship-notes-preview h3 { font-size: 1.1rem; }
+.worship-notes-preview p { margin: .35em 0; overflow-wrap: anywhere; }
+.worship-notes-checkline { display: flex; align-items: flex-start; gap: 8px; }
+.worship-notes-checkline input { width: 18px; height: 18px; margin-top: 5px; accent-color: var(--notes-green); }
+.worship-notes-bullet { padding-left: 18px; }
+.worship-notes-timestamps,.worship-notes-shared-label { color: var(--notes-slate); font-size: .8125rem; }
+.worship-notes-sharing { display: grid; gap: 8px; border-top: 1px solid var(--notes-border); padding-top: 12px; }
+.worship-notes-sharing h2 { margin: 0; color: var(--choir-heading, var(--notes-ink)); font-size: 1rem; }
+.worship-notes-sharing p { margin: 0; color: var(--notes-slate); font-size: .875rem; }
+.worship-notes-sharing button { justify-self: start; }
+.worship-notes-delete { color: #9b332b !important; }
+.worship-notes-conflict { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-left: 3px solid var(--notes-green); padding: 10px; background: var(--choir-surface-soft, #eef1f4); }
+.worship-notes-conflict p { flex-basis: 100%; margin: 0; }
+.worship-notes-error { color: #9b332b; }
+.worship-notes-editor audio { width: 100%; }
+html.dark .worship-notes-page { --notes-border: #394354; --notes-slate: #aab3c2; }
+html.dark .worship-notes-page button,
+html.dark .worship-notes-page select,
+html.dark .worship-notes-page input[type="search"],
+html.dark .worship-notes-content-editor { border-color: var(--notes-border); }
+html.dark .worship-notes-toolbar button { color: #f7f5f0; }
+@media (min-width: 768px) {
+  .worship-notes-page { padding-top: 24px; }
+  .worship-notes-editor { inset: 3vh max(calc((100vw - 780px) / 2), 24px); border: 1px solid var(--notes-border); border-radius: 12px; padding: 20px; box-shadow: 0 12px 48px #14223824; }
+  .worship-notes-content-editor { min-height: 55vh; }
+}
+@media (max-width: 420px) {
+  .worship-notes-page { padding-inline: 12px; }
+  .worship-notes-list-header { flex-wrap: wrap; }
+  .worship-notes-list-header h2 { order: -1; flex-basis: 100%; }
+  .worship-notes-list-controls { flex-wrap: wrap; }
+  .worship-notes-list-controls input { flex-basis: 100%; }
+  .worship-notes-editor-actions { max-width: 66vw; }
+  .worship-notes-editor-actions button { padding-inline: 8px; font-size: .8rem; }
+}
+@media (prefers-reduced-motion: reduce) { .worship-notes-editor { scroll-behavior: auto; } }
