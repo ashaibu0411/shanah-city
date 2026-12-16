@@ -34,7 +34,6 @@ import { listWorshipPlans } from "@/lib/worship-server";
 import { canManageWorshipPlan } from "@/lib/worship-access-server";
 import { worshipServiceDisplayTitle } from "@/lib/worship-display-title";
 import {
-  combinePlanDateTime,
   serviceDateTimeLabel,
   worshipPartLabel,
   worshipRoleLabel,
@@ -43,8 +42,10 @@ import {
   type WorshipTeamMember,
 } from "@/lib/worship-types";
 
-function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+import { getZonedDateParts, wallClockInTimeZoneToInstant } from "@/lib/denver-time";
+
+function combinePlanDateTime(date: string, time: string) {
+  return wallClockInTimeZoneToInstant(date, time || "19:00") ?? new Date(NaN);
 }
 
 function comparePlan(a: WorshipServicePlan, b: WorshipServicePlan) {
@@ -119,7 +120,7 @@ async function pickLeaderScheduledRehearsals(
 
     const planTime = eventTimeToPlanTime(event.time);
     const when = combinePlanDateTime(dateKey, planTime).getTime();
-    if (when < now.getTime() - 3_600_000) continue;
+    if (!Number.isFinite(when) || when < now.getTime()) continue;
 
     const date = new Date(`${dateKey}T12:00:00`);
     results.push({
@@ -154,7 +155,7 @@ function pickPlanScheduledRehearsals(
       plan,
       when: combinePlanDateTime(plan.rehearsalDate!, plan.rehearsalTime || "19:00").getTime(),
     }))
-    .filter((entry) => entry.when >= now.getTime() - 3_600_000)
+    .filter((entry) => entry.when >= now.getTime())
     .map(({ plan, when }) => {
       const date = new Date(`${plan.rehearsalDate!}T12:00:00`);
       return {
@@ -185,7 +186,7 @@ async function resolveUpcomingRehearsal(
   const leaderEvents = await pickLeaderScheduledRehearsals(groupId, now);
   const planRehearsals = pickPlanScheduledRehearsals(plans, now);
   const candidates = [...planRehearsals, ...leaderEvents].sort((a, b) => a.when - b.when);
-  if (candidates[0]) return candidates[0].view;
+  if (candidates[0]) return { ...candidates[0].view, startsAt: candidates[0].when };
   return nextDefaultChoirRehearsal(now);
 }
 
@@ -209,10 +210,12 @@ export async function buildChoirHomeDashboard(
 
   const canManage = await canManageWorshipPlan(user);
   const canManageSchedule = await canManageGroupEvents(user, groupId);
-  const since = todayIso();
+  const now = new Date();
+  const since = getZonedDateParts(now).dateKey;
 
   const publishedPlans = (await listWorshipPlans({ since }))
     .filter((plan) => plan.status === "published")
+    .filter((plan) => combinePlanDateTime(plan.serviceDate, plan.serviceTime) >= now)
     .sort(comparePlan);
 
   const nextPublished = publishedPlans[0] ?? null;
@@ -230,7 +233,6 @@ export async function buildChoirHomeDashboard(
     upcomingServicePreview = planToAssignmentView(nextPublished, user.id, false);
   }
 
-  const now = new Date();
   const rehearsal = await resolveUpcomingRehearsal(groupId, publishedPlans, now);
 
   const feed = await listChoirAnnouncementFeed(groupId, 3);
@@ -334,6 +336,9 @@ export async function buildChoirHomeDashboard(
 
   return {
     assignment,
+    nextService: nextPublished && combinePlanDateTime(nextPublished.serviceDate, nextPublished.serviceTime).getTime() < (rehearsal.startsAt ?? Infinity)
+      ? planToAssignmentView(nextPublished, user.id, nextPersonal === nextPublished)
+      : null,
     upcomingServicePreview,
     rehearsal,
     announcements: announcementsWithoutPinnedDuplicate,

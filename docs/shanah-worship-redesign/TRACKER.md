@@ -19,6 +19,8 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | **D** | Verification, staging cleanup, guards, deploy | **Merged** PR #398 → `17e7c201` · prod `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` |
 | **E** | Team Readiness & Weekly Preparation system | **Merged** PR #400 + #402 → `f6fa9afd` · prod `dpl_7c7BGabg9g7JPWiPhovB5hFdNkPZ` |
 | **F** | Notification controls, delivery verification & operational completion | **Closed** PR #404 + #406 → `5af756f9` · prod `dpl_DY7qct1hjpkUE1oMoFkCgkZntBJL` · automation **not activated** |
+| **F+** | Planner member integration (empty `plan.team`) | PR [#408](https://github.com/ashaibu0411/shanah-city/pull/408) — parallel; not visual |
+| **V** | Visual redesign correction (Pastor: still looks the same) | **In progress** — `feature/shanah-worship-visual-redesign-correction` |
 
 ## Merged PRs & deployment IDs
 
@@ -173,9 +175,47 @@ Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish
 | Leadership summary deep link opens live overview | Outstanding | After controlled test authorization |
 | Planner team populated for next rehearsal | Outstanding | Ops: empty `WorshipServicePlan.team` blocks real eligibility |
 
+## Functional vs visual acceptance
+
+| Track | Status | Notes |
+|-------|--------|-------|
+| Functional (A–F) | Deployed | Automation OFF; planner integration PR #408 separate |
+| Visual redesign | **Not accepted** | Senior Pastor (2026-12-15): live choir page still looks the same |
+| Couples Hub | Paused | Do not resume until visual correction is on production for Pastor review |
+
+### Visual root cause (investigated)
+
+1. **Global mobile chrome buried Studio** — `MobileAppHeader` + `MobileNav` (Home/Devotions/Media/More, z-55) remained on `/groups/group-choir` while Studio tabs sat at z-40 underneath. Couples Hub already hid chrome via `couplesUsesDedicatedMobileChrome`; Worship did not.
+2. **Homepage composition retained legacy group home** — “Welcome to Shanah Worship”, assignment card, music list, oversized Team conversation + composer. Shell/nav/tokens changed; first-viewport composition did not match approved Studio target.
+3. **Not a feature-flag or SW-only issue** — authenticated members already hit `ChoirGroupDashboard` + `WorshipStudioShell` on overview; the redesign was incomplete, not unshipped.
+
+### Visual correction sprint V
+
+| Item | Status |
+|------|--------|
+| Hide global mobile chrome on Worship routes | Done — `worshipUsesDedicatedMobileChrome` |
+| Rebuild homepage order (search → hero → next → prep → music → tools → readiness → connect → announcements → word) | Done |
+| Compact Team Connect preview (no composer) | Done |
+| Navy Studio bottom nav + prominent search field | Done |
+| Music / More hub density polish | Done |
+| Senior Pastor visual acceptance | **Pending** — do not mark accepted until confirmed |
+| Couples Hub / PR #352 | Untouched |
+
+### Visual correction verification for PR #409
+
+- The dedicated Studio runs under `/groups/group-choir`. Standalone planner pages at `/worship` and `/worship/service` retain their app navigation. Restricted and training-pending visitors have a Groups exit.
+- Home compares service and rehearsal times independently of the member's preparation plan. Restored team and schedule management. Recording actions use the same permission checks as the server.
+- Authenticated browser QA uses the current Prisma schema in disposable local PostgreSQL with synthetic staging fixtures. Shared staging returned an authentication error for missing columns. No shared schema changes were made.
+- Baseline from `f84d5d9a` and corrected build use the same QA accounts. The original signed-out captures are excluded from acceptance evidence.
+- [Member before](visual-v/qa-before-member-390.png) and [after](visual-v/qa-after-member-390.png), [leader before](visual-v/qa-before-leader-390.png) and [after](visual-v/qa-after-leader-390.png). The baseline shows the development issue indicator. After screenshots use the production build.
+- Production build and 19 Worship/choir regression scripts passed. Browser checks cover role access, checklist persistence, assistance, global navigation restoration, event order, and playback across Home, Music and Schedule with a synthetic audio track.
+- Chromium covered 25 authorized route and role combinations at 375, 390, 430 and 1280 px in light and dark themes. Checked horizontal overflow, fixed tabs and Connect composer position. Simulated 44 px top and 34 px bottom safe insets on Home.
+- Preparation automation and publish reminders verified off with zero deliveries before release. Physical-device and Senior Pastor acceptance remain open.
+- Phone review after deployment at https://shanahcity.org/groups/group-choir
+
 ## Worship cycle close-out
 
-Studio A–D, Team Readiness E/E2, and Sprint F (+ quiet-hour catch-up) are deployed with automation locked off. Physical device acceptance remains pending and does not block Couples Hub work. **Return next work to Couples Hub** (`docs/couples-hub/TRACKER.md`) — PR #352 remains untouched. Do not start another Worship sprint unless a genuine defect is identified.
+**Do not close Worship or resume Couples Hub** until the Senior Pastor confirms the visual redesign on a physical device after production deploy of sprint V. Functional A–F remain deployed with automation locked off. PR #352 remains untouched.
 
 ## Preview / Phase Zero references
 

@@ -447,10 +447,9 @@ export function GroupDetailView({
     powerCouplesHubHome && couplesHubView === "landing";
 
   const powerCouplesPageClass = `${couplesHubPremium.page} couples-hub-typography min-h-full overflow-x-hidden`;
-  const standardGroupPageClass = [
+  const standardGroupPageClass = showChoirHome ? "min-w-0" : [
     groupsPremium.page,
     "overflow-hidden",
-    showChoirHome ? "bg-[#FAF9F6] dark:bg-[#142238]" : "",
     isMobileApp
       ? "-mx-4 -mt-4"
       : "rounded-[1.5rem] border border-night-900/8 shadow-[0_8px_32px_rgba(15,23,42,0.06)]",
@@ -460,6 +459,7 @@ export function GroupDetailView({
 
   return (
     <div className={isPowerCouplesGroup ? powerCouplesPageClass : standardGroupPageClass}>
+      {isChoirGroup && !showChoirHome ? <Button href="/groups">Back to groups</Button> : null}
       {isPowerCouplesGroup ? <CouplesHubChrome /> : null}
       {isPowerCouplesGroup ? (
         showPowerCouplesHomeHeader ? (
@@ -534,9 +534,9 @@ export function GroupDetailView({
               ? ""
               : couplesHubPremium.inset
             : showChoirHome
-              ? "px-4 pb-6 pt-0"
+              ? "px-0 pb-0 pt-0"
               : groupsPremium.pageInset
-        } space-y-4`}
+        } ${showChoirHome ? "" : "space-y-4"}`}
       >
         {isPowerCouplesGroup && !powerCouplesHubHome && user ? (
           <button

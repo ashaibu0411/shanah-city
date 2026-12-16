@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useAppShell } from "@/components/app/AppShellContext";
 import { PageBackLink } from "@/components/app/PageBackLink";
 import { resolvePageBackLink } from "@/lib/page-back-navigation";
+import { worshipUsesDedicatedMobileChrome } from "@/lib/worship-studio-nav";
 
 export function AppPageBackNav() {
   const pathname = usePathname();
@@ -11,7 +12,7 @@ export function AppPageBackNav() {
   const { messagesImmersive } = useAppShell();
   const back = resolvePageBackLink(pathname, searchParams);
 
-  if (messagesImmersive || !back) {
+  if (messagesImmersive || worshipUsesDedicatedMobileChrome(pathname) || !back) {
     return null;
   }
 

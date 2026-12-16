@@ -17,7 +17,7 @@ export function parseChoirTimeAwayChatPreview(content: string): ChoirTimeAwayCha
   );
   if (!match) return null;
   const reason = (match[4] ?? "")
-    .split(/\s*💬\s*This update is in Shanah Worship group chat/iu)[0]
+    .split(/\s*💬\s*This update is in Shanah Worship group\b/iu)[0]
     .trim();
   return {
     personName: match[1].trim(),

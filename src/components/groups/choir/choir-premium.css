@@ -3913,6 +3913,220 @@ html.dark .choir-group-home {
   box-shadow: 0 8px 24px rgba(37, 32, 42, 0.08);
 }
 
+.worship-studio-hero.choir-home-welcome-photo {
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(164px, 46vw, 268px);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.worship-studio-hero .choir-home-welcome-title {
+  font-size: clamp(1.35rem, 5.5vw, 1.7rem);
+  letter-spacing: -0.01em;
+}
+
+.worship-studio-hero .choir-home-welcome-overlay {
+  background: linear-gradient(
+    20deg,
+    rgba(11, 25, 46, 0.94),
+    rgba(11, 25, 46, 0.52) 55%,
+    rgba(11, 25, 46, 0.08)
+  );
+}
+
+.worship-next-moment-card,
+.worship-next-moment-card-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--choir-border);
+  border-radius: 12px;
+  background: var(--choir-surface);
+  box-shadow: 0 1px 2px rgba(20, 34, 56, 0.06);
+  text-decoration: none;
+  color: inherit;
+}
+
+.worship-next-moment-icon {
+  display: inline-flex;
+  height: 40px;
+  width: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--choir-primary) 14%, transparent);
+  color: var(--choir-primary);
+}
+
+.worship-next-moment-label {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--choir-muted);
+}
+
+.worship-next-moment-title {
+  margin: 0.15rem 0 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--choir-heading);
+  line-height: 1.25;
+}
+
+.worship-next-moment-meta {
+  margin: 0.15rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--choir-muted);
+}
+
+.worship-next-moment-link {
+  flex-shrink: 0;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.75rem;
+  border-radius: 9999px;
+  background: var(--choir-primary);
+  color: var(--choir-primary-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.worship-prep-pct {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--choir-primary);
+  line-height: 1;
+}
+
+.worship-prep-cta {
+  display: flex;
+  min-height: 48px;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.75rem;
+  border-radius: 12px;
+  background: var(--choir-primary);
+  color: var(--choir-primary-ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.worship-prep-cta:focus-visible {
+  outline: 2px solid var(--choir-primary);
+  outline-offset: 2px;
+}
+
+.worship-assigned-music-row {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.65rem;
+}
+
+.worship-assigned-music-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 56px;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--choir-border);
+  border-radius: 12px;
+  background: var(--choir-surface);
+  text-decoration: none;
+  color: inherit;
+}
+
+.worship-assigned-music-icon {
+  display: inline-flex;
+  height: 36px;
+  width: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--choir-border);
+  color: var(--choir-heading);
+}
+
+.worship-assigned-music-title {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--choir-heading);
+}
+
+.worship-assigned-music-meta {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.75rem;
+  color: var(--choir-muted);
+}
+
+.worship-studio-tools-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.worship-studio-tools-all {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--choir-gold-dark);
+  text-decoration: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.worship-studio-tools-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.worship-studio-tool {
+  display: flex;
+  min-height: 76px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.65rem 0.35rem;
+  border: 1px solid var(--choir-border);
+  border-radius: 12px;
+  background: var(--choir-surface);
+  text-decoration: none;
+  color: var(--choir-heading);
+  font-size: 0.72rem;
+  font-weight: 650;
+  text-align: center;
+}
+
+.worship-studio-tool-icon {
+  display: inline-flex;
+  color: var(--choir-heading);
+}
+
+.worship-leader-readiness-card {
+  border: 1px solid var(--choir-border);
+  border-radius: 12px;
+  background: var(--choir-surface);
+  box-shadow: 0 1px 2px rgba(20, 34, 56, 0.06);
+  text-decoration: none;
+}
+
 .choir-home-welcome-bg {
   position: absolute;
   inset: 0;

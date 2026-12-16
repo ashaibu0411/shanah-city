@@ -128,7 +128,10 @@ async function main() {
     });
     assert.equal(list.ok, true);
     if (!list.ok) throw new Error("expected list");
-    assert.ok(list.recordings.some((entry) => entry.id === "rec-1"));
+    const shared = list.recordings.find((entry) => entry.id === "rec-1");
+    assert.ok(shared);
+    assert.equal(shared.canRename, false);
+    assert.equal(shared.canDelete, false);
 
     console.log("choir-rehearsal-recordings-access.test.ts: all passed");
   } finally {

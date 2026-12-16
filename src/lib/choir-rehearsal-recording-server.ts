@@ -105,7 +105,15 @@ export async function listVisibleChoirRecordings(
     );
   }
 
-  return { ok: true as const, recordings: items, canManage: access.canManage };
+  return {
+    ok: true as const,
+    recordings: items.map((entry) => ({
+      ...entry,
+      canRename: canEditRecordingMetadata(user, entry, opts),
+      canDelete: canDeleteRecording(user, entry, opts),
+    })),
+    canManage: access.canManage,
+  };
 }
 
 export function parseRecordingCategory(value: unknown): ChoirRecordingCategory | null {
