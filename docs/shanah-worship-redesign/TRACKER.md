@@ -18,6 +18,7 @@ Constraint: Preserve Couples Hub; leave PR #352 untouched. No production synthet
 | **C** | Search + Studio subpages | **Merged** PR #397 → `37357e0b` · prod `dpl_B5Szf1bF9XKnTxTqokVcuySGFHUi` |
 | **D** | Verification, staging cleanup, guards, deploy | **Merged** PR #398 → `17e7c201` · prod `dpl_DKUF52Di2Twhb2fbS2tji98dVpEM` |
 | **E** | Team Readiness & Weekly Preparation system | **Merged** PR #400 + #402 → `f6fa9afd` · prod `dpl_7c7BGabg9g7JPWiPhovB5hFdNkPZ` |
+| **F** | Notification controls, delivery verification & operational completion | In progress — branch `feature/shanah-worship-team-readiness-sprint-f` |
 
 ## Merged PRs & deployment IDs
 
@@ -106,13 +107,34 @@ Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish
 | E2 polish merge / deploy | PR #402 → `f6fa9afd` / `dpl_7c7BGabg9g7JPWiPhovB5hFdNkPZ` |
 
 ### Notification activation
-- Cron path: `/api/cron/worship-reminders` (hourly at :15)
-- Channels: existing push (`sendPushToUsersWithPushEnabled`) only
-- Deduped via `ChoirPreparationReminderDelivery`
-- **Defaults: `enabled=false`, `onPublish=false`** (migration `20261216020000_choir_readiness_automation_off`)
-- Leaders enable via Team Readiness → Notification settings after pastoral approval
+- Cron path: `/api/cron/worship-reminders` (`*/15 * * * *`)
+- Channels: existing push (`sendPushToUsers`, topic `worship`) only
+- Deduped via `ChoirPreparationReminderDelivery`; overlap lease via `ChoirPreparationSchedulerLease`
+- Quiet hours: 9pm–8am America/Denver (automated only; no claim while quiet)
+- **Defaults / current prod lock: `enabled=false`, `onPublish=false`** (migrations `…20000…` + Sprint F `…30000…`)
+- Leaders enable via Team Readiness → Preparation Reminders after pastoral activation approval
 - Manual remind/follow-up remain available for targeted testing with isolated accounts
 - Do not send real bulk notifications during testing
+
+## Sprint F — Notification controls & operational completion
+
+| Item | Status |
+|------|--------|
+| Prod audit: automation + deliveries | Done — 0 readiness deliveries; automation locked off (`sprint-f-audit`) |
+| Temporarily disable readiness automation only | Done — migration keeps `enabled`/`onPublish` false; other ministry workflows untouched |
+| Preparation Reminders settings UI | Done — master + individual switches, offsets, publish, leadership timing, recipient preview, message preview, history, scheduler status, save + restore defaults |
+| Cron precision | Done — `*/15` schedule, ~20m window, lease, quiet hours, cancel/reschedule fingerprint |
+| Leadership summary (counts only, live overview deep link) | Done — no member names / assistance in push body |
+| Automated verification | Done — `npm run test:choir:team-readiness` |
+| Couples Hub / PR #352 | Untouched |
+| Migration | `20261216030000_choir_readiness_sprint_f` |
+| Merged / deploy | Pending |
+| Notification activation | **Not activated** — awaiting Senior Pastor controlled real-device approval |
+| Controlled real-device push test | Prepared for Senior Pastor approval only (no bulk) |
+
+### Activation vs deployment readiness
+- **Deployment readiness:** code + migration ship with automation OFF.
+- **Activation readiness:** blocked until Senior Pastor approves a controlled single-device push test and leaders explicitly enable Preparation Reminders.
 
 ## Physical device tests (outstanding — not blocking deploy)
 

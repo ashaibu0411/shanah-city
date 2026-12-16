@@ -1984,10 +1984,24 @@ model ChoirPreparationReminderSettings {
   /// Automation stays off until Worship leadership explicitly enables it.
   enabled                      Boolean  @default(false)
   onPublish                    Boolean  @default(false)
+  remindAt48h                  Boolean  @default(true)
+  remindAt24h                  Boolean  @default(true)
+  remindAt3h                   Boolean  @default(true)
+  leadershipSummaryEnabled     Boolean  @default(true)
   hoursBeforeRehearsal         Json     @default("[48, 24, 3]")
   leadershipSummaryHoursBefore Int      @default(2)
+  lastSchedulerAt              DateTime?
+  lastSchedulerResult          Json?
   updatedAt                    DateTime @updatedAt
   updatedBy                    String?
+}
+
+/// Single-row lease to prevent overlapping worship-reminders cron executions.
+model ChoirPreparationSchedulerLease {
+  id        String   @id
+  holder    String
+  expiresAt DateTime
+  updatedAt DateTime @updatedAt
 }
 
 // —— Couples Hub (private marriage workspace; scoped by coupleLinkId) ——

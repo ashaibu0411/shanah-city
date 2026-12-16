@@ -245,8 +245,20 @@ export async function buildChoirTeamReadinessOverview(
     reminderSettings: {
       enabled: reminderSettings.enabled,
       onPublish: reminderSettings.onPublish,
+      remindAt48h: reminderSettings.remindAt48h,
+      remindAt24h: reminderSettings.remindAt24h,
+      remindAt3h: reminderSettings.remindAt3h,
+      leadershipSummaryEnabled: reminderSettings.leadershipSummaryEnabled,
       hoursBeforeRehearsal: reminderSettings.hoursBeforeRehearsal,
       leadershipSummaryHoursBefore: reminderSettings.leadershipSummaryHoursBefore,
+      lastSchedulerAt: reminderSettings.lastSchedulerAt,
+      lastSchedulerResult: reminderSettings.lastSchedulerResult,
+    },
+    recipientPreview: {
+      assignedCount: members.length,
+      eligibleOutstandingCount: eligible.filter((row) => row.status !== "fully_prepared").length,
+      unavailableCount: unavailableSeparated,
+      fullyPreparedCount: fullyPrepared,
     },
     deliveryHistory: deliveries.map((row) => ({
       id: row.id,

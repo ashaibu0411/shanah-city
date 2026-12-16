@@ -13,6 +13,36 @@ type ChoirTeamReadinessPanelProps = {
   initialTab?: "overview" | "settings";
 };
 
+type SettingsDraft = {
+  enabled: boolean;
+  onPublish: boolean;
+  remindAt48h: boolean;
+  remindAt24h: boolean;
+  remindAt3h: boolean;
+  leadershipSummaryEnabled: boolean;
+  hoursBeforeRehearsal: string;
+  leadershipSummaryHoursBefore: number;
+};
+
+type PreviewPayload = {
+  publish: { title: string; body: string; url: string };
+  rehearsal: { title: string; body: string; url: string } | null;
+  leadership: { title: string; body: string; url: string } | null;
+  eligibleOutstandingCount: number;
+  assignedCount: number;
+};
+
+const DEFAULT_DRAFT: SettingsDraft = {
+  enabled: false,
+  onPublish: false,
+  remindAt48h: true,
+  remindAt24h: true,
+  remindAt3h: true,
+  leadershipSummaryEnabled: true,
+  hoursBeforeRehearsal: "48,24,3",
+  leadershipSummaryHoursBefore: 2,
+};
+
 export function ChoirTeamReadinessPanel({
   groupId,
   initialPlanKey = null,
@@ -31,16 +61,8 @@ export function ChoirTeamReadinessPanel({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [settingsDraft, setSettingsDraft] = useState({
-    enabled: false,
-    onPublish: false,
-    hoursBeforeRehearsal: "48,24,3",
-    leadershipSummaryHoursBefore: 2,
-  });
-  const [preview, setPreview] = useState<{
-    publish: { title: string; body: string; url: string };
-    rehearsal: { title: string; body: string; url: string } | null;
-  } | null>(null);
+  const [settingsDraft, setSettingsDraft] = useState<SettingsDraft>(DEFAULT_DRAFT);
+  const [preview, setPreview] = useState<PreviewPayload | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -53,13 +75,18 @@ export function ChoirTeamReadinessPanel({
           setError(data.error ?? "Could not load team readiness.");
           setOverview(null);
         } else {
-          setOverview(data.overview);
-          setPlanKey(data.overview.planKey);
+          const next = data.overview as ChoirTeamReadinessOverview;
+          setOverview(next);
+          setPlanKey(next.planKey);
           setSettingsDraft({
-            enabled: Boolean(data.overview.reminderSettings.enabled),
-            onPublish: Boolean(data.overview.reminderSettings.onPublish),
-            hoursBeforeRehearsal: data.overview.reminderSettings.hoursBeforeRehearsal.join(","),
-            leadershipSummaryHoursBefore: data.overview.reminderSettings.leadershipSummaryHoursBefore,
+            enabled: Boolean(next.reminderSettings.enabled),
+            onPublish: Boolean(next.reminderSettings.onPublish),
+            remindAt48h: next.reminderSettings.remindAt48h !== false,
+            remindAt24h: next.reminderSettings.remindAt24h !== false,
+            remindAt3h: next.reminderSettings.remindAt3h !== false,
+            leadershipSummaryEnabled: next.reminderSettings.leadershipSummaryEnabled !== false,
+            hoursBeforeRehearsal: next.reminderSettings.hoursBeforeRehearsal.join(","),
+            leadershipSummaryHoursBefore: next.reminderSettings.leadershipSummaryHoursBefore,
           });
           setError(null);
         }
@@ -98,6 +125,21 @@ export function ChoirTeamReadinessPanel({
       );
     });
   }, [overview, query, statusFilter, vocalFilter, instrumentFilter]);
+
+  const schedulerSummary = useMemo(() => {
+    if (!overview?.reminderSettings.lastSchedulerResult) return null;
+    const result = overview.reminderSettings.lastSchedulerResult;
+    return {
+      remindersSent: Number(result.remindersSent ?? 0),
+      leadershipSummaries: Number(result.leadershipSummaries ?? 0),
+      failed: Number(result.failed ?? 0),
+      skippedPref: Number(result.skippedPref ?? 0),
+      skippedNoDevice: Number(result.skippedNoDevice ?? 0),
+      duplicates: Number(result.duplicates ?? 0),
+      skippedQuietHours: Boolean(result.skippedQuietHours),
+      enabled: result.enabled !== false,
+    };
+  }, [overview]);
 
   async function remindPending() {
     if (!overview) return;
@@ -144,7 +186,7 @@ export function ChoirTeamReadinessPanel({
     if (response.ok) load();
   }
 
-  async function saveSettings() {
+  async function saveSettings(action: "save_settings" | "restore_defaults" = "save_settings") {
     setBusy(true);
     setMessage(null);
     const hours = settingsDraft.hoursBeforeRehearsal
@@ -156,17 +198,25 @@ export function ChoirTeamReadinessPanel({
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        action: "save_settings",
+        action,
         groupId,
         enabled: settingsDraft.enabled,
         onPublish: settingsDraft.onPublish,
+        remindAt48h: settingsDraft.remindAt48h,
+        remindAt24h: settingsDraft.remindAt24h,
+        remindAt3h: settingsDraft.remindAt3h,
+        leadershipSummaryEnabled: settingsDraft.leadershipSummaryEnabled,
         hoursBeforeRehearsal: hours,
         leadershipSummaryHoursBefore: settingsDraft.leadershipSummaryHoursBefore,
       }),
     });
     const data = await response.json();
     setBusy(false);
-    setMessage(response.ok ? "Notification settings saved." : data.error ?? "Could not save settings.");
+    setMessage(
+      response.ok
+        ? data.message ?? (action === "restore_defaults" ? "Defaults restored." : "Settings saved.")
+        : data.error ?? "Could not save settings.",
+    );
     if (response.ok) load();
   }
 
@@ -209,27 +259,31 @@ export function ChoirTeamReadinessPanel({
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          className={`min-h-[40px] rounded-xl px-3 text-sm font-semibold ${tab === "overview" ? "bg-[var(--choir-primary)] text-white" : "border border-[var(--choir-border)]"}`}
+          className={`min-h-[44px] rounded-xl px-3 text-sm font-semibold ${tab === "overview" ? "bg-[var(--choir-primary)] text-white" : "border border-[var(--choir-border)]"}`}
           onClick={() => setTab("overview")}
         >
           Overview
         </button>
         <button
           type="button"
-          className={`min-h-[40px] rounded-xl px-3 text-sm font-semibold ${tab === "settings" ? "bg-[var(--choir-primary)] text-white" : "border border-[var(--choir-border)]"}`}
+          className={`min-h-[44px] rounded-xl px-3 text-sm font-semibold ${tab === "settings" ? "bg-[var(--choir-primary)] text-white" : "border border-[var(--choir-border)]"}`}
           onClick={() => setTab("settings")}
         >
-          Notification settings
+          Preparation Reminders
         </button>
       </div>
 
       {tab === "settings" ? (
-        <section className="choir-wls-section choir-wls-card space-y-3 p-4">
-          <h2 className="choir-wls-section-title">Preparation notification settings</h2>
-          <p className="text-sm text-[var(--choir-muted)]">
-            Push only — no SMS or WhatsApp. Automation stays off until enabled here.
-          </p>
-          <label className="flex min-h-[44px] items-center gap-3 text-sm">
+        <section className="choir-wls-section choir-wls-card space-y-4 p-4">
+          <div>
+            <h2 className="choir-wls-section-title">Preparation Reminders</h2>
+            <p className="mt-1 text-sm text-[var(--choir-muted)]">
+              Push only — no SMS or WhatsApp. Automation stays off until you enable it here after
+              pastoral approval.
+            </p>
+          </div>
+
+          <label className="flex min-h-[44px] items-center gap-3 text-sm font-semibold text-[var(--choir-heading)]">
             <input
               type="checkbox"
               checked={settingsDraft.enabled}
@@ -237,52 +291,116 @@ export function ChoirTeamReadinessPanel({
                 setSettingsDraft((current) => ({ ...current, enabled: event.target.checked }))
               }
             />
-            Enable automated preparation reminders
+            Master automation switch
           </label>
-          <label className="flex min-h-[44px] items-center gap-3 text-sm">
-            <input
-              type="checkbox"
-              checked={settingsDraft.onPublish}
-              onChange={(event) =>
-                setSettingsDraft((current) => ({ ...current, onPublish: event.target.checked }))
-              }
-            />
-            Notify assigned members when a setlist is published
-          </label>
-          <label className="block text-xs font-semibold text-[var(--choir-muted)]">
-            Hours before rehearsal (comma-separated)
-            <input
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--choir-border)] bg-white px-3 text-sm"
-              value={settingsDraft.hoursBeforeRehearsal}
-              onChange={(event) =>
-                setSettingsDraft((current) => ({
-                  ...current,
-                  hoursBeforeRehearsal: event.target.value,
-                }))
-              }
-            />
-          </label>
-          <label className="block text-xs font-semibold text-[var(--choir-muted)]">
-            Leadership summary hours before rehearsal
-            <input
-              type="number"
-              min={1}
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--choir-border)] bg-white px-3 text-sm"
-              value={settingsDraft.leadershipSummaryHoursBefore}
-              onChange={(event) =>
-                setSettingsDraft((current) => ({
-                  ...current,
-                  leadershipSummaryHoursBefore: Number(event.target.value) || 2,
-                }))
-              }
-            />
-          </label>
+
+          <div className="space-y-2 border-t border-[var(--choir-border)] pt-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--choir-muted)]">
+              Individual reminders
+            </p>
+            <label className="flex min-h-[44px] items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={settingsDraft.onPublish}
+                onChange={(event) =>
+                  setSettingsDraft((current) => ({ ...current, onPublish: event.target.checked }))
+                }
+              />
+              Setlist publication notification
+            </label>
+            <label className="flex min-h-[44px] items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={settingsDraft.remindAt48h}
+                onChange={(event) =>
+                  setSettingsDraft((current) => ({ ...current, remindAt48h: event.target.checked }))
+                }
+              />
+              48-hour rehearsal reminder
+            </label>
+            <label className="flex min-h-[44px] items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={settingsDraft.remindAt24h}
+                onChange={(event) =>
+                  setSettingsDraft((current) => ({ ...current, remindAt24h: event.target.checked }))
+                }
+              />
+              24-hour rehearsal reminder
+            </label>
+            <label className="flex min-h-[44px] items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={settingsDraft.remindAt3h}
+                onChange={(event) =>
+                  setSettingsDraft((current) => ({ ...current, remindAt3h: event.target.checked }))
+                }
+              />
+              3-hour rehearsal reminder
+            </label>
+            <label className="flex min-h-[44px] items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={settingsDraft.leadershipSummaryEnabled}
+                onChange={(event) =>
+                  setSettingsDraft((current) => ({
+                    ...current,
+                    leadershipSummaryEnabled: event.target.checked,
+                  }))
+                }
+              />
+              Leadership readiness summary
+            </label>
+          </div>
+
+          <div className="space-y-3 border-t border-[var(--choir-border)] pt-3">
+            <label className="block text-xs font-semibold text-[var(--choir-muted)]">
+              Reminder offsets (hours before rehearsal, comma-separated)
+              <input
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--choir-border)] bg-white px-3 text-sm"
+                value={settingsDraft.hoursBeforeRehearsal}
+                onChange={(event) =>
+                  setSettingsDraft((current) => ({
+                    ...current,
+                    hoursBeforeRehearsal: event.target.value,
+                  }))
+                }
+                inputMode="numeric"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-[var(--choir-muted)]">
+              Leadership summary timing (hours before rehearsal)
+              <input
+                type="number"
+                min={1}
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--choir-border)] bg-white px-3 text-sm"
+                value={settingsDraft.leadershipSummaryHoursBefore}
+                onChange={(event) =>
+                  setSettingsDraft((current) => ({
+                    ...current,
+                    leadershipSummaryHoursBefore: Number(event.target.value) || 2,
+                  }))
+                }
+              />
+            </label>
+          </div>
+
+          <div className="rounded-xl bg-[var(--choir-surface-soft,#f5f5f3)] p-3 text-sm">
+            <p className="font-semibold text-[var(--choir-heading)]">Recipient preview</p>
+            <p className="mt-1 text-[var(--choir-body)]">
+              {overview.recipientPreview.assignedCount} assigned ·{" "}
+              {overview.recipientPreview.eligibleOutstandingCount} eligible for outstanding-task
+              reminders · {overview.recipientPreview.fullyPreparedCount} complete ·{" "}
+              {overview.recipientPreview.unavailableCount} unavailable (excluded)
+            </p>
+          </div>
+
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               className="choir-btn-secondary min-h-[44px] px-4 text-sm font-semibold disabled:opacity-60"
               disabled={busy}
-              onClick={() => void saveSettings()}
+              onClick={() => void saveSettings("save_settings")}
             >
               Save settings
             </button>
@@ -290,42 +408,85 @@ export function ChoirTeamReadinessPanel({
               type="button"
               className="choir-btn-secondary min-h-[44px] px-4 text-sm font-semibold disabled:opacity-60"
               disabled={busy}
+              onClick={() => void saveSettings("restore_defaults")}
+            >
+              Restore recommended defaults
+            </button>
+            <button
+              type="button"
+              className="choir-btn-secondary min-h-[44px] px-4 text-sm font-semibold disabled:opacity-60"
+              disabled={busy}
               onClick={() => void loadPreview()}
             >
-              Preview copy
+              Preview messages
             </button>
           </div>
+          {message && tab === "settings" ? (
+            <p className="text-sm font-medium text-[var(--choir-primary)]">{message}</p>
+          ) : null}
+
           {preview ? (
-            <div className="rounded-xl bg-[var(--choir-surface-soft,#f5f5f3)] p-3 text-sm">
-              <p className="font-semibold">Publish preview</p>
-              <p>{preview.publish.title}</p>
-              <p className="text-[var(--choir-muted)]">{preview.publish.body}</p>
-              <p className="mt-1 text-xs">{preview.publish.url}</p>
+            <div className="space-y-3 rounded-xl bg-[var(--choir-surface-soft,#f5f5f3)] p-3 text-sm">
+              <p className="font-semibold">Message preview</p>
+              <PreviewBlock label="Publish" message={preview.publish} />
               {preview.rehearsal ? (
-                <>
-                  <p className="mt-3 font-semibold">Rehearsal preview</p>
-                  <p>{preview.rehearsal.title}</p>
-                  <p className="text-[var(--choir-muted)]">{preview.rehearsal.body}</p>
-                  <p className="mt-1 text-xs">{preview.rehearsal.url}</p>
-                </>
+                <PreviewBlock label="Outstanding-task reminder" message={preview.rehearsal} />
               ) : null}
+              {preview.leadership ? (
+                <PreviewBlock label="Leadership summary" message={preview.leadership} />
+              ) : null}
+              <p className="text-xs text-[var(--choir-muted)]">
+                Preview recipients: {preview.eligibleOutstandingCount} of {preview.assignedCount}{" "}
+                assigned members for outstanding-task reminders.
+              </p>
             </div>
           ) : null}
+
+          <div className="space-y-2 border-t border-[var(--choir-border)] pt-3">
+            <h3 className="font-semibold text-[var(--choir-heading)]">Scheduler status</h3>
+            <p className="text-sm text-[var(--choir-body)]">
+              Last successful run:{" "}
+              {overview.reminderSettings.lastSchedulerAt
+                ? new Date(overview.reminderSettings.lastSchedulerAt).toLocaleString()
+                : "Not yet recorded"}
+            </p>
+            {schedulerSummary ? (
+              <ul className="space-y-1 text-xs text-[var(--choir-muted)]">
+                <li>
+                  Sent: {schedulerSummary.remindersSent} member ·{" "}
+                  {schedulerSummary.leadershipSummaries} leadership
+                </li>
+                <li>
+                  Failed: {schedulerSummary.failed} · Skipped (prefs): {schedulerSummary.skippedPref} ·
+                  No device: {schedulerSummary.skippedNoDevice} · Duplicates blocked:{" "}
+                  {schedulerSummary.duplicates}
+                </li>
+                {schedulerSummary.skippedQuietHours ? (
+                  <li>Quiet hours (9pm–8am America/Denver) — delivery deferred.</li>
+                ) : null}
+              </ul>
+            ) : (
+              <p className="text-xs text-[var(--choir-muted)]">No scheduler result yet.</p>
+            )}
+          </div>
+
           <div>
             <h3 className="font-semibold text-[var(--choir-heading)]">Delivery history</h3>
             <ul className="mt-2 max-h-56 space-y-2 overflow-auto">
               {overview.deliveryHistory.length === 0 ? (
-                <li className="text-sm text-[var(--choir-muted)]">No deliveries recorded for this plan yet.</li>
+                <li className="text-sm text-[var(--choir-muted)]">
+                  No deliveries recorded for this plan yet.
+                </li>
               ) : (
                 overview.deliveryHistory.map((row) => (
                   <li key={row.id} className="text-xs text-[var(--choir-body)]">
-                    {new Date(row.sentAt).toLocaleString()} · {row.kind} · {row.userId}
+                    {new Date(row.sentAt).toLocaleString()} · {row.kind} · member{" "}
+                    {row.userId.slice(0, 8)}…
                   </li>
                 ))
               )}
             </ul>
           </div>
-          {message ? <p className="text-sm text-[var(--choir-muted)]">{message}</p> : null}
         </section>
       ) : (
         <>
@@ -411,7 +572,9 @@ export function ChoirTeamReadinessPanel({
                 Open dedicated page
               </Link>
             </div>
-            {message ? <p className="mt-2 text-sm text-[var(--choir-muted)]">{message}</p> : null}
+            {message && tab === "overview" ? (
+              <p className="mt-2 text-sm text-[var(--choir-muted)]">{message}</p>
+            ) : null}
           </section>
 
           <section className="choir-wls-section">
@@ -542,6 +705,23 @@ export function ChoirTeamReadinessPanel({
           </section>
         </>
       )}
+    </div>
+  );
+}
+
+function PreviewBlock({
+  label,
+  message,
+}: {
+  label: string;
+  message: { title: string; body: string; url: string };
+}) {
+  return (
+    <div>
+      <p className="font-semibold">{label}</p>
+      <p>{message.title}</p>
+      <p className="text-[var(--choir-muted)]">{message.body}</p>
+      <p className="mt-1 text-xs">{message.url}</p>
     </div>
   );
 }
