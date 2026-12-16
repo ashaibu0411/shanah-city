@@ -58,6 +58,11 @@ html.dark .worship-studio-shell.choir-group-home {
   border-bottom: 1px solid var(--choir-border);
 }
 
+.worship-studio-title-block {
+  min-width: 0;
+  text-align: center;
+}
+
 .worship-studio-title {
   margin: 0;
   text-align: center;
@@ -66,6 +71,41 @@ html.dark .worship-studio-shell.choir-group-home {
   font-weight: 600;
   color: var(--choir-heading);
   line-height: 1.2;
+}
+
+.worship-studio-subtitle {
+  margin: 0.1rem 0 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--choir-muted);
+  line-height: 1.2;
+}
+
+.worship-studio-search-field-wrap {
+  padding: 0 16px 10px;
+}
+
+.worship-studio-search-field {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0 0.95rem;
+  border: 1px solid var(--choir-border);
+  border-radius: var(--worship-radius);
+  background: var(--choir-surface);
+  color: var(--choir-muted);
+  font-size: 0.9375rem;
+  text-decoration: none;
+  box-shadow: var(--worship-shadow);
+}
+
+.worship-studio-search-field:focus-visible {
+  outline: 2px solid var(--worship-primary);
+  outline-offset: 2px;
 }
 
 .worship-studio-icon-btn {
@@ -99,14 +139,21 @@ html.dark .worship-studio-shell.choir-group-home {
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 40;
+  /* Above global MobileNav (z-55) if chrome hide ever fails */
+  z-index: 60;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 2px;
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--choir-border);
-  background: color-mix(in srgb, var(--choir-surface) 94%, transparent);
+  background: #142238;
+  color: #faf9f6;
   backdrop-filter: blur(12px);
+}
+
+html:not(.dark) .worship-studio-tabs {
+  background: #142238;
+  border-top-color: #1f334f;
 }
 
 .worship-studio-tab {
@@ -117,19 +164,19 @@ html.dark .worship-studio-shell.choir-group-home {
   justify-content: center;
   gap: 2px;
   border-radius: 10px;
-  color: var(--choir-muted);
+  color: rgba(250, 249, 246, 0.62);
   font-size: 0.6875rem;
   font-weight: 600;
   text-decoration: none;
 }
 
 .worship-studio-tab-active {
-  color: var(--worship-primary);
-  background: color-mix(in srgb, var(--worship-primary) 12%, transparent);
+  color: #faf9f6;
+  background: color-mix(in srgb, #32634f 55%, transparent);
 }
 
 .worship-studio-tab:focus-visible {
-  outline: 2px solid var(--worship-primary);
+  outline: 2px solid #4a8f74;
   outline-offset: 2px;
 }
 

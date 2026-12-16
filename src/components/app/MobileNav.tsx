@@ -11,6 +11,7 @@ import { couplesUsesDedicatedMobileChrome } from "@/lib/couples-hub-paths";
 import { mobilePrimaryNavTabs } from "@/lib/mobile-primary-nav-tabs";
 import { useAppNavItems } from "@/lib/use-app-nav-items";
 import { useNotifications } from "@/lib/use-notifications";
+import { worshipUsesDedicatedMobileChrome } from "@/lib/worship-studio-nav";
 
 export function MobileNav() {
   const pathname = usePathname();
@@ -27,6 +28,7 @@ export function MobileNav() {
   if (
     messagesImmersive ||
     couplesUsesDedicatedMobileChrome(pathname) ||
+    worshipUsesDedicatedMobileChrome(pathname) ||
     pathname === "/finance" ||
     pathname.startsWith("/finance/")
   ) {

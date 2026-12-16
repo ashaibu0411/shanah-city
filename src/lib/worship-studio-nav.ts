@@ -9,6 +9,20 @@ import { choirResourcesHref } from "@/lib/choir-resource-links";
 import { choirSongSuggestionsHref } from "@/lib/choir-song-suggestion-links";
 import { choirWorshipEventsHref } from "@/lib/choir-events-links";
 
+const WORSHIP_GROUP_PATH = `/groups/${SHANAH_WORSHIP_GROUP_ID}`;
+
+/**
+ * Worship Studio renders its own header + 5-tab bottom nav.
+ * Hide the global Shanah City mobile chrome so Studio is not buried under
+ * Home / Devotions / Media / More (MobileNav z-index sits above Studio tabs).
+ */
+export function worshipUsesDedicatedMobileChrome(pathname: string): boolean {
+  if (!pathname) return false;
+  if (pathname === WORSHIP_GROUP_PATH || pathname.startsWith(`${WORSHIP_GROUP_PATH}/`)) return true;
+  if (pathname === "/worship" || pathname.startsWith("/worship/")) return true;
+  return false;
+}
+
 export type WorshipStudioTabId = "home" | "music" | "schedule" | "connect" | "more";
 
 export type WorshipStudioTab = {

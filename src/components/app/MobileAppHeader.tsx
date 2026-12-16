@@ -11,6 +11,7 @@ import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { liveStream, site } from "@/lib/site";
 import { couplesUsesDedicatedMobileChrome } from "@/lib/couples-hub-paths";
 import { mobileHeaderShowsPageTitle } from "@/lib/mobile-page-chrome";
+import { worshipUsesDedicatedMobileChrome } from "@/lib/worship-studio-nav";
 import { Badge } from "@/components/ui";
 
 const pageTitles: Record<string, string> = {
@@ -63,7 +64,13 @@ export function MobileAppHeader() {
   const { messagesImmersive } = useAppShell();
   const { user, loading } = useAuth();
   const { isDark } = useTheme();
-  if (messagesImmersive || couplesUsesDedicatedMobileChrome(pathname)) return null;
+  if (
+    messagesImmersive ||
+    couplesUsesDedicatedMobileChrome(pathname) ||
+    worshipUsesDedicatedMobileChrome(pathname)
+  ) {
+    return null;
+  }
   const title =
     pageTitles[pathname] ??
     (pathname.startsWith("/follow-up/guests/") ? "Guest profile" : undefined) ??

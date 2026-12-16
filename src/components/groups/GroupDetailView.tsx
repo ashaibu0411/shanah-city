@@ -534,9 +534,9 @@ export function GroupDetailView({
               ? ""
               : couplesHubPremium.inset
             : showChoirHome
-              ? "px-4 pb-6 pt-0"
+              ? "px-0 pb-0 pt-0"
               : groupsPremium.pageInset
-        } space-y-4`}
+        } ${showChoirHome ? "" : "space-y-4"}`}
       >
         {isPowerCouplesGroup && !powerCouplesHubHome && user ? (
           <button
