@@ -11,25 +11,45 @@ import {
   deriveChoirPreparationStatus,
   emptyChoirPreparationState,
 } from "@/lib/choir-preparation-status";
+import { choirTeamReadinessHref } from "@/lib/choir-team-readiness-links";
+import { denverParts } from "@/lib/communications/schedule";
+import { inQuietHours } from "@/lib/covenant-partners/logic";
+import { activeMemberReminderHours } from "@/lib/choir-preparation-reminder-hours";
 import {
   claimChoirPreparationReminder,
   getChoirPreparationReminderSettings,
+  recordChoirPreparationSchedulerRun,
   type ChoirPreparationReminderKind,
+  CHOIR_PREPARATION_REMINDER_DEFAULTS,
 } from "@/lib/stores/choir-preparation-reminders-db";
-import { sendPushToUsersWithPushEnabled } from "@/lib/push-server";
+import { listChoirAvailabilityResponsesForGroupJson } from "@/lib/stores/choir-availability-json";
+import { sendPushToUsers } from "@/lib/push-server";
 import { combinePlanDateTime, rehearsalDateTimeLabel, type WorshipServicePlan } from "@/lib/worship-types";
-import { worshipMemberServicePath } from "@/lib/worship-plan-links";
 import { listWorshipPlans } from "@/lib/worship-server";
 import { canManageWorshipPlan } from "@/lib/worship-access-server";
 import { getGroups } from "@/lib/group-server";
 import { getUserById } from "@/lib/auth-server";
 import type { PublicMember } from "@/lib/auth-types";
 
+export { activeMemberReminderHours } from "@/lib/choir-preparation-reminder-hours";
+
 const DENVER = "America/Denver";
+/** Church quiet window (America/Denver) for automated preparation pushes. */
+const QUIET_START = 21;
+const QUIET_END = 8;
+/**
+ * Cron runs every 15 minutes. Accept reminders within ~20 minutes of the target
+ * offset so a 3h window is reachable without hourly drift.
+ */
+const REMINDER_WINDOW_HOURS = 20 / 60;
 
 function checklistUrl(plan: Pick<WorshipServicePlan, "serviceDate" | "serviceTime">) {
   const key = choirPlanKey(plan.serviceDate, plan.serviceTime);
   return `/groups/${SHANAH_WORSHIP_GROUP_ID}?prep=${encodeURIComponent(key)}`;
+}
+
+function leadershipOverviewUrl(planKey: string) {
+  return choirTeamReadinessHref(SHANAH_WORSHIP_GROUP_ID, planKey);
 }
 
 function rehearsalKind(
@@ -52,8 +72,33 @@ function kindForHours(
 }
 
 function hoursUntilInDenver(target: Date, reference: Date) {
-  // Absolute hours; rehearsal timestamps are stored as local civil date/time in America/Denver.
   return (target.getTime() - reference.getTime()) / (1000 * 60 * 60);
+}
+
+function withinReminderWindow(hoursUntil: number, targetHours: number) {
+  return Math.abs(hoursUntil - targetHours) <= REMINDER_WINDOW_HOURS;
+}
+
+function isInQuietHours(reference: Date) {
+  return inQuietHours(Number(denverParts(reference).hour), QUIET_START, QUIET_END);
+}
+
+async function unavailableMemberIds(plan: WorshipServicePlan) {
+  const planKey = choirPlanKey(plan.serviceDate, plan.serviceTime);
+  const rows = await listChoirAvailabilityResponsesForGroupJson(SHANAH_WORSHIP_GROUP_ID);
+  const unavailable = new Set<string>();
+  for (const row of rows) {
+    const eventId = String(row.eventId ?? "");
+    if (
+      eventId !== planKey &&
+      !eventId.includes(plan.serviceDate) &&
+      !eventId.includes(plan.serviceDate.replace(/-/g, ""))
+    ) {
+      continue;
+    }
+    if (row.response === "unavailable") unavailable.add(row.memberId);
+  }
+  return unavailable;
 }
 
 async function outstandingMemberIds(plan: WorshipServicePlan) {
@@ -61,8 +106,10 @@ async function outstandingMemberIds(plan: WorshipServicePlan) {
     choirPlanKey(plan.serviceDate, plan.serviceTime),
   );
   const byUser = new Map(states.map((row) => [row.userId, row.state]));
+  const unavailable = await unavailableMemberIds(plan);
   return plan.team
     .filter((member) => {
+      if (unavailable.has(member.userId)) return false;
       const state = byUser.get(member.userId) ?? emptyChoirPreparationState();
       const status = deriveChoirPreparationStatus(state);
       return status !== "fully_prepared";
@@ -79,6 +126,7 @@ async function deliverToUsers(input: {
   url: string;
 }) {
   let claimed = 0;
+  let duplicates = 0;
   const recipients: string[] = [];
   for (const userId of input.userIds) {
     const ok = await claimChoirPreparationReminder({
@@ -86,18 +134,34 @@ async function deliverToUsers(input: {
       userId,
       kind: input.kind,
     });
-    if (!ok) continue;
+    if (!ok) {
+      duplicates += 1;
+      continue;
+    }
     claimed += 1;
     recipients.push(userId);
   }
-  if (recipients.length === 0) return { claimed: 0, sent: 0 };
+  if (recipients.length === 0) {
+    return { claimed: 0, sent: 0, duplicates, skippedPref: 0, failed: 0, skippedNoDevice: 0 };
+  }
 
-  const push = await sendPushToUsersWithPushEnabled(recipients, {
-    title: input.title,
-    body: input.body,
-    url: input.url,
-  });
-  return { claimed, sent: push.sent };
+  const push = await sendPushToUsers(
+    recipients,
+    {
+      title: input.title,
+      body: input.body,
+      url: input.url,
+    },
+    "worship",
+  );
+  return {
+    claimed,
+    sent: push.sent,
+    duplicates,
+    skippedPref: push.skippedPrefUsers,
+    failed: push.failedUsers,
+    skippedNoDevice: push.skippedNoDeviceUsers,
+  };
 }
 
 export async function notifyPreparationOnPublish(
@@ -108,8 +172,14 @@ export async function notifyPreparationOnPublish(
   if (!settings.enabled || !settings.onPublish) {
     return { skipped: true as const, reason: "disabled" };
   }
+  if (isInQuietHours(new Date())) {
+    return { skipped: true as const, reason: "quiet_hours" };
+  }
   const planKey = choirPlanKey(plan.serviceDate, plan.serviceTime);
-  const userIds = plan.team.map((member) => member.userId);
+  const unavailable = await unavailableMemberIds(plan);
+  const userIds = plan.team
+    .map((member) => member.userId)
+    .filter((userId) => !unavailable.has(userId));
   return deliverToUsers({
     planKey,
     kind: "publish",
@@ -127,7 +197,13 @@ export async function notifyPreparationAfterSetlistChange(plan: WorshipServicePl
   if (!settings.enabled) {
     return { skipped: true as const, reason: "disabled", clearedTasks: true };
   }
-  const userIds = plan.team.map((member) => member.userId);
+  if (isInQuietHours(new Date())) {
+    return { skipped: true as const, reason: "quiet_hours", clearedTasks: true };
+  }
+  const unavailable = await unavailableMemberIds(plan);
+  const userIds = plan.team
+    .map((member) => member.userId)
+    .filter((userId) => !unavailable.has(userId));
   return deliverToUsers({
     planKey,
     kind: "setlist_change",
@@ -141,7 +217,36 @@ export async function notifyPreparationAfterSetlistChange(plan: WorshipServicePl
 export async function processChoirPreparationReminders(reference = new Date()) {
   const settings = await getChoirPreparationReminderSettings(SHANAH_WORSHIP_GROUP_ID);
   if (!settings.enabled) {
-    return { enabled: false, remindersSent: 0, leadershipSummaries: 0 };
+    const result = {
+      enabled: false,
+      remindersSent: 0,
+      leadershipSummaries: 0,
+      skippedQuietHours: false,
+      duplicates: 0,
+      failed: 0,
+      skippedPref: 0,
+      skippedNoDevice: 0,
+      checkedPlans: 0,
+    };
+    await recordChoirPreparationSchedulerRun(SHANAH_WORSHIP_GROUP_ID, result);
+    return result;
+  }
+
+  if (isInQuietHours(reference)) {
+    const result = {
+      enabled: true,
+      remindersSent: 0,
+      leadershipSummaries: 0,
+      skippedQuietHours: true,
+      duplicates: 0,
+      failed: 0,
+      skippedPref: 0,
+      skippedNoDevice: 0,
+      checkedPlans: 0,
+      timezone: DENVER,
+    };
+    await recordChoirPreparationSchedulerRun(SHANAH_WORSHIP_GROUP_ID, result);
+    return result;
   }
 
   const plans = (await listWorshipPlans({ status: "published" })).filter(
@@ -150,6 +255,12 @@ export async function processChoirPreparationReminders(reference = new Date()) {
 
   let remindersSent = 0;
   let leadershipSummaries = 0;
+  let duplicates = 0;
+  let failed = 0;
+  let skippedPref = 0;
+  let skippedNoDevice = 0;
+
+  const memberHours = activeMemberReminderHours(settings);
 
   for (const plan of plans) {
     if (!plan.rehearsalDate) continue;
@@ -161,11 +272,10 @@ export async function processChoirPreparationReminders(reference = new Date()) {
     const outstanding = await outstandingMemberIds(plan);
     const whenLabel = rehearsalDateTimeLabel(plan.rehearsalDate, plan.rehearsalTime);
 
-    for (const hours of settings.hoursBeforeRehearsal) {
+    for (const hours of memberHours) {
       const kind = kindForHours(hours, plan);
-      if (!kind || String(kind).startsWith("leadership_2h")) continue;
-      // Window: within ~1 hour of the target offset (hourly cron).
-      if (Math.abs(hoursUntil - hours) > 1.1) continue;
+      if (!kind || String(kind).startsWith("leadership_")) continue;
+      if (!withinReminderWindow(hoursUntil, hours)) continue;
       if (outstanding.length === 0) continue;
       const result = await deliverToUsers({
         planKey,
@@ -176,10 +286,17 @@ export async function processChoirPreparationReminders(reference = new Date()) {
         url: checklistUrl(plan),
       });
       remindersSent += result.sent;
+      duplicates += result.duplicates;
+      failed += result.failed;
+      skippedPref += result.skippedPref;
+      skippedNoDevice += result.skippedNoDevice;
     }
 
     const leadHours = settings.leadershipSummaryHoursBefore;
-    if (Math.abs(hoursUntil - leadHours) <= 1.1) {
+    if (
+      settings.leadershipSummaryEnabled &&
+      withinReminderWindow(hoursUntil, leadHours)
+    ) {
       const groups = await getGroups();
       const group = groups.find((entry) => entry.id === SHANAH_WORSHIP_GROUP_ID);
       const leaderIds = [
@@ -188,30 +305,39 @@ export async function processChoirPreparationReminders(reference = new Date()) {
       ];
       const uniqueLeaders = [...new Set(leaderIds)];
       if (uniqueLeaders.length > 0) {
-        const readyPct =
-          plan.team.length > 0
-            ? Math.round(((plan.team.length - outstanding.length) / plan.team.length) * 100)
-            : 0;
+        const readyCount = Math.max(0, plan.team.length - outstanding.length);
         const result = await deliverToUsers({
           planKey,
           kind: rehearsalKind("leadership_2h", plan),
           userIds: uniqueLeaders,
           title: "Team readiness summary",
-          body: `${readyPct}% fully prepared · ${outstanding.length} still outstanding before rehearsal ${whenLabel}.`,
-          url: `/groups/${SHANAH_WORSHIP_GROUP_ID}/team-readiness?planKey=${encodeURIComponent(planKey)}`,
+          body: `${readyCount} prepared · ${outstanding.length} outstanding before rehearsal ${whenLabel}.`,
+          url: leadershipOverviewUrl(planKey),
         });
         leadershipSummaries += result.sent;
+        duplicates += result.duplicates;
+        failed += result.failed;
+        skippedPref += result.skippedPref;
+        skippedNoDevice += result.skippedNoDevice;
       }
     }
   }
 
-  return {
+  const result = {
     enabled: true,
     timezone: DENVER,
     remindersSent,
     leadershipSummaries,
+    skippedQuietHours: false,
+    duplicates,
+    failed,
+    skippedPref,
+    skippedNoDevice,
     checkedPlans: plans.length,
+    windowHours: REMINDER_WINDOW_HOURS,
   };
+  await recordChoirPreparationSchedulerRun(SHANAH_WORSHIP_GROUP_ID, result);
+  return result;
 }
 
 export async function remindPendingPreparationMembers(input: {
@@ -242,19 +368,37 @@ export async function remindPendingPreparationMembers(input: {
 }
 
 export async function previewPreparationReminderCopy(plan: WorshipServicePlan) {
+  const planKey = choirPlanKey(plan.serviceDate, plan.serviceTime);
+  const outstanding = await outstandingMemberIds(plan);
+  const settings = await getChoirPreparationReminderSettings(SHANAH_WORSHIP_GROUP_ID);
+  const whenLabel = plan.rehearsalDate
+    ? rehearsalDateTimeLabel(plan.rehearsalDate, plan.rehearsalTime)
+    : null;
   return {
     publish: {
       title: "Worship preparation checklist",
       body: `A setlist was published for ${plan.serviceDate}. Open your preparation checklist.`,
       url: checklistUrl(plan),
     },
-    rehearsal: plan.rehearsalDate
+    rehearsal: whenLabel
       ? {
           title: "Preparation reminder",
-          body: `Rehearsal ${rehearsalDateTimeLabel(plan.rehearsalDate, plan.rehearsalTime)} — complete outstanding preparation tasks.`,
+          body: `Rehearsal ${whenLabel} — complete outstanding preparation tasks.`,
           url: checklistUrl(plan),
         }
       : null,
+    leadership: whenLabel
+      ? {
+          title: "Team readiness summary",
+          body: `${Math.max(0, plan.team.length - outstanding.length)} prepared · ${outstanding.length} outstanding before rehearsal ${whenLabel}.`,
+          url: leadershipOverviewUrl(planKey),
+        }
+      : null,
+    eligibleOutstandingCount: outstanding.length,
+    assignedCount: plan.team.length,
+    reminderOffsets: activeMemberReminderHours(settings),
+    leadershipSummaryHoursBefore: settings.leadershipSummaryHoursBefore,
+    defaults: CHOIR_PREPARATION_REMINDER_DEFAULTS,
   };
 }
 

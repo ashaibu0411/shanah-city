@@ -413,7 +413,7 @@ export function ChoirWorshipLeaderStudioPage({ groupId }: { groupId: string }) {
             href={choirTeamReadinessHref(groupId)}
             label="Open Team Readiness"
             secondaryHref={`${choirTeamReadinessHref(groupId)}?tab=settings`}
-            secondaryLabel="Notification settings"
+            secondaryLabel="Preparation Reminders"
           />
           <TabPanel
             title="Team & Availability"

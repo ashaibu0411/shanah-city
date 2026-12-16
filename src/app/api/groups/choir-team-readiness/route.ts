@@ -7,9 +7,18 @@ import {
   previewPreparationReminderCopy,
 } from "@/lib/choir-preparation-notify-server";
 import { buildChoirTeamReadinessOverview } from "@/lib/choir-team-readiness-server";
-import { saveChoirPreparationReminderSettings } from "@/lib/stores/choir-preparation-reminders-db";
+import {
+  CHOIR_PREPARATION_REMINDER_DEFAULTS,
+  saveChoirPreparationReminderSettings,
+} from "@/lib/stores/choir-preparation-reminders-db";
 import { listWorshipPlans } from "@/lib/worship-server";
 import { assertCanViewTeamReadiness } from "@/lib/choir-team-readiness-server";
+
+function parseHours(value: unknown): number[] {
+  if (!Array.isArray(value)) return [...CHOIR_PREPARATION_REMINDER_DEFAULTS.hoursBeforeRehearsal];
+  const hours = value.map(Number).filter((n: number) => Number.isFinite(n) && n > 0);
+  return hours.length > 0 ? hours : [...CHOIR_PREPARATION_REMINDER_DEFAULTS.hoursBeforeRehearsal];
+}
 
 export async function GET(request: Request) {
   const cookieStore = await cookies();
@@ -52,18 +61,32 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid group." }, { status: 400 });
   }
 
-  if (action === "save_settings") {
-    const hours = Array.isArray(body.hoursBeforeRehearsal)
-      ? body.hoursBeforeRehearsal.map(Number).filter((n: number) => Number.isFinite(n) && n > 0)
-      : [48, 24, 3];
+  if (action === "save_settings" || action === "restore_defaults") {
+    const defaults = CHOIR_PREPARATION_REMINDER_DEFAULTS;
+    const useDefaults = action === "restore_defaults";
+    const hours = useDefaults
+      ? [...defaults.hoursBeforeRehearsal]
+      : parseHours(body.hoursBeforeRehearsal);
     await saveChoirPreparationReminderSettings(groupId, {
-      enabled: Boolean(body.enabled),
-      onPublish: Boolean(body.onPublish),
-      hoursBeforeRehearsal: hours.length > 0 ? hours : [48, 24, 3],
-      leadershipSummaryHoursBefore: Number(body.leadershipSummaryHoursBefore) || 2,
+      enabled: useDefaults ? defaults.enabled : Boolean(body.enabled),
+      onPublish: useDefaults ? defaults.onPublish : Boolean(body.onPublish),
+      remindAt48h: useDefaults ? defaults.remindAt48h : body.remindAt48h !== false,
+      remindAt24h: useDefaults ? defaults.remindAt24h : body.remindAt24h !== false,
+      remindAt3h: useDefaults ? defaults.remindAt3h : body.remindAt3h !== false,
+      leadershipSummaryEnabled: useDefaults
+        ? defaults.leadershipSummaryEnabled
+        : body.leadershipSummaryEnabled !== false,
+      hoursBeforeRehearsal: hours,
+      leadershipSummaryHoursBefore: useDefaults
+        ? defaults.leadershipSummaryHoursBefore
+        : Number(body.leadershipSummaryHoursBefore) || 2,
       updatedBy: user.id,
     });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({
+      ok: true,
+      restored: useDefaults,
+      message: useDefaults ? "Recommended defaults restored." : "Notification settings saved.",
+    });
   }
 
   if (action === "remind_pending" || action === "follow_up") {

@@ -56,8 +56,20 @@ export type ChoirTeamReadinessOverview = {
   reminderSettings: {
     enabled: boolean;
     onPublish: boolean;
+    remindAt48h: boolean;
+    remindAt24h: boolean;
+    remindAt3h: boolean;
+    leadershipSummaryEnabled: boolean;
     hoursBeforeRehearsal: number[];
     leadershipSummaryHoursBefore: number;
+    lastSchedulerAt: string | null;
+    lastSchedulerResult: Record<string, unknown> | null;
+  };
+  recipientPreview: {
+    assignedCount: number;
+    eligibleOutstandingCount: number;
+    unavailableCount: number;
+    fullyPreparedCount: number;
   };
   deliveryHistory: ChoirPreparationDeliveryRow[];
   history: Array<{
