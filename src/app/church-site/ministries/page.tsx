@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { ChurchPageIntro, ChurchSectionHeading } from "@/components/church-site/ChurchSiteFrame";
+import { ChurchPageIntro } from "@/components/church-site/ChurchSiteFrame";
 import { churchPhotos, ministryPhotographs } from "@/lib/church-section-artwork";
+import "./ministries.css";
 
 export const metadata: Metadata = {
   title: "Ministries | Shanah City Church",
@@ -9,9 +10,13 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://shanahcity.org/ministries" },
 };
 
+function ministryAnchor(title: string) {
+  return `ministry-${title.toLowerCase().replace(/\x27/g, "").replace(/[^a-z0-9]+/g, "-").replace(/-+$/, "")}`;
+}
+
 export default function MinistriesWebsite() {
   return (
-    <main className="church-interior">
+    <main className="church-interior church-ministries">
       <ChurchPageIntro
         eyebrow="Belong. Grow. Serve."
         title="There's a place for you."
@@ -19,42 +24,60 @@ export default function MinistriesWebsite() {
         image={churchPhotos.ministriesIntro.src}
         imagePosition={churchPhotos.ministriesIntro.position}
       />
-      <section className="mx-auto max-w-[1210px] px-6 py-20">
-        <ChurchSectionHeading
-          eyebrow="Get connected"
-          title="Find your community."
-          description="Our ministries create opportunities for people of all ages to grow in faith and serve with purpose."
-        />
-        <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {ministryPhotographs.map((ministry) => (
-            <article key={ministry.title} className="overflow-hidden rounded-[26px] border border-slate-200 bg-white">
-              <div className="church-ministry-photo" style={{ aspectRatio: `${ministry.width} / ${ministry.height}` }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={ministry.image}
-                  alt=""
-                  width={ministry.width}
-                  height={ministry.height}
-                />
-              </div>
-              <div className="p-7">
-                <p className="text-xs font-extrabold uppercase tracking-[0.17em] text-[#0a77ad]">{ministry.subtitle}</p>
-                <h3 className="mt-3 font-display text-2xl font-semibold">{ministry.title}</h3>
-                <p className="mt-3 min-h-[72px] text-sm leading-7 text-slate-600">{ministry.body}</p>
-                <a href="/contact" className="mt-6 inline-flex border-b-2 border-[#106c9a] pb-1 text-sm font-bold text-[#096392]">
-                  Ask about joining
-                </a>
-              </div>
-            </article>
-          ))}
+      <section className="church-section church-ministries-directory" aria-labelledby="ministry-directory-title">
+        <div className="church-width">
+          <header className="church-ministry-intro">
+            <h2 id="ministry-directory-title">Find your community.</h2>
+            <p>Our ministries create opportunities for people of all ages to grow in faith and serve with purpose.</p>
+          </header>
+          <nav className="church-ministry-nav" aria-label="Explore ministries">
+            {ministryPhotographs.map((ministry) => (
+              <a key={ministry.title} href={`#${ministryAnchor(ministry.title)}`}>{ministry.title}</a>
+            ))}
+          </nav>
+          <div className="church-ministry-directory-grid">
+            {ministryPhotographs.map((ministry) => (
+              <article key={ministry.title} id={ministryAnchor(ministry.title)} className="church-ministry-entry">
+                <div className="church-ministry-artwork">
+                  {/* Keep every approved photograph intact, including portrait compositions and artwork. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={ministry.image}
+                    alt=""
+                    width={ministry.width}
+                    height={ministry.height}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+                <div className="church-ministry-copy">
+                  <p className="church-ministry-subtitle">{ministry.subtitle}</p>
+                  <h3>{ministry.title}</h3>
+                  <p>{ministry.body}</p>
+                  <a
+                    href={`/contact?ministry=${encodeURIComponent(ministry.title)}#contact-form`}
+                    aria-label={`Ask about joining ${ministry.title}`}
+                    className="church-button church-button-outline"
+                  >
+                    Ask about joining
+                  </a>
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
-      <section className="bg-[#161616] px-6 py-16 text-center text-white">
-        <h2 className="font-display text-3xl font-semibold">Ready to get connected?</h2>
-        <p className="mt-4 text-white/90">Tell our team which ministry interests you.</p>
-        <a href="/contact" className="mt-7 inline-flex rounded-full bg-[#f2d19a] px-7 py-3.5 text-sm font-extrabold text-[#0b3554]">
-          Connect With Us
-        </a>
+      <section className="church-section church-dark church-ministry-connect">
+        <div className="church-width">
+          <div>
+            <h2>Ready to get connected?</h2>
+            <p>Tell our team which ministry interests you, or join us in person to meet the Shanah City community.</p>
+          </div>
+          <div className="church-actions">
+            <a href="/contact" className="church-button">Connect With Us</a>
+            <a href="/visit" className="church-button church-button-outline">Plan Your Visit</a>
+          </div>
+        </div>
       </section>
     </main>
   );
