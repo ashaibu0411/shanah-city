@@ -3,7 +3,8 @@ import { SaveChurchContact } from "@/components/communications/SaveChurchContact
 import { ChurchPageIntro, ChurchSectionHeading } from "@/components/church-site/ChurchSiteFrame";
 import { WebsiteContactForm } from "@/components/church-site/WebsiteContactForm";
 import { site } from "@/lib/site";
-import { ministryPhotographs } from "@/lib/church-section-artwork";
+import { churchPhotos, ministryPhotographs } from "@/lib/church-section-artwork";
+import "./contact.css";
 
 export const metadata: Metadata = {
   title: "Contact Us | Shanah City Church",
@@ -22,7 +23,8 @@ export default async function ContactWebsite({ searchParams }: { searchParams: P
         eyebrow="We're here for you"
         title="Let's connect."
         description="Questions, prayer requests, or planning your first Sunday? We would love to hear from you."
-        image="/home/home-gallery-23.jpg"
+        image={churchPhotos.congregation.src}
+        imagePosition={churchPhotos.congregation.position}
       />
       <section className="mx-auto grid max-w-[1210px] gap-12 px-6 py-20 lg:grid-cols-2">
         <div>
