@@ -10,6 +10,7 @@ import type {
 } from "@/lib/kids-types";
 import type { KidsAttendanceSummary } from "@/lib/kids-server";
 import "@/components/kids/kids-workspace.css";
+import { KidsCurriculumReview } from "@/components/kids/KidsCurriculumReview";
 import { KidsArrivalQueue } from "@/components/kids/KidsArrivalQueue";
 import { KidsParentAlerts } from "@/components/kids/KidsParentAlerts";
 import { Button, Card } from "@/components/ui";
@@ -770,6 +771,7 @@ export function KidsMinistryPanel({
 
           {tab === "lessons" && (
             <div className="space-y-6">
+              <KidsCurriculumReview />
               <label className="block text-sm font-semibold text-night-700">
                 Lesson week
                 <input
