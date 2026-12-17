@@ -83,6 +83,7 @@ test("public ministry directory keeps artwork, accessible navigation and selecte
       await page.evaluate(() => document.fonts.ready);
       await navigation.getByRole("link", { name: "Shanah Kids & Teens" }).click();
       await expect(page).toHaveURL(/#ministry-shanah-kids-teens$/);
+      await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: path.join(artifacts, view.name + "-directory.png"), fullPage: true });
       const href = await directory.getByRole("link", { name: "Ask about joining Shanah Kids & Teens" }).getAttribute("href");
       // Local QA uses the explicit public route; the custom domain rewrites /contact to that route.
@@ -92,7 +93,15 @@ test("public ministry directory keeps artwork, accessible navigation and selecte
       await subject.fill("Question about volunteering");
       await expect(subject).toHaveValue("Question about volunteering");
       // No contact inquiry or communications are sent by this test.
-      await page.screenshot({ path: path.join(artifacts, view.name + "-contact.png") });
+      const form = page.locator("#contact-form form");
+      await expect(form).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(subject).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(subject).toHaveCSS("color", "rgb(22, 22, 22)");
+      await expect(form.getByRole("heading", { name: "Send us a message" })).toHaveCSS("color", "rgb(22, 22, 22)");
+      const heroPhoto = page.locator(".church-page-intro > img");
+      await expect.poll(() => heroPhoto.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
+      await heroPhoto.evaluate((img: HTMLImageElement) => img.decode());
+      await form.screenshot({ path: path.join(artifacts, view.name + "-contact.png"), style: ".church-header, .church-skip { visibility: hidden !important; }" });
       await page.goto("/church-site/contact?ministry=unknown", { waitUntil: "domcontentloaded" });
       await expect(page.locator("#contact-form").getByLabel("Subject *")).toHaveValue("");
     } finally {
