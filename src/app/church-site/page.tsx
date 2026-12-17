@@ -71,20 +71,25 @@ export default async function ChurchSitePage() {
 
     <BuildingCampaignFeature />
 
-    <div className="church-miracle-slot">
-      <a className="church-miracle-card" href="/miracle-wall">
-        {/* Approved artwork stays intact. The square card letterboxes it on the original blue. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={miracleWallFlyer}
-          alt="Shanah City Miracle Wall. God Can Do Anything."
-          width={1024}
-          height={576}
-          decoding="async"
-        />
-        <span>Visit the Miracle Wall</span>
-      </a>
-    </div>
+    <section className="church-section church-miracle-slot" aria-labelledby="church-miracle-title">
+      <div className="church-width church-split">
+        <a className="church-miracle-card" href="/miracle-wall" aria-label="Visit the Miracle Wall">
+          {/* Display the original approved artwork at its natural aspect ratio. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={miracleWallFlyer} alt="Shanah City Miracle Wall. God Can Do Anything." width={1024} height={576} loading="lazy" decoding="async" />
+        </a>
+        <div className="church-miracle-description">
+          <h2 id="church-miracle-title">Miracle Wall</h2>
+          <p className="church-miracle-lead">A place to pray, believe and testify.</p>
+          <p>You don’t have to face life’s challenges alone. Share a prayer request, stand in prayer with others and be encouraged by testimonies of God’s faithfulness.</p>
+          <p>Whether you are believing God for a breakthrough or celebrating an answered prayer, there is a place for you on the Miracle Wall.</p>
+          <div className="church-actions">
+            <a className="church-button" href="/miracle-wall">Explore the Miracle Wall</a>
+            <a className="church-button church-button-outline" href="/miracle-wall#share-request">Share a prayer request</a>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <section className="church-section church-location">
       <div className="church-width church-split">
