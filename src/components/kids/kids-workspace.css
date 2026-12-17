@@ -611,3 +611,12 @@ html.dark .kids-choice:focus-visible, html.dark .kids-secondary-link:focus-visib
   .kids-curriculum-picker .kids-choice-grid:not(.kids-months) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .kids-hero-main .kids-service { flex: 0 0 240px; }
 }
+
+/* Pastel surfaces remain light in both themes; preserve contrast for safety labels. */
+html.dark .kids-shell .kids-scroll .kids-room :is(span, strong),
+html.dark .kids-shell .kids-scroll .kids-safety :is(li, span, strong) { color: #1f2937; }
+html.dark .kids-shell .kids-scroll .kids-orb { color: #9a3412; }
+html.dark .kids-shell .kids-scroll .kids-flag-allergy { color: #9a3412; }
+html.dark .kids-shell .kids-scroll .kids-flag-medical { color: #991b1b; }
+.kids-load-warning { padding: 10px 12px; margin-bottom: 10px; border-radius: 10px; border: 1px solid var(--kids-line); background: var(--kids-card); color: var(--kids-ink); font-size: 14px; }
+.kids-load-warning button { display: block; min-height: 44px; margin-top: 4px; font-weight: 700; text-decoration: underline; color: var(--kids-ink); }
