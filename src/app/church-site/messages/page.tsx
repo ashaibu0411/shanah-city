@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ChurchPageIntro, ChurchSectionHeading } from "@/components/church-site/ChurchSiteFrame";
-import { SermonArtwork } from "@/components/church-site/SermonArtwork";
+import { PublicSermonLibrary } from "@/components/church-site/PublicSermonLibrary";
+import "../media.css";
 import { getChannelSermons, type SermonVideo } from "@/lib/youtube-sermons-server";
 import { churchPhotos } from "@/lib/church-section-artwork";
 import { site } from "@/lib/site";
@@ -21,7 +22,7 @@ async function RecentSermons() {
   try {
     // Bound the visitor's wait while the existing source cascade handles upstream failures.
     sermons = await Promise.race([
-      getChannelSermons(6),
+      getChannelSermons(12),
       new Promise<SermonVideo[]>(resolve => { timeout = setTimeout(() => resolve([]), 3500); }),
     ]);
   } catch {
@@ -30,25 +31,16 @@ async function RecentSermons() {
     clearTimeout(timeout);
   }
 
-  if (!sermons.length) return <p className="mt-6">Browse recent messages on the Shanah City YouTube channel.</p>;
-
-  return <div className="church-event-grid mt-8">
-    {sermons.map(video => <article key={video.id} className="church-event-card">
-      <a href={video.watchUrl || site.social.youtube} target="_blank" rel="noopener noreferrer">
-        <SermonArtwork thumbnail={video.thumbnailUrl || undefined} />
-        <div className="church-event-card-copy"><h3>{video.title}</h3></div>
-      </a>
-    </article>)}
-  </div>;
+  return <PublicSermonLibrary videos={sermons} />;
 }
 
 export default function MessagesWebsite() {
-  return <main className="church-interior">
+  return <main className="church-interior church-media-page">
     <ChurchPageIntro eyebrow="Shanah City media" title="Messages & sermons"
       description="Watch recent messages and worship services from Shanah City Church." image={churchPhotos.sermons.src} imagePosition={churchPhotos.sermons.position} />
     <section className="church-section">
       <div className="church-width">
-        <ChurchSectionHeading eyebrow="Shanah City on demand" title="Recent sermons" />
+        <ChurchSectionHeading eyebrow="Shanah City on demand" title="Recent sermons" description="Watch and revisit messages from Shanah City. Explore the full channel for more." />
         <div className="church-actions">
           <a href={site.social.youtube} target="_blank" rel="noopener noreferrer" className="church-button">Browse on YouTube</a>
           <a href="/watch" className="church-button church-button-outline">Watch Live</a>
