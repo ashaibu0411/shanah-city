@@ -3,6 +3,13 @@ export const buildingCampaign = {
   title: "Building for Generations",
   theme: "2027 — Expansion",
   property: "15600 E Alameda Parkway, Aurora, Colorado",
+  image: {
+    src: "/building-fund/alameda-vision.webp",
+    width: 1536,
+    height: 1024,
+    alt: "Concept image of the proposed Alameda church building with Shanah City signage and cross",
+    caption: "Vision rendering of our proposed future home on East Alameda Parkway; Shanah City branding is illustrative.",
+  },
   goal: 1_000_000,
   goalLabel: "$1,000,000",
   path: "/building-fund",

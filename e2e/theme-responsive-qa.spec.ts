@@ -234,6 +234,12 @@ test("Alameda Building Fund public campaign and giving links", async ({ browser 
       await expect(page.getByRole("link", { name: "Give $100 to Building Fund", exact: true })).toHaveAttribute("href", "/give?category=building&amount=100");
       await expect(page.getByRole("link", { name: "Share on WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/\?text=/);
       await expect(page.locator(".church-building-campaign")).toBeVisible();
+      const campaignImage = page.locator(".church-building-hero .church-building-vision-image");
+      await expect(campaignImage).toHaveAttribute("src", /alameda-vision\.webp/);
+      await expect(campaignImage).toHaveAttribute("alt", /Concept image of the proposed Alameda church building/);
+      await expect.poll(() => campaignImage.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
+      await expect(page.locator("meta[property='og:image']")).toHaveAttribute("content", /alameda-vision\.webp/);
+      await expect(page.locator(".church-building-hero figcaption")).toContainText("branding is illustrative");
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
       await page.screenshot({ path: path.join(artifacts, view.name + "-campaign.png"), fullPage: true });
       // Direct public-home render uses the same layout header as the production domain rewrite.
@@ -249,6 +255,8 @@ test("Alameda Building Fund public campaign and giving links", async ({ browser 
       await expect(challenge.getByRole("link", { name: "Give $100", exact: true })).toHaveAttribute("href", "/give?category=building&amount=100");
       await expect(challenge.getByRole("link", { name: "Give another amount", exact: true })).toHaveAttribute("href", "/give?category=building");
       expect(await feature.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(2);
+      await expect(feature.locator(".church-building-vision-image")).toHaveAttribute("src", /alameda-vision\.webp/);
+      await expect(feature.locator("figcaption")).toContainText("branding is illustrative");
       await feature.locator("img").scrollIntoViewIfNeeded();
       await expect.poll(() => feature.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
       await feature.screenshot({ path: path.join(artifacts, view.name + "-homepage-feature.png") });
