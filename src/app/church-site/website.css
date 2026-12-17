@@ -507,3 +507,31 @@ a.church-flyer-open { display: block; color: inherit; text-decoration: none; }
   .church-building-amounts { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .church-building-feature .church-actions, .church-building-campaign .church-actions { display: grid; grid-template-columns: minmax(0,1fr); }
 }
+
+/* Homepage $100 challenge: distinct from verified fundraising progress. */
+.church-building-challenge {
+  background: var(--church-paper);
+  border: 1px solid #d5d5d5;
+  border-radius: 18px;
+  padding: clamp(18px, 3vw, 28px);
+  margin-top: 24px;
+  color: var(--church-ink);
+}
+.church-website .church-building-challenge h3 {
+  color: var(--church-blue);
+  font-weight: 800;
+  font-size: clamp(1.2rem, 2vw, 1.5rem);
+  margin-bottom: 8px;
+}
+.church-website .church-building-challenge-math {
+  font-size: clamp(1.65rem, 3.2vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -.035em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 12px;
+}
+.church-building-challenge p + p { margin-top: 12px; }
+.church-building-challenge-note { font-size: .875rem; line-height: 1.5; }
+.church-building-challenge .church-actions { margin-top: 18px; }
+.church-building-challenge .church-actions .church-button { flex: 1 1 auto; }
