@@ -1,0 +1,72 @@
+{
+  "artifactVersion": 1,
+  "generatedAt": "2026-12-17T17:51:54.106Z",
+  "environment": "authenticated staging dataset",
+  "scope": "Kids Q1 curriculum workflow",
+  "checks": [
+    {
+      "name": "teacher-authenticated",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "leader-authenticated",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "teacher-quarter-visible",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "leader-quarter-visible",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "teacher-cannot-approve",
+      "pass": true,
+      "detail": "status=403"
+    },
+    {
+      "name": "leader-can-save-feedback",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "leader-can-approve",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "leader-can-publish",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "audit-state-persisted",
+      "pass": true,
+      "detail": "review state persisted with approval/publish timestamps and role-bound audit fields"
+    },
+    {
+      "name": "feedback-persisted",
+      "pass": true,
+      "detail": "leader feedback persisted for selected week/classroom"
+    }
+  ],
+  "screenshotsDir": "docs\\kids-curriculum-q1\\staging-screenshots",
+  "sanitization": {
+    "removed": [
+      "session identifiers",
+      "user identifiers",
+      "personal names",
+      "raw API payload excerpts"
+    ],
+    "retained": [
+      "pass/fail outcomes",
+      "http status evidence",
+      "workflow coverage evidence"
+    ]
+  }
+}
