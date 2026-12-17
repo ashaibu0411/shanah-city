@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { SermonArtwork } from "@/components/church-site/SermonArtwork";
 import { formatSermonTitle, type SermonVideo } from "@/lib/youtube-sermons-shared";
 import { site } from "@/lib/site";
 
+const subscribeToHydration = () => () => {};
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric", timeZone: "America/Denver",
 });
@@ -16,6 +17,8 @@ function MessageDate({ video }: { video: SermonVideo }) {
 
 export function PublicSermonLibrary({ videos }: { videos: SermonVideo[] }) {
   const [query, setQuery] = useState("");
+  // Disable search until client listeners are attached, including streamed page hydration.
+  const hydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false);
   const normalized = query.trim().toLowerCase();
   if (!videos.length) return (
     <div className="church-media-empty" role="status">
@@ -28,7 +31,7 @@ export function PublicSermonLibrary({ videos }: { videos: SermonVideo[] }) {
   return <div className="church-sermon-library">
     {videos.length > 1 && <div className="church-sermon-search">
       <label htmlFor="church-sermon-search">Search recent messages</label>
-      <input id="church-sermon-search" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search by sermon title" />
+      <input id="church-sermon-search" type="search" disabled={!hydrated} value={query} onChange={event => setQuery(event.target.value)} placeholder="Search by sermon title" />
     </div>}
     {!normalized && <article className="church-sermon-feature" aria-label="Featured recent message">
       <a className="church-sermon-art" href={featured.watchUrl || site.social.youtube} target="_blank" rel="noopener noreferrer" aria-label={`Watch ${formatSermonTitle(featured.title)}`}>

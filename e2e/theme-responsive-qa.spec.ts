@@ -467,6 +467,7 @@ test("public media makes official channel, recent messages and service schedule 
         await expect(media.getByRole("article", { name: "Featured recent message" })).toBeVisible();
         const search = media.getByLabel("Search recent messages");
         if (await search.count()) {
+          await expect(search).toBeEnabled({ timeout: 15000 });
           await search.fill("zzz_no_matching_sermon_12345");
           await expect(media.getByText("0 messages found")).toBeVisible();
           await search.fill("");
