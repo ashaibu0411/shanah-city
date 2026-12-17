@@ -15,6 +15,7 @@ const footerLinks = [
   ...(miracleWallClientEnabled() ? [{ label: "Miracle Wall", href: "/miracle-wall" }] : []),
   { label: "Download the App", href: "/app" },
   { label: "Giving", href: "/giving" },
+  { label: "Building Fund", href: "/building-fund" },
 ];
 
 export function ChurchSiteFrame({
