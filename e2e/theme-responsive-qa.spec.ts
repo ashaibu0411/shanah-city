@@ -207,3 +207,44 @@ test("Kids teacher overview and curriculum library are easy to reach", async ({ 
   await page.goto("/kids-ministry?tab=curriculum", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Growing in God" })).toBeVisible({ timeout: 30_000 });
 });
+
+
+test("Alameda Building Fund public campaign and giving links", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const artifacts = path.join(ARTIFACTS, "building-campaign");
+  mkdirSync(artifacts, { recursive: true });
+  for (const view of [
+    { name: "mobile-light", width: 390, height: 844, theme: "light" },
+    { name: "mobile-dark", width: 390, height: 844, theme: "dark" },
+    { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+    { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    try {
+      await context.addInitScript((theme) => { localStorage.setItem("shanah-app-theme", theme); }, view.theme);
+      const page = await context.newPage();
+      // Keep checks deterministic without external media requests. The watch link remains live.
+      await page.route("https://www.youtube-nocookie.com/**", route => route.fulfill({ status: 200, contentType: "text/html", body: "<html><body>Video player placeholder for layout QA</body></html>" }));
+      await page.goto("/building-fund", { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("heading", { name: "Building for Generations.", exact: true })).toBeVisible();
+      await expect(page.locator(".church-building-target .church-building-goal")).toHaveText("$1,000,000");
+      await expect(page.getByText("15600 E Alameda Parkway, Aurora, Colorado")).toBeVisible();
+      await expect(page.getByTitle("Shanah City Building Fund promotional video")).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/sAetmKxXB6w");
+      await expect(page.getByRole("link", { name: "Watch on YouTube" })).toHaveAttribute("href", "https://www.youtube.com/watch?v=sAetmKxXB6w");
+      await expect(page.getByRole("link", { name: "Give $100 to Building Fund", exact: true })).toHaveAttribute("href", "/give?category=building&amount=100");
+      await expect(page.getByRole("link", { name: "Share on WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/\?text=/);
+      await expect(page.locator(".church-building-campaign")).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await page.screenshot({ path: path.join(artifacts, view.name + "-campaign.png"), fullPage: true });
+      // Direct public-home render uses the same layout header as the production domain rewrite.
+      await page.setExtraHTTPHeaders({ "x-shanah-public-home": "1" });
+      await page.goto("/church-site", { waitUntil: "domcontentloaded" });
+      const feature = page.locator(".church-building-feature");
+      await expect(feature).toBeVisible();
+      await expect(feature.getByRole("link", { name: "Explore the building vision" })).toHaveAttribute("href", "/building-fund");
+      await feature.screenshot({ path: path.join(artifacts, view.name + "-homepage-feature.png") });
+    } finally {
+      await context.close();
+    }
+  }
+});
