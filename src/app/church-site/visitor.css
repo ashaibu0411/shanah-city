@@ -1,0 +1,112 @@
+/* Public visitor pages only. Preserve the shared member-app About content and interactions. */
+.church-website .church-about {
+  --sc-brand-font: var(--church-body), sans-serif;
+  --font-display: var(--church-display), sans-serif;
+}
+.church-website .church-about > main {
+  max-width: 1320px;
+  padding: clamp(24px, 4vw, 52px) max(20px, 4.2vw) clamp(44px, 6vw, 88px);
+  margin-inline: auto;
+}
+.church-website .church-about > main > header > div:first-child {
+  border-radius: var(--church-radius);
+}
+.church-website .church-about > main > header > div:nth-child(2) { max-width: 100%; }
+.church-website .church-about h1 {
+  font-family: var(--church-display), sans-serif;
+  font-weight: 700;
+  font-size: clamp(2.5rem, 6vw, 5rem);
+  line-height: 1.02;
+  letter-spacing: -.015em;
+  max-width: 19ch;
+  text-wrap: balance;
+}
+.church-website .church-about section > h2:not(.about-identity-kicker),
+.church-website .church-about #meaning-of-shanah h2,
+.church-website .church-about .about-identity-headline {
+  font-family: var(--church-display), sans-serif;
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.015em;
+  text-wrap: balance;
+}
+.church-website .church-about > main > section {
+  padding-block: clamp(30px, 5vw, 66px);
+  scroll-margin-top: 108px;
+}
+.church-website .church-about > main > section:last-child { margin-top: 32px; }
+.church-website .church-about nav[aria-label="Explore About Shanah City"] {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: visible;
+  gap: 8px;
+  margin-top: 24px;
+}
+.church-website .church-about nav[aria-label="Explore About Shanah City"] a {
+  min-height: 44px;
+  border-radius: 5px;
+  white-space: normal;
+  font-weight: 650;
+  color: var(--church-ink);
+}
+.church-website .church-about nav[aria-label="Explore About Shanah City"] a:hover {
+  border-color: var(--church-blue);
+  color: var(--church-blue);
+}
+.church-website .church-about .about-identity {
+  --ai-ink: var(--church-ink);
+  --ai-muted: #444;
+  --ai-clay: #1344bf;
+  --ai-line: #d6d6d6;
+}
+.church-website .church-about .about-identity-quote blockquote {
+  font-family: var(--church-body), sans-serif;
+}
+.church-website .church-about .about-pillar h3 {
+  font-family: var(--church-display), sans-serif;
+  font-size: 1.65rem;
+}
+.church-website .church-visit .church-visit-details {
+  align-items: start;
+}
+.church-website .church-visit .church-visit-service {
+  padding: clamp(22px, 4vw, 42px);
+  background: var(--church-soft);
+  border-radius: var(--church-radius);
+  min-width: 0;
+}
+.church-website .church-visit .church-visit-service h2 { margin-top: 0; }
+.church-visit-schedule { display: grid; margin-block: 18px; }
+.church-visit-schedule > div { border-bottom: 1px solid #d1d1d1; padding-block: 14px; }
+.church-visit-schedule dt { font-weight: 700; }
+.church-visit-schedule dd { margin: 2px 0 0; color: #1344bf; font-weight: 600; }
+.church-visit-address { font-style: normal; font-weight: 700; }
+.church-visit .church-visit-service .church-actions { margin-top: 22px; }
+.church-visit-expectations { display: grid; gap: 18px; margin-top: 22px; }
+.church-visit-expectations article { border-top: 1px solid #d6d6d6; padding: 18px 0 0; }
+.church-visit-expectations h3 { font-family: var(--church-display), sans-serif; font-size: 1.5rem; font-weight: 700; line-height: 1.15; margin-bottom: 8px; }
+.church-visit #plan-a-visit { scroll-margin-top: 100px; }
+.church-visit-form { min-width: 0; background: var(--church-paper); border: 1px solid #d6d6d6; border-radius: var(--church-radius); padding: clamp(16px, 3vw, 30px); }
+.church-visit .church-visit-contact { text-align: center; }
+.church-visit-contact .church-actions { justify-content: center; margin-top: 20px; }
+@media (min-width: 900px) {
+  .church-website .church-about #our-story > .grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: center; gap: 45px; }
+  .church-website .church-about #leadership {
+    display: grid;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    grid-template-areas: "portrait label" "portrait title" "portrait description" "leaders leaders";
+    grid-template-rows: auto auto 1fr auto;
+    column-gap: clamp(28px, 5vw, 66px);
+    align-items: start;
+  }
+  .church-website .church-about #leadership > div:first-child { grid-area: portrait; width: 100%; margin: 0; }
+  .church-website .church-about #leadership > p:nth-child(2) { grid-area: label; }
+  .church-website .church-about #leadership > h2 { grid-area: title; }
+  .church-website .church-about #leadership > p:nth-child(4) { grid-area: description; }
+  .church-website .church-about #leadership > div:last-child { grid-area: leaders; margin-top: 28px; }
+}
+@media (max-width: 767px) {
+  .church-website .church-about nav[aria-label="Explore About Shanah City"] a { flex: 1 1 42%; text-align: center; }
+  .church-visit-service .church-actions { display: grid; grid-template-columns: minmax(0,1fr); }
+}
