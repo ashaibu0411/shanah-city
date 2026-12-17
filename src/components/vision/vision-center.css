@@ -24,6 +24,11 @@
   line-height: 1.5;
 }
 .vision-center-readable .vision-heading-meta { margin-top: 4px; }
+.dark .vision-center-readable .vision-heading,
+.dark .vision-center-readable .vision-index-link[aria-current="page"] {
+  background-color: #10264a;
+  color: #fff;
+}
 .vision-center-readable .vision-index-nav {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

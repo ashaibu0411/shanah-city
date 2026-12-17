@@ -36,4 +36,8 @@ assert.match(indexPage, /view=\{selectedView\}/, "Index view is selected via lin
 const css = readFileSync("src/components/vision/vision-center.css", "utf8");
 assert.match(css, /\.vision-center-readable \.vision-index-nav/);
 assert.match(css, /min-height: 44px/);
+assert.match(css, /\.dark \.vision-center-readable \.vision-heading,[\s\S]*?background-color: #10264a/,
+  "Dark mode keeps the white-text header on a true navy background instead of the gold accent token");
+assert.match(css, /\.dark \.vision-center-readable \.vision-index-link\[aria-current="page"\]/,
+  "Dark mode keeps the active section link's background and text contrast accessible");
 console.log("Vision Center premium readable layout checks passed.");
