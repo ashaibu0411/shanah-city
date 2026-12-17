@@ -99,6 +99,8 @@ export function KidsMinistryPanel({
   const [weekStarting, setWeekStarting] = useState(initialWeek ?? "");
   const [data, setData] = useState<MinistryData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const loadSequence = useRef(0);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -122,6 +124,8 @@ export function KidsMinistryPanel({
   const [securityCode, setSecurityCode] = useState("");
   const [pickupAdultName, setPickupAdultName] = useState("");
   const [photoIdVerified, setPhotoIdVerified] = useState(false);
+  const [pickupBusy, setPickupBusy] = useState(false);
+  const pickupInFlight = useRef(false);
 
   const [lessonAgeGroup, setLessonAgeGroup] = useState("");
   const [lessonTitle, setLessonTitle] = useState("");
@@ -142,25 +146,29 @@ export function KidsMinistryPanel({
   const [incidentParentUserId, setIncidentParentUserId] = useState("");
 
   const load = useCallback(async (options?: { silent?: boolean }) => {
-    const silent = options?.silent === true;
-    if (!silent) setLoading(true);
-    setError(null);
+    const sequence = ++loadSequence.current;
+    if (!options?.silent) setLoading(true);
     const params = new URLSearchParams({ service });
     if (weekStarting) params.set("week", weekStarting);
 
-    const response = await fetch(`/api/kids/ministry?${params.toString()}`);
-    const payload = await response.json();
-    if (!silent) setLoading(false);
-
-    if (!response.ok) {
-      if (!silent) setError(payload.error ?? "Could not load kids ministry data.");
-      return;
+    try {
+      const response = await fetch(`/api/kids/ministry?${params.toString()}`, { cache: "no-store" });
+      const payload = await response.json();
+      if (sequence !== loadSequence.current) return;
+      if (!response.ok) {
+        setLoadError(payload.error ?? "Could not load kids ministry data.");
+        return;
+      }
+      setData(payload);
+      setLoadError(null);
+      if (!weekStarting) setWeekStarting(payload.weekStarting);
+      if (!lessonAgeGroup && payload.ageGroups?.[0]) setLessonAgeGroup(payload.ageGroups[0]);
+      if (!incidentAgeGroup && payload.ageGroups?.[0]) setIncidentAgeGroup(payload.ageGroups[0]);
+    } catch {
+      if (sequence === loadSequence.current) setLoadError("Connection lost. Could not refresh kids ministry data.");
+    } finally {
+      if (sequence === loadSequence.current) setLoading(false);
     }
-
-    setData(payload);
-    if (!weekStarting) setWeekStarting(payload.weekStarting);
-    if (!lessonAgeGroup && payload.ageGroups?.[0]) setLessonAgeGroup(payload.ageGroups[0]);
-    if (!incidentAgeGroup && payload.ageGroups?.[0]) setIncidentAgeGroup(payload.ageGroups[0]);
   }, [service, weekStarting]);
 
   useEffect(() => {
@@ -278,6 +286,10 @@ export function KidsMinistryPanel({
   }
 
   async function verifyPickup() {
+    if (pickupInFlight.current) return;
+    pickupInFlight.current = true;
+    setPickupBusy(true);
+    try {
     setMessage(null);
     setError(null);
     const response = await fetch("/api/kids/ministry", {
@@ -301,7 +313,13 @@ export function KidsMinistryPanel({
     setSecurityCode("");
     setPickupAdultName("");
     setPhotoIdVerified(false);
-    load();
+    await load({ silent: true });
+    } catch {
+      setError("Pickup could not be confirmed. Do not release the child until checkout is verified. Refresh the roster before retrying.");
+    } finally {
+      pickupInFlight.current = false;
+      setPickupBusy(false);
+    }
   }
 
   async function saveLesson(publish: boolean) {
@@ -507,6 +525,13 @@ export function KidsMinistryPanel({
   );
   const dockTab = ["home", "checkin", "roster", "pickup"].includes(tab) ? tab : "more";
 
+  function openRoster(ageGroup = "all") {
+    setRosterRoom(ageGroup);
+    setRosterQuery("");
+    setRosterStatus("all");
+    openTab("roster");
+  }
+
   function openTab(next: TabId) {
     scrollRef.current?.scrollTo({ top: 0 });
     setTab(next);
@@ -527,7 +552,16 @@ export function KidsMinistryPanel({
         <h1>Shanah Kids</h1>
         {tab !== "curriculum" && <label className="kids-service">
           <span className="sr-only">Service</span>
-          <select value={service} onChange={(event) => setService(event.target.value)}>
+          <select value={service} disabled={pickupBusy || checkinBusy || Boolean(alertingId)} onChange={(event) => {
+            ++loadSequence.current;
+            setLoading(true);
+            setData(null);
+            setLoadError(null);
+            setPickupId(""); setSecurityCode(""); setPickupAdultName(""); setPhotoIdVerified(false);
+            setContactEntry(null); setDetailEntry(null);
+            setRosterRoom("all"); setRosterQuery(""); setRosterStatus("all");
+            setService(event.target.value);
+          }}>
             {(data?.services ?? ["Friday Evening", "Sunday Morning"]).map((item) => (
               <option key={item} value={item}>{item}</option>
             ))}
@@ -544,10 +578,14 @@ export function KidsMinistryPanel({
         <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{message}</p>
       )}
 
+      {loadError && (
+        <div className="kids-load-warning" role="alert">
+          {loadError} {data ? "Displayed counts may be out of date. Refresh before checking in or releasing a child." : ""}
+          <button type="button" onClick={() => void load()} disabled={loading}>Retry loading</button>
+        </div>
+      )}
       {loading || !data ? (
-        <Card>
-          <p className="text-sm text-night-600">Loading kids ministry dashboard...</p>
-        </Card>
+        loading ? <Card><p role="status" className="text-sm text-night-600">Loading kids ministry dashboard...</p></Card> : null
       ) : (
         <>
           {tab === "home" && (
@@ -570,15 +608,15 @@ export function KidsMinistryPanel({
               myLesson={data.myLesson ?? null}
               canManage={data.canManageKidsMinistry}
               onOpenCheckIn={() => openTab("checkin")}
-              onOpenRoster={() => { setRosterRoom("all"); openTab("roster"); }}
-              onOpenRoom={(ageGroup) => { setRosterRoom(ageGroup); openTab("roster"); }}
+              onOpenRoster={() => openRoster()}
+              onOpenRoom={openRoster}
               onOpenPickup={() => openTab("pickup")}
               onOpenTeam={() => openTab("team")}
               onOpenCurriculum={() => openTab("curriculum")}
               onOpenLessons={() => openTab("lessons")}
               onOpenContact={() => {
                 if (data.roster.length === 1) setContactEntry(data.roster[0]);
-                else openTab("roster");
+                else openRoster();
               }}
             />
           )}
@@ -681,7 +719,7 @@ export function KidsMinistryPanel({
                   className="mt-4 min-h-12 w-full"
                   onClick={teacherCheckIn}
                   disabled={
-                    checkinBusy ||
+                    checkinBusy || Boolean(loadError) ||
                     (linkedParentUserId && familyMemberId
                       ? false
                       : !childName.trim() ||
@@ -746,8 +784,8 @@ export function KidsMinistryPanel({
               <label className="mt-3 block text-sm font-semibold">Full name on photo ID<input value={pickupAdultName} onChange={e=>setPickupAdultName(e.target.value)} placeholder="Approved pickup adult name" className="mt-1 w-full rounded-xl border p-3"/></label>
               <label className="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" checked={photoIdVerified} onChange={e=>setPhotoIdVerified(e.target.checked)}/><span>I personally checked the adult’s photo ID against the approved pickup list. The adult is authorized and there is no known safety restriction.</span></label>
               <p className="mt-2 text-sm text-red-700">If the adult is not approved, do not release the child. Contact the verified guardian and Kids Ministry leader.</p>
-              <Button className="mt-4" onClick={verifyPickup} disabled={!pickupId || !securityCode.trim() || !pickupAdultName.trim() || !photoIdVerified}>
-                Verify & check out
+              <Button className="mt-4" onClick={verifyPickup} disabled={pickupBusy || Boolean(loadError) || !pickupId || !securityCode.trim() || !pickupAdultName.trim() || !photoIdVerified}>
+                {pickupBusy ? "Verifying…" : "Verify & check out"}
               </Button>
             </Card>
           )}
