@@ -2,6 +2,8 @@ import { promises as fs } from "fs";
 import path from "path";
 import type {
   KidsAnnouncement,
+  KidsCurriculumFeedback,
+  KidsCurriculumReviewState,
   KidsLessonCompletion,
   KidsTeacherAssignment,
   KidsVolunteerProfile,
@@ -27,6 +29,8 @@ const ASSIGNMENTS = "kids-teacher-assignments.json";
 const VOLUNTEERS = "kids-volunteer-profiles.json";
 const COMPLETIONS = "kids-lesson-completions.json";
 const ANNOUNCEMENTS = "kids-announcements.json";
+const CURRICULUM_REVIEW = "kids-curriculum-review-q1-2027.json";
+const CURRICULUM_FEEDBACK = "kids-curriculum-feedback-q1-2027.json";
 
 export async function listKidsAssignments(options?: {
   serviceDate?: string;
@@ -106,4 +110,30 @@ export async function saveKidsAnnouncement(announcement: KidsAnnouncement) {
   else rows[index] = announcement;
   await writeJson(ANNOUNCEMENTS, rows);
   return announcement;
+}
+
+export async function listKidsCurriculumReviewStates() {
+  const rows = await readJson<KidsCurriculumReviewState[]>(CURRICULUM_REVIEW, []);
+  return rows.sort((a, b) => (a.weekIndex - b.weekIndex) || (a.roomIndex - b.roomIndex));
+}
+
+export async function saveKidsCurriculumReviewState(state: KidsCurriculumReviewState) {
+  const rows = await readJson<KidsCurriculumReviewState[]>(CURRICULUM_REVIEW, []);
+  const index = rows.findIndex((row) => row.weekIndex === state.weekIndex && row.roomIndex === state.roomIndex);
+  if (index === -1) rows.push(state);
+  else rows[index] = state;
+  await writeJson(CURRICULUM_REVIEW, rows);
+  return state;
+}
+
+export async function listKidsCurriculumFeedback() {
+  const rows = await readJson<KidsCurriculumFeedback[]>(CURRICULUM_FEEDBACK, []);
+  return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function saveKidsCurriculumFeedback(feedback: KidsCurriculumFeedback) {
+  const rows = await readJson<KidsCurriculumFeedback[]>(CURRICULUM_FEEDBACK, []);
+  rows.push(feedback);
+  await writeJson(CURRICULUM_FEEDBACK, rows);
+  return feedback;
 }

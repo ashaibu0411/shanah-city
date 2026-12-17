@@ -91,6 +91,30 @@ export type KidsLeaderSnapshot = {
   attentionItems: string[];
 };
 
+export type KidsCurriculumReviewState = {
+  weekIndex: number;
+  roomIndex: number;
+  status: "draft" | "in_review" | "approved" | "published";
+  approvedBy?: string;
+  approvedByName?: string;
+  approvedAt?: string;
+  publishedBy?: string;
+  publishedByName?: string;
+  publishedAt?: string;
+  updatedAt: string;
+};
+
+export type KidsCurriculumFeedback = {
+  id: string;
+  weekIndex: number;
+  roomIndex: number;
+  message: string;
+  category: "script" | "media" | "activity" | "printable" | "theology" | "general";
+  createdBy: string;
+  createdByName: string;
+  createdAt: string;
+};
+
 export function getServiceDateLabel(date = new Date()) {
   return date.toISOString().slice(0, 10);
 }

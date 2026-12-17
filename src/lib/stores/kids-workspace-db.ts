@@ -2,6 +2,8 @@ import { prisma } from "@/lib/db";
 import type {
   KidsAnnouncement,
   KidsAssignmentStatus,
+  KidsCurriculumFeedback,
+  KidsCurriculumReviewState,
   KidsLessonCompletion,
   KidsTeacherAssignment,
   KidsTeacherRole,
@@ -284,5 +286,113 @@ export async function saveKidsAnnouncement(announcement: KidsAnnouncement) {
     createdByName: record.createdByName,
     publishedAt: record.publishedAt?.toISOString(),
     createdAt: record.createdAt.toISOString(),
+  };
+}
+
+export async function listKidsCurriculumReviewStates() {
+  const rows = await prisma.kidsCurriculumReviewState.findMany({
+    orderBy: [{ weekIndex: "asc" }, { roomIndex: "asc" }],
+  });
+  return rows.map(
+    (row): KidsCurriculumReviewState => ({
+      weekIndex: row.weekIndex,
+      roomIndex: row.roomIndex,
+      status: row.status as KidsCurriculumReviewState["status"],
+      approvedBy: row.approvedBy ?? undefined,
+      approvedByName: row.approvedByName ?? undefined,
+      approvedAt: row.approvedAt?.toISOString(),
+      publishedBy: row.publishedBy ?? undefined,
+      publishedByName: row.publishedByName ?? undefined,
+      publishedAt: row.publishedAt?.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    }),
+  );
+}
+
+export async function saveKidsCurriculumReviewState(state: KidsCurriculumReviewState) {
+  const row = await prisma.kidsCurriculumReviewState.upsert({
+    where: {
+      weekIndex_roomIndex: {
+        weekIndex: state.weekIndex,
+        roomIndex: state.roomIndex,
+      },
+    },
+    create: {
+      weekIndex: state.weekIndex,
+      roomIndex: state.roomIndex,
+      status: state.status,
+      approvedBy: state.approvedBy,
+      approvedByName: state.approvedByName,
+      approvedAt: state.approvedAt ? new Date(state.approvedAt) : null,
+      publishedBy: state.publishedBy,
+      publishedByName: state.publishedByName,
+      publishedAt: state.publishedAt ? new Date(state.publishedAt) : null,
+      updatedAt: new Date(state.updatedAt),
+    },
+    update: {
+      status: state.status,
+      approvedBy: state.approvedBy,
+      approvedByName: state.approvedByName,
+      approvedAt: state.approvedAt ? new Date(state.approvedAt) : null,
+      publishedBy: state.publishedBy,
+      publishedByName: state.publishedByName,
+      publishedAt: state.publishedAt ? new Date(state.publishedAt) : null,
+      updatedAt: new Date(state.updatedAt),
+    },
+  });
+  return {
+    weekIndex: row.weekIndex,
+    roomIndex: row.roomIndex,
+    status: row.status as KidsCurriculumReviewState["status"],
+    approvedBy: row.approvedBy ?? undefined,
+    approvedByName: row.approvedByName ?? undefined,
+    approvedAt: row.approvedAt?.toISOString(),
+    publishedBy: row.publishedBy ?? undefined,
+    publishedByName: row.publishedByName ?? undefined,
+    publishedAt: row.publishedAt?.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export async function listKidsCurriculumFeedback() {
+  const rows = await prisma.kidsCurriculumFeedback.findMany({
+    orderBy: [{ createdAt: "desc" }],
+  });
+  return rows.map(
+    (row): KidsCurriculumFeedback => ({
+      id: row.id,
+      weekIndex: row.weekIndex,
+      roomIndex: row.roomIndex,
+      message: row.message,
+      category: row.category as KidsCurriculumFeedback["category"],
+      createdBy: row.createdBy,
+      createdByName: row.createdByName,
+      createdAt: row.createdAt.toISOString(),
+    }),
+  );
+}
+
+export async function saveKidsCurriculumFeedback(feedback: KidsCurriculumFeedback) {
+  const row = await prisma.kidsCurriculumFeedback.create({
+    data: {
+      id: feedback.id,
+      weekIndex: feedback.weekIndex,
+      roomIndex: feedback.roomIndex,
+      message: feedback.message,
+      category: feedback.category,
+      createdBy: feedback.createdBy,
+      createdByName: feedback.createdByName,
+      createdAt: new Date(feedback.createdAt),
+    },
+  });
+  return {
+    id: row.id,
+    weekIndex: row.weekIndex,
+    roomIndex: row.roomIndex,
+    message: row.message,
+    category: row.category as KidsCurriculumFeedback["category"],
+    createdBy: row.createdBy,
+    createdByName: row.createdByName,
+    createdAt: row.createdAt.toISOString(),
   };
 }
