@@ -1,0 +1,17 @@
+/* The visitor website retains its light palette even when the member app is dark. */
+.church-website #contact-form form {
+  background-color: var(--church-paper) !important;
+  color: var(--church-ink);
+  color-scheme: light;
+}
+.church-website #contact-form form :is(input, select, textarea) {
+  background-color: #fff !important;
+  color: #161616 !important;
+  border-color: #b4b4b4;
+}
+.church-website #contact-form form :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--church-blue);
+  outline-offset: 2px;
+}
+.church-website #contact-form form label { color: #161616; }
+.church-website #contact-form form h2 { color: #161616; }
