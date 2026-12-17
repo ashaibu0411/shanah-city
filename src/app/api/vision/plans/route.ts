@@ -266,13 +266,21 @@ export async function PATCH(request: Request) {
     if (!["accepted", "declined", "deferred"].includes(decision)) return invalid("Invalid decision.");
     const current = await prisma.visionComment.findFirst({ where: { id: commentId, planId } });
     if (!current || current.kind !== "idea") return invalid("This suggestion cannot be reviewed.");
-    const updated = await prisma.visionComment.update({
-      where: { id: commentId },
-      data: { decision, decisionNote: safeVisionString(body.note, 1000), decidedById: user.id, decidedAt: new Date() },
+    // A repeated click or concurrent retry of the same decision is a no-op.
+    // The conditional write and audit are atomic; only a real transition sends push.
+    const result = await prisma.$transaction(async tx => {
+      const changed = await tx.visionComment.updateMany({
+        where: { id: commentId, planId, kind: "idea", decision: { not: decision } },
+        data: { decision, decisionNote: safeVisionString(body.note, 1000), decidedById: user.id, decidedAt: new Date() },
+      });
+      const comment = await tx.visionComment.findUniqueOrThrow({ where: { id: commentId } });
+      const auditEvent = changed.count ? await tx.visionAuditEvent.create({
+        data: { planId, actorId: user.id, action: "idea-" + decision, detail: commentId },
+      }) : null;
+      return { comment, auditEvent };
     });
-    await audit(planId, user.id, "idea-" + decision, commentId);
-    if (updated.authorId !== user.id) await notifyVisionLeader(updated.authorId, planId, "decision", updated.id);
-    return NextResponse.json({ comment: updated });
+    if (result.auditEvent && result.comment.authorId !== user.id) await notifyVisionLeader(result.comment.authorId, planId, "decision", result.comment.id);
+    return NextResponse.json(result);
   }
   if (action === "update-plan") {
     if (plan.status === "approved") return invalid("An approved plan cannot be overwritten.");

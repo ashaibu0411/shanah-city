@@ -41,3 +41,20 @@ assert.match(css, /\.dark \.vision-center-readable \.vision-heading,[\s\S]*?back
 assert.match(css, /\.dark \.vision-center-readable \.vision-index-link\[aria-current="page"\]/,
   "Dark mode keeps the active section link's background and text contrast accessible");
 console.log("Vision Center premium readable layout checks passed.");
+
+const route = readFileSync("src/app/api/vision/plans/route.ts", "utf8");
+const decisionRoute = route.slice(route.indexOf('if (action === "decide-comment")'), route.indexOf('if (action === "update-plan")'));
+assert.match(hub, /aria-pressed=\{c\.decision === decision\}/, "The persisted choice is visibly and semantically selected");
+assert.match(hub, /disabled=\{busy \|\| c\.decision === decision\}/, "A saved choice cannot be clicked again");
+assert.match(hub, /Saving decision…/);
+assert.match(hub, /setSelected\(plan =>[\s\S]*?entry\.id === saved\.id \? saved : entry/, "Apply the server-confirmed update to the matching card");
+assert.match(hub, /decisionError\?\.commentId === c\.id && <p role="alert"/);
+for (const decision of ["accepted", "deferred", "declined"]) {
+  assert.ok(css.includes('.vision-decision-button[aria-pressed="true"][data-decision="' + decision + '"]'));
+  assert.ok(css.includes('.dark .vision-center-readable .vision-decision-button[aria-pressed="true"][data-decision="' + decision + '"]'));
+}
+assert.match(decisionRoute, /prisma\.\$transaction/);
+assert.match(decisionRoute, /decision: \{ not: decision \}/, "Concurrent same-decision requests must not rewrite the row");
+assert.match(decisionRoute, /changed\.count \? await tx\.visionAuditEvent\.create/);
+assert.match(decisionRoute, /if \(result\.auditEvent && result\.comment\.authorId !== user\.id\) await notifyVisionLeader/, "Only a real decision transition can send a notification");
+console.log("Vision Center decision selection and duplicate-write guards passed.");

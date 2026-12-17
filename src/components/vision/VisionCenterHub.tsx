@@ -21,12 +21,14 @@ type Assignment = {
 };
 type Comment = { id: string; authorId?: string; authorName: string; kind: string; sectionKey: string; body: string; referenceUrl?: string | null; decision: string; decisionNote?: string | null; decidedAt?: string | null; decidedById?: string | null; createdAt: string };
 type InboxFeedback = Comment & { planId: string; plan: { title: string } };
+type PastoralDecision = "accepted" | "deferred" | "declined";
+const pastoralDecisions: readonly PastoralDecision[] = ["accepted", "deferred", "declined"];
 type AuditEvent = { id: string; actorId: string; action: string; detail?: string | null; createdAt: string };
 type Plan = { id: string; createdById?: string; title: string; ministryKey: string; summary: string; content: string; status: string; version: number; assignments: Assignment[]; comments?: Comment[]; audits?: AuditEvent[]; _count?: { comments: number } };
 type Ministry = { key: string; title: string };
 type Leader = { id: string; name: string };
 type SearchMember = Leader & { email: string };
-type Result = { error?: string; plan?: Plan; plans?: Plan[]; ministries?: Ministry[]; isOwner?: boolean; leaders?: Leader[]; pastoralReviewers?: Leader[]; memberResults?: SearchMember[]; assignedCount?: number };
+type Result = { error?: string; comment?: Comment; auditEvent?: AuditEvent | null; plan?: Plan; plans?: Plan[]; ministries?: Ministry[]; isOwner?: boolean; leaders?: Leader[]; pastoralReviewers?: Leader[]; memberResults?: SearchMember[]; assignedCount?: number };
 
 function GrowingVisionTextarea({ value, className = "", ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -95,6 +97,9 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
   const [designLink, setDesignLink] = useState("");
   const [sectionKey, setSectionKey] = useState("general");
   const [feedbackNote, setFeedbackNote] = useState("");
+  const decisionLock = useRef(false);
+  const [savingDecision, setSavingDecision] = useState<{ commentId: string; decision: PastoralDecision } | null>(null);
+  const [decisionError, setDecisionError] = useState<{ commentId: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [editingVision, setEditingVision] = useState(false);
   const [notice, setNotice] = useState("");
@@ -183,6 +188,7 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
   }, [owner, planId, memberQuery, selectedMember]);
 
   async function run(method: string, data: Record<string, unknown>, reloadId?: string): Promise<boolean> {
+    if (decisionLock.current) return false;
     setBusy(true); setError(""); setNotice("");
     try {
       await request(method, data);
@@ -191,6 +197,32 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
       return true;
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save."); return false; }
     finally { setBusy(false); }
+  }
+
+  async function saveDecision(planId: string, comment: Comment, decision: PastoralDecision) {
+    if (busy || decisionLock.current || comment.decision === decision) return;
+    decisionLock.current = true;
+    setBusy(true);
+    setSavingDecision({ commentId: comment.id, decision });
+    setDecisionError(null);
+    try {
+      const result = await request("PATCH", { action: "decide-comment", planId, commentId: comment.id, decision, note: feedbackNote });
+      const saved = result.comment;
+      if (!saved || saved.id !== comment.id) throw new Error("Could not confirm the saved decision.");
+      // The server is authoritative. Update only this card (and its history) rather
+      // than reloading the whole plan and resetting the pastor's other drafts.
+      setSelected(plan => plan && plan.id === planId ? {
+        ...plan,
+        comments: plan.comments?.map(entry => entry.id === saved.id ? saved : entry),
+        audits: result.auditEvent ? [result.auditEvent, ...(plan.audits || [])].slice(0, 120) : plan.audits,
+      } : plan);
+    } catch (e) {
+      setDecisionError({ commentId: comment.id, message: (e instanceof Error ? e.message : "Could not confirm the decision.") + " Refresh to check the saved status before retrying." });
+    } finally {
+      decisionLock.current = false;
+      setSavingDecision(null);
+      setBusy(false);
+    }
   }
 
   const myAssignment = selected?.assignments?.[0];
@@ -574,12 +606,24 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
                   <button type="button" className={secondary} onClick={() => { setSectionKey(c.sectionKey); setCommentKind("question"); setCommentText(old => old || ("Reply to " + c.authorName + ": ")); commentFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Respond</button>
                   <p className="mt-3 whitespace-pre-wrap break-words text-[17px] leading-[1.8] text-slate-900 dark:text-slate-100">{c.body}</p>
                   {c.referenceUrl && <a href={c.referenceUrl} target="_blank" rel="noopener noreferrer" className="mt-3 block break-all text-base font-bold text-blue-700 underline">Open creative reference</a>}
-                  {c.kind === "idea" && <p className="mt-3 break-words text-base font-bold capitalize text-blue-800">Pastoral decision: {c.decision}{c.decisionNote ? " — " + c.decisionNote : ""}</p>}
-                  {owner && c.kind === "idea" && <div className="mt-3 flex flex-wrap gap-2">
-                    {(["accepted", "deferred", "declined"] as const).map(decision => (
-                      <button key={decision} type="button" disabled={busy} className="rounded-xl border border-slate-300 dark:border-slate-500 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-bold capitalize"
-                        onClick={() => void run("PATCH", { action: "decide-comment", planId: selected.id, commentId: c.id, decision, note: feedbackNote }, selected.id)}>{decision}</button>
-                    ))}
+                  {c.kind === "idea" && <div className="mt-3 space-y-2">
+                    <p className="vision-decision-status" data-decision={c.decision} role="status">
+                      {savingDecision?.commentId === c.id
+                        ? "Saving decision…"
+                        : c.decision === "pending" ? "Awaiting pastoral decision" : "Pastoral decision: " + c.decision.charAt(0).toUpperCase() + c.decision.slice(1) + " · Saved"}
+                    </p>
+                    {c.decisionNote && <p className="whitespace-pre-wrap break-words text-sm text-slate-700 dark:text-slate-200">{c.decisionNote}</p>}
+                    {owner && <div className="flex flex-wrap gap-2" role="group" aria-label="Pastoral decision" aria-busy={savingDecision?.commentId === c.id}>
+                      {pastoralDecisions.map(decision => (
+                        <button key={decision} type="button" data-decision={decision} aria-pressed={c.decision === decision}
+                          disabled={busy || c.decision === decision} className="vision-decision-button"
+                          onClick={() => void saveDecision(selected.id, c, decision)}>
+                          {c.decision === decision && <span aria-hidden="true">✓</span>}
+                          {decision.charAt(0).toUpperCase() + decision.slice(1)}
+                        </button>
+                      ))}
+                    </div>}
+                    {decisionError?.commentId === c.id && <p role="alert" className="text-sm font-medium text-clay-800 dark:text-clay-200">{decisionError.message}</p>}
                   </div>}
                 </article>)}
                 <form ref={commentFormRef} className="scroll-mt-28 space-y-5 border-t border-slate-200 dark:border-slate-600 pt-7" onSubmit={async e => { e.preventDefault(); const saved = await run("POST", { action: "comment", planId: selected.id, body: commentText, kind: commentKind, sectionKey, referenceUrl: designLink }, selected.id); if (saved) { setCommentText(""); setDesignLink(""); } }}>
