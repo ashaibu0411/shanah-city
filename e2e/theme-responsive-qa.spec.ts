@@ -442,3 +442,56 @@ test("public website typography, service information and navigation", async ({ b
     }
   }
 });
+
+
+test("public media makes official channel, recent messages and service schedule accessible", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const artifacts = path.join(ARTIFACTS, "public-media");
+  mkdirSync(artifacts, { recursive: true });
+  for (const view of [
+    { name: "mobile-dark", width: 390, height: 844, theme: "dark" },
+    { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    try {
+      await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+      const page = await context.newPage();
+      await page.setExtraHTTPHeaders({ "x-shanah-public-home": "1" });
+      await page.goto("/church-site/messages", { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("link", { name: "Browse on YouTube" })).toHaveAttribute("href", /youtube\.com\/@ShanahCity/);
+      const media = page.locator(".church-media-page");
+      const library = media.locator(".church-sermon-library, .church-media-empty");
+      await expect(library).toBeVisible({ timeout: 15000 });
+      if (await media.locator(".church-sermon-library").count()) {
+        await expect(media.getByRole("article", { name: "Featured recent message" })).toBeVisible();
+        const search = media.getByLabel("Search recent messages");
+        if (await search.count()) {
+          await search.fill("zzz_no_matching_sermon_12345");
+          await expect(media.getByText("0 messages found")).toBeVisible();
+          await search.fill("");
+          await expect(media.getByRole("article", { name: "Featured recent message" })).toBeVisible();
+        }
+      } else {
+        await expect(media.getByRole("link", { name: "Open YouTube" })).toHaveAttribute("href", /youtube\.com\/@ShanahCity/);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      const image = media.locator(".church-page-intro > img");
+      await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
+      await image.evaluate((img: HTMLImageElement) => img.decode());
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: path.join(artifacts, view.name + "-messages.png") });
+      await page.goto("/church-site/watch", { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("link", {name: "Watch on YouTube"})).toHaveAttribute("href", /youtube\.com/);
+      await expect(page.getByRole("link", {name: "Watch on Facebook"})).toHaveAttribute("href", /facebook\.com/);
+      await expect(page.locator(".church-live-schedule")).toContainText("Mountain Time");
+      await expect(page.getByRole("link", {name: "Browse past messages"})).toHaveAttribute("href", "/messages");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      const liveImage = page.locator(".church-page-intro > img");
+      await expect.poll(() => liveImage.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
+      await liveImage.evaluate((img: HTMLImageElement) => img.decode());
+      await page.screenshot({ path: path.join(artifacts, view.name + "-watch.png") });
+    } finally {
+      await context.close();
+    }
+  }
+});
