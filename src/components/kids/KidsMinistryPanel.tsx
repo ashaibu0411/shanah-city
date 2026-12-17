@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type {
   KidsIncident,
@@ -64,7 +64,8 @@ const tabs = [
   { id: "checkin", label: "Check in" },
   { id: "roster", label: "Roster" },
   { id: "pickup", label: "Pickup" },
-  { id: "lessons", label: "Lessons" },
+  { id: "curriculum", label: "Curriculum" },
+  { id: "lessons", label: "Weekly lessons" },
   { id: "classrooms", label: "Classrooms" },
   { id: "team", label: "Team" },
   { id: "leader", label: "Leader" },
@@ -78,12 +79,16 @@ type TabId = (typeof tabs)[number]["id"];
 export function KidsMinistryPanel({
   initialWeek,
   initialService,
+  initialTab,
 }: {
   initialWeek?: string;
   initialService?: string;
+  initialTab?: string;
 }) {
   const { user } = useAuth();
-  const [tab, setTab] = useState<TabId>("home");
+  const [tab, setTab] = useState<TabId>(initialTab === "curriculum" ? "curriculum" : initialTab === "lessons" ? "lessons" : "home");
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { scrollRef.current?.scrollTo({ top: 0 }); }, [tab]);
   const [moreOpen, setMoreOpen] = useState(false);
   const [contactEntry, setContactEntry] = useState<KidsRosterEntry | null>(null);
   const [detailEntry, setDetailEntry] = useState<KidsRosterEntry | null>(null);
@@ -497,12 +502,13 @@ export function KidsMinistryPanel({
   }
 
   const moreTabs = tabs.filter((item) =>
-    ["lessons", "classrooms", "team", "leader", "training", "incidents", "settings"].includes(item.id)
+    ["curriculum", "lessons", "classrooms", "team", "leader", "training", "incidents", "settings"].includes(item.id)
     && (item.id !== "leader" || data?.canManageKidsMinistry),
   );
   const dockTab = ["home", "checkin", "roster", "pickup"].includes(tab) ? tab : "more";
 
   function openTab(next: TabId) {
+    scrollRef.current?.scrollTo({ top: 0 });
     setTab(next);
     setMoreOpen(false);
     setContactEntry(null);
@@ -517,17 +523,19 @@ export function KidsMinistryPanel({
             Church App
           </Link>
         </div>
+        <div className="kids-hero-main">
         <h1>Shanah Kids</h1>
-        <label className="kids-service">
+        {tab !== "curriculum" && <label className="kids-service">
           <span className="sr-only">Service</span>
           <select value={service} onChange={(event) => setService(event.target.value)}>
             {(data?.services ?? ["Friday Evening", "Sunday Morning"]).map((item) => (
               <option key={item} value={item}>{item}</option>
             ))}
           </select>
-        </label>
+        </label>}
+        </div>
       </header>
-      <div className="kids-scroll">
+      <div className="kids-scroll" ref={scrollRef}>
 
       {error && (
         <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
@@ -566,6 +574,8 @@ export function KidsMinistryPanel({
               onOpenRoom={(ageGroup) => { setRosterRoom(ageGroup); openTab("roster"); }}
               onOpenPickup={() => openTab("pickup")}
               onOpenTeam={() => openTab("team")}
+              onOpenCurriculum={() => openTab("curriculum")}
+              onOpenLessons={() => openTab("lessons")}
               onOpenContact={() => {
                 if (data.roster.length === 1) setContactEntry(data.roster[0]);
                 else openTab("roster");
@@ -769,9 +779,16 @@ export function KidsMinistryPanel({
             </Card>
           )}
 
+          {tab === "curriculum" && (
+            <div className="kids-curriculum-wrap">
+              <KidsCurriculumReview initialRoom={data.attendance?.assignmentValid ? data.todayAssignment?.ageGroup : undefined} />
+              <button className="kids-secondary-link" type="button" onClick={() => openTab("lessons")}>Open weekly lessons</button>
+            </div>
+          )}
           {tab === "lessons" && (
-            <div className="space-y-6">
-              <KidsCurriculumReview />
+            <div className="kids-curriculum-wrap space-y-4">
+              <button type="button" className="kids-secondary-link" onClick={() => openTab("curriculum")}>Browse 2027 curriculum</button>
+              <h2 className="text-xl font-semibold text-[var(--color-ink)]">Weekly lessons</h2>
               <label className="block text-sm font-semibold text-night-700">
                 Lesson week
                 <input
@@ -781,11 +798,67 @@ export function KidsMinistryPanel({
                   className="mt-1 block rounded-xl border border-night-900/10 bg-sand-50 px-3 py-2.5 text-sm"
                 />
               </label>
+
+
+              <Card>
+                <h3 className="font-semibold text-night-900">This week&apos;s lessons</h3>
+                {data.lessons.length === 0 ? (
+                  <p className="mt-3 text-sm text-night-500">No service lessons have been published or saved for this week. The 2027 curriculum is available separately above.</p>
+                ) : (
+                  <ul className="mt-4 space-y-3">
+                    {data.lessons.map((lesson) => (
+                      <li key={lesson.id} className="rounded-xl bg-sand-50 px-4 py-3 text-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="font-semibold text-night-900">
+                            {lesson.ageGroup}: {lesson.title}
+                          </p>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                              lesson.status === "published"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-sand-200 text-night-700"
+                            }`}
+                          >
+                            {lesson.status}
+                          </span>
+                        </div>
+                        {lesson.memoryVerse && (
+                          <p className="mt-2 text-night-700">Memory verse: {lesson.memoryVerse}</p>
+                        )}
+                        {lesson.curriculum?.bibleStory && (
+                          <p className="mt-2 text-night-700">{lesson.curriculum.bibleStory}</p>
+                        )}
+                        {lesson.content && (
+                          <p className="mt-2 whitespace-pre-wrap text-night-700">{lesson.content}</p>
+                        )}
+                        {lesson.materialsUrl && (
+                          <a
+                            href={lesson.materialsUrl}
+                            className="mt-2 inline-block text-sm font-semibold text-blue-700 underline"
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Download teaching materials
+                          </a>
+                        )}
+                        <KidsLessonCompletionButton
+                          lesson={lesson}
+                          service={service}
+                          serviceDate={data.serviceDate ?? data.weekStarting}
+                          weekStarting={data.weekStarting}
+                          ageGroup={lesson.ageGroup}
+                          completions={data.completions ?? []}
+                          onComplete={() => void completeLesson(lesson, lesson.ageGroup)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
               {data.canManageKidsMinistry && (
-                <Card>
-                  <h2 className="font-display text-xl font-semibold text-night-900">
-                    Weekly lesson
-                  </h2>
+                <details className="kids-lesson-editor">
+                  <summary>Create or update a weekly lesson</summary>
+                  <div className="kids-lesson-editor-body">
                   <p className="mt-2 text-sm text-night-600">
                     Week of {data.weekStarting}. One lesson per age group.
                   </p>
@@ -855,64 +928,9 @@ export function KidsMinistryPanel({
                       Publish lesson
                     </Button>
                   </div>
-                </Card>
+                  </div>
+                </details>
               )}
-
-              <Card>
-                <h3 className="font-semibold text-night-900">This week&apos;s lessons</h3>
-                {data.lessons.length === 0 ? (
-                  <p className="mt-3 text-sm text-night-500">No lessons saved for this week yet.</p>
-                ) : (
-                  <ul className="mt-4 space-y-3">
-                    {data.lessons.map((lesson) => (
-                      <li key={lesson.id} className="rounded-xl bg-sand-50 px-4 py-3 text-sm">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="font-semibold text-night-900">
-                            {lesson.ageGroup}: {lesson.title}
-                          </p>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                              lesson.status === "published"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-sand-200 text-night-700"
-                            }`}
-                          >
-                            {lesson.status}
-                          </span>
-                        </div>
-                        {lesson.memoryVerse && (
-                          <p className="mt-2 text-night-700">Memory verse: {lesson.memoryVerse}</p>
-                        )}
-                        {lesson.curriculum?.bibleStory && (
-                          <p className="mt-2 text-night-700">{lesson.curriculum.bibleStory}</p>
-                        )}
-                        {lesson.content && (
-                          <p className="mt-2 whitespace-pre-wrap text-night-700">{lesson.content}</p>
-                        )}
-                        {lesson.materialsUrl && (
-                          <a
-                            href={lesson.materialsUrl}
-                            className="mt-2 inline-block text-sm font-semibold text-blue-700 underline"
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Download teaching materials
-                          </a>
-                        )}
-                        <KidsLessonCompletionButton
-                          lesson={lesson}
-                          service={service}
-                          serviceDate={data.serviceDate ?? data.weekStarting}
-                          weekStarting={data.weekStarting}
-                          ageGroup={lesson.ageGroup}
-                          completions={data.completions ?? []}
-                          onComplete={() => void completeLesson(lesson, lesson.ageGroup)}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Card>
             </div>
           )}
 

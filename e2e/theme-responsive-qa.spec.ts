@@ -134,3 +134,47 @@ test("dock keeps navy, cream, and gold", async ({ page }) => {
   expect(colors.label).toBe("rgb(244, 239, 228)");
   expect(colors.active).toBe("rgb(201, 166, 107)");
 });
+
+
+test("Kids teacher overview and curriculum library are easy to reach", async ({ page }) => {
+  test.setTimeout(180_000);
+  await signIn(page);
+  mkdirSync(path.join(ARTIFACTS, "kids-curriculum"), { recursive: true });
+  for (const view of [
+    { name: "mobile-light", width: 390, height: 844, theme: "light" },
+    { name: "mobile-dark", width: 390, height: 844, theme: "dark" },
+    { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+    { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+  ]) {
+    await page.setViewportSize({ width: view.width, height: view.height });
+    await page.goto("/kids-ministry", { waitUntil: "domcontentloaded" });
+    await page.evaluate((theme) => { localStorage.setItem("shanah-app-theme", theme); localStorage.setItem("shanah-text-scale", "normal"); }, view.theme);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const launch = page.locator(".kids-curriculum-launch");
+    await expect(launch).toBeVisible({ timeout: 30_000 });
+    if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+    const box = await launch.boundingBox();
+    expect(box && box.y + box.height).toBeLessThan(view.height);
+    await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-overview.png") });
+    await launch.click();
+    await expect(page.getByRole("heading", { name: "Growing in God" })).toBeVisible();
+    await page.getByRole("button", { name: "Youth (12+)", exact: true }).click();
+    await page.getByRole("button", { name: "March", exact: true }).click();
+    await page.getByLabel("Sunday lesson").selectOption("12");
+    await expect(page.getByRole("heading", { name: "Jesus is alive!" })).toBeVisible();
+    await page.getByRole("button", { name: "Story & video", exact: true }).click();
+    await expect(page.getByRole("link", { name: "Watch Bible story video" })).toBeVisible();
+    await expect(page.locator(".kids-story-figure img")).toBeVisible();
+    await page.getByRole("button", { name: "Preparation", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Materials to prepare" })).toBeVisible();
+    await page.getByRole("button", { name: "Teaching plan", exact: true }).click();
+    const overflow = await page.locator(".kids-scroll").evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(2);
+    await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-lesson.png") });
+    await page.getByRole("button", { name: "Open weekly lessons", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Weekly lessons", exact: true })).toBeVisible();
+    if (await page.locator(".kids-lesson-editor").count()) await expect(page.locator(".kids-lesson-editor")).toHaveJSProperty("open", false);
+  }
+  await page.goto("/kids-ministry?tab=curriculum", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Growing in God" })).toBeVisible({ timeout: 30_000 });
+});

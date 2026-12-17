@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import type {
   KidsAnnouncement,
   KidsLeaderSnapshot,
@@ -42,6 +43,8 @@ export function KidsTeacherHomeTab({
   onOpenPickup,
   onOpenContact,
   onOpenTeam,
+  onOpenCurriculum,
+  onOpenLessons,
 }: {
   service: string;
   attendance: KidsAttendanceSummary;
@@ -54,34 +57,31 @@ export function KidsTeacherHomeTab({
   onOpenPickup: () => void;
   onOpenContact: () => void;
   onOpenTeam?: () => void;
+  onOpenCurriculum: () => void;
+  onOpenLessons: () => void;
 }) {
-  const lessonLabel = myLesson?.status === "published" ? "Lesson ready" : "Lesson pending";
+  const lessonLabel = myLesson?.status === "published" ? myLesson.title : "No weekly lesson published";
   return (
     <div className="kids-home">
-      <dl className="kids-stats">
-        <div>
-          <dt>{attendance.checkedInLabel}</dt>
-          <dd>{attendance.checkedIn}</dd>
-        </div>
-        <div>
-          <dt>Awaiting pickup</dt>
-          <dd>{attendance.awaitingPickup}</dd>
-        </div>
-        <div>
-          <dt>Checked out</dt>
-          <dd>{attendance.checkedOut}</dd>
-        </div>
-      </dl>
-      <ul className="kids-secondary">
-        <li><span>Classroom</span><strong>{attendance.assignmentLabel}</strong></li>
-        <li><span>{service}</span><strong>{lessonLabel}</strong></li>
-        <li><span>Guests</span><strong>{attendance.guestArrivals}</strong></li>
-      </ul>
-      <p className="kids-scope">{attendance.scopeNote}</p>
-      {attendance.assignmentValid ? (
-        <p className="kids-scope">Service-wide checked in: {attendance.serviceCheckedIn}.</p>
-      ) : null}
-      <div className="kids-actions" aria-label="Quick actions">
+      <section className="kids-home-context" aria-label="Your service">
+        <div><h2>Teacher workspace</h2><p>{service} · {attendance.assignmentLabel === "None" ? "No classroom assigned" : attendance.assignmentLabel}</p></div>
+      </section>
+      <section className="kids-teaching" aria-label="Teaching resources">
+        <button type="button" className="kids-curriculum-launch" onClick={onOpenCurriculum}>
+          <Image src="/kids-curriculum/2027-q1/week-01.webp" alt="" width={100} height={76} unoptimized />
+          <span className="kids-curriculum-launch-copy">
+            <strong>Curriculum</strong>
+            <span>Growing in God · Jan–Mar 2027</span>
+            <span className="kids-curriculum-action">Browse lessons <span aria-hidden="true">→</span></span>
+          </span>
+        </button>
+        <button type="button" className="kids-weekly-launch" onClick={onOpenLessons}>
+          <span><strong>Weekly lessons</strong><small>{lessonLabel}</small></span><span aria-hidden="true">›</span>
+        </button>
+      </section>
+      <section className="kids-home-section" aria-label="Service actions">
+        <h2>Quick actions</h2>
+        <div className="kids-actions" aria-label="Quick actions">
         <button type="button" className="kids-action" onClick={onOpenCheckIn}>
           <span className="kids-orb kids-orb-check" aria-hidden="true"><KidsIcon name="check" /></span>
           <span>Check in</span>
@@ -99,7 +99,19 @@ export function KidsTeacherHomeTab({
           <span>Contact Parent</span>
         </button>
       </div>
-      <ul className="kids-rooms" aria-label="Classrooms">
+      </section>
+      <section className="kids-home-section" aria-label="Attendance">
+        <h2>{attendance.assignmentValid ? "Classroom attendance" : "Service attendance"}</h2>
+        <dl className="kids-stats">
+          <div><dt>{attendance.checkedInLabel}</dt><dd>{attendance.checkedIn}</dd></div>
+          <div><dt>Awaiting pickup</dt><dd>{attendance.awaitingPickup}</dd></div>
+          <div><dt>Checked out</dt><dd>{attendance.checkedOut}</dd></div>
+        </dl>
+        <p className="kids-scope">{attendance.scopeNote} {attendance.assignmentValid ? `Service-wide checked in: ${attendance.serviceCheckedIn}. ` : ""}Guests: {attendance.guestArrivals}.</p>
+      </section>
+      <section className="kids-home-section">
+        <h2>Classrooms</h2>
+        <ul className="kids-rooms" aria-label="Classrooms">
         {rooms.map((room, index) => (
           <li key={room.ageGroup}>
             <button type="button" className="kids-room" style={{ background: ROOM_TINTS[index % ROOM_TINTS.length] }} onClick={() => onOpenRoom(room.ageGroup)}>
@@ -109,16 +121,9 @@ export function KidsTeacherHomeTab({
           </li>
         ))}
       </ul>
+      </section>
       {canManage && onOpenTeam ? (
         <button type="button" className="kids-team-shortcut" onClick={onOpenTeam}>Ministry Team</button>
-      ) : null}
-      {myLesson ? (
-        <section className="kids-lesson">
-          <h3>Current lesson</h3>
-          <p>{myLesson.title}</p>
-          {myLesson.memoryVerse ? <p>Memory verse: {myLesson.memoryVerse}</p> : null}
-          {myLesson.curriculum?.bibleStory ? <p>{myLesson.curriculum.bibleStory}</p> : null}
-        </section>
       ) : null}
     </div>
   );
