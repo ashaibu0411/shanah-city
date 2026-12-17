@@ -309,6 +309,15 @@ test("public website typography, service information and navigation", async ({ b
       await expect(heading).toHaveText("Changing lives to higher levels in God.");
       await expect(hero.getByRole("link", { name: "Plan Your Visit" })).toHaveAttribute("href", "/visit");
       await expect(hero.getByRole("link", { name: "Watch Live" })).toHaveAttribute("href", "/watch");
+      await expect(hero.getByRole("link", { name: "Get Connected" })).toHaveAttribute("href", "/ministries");
+      await expect(hero.getByRole("link", { name: "See What’s On" })).toHaveAttribute("href", "/events");
+      await expect(hero.locator("img")).toHaveAttribute("src", /home-gallery-36\.jpg/);
+      await expect(hero.getByRole("link", { name: "Plan Your Visit" })).toBeVisible();
+      await expect(hero.getByRole("link", { name: "Watch Live" })).toBeVisible();
+      for (const name of ["Plan Your Visit", "Watch Live", "Get Connected", "See What’s On"]) {
+        const touchTarget = await hero.getByRole("link", { name }).boundingBox();
+        expect(touchTarget?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
       await expect(summary).toContainText("Friday Evenings");
       await expect(summary).toContainText("Sunday Mornings");
       await expect(summary).toContainText("380 S Potomac Street");
