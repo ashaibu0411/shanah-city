@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { ChurchPageIntro, ChurchSectionHeading } from "@/components/church-site/ChurchSiteFrame";
 import { getEvents } from "@/lib/event-server";
+import { isPublicChurchDiscoveryEvent } from "@/lib/public-church-events";
+import "./events.css";
 import { pickUpcomingHomeEventRows, formatHomeEventMeta } from "@/lib/home-upcoming-events";
 import { isPortraitEventArtwork } from "@/lib/event-artwork-frame";
 import { churchPhotos } from "@/lib/church-section-artwork";
@@ -15,9 +17,9 @@ export const metadata: Metadata = {
 };
 
 export default async function EventsWebsite() {
-  const rows = pickUpcomingHomeEventRows(await getEvents({ groupId: null }), 12);
+  const rows = pickUpcomingHomeEventRows((await getEvents({ groupId: null })).filter(isPublicChurchDiscoveryEvent), 12);
   return (
-    <main className="church-interior">
+    <main className="church-interior church-public-events">
       <ChurchPageIntro
         eyebrow="Gather with us"
         title="Life happens together."
@@ -25,22 +27,22 @@ export default async function EventsWebsite() {
         image={churchPhotos.congregation.src}
         imagePosition={churchPhotos.congregation.position}
       />
-      <section className="mx-auto max-w-[1210px] px-6 pt-16">
+      <section className="church-section church-width church-events-bulletin">
         <WeeklyAnnouncements website />
       </section>
-      <section className="mx-auto max-w-[1210px] px-6 py-20">
+      <section className="church-section church-width">
         <ChurchSectionHeading
           eyebrow="What's coming up"
-          title="Upcoming events."
-          description="These are published events from the Shanah City calendar and update as our schedule changes."
+          title="Upcoming events"
+          description="Make plans to join us at our upcoming services, gatherings and special events."
         />
-        <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="church-public-event-grid">
           {rows.length ? (
             rows.map(({ event, occurrenceDate }) => {
               const artwork = event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl;
               const portrait = isPortraitEventArtwork(artwork);
               return (
-                <article key={event.id} className="overflow-hidden rounded-[26px] border border-slate-200 bg-white">
+                <article key={event.id} className="church-public-event-card">
                   <div className={artwork ? (portrait ? "bg-[#47120c]" : "bg-[#061018]") : "h-48 bg-[#0c3255]"}>
                     {portrait && artwork ? (
                       <a
@@ -70,7 +72,7 @@ export default async function EventsWebsite() {
                       />
                     )}
                   </div>
-                  <div className="p-7">
+                  <div className="church-public-event-copy">
                     <p className="text-xs font-extrabold uppercase tracking-[.15em] text-[#0a729f]">
                       {formatHomeEventMeta(event, occurrenceDate).meta}
                     </p>
@@ -79,34 +81,36 @@ export default async function EventsWebsite() {
                       <p className="mt-2 text-sm font-semibold text-slate-700">{event.date}</p>
                     ) : null}
                     <p className="mt-3 text-sm leading-6 text-slate-600">{event.location}</p>
+                    {event.presentation?.theme ? <p className="mt-3 font-semibold">{event.presentation.theme}</p> : null}
+                    {event.presentation?.doorsOpen ? <p className="mt-2 text-sm">Doors open: {event.presentation.doorsOpen}</p> : null}
                     {!event.rsvpEnabled && event.rsvpInstructions ? (
                       <p className="mt-3 text-sm leading-6 text-slate-600">{event.rsvpInstructions}</p>
                     ) : null}
                     <a
                       href={`/calendar?event=${encodeURIComponent(event.id)}`}
-                      className="mt-5 inline-flex border-b-2 border-[#086e9f] pb-1 text-sm font-extrabold text-[#086e9f]"
+                      className="church-button church-button-outline"
                     >
-                      Event Details & RSVP
+                      {event.rsvpEnabled ? "Event Details & RSVP" : "Event Details"}
                     </a>
                   </div>
                 </article>
               );
             })
           ) : (
-            <div className="rounded-3xl bg-[#ebebeb] p-9 md:col-span-3">
+            <div className="church-media-empty col-span-full rounded-xl bg-[#ebebeb] p-9">
               <p className="font-semibold">No additional special events are currently listed.</p>
               <p className="mt-2 text-slate-600">You&apos;re always welcome at our regular services.</p>
             </div>
           )}
         </div>
-        <div className="mt-14 rounded-[26px] bg-[#161616] px-8 py-10 text-white sm:px-12">
+        <div className="church-events-invite">
           <h2 className="font-display text-3xl font-bold">Worship with us this week.</h2>
           {site.serviceTimes.map((s) => (
             <p key={s.day} className="mt-4 text-white/90">
               {s.day} · {s.time}
             </p>
           ))}
-          <a href="/visit" className="mt-7 inline-flex rounded-full bg-[#f1ce91] px-6 py-3.5 text-sm font-extrabold text-[#082d4c]">
+          <a href="/visit" className="church-button">
             Plan Your Visit
           </a>
         </div>

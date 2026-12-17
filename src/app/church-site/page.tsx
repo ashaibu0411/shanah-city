@@ -3,6 +3,7 @@ import { BuildingCampaignFeature } from "@/components/church-site/BuildingCampai
 import type { Metadata } from "next";
 import { site } from "@/lib/site";
 import { getEvents } from "@/lib/event-server";
+import { isPublicChurchDiscoveryEvent } from "@/lib/public-church-events";
 import { pickHomeEventRowsWithArtwork, formatHomeEventMeta } from "@/lib/home-upcoming-events";
 import { isPortraitEventArtwork } from "@/lib/event-artwork-frame";
 import { churchPhotos, miracleWallFlyer } from "@/lib/church-section-artwork";
@@ -47,7 +48,7 @@ export default async function ChurchSitePage() {
     getEvents({ groupId: null }),
     listUrgentAlertsForHomeCarousel(),
   ]);
-  const upcoming = pickHomeEventRowsWithArtwork(events);
+  const upcoming = pickHomeEventRowsWithArtwork(events.filter(isPublicChurchDiscoveryEvent));
 
   const prayerChainOpen = resolveUpperRoom(new Date()).phase !== "archived";
 

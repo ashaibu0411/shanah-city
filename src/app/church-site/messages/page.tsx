@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ChurchPageIntro, ChurchSectionHeading } from "@/components/church-site/ChurchSiteFrame";
+import Image from "next/image";
+import { ChurchSectionHeading } from "@/components/church-site/ChurchSiteFrame";
 import { PublicSermonLibrary } from "@/components/church-site/PublicSermonLibrary";
 import "../media.css";
 import { getChannelSermons, type SermonVideo } from "@/lib/youtube-sermons-server";
-import { churchPhotos } from "@/lib/church-section-artwork";
 import { site } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -36,9 +36,19 @@ async function RecentSermons() {
 
 export default function MessagesWebsite() {
   return <main className="church-interior church-media-page">
-    <ChurchPageIntro eyebrow="Shanah City media" title="Messages & sermons"
-      description="Watch recent messages and worship services from Shanah City Church." image={churchPhotos.sermons.src} imagePosition={churchPhotos.sermons.position} />
-    <section className="church-section">
+    <section className="church-preaching-hero" aria-labelledby="church-messages-title">
+      <div className="church-preaching-copy">
+        <p>Shanah City media</p>
+        <h1 id="church-messages-title">Messages &amp; sermons</h1>
+        <p>Watch recent messages and worship services from Shanah City Church.</p>
+        <a className="church-preaching-link" href="#recent-sermons">Explore messages</a>
+      </div>
+      <div className="church-preaching-photo">
+        <Image src="/home/pastor-portrait-ministry.jpg" alt="Apostle Zaq Nombre preaching at Shanah City Church"
+          fill priority sizes="(max-width: 700px) 100vw, 46vw" />
+      </div>
+    </section>
+    <section id="recent-sermons" className="church-section">
       <div className="church-width">
         <ChurchSectionHeading eyebrow="Shanah City on demand" title="Recent sermons" description="Watch and revisit messages from Shanah City. Explore the full channel for more." />
         <div className="church-actions">

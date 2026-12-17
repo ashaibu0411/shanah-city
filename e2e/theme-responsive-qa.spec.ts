@@ -1,3 +1,4 @@
+import { isPublicChurchDiscoveryEvent } from "../src/lib/public-church-events";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
@@ -475,7 +476,11 @@ test("public media makes official channel, recent messages and service schedule 
         await expect(media.getByRole("link", { name: "Open YouTube" })).toHaveAttribute("href", /youtube\.com\/@ShanahCity/);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
-      const image = media.locator(".church-page-intro > img");
+      const image = media.getByRole("img", { name: "Apostle Zaq Nombre preaching at Shanah City Church" });
+      await expect(media.getByRole("heading", { name: "Messages & sermons" })).toBeVisible();
+      await expect(media.getByRole("link", { name: "Explore messages" })).toHaveAttribute("href", "#recent-sermons");
+      await expect(image).toHaveAttribute("src", /pastor-portrait-ministry/);
+      await expect(image).toBeVisible();
       await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
       await image.evaluate((img: HTMLImageElement) => img.decode());
       await page.evaluate(() => document.fonts.ready);
@@ -493,5 +498,15 @@ test("public media makes official channel, recent messages and service schedule 
     } finally {
       await context.close();
     }
+  }
+});
+
+test("public event discovery excludes internal meetings without treating public services as private", () => {
+  for (const title of ["ML Meeting", "Ministry Leaders Meeting", "Leadership Team Meeting", "Staff Meeting"]) {
+    expect(isPublicChurchDiscoveryEvent({ title })).toBe(false);
+  }
+  expect(isPublicChurchDiscoveryEvent({ title: "Young Adults Bible Study", rsvpAudience: "group" })).toBe(false);
+  for (const title of ["Hail the King", "Glory Encounter", "Leadership Conference", "Sunday Worship"]) {
+    expect(isPublicChurchDiscoveryEvent({ title })).toBe(true);
   }
 });

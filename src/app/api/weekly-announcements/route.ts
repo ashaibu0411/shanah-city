@@ -9,6 +9,7 @@ import { announcementFlyer } from "@/lib/event-presentation";
 import { recordContentAudit } from "@/lib/content-audit";
 import { getDenverWeekRange, addDaysToDateKey } from "@/lib/denver-time";
 import { getEvents } from "@/lib/event-server";
+import { isPublicChurchDiscoveryEvent } from "@/lib/public-church-events";
 import { getDatesInMonth, isPrivateChurchCalendarEvent } from "@/lib/calendar-utils";
 
 function selectedWeek(offset: number) {
@@ -73,11 +74,14 @@ export async function GET(request: NextRequest) {
         })
       : Promise.resolve([]),
   ]);
+  const publicEvents = publicWebsite ? events.filter(isPublicChurchDiscoveryEvent) : events;
+  const excludedEventIds = new Set(publicWebsite ? events.filter(event => !isPublicChurchDiscoveryEvent(event)).map(event => event.id) : []);
   const now = new Date();
   const eventsById = new Map(events.map((event) => [event.id, event]));
   const cards = storedCards
     .filter((card) => {
       if (manager) return true;
+      if (card.eventId && excludedEventIds.has(card.eventId)) return false;
       if (card.status !== "published") return false;
       if (card.publishAt && card.publishAt > now) return false;
       if (card.expiresAt && card.expiresAt <= now) return false;
@@ -106,7 +110,7 @@ export async function GET(request: NextRequest) {
     bulletin: bulletin && (bulletin.published || manager)
       ? { title: bulletin.title, body: bulletin.body, published: bulletin.published }
       : null,
-    events: churchEventsForWeek(events, since, until),
+    events: churchEventsForWeek(publicEvents, since, until),
     cards,
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
