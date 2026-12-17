@@ -12,6 +12,7 @@ import { VisionShareButton } from "@/components/vision/VisionShareButton";
 import { VisionMinistryReporting } from "@/components/vision/VisionMinistryReporting";
 import { reviewerHasSubmitted } from "@/lib/vision-review-notifications";
 import { VisionApprovalHistory } from "@/components/vision/VisionApprovalHistory";
+import { MAX_VISION_INVITE_MEMBERS, toggleVisionInviteMember } from "@/lib/vision-invite-batch";
 import "./vision-center.css";
 
 type Assignment = {
@@ -26,7 +27,7 @@ type Plan = { id: string; createdById?: string; title: string; ministryKey: stri
 type Ministry = { key: string; title: string };
 type Leader = { id: string; name: string };
 type SearchMember = Leader & { email: string };
-type Result = { error?: string; plan?: Plan; plans?: Plan[]; ministries?: Ministry[]; isOwner?: boolean; leaders?: Leader[]; pastoralReviewers?: Leader[]; memberResults?: SearchMember[]; assignedCount?: number };
+type Result = { error?: string; plan?: Plan; plans?: Plan[]; ministries?: Ministry[]; isOwner?: boolean; leaders?: Leader[]; pastoralReviewers?: Leader[]; memberResults?: SearchMember[]; assignedMembers?: Leader[]; assignedCount?: number; alreadyAssignedCount?: number };
 
 function GrowingVisionTextarea({ value, className = "", ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -78,10 +79,13 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
   const [ministryKey, setMinistryKey] = useState("churchwide");
   const [summary, setSummary] = useState("");
   const [content, setContent] = useState("");
-  const [assignUserId, setAssignUserId] = useState("");
+  const [assignedMembers, setAssignedMembers] = useState<Leader[]>([]);
+  const [inviteNotice, setInviteNotice] = useState("");
+  const [inviteError, setInviteError] = useState("");
+  const inviteInFlight = useRef(false);
   const [memberQuery, setMemberQuery] = useState("");
   const [memberResults, setMemberResults] = useState<SearchMember[]>([]);
-  const [selectedMember, setSelectedMember] = useState<SearchMember | null>(null);
+  const [selectedMembers, setSelectedMembers] = useState<SearchMember[]>([]);
   const [memberSearchError, setMemberSearchError] = useState("");
   const [memberSearching, setMemberSearching] = useState(false);
   const [deadline, setDeadline] = useState("");
@@ -111,7 +115,9 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
     if (id) {
       const detail = await fetch("/api/vision/plans?planId=" + encodeURIComponent(id), { cache: "no-store" });
       if (!detail.ok) throw new Error("Unable to open this assignment.");
-      const plan = ((await detail.json()) as Result).plan || null;
+      const detailData = (await detail.json()) as Result;
+      const plan = detailData.plan || null;
+      setAssignedMembers(detailData.assignedMembers || []);
       setSelected(plan);
       if (plan) {
         setEditingVision(false);
@@ -157,7 +163,12 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
     }
   }, [selected?.id, selected?.comments?.length, selected?.assignments.length, planId]);
   useEffect(() => {
-    if (!owner || !planId || memberQuery.trim().length < 2 || selectedMember) {
+    setSelectedMembers([]); setMemberQuery(""); setMemberResults([]);
+    setMemberSearchError(""); setInviteNotice(""); setInviteError("");
+  }, [planId]);
+
+  useEffect(() => {
+    if (!owner || !planId || memberQuery.trim().length < 2) {
       setMemberResults([]);
       setMemberSearching(false);
       return;
@@ -180,7 +191,7 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
       }
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [owner, planId, memberQuery, selectedMember]);
+  }, [owner, planId, memberQuery]);
 
   async function run(method: string, data: Record<string, unknown>, reloadId?: string): Promise<boolean> {
     setBusy(true); setError(""); setNotice("");
@@ -193,6 +204,8 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
     finally { setBusy(false); }
   }
 
+  const assignmentPeople = [...new Map([...leaders, ...assignedMembers].map(person => [person.id, person])).values()];
+  const assignedIds = new Set(selected?.assignments.map(assignment => assignment.userId));
   const myAssignment = selected?.assignments?.[0];
   const pendingFeedback = feedbackInbox.filter(c => c.kind === "idea" && c.decision === "pending").length;
   const feedbackByPlan = new Map<string, { title: string; entries: InboxFeedback[] }>();
@@ -405,7 +418,7 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
               {selected.ministryKey === "men" && <MenLegacyScorecard />}
               {selected.ministryKey === "women" && <TransformedWomenScorecard />}
               {(["worship", "young-adults", "kids"] as const).includes(selected.ministryKey as "worship" | "young-adults" | "kids") && <MinistryGrowthScorecard ministry={selected.ministryKey as "worship" | "young-adults" | "kids"} />}
-              {selected.status === "approved" && <div id="vision-accountability" className="scroll-mt-24"><VisionMilestonePanel planId={selected.id} owner={owner} leaders={leaders} assignedLeaderIds={selected.assignments.map(a => a.userId)} /></div>}
+              {selected.status === "approved" && <div id="vision-accountability" className="scroll-mt-24"><VisionMilestonePanel planId={selected.id} owner={owner} leaders={assignmentPeople} assignedLeaderIds={selected.assignments.map(a => a.userId)} /></div>}
               <div id="vision-reporting" className="scroll-mt-24"><VisionMinistryReporting owner={owner} ministryKey={selected.ministryKey} /></div>
               {owner ? (
                 <section id="vision-response" className={panel + " scroll-mt-24 space-y-4"}>
@@ -442,7 +455,7 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
                   )}
                   {selected.ministryKey === "churchwide" && selected.status !== "approved" && (
                     <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-5">
-                      <p className="text-base leading-relaxed text-slate-800 dark:text-slate-100">Invite every pastor registered in Shanah City's pastoral-role directory to review this proposal privately, submit corrections and comment on specific calendar months. You can also assign additional pastors individually below if they aren't in that directory.</p>
+                      <p className="text-base leading-relaxed text-slate-800 dark:text-slate-100">Invite every pastor registered in Shanah City's pastoral-role directory to review this proposal privately, submit corrections and comment on specific calendar months. You can also select additional pastors below if they aren't in that directory.</p>
                       <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Registered pastoral reviewers: {pastoralReviewers.length ? pastoralReviewers.map(p => p.name).join(", ") : "No additional pastoral reviewers found in the role directory."}</p>
                       <button type="button" className={button} disabled={busy || !pastoralReviewers.length} onClick={() => void run("POST", { action: "assign-pastoral-team", planId: selected.id, deadline: bulkDeadline || undefined }, selected.id)}>Share privately with registered pastoral team</button>
                       <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Use <strong>Share Vision</strong> above to send the canonical review link after pastors are assigned. Send Reminder reaches only reviewers who have not submitted feedback.</p>
@@ -462,10 +475,80 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
                       <p className="text-sm leading-[1.6] text-slate-600 dark:text-slate-300">Deadline changes are visible to assigned reviewers. This date is informational and does not automatically lock their submissions.</p>
                     </div>
                   )}
+                  <form className="space-y-3 border-t border-slate-200 pt-5 dark:border-slate-600" aria-label="Invite members privately" onSubmit={async e => {
+                    e.preventDefault();
+                    if (!selectedMembers.length || busy || inviteInFlight.current) return;
+                    inviteInFlight.current = true;
+                    setBusy(true); setInviteNotice(""); setInviteError(""); setError(""); setNotice("");
+                    try {
+                      const result = await request("POST", { action: "assign-members", planId: selected.id, userIds: selectedMembers.map(member => member.id), deadline });
+                      const count = result.assignedCount ?? 0;
+                      const skipped = result.alreadyAssignedCount ?? 0;
+                      setInviteNotice(
+                        (count ? (selected.status === "approved" ? "Assigned " : "Invited ") + count + (count === 1 ? " member." : " members.") : "No new invitations needed.")
+                        + (skipped ? " " + skipped + " already assigned; no duplicate invitation sent." : "")
+                      );
+                      setSelectedMembers([]); setMemberQuery(""); setMemberResults([]);
+                      setMemberSearchError("");
+                      try { await refresh(selected.id); }
+                      catch { setInviteError("Invitations saved, but the reviewer list could not refresh. Reload to see the updated list."); }
+                    } catch (e) {
+                      setInviteError(e instanceof Error ? e.message : "Could not invite members. Your selection is kept; try again.");
+                    } finally { inviteInFlight.current = false; setBusy(false); }
+                  }}>
+                    <h4 className="text-lg font-semibold text-slate-950 dark:text-white">{selected.status === "approved" ? "Assign implementation leaders" : "Invite reviewers"}</h4>
+                    <fieldset disabled={busy} className="min-w-0 space-y-4">
+                      <div className="space-y-2">
+                        <label htmlFor="vision-member-search" className="block text-base font-semibold text-slate-900 dark:text-slate-100">Search all registered church members</label>
+                        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">Search by name or email, select members, then search for more. Access is private.</p>
+                        <input id="vision-member-search" type="search" autoComplete="off" className={field} value={memberQuery}
+                          onChange={e => { const query = e.target.value; setMemberQuery(query); setMemberResults([]); setMemberSearchError(""); setMemberSearching(query.trim().length >= 2); }}
+                          onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }}
+                          placeholder="Type at least 2 letters of a name or email…" />
+                        {memberSearching && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">Searching registered members…</p>}
+                        {memberSearchError && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{memberSearchError}</p>}
+                        {memberQuery.trim().length >= 2 && !memberSearching && !memberSearchError && memberResults.length === 0 &&
+                          <p className="text-sm text-slate-600 dark:text-slate-300">No matching registered members. Try another name or email.</p>}
+                        {memberResults.length > 0 && <div role="group" aria-label="Matching church members" className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-slate-600 dark:border-slate-600 dark:bg-slate-800">
+                          {memberResults.map(member => {
+                            const alreadyAssigned = assignedIds.has(member.id);
+                            const checked = selectedMembers.some(item => item.id === member.id);
+                            return <label key={member.id} className={"flex min-h-11 min-w-0 items-center gap-3 px-3 py-2.5 " + (alreadyAssigned ? "opacity-70" : "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700")}>
+                              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#10264a] focus-visible:ring-2 focus-visible:ring-[var(--premium-gold)]" checked={alreadyAssigned || checked}
+                                disabled={alreadyAssigned || (!checked && selectedMembers.length >= MAX_VISION_INVITE_MEMBERS)}
+                                onChange={() => setSelectedMembers(current => toggleVisionInviteMember(current, member))}/>
+                              <span className="min-w-0 flex-1">
+                                <span className="block break-words text-base font-semibold text-slate-950 dark:text-white">{member.name}</span>
+                                <span className="block break-all text-sm text-slate-600 dark:text-slate-300">{member.email}</span>
+                                {alreadyAssigned && <span className="block text-sm font-semibold text-slate-600 dark:text-slate-300">Already invited</span>}
+                              </span>
+                            </label>;
+                          })}
+                        </div>}
+                      </div>
+                      <div className="space-y-2">
+                        <p aria-live="polite" className="font-semibold text-slate-900 dark:text-white">{selectedMembers.length} selected</p>
+                        {selectedMembers.length > 0 && <ul aria-label="Selected members" className="divide-y divide-slate-200 border-y border-slate-200 dark:divide-slate-600 dark:border-slate-600">
+                          {selectedMembers.map(member => <li key={member.id} className="flex min-w-0 items-center justify-between gap-2">
+                            <span className="min-w-0 break-words text-sm font-medium text-slate-900 dark:text-white">{member.name}<span className="block break-all font-normal text-slate-600 dark:text-slate-300">{member.email}</span></span>
+                            <button type="button" className="vision-action min-h-11 shrink-0 px-2" aria-label={"Remove " + member.name} onClick={() => setSelectedMembers(current => current.filter(item => item.id !== member.id))}>Remove</button>
+                          </li>)}
+                        </ul>}
+                        {selectedMembers.length >= MAX_VISION_INVITE_MEMBERS && <p className="text-sm text-slate-600 dark:text-slate-300">50 members per invitation batch. Invite this group before selecting more.</p>}
+                      </div>
+                      <label className="block text-base font-semibold text-slate-900 dark:text-slate-100">{selected.status === "approved" ? "Implementation check-in deadline (optional)" : "Review deadline for selected members (optional)"}
+                        <input type="date" className={field + " mt-1"} value={deadline} onChange={e => setDeadline(e.target.value)}/>
+                      </label>
+                      <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">Existing reviewers' deadlines and responses stay unchanged.</p>
+                      <button type="submit" className={button + " w-full sm:w-auto"} disabled={busy || !selectedMembers.length}>{busy && inviteInFlight.current ? "Saving invitations…" : (selected.status === "approved" ? "Assign " : "Invite ") + selectedMembers.length + (selectedMembers.length === 1 ? " member" : " members") + (selected.status === "approved" ? "" : " privately")}</button>
+                    </fieldset>
+                    {inviteNotice && <p role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100">{inviteNotice}</p>}
+                    {inviteError && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{inviteError}</p>}
+                  </form>
                   {selected.assignments.length === 0 && <p className="text-base font-medium text-slate-600 dark:text-slate-300">No leaders assigned yet.</p>}
                   {selected.assignments.map(a => (
                     <div key={a.id} id={"vision-assignment-" + a.userId} className="scroll-mt-28 min-w-0 space-y-3 break-words rounded-2xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 p-5 text-base leading-relaxed">
-                      <p className="text-lg font-extrabold text-slate-950 dark:text-white">{leaders.find(l => l.id === a.userId)?.name || "Assigned member"}</p>
+                      <p className="text-lg font-extrabold text-slate-950 dark:text-white">{assignmentPeople.find(l => l.id === a.userId)?.name || "Member account unavailable"}</p>
                       <p className="text-sm font-semibold capitalize text-slate-600 dark:text-slate-300">{a.status.replaceAll("_"," ")} · {a.deadline ? "Due " + formatDeadline(a.deadline) : "No deadline set"}</p>
                       <div className="flex flex-wrap gap-2">
                         <span className={"rounded-full px-3 py-1 text-sm font-bold " + (a.acknowledgedAt ? "bg-blue-100 text-blue-900" : "bg-slate-200 text-slate-800 dark:text-slate-100")}>{a.acknowledgedAt ? "Vision read" : "Awaiting acknowledgement"}</span>
@@ -476,38 +559,6 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
                       {a.supportNeeds && <p><strong>Support needed: </strong>{a.supportNeeds}</p>}
                     </div>
                   ))}
-                  <form className="space-y-5" onSubmit={async e => {
-                    e.preventDefault();
-                    if (!assignUserId) return;
-                    const saved = await run("POST", { action: "assign", planId: selected.id, userId: assignUserId, deadline }, selected.id);
-                    if (saved) { setAssignUserId(""); setSelectedMember(null); setMemberQuery(""); setMemberResults([]); }
-                  }}>
-                    <div className="space-y-2">
-                      <label htmlFor="vision-member-search" className="block text-base font-bold text-slate-900 dark:text-slate-100">Search all registered church members</label>
-                      <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">Find any pastor or ministry leader by name or email. Review access is private and given only to people you invite.</p>
-                      <input id="vision-member-search" type="search" autoComplete="off" className={field} value={memberQuery}
-                        onChange={e => { setMemberQuery(e.target.value); setAssignUserId(""); setSelectedMember(null); setMemberResults([]); }}
-                        placeholder="Type at least 2 letters of a name or email…" />
-                      {memberSearching && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">Searching registered members…</p>}
-                      {memberSearchError && <p role="alert" className="text-sm font-semibold text-red-700">{memberSearchError}</p>}
-                      {selectedMember ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-300 bg-blue-50 p-4">
-                        <p className="min-w-0 break-words font-bold text-blue-950">Selected: {selectedMember.name} <span className="block text-sm font-normal">{selectedMember.email}</span></p>
-                        <button type="button" className={secondary} onClick={() => { setAssignUserId(""); setSelectedMember(null); setMemberQuery(""); }}>Change</button>
-                      </div> : memberQuery.trim().length >= 2 && !memberSearching && !memberSearchError && memberResults.length === 0
-                        ? <p className="text-sm text-slate-600 dark:text-slate-300">No matching registered members. Try another name or email.</p> : null}
-                      {!selectedMember && memberResults.length > 0 && <div role="listbox" aria-label="Matching church members" className="rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 p-1">
-                        {memberResults.map(member => <button key={member.id} type="button" role="option" aria-selected={false}
-                          className="flex w-full min-w-0 flex-col gap-1 rounded-lg px-4 py-3 text-left hover:bg-blue-50 focus-visible:bg-blue-50"
-                          onClick={() => { setSelectedMember(member); setAssignUserId(member.id); setMemberQuery(member.name); setMemberResults([]); }}>
-                          <span className="break-words text-base font-bold text-slate-950 dark:text-white">{member.name}</span>
-                          <span className="break-all text-sm text-slate-600 dark:text-slate-300">{member.email}</span>
-                        </button>)}
-                      </div>}
-                    </div>
-                    <label className="block text-base font-bold text-slate-900 dark:text-slate-100">{selected.status === "approved" ? "Implementation check-in deadline (optional)" : "Review deadline"}<input type="date" className={field + " mt-1"} value={deadline} onChange={e => setDeadline(e.target.value)}/></label>
-                    <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{selected.status === "approved" ? "Assign an implementation leader without reopening the approved plan. Then assign specific tasks and deadlines in Monthly responsibilities & reminders." : "Invite this leader to review the working vision and submit their proposed contribution."}</p>
-                    <button className={button} disabled={busy || !assignUserId}>{selected.status === "approved" ? "Assign implementation leader" : "Invite selected member privately"}</button>
-                  </form>
                   <div className="border-t border-slate-200 dark:border-slate-600 pt-7">
                     <label className="block text-base font-bold text-slate-900 dark:text-slate-100">Pastoral review note<textarea className={field + " mt-2 min-h-[160px] resize-y"} value={feedbackNote} onChange={e => setFeedbackNote(e.target.value)} maxLength={1000}/></label>
                     {selected.status !== "approved" && <div className="mt-3 flex flex-wrap gap-2">
@@ -519,7 +570,7 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
                     <VisionApprovalHistory
                       audits={selected.audits ?? []}
                       comments={selected.comments ?? []}
-                      people={leaders}
+                      people={assignmentPeople}
                       onViewSuggestion={commentId => {
                         setFocusedComment(commentId);
                         document.getElementById("vision-comment-" + commentId)?.scrollIntoView({ block: "start", behavior: "smooth" });

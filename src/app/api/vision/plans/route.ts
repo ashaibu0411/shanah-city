@@ -10,6 +10,7 @@ import { getVisionActor, canReadVision, safeVisionString, VISION_MINISTRIES } fr
 import { getPastoralRoleAssignments, getPastoralReviewerUserIds } from "@/lib/pastoral-roles-server";
 import { normalizeVisionReferenceUrl } from "@/lib/vision-center-reference-url";
 import { provisionVisionMilestones } from "@/lib/vision-milestones";
+import { normalizeVisionInviteBatch } from "@/lib/vision-invite-batch";
 
 function deny(code = 403) { return NextResponse.json({ error: code === 401 ? "Sign in required." : "Not authorized." }, { status: code }); }
 function invalid(message: string) { return NextResponse.json({ error: message }, { status: 400 }); }
@@ -66,7 +67,16 @@ export async function GET(request: Request) {
         audits: isOwner ? { orderBy: { createdAt: "desc" }, take: 120 } : false,
       },
     });
-    return plan ? NextResponse.json({ plan, isOwner }) : NextResponse.json({ error: "Not found." }, { status: 404 });
+    if (!plan) return NextResponse.json({ error: "Not found." }, { status: 404 });
+    // Ordinary invited members need not belong to the leadership directory.
+    // Only the Senior Pastor can resolve the full reviewer list.
+    const assignedMembers = isOwner && plan.assignments.length
+      ? (await prisma.user.findMany({
+        where: { id: { in: [...new Set(plan.assignments.map(a => a.userId))] } },
+        select: { id: true, name: true, displayName: true },
+      })).map(member => ({ id: member.id, name: member.displayName || member.name }))
+      : [];
+    return NextResponse.json({ plan, isOwner, assignedMembers }, { headers: { "Cache-Control": "private, no-store" } });
   }
   const plans = await prisma.visionPlan.findMany({
     where: isOwner ? { year: 2027 } : { year: 2027, assignments: { some: { userId: user.id } } },
@@ -202,6 +212,37 @@ export async function POST(request: Request) {
       assignedCount++;
     }
     return NextResponse.json({ assignedCount });
+  }
+  if (action === "assign-members") {
+    const planId = safeVisionString(body.planId, 100);
+    const batch = normalizeVisionInviteBatch(body.userIds, body.deadline);
+    if ("error" in batch) return invalid(batch.error);
+    const plan = await prisma.visionPlan.findUnique({ where: { id: planId }, select: { id: true, status: true, year: true } });
+    if (!plan || plan.year !== 2027) return invalid("Vision plan not found.");
+    // Validate every recipient before any write. An invalid member never leads to a partial invitation.
+    const members = await prisma.user.findMany({ where: { id: { in: batch.userIds } }, select: { id: true } });
+    if (members.length !== batch.userIds.length) return invalid("One or more selected member accounts are unavailable. Search again.");
+    const assigned = await prisma.$transaction(async tx => {
+      // PostgreSQL's unique planId/userId key also protects parallel submissions.
+      // Return ONLY newly inserted rows; existing deadlines, proposals and progress stay unchanged.
+      const created = await tx.visionAssignment.createManyAndReturn({
+        data: batch.userIds.map(userId => ({ planId, userId, deadline: batch.deadline })),
+        skipDuplicates: true,
+        select: { userId: true },
+      });
+      if (created.length) await tx.visionAuditEvent.createMany({
+        data: created.map(member => ({
+          planId, actorId: user.id, action: plan.status === "approved" ? "implementation-leader-assigned" : "assigned", detail: member.userId,
+        })),
+      });
+      return created;
+    });
+    // Notify only new recipients, never already assigned members. Existing generic
+    // invitation copy and push preferences remain unchanged.
+    for (let offset = 0; offset < assigned.length; offset += 5) {
+      await Promise.all(assigned.slice(offset, offset + 5).map(member => notifyVisionLeader(member.userId, planId, "assigned")));
+    }
+    return NextResponse.json({ assignedCount: assigned.length, alreadyAssignedCount: batch.userIds.length - assigned.length });
   }
   if (action === "assign") {
     const planId = safeVisionString(body.planId, 100);
