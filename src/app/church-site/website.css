@@ -418,54 +418,41 @@ a.church-flyer-open { display: block; color: inherit; text-decoration: none; }
 }
 
 .church-miracle-slot {
-  width: min(1320px, 100%);
-  margin: 28px auto 0;
-  padding-inline: max(var(--church-gutter), 4.2vw);
+  padding-block: clamp(48px, 6vw, 80px);
+  background: var(--church-paper);
+  color: var(--church-ink);
 }
 .church-miracle-card {
-  position: relative;
   display: block;
-  width: min(320px, 100%);
-  aspect-ratio: 1 / 1;
-  max-height: 320px;
+  width: 100%;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--church-radius);
   background: #003f75;
-  color: #f0e8db;
   text-decoration: none;
 }
 .church-miracle-card img {
-  position: absolute;
-  top: 0;
-  left: 0;
+  display: block;
   width: 100%;
-  height: calc(100% - 40px);
+  height: auto;
+  aspect-ratio: 16 / 9;
   object-fit: contain;
-  object-position: center center;
   background: #003f75;
 }
-.church-miracle-card span {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 40px;
-  color: #f0e8db;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.2;
-  text-align: center;
-}
-.church-miracle-card:hover span {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .church-miracle-card:focus-visible {
-  outline: 2px solid #f0e8db;
-  outline-offset: 3px;
+  outline: 3px solid var(--church-blue);
+  outline-offset: 4px;
+}
+.church-website .church-miracle-lead {
+  font-weight: 700;
+  font-size: clamp(1.1rem, 2vw, 1.4rem);
+  margin-bottom: 14px;
+}
+.church-miracle-description p + p { margin-top: 12px; }
+@media (max-width: 767px) {
+  .church-miracle-description .church-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Alameda Building Fund — uses the public church website's approved palette. */

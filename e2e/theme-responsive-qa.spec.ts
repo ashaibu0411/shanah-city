@@ -261,6 +261,23 @@ test("Alameda Building Fund public campaign and giving links", async ({ browser 
       await expect.poll(() => feature.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
       await feature.screenshot({ path: path.join(artifacts, view.name + "-homepage-feature.png") });
       await challenge.screenshot({ path: path.join(artifacts, view.name + "-homepage-challenge.png") });
+      const miracle = page.locator(".church-miracle-slot");
+      await expect(miracle.getByRole("heading", { name: "Miracle Wall", exact: true })).toBeVisible();
+      await expect(miracle.getByText("A place to pray, believe and testify.", { exact: true })).toBeVisible();
+      await expect(miracle.getByRole("link", { name: "Explore the Miracle Wall" })).toHaveAttribute("href", "/miracle-wall");
+      await expect(miracle.getByRole("link", { name: "Share a prayer request" })).toHaveAttribute("href", "/miracle-wall#share-request");
+      const miracleImage = miracle.locator("img");
+      await miracleImage.scrollIntoViewIfNeeded();
+      await expect.poll(() => miracleImage.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
+      const imageBox = await miracleImage.boundingBox();
+      const descriptionBox = await miracle.locator(".church-miracle-description").boundingBox();
+      if (!imageBox || !descriptionBox) throw new Error("Missing Miracle Wall artwork or description");
+      expect(imageBox.width).toBeGreaterThan(view.width >= 768 ? 400 : 300);
+      expect(Math.abs(imageBox.width / imageBox.height - 16 / 9)).toBeLessThan(0.03);
+      if (view.width >= 768) expect(descriptionBox.x).toBeGreaterThan(imageBox.x + imageBox.width);
+      else expect(descriptionBox.y).toBeGreaterThan(imageBox.y + imageBox.height);
+      expect(await miracle.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(2);
+      await miracle.screenshot({ path: path.join(artifacts, view.name + "-miracle-wall-feature.png"), style: ".church-header, .church-skip { visibility: hidden !important; }" });
     } finally {
       await context.close();
     }
