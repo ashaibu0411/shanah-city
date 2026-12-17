@@ -3,6 +3,7 @@ import { SaveChurchContact } from "@/components/communications/SaveChurchContact
 import { ChurchPageIntro, ChurchSectionHeading } from "@/components/church-site/ChurchSiteFrame";
 import { WebsiteContactForm } from "@/components/church-site/WebsiteContactForm";
 import { site } from "@/lib/site";
+import { ministryPhotographs } from "@/lib/church-section-artwork";
 
 export const metadata: Metadata = {
   title: "Contact Us | Shanah City Church",
@@ -10,7 +11,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://shanahcity.org/contact" },
 };
 
-export default function ContactWebsite() {
+export default async function ContactWebsite({ searchParams }: { searchParams: Promise<{ ministry?: string | string[] }> }) {
+  const { ministry } = await searchParams;
+  // Only canonical public ministry names may prefill the editable subject.
+  const selected = typeof ministry === "string" ? ministryPhotographs.find(item => item.title === ministry) : undefined;
+  const initialSubject = selected ? `Joining ${selected.title}` : "";
   return (
     <main className="church-interior">
       <ChurchPageIntro
@@ -46,7 +51,9 @@ export default function ContactWebsite() {
             </div>
           </div>
         </div>
-        <WebsiteContactForm />
+        <div id="contact-form" className="min-w-0 scroll-mt-28">
+          <WebsiteContactForm key={initialSubject} initialSubject={initialSubject} />
+        </div>
       </section>
       <section className="mx-auto max-w-[1210px] px-6 pb-20">
         <div className="rounded-[28px] bg-[#ebebeb] p-8 sm:p-10">
