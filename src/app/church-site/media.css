@@ -1,0 +1,83 @@
+/* Public media pages only. Keep official source links and the site's established palette. */
+.church-media-page .church-sermon-library { margin-top: 28px; }
+.church-media-page .church-sermon-search { display: grid; gap: 8px; max-width: 480px; margin-bottom: 28px; }
+.church-media-page .church-sermon-search label { font-weight: 700; }
+.church-media-page .church-sermon-search input {
+  background: #fff; color: #161616; border: 1px solid #a6a6a6; border-radius: 6px;
+  padding: 12px 16px; min-height: 48px; width: 100%; color-scheme: light;
+}
+html.dark .church-media-page .church-sermon-search input { background: #fff; color: #161616; border-color: #a6a6a6; }
+.church-media-page .church-sermon-search input::placeholder { color: #555; }
+.church-media-page .church-sermon-search input:focus-visible { outline: 2px solid var(--church-blue); outline-offset: 3px; }
+.church-media-page .church-sermon-feature { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); align-items: center; gap: clamp(24px, 4vw, 64px); background: var(--church-soft); border-radius: var(--church-radius); padding: clamp(20px, 3vw, 42px); }
+.church-media-page .church-sermon-art { display: block; position: relative; overflow: hidden; border-radius: 10px; aspect-ratio: 16 / 9; background: #161616; }
+.church-media-page .church-sermon-art img { width: 100%; height: 100%; object-fit: cover; }
+.church-media-page .church-sermon-play {
+  position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); display: grid; place-items: center;
+  background: #161616d9; color: #fff; border: 1px solid #fff; width: 54px; height: 54px; border-radius: 50%; font-size: 1rem; 
+}
+.church-media-page .church-sermon-kicker { font-weight: 700; color: #1344bf; font-size: .95rem; }
+.church-media-page :is(.church-sermon-feature-copy h3, .church-sermon-list-heading, .church-live-schedule h3) {
+  font-family: var(--church-display), sans-serif; font-size: clamp(1.8rem, 3vw, 2.8rem); font-weight: 700; line-height: 1.1; margin: 10px 0; overflow-wrap: anywhere;
+}
+.church-media-page time { display: block; font-size: .9rem; color: #444; margin-block: 8px; }
+.church-media-page .church-sermon-feature-copy .church-button { margin-top: 18px; }
+.church-media-page .church-sermon-list-heading { margin-block: 38px 18px; }
+.church-media-page .church-sermon-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 24px; }
+.church-media-page .church-sermon-entry { min-width: 0; }
+.church-media-page .church-sermon-copy { padding-top: 8px; }
+.church-media-page .church-sermon-copy h3 { font-family: var(--church-display), sans-serif; font-weight: 700; font-size: clamp(1.25rem, 2vw, 1.7rem); line-height: 1.2; overflow-wrap: anywhere; }
+.church-media-page .church-sermon-copy a:hover { text-decoration: underline; }
+.church-media-page .church-sermon-results { margin-bottom: 16px; }
+.church-media-page .church-media-empty { margin-top: 28px; background: var(--church-soft); padding: 24px; border-radius: 10px; }
+.church-media-page .church-media-empty a { margin-top: 16px; }
+.church-media-page .church-media-live-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.8fr); align-items: start; gap: clamp(24px, 5vw, 70px); }
+.church-media-page .church-media-live-grid h2 { font-family: var(--church-display), sans-serif; font-size: clamp(2.2rem, 4vw, 3.75rem); line-height: 1.05; }
+.church-live-actions { margin-top: 24px; }
+.church-live-links { margin-top: 16px; gap: 24px; }
+.church-live-links a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
+.church-media-page .church-live-schedule { background: var(--church-soft); border-radius: var(--church-radius); padding: clamp(22px, 4vw, 42px); }
+.church-live-schedule dl > div { border-bottom: 1px solid #ccc; padding: 14px 0; }
+.church-live-schedule dt { font-weight: 700; }
+.church-live-schedule dd { color: #1344bf; margin: 2px 0 0; }
+.church-live-schedule .church-button { margin-top: 24px; }
+@media (max-width: 900px) { .church-media-page .church-sermon-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .church-media-page :is(.church-sermon-feature, .church-media-live-grid, .church-sermon-grid) { grid-template-columns: minmax(0, 1fr); }
+  .church-media-page .church-sermon-grid { gap: 26px; }
+  .church-media-page .church-live-actions { display: grid; grid-template-columns: minmax(0,1fr); }
+}
+
+/* Authentic preaching portrait: never place copy over the pastor's face. */
+.church-media-page .church-preaching-hero {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  max-width: 1600px; margin: 20px auto 0; overflow: hidden; border-radius: var(--church-radius);
+  background: #11151d; color: #fff; min-height: clamp(380px, 38vw, 560px);
+}
+.church-media-page .church-preaching-copy {
+  align-self: center; padding: clamp(28px, 7vw, 100px); min-width: 0;
+}
+.church-media-page .church-preaching-copy > p:first-child {
+  color: #fff; font-size: .95rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+}
+.church-website .church-media-page .church-preaching-copy h1 {
+  font-family: var(--church-display), sans-serif; color: #fff;
+  font-size: clamp(3rem, 6vw, 6rem); font-weight: 700; line-height: .98; margin: 20px 0;
+  text-wrap: balance;
+}
+.church-media-page .church-preaching-copy > p { color: #fff; font-size: clamp(1rem, 1.6vw, 1.3rem); line-height: 1.55; }
+.church-media-page .church-preaching-link {
+  display: inline-flex; align-items: center; min-height: 48px; margin-top: 24px;
+  padding: 12px 24px; background: #fff; color: #11151d; border-radius: 5px; font-weight: 700;
+}
+.church-media-page .church-preaching-link:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+.church-media-page .church-preaching-photo { position: relative; min-height: 100%; background: #2c292b; }
+.church-media-page .church-preaching-photo img { object-fit: cover; object-position: center 33%; }
+.church-media-page #recent-sermons { scroll-margin-top: 110px; }
+@media (max-width: 700px) {
+  .church-media-page .church-preaching-hero { grid-template-columns: minmax(0, 1fr); margin-top: 12px; min-height: auto; }
+  .church-media-page .church-preaching-photo { grid-row: 1; min-height: 0; aspect-ratio: 1.15; }
+  .church-media-page .church-preaching-photo img { object-position: center 30%; }
+  .church-media-page .church-preaching-copy { padding: 28px 24px 32px; }
+  .church-website .church-media-page .church-preaching-copy h1 { font-size: clamp(2.65rem, 10vw, 4.5rem); }
+}

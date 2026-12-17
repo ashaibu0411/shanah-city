@@ -1,0 +1,12 @@
+.church-public-events .church-events-bulletin { padding-bottom: 0; }
+.church-public-events .church-public-event-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 24px; margin-top: 32px; }
+.church-public-events .church-public-event-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid #ddd; border-radius: 10px; background: #fff; color: #161616; }
+.church-public-events .church-public-event-copy { display: flex; flex-direction: column; align-items: flex-start; flex: 1; padding: 24px; overflow-wrap: anywhere; }
+.church-public-events .church-public-event-copy h3 { color: #161616; }
+.church-public-events .church-public-event-copy a { margin-top: auto; }
+.church-public-events .church-public-event-copy > p:last-of-type { margin-bottom: 20px; }
+.church-public-events .church-events-invite { margin-top: 48px; background: #161616; color: #fff; border-radius: 10px; padding: clamp(24px, 5vw, 48px); }
+.church-public-events .church-events-invite h2 { color: #fff; }
+.church-public-events .church-events-invite a { margin-top: 24px; }
+@media(max-width: 900px) { .church-public-events .church-public-event-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media(max-width: 600px) { .church-public-events .church-public-event-grid { grid-template-columns: minmax(0,1fr); } }
