@@ -24,6 +24,13 @@ import { denverServiceDay, kidsWhatsAppConfigured } from "@/lib/communications/k
 import { KIDS_AGE_GROUPS, KIDS_SERVICES, getWeekStarting } from "@/lib/kids-types";
 import { notifyKidsCheckIn, notifyKidsIncident, notifyKidsLessonPublished, notifyGuardianKidsCheckIn, notifyGuardianKidsCheckOut } from "@/lib/kids-notify-server";
 import { addKidCheckIn, getKidCheckIns } from "@/lib/member-server";
+import {
+  buildClassroomResourcePack,
+  curriculumQuarterSummary,
+  curriculumRoomIndexBySlug,
+  curriculumWeekBySlug,
+  SHANAH_2027_THEME,
+} from "@/lib/kids-curriculum-resource-pack";
 import type { KidsLessonCurriculum } from "@/lib/kids-workspace-types";
 import {
   buildKidsLeaderSnapshot,
@@ -31,12 +38,16 @@ import {
   getServiceDateLabel,
   listKidsAnnouncements,
   listKidsAssignments,
+  listKidsCurriculumFeedback,
+  listKidsCurriculumReviewStates,
   listKidsLessonCompletions,
   listKidsVolunteerProfiles,
   pickLessonForRoom,
   resolveVolunteerName,
   saveKidsAnnouncement,
   saveKidsAssignment,
+  saveKidsCurriculumFeedback,
+  saveKidsCurriculumReviewState,
   saveKidsLessonCompletion,
   saveKidsVolunteerProfile,
   searchRegisteredChildren,
@@ -115,6 +126,15 @@ function buildDirectory(checkins: Awaited<ReturnType<typeof getKidCheckIns>>) {
     .slice(0, 300);
 }
 
+function parseWeekAndRoomFromRequest(weekParam: string, roomParam: string) {
+  const week = curriculumWeekBySlug(weekParam);
+  const roomIndex = curriculumRoomIndexBySlug(roomParam);
+  if (!week || roomIndex === null) {
+    throw new Error("Invalid curriculum week or classroom.");
+  }
+  return { weekIndex: week.weekIndex, roomIndex };
+}
+
 export async function GET(request: Request) {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
@@ -181,6 +201,39 @@ export async function GET(request: Request) {
     });
     if (!searchLimited.allowed) return rateLimitResponse(searchLimited.retryAfterSeconds);
     return NextResponse.json({ children: await searchRegisteredChildren(childSearch, 20) });
+  }
+
+  if (url.searchParams.has("curriculumQuarter")) {
+    if (!(await canAccessKidsMinistry(user))) {
+      return NextResponse.json({ error: "Kids ministry access required." }, { status: 403 });
+    }
+    const quarter = curriculumQuarterSummary();
+    const reviewStates = await listKidsCurriculumReviewStates();
+    const feedback = await listKidsCurriculumFeedback();
+    return NextResponse.json({
+      theme: SHANAH_2027_THEME,
+      quarter,
+      reviewStates,
+      feedback,
+      roomLabels: KIDS_AGE_GROUPS,
+    });
+  }
+
+  if (url.searchParams.has("curriculumResource")) {
+    if (!(await canAccessKidsMinistry(user))) {
+      return NextResponse.json({ error: "Kids ministry access required." }, { status: 403 });
+    }
+    const week = String(url.searchParams.get("week") ?? "");
+    const room = String(url.searchParams.get("room") ?? "");
+    try {
+      const { weekIndex, roomIndex } = parseWeekAndRoomFromRequest(week, room);
+      return NextResponse.json({ resource: buildClassroomResourcePack(weekIndex, roomIndex) });
+    } catch (error) {
+      return NextResponse.json(
+        { error: error instanceof Error ? error.message : "Invalid curriculum resource." },
+        { status: 400 },
+      );
+    }
   }
 
   const service = url.searchParams.get("service") ?? KIDS_SERVICES[1];
@@ -1000,6 +1053,81 @@ export async function POST(request: Request) {
       createdAt: now,
     });
     return NextResponse.json({ announcement });
+  }
+
+  if (action === "save-curriculum-feedback") {
+    if (!(await canManageKidsMinistry(user))) {
+      return NextResponse.json({ error: "Kids ministry admin access required." }, { status: 403 });
+    }
+    const week = String(body.week ?? "").trim();
+    const room = String(body.room ?? "").trim();
+    const message = String(body.message ?? "").trim();
+    const category = String(body.category ?? "general").trim();
+    if (!message) {
+      return NextResponse.json({ error: "Feedback message is required." }, { status: 400 });
+    }
+    try {
+      const { weekIndex, roomIndex } = parseWeekAndRoomFromRequest(week, room);
+      const normalizedCategory = ["script", "media", "activity", "printable", "theology", "general"].includes(category)
+        ? (category as "script" | "media" | "activity" | "printable" | "theology" | "general")
+        : "general";
+      const feedback = await saveKidsCurriculumFeedback({
+        id: `kids-cur-feedback-${Date.now()}`,
+        weekIndex,
+        roomIndex,
+        message: message.slice(0, 1500),
+        category: normalizedCategory,
+        createdBy: user.id,
+        createdByName: user.name,
+        createdAt: new Date().toISOString(),
+      });
+      return NextResponse.json({ feedback });
+    } catch (error) {
+      return NextResponse.json(
+        { error: error instanceof Error ? error.message : "Could not save feedback." },
+        { status: 400 },
+      );
+    }
+  }
+
+  if (action === "set-curriculum-status") {
+    if (!(await canManageKidsMinistry(user))) {
+      return NextResponse.json({ error: "Kids ministry admin access required." }, { status: 403 });
+    }
+    const week = String(body.week ?? "").trim();
+    const room = String(body.room ?? "").trim();
+    const status = String(body.status ?? "").trim();
+    if (!["draft", "in_review", "approved", "published"].includes(status)) {
+      return NextResponse.json({ error: "Invalid curriculum status." }, { status: 400 });
+    }
+    try {
+      const { weekIndex, roomIndex } = parseWeekAndRoomFromRequest(week, room);
+      const now = new Date().toISOString();
+      const existing = (await listKidsCurriculumReviewStates()).find(
+        (row) => row.weekIndex === weekIndex && row.roomIndex === roomIndex,
+      );
+      const state = await saveKidsCurriculumReviewState({
+        weekIndex,
+        roomIndex,
+        status: status as "draft" | "in_review" | "approved" | "published",
+        approvedBy:
+          status === "approved" || status === "published" ? user.id : existing?.approvedBy,
+        approvedByName:
+          status === "approved" || status === "published" ? user.name : existing?.approvedByName,
+        approvedAt:
+          status === "approved" || status === "published" ? now : existing?.approvedAt,
+        publishedBy: status === "published" ? user.id : existing?.publishedBy,
+        publishedByName: status === "published" ? user.name : existing?.publishedByName,
+        publishedAt: status === "published" ? now : existing?.publishedAt,
+        updatedAt: now,
+      });
+      return NextResponse.json({ state });
+    } catch (error) {
+      return NextResponse.json(
+        { error: error instanceof Error ? error.message : "Could not update curriculum status." },
+        { status: 400 },
+      );
+    }
   }
 
   return NextResponse.json({ error: "Unknown action." }, { status: 400 });

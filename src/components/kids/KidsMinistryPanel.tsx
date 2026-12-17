@@ -819,7 +819,10 @@ export function KidsMinistryPanel({
 
           {tab === "curriculum" && (
             <div className="kids-curriculum-wrap">
-              <KidsCurriculumReview initialRoom={data.attendance?.assignmentValid ? data.todayAssignment?.ageGroup : undefined} />
+              <KidsCurriculumReview
+                initialRoom={data.attendance?.assignmentValid ? data.todayAssignment?.ageGroup : undefined}
+                canManage={data.canManageKidsMinistry}
+              />
               <button className="kids-secondary-link" type="button" onClick={() => openTab("lessons")}>Open weekly lessons</button>
             </div>
           )}

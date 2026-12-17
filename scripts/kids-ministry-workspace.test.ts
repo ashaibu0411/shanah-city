@@ -119,6 +119,10 @@ assert.match(api, /teacher-checkin/);
 assert.match(api, /familyMemberId/);
 assert.match(api, /filterAnnouncementsForUser/);
 assert.match(api, /verifyRegisteredChildForCheckIn/);
+assert.match(api, /curriculumQuarter/);
+assert.match(api, /curriculumResource/);
+assert.match(api, /save-curriculum-feedback/);
+assert.match(api, /set-curriculum-status/);
 assert.doesNotMatch(api, /mark-safeguarding-complete/);
 
 const panel = readFileSync("src/components/kids/KidsMinistryPanel.tsx", "utf8");
@@ -216,7 +220,14 @@ assert.doesNotMatch(archive, /securityCode|medicalNotes|allergies/);
 const schema = readFileSync("prisma/schema.prisma", "utf8");
 assert.match(schema, /model KidsTeacherAssignment/);
 assert.match(schema, /model KidsLessonCompletion/);
+assert.match(schema, /model KidsCurriculumReviewState/);
+assert.match(schema, /model KidsCurriculumFeedback/);
 assert.match(schema, /safeguardingSelfAttestedAt/);
 assert.match(schema, /safeguardingLeaderVerifiedAt/);
+
+const workspaceDb = readFileSync("src/lib/stores/kids-workspace-db.ts", "utf8");
+assert.match(workspaceDb, /prisma\.kidsCurriculumReviewState/);
+assert.match(workspaceDb, /prisma\.kidsCurriculumFeedback/);
+assert.doesNotMatch(workspaceDb, /kids-curriculum-review-q1-2027\.json/);
 
 console.log("Kids Ministry workspace regression checks passed.");

@@ -6,6 +6,8 @@ import type { KidsLesson } from "@/lib/kids-types";
 import {
   getServiceDateLabel,
   suggestAgeGroupFromBirthYear,
+  type KidsCurriculumFeedback,
+  type KidsCurriculumReviewState,
   type KidsChildSearchResult,
   type KidsLeaderSnapshot,
   type KidsTeacherAssignment,
@@ -76,6 +78,26 @@ export const saveKidsAnnouncement = (
 ) => {
   assertWorkspaceWrite();
   return workspaceDb.saveKidsAnnouncement(announcement);
+};
+export const listKidsCurriculumReviewStates = (): Promise<KidsCurriculumReviewState[]> =>
+  useDatabase()
+    ? workspaceDb.listKidsCurriculumReviewStates()
+    : workspaceJson.listKidsCurriculumReviewStates();
+export const saveKidsCurriculumReviewState = (
+  state: Parameters<typeof workspaceJson.saveKidsCurriculumReviewState>[0],
+) => {
+  assertWorkspaceWrite();
+  return workspaceDb.saveKidsCurriculumReviewState(state);
+};
+export const listKidsCurriculumFeedback = (): Promise<KidsCurriculumFeedback[]> =>
+  useDatabase()
+    ? workspaceDb.listKidsCurriculumFeedback()
+    : workspaceJson.listKidsCurriculumFeedback();
+export const saveKidsCurriculumFeedback = (
+  feedback: Parameters<typeof workspaceJson.saveKidsCurriculumFeedback>[0],
+) => {
+  assertWorkspaceWrite();
+  return workspaceDb.saveKidsCurriculumFeedback(feedback);
 };
 
 export async function searchRegisteredChildren(prefix: string, limit = 25): Promise<KidsChildSearchResult[]> {

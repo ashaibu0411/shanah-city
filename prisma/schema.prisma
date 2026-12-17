@@ -708,6 +708,36 @@ model KidsAnnouncement {
   createdAt     DateTime
 }
 
+model KidsCurriculumReviewState {
+  weekIndex      Int
+  roomIndex      Int
+  status         String
+  approvedBy     String?
+  approvedByName String?
+  approvedAt     DateTime?
+  publishedBy    String?
+  publishedByName String?
+  publishedAt    DateTime?
+  updatedAt      DateTime
+
+  @@id([weekIndex, roomIndex])
+  @@index([status])
+}
+
+model KidsCurriculumFeedback {
+  id            String   @id
+  weekIndex     Int
+  roomIndex     Int
+  message       String
+  category      String
+  createdBy     String
+  createdByName String
+  createdAt     DateTime
+
+  @@index([weekIndex, roomIndex])
+  @@index([createdAt])
+}
+
 model KidsIncident {
   id             String    @id
   checkInId      String?

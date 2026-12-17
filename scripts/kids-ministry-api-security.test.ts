@@ -277,6 +277,11 @@ assert.match(ministryRoute, /resolveIncidentFromCheckIn/);
 assert.match(ministryRoute, /confirmedAgeGroups/);
 assert.match(ministryRoute, /canViewSensitiveChildData/);
 assert.match(ministryRoute, /volunteerEligibleForAssignment\(existing\.userId/);
+assert.match(ministryRoute, /action === "set-curriculum-status"/);
+assert.match(ministryRoute, /action === "save-curriculum-feedback"/);
+assert.match(ministryRoute, /Kids ministry admin access required/);
+assert.match(ministryRoute, /approvedBy/);
+assert.match(ministryRoute, /publishedBy/);
 
 console.log("Kids Ministry API security regression checks passed.");
 }
