@@ -10,12 +10,15 @@ import { listUrgentAlertsForHomeCarousel } from "@/lib/urgent-alert-server";
 import { UpperRoomHomeCard } from "@/components/upper-room/UpperRoomHomeCard";
 import { resolveUpperRoom } from "@/lib/upper-room/schedule";
 
+// Homepage-only artwork; keep the app and other public pages on their existing photographs.
+const homeHeroImage = "/home/home-gallery-36.jpg";
+
 export const metadata: Metadata = {
   title: "Shanah City Church | Welcome Home",
   description: "Visit Shanah City Church in Aurora, Colorado. Join us for Sunday worship at 10 AM.",
   metadataBase: new URL(site.website),
   alternates: { canonical: "https://shanahcity.org" },
-  openGraph: { images: [{ url: churchPhotos.welcome.src }] },
+  openGraph: { images: [{ url: homeHeroImage }] },
 };
 
 export const dynamic = "force-dynamic";
@@ -56,18 +59,31 @@ export default async function ChurchSitePage() {
       </p>)}
     </aside>}
     <section className="church-photo-panel church-home-hero">
-      <Image src={churchPhotos.welcome.src} alt="" fill priority sizes="100vw" style={{ objectPosition: churchPhotos.welcome.position }} />
+      <Image src={homeHeroImage} alt="" fill priority sizes="100vw" />
       <div className="church-photo-copy">
         <p>Welcome to Shanah City Church</p>
-        <h1>Changing lives<br />to higher levels in God.</h1>
+        <h1>Changing lives to higher levels in God.</h1>
+        <p className="church-home-hero-description">Encounter God. Discover purpose. Experience transformation.</p>
         <div className="church-actions">
           <a className="church-button" href="/visit">Plan Your Visit</a>
-          <a className="church-button" href="/watch">Watch Live</a>
-          <a className="church-button" href="/ministries">Get Connected</a>
-          <a className="church-button" href="/events">See What’s On</a>
+          <a className="church-button church-home-watch" href="/watch">Watch Live</a>
+        </div>
+        <div className="church-home-secondary-links">
+          <a href="/ministries">Get Connected</a>
+          <a href="/events">See What’s On</a>
         </div>
       </div>
     </section>
+
+    <div className="church-service-summary" aria-label="Service times and location">
+      <div>
+        <div className="church-service-summary-times">
+          {site.serviceTimes.map(service => <p key={service.day}><strong>{service.day}:</strong> {service.time}</p>)}
+        </div>
+        <p className="church-service-summary-address">{site.address}</p>
+      </div>
+      <a className="church-button church-button-outline" href="#service-location">Times &amp; Directions</a>
+    </div>
 
     <BuildingCampaignFeature />
 
@@ -91,7 +107,7 @@ export default async function ChurchSitePage() {
       </div>
     </section>
 
-    <section className="church-section church-location">
+    <section id="service-location" className="church-section church-location">
       <div className="church-width church-split">
         <div className="church-split-photo church-split-photo--natural" style={{ aspectRatio: `${churchPhotos.congregation.width} / ${churchPhotos.congregation.height}` }}>
           <Image src={churchPhotos.congregation.src} alt="The Shanah City church community gathered together" fill sizes="(max-width: 767px) 100vw, 50vw" style={{ objectPosition: churchPhotos.congregation.position }} />

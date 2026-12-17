@@ -46,6 +46,70 @@ for (const [suite, routes] of bySuite) {
   });
 }
 
+test("public ministry directory keeps artwork, accessible navigation and selected ministry inquiries", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const artifacts = path.join(ARTIFACTS, "public-ministries");
+  mkdirSync(artifacts, { recursive: true });
+  const titles = ["Shanah Worship", "Shanah Kids & Teens", "Men of Legacy", "Women's Ministry", "Young Adults", "Prayer & Outreach"];
+  for (const view of [
+    { name: "compact-mobile", width: 320, height: 720, theme: "light" },
+    { name: "mobile-dark", width: 390, height: 844, theme: "dark" },
+    { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+    { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    try {
+      await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+      const page = await context.newPage();
+      await page.setExtraHTTPHeaders({ "x-shanah-public-home": "1" });
+      await page.goto("/church-site/ministries", { waitUntil: "domcontentloaded" });
+      const directory = page.locator(".church-ministries-directory");
+      const navigation = directory.getByRole("navigation", { name: "Explore ministries" });
+      await expect(directory.locator("article")).toHaveCount(titles.length);
+      for (const title of titles) {
+        const entry = directory.locator("article").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+        await expect(entry).toBeVisible();
+        const jump = navigation.getByRole("link", { name: title, exact: true });
+        await expect(jump).toHaveAttribute("href", "#" + await entry.getAttribute("id"));
+        const link = entry.getByRole("link", { name: "Ask about joining " + title });
+        await expect(link).toHaveAttribute("href", "/contact?ministry=" + encodeURIComponent(title) + "#contact-form");
+        expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        const image = entry.locator("img");
+        await image.scrollIntoViewIfNeeded();
+        await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
+        expect(await image.evaluate(img => getComputedStyle(img).objectFit)).toBe("contain");
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await page.evaluate(() => document.fonts.ready);
+      await navigation.getByRole("link", { name: "Shanah Kids & Teens" }).click();
+      await expect(page).toHaveURL(/#ministry-shanah-kids-teens$/);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: path.join(artifacts, view.name + "-directory.png"), fullPage: true });
+      const href = await directory.getByRole("link", { name: "Ask about joining Shanah Kids & Teens" }).getAttribute("href");
+      // Local QA uses the explicit public route; the custom domain rewrites /contact to that route.
+      await page.goto("/church-site" + href, { waitUntil: "domcontentloaded" });
+      const subject = page.locator("#contact-form").getByLabel("Subject *");
+      await expect(subject).toHaveValue("Joining Shanah Kids & Teens");
+      await subject.fill("Question about volunteering");
+      await expect(subject).toHaveValue("Question about volunteering");
+      // No contact inquiry or communications are sent by this test.
+      const form = page.locator("#contact-form form");
+      await expect(form).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(subject).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(subject).toHaveCSS("color", "rgb(22, 22, 22)");
+      await expect(form.getByRole("heading", { name: "Send us a message" })).toHaveCSS("color", "rgb(22, 22, 22)");
+      const heroPhoto = page.locator(".church-page-intro > img");
+      await expect.poll(() => heroPhoto.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
+      await heroPhoto.evaluate((img: HTMLImageElement) => img.decode());
+      await form.screenshot({ path: path.join(artifacts, view.name + "-contact.png"), style: ".church-header, .church-skip { visibility: hidden !important; }" });
+      await page.goto("/church-site/contact?ministry=unknown", { waitUntil: "domcontentloaded" });
+      await expect(page.locator("#contact-form").getByLabel("Subject *")).toHaveValue("");
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 async function signIn(page: Page) {
   const response = await page.request.post("/api/auth", {
     data: { action: "signin", email: THEME_QA_LEADER.email, password: THEME_QA_LEADER.password },
@@ -278,6 +342,101 @@ test("Alameda Building Fund public campaign and giving links", async ({ browser 
       else expect(descriptionBox.y).toBeGreaterThan(imageBox.y + imageBox.height);
       expect(await miracle.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(2);
       await miracle.screenshot({ path: path.join(artifacts, view.name + "-miracle-wall-feature.png"), style: ".church-header, .church-skip { visibility: hidden !important; }" });
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test("public website typography, service information and navigation", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const artifacts = path.join(ARTIFACTS, "public-website");
+  mkdirSync(artifacts, { recursive: true });
+  for (const view of [
+    { name: "compact-mobile", width: 320, height: 720, theme: "light" },
+    { name: "mobile-light", width: 390, height: 844, theme: "light" },
+    { name: "mobile-dark", width: 390, height: 844, theme: "dark" },
+    { name: "desktop-boundary", width: 1025, height: 768, theme: "light" },
+    { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+    { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    try {
+      await context.addInitScript((theme) => localStorage.setItem("shanah-app-theme", theme), view.theme);
+      const page = await context.newPage();
+      await page.setExtraHTTPHeaders({ "x-shanah-public-home": "1" });
+      await page.goto("/church-site", { waitUntil: "domcontentloaded" });
+      const website = page.locator(".church-website");
+      const hero = page.locator(".church-home-hero");
+      const summary = page.locator(".church-service-summary");
+      const heading = hero.getByRole("heading", { level: 1 });
+      await expect(heading).toHaveText("Changing lives to higher levels in God.");
+      await expect(hero.getByRole("link", { name: "Plan Your Visit" })).toHaveAttribute("href", "/visit");
+      await expect(hero.getByRole("link", { name: "Watch Live" })).toHaveAttribute("href", "/watch");
+      await expect(hero.getByRole("link", { name: "Get Connected" })).toHaveAttribute("href", "/ministries");
+      await expect(hero.getByRole("link", { name: "See What’s On" })).toHaveAttribute("href", "/events");
+      await expect(hero.locator("img")).toHaveAttribute("src", /home-gallery-36\.jpg/);
+      await expect(hero.getByRole("link", { name: "Plan Your Visit" })).toBeVisible();
+      await expect(hero.getByRole("link", { name: "Watch Live" })).toBeVisible();
+      for (const name of ["Plan Your Visit", "Watch Live", "Get Connected", "See What’s On"]) {
+        const touchTarget = await hero.getByRole("link", { name }).boundingBox();
+        expect(touchTarget?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      await expect(summary).toContainText("Friday Evenings");
+      await expect(summary).toContainText("Sunday Mornings");
+      await expect(summary).toContainText("380 S Potomac Street");
+      const directions = summary.getByRole("link", { name: "Times & Directions" });
+      await expect(directions).toHaveAttribute("href", "#service-location");
+      await page.evaluate(() => document.fonts.ready);
+      const typography = await website.evaluate((el) => {
+        const title = el.querySelector<HTMLElement>(".church-home-hero h1")!;
+        const body = getComputedStyle(el);
+        const display = getComputedStyle(title);
+        const firstFont = (value: string) => value.split(",")[0].replace(/["']/g, "").trim();
+        return {
+          bodyMatches: firstFont(body.fontFamily) === firstFont(body.getPropertyValue("--church-body")),
+          headingMatches: firstFont(display.fontFamily) === firstFont(body.getPropertyValue("--church-display")),
+          headingSize: parseFloat(display.fontSize),
+        };
+      });
+      expect(typography.bodyMatches).toBe(true);
+      expect(typography.headingMatches).toBe(true);
+      expect(typography.headingSize).toBeGreaterThanOrEqual(view.width < 768 ? 32 : 40);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await expect.poll(() => hero.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
+      await hero.screenshot({ path: path.join(artifacts, view.name + "-hero.png"), style: ".church-header, .church-skip { visibility: hidden !important; }" });
+      await summary.screenshot({ path: path.join(artifacts, view.name + "-service-times.png"), style: ".church-header, .church-skip { visibility: hidden !important; }" });
+      await directions.click();
+      await expect(page).toHaveURL(/#service-location$/);
+      await expect(page.locator("#service-location").getByRole("heading")).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      if (view.width > 1024) {
+        const nav = page.getByRole("navigation", { name: "Main navigation" });
+        const resources = nav.locator("summary").filter({ hasText: "Resources" });
+        const submenu = resources.locator("..");
+        await resources.hover();
+        await expect(submenu).toHaveAttribute("open", "");
+        const building = submenu.getByRole("link", { name: "Building Fund" });
+        await building.hover();
+        await expect(building).toBeVisible();
+        await page.screenshot({ path: path.join(artifacts, view.name + "-navigation.png") });
+        await resources.focus();
+        await resources.press("Escape");
+        await expect(submenu).not.toHaveAttribute("open", "");
+        await expect(resources).toBeFocused();
+      } else {
+        const menu = page.getByRole("button", { name: "Open menu" });
+        await menu.click();
+        const dialog = page.getByRole("dialog", { name: "Church menu" });
+        await expect(dialog).toBeVisible();
+        await expect(menu).toHaveAttribute("aria-expanded", "true");
+        await dialog.locator("summary").filter({ hasText: "Resources" }).click();
+        await expect(dialog.getByRole("link", { name: "Building Fund" })).toHaveAttribute("href", "/building-fund");
+        await page.screenshot({ path: path.join(artifacts, view.name + "-navigation.png") });
+        await dialog.getByRole("button", { name: "Close menu" }).click();
+        await expect(dialog).not.toBeVisible();
+        await expect(menu).toHaveAttribute("aria-expanded", "false");
+      }
     } finally {
       await context.close();
     }
