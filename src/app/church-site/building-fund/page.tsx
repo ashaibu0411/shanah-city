@@ -1,7 +1,6 @@
 import Image from "next/image";
 import type { Metadata } from "next";
 import { buildingCampaign, buildingGiftUrl, buildingShareUrl } from "@/lib/building-campaign";
-import { churchPhotos } from "@/lib/church-section-artwork";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -13,7 +12,7 @@ export const metadata: Metadata = {
     title: "Building for Generations — Shanah City",
     description: "Partner with the $1,000,000 Alameda building campaign.",
     url: buildingCampaign.canonical,
-    images: [{ url: churchPhotos.congregation.src }],
+    images: [{ url: buildingCampaign.image.src, width: buildingCampaign.image.width, height: buildingCampaign.image.height, alt: buildingCampaign.image.alt }],
   },
 };
 
@@ -44,10 +43,8 @@ export default function BuildingFundPage() {
             </div>
           </div>
           <figure className="church-building-photo">
-            <div className="church-split-photo church-split-photo--natural" style={{ aspectRatio: `${churchPhotos.congregation.width} / ${churchPhotos.congregation.height}` }}>
-              <Image src={churchPhotos.congregation.src} alt="Shanah City worshippers gathered together" fill priority sizes="(max-width: 767px) 100vw, 50vw" style={{ objectPosition: churchPhotos.congregation.position }} />
-            </div>
-            <figcaption>The Shanah City church family</figcaption>
+            <Image className="church-building-vision-image" src={buildingCampaign.image.src} alt={buildingCampaign.image.alt} width={buildingCampaign.image.width} height={buildingCampaign.image.height} priority sizes="(max-width: 767px) 100vw, 50vw" />
+            <figcaption>{buildingCampaign.image.caption}</figcaption>
           </figure>
         </div>
       </section>

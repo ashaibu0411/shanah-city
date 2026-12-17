@@ -1,8 +1,7 @@
 import Image from "next/image";
 import { buildingCampaign, buildingGiftUrl } from "@/lib/building-campaign";
-import { churchPhotos } from "@/lib/church-section-artwork";
 
-/** Approved community photography, not a depiction of the proposed property. */
+/** Leadership-provided concept artwork, not a claim of property ownership. */
 export function BuildingCampaignFeature() {
   return (
     <section className="church-section church-building-feature" aria-labelledby="building-feature-title">
@@ -28,10 +27,8 @@ export function BuildingCampaignFeature() {
           </div>
         </div>
         <figure className="church-building-photo">
-          <div className="church-split-photo church-split-photo--natural" style={{ aspectRatio: `${churchPhotos.congregation.width} / ${churchPhotos.congregation.height}` }}>
-            <Image src={churchPhotos.congregation.src} alt="The Shanah City congregation gathered together" fill sizes="(max-width: 767px) 100vw, 50vw" style={{ objectPosition: churchPhotos.congregation.position }} />
-          </div>
-          <figcaption>Our Shanah City church family</figcaption>
+          <Image className="church-building-vision-image" src={buildingCampaign.image.src} alt={buildingCampaign.image.alt} width={buildingCampaign.image.width} height={buildingCampaign.image.height} sizes="(max-width: 767px) 100vw, 50vw" />
+          <figcaption>{buildingCampaign.image.caption}</figcaption>
         </figure>
       </div>
     </section>
