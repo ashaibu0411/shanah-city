@@ -10,12 +10,12 @@ import {
 const fieldClass =
   "mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-base text-slate-900 outline-none ring-[#0b6f9c]/0 transition focus:border-[#0b6f9c] focus:ring-2 focus:ring-[#0b6f9c]/25";
 
-export function WebsiteContactForm() {
+export function WebsiteContactForm({ initialSubject = "" }: { initialSubject?: string } = {}) {
   const [fullName, setFullName] = useState("");
   const [organization, setOrganization] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [subject, setSubject] = useState("");
+  const [subject, setSubject] = useState(initialSubject);
   const [category, setCategory] = useState<WebsiteInquiryCategory>("general");
   const [message, setMessage] = useState("");
   const [website, setWebsite] = useState("");
