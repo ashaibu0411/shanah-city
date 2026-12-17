@@ -402,7 +402,15 @@ test("public website typography, service information and navigation", async ({ b
       });
       expect(typography.bodyMatches).toBe(true);
       expect(typography.headingMatches).toBe(true);
-      expect(typography.headingSize).toBeGreaterThanOrEqual(view.width < 768 ? 32 : 40);
+      expect(typography.headingSize).toBeGreaterThanOrEqual(view.width < 768 ? 36 : view.width * .075);
+      const heroBounds = await hero.boundingBox();
+      const titleBounds = await heading.boundingBox();
+      expect(heroBounds).not.toBeNull();
+      expect(titleBounds).not.toBeNull();
+      expect(titleBounds!.width / heroBounds!.width).toBeGreaterThan(.83);
+      expect(await heading.evaluate(el => getComputedStyle(el).textAlign)).toBe("center");
+      expect(await heading.evaluate(el => Number(getComputedStyle(el).fontWeight))).toBeGreaterThanOrEqual(800);
+      expect(await heading.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(2);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
       await expect.poll(() => hero.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
       await hero.screenshot({ path: path.join(artifacts, view.name + "-hero.png"), style: ".church-header, .church-skip { visibility: hidden !important; }" });
