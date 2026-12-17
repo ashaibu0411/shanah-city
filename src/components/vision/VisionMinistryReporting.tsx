@@ -50,7 +50,7 @@ const currentMonth = () => {
   const year = parts.find(p => p.type === "year")?.value ?? "2027";
   const month = parts.find(p => p.type === "month")?.value ?? "01";
   const value = year + "-" + month;
-  return months.some(m => m.value === value) ? value : "2027-01";
+  return year === "2027" && months.some(m => m.value === value) ? value : "2027-01";
 };
 const statusClass: Record<string, string> = {
   missing: "bg-rose-50 text-rose-900",
@@ -148,13 +148,12 @@ export function VisionMinistryReporting({ owner, ministryKey }: { owner: boolean
     finally { setBusy(false); }
   }
 
-  const heading = ministryKey ? "Ministry monthly reporting" : owner ? "2027 monthly reporting & pastoral review" : "My ministry monthly reports";
+  const heading = ministryKey ? "Ministry monthly reporting" : owner ? "2027 monthly reports" : "My ministry monthly reports";
 
-  return <section aria-label="Ministry monthly reporting" className="min-w-0 scroll-mt-24 space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8 lg:p-10">
+  return <section aria-label="Ministry monthly reporting" className="vision-report-panel min-w-0 scroll-mt-24 space-y-4 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 p-4 sm:p-6">
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0 space-y-2">
-        <p className="text-sm font-extrabold uppercase tracking-wide text-blue-800">Vision → Execution → Reporting</p>
-        <h2 className="break-normal text-2xl font-bold leading-snug text-slate-950 sm:text-3xl">{heading}</h2>
+          <h2 className="break-normal text-2xl font-bold leading-snug text-slate-950 sm:text-3xl">{heading}</h2>
         <p className="text-base leading-relaxed text-slate-700">Uses the church's existing private ministry reports. Leaders submit reports in their ministry; pastoral reviewers provide feedback here.</p>
       </div>
       <label className="min-w-0 text-sm font-bold text-slate-800 sm:w-52">Report month
@@ -168,9 +167,9 @@ export function VisionMinistryReporting({ owner, ministryKey }: { owner: boolean
     {loading && <p role="status" className="text-base text-slate-700">Loading ministry reports…</p>}
     {!loading && accessDenied && <p className="rounded-xl bg-slate-50 p-4 text-base leading-relaxed text-slate-700">Monthly report details are available to authorized ministry leaders and pastoral reviewers. You can still review this ministry's vision and submit suggestions using the sections below.</p>}
     {!loading && !error && !accessDenied && <>
-      <div className="grid grid-cols-3 gap-2 sm:gap-3" aria-label="Monthly reports overview">
-        <div className="rounded-xl bg-amber-50 p-3 sm:p-4"><p className="text-xs font-semibold text-amber-900">Awaiting review</p><p className="mt-1 text-2xl font-extrabold text-amber-950">{submitted}</p></div>
-        <div className="rounded-xl bg-emerald-50 p-3 sm:p-4"><p className="text-xs font-semibold text-emerald-900">Reviewed</p><p className="mt-1 text-2xl font-extrabold text-emerald-950">{reviewed}</p></div>
+      <div className="vision-metric-tiles grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3" aria-label="Monthly reports overview">
+        <div className="rounded-xl bg-amber-50 p-3 sm:p-4"><p className="text-sm font-medium text-amber-900">Awaiting review</p><p className="mt-1 text-2xl font-extrabold text-amber-950">{submitted}</p></div>
+        <div className="rounded-xl bg-emerald-50 p-3 sm:p-4"><p className="text-sm font-medium text-emerald-900">Reviewed</p><p className="mt-1 text-2xl font-extrabold text-emerald-950">{reviewed}</p></div>
         <div className="rounded-xl bg-orange-50 p-3 sm:p-4"><p className="text-xs font-semibold text-orange-900">Returned</p><p className="mt-1 text-2xl font-extrabold text-orange-950">{returned}</p></div>
       </div>
       {owner && canReview && summary && <p className="rounded-xl bg-slate-50 p-4 text-sm font-semibold text-slate-800">

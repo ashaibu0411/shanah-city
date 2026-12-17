@@ -165,11 +165,11 @@ export function VisionAccountabilityOverview() {
     if (overviewFilter === "overdue") return p.milestones.some(t => t.status !== "complete" && t.dueOn < denverToday());
     return true;
   });
-  return <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8 lg:p-10">
-    <h2 className="text-2xl font-extrabold text-slate-950 sm:text-3xl">Pastoral accountability overview</h2>
-    <p className="text-base text-slate-700">Track assigned leaders, acknowledgement, submitted vision proposals and outstanding responsibilities across the ministry plans.</p>
+  return <section className="vision-accountability-panel space-y-4 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 p-4 sm:p-6">
+    <h2 className="text-2xl font-extrabold text-slate-950 sm:text-3xl">Leadership accountability</h2>
+    <p className="text-base text-slate-700">Review leader responses and ministry responsibilities.</p>
     {error && <p role="alert" className="text-red-800">{error}</p>}
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Churchwide leadership progress">
+    <div className="vision-metric-tiles grid grid-cols-1 gap-2 sm:grid-cols-4" aria-label="Churchwide leadership progress">
       <div className="rounded-xl bg-blue-50 p-4"><p className="text-sm font-semibold text-blue-800">Ministry plans</p><p className="mt-1 text-2xl font-extrabold text-blue-950">{plans.length}</p></div>
       <div className="rounded-xl bg-slate-100 p-4"><p className="text-sm font-semibold text-slate-700">Leader assignments</p><p className="mt-1 text-2xl font-extrabold text-slate-950">{totalAssigned}</p></div>
       <div className="rounded-xl bg-emerald-50 p-4"><p className="text-sm font-semibold text-emerald-800">Submitted reviews</p><p className="mt-1 text-2xl font-extrabold text-emerald-950">{responded}</p></div>
