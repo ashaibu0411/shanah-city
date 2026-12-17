@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { BuildingCampaignFeature } from "@/components/church-site/BuildingCampaignFeature";
 import type { Metadata } from "next";
 import { site } from "@/lib/site";
 import { getEvents } from "@/lib/event-server";
@@ -67,6 +68,8 @@ export default async function ChurchSitePage() {
         </div>
       </div>
     </section>
+
+    <BuildingCampaignFeature />
 
     <div className="church-miracle-slot">
       <a className="church-miracle-card" href="/miracle-wall">
