@@ -12,9 +12,19 @@ export function BuildingCampaignFeature() {
           <h2 id="building-feature-title">A permanent home. A future for generations.</h2>
           <p>Help Shanah City pursue a permanent church home on East Alameda Parkway in Aurora. Together we can make room for worship, children, families and our community.</p>
           <p className="church-building-goal">{buildingCampaign.goalLabel}<span>Fundraising goal</span></p>
+          <div className="church-building-challenge" aria-labelledby="building-challenge-title">
+            <h3 id="building-challenge-title">Join the $100 Challenge</h3>
+            <p className="church-building-challenge-math">10,000 gifts × $100</p>
+            <p>One million dollars. One permanent home. Together, we can make a lasting impact for generations.</p>
+            <p>Every gift matters. Join our $100 challenge or give whatever amount you choose through Shanah City's Building Fund.</p>
+            <p className="church-building-challenge-note">10,000 gifts of $100 would equal our $1,000,000 goal. This is an illustrative target, not a count of gifts received.</p>
+            <div className="church-actions">
+              <a className="church-button" href={buildingGiftUrl(100)}>Give $100</a>
+              <a className="church-button church-button-outline" href={buildingGiftUrl()}>Give another amount</a>
+            </div>
+          </div>
           <div className="church-actions">
-            <a className="church-button" href={buildingCampaign.path}>Explore the building vision</a>
-            <a className="church-button church-button-outline" href={buildingGiftUrl()}>Give to the Building Fund</a>
+            <a className="church-button church-button-outline" href={buildingCampaign.path}>Explore the building vision</a>
           </div>
         </div>
         <figure className="church-building-photo">
