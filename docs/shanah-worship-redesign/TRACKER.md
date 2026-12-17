@@ -237,6 +237,11 @@ Prod recovery snapshots: pre-A `snap-polished-morning-autwl84h` · pre-E2 polish
 | Rollback compatibility | Verified on schema-only branch | Confirmed the migration adds only its own table/indexes; simulated rollback by dropping the empty table and removing its test-branch migration ledger row, then `prisma migrate deploy` reapplied it successfully. Production rollback should revert application code and retain the additive table to preserve any member notes. |
 | Production recovery snapshot / migration | Applied | Manual snapshot `snap-holy-brook-auaj105b` (`pre-worship-personal-notes-20261216`) on production main, then migration `20261216000100_personal_worship_notes`; production records 198 applied migrations and 0 note rows at release. |
 | PR / CI / production deployment | Deployed | PR #412 merged as `eab94d637b7668e0466c4f9112b1d3cd483b5aa0`; required CI passed. Vercel production deployment `dpl_HZEkbEZ13AyGW41x64Xrsu95b3pk` is Ready on `main`. Anonymous live `/groups/group-choir/notes` returned HTTP 200; authenticated production member testing was not performed. |
-| Physical phone acceptance | Pending | Verify full-screen editor, safe areas, keyboard and audio controls on iPhone/Android; do not treat viewport emulation as physical acceptance. |
+| Physical phone acceptance | iPhone passed (6/6), 2026-12-16 | Senior Pastor confirmed production banner full head, note creation, persistence after reopening, voice recording upload/playback, keyboard and toolbar without overlap, and private notes unless explicitly shared. Android and unrelated A–F device checks remain outstanding. |
 
 Preparation automation remains disabled. Shift Your Evening schedule is unchanged. Couples Hub and PR #352 remain untouched.
+
+
+### Sprint G physical acceptance — 2026-12-16
+
+Senior Pastor reported all six production iPhone acceptance criteria passed. G1 and G2 physical iPhone acceptance is complete. This does not certify unrelated Worship device checks, Android, or notification activation. No defects reported in these six checks.
