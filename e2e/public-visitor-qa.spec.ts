@@ -44,6 +44,11 @@ test("public About, leadership and Visit layouts preserve content and visitor ac
 
       await page.goto("/church-site/visit", { waitUntil: "domcontentloaded" });
       await expect(page.getByRole("heading", { name: "Come as you are. Leave encouraged." })).toBeVisible();
+      // A screenshot taken before the priority photo decoded appeared black in one CI viewport.
+      const visitPhoto = page.locator(".church-page-intro > img");
+      await expect.poll(() => visitPhoto.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
+      await visitPhoto.evaluate((img: HTMLImageElement) => img.decode());
+      await page.evaluate(() => document.fonts.ready);
       const services = page.locator(".church-visit-service");
       await expect(services).toContainText("Friday — Glory Encounter Service");
       await expect(services).toContainText("Sunday Mornings");
