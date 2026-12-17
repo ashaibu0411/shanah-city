@@ -59,7 +59,7 @@ export default async function ChurchSitePage() {
       <Image src={churchPhotos.welcome.src} alt="" fill priority sizes="100vw" style={{ objectPosition: churchPhotos.welcome.position }} />
       <div className="church-photo-copy">
         <p>Welcome to Shanah City Church</p>
-        <h1>Changing lives<br />to higher levels in God.</h1>
+        <h1>Changing lives to higher levels in God.</h1>
         <div className="church-actions">
           <a className="church-button" href="/visit">Plan Your Visit</a>
           <a className="church-button" href="/watch">Watch Live</a>
@@ -68,6 +68,16 @@ export default async function ChurchSitePage() {
         </div>
       </div>
     </section>
+
+    <div className="church-service-summary" aria-label="Service times and location">
+      <div>
+        <div className="church-service-summary-times">
+          {site.serviceTimes.map(service => <p key={service.day}><strong>{service.day}:</strong> {service.time}</p>)}
+        </div>
+        <p className="church-service-summary-address">{site.address}</p>
+      </div>
+      <a className="church-button church-button-outline" href="#service-location">Times &amp; Directions</a>
+    </div>
 
     <BuildingCampaignFeature />
 
@@ -91,7 +101,7 @@ export default async function ChurchSitePage() {
       </div>
     </section>
 
-    <section className="church-section church-location">
+    <section id="service-location" className="church-section church-location">
       <div className="church-width church-split">
         <div className="church-split-photo church-split-photo--natural" style={{ aspectRatio: `${churchPhotos.congregation.width} / ${churchPhotos.congregation.height}` }}>
           <Image src={churchPhotos.congregation.src} alt="The Shanah City church community gathered together" fill sizes="(max-width: 767px) 100vw, 50vw" style={{ objectPosition: churchPhotos.congregation.position }} />
