@@ -5,6 +5,7 @@ import { churchPhotos } from "@/lib/church-section-artwork";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(site.website),
   title: "Building for Generations | Shanah City Building Fund",
   description: "Join Shanah City Church in our $1,000,000 campaign to pursue a permanent church home on East Alameda Parkway in Aurora, Colorado.",
   alternates: { canonical: buildingCampaign.canonical },
