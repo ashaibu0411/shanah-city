@@ -242,7 +242,17 @@ test("Alameda Building Fund public campaign and giving links", async ({ browser 
       const feature = page.locator(".church-building-feature");
       await expect(feature).toBeVisible();
       await expect(feature.getByRole("link", { name: "Explore the building vision" })).toHaveAttribute("href", "/building-fund");
+      const challenge = feature.locator(".church-building-challenge");
+      await expect(challenge.getByRole("heading", { name: "Join the $100 Challenge" })).toBeVisible();
+      await expect(challenge.getByText("10,000 gifts × $100", { exact: true })).toBeVisible();
+      await expect(challenge.getByText("10,000 gifts of $100 would equal our $1,000,000 goal. This is an illustrative target, not a count of gifts received.")).toBeVisible();
+      await expect(challenge.getByRole("link", { name: "Give $100", exact: true })).toHaveAttribute("href", "/give?category=building&amount=100");
+      await expect(challenge.getByRole("link", { name: "Give another amount", exact: true })).toHaveAttribute("href", "/give?category=building");
+      expect(await feature.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(2);
+      await feature.locator("img").scrollIntoViewIfNeeded();
+      await expect.poll(() => feature.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
       await feature.screenshot({ path: path.join(artifacts, view.name + "-homepage-feature.png") });
+      await challenge.screenshot({ path: path.join(artifacts, view.name + "-homepage-challenge.png") });
     } finally {
       await context.close();
     }
