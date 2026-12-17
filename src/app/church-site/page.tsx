@@ -63,7 +63,7 @@ export default async function ChurchSitePage() {
       <Image src={homeHeroImage} alt="" fill priority sizes="100vw" />
       <div className="church-photo-copy">
         <p>Welcome to Shanah City Church</p>
-        <h1>Changing lives to higher levels in God.</h1>
+        <h1>Changing lives to <span>higher levels in God.</span></h1>
         <p className="church-home-hero-description">Encounter God. Discover purpose. Experience transformation.</p>
         <div className="church-actions">
           <a className="church-button" href="/visit">Plan Your Visit</a>

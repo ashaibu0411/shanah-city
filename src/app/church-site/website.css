@@ -647,3 +647,42 @@ a.church-flyer-open { display: block; color: inherit; text-decoration: none; }
   .church-home-hero .church-button:first-child { min-width: 0; padding: 10px 8px; min-height: 48px; }
   .church-home-secondary-links { gap: 6px 18px; margin-top: 8px; }
 }
+
+/* A full-width statement over the existing worship photograph. Homepage only. */
+.church-home-hero::after {
+  background: linear-gradient(0deg, #081323d9 0%, #08132394 48%, #08132365 100%),
+              linear-gradient(90deg, #08132338, #08132312);
+}
+.church-home-hero .church-photo-copy {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  padding: clamp(38px, 5vw, 80px) clamp(24px, 4vw, 72px);
+  text-align: center;
+}
+.church-website .church-home-hero h1 {
+  max-width: none;
+  font-size: clamp(3.8rem, 8.3vw, 9.5rem);
+  font-weight: 850;
+  line-height: .96;
+  letter-spacing: -.045em;
+  margin: 22px auto 24px;
+  text-shadow: 0 3px 20px #08132395;
+}
+.church-website .church-home-hero h1 span { display: block; }
+.church-home-hero-description { max-width: 65ch; margin-inline: auto; text-shadow: 0 2px 10px #081323b0; }
+.church-home-hero .church-actions, .church-home-secondary-links { justify-content: center; }
+@media (max-width: 767px) {
+  .church-home-hero::after {
+    background: linear-gradient(0deg, #081323f5 0%, #081323dc 42%, #0813238c 68%, #08132326 100%);
+  }
+  .church-home-hero .church-photo-copy { padding: 140px 18px 24px; }
+  .church-website .church-home-hero h1 {
+    font-size: clamp(2.3rem, 10vw, 4.2rem);
+    line-height: 1.02;
+    margin: 14px auto 18px;
+    letter-spacing: -.035em;
+  }
+  .church-website .church-home-hero h1 span { display: inline; }
+  .church-home-hero .church-actions { max-width: 380px; margin-inline: auto; }
+}
