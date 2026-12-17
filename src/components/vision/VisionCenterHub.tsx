@@ -12,6 +12,7 @@ import { VisionShareButton } from "@/components/vision/VisionShareButton";
 import { VisionMinistryReporting } from "@/components/vision/VisionMinistryReporting";
 import { reviewerHasSubmitted } from "@/lib/vision-review-notifications";
 import { VisionApprovalHistory } from "@/components/vision/VisionApprovalHistory";
+import "./vision-center.css";
 
 type Assignment = {
   id: string; userId: string; status: string; deadline?: string | null;
@@ -33,15 +34,15 @@ function GrowingVisionTextarea({ value, className = "", ...props }: TextareaHTML
     const element = ref.current;
     if (!element) return;
     element.style.height = "auto";
-    element.style.height = Math.max(360, element.scrollHeight + 2) + "px";
+    element.style.height = Math.max(180, element.scrollHeight + 2) + "px";
   }, [value]);
-  return <textarea {...props} ref={ref} value={value} rows={10} className={className + " resize-y overflow-hidden"} style={{ ...props.style, overflowY: "hidden", minHeight: "360px" }}/>;
+  return <textarea {...props} ref={ref} value={value} rows={6} data-no-autogrow className={className + " resize-none overflow-hidden"} style={{ ...props.style, overflowY: "hidden", minHeight: "180px", maxHeight: "none" }}/>;
 }
 
 const field = "w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-500 bg-white dark:bg-slate-800 px-4 py-3.5 text-base font-medium leading-relaxed text-slate-900 dark:text-slate-100 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100";
-const button = "rounded-xl bg-blue-700 px-5 py-3 text-base font-bold leading-snug text-white shadow-sm disabled:opacity-50";
+const button = "min-h-11 rounded-lg bg-[var(--premium-navy)] px-4 py-2.5 text-base font-semibold leading-snug text-white dark:bg-slate-200 dark:text-slate-900 disabled:opacity-50";
 const secondary = "rounded-xl border border-slate-300 dark:border-slate-500 bg-white dark:bg-slate-800 px-5 py-3 text-base font-bold leading-snug text-slate-900 dark:text-slate-100 disabled:opacity-50";
-const panel = "min-w-0 rounded-2xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 p-5 shadow-sm sm:p-8 lg:p-10";
+const panel = "vision-panel min-w-0 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 p-4 sm:p-6";
 
 async function request(method: string, data: Record<string, unknown>): Promise<Result> {
   const response = await fetch("/api/vision/plans", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
@@ -50,7 +51,19 @@ async function request(method: string, data: Record<string, unknown>): Promise<R
   return json;
 }
 
-export function VisionCenterHub({ owner, planId }: { owner: boolean; planId?: string }) {
+export type VisionCenterView = "visions" | "feedback" | "accountability" | "reports";
+
+function feedbackSectionName(key: string) {
+  if (key === "general") return "General feedback";
+  if (key.startsWith("calendar:")) return key.slice("calendar:".length) + " 2027 calendar";
+  return key;
+}
+
+export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: boolean; planId?: string; view?: VisionCenterView }) {
+  const activeView = !owner && view === "feedback" ? "visions" : view;
+  const [loading, setLoading] = useState(true);
+  const [feedbackLoading, setFeedbackLoading] = useState(true);
+  const [feedbackSearch, setFeedbackSearch] = useState("");
   const [feedbackInbox, setFeedbackInbox] = useState<InboxFeedback[]>([]);
   const [feedbackFilter, setFeedbackFilter] = useState("all");
   const [feedbackError, setFeedbackError] = useState("");
@@ -111,17 +124,23 @@ export function VisionCenterHub({ owner, planId }: { owner: boolean; planId?: st
     }
   }, []);
 
-  useEffect(() => { void refresh(planId).catch(e => setError(e instanceof Error ? e.message : String(e))); }, [refresh, planId]);
+  useEffect(() => {
+    setLoading(true);
+    void refresh(planId).catch(e => setError(e instanceof Error ? e.message : String(e))).finally(() => setLoading(false));
+  }, [refresh, planId]);
 
   useEffect(() => {
     if (!owner || planId) return;
     const controller = new AbortController();
+    setFeedbackLoading(true);
+    setFeedbackError("");
     fetch("/api/vision/plans?feedbackInbox=1", { cache: "no-store", signal: controller.signal })
       .then(async response => { if (!response.ok) throw new Error("Unable to load feedback."); return response.json(); })
       .then(data => { if (!controller.signal.aborted) setFeedbackInbox(data.feedback || []); })
-      .catch(() => { if (!controller.signal.aborted) setFeedbackError("Unable to load feedback. Refresh to retry."); });
+      .catch(() => { if (!controller.signal.aborted) setFeedbackError("Unable to load feedback. Refresh to retry."); })
+      .finally(() => { if (!controller.signal.aborted) setFeedbackLoading(false); });
     return () => controller.abort();
-  }, [owner, planId]);
+  }, [owner, planId, activeView]);
   useEffect(() => {
     if (!selected || selected.id !== planId) return;
     const params = new URLSearchParams(window.location.search);
@@ -175,7 +194,23 @@ export function VisionCenterHub({ owner, planId }: { owner: boolean; planId?: st
   }
 
   const myAssignment = selected?.assignments?.[0];
-  const visiblePlans = plans.filter(plan =>
+  const pendingFeedback = feedbackInbox.filter(c => c.kind === "idea" && c.decision === "pending").length;
+  const feedbackByPlan = new Map<string, { title: string; entries: InboxFeedback[] }>();
+  for (const c of feedbackInbox) {
+    const matchesFilter = feedbackFilter === "all" || (feedbackFilter === "question" ? c.kind === "question" : c.kind === "idea" && (feedbackFilter === "pending" ? c.decision === "pending" : c.decision !== "pending"));
+    const matchesSearch = `${c.authorName} ${c.plan.title} ${feedbackSectionName(c.sectionKey)} ${c.body}`.toLowerCase().includes(feedbackSearch.trim().toLowerCase());
+    if (!matchesFilter || !matchesSearch) continue;
+    const group = feedbackByPlan.get(c.planId) || { title: c.plan.title, entries: [] };
+    group.entries.push(c);
+    feedbackByPlan.set(c.planId, group);
+  }
+  const indexViews: Array<{ id: VisionCenterView; label: string }> = [
+    { id: "visions", label: "Visions" },
+    ...(owner ? [{ id: "feedback" as const, label: "Feedback" }] : []),
+    { id: "accountability", label: owner ? "Accountability" : "My responsibilities" },
+    { id: "reports", label: "Reports" },
+  ];
+  const visiblePlans = [...plans].sort((a, b) => Number(b.ministryKey === "churchwide") - Number(a.ministryKey === "churchwide")).filter(plan =>
     (visionStatus === "all" || plan.status === visionStatus) &&
     `${plan.title} ${plan.summary} ${plan.ministryKey}`.toLowerCase().includes(visionSearch.trim().toLowerCase())
   );
@@ -214,46 +249,65 @@ export function VisionCenterHub({ owner, planId }: { owner: boolean; planId?: st
     commentFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   return (
-    <div className="directory-page vision-center-readable w-full min-w-0 space-y-8 pb-24 font-sans text-slate-900 dark:text-slate-100">
-      <header className="rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 p-7 text-white shadow-lg sm:p-10 lg:p-12">
-        <p className="text-sm font-extrabold uppercase tracking-[.1em] text-blue-100">Shanah City · Private leadership</p>
-        <h1 className="mt-3 text-[30px] font-bold leading-[1.2] tracking-tight sm:text-[38px]">{planId ? "Ministry Vision" : "2027 Vision Center"}</h1>
-        <p className="mt-4 max-w-3xl text-base font-normal leading-[1.65] text-slate-100">Expansion · Establishment · Excellence · Community Impact</p>
-        <p className="mt-4 text-sm font-semibold text-blue-100">{owner ? "Senior Pastor workspace" : "My assigned ministry visions"}</p>
-        <div className="mt-7 flex flex-wrap gap-3">
-          <span className="rounded-full border border-white/30 bg-white/10 px-4 py-2 text-sm font-semibold text-white">Private leadership workspace</span>
-          <span className="rounded-full border border-white/30 bg-white/10 px-4 py-2 text-sm font-semibold text-white">2027 · Year of Expansion</span>
-        </div>
-      </header>
+    <div className="directory-page vision-center-readable w-full min-w-0 space-y-4 pb-24 font-sans text-slate-900 dark:text-slate-100">
+      {!planId && <>
+        <header className="vision-heading">
+          <p className="vision-kicker">Shanah City · Private leadership</p>
+          <h1 className="font-display">2027 Vision Center</h1>
+          <p>Year of Expansion</p>
+          <p className="vision-heading-meta">Expansion · Establishment · Excellence · Community Impact</p>
+          <p className="vision-heading-meta">{owner ? "Senior Pastor workspace" : "My assigned ministry visions"}</p>
+        </header>
+        <nav aria-label="Vision Center sections" className="vision-index-nav">
+          {indexViews.map(item => <Link key={item.id}
+            aria-current={activeView === item.id ? "page" : undefined}
+            className="vision-index-link"
+            href={item.id === "visions" ? "/leadership/vision" : "/leadership/vision?view=" + item.id}>
+            {item.label}{item.id === "feedback" && !feedbackLoading && !feedbackError && pendingFeedback > 0 ? <span className="vision-nav-count" aria-label={pendingFeedback + " pending suggestions"}>{pendingFeedback}</span> : null}
+          </Link>)}
+        </nav>
+      </>}
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
       {notice && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">{notice}</p>}
-      <div className="space-y-8">
-        {!planId && owner && <section className={panel + " space-y-4"} id="feedback-inbox">
-          <h2 className="text-2xl font-extrabold">Leadership Feedback Inbox</h2>
-          <p className="text-base">Latest feedback across all 2027 visions · {feedbackInbox.filter(c => c.kind === "idea" && c.decision === "pending").length} pending suggestions in the latest 250 entries.</p>
+      <div className="space-y-5">
+        {!planId && owner && activeView === "feedback" && <section className={panel + " space-y-4"} id="feedback-inbox">
+          <h2>Leadership feedback</h2>
+          {!feedbackLoading && !feedbackError && <p className="vision-muted">{pendingFeedback} pending suggestions among the latest {feedbackInbox.length} feedback entries.</p>}
+          <label className="block text-sm font-semibold">Search feedback
+            <input type="search" className={field + " mt-1"} value={feedbackSearch} onChange={e => setFeedbackSearch(e.target.value)} placeholder="Pastor, vision, topic or comment" />
+          </label>
           <select aria-label="Filter feedback" className={field} value={feedbackFilter} onChange={e => setFeedbackFilter(e.target.value)}>
             <option value="all">All feedback</option><option value="pending">Pending suggestions</option><option value="question">Questions</option><option value="reviewed">Reviewed suggestions</option>
           </select>
+          {feedbackLoading && <p role="status">Loading feedback…</p>}
           {feedbackError && <p role="alert">{feedbackError}</p>}
-          {!feedbackError && !feedbackInbox.length && <p>No feedback loaded yet.</p>}
-          {feedbackInbox.filter(c => feedbackFilter === "all" || (feedbackFilter === "question" ? c.kind === "question" : c.kind === "idea" && (feedbackFilter === "pending" ? c.decision === "pending" : c.decision !== "pending"))).map(c => <Link key={c.id} href={"/leadership/vision/" + encodeURIComponent(c.planId) + "?comment=" + encodeURIComponent(c.id)} className="block rounded-xl border border-slate-300 dark:border-slate-500 p-4 space-y-2">
-            <p className="font-bold">{c.authorName} · {c.plan.title}</p>
-            <p className="text-sm">{c.sectionKey} · {new Date(c.createdAt).toLocaleString()} · {c.kind === "idea" ? c.decision : "Question"}</p>
-            <p className="whitespace-pre-wrap break-words">{c.body}</p>
-            <p className="font-bold text-blue-700 dark:text-blue-300">Open exact feedback and respond →</p>
-          </Link>)}
+          {!feedbackLoading && !feedbackError && feedbackByPlan.size === 0 && <p role="status">No feedback matches your filters.</p>}
+          {!feedbackLoading && !feedbackError && Array.from(feedbackByPlan, ([id, group]) => (
+            <div key={id} className="vision-feedback-group min-w-0">
+              <h3>{group.title}</h3>
+              {group.entries.map(c => <Link key={c.id} href={"/leadership/vision/" + encodeURIComponent(c.planId) + "?comment=" + encodeURIComponent(c.id)} className="vision-feedback-row">
+                <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                  <strong className="min-w-0 break-words">{c.authorName}</strong>
+                  <span className="vision-muted capitalize">{c.kind === "idea" ? c.decision : "Question"}</span>
+                </div>
+                <p className="vision-muted">{feedbackSectionName(c.sectionKey)} · {new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Denver" })}</p>
+                <p className="line-clamp-2 whitespace-pre-wrap break-words">{c.body}</p>
+                <span className="vision-action">Read & respond →</span>
+              </Link>)}
+            </div>
+          ))}
         </section>}
-        {!planId && (owner ? <VisionAccountabilityOverview /> : <MyLeadershipDashboard plans={plans} />)}
-        {!planId && <VisionMyUpcoming />}
-        {!planId && <div id="vision-reporting" className="scroll-mt-24"><VisionMinistryReporting owner={owner} /></div>}
-        {!planId && <section aria-label="Ministry vision directory" id="vision-directory" className={panel + " scroll-mt-24 space-y-5"}>
-          <h2 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white sm:text-3xl">Ministry visions</h2>
-          <p className="text-base font-medium text-slate-600 dark:text-slate-300">Open a ministry to review its vision, submit feedback, and see next steps. Your work stays private to authorized leadership.</p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Vision center overview">
-            <div className="rounded-xl bg-blue-50 p-4"><p className="text-sm font-semibold text-blue-800">Available visions</p><p className="mt-1 text-2xl font-extrabold text-blue-950">{plans.length}</p></div>
-            <div className="rounded-xl bg-emerald-50 p-4"><p className="text-sm font-semibold text-emerald-800">Approved</p><p className="mt-1 text-2xl font-extrabold text-emerald-950">{approvedPlans}</p></div>
-            <div className="col-span-2 rounded-xl bg-amber-50 p-4 sm:col-span-1"><p className="text-sm font-semibold text-amber-900">With pending leader responses</p><p className="mt-1 text-2xl font-extrabold text-amber-950">{awaitingResponse}</p></div>
-          </div>
+        {!planId && activeView === "accountability" && (owner ? <VisionAccountabilityOverview /> : <MyLeadershipDashboard plans={plans} />)}
+        {!planId && activeView === "accountability" && <VisionMyUpcoming />}
+        {!planId && activeView === "reports" && <div id="vision-reporting" className="scroll-mt-24"><VisionMinistryReporting owner={owner} /></div>}
+        {!planId && activeView === "visions" && <section aria-label="Ministry vision directory" id="vision-directory" className={panel + " scroll-mt-24 space-y-5"}>
+          <h2>Ministry visions & proposals</h2>
+          <p className="vision-muted">Select a vision to read or review it.</p>
+          {!loading && !error && <div className="vision-metric-list" aria-label="Vision center overview">
+            <span><strong>{plans.length}</strong> visions</span>
+            <span><strong>{approvedPlans}</strong> approved</span>
+            <span><strong>{awaitingResponse}</strong> awaiting responses</span>
+          </div>}
           <div className="flex flex-col gap-3 sm:flex-row">
             <label className="flex-1 text-sm font-bold text-slate-700 dark:text-slate-200">Find a ministry
               <input type="search" className={field + " mt-2"} placeholder="Search visions or ministries" value={visionSearch} onChange={e => setVisionSearch(e.target.value)} />
@@ -268,46 +322,49 @@ export function VisionCenterHub({ owner, planId }: { owner: boolean; planId?: st
               </select>
             </label>
           </div>
-          {visiblePlans.length === 0 && plans.length > 0 && <p role="status" className="rounded-xl bg-slate-50 dark:bg-slate-800 p-5 text-base font-semibold text-slate-700 dark:text-slate-200">No visions match your search. Clear the search or select All statuses.</p>}
-          {plans.length === 0 && <p className="text-base font-medium text-slate-600 dark:text-slate-300">No visions assigned yet.</p>}
+          {!loading && visiblePlans.length === 0 && plans.length > 0 && <p role="status" className="rounded-xl bg-slate-50 dark:bg-slate-800 p-5 text-base font-semibold text-slate-700 dark:text-slate-200">No visions match your search. Clear the search or select All statuses.</p>}
+          {loading && <p role="status">Loading visions…</p>}
+          {!loading && !error && plans.length === 0 && <p>No visions assigned yet.</p>}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visiblePlans.map(plan => (
             <Link href={"/leadership/vision/" + encodeURIComponent(plan.id)} key={plan.id}
-              className={"min-w-0 w-full rounded-2xl border-2 p-5 text-left transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200 " + (selected?.id === plan.id ? "border-blue-700 bg-blue-50" : "border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-blue-300 hover:bg-slate-50 dark:bg-slate-800")}>
-              <span className="block break-words text-lg font-extrabold leading-snug text-slate-950 dark:text-white">{plan.title}</span>
-              <span className="mt-3 inline-block rounded-full bg-blue-50 px-3 py-1.5 text-sm font-bold capitalize text-blue-800">{plan.status.replaceAll("_", " ")}</span>
-              <span className="mt-3 block text-sm leading-relaxed text-slate-600 dark:text-slate-300">{plan.summary.length > 145 ? plan.summary.slice(0, 142) + "…" : plan.summary}</span>
-              <span className="mt-3 block text-sm font-semibold text-slate-700 dark:text-slate-200">{plan.assignments.length} leader {plan.assignments.length === 1 ? "assignment" : "assignments"} · {plan.assignments.filter(a => a.submittedAt).length} responses submitted</span>
-              <span className="mt-4 inline-flex items-center text-sm font-extrabold text-blue-700">Open vision and next steps →</span>
+              className="vision-plan-link min-w-0 w-full text-left">
+              <span className="block break-words text-base font-semibold leading-snug text-slate-950 dark:text-white">{plan.title}</span>
+              <span className="mt-2 inline-block rounded-md bg-slate-100 dark:bg-slate-700 px-2 py-1 text-sm font-medium capitalize text-slate-800 dark:text-slate-100">{plan.status.replaceAll("_", " ")}</span>
+              <span className="mt-2 block text-sm leading-relaxed text-slate-600 dark:text-slate-300">{plan.summary.length > 145 ? plan.summary.slice(0, 142) + "…" : plan.summary}</span>
+              <span className="mt-2 block text-sm font-medium text-slate-700 dark:text-slate-200">{plan.assignments.length} leader {plan.assignments.length === 1 ? "assignment" : "assignments"} · {plan.assignments.filter(a => a.submittedAt).length} responses submitted</span>
+              <span className="mt-2 inline-flex items-center vision-action">Read vision →</span>
             </Link>
           ))}
           </div>
           {owner && <p className="border-t pt-4 text-sm font-medium text-slate-600 dark:text-slate-300">New plans are private drafts, never public calendar events.</p>}
         </section>}
         <div className="min-w-0 space-y-8">
+          {planId && !selected && <Link href="/leadership/vision" className="vision-back inline-flex min-h-11 items-center">← Back to all ministry visions</Link>}
           {planId && !selected && !error && <div role="status" className={panel + " text-lg font-semibold text-slate-700 dark:text-slate-200"}>Opening ministry vision…</div>}
-          {owner && !planId && !selected && ministries.some(m => !plans.some(p => p.ministryKey === m.key)) && <button type="button" className={button} disabled={busy} onClick={() => void run("POST", { action: "initialize-2027" })}>Load missing private 2027 working drafts</button>}
-          {owner && !planId && !selected && (
+          {owner && !planId && activeView === "visions" && !loading && !error && !selected && ministries.some(m => !plans.some(p => p.ministryKey === m.key)) && <button type="button" className={button} disabled={busy} onClick={() => void run("POST", { action: "initialize-2027" })}>Load missing private 2027 working drafts</button>}
+          {owner && !planId && activeView === "visions" && !loading && !error && !selected && (
+            <details className="vision-create"><summary>Create a ministry vision</summary>
             <form className={panel + " space-y-4"} onSubmit={(event: FormEvent) => { event.preventDefault(); void run("POST", { action: "create", ministryKey, summary, content }); }}>
-              <h2 className="text-2xl font-extrabold text-slate-950 dark:text-white">Create ministry vision</h2>
-              <select className={field} value={ministryKey} onChange={e => setMinistryKey(e.target.value)}>
+              <h2>Create private draft</h2>
+              <select aria-label="Ministry" className={field} value={ministryKey} onChange={e => setMinistryKey(e.target.value)}>
                 {ministries.map(m => <option value={m.key} key={m.key}>{m.title}</option>)}
               </select>
               <label className="block text-base font-bold">Vision summary<input className={field + " mt-2"} value={summary} onChange={e => setSummary(e.target.value)} maxLength={1000}/></label>
-              <label className="block text-base font-bold">Pastoral direction<textarea className={field + " mt-2 min-h-[320px] font-normal leading-[1.8]"} value={content} onChange={e => setContent(e.target.value)} required maxLength={20000}/></label>
+              <label className="block text-base font-bold">Pastoral direction<GrowingVisionTextarea className={field + " mt-2 font-normal leading-[1.65]"} value={content} onChange={e => setContent(e.target.value)} required maxLength={20000}/></label>
               <button className={button} disabled={busy}>Create private draft</button>
-            </form>
+            </form></details>
           )}
           {planId && selected && (
             <>
-              <section className={panel + " space-y-7"}>
-                <Link href="/leadership/vision" className="inline-flex items-center gap-2 text-base font-bold text-blue-700 underline-offset-4 hover:underline">← Back to all ministry visions</Link>
+              <section className={panel + " space-y-5"}>
+                <Link href="/leadership/vision" className="vision-back inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline-offset-4 hover:underline">← Back to all ministry visions</Link>
                 <div className="flex min-w-0 flex-wrap items-start justify-between gap-5">
-                  <h2 className="min-w-0 break-words text-[28px] font-bold leading-[1.25] tracking-tight text-slate-950 dark:text-white sm:text-[34px]">{selected.title}</h2>
+                  <h1 className="vision-detail-title min-w-0 break-words text-slate-950 dark:text-white">{selected.title}</h1>
                   <span className="rounded-full bg-slate-100 px-4 py-2 text-sm font-bold capitalize text-slate-700 dark:text-slate-200">{selected.status.replaceAll("_", " ")}</span>
                 </div>
-                <p className="max-w-5xl text-base font-normal leading-[1.7] text-slate-700 dark:text-slate-200 sm:text-lg">{selected.summary}</p>
-                <div className="grid grid-cols-2 gap-3 border-t border-slate-100 pt-6 sm:grid-cols-3" aria-label="This vision at a glance">
+                <p className="max-w-3xl text-base font-normal leading-[1.65] text-slate-700 dark:text-slate-200">{selected.summary}</p>
+                <div className="vision-metric-tiles grid grid-cols-1 gap-2 border-t border-slate-100 pt-4 sm:grid-cols-3" aria-label="This vision at a glance">
                   <div className="rounded-2xl bg-blue-50 p-4">
                     <p className="text-sm font-bold text-blue-900">Assigned reviewers</p>
                     <p className="mt-1 text-2xl font-extrabold text-blue-950">{selected.assignments.length}</p>
@@ -316,7 +373,7 @@ export function VisionCenterHub({ owner, planId }: { owner: boolean; planId?: st
                     <p className="text-sm font-bold text-emerald-900">Submitted responses</p>
                     <p className="mt-1 text-2xl font-extrabold text-emerald-950">{selectedSubmitted}</p>
                   </div>
-                  <div className="col-span-2 rounded-2xl bg-amber-50 p-4 sm:col-span-1">
+                  <div className="rounded-2xl bg-amber-50 p-4">
                     <p className="text-sm font-bold text-amber-900">{owner ? selected.status === "approved" ? "Implementation readiness" : "Pending responses" : "Pending suggestions"}</p>
                     <p className="mt-1 text-2xl font-extrabold text-amber-950">{owner ? selected.status === "approved" ? selected.assignments.filter(a => !a.acknowledgedAt).length : selectedPending : selectedFeedback}</p>
                   </div>
@@ -513,7 +570,7 @@ export function VisionCenterHub({ owner, planId }: { owner: boolean; planId?: st
                 <p className="text-base leading-relaxed text-slate-700 dark:text-slate-200">Select a specific section or calendar month, explain what should change and why, and submit your recommendation. You can comment as many times as needed. The Senior Pastor reviews every suggestion before revising the vision.</p>
                 {selected.comments?.length === 0 && <p className="text-base font-medium text-slate-600 dark:text-slate-300">No discussion yet.</p>}
                 {selected.comments?.map(c => <article key={c.id} id={"vision-comment-" + c.id} className={"scroll-mt-28 min-w-0 space-y-3 break-words rounded-2xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 p-5 sm:p-7 " + (focusedComment === c.id ? "ring-4 ring-blue-500" : "")}>
-                  <p className="text-sm font-bold text-slate-600 dark:text-slate-300">{c.authorName} · {c.kind} · {c.sectionKey} · {new Date(c.createdAt).toLocaleString()}</p>
+                  <p className="text-sm font-bold text-slate-600 dark:text-slate-300">{c.authorName} · {c.kind === "idea" ? "Suggestion" : "Question"} · {feedbackSectionName(c.sectionKey)} · {new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Denver" })}</p>
                   <button type="button" className={secondary} onClick={() => { setSectionKey(c.sectionKey); setCommentKind("question"); setCommentText(old => old || ("Reply to " + c.authorName + ": ")); commentFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Respond</button>
                   <p className="mt-3 whitespace-pre-wrap break-words text-[17px] leading-[1.8] text-slate-900 dark:text-slate-100">{c.body}</p>
                   {c.referenceUrl && <a href={c.referenceUrl} target="_blank" rel="noopener noreferrer" className="mt-3 block break-all text-base font-bold text-blue-700 underline">Open creative reference</a>}
