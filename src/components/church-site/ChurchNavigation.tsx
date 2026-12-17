@@ -31,6 +31,7 @@ const links = [
       { label: "Ministries", href: "/ministries" },
       { label: "Sermons", href: "/messages" },
       { label: "Giving", href: "/giving" },
+      { label: "Building Fund", href: "/building-fund" },
       { label: "Download the App", href: "/app" },
     ],
   },

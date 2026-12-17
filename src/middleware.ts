@@ -21,6 +21,15 @@ export function middleware(request: NextRequest) {
     headers.set("x-shanah-standalone-public", "1");
     return NextResponse.next({ request: { headers } });
   }
+  // The campaign is a visitor-facing page on every deployment, not a member-only route.
+  if (path === "/building-fund" || path === "/church-site/building-fund") {
+    const headers = new Headers(request.headers);
+    headers.set("x-shanah-public-home", "1");
+    if (path === "/church-site/building-fund") return NextResponse.next({ request: { headers } });
+    const url = request.nextUrl.clone();
+    url.pathname = "/church-site/building-fund";
+    return NextResponse.rewrite(url, { request: { headers } });
+  }
   const stagingPublicWebsite =
     process.env.VERCEL_ENV === "preview" && process.env.STAGING_PUBLIC_WEBSITE_PREVIEW?.trim() === "1";
   const churchSiteMiracle =
@@ -72,6 +81,7 @@ export const config = {
     "/events",
     "/contact",
     "/giving",
+    "/building-fund",
     "/app",
     "/miracle-wall",
     "/miracle-wall/:path*",
