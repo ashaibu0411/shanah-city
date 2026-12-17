@@ -1167,14 +1167,14 @@ function RosterView({
         <div className="kids-filter-row">
           <label>
             <span className="sr-only">Classroom</span>
-            <select value={room} onChange={(event) => onRoom(event.target.value)}>
+            <select aria-label="Classroom" value={room} onChange={(event) => onRoom(event.target.value)}>
               <option value="all">All classrooms</option>
               {rooms.map((group) => <option key={group} value={group}>{group}</option>)}
             </select>
           </label>
           <label>
             <span className="sr-only">Status</span>
-            <select value={status} onChange={(event) => onStatus(event.target.value)}>
+            <select aria-label="Status" value={status} onChange={(event) => onStatus(event.target.value)}>
               <option value="all">All checked in</option>
               <option value="checked-in">Still in class</option>
               <option value="pickup">Ready for pickup</option>
