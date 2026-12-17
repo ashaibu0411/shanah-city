@@ -46,6 +46,70 @@ for (const [suite, routes] of bySuite) {
   });
 }
 
+test("public ministry directory keeps artwork, accessible navigation and selected ministry inquiries", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const artifacts = path.join(ARTIFACTS, "public-ministries");
+  mkdirSync(artifacts, { recursive: true });
+  const titles = ["Shanah Worship", "Shanah Kids & Teens", "Men of Legacy", "Women's Ministry", "Young Adults", "Prayer & Outreach"];
+  for (const view of [
+    { name: "compact-mobile", width: 320, height: 720, theme: "light" },
+    { name: "mobile-dark", width: 390, height: 844, theme: "dark" },
+    { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+    { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    try {
+      await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+      const page = await context.newPage();
+      await page.setExtraHTTPHeaders({ "x-shanah-public-home": "1" });
+      await page.goto("/church-site/ministries", { waitUntil: "domcontentloaded" });
+      const directory = page.locator(".church-ministries-directory");
+      const navigation = directory.getByRole("navigation", { name: "Explore ministries" });
+      await expect(directory.locator("article")).toHaveCount(titles.length);
+      for (const title of titles) {
+        const entry = directory.locator("article").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+        await expect(entry).toBeVisible();
+        const jump = navigation.getByRole("link", { name: title, exact: true });
+        await expect(jump).toHaveAttribute("href", "#" + await entry.getAttribute("id"));
+        const link = entry.getByRole("link", { name: "Ask about joining " + title });
+        await expect(link).toHaveAttribute("href", "/contact?ministry=" + encodeURIComponent(title) + "#contact-form");
+        expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        const image = entry.locator("img");
+        await image.scrollIntoViewIfNeeded();
+        await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
+        expect(await image.evaluate(img => getComputedStyle(img).objectFit)).toBe("contain");
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await page.evaluate(() => document.fonts.ready);
+      await navigation.getByRole("link", { name: "Shanah Kids & Teens" }).click();
+      await expect(page).toHaveURL(/#ministry-shanah-kids-teens$/);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: path.join(artifacts, view.name + "-directory.png"), fullPage: true });
+      const href = await directory.getByRole("link", { name: "Ask about joining Shanah Kids & Teens" }).getAttribute("href");
+      // Local QA uses the explicit public route; the custom domain rewrites /contact to that route.
+      await page.goto("/church-site" + href, { waitUntil: "domcontentloaded" });
+      const subject = page.locator("#contact-form").getByLabel("Subject *");
+      await expect(subject).toHaveValue("Joining Shanah Kids & Teens");
+      await subject.fill("Question about volunteering");
+      await expect(subject).toHaveValue("Question about volunteering");
+      // No contact inquiry or communications are sent by this test.
+      const form = page.locator("#contact-form form");
+      await expect(form).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(subject).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(subject).toHaveCSS("color", "rgb(22, 22, 22)");
+      await expect(form.getByRole("heading", { name: "Send us a message" })).toHaveCSS("color", "rgb(22, 22, 22)");
+      const heroPhoto = page.locator(".church-page-intro > img");
+      await expect.poll(() => heroPhoto.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
+      await heroPhoto.evaluate((img: HTMLImageElement) => img.decode());
+      await form.screenshot({ path: path.join(artifacts, view.name + "-contact.png"), style: ".church-header, .church-skip { visibility: hidden !important; }" });
+      await page.goto("/church-site/contact?ministry=unknown", { waitUntil: "domcontentloaded" });
+      await expect(page.locator("#contact-form").getByLabel("Subject *")).toHaveValue("");
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 async function signIn(page: Page) {
   const response = await page.request.post("/api/auth", {
     data: { action: "signin", email: THEME_QA_LEADER.email, password: THEME_QA_LEADER.password },

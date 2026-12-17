@@ -1,0 +1,113 @@
+/* Public ministry directory only. Keep all six approved images and the existing contact route. */
+.church-ministries .church-ministry-intro { max-width: 65ch; }
+.church-ministries .church-ministry-intro h2,
+.church-ministries .church-ministry-connect h2 {
+  font-family: var(--church-display), sans-serif;
+  font-size: clamp(2.2rem, 4.4vw, 3.8rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -.015em;
+  margin: 0 0 14px;
+}
+.church-ministries .church-ministry-intro p { font-size: 1.1rem; line-height: 1.65; }
+.church-ministry-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 24px 38px;
+}
+.church-ministry-nav a {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 8px 14px;
+  min-height: 44px;
+  border: 1px solid #d6d6d6;
+  border-radius: 5px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--church-ink);
+}
+.church-ministry-nav a:hover { border-color: var(--church-blue); color: var(--church-blue); }
+.church-ministry-directory-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px clamp(24px, 4vw, 54px);
+}
+.church-ministries .church-ministry-entry {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(16px, 2.2vw, 30px);
+  padding-block: 26px;
+  border-top: 1px solid #d6d6d6;
+  border-radius: 0;
+  scroll-margin-top: 110px;
+}
+.church-ministries .church-ministry-entry:target {
+  border-top-color: var(--church-blue);
+}
+.church-ministry-artwork {
+  display: grid;
+  place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--church-soft);
+  aspect-ratio: 4 / 5;
+  min-width: 0;
+}
+.church-ministries .church-ministry-artwork img {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  min-height: 0;
+  object-fit: contain;
+  transform: none;
+}
+.church-ministry-copy { min-width: 0; }
+.church-ministry-copy .church-ministry-subtitle {
+  color: #1344bf;
+  font-weight: 650;
+  font-size: .9rem;
+  line-height: 1.4;
+  margin-bottom: 7px;
+}
+.church-ministries .church-ministry-copy h3 {
+  font-family: var(--church-display), sans-serif;
+  font-size: clamp(1.7rem, 2.3vw, 2.35rem);
+  font-weight: 700;
+  line-height: 1.05;
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.church-ministry-copy p:not(.church-ministry-subtitle) { font-size: 1rem; line-height: 1.6; }
+.church-ministry-copy .church-button {
+  margin-top: 18px;
+  min-height: 48px;
+  padding-inline: 16px;
+  line-height: 1.25;
+  text-align: center;
+}
+.church-ministry-connect .church-width {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+}
+.church-ministry-connect p { max-width: 58ch; }
+.church-ministry-connect .church-button-outline:hover { background: #fff; color: #161616; }
+@media (max-width: 1024px) {
+  .church-ministry-directory-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .church-ministry-entry { max-width: 800px; }
+  .church-ministry-artwork { max-width: 320px; width: 100%; }
+}
+@media (max-width: 600px) {
+  .church-ministry-nav { gap: 6px; margin-bottom: 22px; }
+  .church-ministry-nav a { flex: 1 1 45%; font-size: .9rem; text-align: center; padding: 8px; }
+  .church-ministries .church-ministry-entry { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-block: 24px 30px; }
+  .church-ministry-artwork { aspect-ratio: 4 / 3; width: 100%; max-width: none; }
+  .church-ministry-copy .church-button { width: 100%; }
+  .church-ministry-connect .church-actions { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr); }
+}
