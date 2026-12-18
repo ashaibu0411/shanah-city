@@ -5,8 +5,8 @@ const YEAR = 2027;
 
 export type VisionMonthExcerpt = { text: string; dates: string[] };
 
-export function visionMonth(value?: string): VisionMonth {
-  return VISION_MONTHS.find(month => month.toLowerCase() === value?.toLowerCase()) ?? "January";
+export function visionMonth(value?: string | string[]): VisionMonth {
+  return VISION_MONTHS.find(month => month.toLowerCase() === (typeof value === "string" ? value.toLowerCase() : undefined)) ?? "January";
 }
 
 function isoDay(month: VisionMonth, day: number): string | null {

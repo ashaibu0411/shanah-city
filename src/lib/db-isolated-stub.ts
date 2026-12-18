@@ -23,14 +23,47 @@ function fixtureRow(id: string) {
   };
 }
 
-function isolatedModel() {
+
+// Synthetic read-only vision meeting data, used only by the isolated Prisma stub.
+const visionFixtureDate = new Date("2026-12-10T18:00:00.000Z");
+const reviewers = [
+  { id: "theme-qa-reviewer-a", name: "Synthetic Reviewer A", displayName: null },
+  { id: "theme-qa-reviewer-b", name: "Synthetic Reviewer B", displayName: null },
+  { id: "theme-qa-reviewer-c", name: "Synthetic Reviewer C", displayName: null },
+];
+const meetingPlans = [
+  { id: "theme-qa-vision-a", ministryKey: "young-adults", title: "2027 Young Adults Ministry", status: "draft",
+    content: "June 18, 2027: Synthetic Young Adults gathering.\nMarch: Synthetic outreach.",
+    assignments: [
+      { id: "theme-qa-review-a", userId: reviewers[0].id, status: "submitted", submittedAt: visionFixtureDate, capacity: "Lead the welcome team.", proposal: "June 18: Synthetic discussion proposal.", supportNeeds: "Two volunteers." },
+      { id: "theme-qa-review-c", userId: reviewers[2].id, status: "assigned", submittedAt: null, proposal: "Unsubmitted draft must not display." },
+    ],
+    comments: [
+      { id: "theme-qa-comment-a", authorId: reviewers[0].id, authorName: reviewers[0].name, kind: "idea", sectionKey: "general", body: "Synthetic feedback A — complete feedback for leadership discussion.", decision: "pending", createdAt: visionFixtureDate },
+      { id: "theme-qa-comment-b", authorId: reviewers[1].id, authorName: reviewers[1].name, kind: "question", sectionKey: "general", body: "Synthetic feedback B — another reviewer asks about capacity.", decision: "pending", createdAt: visionFixtureDate },
+    ],
+  },
+  { id: "theme-qa-vision-b", ministryKey: "men", title: "2027 Men of Legacy Ministry", status: "draft",
+    content: "June 18, 2027: Synthetic Men of Legacy activity.", assignments: [],
+    comments: [{ id: "theme-qa-comment-c", authorId: reviewers[1].id, authorName: reviewers[1].name, kind: "idea", sectionKey: "general", body: "Synthetic Men-only feedback.", decision: "pending", createdAt: visionFixtureDate }],
+  },
+];
+const meetingBooking = { id: "theme-qa-meeting-event", title: "Synthetic calendar booking", date: "June 18, 2027", time: "6 PM", startsOn: "2027-06-18", endsOn: null, recurringWeekday: null, recurringMonthDay: null, published: true };
+
+function isolatedModel(model: string) {
   return new Proxy(
     {},
     {
       get(_target, property) {
         if (property === "then") return undefined;
         const name = String(property);
-        if (name === "findMany" || name === "groupBy") return async () => [];
+        if (name === "findMany") return async (args?: { where?: { year?: number; id?: { in?: string[] }; archived?: boolean }; select?: Record<string, unknown>; include?: { comments?: { orderBy?: unknown }; assignments?: { orderBy?: unknown } } }) => {
+          if (model === "visionPlan" && args?.where?.year === 2027 && Array.isArray(args?.include?.comments?.orderBy) && args?.include?.assignments?.orderBy) return meetingPlans;
+          if (model === "user" && Array.isArray(args?.where?.id?.in) && args?.select?.displayName) return reviewers.filter(r => args.where?.id?.in?.includes(r.id));
+          if (model === "churchEvent" && args?.where?.archived === false && args?.select?.startsOn && args?.select?.published) return [meetingBooking];
+          return [];
+        };
+        if (name === "groupBy") return async () => [];
         if (name === "findFirst" || name === "findUnique") {
           return async (args?: unknown) => {
             const id = fixtureId(args);
@@ -78,7 +111,7 @@ export function createIsolatedPrismaStub() {
       if (name === "$queryRaw" || name === "$queryRawUnsafe" || name === "$executeRaw" || name === "$executeRawUnsafe") {
         return async () => [];
       }
-      return isolatedModel();
+      return isolatedModel(name);
     },
   });
   return stub;
