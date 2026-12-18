@@ -9,6 +9,7 @@ import {
   outstandingReviewerIds,
   visionCommentHref,
   visionDeadlineInboxKey,
+  visionDiscussionRecipients,
   visionFeedbackInboxKey,
   visionFeedbackNotification,
   visionFeedbackRecipients,
@@ -127,6 +128,22 @@ async function deliverOwnerPush(input: {
   body: string;
   href: string;
 }) {
+  // Retry records can outlive an assignment. Never send a new comment push to a
+  // reviewer whose invitation has since been removed.
+  if (input.key.startsWith("vision-feedback:")) {
+    const pastorId = await seniorPastorId();
+    const assigned = input.userId === pastorId || Boolean(await prisma.visionAssignment.findUnique({
+      where: { planId_userId: { planId: input.planId, userId: input.userId } },
+      select: { id: true },
+    }));
+    if (!assigned) {
+      await recordFeedbackPush(input.planId, input.actorId, {
+        key: input.key, userId: input.userId, title: input.title, body: input.body,
+        href: input.href, outcome: "access-revoked", terminal: true,
+      });
+      return { pushed: false, outcome: "access-revoked", duplicate: false };
+    }
+  }
   const prior = await latestFeedbackPush(input.planId, input.key);
   if (prior?.terminal) return { pushed: false, outcome: prior.outcome, duplicate: true };
   const attempts = prior ? 2 : 1;
@@ -136,8 +153,7 @@ async function deliverOwnerPush(input: {
       title: input.title,
       body: input.body,
       url: input.href,
-    }, { recentDeviceWindowDays: 30 });
-    await removeDailyPushDuplicate(input.userId, input.title, input.href);
+    }, { recentDeviceWindowDays: 30, inboxDedupeKey: input.key });
   } catch (error) {
     console.warn("[vision] feedback push failed", error instanceof Error ? error.message : "unknown");
     delivery = { ...emptyPushDeliveryResult(false), failedUsers: 1, errors: ["send failed"] };
@@ -161,32 +177,54 @@ export async function notifyVisionFeedbackSubmitted(input: {
     select: { id: true, title: true, createdById: true },
   });
   if (!plan) return skipped("missing-plan");
-  const recipients = visionFeedbackRecipients({
-    authorId: input.authorId,
-    ownerId: plan.createdById,
-    seniorPastorUserId: await seniorPastorId(),
-  });
+  const pastorId = await seniorPastorId();
+  // Only new discussion comments fan out. Formal review submission remains
+  // a pastoral notification, and historic comments are not broadcast.
+  const recipients = input.commentId
+    ? visionDiscussionRecipients({
+      authorId: input.authorId,
+      seniorPastorUserId: pastorId,
+      assignedUserIds: (await prisma.visionAssignment.findMany({
+        where: { planId: plan.id }, select: { userId: true },
+      })).map(assignment => assignment.userId),
+    })
+    : visionFeedbackRecipients({
+      authorId: input.authorId,
+      ownerId: plan.createdById,
+      seniorPastorUserId: pastorId,
+    });
   if (!recipients.length) return skipped("author-is-recipient");
   const copy = visionFeedbackNotification(input.authorName, plan.title);
   const href = input.commentId
     ? visionCommentHref(plan.id, input.commentId)
     : visionSubmissionHref(plan.id, input.authorId);
-  const results = [];
-  for (const userId of recipients) {
-    const key = input.commentId
+  const targets = recipients.map(userId => ({
+    userId,
+    key: input.commentId
       ? visionFeedbackInboxKey(input.commentId, userId)
-      : visionSubmissionInboxKey(input.assignmentId || input.authorId, userId);
-    const created = await ensureInbox(userId, key, copy.title, copy.body, href);
-    const push = await deliverOwnerPush({
-      planId: plan.id,
-      actorId: input.authorId,
-      userId,
-      key,
-      title: copy.title,
-      body: copy.body,
-      href,
-    });
-    results.push({ userId, created, ...push });
+      : visionSubmissionInboxKey(input.assignmentId || input.authorId, userId),
+  }));
+  // Save everyone's inbox item before contacting any push provider, so
+  // disabled devices or transport failures cannot interrupt inbox fan-out.
+  await prisma.pushInboxItem.createMany({
+    data: targets.map(({ userId, key }) => ({
+      userId, dedupeKey: key, title: copy.title, body: copy.body, href,
+    })),
+    skipDuplicates: true,
+  });
+  const results = [];
+  for (const { userId, key } of targets) {
+    try {
+      const push = await deliverOwnerPush({
+        planId: plan.id, actorId: input.authorId, userId, key,
+        title: copy.title, body: copy.body, href,
+      });
+      results.push({ userId, ...push });
+    } catch (error) {
+      // One recipient's failed delivery must not block the other reviewers.
+      console.warn("[vision] discussion delivery failed", error instanceof Error ? error.message : "unknown");
+      results.push({ userId, pushed: false, outcome: "inbox-only" });
+    }
   }
   return { skipped: false, results };
 }
@@ -219,7 +257,6 @@ export async function recoverMissingVisionFeedbackNotifications(now = new Date()
         select: { id: true, authorId: true, authorName: true },
       },
       assignments: {
-        where: { submittedAt: { not: null, lt: cutoff } },
         select: { id: true, userId: true, submittedAt: true },
       },
     },
@@ -241,7 +278,7 @@ export async function recoverMissingVisionFeedbackNotifications(now = new Date()
     for (const comment of plan.comments) {
       const recipients = visionFeedbackRecipients({
         authorId: comment.authorId,
-        ownerId: plan.createdById,
+        ownerId: plan.assignments.some(assignment => assignment.userId === plan.createdById) ? plan.createdById : "",
         seniorPastorUserId: pastorId,
       });
       if (!recipients.length) continue;
@@ -258,6 +295,7 @@ export async function recoverMissingVisionFeedbackNotifications(now = new Date()
       if (recovered) recoveredComments += 1;
     }
     for (const assignment of plan.assignments) {
+      if (!assignment.submittedAt || assignment.submittedAt >= cutoff) continue;
       const recipients = visionFeedbackRecipients({
         authorId: assignment.userId,
         ownerId: plan.createdById,

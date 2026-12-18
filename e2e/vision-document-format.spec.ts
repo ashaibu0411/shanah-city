@@ -21,17 +21,26 @@ test("private Vision document formats inline dates and paragraphs at phone and d
       const page = await context.newPage();
       const login = await page.request.post("/api/auth", { data: { action: "signin", email: THEME_QA_LEADER.email, password: THEME_QA_LEADER.password } });
       expect(login.ok()).toBeTruthy();
+      // Confirm the real authenticated isolated API returns the full authorized fixture.
+      const fixture = await page.request.get("/api/vision/plans?planId=theme-qa-vision-a");
+      expect(fixture.ok()).toBeTruthy();
+      const fixtureData = await fixture.json();
+      expect(fixtureData.plan.id).toBe("theme-qa-vision-a");
+      expect(fixtureData.plan.content).toContain("Synthetic");
+      expect(Array.isArray(fixtureData.plan.assignments)).toBeTruthy();
       // Reuse the isolated authorized test plan; modify only its browser response.
-      await page.route("**/api/vision/plans?planId=theme-qa-vision-a*", async route => {
+      await page.route(/\/api\/vision\/plans\?planId=theme-qa-vision-a(?:&.*)?$/, async route => {
         const response = await route.fetch();
         expect(response.ok()).toBeTruthy();
         const data = await response.json();
+        expect(data.plan.id).toBe("theme-qa-vision-a");
         await route.fulfill({ response, json: { ...data, plan: { ...data.plan, title: "Synthetic Power Couples formatting", content: draft.content } } });
       });
       await page.goto("/leadership/vision/theme-qa-vision-a", { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("heading", { name: "Synthetic Power Couples formatting", exact: true })).toBeVisible({ timeout: 15000 });
       const reader = page.locator("#vision-direction article");
       const months = reader.getByRole("list", { name: "Proposed gathering months" });
-      await expect(months).toBeVisible();
+      await expect(months).toBeVisible({ timeout: 15000 });
       await expect(months.getByRole("listitem")).toHaveCount(3);
       for (const month of ["May:", "August:", "November:"]) await expect(months.getByText(month, { exact: true })).toBeVisible();
       const body = months.locator("..");
