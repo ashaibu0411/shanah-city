@@ -8279,3 +8279,78 @@ html.dark body[data-couples-hub="true"] .app-main:has(.couples-hub-page) {
 .couples-ornament {
   color: var(--couples-ornament, #b49a72);
 }
+
+
+/* Shanah brand yellow — app homepage only (mobile and desktop).
+ * The pale reference yellow is a fill, not a foreground on cream.
+ * Dark ochre is reserved for readable text/icons on light surfaces.
+ * Keep global clay tokens and semantic danger/urgent alerts unchanged.
+ */
+html body:has(.shanah-porcelain-home),
+html body .shanah-app-home-desktop {
+  --sc-home-yellow: #ffe58f;
+  --sc-home-yellow-ink: #2d2418;
+  --sc-warm-action: var(--sc-home-yellow);
+  --sc-warm-accent: #755611;
+  --sc-warm-soft: #fff1be;
+}
+html.dark body:has(.shanah-porcelain-home),
+html.dark body .shanah-app-home-desktop {
+  --sc-warm-accent: var(--sc-home-yellow);
+  --sc-warm-soft: #4b3e20;
+}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__greeting {
+  color: var(--sc-home-yellow) !important;
+}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__service {
+  background: var(--sc-home-yellow) !important;
+  color: var(--sc-home-yellow-ink) !important;
+}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-give {
+  background: var(--sc-home-yellow) !important;
+  border-color: var(--sc-home-yellow) !important;
+  color: var(--sc-home-yellow-ink) !important;
+}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-give :is(.ph4-give__title,.ph4-give__copy,.ph4-give__icon,.ph4-give__arrow,svg) {
+  color: var(--sc-home-yellow-ink) !important;
+}
+html body .shanah-porcelain-home a.home-fasting-banner,
+html body .shanah-app-home-desktop a[href="/fasting-prayer-2027"] {
+  background: var(--sc-home-yellow) !important;
+  background-image: none !important;
+  color: var(--sc-home-yellow-ink) !important;
+  border-color: var(--sc-warm-accent) !important;
+}
+html body .shanah-porcelain-home a.home-fasting-banner :is(.home-fasting-banner__kicker,.home-fasting-banner__title),
+html body .shanah-app-home-desktop a[href="/fasting-prayer-2027"] :is(span,h2,p) {
+  color: var(--sc-home-yellow-ink) !important;
+}
+html body.premium-home-v3-active .shanah-porcelain-home :is(
+  a[href="/about"] span[class*="bg-"],
+  .premium-guest-cta__pill,
+  .premium-home-v3__balance-lower > a.mobile-card[href="/check-in"] > span:last-child,
+  .service-attendance-card__action,
+  .ph4-tile__unread
+) {
+  background: var(--sc-home-yellow) !important;
+  color: var(--sc-home-yellow-ink) !important;
+}
+html body[data-shell] .shanah-porcelain-home.shanah-porcelain-home section[aria-label="Discover Shanah City"] a[href="/about"] > span,
+html body[data-shell] .shanah-porcelain-home.shanah-porcelain-home section[aria-labelledby="ph4-sermon-heading"] .ph4-sermon > div.flex > button:first-child,
+html body[data-shell] .shanah-porcelain-home.shanah-porcelain-home .premium-stories .community-portrait-story-card .community-portrait-story-card__create-icon {
+  color: var(--sc-home-yellow-ink) !important;
+}
+html body[data-shell] .shanah-porcelain-home.shanah-porcelain-home section[aria-labelledby="ph4-sermon-heading"] .ph4-sermon > div.flex > button:nth-child(2),
+html body[data-shell] .shanah-porcelain-home.shanah-porcelain-home .premium-stories .community-portrait-story-card .community-portrait-story-card__reel-icon {
+  color: var(--sc-warm-accent) !important;
+  border-color: var(--sc-warm-accent) !important;
+}
+html body:has(.shanah-porcelain-home) nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active {
+  background: var(--sc-home-yellow) !important;
+}
+html body:has(.shanah-porcelain-home) nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active :is(svg,.mobile-nav-icon,.mobile-nav-icon-shell,.mobile-nav-label) {
+  color: var(--sc-home-yellow-ink) !important;
+}
+html body :is(.shanah-porcelain-home,.shanah-app-home-desktop) .community-home-stories-link {
+  color: var(--sc-warm-accent);
+}
