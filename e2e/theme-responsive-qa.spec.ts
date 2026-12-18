@@ -726,6 +726,8 @@ test("Vision comment links open dedicated private discussion for pastor and invi
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: path.join(artifacts, view.name + "-discussion.png") });
+      await discussion.locator("article").first().scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(artifacts, view.name + "-focused-feedback.png") });
       await discussion.getByLabel("Filter discussion").selectOption("question");
       await expect(discussion.locator("article")).toHaveCount(1);
       await discussion.getByLabel("Filter discussion").selectOption("all");
