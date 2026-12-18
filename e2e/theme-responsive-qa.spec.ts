@@ -635,12 +635,22 @@ test("Senior Pastor vision meeting consolidates feedback and flags calendar clas
       if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
       else await expect(page.locator("html")).not.toHaveClass(/dark/);
       const feedback = page.locator("#ministry-feedback");
+      await page.waitForLoadState("load");
       await page.getByLabel("Choose a ministry").selectOption("men");
-      await page.getByRole("button", { name: "View feedback" }).click();
+      await expect(page.getByLabel("Choose a ministry")).toHaveValue("men");
+      await Promise.all([
+        page.waitForURL(url => url.searchParams.get("ministry") === "men"),
+        page.getByRole("button", { name: "View feedback" }).click(),
+      ]);
       await expect(feedback.getByText("Synthetic Men-only feedback.")).toBeVisible();
       await expect(feedback.getByText(/Synthetic feedback A/)).toHaveCount(0);
+      await page.waitForLoadState("load");
       await page.getByLabel("Choose a ministry").selectOption("young-adults");
-      await page.getByRole("button", { name: "View feedback" }).click();
+      await expect(page.getByLabel("Choose a ministry")).toHaveValue("young-adults");
+      await Promise.all([
+        page.waitForURL(url => url.searchParams.get("ministry") === "young-adults"),
+        page.getByRole("button", { name: "View feedback" }).click(),
+      ]);
       await expect(feedback.getByRole("heading", { name: "Synthetic Reviewer A" })).toBeVisible();
       await expect(feedback.getByRole("heading", { name: "Synthetic Reviewer B" })).toBeVisible();
       await expect(feedback.getByText("Synthetic feedback A — complete feedback for leadership discussion.")).toBeVisible();
@@ -679,4 +689,76 @@ test("Senior Pastor vision meeting consolidates feedback and flags calendar clas
     await page.goto("/leadership/vision", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("link", { name: /Ministry discussion & 2027 calendar/ })).toHaveCount(0);
   } finally { await anonymous.close(); }
+});
+
+test("Vision comment links open dedicated private discussion for pastor and invited reviewer", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const artifacts = path.join(ARTIFACTS, "vision-discussion");
+  mkdirSync(artifacts, { recursive: true });
+  const plan = "/leadership/vision/theme-qa-vision-a";
+  const target = plan + "?comment=theme-qa-comment-b";
+  for (const view of [
+    { name: "phone-light", width: 390, height: 844, theme: "light", owner: true },
+    { name: "phone-dark", width: 390, height: 844, theme: "dark", owner: false },
+    { name: "desktop-light", width: 1280, height: 900, theme: "light", owner: false },
+    { name: "desktop-dark", width: 1280, height: 900, theme: "dark", owner: true },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    try {
+      await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+      const page = await context.newPage();
+      if (view.owner) await signIn(page);
+      else {
+        const user = E2E_USERS.partnerA;
+        const login = await page.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } });
+        expect(login.ok()).toBeTruthy();
+      }
+      await page.goto(target, { waitUntil: "domcontentloaded" });
+      const discussion = page.locator("#vision-feedback");
+      await expect(discussion.getByRole("heading", { name: "Questions & suggestions" })).toBeVisible();
+      await expect(discussion.locator("article").first()).toHaveAttribute("id", "vision-comment-theme-qa-comment-b");
+      await expect(discussion.locator("article").first()).toContainText("Synthetic feedback B");
+      await expect(page.locator("#vision-direction")).toHaveCount(0);
+      await expect(discussion.getByText("Synthetic Men-only feedback.")).toHaveCount(0);
+      if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+      else await expect(page.locator("html")).not.toHaveClass(/dark/);
+      await expect(discussion.getByRole("button", { name: "accepted", exact: true })).toHaveCount(view.owner ? 1 : 0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: path.join(artifacts, view.name + "-discussion.png") });
+      await discussion.locator("article").first().scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(artifacts, view.name + "-focused-feedback.png") });
+      await discussion.getByLabel("Filter discussion").selectOption("question");
+      await expect(discussion.locator("article")).toHaveCount(1);
+      await discussion.getByLabel("Filter discussion").selectOption("all");
+      await discussion.getByLabel("Search discussion").fill("complete feedback for leadership discussion");
+      await expect(discussion.locator("article")).toHaveCount(1);
+      await expect(discussion.locator("article").first()).toContainText("Synthetic Reviewer A");
+      await discussion.getByLabel("Search discussion").fill("");
+      const current = discussion.locator("#vision-comment-theme-qa-comment-b");
+      await current.getByRole("button", { name: "Respond" }).click();
+      await expect(current.locator("form")).toBeVisible();
+      await expect(current.getByLabel("Your detailed feedback")).toHaveValue("Reply to Synthetic Reviewer B: ");
+      await current.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(current.locator("form")).toHaveCount(0);
+      await page.getByRole("link", { name: "Vision document", exact: true }).click();
+      await expect(page.locator("#vision-direction")).toBeVisible();
+      await expect(page.locator("#vision-feedback")).toHaveCount(0);
+      await page.getByRole("navigation", { name: "Vision document views" }).getByRole("link", { name: /Discussion/ }).click();
+      await expect(discussion.locator("article")).toHaveCount(2);
+    } finally { await context.close(); }
+  }
+  const denied = await browser.newContext();
+  try {
+    const page = await denied.newPage();
+    await page.goto(target, { waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(/sign-in/);
+    expect(new URL(page.url()).searchParams.get("next")).toContain("comment=theme-qa-comment-b");
+    const user = E2E_USERS.stranger;
+    const login = await page.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } });
+    expect(login.ok()).toBeTruthy();
+    await page.goto(target);
+    await expect(page.locator("#vision-feedback")).toHaveCount(0);
+    expect((await page.request.get("/api/vision/plans?planId=theme-qa-vision-a&comment=theme-qa-comment-b")).status()).toBe(403);
+  } finally { await denied.close(); }
 });

@@ -7,11 +7,17 @@ export const dynamic = "force-dynamic";
 export default async function VisionCenterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ plan?: string; view?: string }>;
+  searchParams: Promise<{ plan?: string; view?: string; comment?: string; assignment?: string }>;
 }) {
   // Preserve links sent before dedicated pages existed, including existing push notifications.
-  const { plan, view } = await searchParams;
-  if (plan) redirect("/leadership/vision/" + encodeURIComponent(plan));
+  const { plan, view, comment, assignment } = await searchParams;
+  if (plan) {
+    const query = new URLSearchParams();
+    if (typeof comment === "string") query.set("comment", comment);
+    if (typeof assignment === "string") query.set("assignment", assignment);
+    if (view === "discussion") query.set("view", view);
+    redirect("/leadership/vision/" + encodeURIComponent(plan) + (query.size ? "?" + query.toString() : ""));
+  }
 
   const { user, isOwner } = await getVisionActor();
   if (!user) redirect("/sign-in?next=/leadership/vision");
