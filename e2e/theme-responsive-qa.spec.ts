@@ -635,12 +635,22 @@ test("Senior Pastor vision meeting consolidates feedback and flags calendar clas
       if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
       else await expect(page.locator("html")).not.toHaveClass(/dark/);
       const feedback = page.locator("#ministry-feedback");
+      await page.waitForLoadState("load");
       await page.getByLabel("Choose a ministry").selectOption("men");
-      await page.getByRole("button", { name: "View feedback" }).click();
+      await expect(page.getByLabel("Choose a ministry")).toHaveValue("men");
+      await Promise.all([
+        page.waitForURL(url => url.searchParams.get("ministry") === "men"),
+        page.getByRole("button", { name: "View feedback" }).click(),
+      ]);
       await expect(feedback.getByText("Synthetic Men-only feedback.")).toBeVisible();
       await expect(feedback.getByText(/Synthetic feedback A/)).toHaveCount(0);
+      await page.waitForLoadState("load");
       await page.getByLabel("Choose a ministry").selectOption("young-adults");
-      await page.getByRole("button", { name: "View feedback" }).click();
+      await expect(page.getByLabel("Choose a ministry")).toHaveValue("young-adults");
+      await Promise.all([
+        page.waitForURL(url => url.searchParams.get("ministry") === "young-adults"),
+        page.getByRole("button", { name: "View feedback" }).click(),
+      ]);
       await expect(feedback.getByRole("heading", { name: "Synthetic Reviewer A" })).toBeVisible();
       await expect(feedback.getByRole("heading", { name: "Synthetic Reviewer B" })).toBeVisible();
       await expect(feedback.getByText("Synthetic feedback A — complete feedback for leadership discussion.")).toBeVisible();
