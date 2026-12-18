@@ -119,16 +119,16 @@ async function signIn(page: Page) {
 }
 
 
-test("app homepage Shanah yellow is readable and scoped to home", async ({ browser }) => {
-  test.setTimeout(180_000);
-  const artifacts = path.join(ARTIFACTS, "app-home-shanah-yellow");
-  mkdirSync(artifacts, { recursive: true });
-  for (const view of [
-    { name: "phone-light", width: 390, height: 844, theme: "light" },
-    { name: "phone-dark", width: 390, height: 844, theme: "dark" },
-    { name: "desktop-light", width: 1280, height: 900, theme: "light" },
-    { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
-  ]) {
+for (const view of [
+  { name: "phone-light", width: 390, height: 844, theme: "light" },
+  { name: "phone-dark", width: 390, height: 844, theme: "dark" },
+  { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+  { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+]) {
+  test("app homepage Shanah yellow is readable and scoped to home: " + view.name, async ({ browser }) => {
+    test.setTimeout(90_000);
+    const artifacts = path.join(ARTIFACTS, "app-home-shanah-yellow");
+    mkdirSync(artifacts, { recursive: true });
     const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
     try {
       await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
@@ -136,8 +136,15 @@ test("app homepage Shanah yellow is readable and scoped to home", async ({ brows
       await signIn(page);
       await page.goto("/", { waitUntil: "domcontentloaded" });
       const home = page.locator(view.width < 600 ? ".shanah-porcelain-home" : ".shanah-app-home-desktop");
-      await expect(home).toBeVisible();
+      await expect(home).toBeVisible({ timeout: 30_000 });
+      // The shell can paint before React's authenticated state is hydrated.
+      const greeting = home.locator(view.width < 600 ? ".ph4-hero__greeting" : ".premium-hero__greeting");
+      await expect(greeting).toContainText(/Theme/i, { timeout: 30_000 });
+      if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+      else await expect(page.locator("html")).not.toHaveClass(/dark/);
       await expect.poll(() => home.evaluate(el => getComputedStyle(el).getPropertyValue("--sc-home-yellow").trim())).toBe("#ffe58f");
+      const accent = view.theme === "dark" ? "rgb(255, 229, 143)" : "rgb(117, 86, 17)";
+      await expect(home.locator(".home-quick-access__icon").first()).toHaveCSS("color", accent);
       if (view.width < 600) {
         const give = home.locator(".ph4-give");
         await expect(give).toHaveCSS("background-color", "rgb(255, 229, 143)");
@@ -145,20 +152,25 @@ test("app homepage Shanah yellow is readable and scoped to home", async ({ brows
         await expect(give.locator(".ph4-give__copy")).toHaveCSS("color", "rgb(45, 36, 24)");
         await expect(give).toHaveAttribute("href", "/give");
         await expect(home.locator(".ph4-hero__service")).toHaveCSS("background-color", "rgb(255, 229, 143)");
+        await expect(greeting).toHaveCSS("color", accent);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: path.join(artifacts, view.name + ".png"), fullPage: true });
-      // Follow a real home shortcut and ensure the page-scoped variables do not leak.
-      await expect(home.locator('a[href="/calendar"]').first()).toBeVisible();
-      await home.locator('a[href="/calendar"]').first().click();
-      await expect(page).toHaveURL(/\/calendar(?:[?#]|$)/);
+      // Use the permanent calendar shortcut after auth hydration. Keyboard activation
+      // avoids smooth-scroll/sticky mobile chrome intercepting a pointer click.
+      const calendar = home.locator('.home-quick-access a[href="/calendar"]');
+      await expect(calendar).toBeVisible();
+      await calendar.focus();
+      await calendar.press("Enter");
+      await expect(page).toHaveURL(/\/calendar(?:[?#]|$)/, { timeout: 30_000 });
+      await expect(home).toHaveCount(0);
       await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).getPropertyValue("--sc-home-yellow").trim())).toBe("");
     } finally {
       await context.close();
     }
-  }
-});
+  });
+}
 
 test("theme persistence, first paint, forms and the more sheet", async ({ browser, page }) => {
   test.setTimeout(90_000);
