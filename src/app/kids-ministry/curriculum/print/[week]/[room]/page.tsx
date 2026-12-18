@@ -109,6 +109,22 @@ export default async function KidsCurriculumPrintablePage({ params, searchParams
         </section>
       ) : null}
 
+      {pack.teenDifferentiation && ["script", "worksheet", "activity"].includes(mode) && (
+        <section className="mt-5 space-y-3 text-sm">
+          <h2 className="text-lg font-semibold">Teens — age-specific applications</h2>
+          <p>{pack.teenDifferentiation.coreTruth}</p>
+          {mode !== "worksheet" && <p>{pack.teenDifferentiation.facilitation}</p>}
+          {pack.teenDifferentiation.applications.map((band) => (
+            <div key={band.ages} className="break-inside-avoid space-y-2 rounded border p-3">
+              <h3 className="font-semibold">Ages {band.ages}</h3>
+              <p><strong>Discuss:</strong> {band.discussion}</p>
+              <p><strong>Activity:</strong> {band.activity}</p>
+              <p><strong>Weekly challenge:</strong> {band.weeklyChallenge}</p>
+              {mode === "worksheet" && <div className="h-12 border-b" />}
+            </div>
+          ))}
+        </section>
+      )}
       <footer className="mt-8 border-t pt-3 text-xs text-night-600">
         Print-friendly resource for teachers and volunteers. Do not share child-sensitive information on printed copies.
       </footer>

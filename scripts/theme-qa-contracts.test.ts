@@ -24,7 +24,10 @@ assert.match(theme, /shanah-app-theme/);
 assert.match(nav, /env\(safe-area-inset-bottom\)/);
 assert.match(nav, /mobile-nav-icon-shell/);
 assert.match(nav, /rounded-full bg-red-500/);
-assert.match(kids, /--kids-bg: #1c1410;/);
+assert.match(kids, /--kids-bg: #221f23;/);
+assert.match(kids, /--kids-primary: #674451;/);
+assert.match(kids, /--kids-hero-bg: #ebe3e5;/);
+assert.match(kids, /--kids-cream: #f7f4f5;/);
 assert.match(finance, /--fin-navy: #1a2240;/);
 assert.match(finance, /#c9a66b/);
 

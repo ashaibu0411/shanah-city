@@ -63,6 +63,14 @@ export default async function KidsCurriculumParentTakeHomePage({ params }: Paren
           <p className="font-semibold">Family discipleship action</p>
           <p>{pack.parentTakeHome.familyAction}</p>
         </div>
+        {pack.teenDifferentiation && (
+          <div>
+            <p className="font-semibold">Age-specific discipleship at home</p>
+            <ul className="list-disc space-y-2 pl-5">
+              {pack.teenDifferentiation.applications.map((band) => <li key={band.ages}><strong>Ages {band.ages}:</strong> {band.takeHome}</li>)}
+            </ul>
+          </div>
+        )}
         <div>
           <p className="font-semibold">Talk together this week</p>
           <ul className="list-disc space-y-1 pl-5">
