@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { visionDiscussionRecipients, visionFeedbackRecipients, visionFeedbackInboxKey, visionCommentHref, visionFeedbackNotification, classifyVisionPush } from "../src/lib/vision-review-notifications";
+
+const pastor = "synthetic-pastor";
+const youngAdults = ["synthetic-reviewer-a", "synthetic-reviewer-b", "synthetic-reviewer-c"];
+const kids = ["synthetic-kids-reviewer"];
+assert.deepEqual(visionDiscussionRecipients({authorId: youngAdults[0], seniorPastorUserId: pastor, assignedUserIds: [...youngAdults, youngAdults[1], pastor]}), [pastor, youngAdults[1], youngAdults[2]]);
+assert.deepEqual(visionDiscussionRecipients({authorId: pastor, seniorPastorUserId: pastor, assignedUserIds: youngAdults}), youngAdults);
+assert.deepEqual(visionDiscussionRecipients({authorId: youngAdults[0], seniorPastorUserId: null, assignedUserIds: [youngAdults[0]]}), []);
+assert.ok(!visionDiscussionRecipients({authorId: youngAdults[0], seniorPastorUserId: pastor, assignedUserIds: youngAdults}).includes(kids[0]));
+assert.deepEqual(visionFeedbackRecipients({authorId: youngAdults[0], ownerId: pastor, seniorPastorUserId: pastor}), [pastor]);
+assert.notEqual(visionFeedbackInboxKey("comment-1", youngAdults[1]), visionFeedbackInboxKey("comment-2", youngAdults[1]));
+assert.notEqual(visionFeedbackInboxKey("comment-1", youngAdults[1]), visionFeedbackInboxKey("comment-1", youngAdults[2]));
+assert.equal(visionCommentHref("young-adults", "comment-1"), "/leadership/vision/young-adults?comment=comment-1");
+assert.deepEqual(visionFeedbackNotification("Reviewer A", "Young Adults"), { title: "2027 Vision feedback", body: "Reviewer A submitted feedback on Young Adults." });
+assert.equal(classifyVisionPush({sent:0, deliveredUsers:0, failedUsers:0, errors:[], configured:true, skippedPrefUsers:1, skippedNoDeviceUsers:0}).outcome,"preference");
+
+const route = readFileSync("src/app/api/vision/plans/route.ts", "utf8");
+const comment = route.slice(route.indexOf('if (action === "comment")'), route.indexOf('if (!isOwner) return deny();', route.indexOf('if (action === "comment")')));
+assert.match(comment, /canReadVision\(planId, user.id, isOwner\)/);
+assert.match(comment, /notifyVisionFeedbackSubmitted\(\{ planId, authorId: user.id, authorName: user.name, commentId: comment.id \}\)/);
+assert.doesNotMatch(comment, /notifyVisionLeader/);
+const server = readFileSync("src/lib/vision-review-notifications-server.ts", "utf8");
+const live = server.slice(server.indexOf("export async function notifyVisionFeedbackSubmitted"), server.indexOf("async function markInboxOnly"));
+assert.match(live, /where: \{ planId: plan.id \}, select: \{ userId: true \}/);
+assert.ok(live.indexOf("prisma.pushInboxItem.createMany") < live.indexOf("await deliverOwnerPush"));
+assert.match(live, /skipDuplicates: true/);
+assert.match(server, /sendPushToUsersWithPushEnabled/);
+assert.match(server, /planId_userId: \{ planId: input.planId, userId: input.userId \}/);
+const recovery = server.slice(server.indexOf("export async function recoverMissingVisionFeedbackNotifications"), server.indexOf("export async function retryVisionFeedbackPushes"));
+assert.doesNotMatch(recovery, /visionDiscussionRecipients/);
+console.log("Vision shared discussion recipient, deep-link, preference, deduplication and privacy contracts passed.");

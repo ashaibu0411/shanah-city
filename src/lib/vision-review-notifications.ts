@@ -66,6 +66,16 @@ export function visionFeedbackRecipients(input: {
   return [...new Set([input.ownerId, input.seniorPastorUserId || ""].filter(id => Boolean(id) && id !== input.authorId))];
 }
 
+/** Only users with current document access receive new shared discussion alerts. */
+export function visionDiscussionRecipients(input: {
+  authorId: string;
+  seniorPastorUserId?: string | null;
+  assignedUserIds: readonly string[];
+}) {
+  return [...new Set([input.seniorPastorUserId || "", ...input.assignedUserIds]
+    .filter(id => Boolean(id) && id !== input.authorId))];
+}
+
 export function visionFeedbackNotification(reviewerName: string, documentTitle: string) {
   const name = reviewerName.replace(/\s+/g, " ").trim().slice(0, 80) || "A reviewer";
   const documentTitleText = documentTitle.replace(/\s+/g, " ").trim().slice(0, 120) || "a 2027 vision";

@@ -108,10 +108,7 @@ export async function POST(request: Request) {
     const referenceUrl = reference.url;
     const comment = await prisma.visionComment.create({ data: { planId, authorId: user.id, authorName: user.name, body: text, kind, sectionKey, referenceUrl } });
     await audit(planId, user.id, "comment", kind);
-    if (isOwner) {
-      const assigned = await prisma.visionAssignment.findMany({ where: { planId }, select: { userId: true } });
-      await Promise.all(assigned.filter(a => a.userId !== user.id).map(a => notifyVisionLeader(a.userId, planId, "comment", comment.id)));
-    }
+    // One shared discussion notification path for every author, including the Senior Pastor.
     await notifyVisionFeedbackSubmitted({ planId, authorId: user.id, authorName: user.name, commentId: comment.id });
     return NextResponse.json({ comment }, { status: 201 });
   }
