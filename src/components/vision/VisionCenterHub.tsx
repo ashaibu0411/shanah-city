@@ -266,6 +266,7 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
             {item.label}{item.id === "feedback" && !feedbackLoading && !feedbackError && pendingFeedback > 0 ? <span className="vision-nav-count" aria-label={pendingFeedback + " pending suggestions"}>{pendingFeedback}</span> : null}
           </Link>)}
         </nav>
+        {owner && <Link href="/leadership/vision/meeting" className="flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-3 text-center font-semibold dark:border-slate-500 dark:bg-slate-800">Ministry discussion &amp; 2027 calendar →</Link>}
       </>}
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
       {notice && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">{notice}</p>}

@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { auditThemeRoute, probesFor, writeRouteAudit } from "./theme-route-audit";
+import { E2E_USERS } from "./helpers/e2e-isolated-data";
 import { THEME_QA_LEADER } from "../scripts/e2e-theme-qa-setup";
 import { visitableThemeRoutes } from "../scripts/theme-qa/inventory";
 import { outstandingVisitPaths } from "../scripts/theme-qa/fixtures";
@@ -610,4 +611,72 @@ test("public event discovery excludes internal meetings without treating public 
   for (const title of ["Hail the King", "Glory Encounter", "Leadership Conference", "Sunday Worship"]) {
     expect(isPublicChurchDiscoveryEvent({ title })).toBe(true);
   }
+});
+
+test("Senior Pastor vision meeting consolidates feedback and flags calendar clashes", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const artifacts = path.join(ARTIFACTS, "vision-meeting");
+  mkdirSync(artifacts, { recursive: true });
+  const url = "/leadership/vision/meeting";
+  for (const view of [
+    { name: "phone-light", width: 390, height: 844, theme: "light" },
+    { name: "phone-dark", width: 390, height: 844, theme: "dark" },
+    { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+    { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    try {
+      await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+      const page = await context.newPage();
+      await signIn(page);
+      await page.goto("/leadership/vision", { waitUntil: "domcontentloaded" });
+      await page.getByRole("link", { name: /Ministry discussion & 2027 calendar/ }).click();
+      await expect(page.getByRole("heading", { name: "2027 ministry discussion & calendar" })).toBeVisible();
+      if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+      else await expect(page.locator("html")).not.toHaveClass(/dark/);
+      const feedback = page.locator("#ministry-feedback");
+      await page.getByLabel("Choose a ministry").selectOption("men");
+      await page.getByRole("button", { name: "View feedback" }).click();
+      await expect(feedback.getByText("Synthetic Men-only feedback.")).toBeVisible();
+      await expect(feedback.getByText(/Synthetic feedback A/)).toHaveCount(0);
+      await page.getByLabel("Choose a ministry").selectOption("young-adults");
+      await page.getByRole("button", { name: "View feedback" }).click();
+      await expect(feedback.getByRole("heading", { name: "Synthetic Reviewer A" })).toBeVisible();
+      await expect(feedback.getByRole("heading", { name: "Synthetic Reviewer B" })).toBeVisible();
+      await expect(feedback.getByText("Synthetic feedback A — complete feedback for leadership discussion.")).toBeVisible();
+      await expect(feedback.getByText("Synthetic feedback B — another reviewer asks about capacity.")).toBeVisible();
+      await expect(feedback.getByText("Two volunteers.")).toBeVisible();
+      await expect(feedback.getByText("Awaiting: Synthetic Reviewer C")).toBeVisible();
+      await expect(page.getByText("Unsubmitted draft must not display.")).toHaveCount(0);
+      await expect(feedback.getByText("Synthetic Men-only feedback.")).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await page.evaluate(() => document.fonts.ready);
+      await feedback.screenshot({ path: path.join(artifacts, view.name + "-feedback.png") });
+      const calendar = page.locator("#monthly-calendar");
+      await expect(calendar.getByRole("navigation", { name: "2027 months" }).getByRole("link")).toHaveCount(12);
+      await calendar.getByRole("link", { name: "June", exact: true }).click();
+      await expect(calendar.getByRole("heading", { name: "June 2027" })).toBeVisible();
+      await expect(calendar.getByRole("heading", { name: "Dates to coordinate (1)" })).toBeVisible();
+      await expect(calendar.getByText("2027-06-18", { exact: true })).toBeVisible();
+      await expect(calendar.getByText("Synthetic calendar booking (published) — 6 PM")).toBeVisible();
+      await expect(calendar.getByText("June 18, 2027: Synthetic Men of Legacy activity.")).toBeVisible();
+      await expect(page.getByLabel("Choose a ministry")).toHaveValue("young-adults");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await calendar.screenshot({ path: path.join(artifacts, view.name + "-calendar.png") });
+    } finally { await context.close(); }
+  }
+  const anonymous = await browser.newContext();
+  try {
+    const page = await anonymous.newPage();
+    await page.goto(url);
+    await expect(page).toHaveURL(/sign-in/);
+    const user = E2E_USERS.stranger;
+    const login = await page.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } });
+    expect(login.ok()).toBeTruthy();
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "2027 ministry discussion & calendar" })).toHaveCount(0);
+    await expect(page.getByText(/Synthetic feedback A|Synthetic feedback B|Synthetic Men-only feedback/)).toHaveCount(0);
+    await page.goto("/leadership/vision", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("link", { name: /Ministry discussion & 2027 calendar/ })).toHaveCount(0);
+  } finally { await anonymous.close(); }
 });
