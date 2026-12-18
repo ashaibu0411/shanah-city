@@ -8300,7 +8300,7 @@ html.dark body .shanah-app-home-desktop {
   --sc-warm-soft: #4b3e20;
 }
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__greeting {
-  color: var(--sc-home-yellow) !important;
+  color: var(--sc-warm-accent) !important;
 }
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__service {
   background: var(--sc-home-yellow) !important;
@@ -8353,4 +8353,27 @@ html body:has(.shanah-porcelain-home) nav.app-mobile-bottom-nav.app-mobile-botto
 }
 html body :is(.shanah-porcelain-home,.shanah-app-home-desktop) .community-home-stories-link {
   color: var(--sc-warm-accent);
+}
+
+/* Home-only decorative accents that use fixed clay colors in shared cards. */
+html body :is(.shanah-porcelain-home,.shanah-app-home-desktop) .home-quick-access__icon {
+  color: var(--sc-warm-accent) !important;
+  stroke: currentColor !important;
+}
+html body :is(.shanah-porcelain-home,.shanah-app-home-desktop) .home-event-card__details {
+  color: var(--sc-warm-accent) !important;
+}
+html body :is(.shanah-porcelain-home,.shanah-app-home-desktop) .home-event-card__date {
+  background: var(--sc-warm-soft) !important;
+  color: var(--sc-warm-accent) !important;
+}
+html body :is(.shanah-porcelain-home,.shanah-app-home-desktop) .home-event-card__date > :is(span,strong) {
+  color: var(--sc-warm-accent) !important;
+}
+html body .shanah-app-home-desktop .premium-icon-well--events {
+  background: var(--sc-warm-soft) !important;
+  color: var(--sc-warm-accent) !important;
+}
+html body.premium-home-v3-active .shanah-porcelain-home .ph4-sermon__play {
+  color: var(--sc-home-yellow-ink) !important;
 }
