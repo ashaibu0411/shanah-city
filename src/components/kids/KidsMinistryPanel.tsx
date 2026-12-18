@@ -57,7 +57,7 @@ type MinistryData = {
   attendance?: KidsAttendanceSummary;
 };
 
-const ROOM_TINTS = ["#FDBA74", "#DCFCE7", "#DBEAFE", "#F3E8FF"];
+const ROOM_TINTS = ["#E9E2D7", "#E0E8D8", "#DFE5E3", "#E8E2E7"];
 
 const tabs = [
   { id: "home", label: "Overview" },
