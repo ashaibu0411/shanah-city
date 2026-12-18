@@ -20,3 +20,16 @@ export function curriculumShareCandidate(profile: KidsVolunteerProfile, assignme
       && row.status === "confirmed" && row.ageGroup === ageGroup
       && row.serviceDate >= "2027-01-01" && row.serviceDate <= "2027-03-31");
 }
+
+/** Namespaced, quarter-and-classroom limited capability; never a ministry admin role. */
+export function curriculumSharePermission(room: CurriculumShareRoom) {
+  return "kids.curriculum-share.2027-q1." + room;
+}
+
+export function hasCurriculumForwardPermission(
+  room: CurriculumShareRoom,
+  eligibleTeacher: boolean,
+  grants: { permission: string; active: boolean }[],
+) {
+  return eligibleTeacher && grants.some(grant => grant.active && grant.permission === curriculumSharePermission(room));
+}

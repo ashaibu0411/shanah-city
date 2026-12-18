@@ -1,5 +1,5 @@
 import { curriculumShareRoom } from "@/lib/kids-curriculum-share";
-import { curriculumShareRecipients, shareKidsCurriculum } from "@/lib/kids-curriculum-share-server";
+import { curriculumShareAccess, curriculumShareRecipients, removeCurriculumForwarding, shareKidsCurriculum } from "@/lib/kids-curriculum-share-server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import { inspectSmsConsent, normalizeUsPhone } from "@/lib/sms-server";
@@ -205,14 +205,17 @@ export async function GET(request: Request) {
     return NextResponse.json({ children: await searchRegisteredChildren(childSearch, 20) });
   }
 
+  if (url.searchParams.has("curriculumShareAccess")) {
+    if (!kidsWorkspaceStorageReady()) return NextResponse.json({ rooms: [], canDelegate: false });
+    return NextResponse.json(await curriculumShareAccess(user));
+  }
   if (url.searchParams.has("curriculumShareRecipients")) {
-    if (!(await canManageKidsMinistry(user))) {
-      return NextResponse.json({ error: "Kids ministry admin access required." }, { status: 403 });
-    }
     const room = curriculumShareRoom(url.searchParams.get("room"));
     if (!room) return NextResponse.json({ error: "Invalid classroom." }, { status: 400 });
     if (!kidsWorkspaceStorageReady()) return NextResponse.json({ error: kidsWorkspaceStorageError() }, { status: 503 });
-    return NextResponse.json({ recipients: await curriculumShareRecipients(room, user.id) });
+    const result = await curriculumShareRecipients(room, user);
+    if (!result) return NextResponse.json({ error: "Sharing permission required for this classroom." }, { status: 403 });
+    return NextResponse.json(result);
   }
 
   if (url.searchParams.has("curriculumQuarter")) {
@@ -436,10 +439,19 @@ export async function POST(request: Request) {
   const serviceDate = String(body.serviceDate ?? getServiceDateLabel()).trim();
   const scope = await resolveKidsMinistryScope(user, service, serviceDate);
 
-  if (action === "share-curriculum") {
-    if (!(await canManageKidsMinistry(user))) {
-      return NextResponse.json({ error: "Kids ministry admin access required." }, { status: 403 });
+  if (action === "revoke-curriculum-forwarding") {
+    if (!(await canManageKidsMinistry(user))) return NextResponse.json({ error: "Kids ministry admin access required." }, { status: 403 });
+    if (!kidsWorkspaceStorageReady()) return NextResponse.json({ error: kidsWorkspaceStorageError() }, { status: 503 });
+    const room = curriculumShareRoom(body.room);
+    const recipientId = body.recipientId;
+    if (!room || typeof recipientId !== "string" || !recipientId.length || recipientId.length > 120) {
+      return NextResponse.json({ error: "Invalid classroom or recipient." }, { status: 400 });
     }
+    if (!(await removeCurriculumForwarding(room, user, recipientId))) return NextResponse.json({ error: "Not authorized." }, { status: 403 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (action === "share-curriculum") {
     if (!kidsWorkspaceStorageReady()) return NextResponse.json({ error: kidsWorkspaceStorageError() }, { status: 503 });
     const room = curriculumShareRoom(body.room);
     const ids: unknown[] = Array.isArray(body.recipientIds) ? body.recipientIds : [];
@@ -448,8 +460,8 @@ export async function POST(request: Request) {
     }
     const recipients = [...new Set(ids as string[])];
     try {
-      const result = await shareKidsCurriculum(room, user.id, recipients);
-      if (!result) return NextResponse.json({ error: "One or more recipients no longer have eligible Kids Ministry access. Refresh the list." }, { status: 403 });
+      const result = await shareKidsCurriculum(room, user, recipients, body.allowForwarding === true);
+      if (!result) return NextResponse.json({ error: "Sharing permission or recipient access is no longer valid. Refresh the list." }, { status: 403 });
       return NextResponse.json(result);
     } catch {
       return NextResponse.json({ error: "Could not share the curriculum. Please try again." }, { status: 500 });

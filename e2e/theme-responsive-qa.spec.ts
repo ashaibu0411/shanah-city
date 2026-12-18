@@ -292,22 +292,24 @@ test("Kids curriculum share lands on the selected classroom", async ({ page }) =
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/kids-ministry?tab=curriculum&room=youth", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("button", { name: "Teens (12–19)", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 30000 });
-  await page.route("**/api/kids/ministry?curriculumShareRecipients=1&room=youth", route => route.fulfill({ json: { recipients: [{ id: "synthetic-leader", name: "Synthetic Leader", role: "Leader", assigned: false }] } }));
+  await page.route("**/api/kids/ministry?curriculumShareRecipients=1&room=youth", route => route.fulfill({ json: { canDelegate: true, recipients: [{ id: "synthetic-leader", name: "Synthetic Leader", role: "Leader", assigned: false }] } }));
   let posted = false;
   await page.route("**/api/kids/ministry", async route => {
     if (route.request().method() !== "POST") return route.continue();
     const data = route.request().postDataJSON();
     if (data.action !== "share-curriculum") return route.continue();
-    expect(data).toEqual({ action: "share-curriculum", room: "youth", recipientIds: ["synthetic-leader"] });
+    expect(data).toEqual({ action: "share-curriculum", room: "youth", recipientIds: ["synthetic-leader"], allowForwarding: true });
     posted = true;
-    return route.fulfill({ json: { added: 1, alreadyShared: 0, pushDelivered: 0 } });
+    return route.fulfill({ json: { added: 1, alreadyShared: 0, pushDelivered: 0, forwardingGranted: 1 } });
   });
   await page.getByRole("button", { name: "Share Curriculum", exact: true }).click();
   await expect(page.getByRole("button", { name: "Send to 0 selected" })).toBeDisabled();
   await page.getByRole("checkbox", { name: "Synthetic Leader · Leader" }).check();
+  await page.getByRole("checkbox", { name: /Allow selected recipients to share/ }).check();
   await page.getByRole("button", { name: "Send to 1 selected" }).click();
   await expect(page.getByText("Added to 1 app inbox(es).", { exact: false })).toBeVisible();
   expect(posted).toBeTruthy();
+  await expect(page.getByRole("button", { name: "Remove forwarding access for Synthetic Leader" })).toBeVisible();
 });
 
 test("Alameda Building Fund public campaign and giving links", async ({ browser }) => {

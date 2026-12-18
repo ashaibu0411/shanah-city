@@ -3,12 +3,14 @@
 import { useRef, useState } from "react";
 import type { CurriculumShareRoom } from "@/lib/kids-curriculum-share";
 
-type Recipient = { id: string; name: string; role: string; assigned: boolean };
+type Recipient = { id: string; name: string; role: string; assigned: boolean; forwardingEnabled?: boolean };
 
 export function KidsCurriculumShare({ room, label }: { room: CurriculumShareRoom; label: string }) {
   const [open, setOpen] = useState(false);
   const [recipients, setRecipients] = useState<Recipient[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
+  const [canDelegate, setCanDelegate] = useState(false);
+  const [allowForwarding, setAllowForwarding] = useState(false);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const pending = useRef(false);
@@ -21,11 +23,14 @@ export function KidsCurriculumShare({ room, label }: { room: CurriculumShareRoom
     setMessage("");
     setRecipients([]);
     setSelected([]);
+    setAllowForwarding(false);
+    setCanDelegate(false);
     try {
       const response = await fetch("/api/kids/ministry?curriculumShareRecipients=1&room=" + room, { cache: "no-store" });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Unable to load teachers.");
       setRecipients(body.recipients || []);
+      setCanDelegate(body.canDelegate === true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to load teachers.");
     } finally {
@@ -43,14 +48,39 @@ export function KidsCurriculumShare({ room, label }: { room: CurriculumShareRoom
       const response = await fetch("/api/kids/ministry", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "share-curriculum", room, recipientIds: selected }),
+        body: JSON.stringify({ action: "share-curriculum", room, recipientIds: selected, ...(canDelegate && allowForwarding ? { allowForwarding: true } : {}) }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Unable to share curriculum.");
-      setMessage("Added to " + body.added + " app inbox(es). " + body.alreadyShared + " already shared today. Push delivered to " + body.pushDelivered + " recipient(s).");
+      setMessage("Added to " + body.added + " app inbox(es). " + body.alreadyShared + " already shared today. Push delivered to " + body.pushDelivered + " recipient(s)." + (body.forwardingGranted ? " Forwarding enabled for " + body.forwardingGranted + " selected recipient(s)." : ""));
+      if (body.forwardingGranted) setRecipients(current => current.map(member => selected.includes(member.id) ? { ...member, forwardingEnabled: true } : member));
       setSelected([]);
+      setAllowForwarding(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to share curriculum.");
+    } finally {
+      pending.current = false;
+      setSending(false);
+    }
+  }
+
+  async function revoke(recipientId: string) {
+    if (pending.current || !canDelegate) return;
+    pending.current = true;
+    setSending(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/kids/ministry", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "revoke-curriculum-forwarding", room, recipientId }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Unable to remove forwarding.");
+      setRecipients(current => current.map(member => member.id === recipientId ? { ...member, forwardingEnabled: false } : member));
+      setMessage("Forwarding access removed for this classroom.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to remove forwarding.");
     } finally {
       pending.current = false;
       setSending(false);
@@ -75,13 +105,20 @@ export function KidsCurriculumShare({ room, label }: { room: CurriculumShareRoom
             <fieldset className="grid gap-2" disabled={sending}>
               <legend className="sr-only">Recipients</legend>
               {recipients.map(member => (
-                <label key={member.id} className="flex items-center gap-3 min-h-11 break-words">
-                  <input type="checkbox" checked={selected.includes(member.id)} onChange={event => setSelected(current => event.target.checked ? [...current, member.id] : current.filter(id => id !== member.id))} disabled={!selected.includes(member.id) && selected.length >= 50} />
-                  <span className="min-w-0">{member.name} · {member.role}{member.assigned ? " · Assigned to this class" : ""}</span>
-                </label>
+                <div key={member.id} className="grid gap-1">
+                  <label className="flex items-center gap-3 min-h-11 break-words">
+                    <input type="checkbox" checked={selected.includes(member.id)} onChange={event => setSelected(current => event.target.checked ? [...current, member.id] : current.filter(id => id !== member.id))} disabled={!selected.includes(member.id) && selected.length >= 50} />
+                    <span className="min-w-0">{member.name} · {member.role}{member.assigned ? " · Assigned to this class" : ""}</span>
+                  </label>
+                  {canDelegate && member.forwardingEnabled && <button type="button" className="kids-choice" onClick={() => void revoke(member.id)} aria-label={"Remove forwarding access for " + member.name}>Remove forwarding access</button>}
+                </div>
               ))}
             </fieldset>
           )}
+          {canDelegate && <label className="flex items-center gap-3 min-h-11 break-words">
+            <input type="checkbox" checked={allowForwarding} disabled={sending || loading || !selected.length} onChange={event => setAllowForwarding(event.target.checked)} />
+            <span>Allow selected recipients to share this classroom’s Q1 curriculum with other teachers</span>
+          </label>}
           {error && <button type="button" className="kids-choice" disabled={loading || sending} onClick={() => void load()}>Refresh recipients</button>}
           <button type="button" className="kids-team-action is-primary" disabled={sending || loading || !selected.length} onClick={() => void send()}>{sending ? "Sharing…" : "Send to " + selected.length + " selected"}</button>
           {message && <p role="status">{message}</p>}

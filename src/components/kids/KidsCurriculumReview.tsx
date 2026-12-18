@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { KidsCurriculumShare } from "@/components/kids/KidsCurriculumShare";
-import { curriculumShareRoom } from "@/lib/kids-curriculum-share";
+import { curriculumShareRoom, type CurriculumShareRoom } from "@/lib/kids-curriculum-share";
 import { Button } from "@/components/ui";
 import { Q1_2027_LESSONS, Q1_2027_ROOMS, Q1_2027_TIMINGS } from "@/lib/kids-curriculum-2027-q1";
 import {
@@ -34,6 +34,7 @@ export function KidsCurriculumReview({
   initialRoomSlug?: string;
   canManage?: boolean;
 }) {
+  const [shareRooms, setShareRooms] = useState<CurriculumShareRoom[]>([]);
   const [week, setWeek] = useState(0);
   const [room, setRoom] = useState(() => {
     const slug = curriculumShareRoom(initialRoomSlug);
@@ -108,6 +109,17 @@ export function KidsCurriculumReview({
     void loadReview();
   }, [canManage]);
 
+  useEffect(() => {
+    if (canManage) return;
+    let cancelled = false;
+    void fetch("/api/kids/ministry?curriculumShareAccess=1", { cache: "no-store" }).then(async response => {
+      if (!response.ok) return;
+      const body = await response.json();
+      if (!cancelled && Array.isArray(body.rooms)) setShareRooms(body.rooms.filter((value: unknown) => curriculumShareRoom(value)));
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [canManage]);
+
   return (
     <div className="kids-curriculum">
       <header className="kids-curriculum-heading">
@@ -143,7 +155,7 @@ export function KidsCurriculumReview({
             <button key={item} className="kids-choice" type="button" aria-pressed={room === index} onClick={() => setRoom(index)}>{index === 3 ? TEENS_CURRICULUM_LABEL : item}</button>
           ))}
         </div>
-        {canManage && <KidsCurriculumShare key={roomSlug} room={roomSlug} label={resource.roomLabel} />}
+        {(canManage || shareRooms.includes(roomSlug)) && <KidsCurriculumShare key={roomSlug} room={roomSlug} label={resource.roomLabel} />}
         <h3>Choose a Sunday</h3>
         <div className="kids-choice-grid kids-months" role="group" aria-label="Month">
           {months.map((month) => (

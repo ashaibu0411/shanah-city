@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CURRICULUM_SHARE_ROOMS, curriculumShareRoom, curriculumSharePath, curriculumShareCandidate } from "../src/lib/kids-curriculum-share";
+import { CURRICULUM_SHARE_ROOMS, curriculumShareRoom, curriculumSharePath, curriculumShareCandidate, curriculumSharePermission, hasCurriculumForwardPermission } from "../src/lib/kids-curriculum-share";
 import type { KidsVolunteerProfile, KidsTeacherAssignment } from "../src/lib/kids-workspace-types";
 
 for (const room of CURRICULUM_SHARE_ROOMS) {
@@ -27,12 +27,22 @@ assert.equal(curriculumShareCandidate({ ...profile, ministryRole: "volunteer" },
 assert.equal(curriculumShareCandidate({ ...profile, ministryRole: "volunteer" }, [{ ...assignment, status: "pending" }], "Youth (12+)"), false);
 assert.equal(curriculumShareCandidate({ ...profile, ministryRole: "leader" }, [], "Youth (12+)"), true);
 
+const grants = [{ permission: curriculumSharePermission("youth"), active: true }];
+assert.equal(hasCurriculumForwardPermission("youth", true, grants), true);
+assert.equal(hasCurriculumForwardPermission("nursery", true, grants), false);
+assert.equal(hasCurriculumForwardPermission("youth", false, grants), false);
+assert.equal(hasCurriculumForwardPermission("youth", true, [{ ...grants[0], active: false }]), false);
+assert.equal(hasCurriculumForwardPermission("youth", true, []), false);
+assert.equal(hasCurriculumForwardPermission("youth", true, [{ permission: "events.manage", active: true }]), false);
+
 const route = readFileSync("src/app/api/kids/ministry/route.ts", "utf8");
-for (const action of ['url.searchParams.has("curriculumShareRecipients")', 'action === "share-curriculum"']) {
-  const branch = route.slice(route.indexOf(action), route.indexOf(action) + 300);
-  assert.match(branch, /canManageKidsMinistry\(user\)/);
-}
+assert.match(route, /curriculumShareRecipients\(room, user\)/);
+assert.match(route, /shareKidsCurriculum\(room, user, recipients, body.allowForwarding === true\)/);
+assert.match(route.slice(route.indexOf('action === "revoke-curriculum-forwarding"'), route.indexOf('action === "revoke-curriculum-forwarding"') + 300), /canManageKidsMinistry\(user\)/);
 const server = readFileSync("src/lib/kids-curriculum-share-server.ts", "utf8");
+assert.match(server, /if \(!eligible \|\| \(allowForwarding && !eligible.canDelegate\)\) return null/);
+assert.match(server, /if \(!access.rooms.includes\(room\)\) return null/);
+assert.match(server, /data: \{ active: false \}/);
 assert.match(server, /canAccessKidsMinistry\(\{ id: member.id \}\)/);
 assert.match(server, /recipientIds.some\(id => !allowed.has\(id\)\)/);
 assert.match(server, /skipDuplicates: true/);
