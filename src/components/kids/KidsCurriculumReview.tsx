@@ -9,6 +9,7 @@ import {
   curriculumQuarterSummary,
   SHANAH_2027_THEME,
 } from "@/lib/kids-curriculum-resource-pack";
+import { TEENS_CURRICULUM_LABEL } from "@/lib/kids-teen-differentiation";
 import type { KidsCurriculumFeedback, KidsCurriculumReviewState } from "@/lib/kids-workspace-types";
 
 const months = [
@@ -30,7 +31,7 @@ export function KidsCurriculumReview({
   canManage?: boolean;
 }) {
   const [week, setWeek] = useState(0);
-  const [room, setRoom] = useState(() => Math.max(0, Q1_2027_ROOMS.findIndex((name) => name === initialRoom)));
+  const [room, setRoom] = useState(() => initialRoom === TEENS_CURRICULUM_LABEL ? 3 : Math.max(0, Q1_2027_ROOMS.findIndex((name) => name === initialRoom)));
   const [section, setSection] = useState<"plan" | "story" | "prep" | "printables" | "family">("plan");
   const [reviewStates, setReviewStates] = useState<KidsCurriculumReviewState[]>([]);
   const [feedback, setFeedback] = useState<KidsCurriculumFeedback[]>([]);
@@ -132,7 +133,7 @@ export function KidsCurriculumReview({
         <h3>Choose a classroom</h3>
         <div className="kids-choice-grid" role="group" aria-label="Classroom">
           {Q1_2027_ROOMS.map((item, index) => (
-            <button key={item} className="kids-choice" type="button" aria-pressed={room === index} onClick={() => setRoom(index)}>{item}</button>
+            <button key={item} className="kids-choice" type="button" aria-pressed={room === index} onClick={() => setRoom(index)}>{index === 3 ? TEENS_CURRICULUM_LABEL : item}</button>
           ))}
         </div>
         <h3>Choose a Sunday</h3>
@@ -158,7 +159,7 @@ export function KidsCurriculumReview({
         <div className="kids-lesson-banner" aria-live="polite">
           <Image src={imageSrc} width={100} height={76} unoptimized alt="" />
           <div>
-            <p>{dateLabel(lesson.date)} · {Q1_2027_ROOMS[room]}</p>
+            <p>{dateLabel(lesson.date)} · {resource.roomLabel}</p>
             <h3>{lesson.title}</h3>
             <p>{lesson.passage}</p>
           </div>
@@ -188,6 +189,23 @@ export function KidsCurriculumReview({
               <div><dt>Discussion / check understanding</dt><dd>{plan.question}</dd></div>
               <div><dt>Prayer</dt><dd>{room === 0 ? "Thank You, Jesus. Amen." : lesson.prayer}</dd></div>
             </dl>
+            {resource.teenDifferentiation && (
+              <section aria-label="Teens age-specific teaching" className="grid gap-3">
+                <h4>One classroom · three age-band applications</h4>
+                <div className="kids-memory"><strong>Shared core truth</strong><p>{resource.teenDifferentiation.coreTruth}</p></div>
+                <p className="kids-muted-copy">{resource.teenDifferentiation.facilitation}</p>
+                {resource.teenDifferentiation.applications.map((band) => (
+                  <div key={band.ages} className="rounded-xl border p-3">
+                    <h4>Ages {band.ages}</h4>
+                    <dl className="kids-teaching-details">
+                      <div><dt>Discussion</dt><dd>{band.discussion}</dd></div>
+                      <div><dt>Activity</dt><dd>{band.activity}</dd></div>
+                      <div><dt>Weekly challenge</dt><dd>{band.weeklyChallenge}</dd></div>
+                    </dl>
+                  </div>
+                ))}
+              </section>
+            )}
             <h4>Detailed teacher script</h4>
             <ol className="kids-story-scenes">
               {resource.teacherScript.map((item) => (
@@ -202,7 +220,7 @@ export function KidsCurriculumReview({
             </ul>
             {resource.youthFormationFocus ? (
               <>
-                <h4>Youth formation focus</h4>
+                <h4>Teen formation focus</h4>
                 <ul className="kids-story-scenes">
                   {resource.youthFormationFocus.map((item) => <li key={item}>{item}</li>)}
                 </ul>
@@ -268,6 +286,11 @@ export function KidsCurriculumReview({
               <li><strong>Memory practice:</strong> {resource.parentTakeHome.memoryPractice}</li>
               <li><strong>Family action:</strong> {resource.parentTakeHome.familyAction}</li>
             </ul>
+            {resource.teenDifferentiation && (
+              <ul className="kids-story-scenes">
+                {resource.teenDifferentiation.applications.map((band) => <li key={band.ages}><strong>Ages {band.ages}:</strong> {band.takeHome}</li>)}
+              </ul>
+            )}
             <Button className="min-h-11 w-full" href={resource.parentTakeHome.href}>
               Open parent take-home sheet
             </Button>
@@ -277,7 +300,7 @@ export function KidsCurriculumReview({
       {canManage ? (
         <section className="kids-curriculum-picker" aria-label="Leader review workflow">
           <h3>Leader review workflow</h3>
-          <p className="kids-muted-copy">Status for {dateLabel(lesson.date)} · {Q1_2027_ROOMS[room]}: <strong>{roomStatus.replaceAll("_", " ")}</strong></p>
+          <p className="kids-muted-copy">Status for {dateLabel(lesson.date)} · {resource.roomLabel}: <strong>{roomStatus.replaceAll("_", " ")}</strong></p>
           <div className="grid gap-2 sm:grid-cols-2">
             <Button variant="secondary" className="min-h-11 w-full" onClick={() => void setStatus("in_review")}>Mark in review</Button>
             <Button variant="secondary" className="min-h-11 w-full" onClick={() => void setStatus("approved")}>Approve</Button>
