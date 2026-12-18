@@ -15,7 +15,7 @@ import type { KidsAttendanceSummary } from "@/lib/kids-server";
 import { KidsTeamPanel } from "@/components/kids/KidsTeamPanel";
 import { Button, Card } from "@/components/ui";
 
-const ROOM_TINTS = ["#E9E2D7", "#E0E8D8", "#DFE5E3", "#E8E2E7"];
+const ROOM_TINTS = ["#E9E2DA", "#DFE6DF", "#E5E1E7", "#ECE0E5"];
 
 function KidsIcon({ name }: { name: "check" | "roster" | "pickup" | "parent" }) {
   const common = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
