@@ -8300,7 +8300,8 @@ html.dark body .shanah-app-home-desktop {
   --sc-warm-soft: #4b3e20;
 }
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__greeting {
-  color: var(--sc-warm-accent) !important;
+  /* The hero always has a dark scrim, including in light mode. */
+  color: var(--sc-home-yellow) !important;
 }
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__service {
   background: var(--sc-home-yellow) !important;
@@ -8376,4 +8377,18 @@ html body .shanah-app-home-desktop .premium-icon-well--events {
 }
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-sermon__play {
   color: var(--sc-home-yellow-ink) !important;
+}
+
+/* Desktop landing page shared cards: avoid white on pale yellow and clay CTA fills. */
+html body[data-shell] .shanah-app-home-desktop section[aria-label="Discover Shanah City"] a[href="/about"] > span,
+html body[data-shell] .shanah-app-home-desktop .premium-home-v3__balance-lower > a.mobile-card[href="/check-in"] > span:last-child,
+html body[data-shell] .shanah-app-home-desktop .service-attendance-card__action {
+  background: var(--sc-home-yellow) !important;
+  color: var(--sc-home-yellow-ink) !important;
+}
+html body .shanah-app-home-desktop .ph4-section__link {
+  color: var(--sc-warm-accent) !important;
+}
+html body .shanah-app-home-desktop .ph4-section__title {
+  color: var(--sc-warm-ink) !important;
 }

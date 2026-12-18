@@ -152,7 +152,15 @@ for (const view of [
         await expect(give.locator(".ph4-give__copy")).toHaveCSS("color", "rgb(45, 36, 24)");
         await expect(give).toHaveAttribute("href", "/give");
         await expect(home.locator(".ph4-hero__service")).toHaveCSS("background-color", "rgb(255, 229, 143)");
-        await expect(greeting).toHaveCSS("color", accent);
+        await expect(greeting).toHaveCSS("color", "rgb(255, 229, 143)");
+      } else {
+        const about = home.locator('section[aria-label="Discover Shanah City"] a[href="/about"] > span');
+        await expect(about).toHaveCSS("background-color", "rgb(255, 229, 143)");
+        await expect(about).toHaveCSS("color", "rgb(45, 36, 24)");
+        const checkIn = home.locator('.premium-home-v3__balance-lower > a.mobile-card[href="/check-in"] > span:last-child');
+        await expect(checkIn).toHaveCSS("background-color", "rgb(255, 229, 143)");
+        await expect(checkIn).toHaveCSS("color", "rgb(45, 36, 24)");
+        await expect(home.locator('.ph4-section__link.ph4-events__all')).toHaveCSS("color", accent);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
       await page.evaluate(() => document.fonts.ready);
