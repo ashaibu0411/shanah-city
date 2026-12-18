@@ -225,7 +225,7 @@ test("Kids teacher overview and curriculum library are easy to reach", async ({ 
     await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-overview.png") });
     await launch.click();
     await expect(page.getByRole("heading", { name: "Growing in God" })).toBeVisible();
-    await page.getByRole("button", { name: "Youth (12+)", exact: true }).click();
+    await page.getByRole("button", { name: "Teens (12–19)", exact: true }).click();
     await page.getByRole("button", { name: "March", exact: true }).click();
     await page.getByLabel("Sunday lesson").selectOption("12");
     await expect(page.getByRole("heading", { name: "Jesus is alive!" })).toBeVisible();
@@ -235,6 +235,12 @@ test("Kids teacher overview and curriculum library are easy to reach", async ({ 
     await page.getByRole("button", { name: "Preparation", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Materials to prepare" })).toBeVisible();
     await page.getByRole("button", { name: "Teaching plan", exact: true }).click();
+    const teenTeaching = page.getByRole("region", { name: "Teens age-specific teaching" });
+    await expect(teenTeaching).toBeVisible();
+    for (const ages of ["12–14", "15–17", "18–19"]) {
+      await expect(teenTeaching.getByRole("heading", { name: "Ages " + ages, exact: true })).toBeVisible();
+    }
+    await expect(teenTeaching.getByText("Shared core truth", { exact: true })).toBeVisible();
     const overflow = await page.locator(".kids-scroll").evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(overflow).toBeLessThanOrEqual(2);
     await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-lesson.png") });
