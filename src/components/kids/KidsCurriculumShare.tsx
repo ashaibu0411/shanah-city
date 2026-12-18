@@ -52,7 +52,7 @@ export function KidsCurriculumShare({ room, label }: { room: CurriculumShareRoom
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Unable to share curriculum.");
-      setMessage("Added to " + body.added + " app inbox(es). " + body.alreadyShared + " already shared today. Push delivered to " + body.pushDelivered + " recipient(s)." + (body.forwardingGranted ? " Forwarding enabled for " + body.forwardingGranted + " selected recipient(s)." : ""));
+      setMessage("Added to " + body.added + " app inbox(es). " + body.alreadyShared + " already shared today. Push service accepted for " + body.pushDelivered + " recipient(s)." + (body.forwardingGranted ? " Forwarding enabled for " + body.forwardingGranted + " selected recipient(s)." : ""));
       if (body.forwardingGranted) setRecipients(current => current.map(member => selected.includes(member.id) ? { ...member, forwardingEnabled: true } : member));
       setSelected([]);
       setAllowForwarding(false);

@@ -1,0 +1,55 @@
+name: Kids curriculum isolated delivery QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'prisma/**'
+      - 'scripts/kids-curriculum-share-db.test.ts'
+      - '.github/workflows/kids-curriculum-sharing-qa.yml'
+      - 'package*.json'
+permissions:
+  contents: read
+jobs:
+  isolated-delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: kids_qa
+          POSTGRES_PASSWORD: local_test_only
+          POSTGRES_DB: kids_share_qa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://kids_qa:local_test_only@127.0.0.1:5432/kids_share_qa
+      DIRECT_URL: postgresql://kids_qa:local_test_only@127.0.0.1:5432/kids_share_qa
+      MARRIAGE_E2E_ISOLATED: '0'
+      KIDS_CURRICULUM_DB_QA: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npx prisma db push
+      - run: npx prisma generate
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          mkdir -p /tmp/kids-share-qa
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -keyout /tmp/kids-share-qa/key.pem -out /tmp/kids-share-qa/cert.pem -subj '/CN=localhost' -addext 'subjectAltName=IP:127.0.0.1,DNS:localhost'
+          NODE_EXTRA_CA_CERTS=/tmp/kids-share-qa/cert.pem npx tsx scripts/kids-curriculum-share-db.test.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kids-share-isolated-ui
+          path: test-results/kids-share-db
+          if-no-files-found: ignore
