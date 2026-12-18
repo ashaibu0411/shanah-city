@@ -33,9 +33,9 @@ const reviewers = [
 ];
 const meetingPlans = [
   { id: "theme-qa-vision-a", ministryKey: "young-adults", title: "2027 Young Adults Ministry", status: "draft",
-    content: "June 18, 2027: Synthetic Young Adults gathering.\nMarch: Synthetic outreach.",
+    content: "January: Synthetic January young adults launch.\nJan 10, 2027 — Synthetic January young adults gathering 6 PM–8 PM.\nJune 18, 2027: Synthetic Young Adults gathering.\nMarch: Synthetic outreach.",
     assignments: [
-      { id: "theme-qa-review-a", userId: reviewers[0].id, status: "submitted", submittedAt: visionFixtureDate, capacity: "Lead the welcome team.", proposal: "June 18: Synthetic discussion proposal.", supportNeeds: "Two volunteers." },
+      { id: "theme-qa-review-a", userId: reviewers[0].id, status: "submitted", submittedAt: visionFixtureDate, capacity: "Lead the welcome team.", proposal: "January 10: Synthetic January leader proposal.\nJune 18: Synthetic discussion proposal.", supportNeeds: "Two volunteers." },
       { id: "theme-qa-review-c", userId: reviewers[2].id, status: "assigned", submittedAt: null, proposal: "Unsubmitted draft must not display." },
     ],
     comments: [
@@ -44,11 +44,13 @@ const meetingPlans = [
     ],
   },
   { id: "theme-qa-vision-b", ministryKey: "men", title: "2027 Men of Legacy Ministry", status: "draft",
-    content: "June 18, 2027: Synthetic Men of Legacy activity.", assignments: [],
+    content: "01/10/2027: Synthetic January Men of Legacy breakfast 7 PM–9 PM.\nJune 18, 2027: Synthetic Men of Legacy activity.", assignments: [],
     comments: [{ id: "theme-qa-comment-c", authorId: reviewers[1].id, authorName: reviewers[1].name, kind: "idea", sectionKey: "general", body: "Synthetic Men-only feedback.", decision: "pending", createdAt: visionFixtureDate }],
   },
 ];
 const meetingBooking = { id: "theme-qa-meeting-event", title: "Synthetic calendar booking", date: "June 18, 2027", time: "6 PM", startsOn: "2027-06-18", endsOn: null, recurringWeekday: null, recurringMonthDay: null, published: true };
+const januaryBooking = { ...meetingBooking, id: "theme-qa-january-event", title: "Synthetic January calendar booking", date: "01/10/2027", time: "7 PM–8 PM", startsOn: "2027-01-10" };
+const januaryPrivateHold = { ...januaryBooking, id: "theme-qa-january-hold", title: "Private appointment", location: "Synthetic private location must be hidden", published: false };
 
 function isolatedModel(model: string) {
   return new Proxy(
@@ -60,7 +62,7 @@ function isolatedModel(model: string) {
         if (name === "findMany") return async (args?: { where?: { year?: number; id?: { in?: string[] }; archived?: boolean }; select?: Record<string, unknown>; include?: { comments?: { orderBy?: unknown }; assignments?: { orderBy?: unknown } } }) => {
           if (model === "visionPlan" && args?.where?.year === 2027 && Array.isArray(args?.include?.comments?.orderBy) && args?.include?.assignments?.orderBy) return meetingPlans;
           if (model === "user" && Array.isArray(args?.where?.id?.in) && args?.select?.displayName) return reviewers.filter(r => args.where?.id?.in?.includes(r.id));
-          if (model === "churchEvent" && args?.where?.archived === false && args?.select?.startsOn && args?.select?.published) return [meetingBooking];
+          if (model === "churchEvent" && args?.where?.archived === false && args?.select?.startsOn && args?.select?.published) return [meetingBooking, januaryBooking, januaryPrivateHold];
           return [];
         };
         if (name === "groupBy") return async () => [];

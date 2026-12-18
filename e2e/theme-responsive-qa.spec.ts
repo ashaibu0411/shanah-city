@@ -657,12 +657,31 @@ test("Senior Pastor vision meeting consolidates feedback and flags calendar clas
       await calendar.getByRole("link", { name: "June", exact: true }).click();
       await expect(calendar.getByRole("heading", { name: "June 2027" })).toBeVisible();
       await expect(calendar.getByRole("heading", { name: "Dates to coordinate (1)" })).toBeVisible();
-      await expect(calendar.getByText("2027-06-18", { exact: true })).toBeVisible();
-      await expect(calendar.getByText("Synthetic calendar booking (published) — 6 PM")).toBeVisible();
-      await expect(calendar.getByText("June 18, 2027: Synthetic Men of Legacy activity.")).toBeVisible();
-      await expect(page.getByLabel("Choose a ministry")).toHaveValue("young-adults");
+      const clashes = calendar.getByRole("region", { name: "Date clash checks" });
+      const agenda = calendar.getByRole("region", { name: "Combined monthly agenda" });
+      await expect(clashes.getByText("Fri, 06/18/2027", { exact: true })).toBeVisible();
+      await expect(agenda.getByText("Synthetic calendar booking (published)", { exact: true })).toBeVisible();
+      await expect(agenda.getByText("June 18, 2027: Synthetic Men of Legacy activity.", { exact: true })).toBeVisible();
+      expect(new URL(page.url()).searchParams.get("ministry")).toBe("young-adults");
+      await expect(page.locator("#ministry-feedback")).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
       await calendar.screenshot({ path: path.join(artifacts, view.name + "-calendar.png") });
+      await calendar.getByRole("link", { name: "January", exact: true }).click();
+      await expect(calendar.getByRole("heading", { name: "January 2027" })).toBeVisible();
+      await expect(agenda.getByText(/Synthetic January young adults gathering/)).toBeVisible();
+      await expect(agenda.getByText(/Synthetic January Men of Legacy breakfast/)).toBeVisible();
+      await expect(agenda.getByText("Synthetic January calendar booking (published)", { exact: true })).toBeVisible();
+      await expect(agenda.getByText(/Private calendar hold/)).toBeVisible();
+      await expect(calendar.getByText(/Synthetic private location must be hidden/)).toHaveCount(0);
+      await expect(clashes.getByText("Sun, 01/10/2027", { exact: true })).toBeVisible();
+      await expect(clashes.getByText(/Overlapping time ranges/)).toBeVisible();
+      await expect(calendar.getByRole("region", { name: "Undated proposed activities" }).getByText(/Synthetic January young adults launch/)).toBeVisible();
+      await expect(calendar.getByRole("region", { name: "Weekly bandwidth review" }).getByText(/Above selected review limit/)).toBeVisible();
+      await calendar.getByLabel("Review limit: new proposed date references per week").selectOption("5");
+      await calendar.getByRole("button", { name: "Apply limit" }).click();
+      await expect(calendar.getByText("No week exceeds the selected dated-proposal limit.")).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await page.screenshot({ path: path.join(artifacts, view.name + "-january.png") });
     } finally { await context.close(); }
   }
   const anonymous = await browser.newContext();
