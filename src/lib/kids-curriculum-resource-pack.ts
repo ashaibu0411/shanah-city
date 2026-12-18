@@ -1,5 +1,7 @@
 import { Q1_2027_LESSONS, Q1_2027_ROOMS, Q1_2027_TIMINGS } from "@/lib/kids-curriculum-2027-q1";
 
+import { buildTeenDifferentiation, TEENS_CURRICULUM_LABEL, type TeenDifferentiation } from "@/lib/kids-teen-differentiation";
+
 export const SHANAH_2027_THEME = "Expansion";
 
 export type CurriculumWorkflowStatus = "draft" | "in_review" | "approved" | "published";
@@ -56,6 +58,7 @@ export type ClassroomResourcePack = {
   printableResources: CurriculumPrintResource[];
   parentTakeHome: CurriculumTakeHomeResource;
   youthFormationFocus?: string[];
+  teenDifferentiation?: TeenDifferentiation;
 };
 
 export type CurriculumWeekSummary = {
@@ -134,7 +137,8 @@ export function buildClassroomResourcePack(weekIndex: number, roomIndex: number)
   if (!lesson) throw new Error("Unknown curriculum week");
   if (!Q1_2027_ROOMS[roomIndex]) throw new Error("Unknown curriculum room");
   const classPlan = lesson.classes[roomIndex];
-  const roomLabel = Q1_2027_ROOMS[roomIndex];
+  const roomLabel = roomIndex === 3 ? TEENS_CURRICULUM_LABEL : Q1_2027_ROOMS[roomIndex];
+  const teenDifferentiation = roomIndex === 3 ? buildTeenDifferentiation(lesson.date) : undefined;
   const printableHref = printableBaseHref(weekIndex, roomIndex);
   const takeHomeHref = parentBaseHref(weekIndex, roomIndex);
   const scripturePrompt =
@@ -170,6 +174,16 @@ export function buildClassroomResourcePack(weekIndex: number, roomIndex: number)
     },
   ];
 
+  if (teenDifferentiation) {
+    const minutes = [5, 10, 15, 10, 5];
+    script.forEach((segment, index) => { segment.minutes = minutes[index]; });
+    script[0].guidance += " Invite questions without requiring anyone to reveal personal experiences.";
+    script[1].guidance += " Shared core truth: " + teenDifferentiation.coreTruth;
+    script[2].guidance += " Use the three age-band discussions and activities below, in parallel within the same supervised classroom.";
+    script[3].guidance += " Let each participant choose their age-band weekly challenge and write it privately.";
+    script[4].guidance += " Invite voluntary reflection; close together without assigning older participants supervisory roles.";
+  }
+
   const prepChecklist = [
     `Read ${lesson.passage} slowly and note the discipleship objective for ${roomLabel}.`,
     `Preview the story media and verify age appropriateness before class start.`,
@@ -177,6 +191,7 @@ export function buildClassroomResourcePack(weekIndex: number, roomIndex: number)
     "Set up the classroom for inclusion: visual cues, movement space, and sensory support.",
     `Prepare memory activity focused on ${lesson.verse}.`,
     "Pray for each child by name and for family discipleship follow-up.",
+    ...(teenDifferentiation ? ["Prepare the three age-band prompts and review supervision arrangements; teaching bands do not authorize adult participation or volunteer access."] : []),
   ];
 
   const activities = [
@@ -215,7 +230,7 @@ export function buildClassroomResourcePack(weekIndex: number, roomIndex: number)
       source: lesson.videoSource,
       recommendedUse:
         roomIndex === 3
-          ? "Use as opener, then move to deeper Scripture and apologetics dialogue."
+          ? "Optional short story refresher; preview first. Ages 12–14: retell the main idea; ages 15–17: compare the clip with the passage; ages 18–19: examine its interpretation and discuss a respectful objection. Use the full passage as the primary teaching resource."
           : "Play selected segment and pause to connect with memory verse and response activity.",
     },
   ];
@@ -279,6 +294,7 @@ export function buildClassroomResourcePack(weekIndex: number, roomIndex: number)
     printableResources,
     parentTakeHome,
     youthFormationFocus: roomIndex === 3 ? youthFormationFocus(lesson.title) : undefined,
+    ...(teenDifferentiation ? { teenDifferentiation } : {}),
   };
 }
 
