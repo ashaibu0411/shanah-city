@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import "./vision-document-format.test";
 
 const root = process.cwd();
 const css = readFileSync(path.join(root, "src/app/globals.css"), "utf8");
