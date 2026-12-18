@@ -80,13 +80,18 @@ export function KidsMinistryPanel({
   initialWeek,
   initialService,
   initialTab,
+  initialCurriculumRoom,
 }: {
   initialWeek?: string;
   initialService?: string;
   initialTab?: string;
+  initialCurriculumRoom?: string;
 }) {
   const { user } = useAuth();
   const [tab, setTab] = useState<TabId>(initialTab === "curriculum" ? "curriculum" : initialTab === "lessons" ? "lessons" : "home");
+  useEffect(() => {
+    if (initialTab === "curriculum" || initialTab === "lessons") setTab(initialTab);
+  }, [initialTab, initialCurriculumRoom]);
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => { scrollRef.current?.scrollTo({ top: 0 }); }, [tab]);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -820,6 +825,8 @@ export function KidsMinistryPanel({
           {tab === "curriculum" && (
             <div className="kids-curriculum-wrap">
               <KidsCurriculumReview
+                key={initialCurriculumRoom ?? "default"}
+                initialRoomSlug={initialCurriculumRoom}
                 initialRoom={data.attendance?.assignmentValid ? data.todayAssignment?.ageGroup : undefined}
                 canManage={data.canManageKidsMinistry}
               />

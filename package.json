@@ -103,7 +103,7 @@
     "test:temperament:shepherding": "tsx scripts/temperament-shepherding-scoring.test.ts && node scripts/temperament-shepherding-security.test.mjs",
     "test:ask-shepherd": "tsx scripts/ask-shepherd-access.test.ts && node scripts/ask-shepherd-security.test.mjs && tsx scripts/ask-shepherd-ai-mock.test.ts && tsx scripts/ask-shepherd-team-context-privacy.test.ts && tsx scripts/ask-shepherd-safeguarding.test.ts && tsx scripts/ask-shepherd-markdown.test.ts",
     "test:kids:curriculum:q1": "tsx scripts/kids-curriculum-q1-integrity.test.ts && tsx scripts/kids-curriculum-content-quality.test.ts && tsx scripts/kids-curriculum-links.test.ts",
-    "test:kids:workspace": "tsx scripts/kids-ministry-workspace.test.ts && tsx scripts/kids-ministry-api-security.test.ts && npm run test:kids:curriculum:q1",
+    "test:kids:workspace": "tsx scripts/kids-ministry-workspace.test.ts && tsx scripts/kids-ministry-api-security.test.ts && tsx scripts/kids-curriculum-share.test.ts && npm run test:kids:curriculum:q1",
     "test:couples:trivia": "tsx scripts/couple-trivia-bank.test.ts && tsx scripts/couple-trivia-engine.test.ts",
     "test:couples:growing": "tsx scripts/couples-growing-together.test.ts",
     "test:prayer:fasting-archive": "tsx scripts/prayer-fasting-archive.test.ts",

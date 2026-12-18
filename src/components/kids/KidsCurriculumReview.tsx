@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { KidsCurriculumShare } from "@/components/kids/KidsCurriculumShare";
+import { curriculumShareRoom } from "@/lib/kids-curriculum-share";
 import { Button } from "@/components/ui";
 import { Q1_2027_LESSONS, Q1_2027_ROOMS, Q1_2027_TIMINGS } from "@/lib/kids-curriculum-2027-q1";
 import {
@@ -25,13 +27,18 @@ function dateLabel(date: string) {
 
 export function KidsCurriculumReview({
   initialRoom,
+  initialRoomSlug,
   canManage = false,
 }: {
   initialRoom?: string;
+  initialRoomSlug?: string;
   canManage?: boolean;
 }) {
   const [week, setWeek] = useState(0);
-  const [room, setRoom] = useState(() => initialRoom === TEENS_CURRICULUM_LABEL ? 3 : Math.max(0, Q1_2027_ROOMS.findIndex((name) => name === initialRoom)));
+  const [room, setRoom] = useState(() => {
+    const slug = curriculumShareRoom(initialRoomSlug);
+    return slug ? ROOM_SLUGS.indexOf(slug) : initialRoom === TEENS_CURRICULUM_LABEL ? 3 : Math.max(0, Q1_2027_ROOMS.findIndex((name) => name === initialRoom));
+  });
   const [section, setSection] = useState<"plan" | "story" | "prep" | "printables" | "family">("plan");
   const [reviewStates, setReviewStates] = useState<KidsCurriculumReviewState[]>([]);
   const [feedback, setFeedback] = useState<KidsCurriculumFeedback[]>([]);
@@ -136,6 +143,7 @@ export function KidsCurriculumReview({
             <button key={item} className="kids-choice" type="button" aria-pressed={room === index} onClick={() => setRoom(index)}>{index === 3 ? TEENS_CURRICULUM_LABEL : item}</button>
           ))}
         </div>
+        {canManage && <KidsCurriculumShare key={roomSlug} room={roomSlug} label={resource.roomLabel} />}
         <h3>Choose a Sunday</h3>
         <div className="kids-choice-grid kids-months" role="group" aria-label="Month">
           {months.map((month) => (
