@@ -69,6 +69,19 @@ function isolatedModel(model: string) {
         if (name === "findFirst" || name === "findUnique") {
           return async (args?: unknown) => {
             const id = fixtureId(args);
+            const query = args as { where?: { planId_userId?: { planId?: string; userId?: string } }; include?: { assignments?: boolean | { where?: { userId?: string } }; comments?: unknown } } | undefined;
+            const assignedReviewer = "marriage-e2e-partner-a";
+            const assignment = { id: "theme-qa-vision-partner-a", userId: assignedReviewer, status: "assigned" };
+            if (model === "visionAssignment" && query?.where?.planId_userId) {
+              const key = query.where.planId_userId;
+              return key.planId === "theme-qa-vision-a" && key.userId === assignedReviewer ? assignment : null;
+            }
+            const plan = model === "visionPlan" ? meetingPlans.find(row => row.id === id) : undefined;
+            if (plan) {
+              const assignments = [...plan.assignments, ...(plan.id === "theme-qa-vision-a" ? [assignment] : [])];
+              const ownUser = typeof query?.include?.assignments === "object" ? query.include.assignments.where?.userId : undefined;
+              return { ...plan, summary: "Synthetic ministry direction for isolated discussion QA.", version: 1, assignments: ownUser ? assignments.filter(row => row.userId === ownUser) : assignments, audits: [] };
+            }
             return id ? fixtureRow(id) : null;
           };
         }

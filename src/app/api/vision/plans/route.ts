@@ -62,11 +62,18 @@ export async function GET(request: Request) {
       where: { id: planId },
       include: {
         assignments: isOwner ? true : { where: { userId: user.id } },
-        comments: { orderBy: { createdAt: "asc" }, take: 250 },
+        comments: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 250 },
         audits: isOwner ? { orderBy: { createdAt: "desc" }, take: 120 } : false,
       },
     });
-    return plan ? NextResponse.json({ plan, isOwner }) : NextResponse.json({ error: "Not found." }, { status: 404 });
+    if (!plan) return NextResponse.json({ error: "Not found." }, { status: 404 });
+    // Deep links still resolve older comments outside the latest discussion window.
+    const commentId = safeVisionString(params.get("comment"), 120);
+    if (commentId && !plan.comments.some(comment => comment.id === commentId)) {
+      const target = await prisma.visionComment.findFirst({ where: { id: commentId, planId } });
+      if (target) plan.comments.push(target);
+    }
+    return NextResponse.json({ plan, isOwner }, { headers: { "Cache-Control": "private, no-store" } });
   }
   const plans = await prisma.visionPlan.findMany({
     where: isOwner ? { year: 2027 } : { year: 2027, assignments: { some: { userId: user.id } } },
@@ -108,10 +115,7 @@ export async function POST(request: Request) {
     const referenceUrl = reference.url;
     const comment = await prisma.visionComment.create({ data: { planId, authorId: user.id, authorName: user.name, body: text, kind, sectionKey, referenceUrl } });
     await audit(planId, user.id, "comment", kind);
-    if (isOwner) {
-      const assigned = await prisma.visionAssignment.findMany({ where: { planId }, select: { userId: true } });
-      await Promise.all(assigned.filter(a => a.userId !== user.id).map(a => notifyVisionLeader(a.userId, planId, "comment", comment.id)));
-    }
+    // One shared discussion notification path for every author, including the Senior Pastor.
     await notifyVisionFeedbackSubmitted({ planId, authorId: user.id, authorName: user.name, commentId: comment.id });
     return NextResponse.json({ comment }, { status: 201 });
   }

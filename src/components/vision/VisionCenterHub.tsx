@@ -8,6 +8,7 @@ import { MenLegacyScorecard } from "@/components/vision/MenLegacyScorecard";
 import { TransformedWomenScorecard } from "@/components/vision/TransformedWomenScorecard";
 import { MinistryGrowthScorecard } from "@/components/vision/MinistryGrowthScorecard";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { VisionShareButton } from "@/components/vision/VisionShareButton";
 import { VisionMinistryReporting } from "@/components/vision/VisionMinistryReporting";
 import { reviewerHasSubmitted } from "@/lib/vision-review-notifications";
@@ -59,7 +60,13 @@ function feedbackSectionName(key: string) {
   return key;
 }
 
-export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: boolean; planId?: string; view?: VisionCenterView }) {
+export function VisionCenterHub({ owner, planId, view = "visions", discussion = false, commentId = "" }: { owner: boolean; planId?: string; view?: VisionCenterView; discussion?: boolean; commentId?: string }) {
+  const router = useRouter();
+  const detailPath = planId ? "/leadership/vision/" + encodeURIComponent(planId) : "";
+  const [discussionSearch, setDiscussionSearch] = useState("");
+  const [discussionFilter, setDiscussionFilter] = useState("all");
+  const [showComposer, setShowComposer] = useState(false);
+  const [replyToId, setReplyToId] = useState("");
   const activeView = !owner && view === "feedback" ? "visions" : view;
   const [loading, setLoading] = useState(true);
   const [feedbackLoading, setFeedbackLoading] = useState(true);
@@ -67,7 +74,7 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
   const [feedbackInbox, setFeedbackInbox] = useState<InboxFeedback[]>([]);
   const [feedbackFilter, setFeedbackFilter] = useState("all");
   const [feedbackError, setFeedbackError] = useState("");
-  const [focusedComment, setFocusedComment] = useState("");
+  const [focusedComment, setFocusedComment] = useState(commentId);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [visionSearch, setVisionSearch] = useState("");
   const [visionStatus, setVisionStatus] = useState("all");
@@ -95,6 +102,7 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
   const [designLink, setDesignLink] = useState("");
   const [sectionKey, setSectionKey] = useState("general");
   const [feedbackNote, setFeedbackNote] = useState("");
+  const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [editingVision, setEditingVision] = useState(false);
   const [notice, setNotice] = useState("");
@@ -109,7 +117,7 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
     setLeaders(data.leaders || []);
     setPastoralReviewers(data.pastoralReviewers || []);
     if (id) {
-      const detail = await fetch("/api/vision/plans?planId=" + encodeURIComponent(id), { cache: "no-store" });
+      const detail = await fetch("/api/vision/plans?planId=" + encodeURIComponent(id) + (commentId ? "&comment=" + encodeURIComponent(commentId) : ""), { cache: "no-store" });
       if (!detail.ok) throw new Error("Unable to open this assignment.");
       const plan = ((await detail.json()) as Result).plan || null;
       setSelected(plan);
@@ -122,7 +130,7 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
         setSupportNeeds(own?.supportNeeds || "");
       }
     }
-  }, []);
+  }, [commentId]);
 
   useEffect(() => {
     setLoading(true);
@@ -142,20 +150,18 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
     return () => controller.abort();
   }, [owner, planId, activeView]);
   useEffect(() => {
-    if (!selected || selected.id !== planId) return;
-    const params = new URLSearchParams(window.location.search);
-    const commentId = params.get("comment");
-    const assignmentId = params.get("assignment");
-    if (commentId) {
-      setFocusedComment(commentId);
-      const target = document.getElementById("vision-comment-" + commentId);
-      (target || document.getElementById("vision-feedback"))?.scrollIntoView({ block: "start", behavior: "smooth" });
-      return;
-    }
-    if (assignmentId) {
-      document.getElementById("vision-assignment-" + assignmentId)?.scrollIntoView({ block: "start", behavior: "smooth" });
-    }
-  }, [selected?.id, selected?.comments?.length, selected?.assignments.length, planId]);
+    setFocusedComment(commentId);
+    setDiscussionSearch("");
+    setDiscussionFilter("all");
+  }, [commentId, planId]);
+  useEffect(() => {
+    if (!selected || selected.id !== planId || discussion) return;
+    const assignmentId = new URLSearchParams(window.location.search).get("assignment");
+    if (assignmentId) document.getElementById("vision-assignment-" + assignmentId)?.scrollIntoView({ block: "start" });
+  }, [selected?.id, selected?.assignments.length, planId, discussion]);
+  useEffect(() => {
+    if (discussion && showComposer) commentFormRef.current?.scrollIntoView({ block: "start" });
+  }, [discussion, showComposer, replyToId]);
   useEffect(() => {
     if (!owner || !planId || memberQuery.trim().length < 2 || selectedMember) {
       setMemberResults([]);
@@ -246,8 +252,46 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
     setSectionKey(section.slice(0, 100));
     setCommentKind("idea");
     // Keep a pastor's unfinished note intact when jumping between sections.
-    commentFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setReplyToId("");
+    setShowComposer(true);
+    router.push(detailPath + "?view=discussion");
   }
+  const discussionComments = [...(selected?.comments || [])].sort((a, b) =>
+    Number(b.id === focusedComment) - Number(a.id === focusedComment) ||
+    Date.parse(b.createdAt) - Date.parse(a.createdAt)
+  ).filter(c =>
+    (discussionFilter === "all" || (discussionFilter === "question" ? c.kind === "question" : c.kind === "idea" && (discussionFilter === "pending" ? c.decision === "pending" : discussionFilter === "reviewed" ? c.decision !== "pending" : true))) &&
+    `${c.authorName} ${feedbackSectionName(c.sectionKey)} ${c.body}`.toLowerCase().includes(discussionSearch.trim().toLowerCase())
+  );
+  function startReply(c: Comment) {
+    setSectionKey(c.sectionKey);
+    setCommentKind("question");
+    setCommentText(old => old || ("Reply to " + c.authorName + ": "));
+    setReplyToId(c.id);
+    setShowComposer(true);
+  }
+  const feedbackForm = selected && showComposer ? (
+                <form ref={commentFormRef} className="scroll-mt-28 space-y-5 border-t border-slate-200 dark:border-slate-600 pt-7" onSubmit={async e => { e.preventDefault(); const saved = await run("POST", { action: "comment", planId: selected.id, body: commentText, kind: commentKind, sectionKey, referenceUrl: designLink }, selected.id); if (saved) { setCommentText(""); setDesignLink(""); setShowComposer(false); setReplyToId(""); setDiscussionSearch(""); setDiscussionFilter("all"); setFocusedComment(""); } }}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3>{replyToId ? "Respond to feedback" : "Add feedback"}</h3>
+                    <button type="button" className={secondary} onClick={() => { setShowComposer(false); setReplyToId(""); }}>Close</button>
+                  </div>
+                  <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
+                    <label className="block space-y-2 text-base font-bold text-slate-900 dark:text-slate-100">Type of feedback<select className={field} value={commentKind} onChange={e => setCommentKind(e.target.value)}><option value="question">Question</option><option value="idea">Correction, addition or suggestion</option></select></label>
+                    <label className="block space-y-2 text-base font-bold text-slate-900 dark:text-slate-100">Which section or month?
+                      <select className={field} value={sectionKey} onChange={e => setSectionKey(e.target.value)}>
+                        <option value="general">General / whole vision</option>
+                        {Array.from(new Set(selected.content.split("\n").map(line => line.trim()).filter(line => /^[A-Z][A-Z0-9 ·—–&:,'()\/\-]+$/.test(line) && line.length < 100))).map(s => <option key={s} value={s}>{s}</option>)}
+                        {selected.ministryKey === "churchwide" && ["January","February","March","April","May","June","July","August","September","October","November","December"].map(month => <option key={month} value={"calendar:" + month}>{month} 2027 calendar</option>)}
+                        {!selected.content.split("\n").some(line => line.trim() === sectionKey) && sectionKey !== "general" && !sectionKey.startsWith("calendar:") && <option value={sectionKey}>{sectionKey}</option>}
+                      </select>
+                    </label>
+                  </div>
+                  <label className="block space-y-2 text-base font-bold text-slate-900 dark:text-slate-100">Your detailed feedback<GrowingVisionTextarea className={field + " font-normal leading-[1.8]"} value={commentText} onChange={e => setCommentText(e.target.value)} placeholder={replyToId ? "Write your response…" : "Share a question, suggestion or correction…"} required maxLength={8000}/></label>
+                  <input type="url" className={field} value={designLink} onChange={e => setDesignLink(e.target.value)} aria-label="Optional reference link" placeholder="Optional reference link (HTTPS)" maxLength={1000}/>
+                  <button className={button} disabled={busy || !commentText.trim()}>Post feedback</button>
+                </form>
+  ) : null;
   return (
     <div className="directory-page vision-center-readable w-full min-w-0 space-y-4 pb-24 font-sans text-slate-900 dark:text-slate-100">
       {!planId && <>
@@ -328,7 +372,8 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
           {!loading && !error && plans.length === 0 && <p>No visions assigned yet.</p>}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visiblePlans.map(plan => (
-            <Link href={"/leadership/vision/" + encodeURIComponent(plan.id)} key={plan.id}
+            <div key={plan.id} className="min-w-0">
+            <Link href={"/leadership/vision/" + encodeURIComponent(plan.id)}
               className="vision-plan-link min-w-0 w-full text-left">
               <span className="block break-words text-base font-semibold leading-snug text-slate-950 dark:text-white">{plan.title}</span>
               <span className="mt-2 inline-block rounded-md bg-slate-100 dark:bg-slate-700 px-2 py-1 text-sm font-medium capitalize text-slate-800 dark:text-slate-100">{plan.status.replaceAll("_", " ")}</span>
@@ -336,6 +381,8 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
               <span className="mt-2 block text-sm font-medium text-slate-700 dark:text-slate-200">{plan.assignments.length} leader {plan.assignments.length === 1 ? "assignment" : "assignments"} · {plan.assignments.filter(a => a.submittedAt).length} responses submitted</span>
               <span className="mt-2 inline-flex items-center vision-action">Read vision →</span>
             </Link>
+            <Link href={"/leadership/vision/" + encodeURIComponent(plan.id) + "?view=discussion"} className="vision-action flex min-h-11 items-center px-3">Discussion ({plan._count?.comments ?? 0}) →</Link>
+            </div>
           ))}
           </div>
           {owner && <p className="border-t pt-4 text-sm font-medium text-slate-600 dark:text-slate-300">New plans are private drafts, never public calendar events.</p>}
@@ -364,6 +411,11 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
                   <h1 className="vision-detail-title min-w-0 break-words text-slate-950 dark:text-white">{selected.title}</h1>
                   <span className="rounded-full bg-slate-100 px-4 py-2 text-sm font-bold capitalize text-slate-700 dark:text-slate-200">{selected.status.replaceAll("_", " ")}</span>
                 </div>
+                <nav aria-label="Vision document views" className="vision-index-nav">
+                  <Link href={detailPath} aria-current={!discussion ? "page" : undefined} className="vision-index-link">Vision document</Link>
+                  <Link href={detailPath + "?view=discussion"} aria-current={discussion ? "page" : undefined} className="vision-index-link">Discussion ({selected.comments?.length ?? 0})</Link>
+                </nav>
+                {!discussion && <>
                 <p className="max-w-3xl text-base font-normal leading-[1.65] text-slate-700 dark:text-slate-200">{selected.summary}</p>
                 <div className="vision-metric-tiles grid grid-cols-1 gap-2 border-t border-slate-100 pt-4 sm:grid-cols-3" aria-label="This vision at a glance">
                   <div className="rounded-2xl bg-blue-50 p-4">
@@ -385,7 +437,7 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
                   {selected.status === "approved" && <a href="#vision-accountability" className="inline-flex min-h-[44px] items-center rounded-full border border-slate-200 dark:border-slate-600 px-4 text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:bg-slate-800">2027 tasks</a>}
                   <a href="#vision-reporting" className="inline-flex min-h-[44px] items-center rounded-full border border-slate-200 dark:border-slate-600 px-4 text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:bg-slate-800">Monthly reports</a>
                   <a href="#vision-response" className="inline-flex min-h-[44px] items-center rounded-full border border-slate-200 dark:border-slate-600 px-4 text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:bg-slate-800">{owner ? "Leader submissions" : "My response"}</a>
-                  <a href="#vision-feedback" className="inline-flex min-h-[44px] items-center rounded-full border border-slate-200 dark:border-slate-600 px-4 text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:bg-slate-800">Questions & feedback</a>
+                  <Link href={detailPath + "?view=discussion"} className="inline-flex min-h-[44px] items-center rounded-full border border-slate-200 dark:border-slate-600 px-4 text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:bg-slate-800">Questions & feedback</Link>
                 </nav>
                 <VisionShareButton
                   planId={selected.id}
@@ -402,7 +454,9 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
                   </form>
                 ) : <div id="vision-direction" className="reading-page w-full min-w-0 scroll-mt-24 border-t border-slate-200 pt-8 dark:border-slate-600"><VisionDocument content={selected.content} onSuggest={suggestFor} /></div>}
                 <p className="border-t border-slate-100 pt-5 text-sm font-semibold text-slate-500 dark:text-slate-300">Version {selected.version} · Private leadership material</p>
+                </>}
               </section>
+              {!discussion && <>
               {selected.ministryKey === "men" && <MenLegacyScorecard />}
               {selected.ministryKey === "women" && <TransformedWomenScorecard />}
               {(["worship", "young-adults", "kids"] as const).includes(selected.ministryKey as "worship" | "young-adults" | "kids") && <MinistryGrowthScorecard ministry={selected.ministryKey as "worship" | "young-adults" | "kids"} />}
@@ -566,40 +620,54 @@ export function VisionCenterHub({ owner, planId, view = "visions" }: { owner: bo
                   </div>
                 </section>
               ) : null}
-              <section id="vision-feedback" className={panel + " scroll-mt-24 space-y-4"}>
-                <h3 className="text-2xl font-extrabold text-slate-950 dark:text-white">{selected.ministryKey === "churchwide" ? "Pastoral corrections, additions & calendar feedback" : "Questions, suggestions & corrections"}</h3>
-                <p className="text-base leading-relaxed text-slate-700 dark:text-slate-200">Select a specific section or calendar month, explain what should change and why, and submit your recommendation. You can comment as many times as needed. The Senior Pastor reviews every suggestion before revising the vision.</p>
-                {selected.comments?.length === 0 && <p className="text-base font-medium text-slate-600 dark:text-slate-300">No discussion yet.</p>}
-                {selected.comments?.map(c => <article key={c.id} id={"vision-comment-" + c.id} className={"scroll-mt-28 min-w-0 space-y-3 break-words rounded-2xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 p-5 sm:p-7 " + (focusedComment === c.id ? "ring-4 ring-blue-500" : "")}>
-                  <p className="text-sm font-bold text-slate-600 dark:text-slate-300">{c.authorName} · {c.kind === "idea" ? "Suggestion" : "Question"} · {feedbackSectionName(c.sectionKey)} · {new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Denver" })}</p>
-                  <button type="button" className={secondary} onClick={() => { setSectionKey(c.sectionKey); setCommentKind("question"); setCommentText(old => old || ("Reply to " + c.authorName + ": ")); commentFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Respond</button>
-                  <p className="mt-3 whitespace-pre-wrap break-words text-[17px] leading-[1.8] text-slate-900 dark:text-slate-100">{c.body}</p>
-                  {c.referenceUrl && <a href={c.referenceUrl} target="_blank" rel="noopener noreferrer" className="mt-3 block break-all text-base font-bold text-blue-700 underline">Open creative reference</a>}
-                  {c.kind === "idea" && <p className="mt-3 break-words text-base font-bold capitalize text-blue-800">Pastoral decision: {c.decision}{c.decisionNote ? " — " + c.decisionNote : ""}</p>}
-                  {owner && c.kind === "idea" && <div className="mt-3 flex flex-wrap gap-2">
-                    {(["accepted", "deferred", "declined"] as const).map(decision => (
-                      <button key={decision} type="button" disabled={busy} className="rounded-xl border border-slate-300 dark:border-slate-500 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-bold capitalize"
-                        onClick={() => void run("PATCH", { action: "decide-comment", planId: selected.id, commentId: c.id, decision, note: feedbackNote }, selected.id)}>{decision}</button>
-                    ))}
-                  </div>}
-                </article>)}
-                <form ref={commentFormRef} className="scroll-mt-28 space-y-5 border-t border-slate-200 dark:border-slate-600 pt-7" onSubmit={async e => { e.preventDefault(); const saved = await run("POST", { action: "comment", planId: selected.id, body: commentText, kind: commentKind, sectionKey, referenceUrl: designLink }, selected.id); if (saved) { setCommentText(""); setDesignLink(""); } }}>
-                  <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
-                    <label className="block space-y-2 text-base font-bold text-slate-900 dark:text-slate-100">Type of feedback<select className={field} value={commentKind} onChange={e => setCommentKind(e.target.value)}><option value="question">Question</option><option value="idea">Correction, addition or suggestion</option></select></label>
-                    <label className="block space-y-2 text-base font-bold text-slate-900 dark:text-slate-100">Which section or month?
-                      <select className={field} value={sectionKey} onChange={e => setSectionKey(e.target.value)}>
-                        <option value="general">General / whole vision</option>
-                        {Array.from(new Set(selected.content.split("\n").map(line => line.trim()).filter(line => /^[A-Z][A-Z0-9 ·—–&:,'()\/\-]+$/.test(line) && line.length < 100))).map(s => <option key={s} value={s}>{s}</option>)}
-                        {selected.ministryKey === "churchwide" && ["January","February","March","April","May","June","July","August","September","October","November","December"].map(month => <option key={month} value={"calendar:" + month}>{month} 2027 calendar</option>)}
-                        {!selected.content.split("\n").some(line => line.trim() === sectionKey) && sectionKey !== "general" && !sectionKey.startsWith("calendar:") && <option value={sectionKey}>{sectionKey}</option>}
-                      </select>
-                    </label>
+              </>}
+              {discussion && <section id="vision-feedback" className={panel + " vision-discussion scroll-mt-24 space-y-4"}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2>Questions &amp; suggestions</h2>
+                  <button type="button" className={button} onClick={() => { setReplyToId(""); setShowComposer(true); }}>Add feedback</button>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="block text-sm font-semibold">Search discussion
+                    <input type="search" className={field + " mt-1"} value={discussionSearch} onChange={e => { setDiscussionSearch(e.target.value); setReplyToId(""); }} placeholder="Name, topic or feedback" />
+                  </label>
+                  <label className="block text-sm font-semibold">Filter discussion
+                    <select className={field + " mt-1"} value={discussionFilter} onChange={e => { setDiscussionFilter(e.target.value); setReplyToId(""); }}>
+                      <option value="all">All feedback</option><option value="question">Questions</option><option value="suggestion">Suggestions</option><option value="pending">Pending suggestions</option><option value="reviewed">Reviewed suggestions</option>
+                    </select>
+                  </label>
+                </div>
+                {showComposer && !replyToId && feedbackForm}
+                {commentId && !selected.comments?.some(c => c.id === commentId) && <p role="status" className="vision-muted">This feedback is no longer available. You can still read the discussion.</p>}
+                {discussionComments.length === 0 && <p role="status" className="vision-muted">{selected.comments?.length ? "No feedback matches your search." : "No discussion yet."}</p>}
+                {discussionComments.map(c => <article key={c.id} id={"vision-comment-" + c.id} className={"vision-discussion-item scroll-mt-28 min-w-0 space-y-2 break-words " + (focusedComment === c.id ? "vision-discussion-selected" : "")}>
+                  {focusedComment === c.id && <p className="vision-muted font-semibold">Selected feedback</p>}
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <h3 className="font-sans">{c.authorName}</h3>
+                    <time dateTime={c.createdAt} className="vision-muted">{new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Denver" })}</time>
                   </div>
-                  <label className="block space-y-2 text-base font-bold text-slate-900 dark:text-slate-100">Your detailed feedback<GrowingVisionTextarea className={field + " font-normal leading-[1.8]"} value={commentText} onChange={e => setCommentText(e.target.value)} placeholder="What do you recommend? Why? Is it achievable? Suggest dates, budget, responsible leaders, changes or alternatives here. The text area grows as you write." required maxLength={8000}/></label>
-                  <input type="url" className={field} value={designLink} onChange={e => setDesignLink(e.target.value)} placeholder="Optional HTTPS design link (Canva, Figma, mood board...)" maxLength={1000}/>
-                  <button className={button} disabled={busy || !commentText.trim()}>Submit feedback to pastoral review</button>
-                </form>
-              </section>
+                  <p className="vision-muted">{c.kind === "idea" ? "Suggestion" : "Question"} — {feedbackSectionName(c.sectionKey)}</p>
+                  <p className="whitespace-pre-wrap break-words text-[17px] leading-[1.65] text-slate-900 dark:text-slate-100">{c.body}</p>
+                  {c.referenceUrl && <a href={c.referenceUrl} target="_blank" rel="noopener noreferrer" className="mt-3 block break-all text-base font-bold text-blue-700 dark:text-blue-300 underline">Open creative reference</a>}
+                  {c.kind === "idea" && <p className="mt-3 break-words text-base font-bold capitalize text-slate-700 dark:text-slate-200">Pastoral decision: {c.decision}{c.decisionNote ? " — " + c.decisionNote : ""}</p>}
+                  {owner && c.kind === "idea" && <div className="mt-3 space-y-2">
+                    <details>
+                      <summary className="vision-action min-h-11 cursor-pointer py-2">Add decision note (optional)</summary>
+                      <label className="block text-sm font-semibold">Note for {c.authorName}
+                        <textarea className={field + " mt-1"} rows={2} maxLength={1000} value={decisionNotes[c.id] ?? ""} onChange={e => setDecisionNotes(old => ({ ...old, [c.id]: e.target.value }))} />
+                      </label>
+                    </details>
+                    <div className="flex flex-wrap gap-2">
+                    {(["accepted", "deferred", "declined"] as const).map(decision => (
+                      <button key={decision} type="button" disabled={busy} className="rounded-xl border border-slate-300 dark:border-slate-500 bg-white dark:bg-slate-800 min-h-11 px-4 py-2 text-sm font-bold capitalize"
+                        onClick={() => void run("PATCH", { action: "decide-comment", planId: selected.id, commentId: c.id, decision, note: decisionNotes[c.id] ?? "" }, selected.id)}>{decision}</button>
+                    ))}
+                    </div>
+                  </div>}
+                  <button type="button" className="vision-action min-h-11 px-1 text-left" onClick={() => startReply(c)}>Respond</button>
+                  {showComposer && replyToId === c.id && feedbackForm}
+                </article>)}
+
+              </section>}
             </>
           )}
         </div>
