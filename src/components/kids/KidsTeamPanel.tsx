@@ -73,7 +73,7 @@ export function KidsTeamPanel({
         <button type="button" className={`kids-team-action${panel === "manage" ? " is-primary" : ""}`} onClick={() => setPanel("manage")}>Manage Existing Team</button>
         <button type="button" className={`kids-team-action${panel === "classrooms" ? " is-primary" : ""}`} onClick={() => setPanel("classrooms")}>Assign Classrooms</button>
         <button type="button" className={`kids-team-action${panel === "schedule" ? " is-primary" : ""}`} onClick={() => setPanel("schedule")}>Assign Service Schedules</button>
-        <button type="button" className={`kids-team-action${panel === "access" ? " is-primary" : ""}`} onClick={() => setPanel("access")}>Suspend or Revoke Access</button>
+        <button type="button" className={`kids-team-action is-danger${panel === "access" ? " is-primary" : ""}`} onClick={() => setPanel("access")}>Suspend or Revoke Access</button>
       </div>
       {message ? <p className="mt-3 text-sm font-semibold text-emerald-800" role="status">{message}</p> : null}
       {error ? <p className="mt-3 text-sm font-semibold text-rose-700" role="alert">{error}</p> : null}
@@ -133,8 +133,8 @@ export function KidsTeamPanel({
               <span className="text-sm font-semibold">{row.userName}</span>
               <span className="text-xs">{accessText(row)}</span>
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" className="kids-team-action" onClick={() => void post({ action: "suspend-team-access", userId: row.userId }).then(() => setMessage("Access suspended. Assignments and safeguarding stay on file.")).catch((e: Error) => setError(e.message))}>Suspend</button>
-                <button type="button" className="kids-team-action" onClick={() => void post({ action: "revoke-team-access", userId: row.userId }).then(() => setMessage("Access revoked. Assignments and safeguarding stay on file.")).catch((e: Error) => setError(e.message))}>Revoke</button>
+                <button type="button" className="kids-team-action is-danger" onClick={() => void post({ action: "suspend-team-access", userId: row.userId }).then(() => setMessage("Access suspended. Assignments and safeguarding stay on file.")).catch((e: Error) => setError(e.message))}>Suspend</button>
+                <button type="button" className="kids-team-action is-danger" onClick={() => void post({ action: "revoke-team-access", userId: row.userId }).then(() => setMessage("Access revoked. Assignments and safeguarding stay on file.")).catch((e: Error) => setError(e.message))}>Revoke</button>
               </div>
               {row.accessStatus === "suspended" ? (
                 <button type="button" className="kids-team-action is-primary" onClick={() => void post({ action: "restore-team-access", userId: row.userId }).then(() => setMessage("Access restored.")).catch((e: Error) => setError(e.message))}>Restore access</button>

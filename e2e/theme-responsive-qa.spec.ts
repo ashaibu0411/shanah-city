@@ -218,8 +218,9 @@ test("Kids teacher overview and curriculum library are easy to reach", async ({ 
     const launch = page.locator(".kids-curriculum-launch");
     await expect(launch).toBeVisible({ timeout: 30_000 });
     if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
-    await expect(page.locator(".kids-room span").first()).toHaveCSS("color", "rgb(31, 41, 55)");
-    await expect(page.locator(".kids-orb").first()).toHaveCSS("color", "rgb(154, 52, 18)");
+    await expect(page.locator(".kids-room span").first()).toHaveCSS("color", "rgb(56, 44, 50)");
+    await expect(page.locator(".kids-orb").first()).toHaveCSS("color", "rgb(103, 68, 81)");
+    await expect(page.locator(".kids-hero")).toHaveCSS("background-color", view.theme === "dark" ? "rgb(48, 40, 48)" : "rgb(235, 227, 229)");
     const box = await launch.boundingBox();
     expect(box && box.y + box.height).toBeLessThan(view.height);
     await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-overview.png") });
