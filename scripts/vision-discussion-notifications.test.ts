@@ -31,3 +31,16 @@ assert.match(server, /planId_userId: \{ planId: input.planId, userId: input.user
 const recovery = server.slice(server.indexOf("export async function recoverMissingVisionFeedbackNotifications"), server.indexOf("export async function retryVisionFeedbackPushes"));
 assert.doesNotMatch(recovery, /visionDiscussionRecipients/);
 console.log("Vision shared discussion recipient, deep-link, preference, deduplication and privacy contracts passed.");
+
+const hub = readFileSync("src/components/vision/VisionCenterHub.tsx", "utf8");
+const detailPage = readFileSync("src/app/leadership/vision/[planId]/page.tsx", "utf8");
+assert.match(detailPage, /query.view === "discussion" \|\| Boolean\(commentId\)/);
+assert.match(detailPage, /encodeURIComponent\(nextPath\)/, "Sign-in retains the comment destination");
+assert.match(hub, /\{discussion && <section id="vision-feedback"/);
+assert.match(hub, /\{!discussion && <>/);
+assert.match(hub, /Number\(b.id === focusedComment\) - Number\(a.id === focusedComment\)/);
+assert.match(hub, /showComposer && replyToId === c.id && feedbackForm/);
+assert.match(hub, /Search discussion/);
+assert.match(hub, /Filter discussion/);
+assert.match(route, /visionComment.findFirst\(\{ where: \{ id: commentId, planId \} \}\)/);
+console.log("Dedicated discussion navigation and scoped older-comment contract passed.");

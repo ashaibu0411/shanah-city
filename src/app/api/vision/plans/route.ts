@@ -62,11 +62,18 @@ export async function GET(request: Request) {
       where: { id: planId },
       include: {
         assignments: isOwner ? true : { where: { userId: user.id } },
-        comments: { orderBy: { createdAt: "asc" }, take: 250 },
+        comments: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 250 },
         audits: isOwner ? { orderBy: { createdAt: "desc" }, take: 120 } : false,
       },
     });
-    return plan ? NextResponse.json({ plan, isOwner }) : NextResponse.json({ error: "Not found." }, { status: 404 });
+    if (!plan) return NextResponse.json({ error: "Not found." }, { status: 404 });
+    // Deep links still resolve older comments outside the latest discussion window.
+    const commentId = safeVisionString(params.get("comment"), 120);
+    if (commentId && !plan.comments.some(comment => comment.id === commentId)) {
+      const target = await prisma.visionComment.findFirst({ where: { id: commentId, planId } });
+      if (target) plan.comments.push(target);
+    }
+    return NextResponse.json({ plan, isOwner }, { headers: { "Cache-Control": "private, no-store" } });
   }
   const plans = await prisma.visionPlan.findMany({
     where: isOwner ? { year: 2027 } : { year: 2027, assignments: { some: { userId: user.id } } },
