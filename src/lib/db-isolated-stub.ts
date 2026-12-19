@@ -60,6 +60,7 @@ function isolatedModel(model: string) {
         if (property === "then") return undefined;
         const name = String(property);
         if (name === "findMany") return async (args?: { where?: { year?: number; id?: { in?: string[] }; archived?: boolean }; select?: Record<string, unknown>; include?: { comments?: { orderBy?: unknown }; assignments?: { orderBy?: unknown } } }) => {
+          if (model === "visionComment" && args?.select?.plan) return meetingPlans.flatMap(plan => plan.comments.map(comment => ({ ...comment, planId: plan.id, plan: { title: plan.title } })));
           if (model === "visionPlan" && args?.where?.year === 2027 && Array.isArray(args?.include?.comments?.orderBy) && args?.include?.assignments?.orderBy) return meetingPlans;
           if (model === "user" && Array.isArray(args?.where?.id?.in) && args?.select?.displayName) return reviewers.filter(r => args.where?.id?.in?.includes(r.id));
           if (model === "churchEvent" && args?.where?.archived === false && args?.select?.startsOn && args?.select?.published) return [meetingBooking, januaryBooking, januaryPrivateHold];
