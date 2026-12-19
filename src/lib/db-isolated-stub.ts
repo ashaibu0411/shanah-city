@@ -60,6 +60,21 @@ function isolatedModel(model: string) {
         if (property === "then") return undefined;
         const name = String(property);
         if (name === "findMany") return async (args?: { where?: { year?: number; id?: { in?: string[] }; archived?: boolean }; select?: Record<string, unknown>; include?: { comments?: { orderBy?: unknown }; assignments?: { orderBy?: unknown } } }) => {
+          // Workspace-specific projection: synthetic assignments and milestones only.
+          const workspaceSelect = args?.select?.milestones as { where?: { assigneeId?: string } } | undefined;
+          if (model === "visionPlan" && args?.where?.year === 2027 && workspaceSelect?.where) {
+            const assignedUser = (args?.where as { assignments?: { some?: { userId?: string } } } | undefined)?.assignments?.some?.userId;
+            return meetingPlans.map(plan => {
+              const assignments = [...plan.assignments, ...(plan.id === "theme-qa-vision-a" ? [{userId: "marriage-e2e-partner-a"}] : [])];
+              const tasks = plan.id === "theme-qa-vision-a" ? [
+                {id:"theme-qa-workspace-a",assigneeId:"marriage-e2e-partner-a",title:"Synthetic welcome team task",status:"pending",dueOn:"2027-01-10"},
+                {id:"theme-qa-workspace-b",assigneeId:"theme-qa-reviewer-a",title:"Synthetic other leader task",status:"complete",dueOn:"2027-01-05"},
+              ] : [];
+              return {id:plan.id,title:plan.title,ministryKey:plan.ministryKey,status:plan.id === "theme-qa-vision-a" ? "approved" : plan.status,
+                 assignments: assignments.filter(row => !assignedUser || row.userId === assignedUser),
+                 milestones: tasks.filter(task => !workspaceSelect.where?.assigneeId || task.assigneeId === workspaceSelect.where.assigneeId)};
+            }).filter(plan => !assignedUser || plan.assignments.length);
+          }
           if (model === "visionComment" && args?.select?.plan) return meetingPlans.flatMap(plan => plan.comments.map(comment => ({ ...comment, planId: plan.id, plan: { title: plan.title } })));
           if (model === "visionPlan" && args?.where?.year === 2027 && Array.isArray(args?.include?.comments?.orderBy) && args?.include?.assignments?.orderBy) return meetingPlans;
           if (model === "user" && Array.isArray(args?.where?.id?.in) && args?.select?.displayName) return reviewers.filter(r => args.where?.id?.in?.includes(r.id));

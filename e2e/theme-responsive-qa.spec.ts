@@ -817,3 +817,54 @@ test("Vision comment links open dedicated private discussion for pastor and invi
     expect((await page.request.get("/api/vision/plans?planId=theme-qa-vision-a&comment=theme-qa-comment-b")).status()).toBe(403);
   } finally { await denied.close(); }
 });
+
+test("Private ministry workspace scopes assigned tasks and responsive views", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const artifacts = path.join(ARTIFACTS, "vision-workspaces");
+  mkdirSync(artifacts, {recursive:true});
+  const url = "/leadership/vision/workspaces";
+  const seed = await browser.newContext();
+  let state: Awaited<ReturnType<typeof seed.storageState>>;
+  try {
+    await signIn(await seed.newPage());
+    state = await seed.storageState();
+  } finally { await seed.close(); }
+  for (const view of [
+    {name:"phone-light",width:390,height:844,theme:"light"},
+    {name:"phone-dark",width:390,height:844,theme:"dark"},
+    {name:"desktop-light",width:1280,height:900,theme:"light"},
+    {name:"desktop-dark",width:1280,height:900,theme:"dark"},
+  ]) {
+    const context = await browser.newContext({storageState:state,viewport:{width:view.width,height:view.height}});
+    try {
+      await context.addInitScript(theme => localStorage.setItem("shanah-app-theme",theme),view.theme);
+      const page = await context.newPage();
+      await page.goto(url,{waitUntil:"domcontentloaded"});
+      await expect(page.getByRole("heading",{name:"Ministry workspaces"})).toBeVisible({timeout:20000});
+      await expect(page.getByRole("link",{name:/Young Adults/})).toBeVisible();
+      if(view.theme==="dark") await expect(page.locator("html")).toHaveClass(/dark/);
+      else await expect(page.locator("html")).not.toHaveClass(/dark/);
+      await page.screenshot({path:path.join(artifacts,view.name+"-directory.png")});
+      await page.getByRole("link",{name:/Young Adults/}).click();
+      await expect(page.getByRole("heading",{name:"Young Adults",exact:true})).toBeVisible({timeout:20000});
+      await expect(page.getByText("Synthetic welcome team task")).toBeVisible();
+      await expect(page.getByText("Synthetic other leader task")).toBeVisible();
+      await expect(page.getByRole("link",{name:/Manage responsibilities/})).toHaveAttribute("href","/leadership/vision/theme-qa-vision-a#vision-accountability");
+      await page.screenshot({path:path.join(artifacts,view.name+"-department.png")});
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy();
+    } finally {await context.close();}
+  }
+  const context = await browser.newContext({viewport:{width:390,height:844}});
+  try {
+    const page = await context.newPage();
+    const user = E2E_USERS.partnerA;
+    const login = await page.request.post("/api/auth",{data:{action:"signin",email:user.email,password:user.password}});
+    expect(login.ok()).toBeTruthy();
+    await page.goto(url+"?department=young-adults",{waitUntil:"domcontentloaded"});
+    await expect(page.getByText("Synthetic welcome team task")).toBeVisible();
+    await expect(page.getByText("Synthetic other leader task")).toHaveCount(0);
+    await page.goto(url+"?department=men",{waitUntil:"domcontentloaded"});
+    await expect(page.getByRole("heading",{name:"Men of Legacy",exact:true})).toHaveCount(0);
+    await expect(page.getByText("Synthetic other leader task")).toHaveCount(0);
+  } finally {await context.close();}
+});
