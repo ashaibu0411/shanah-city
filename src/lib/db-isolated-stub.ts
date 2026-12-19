@@ -40,6 +40,7 @@ const meetingPlans = [
     ],
     comments: [
       { id: "theme-qa-comment-a", authorId: reviewers[0].id, authorName: reviewers[0].name, kind: "idea", sectionKey: "general", body: "Synthetic feedback A — complete feedback for leadership discussion.", decision: "pending", createdAt: visionFixtureDate },
+      { id: "theme-qa-comment-d", authorId: reviewers[0].id, authorName: reviewers[0].name, kind: "idea", sectionKey: "Mentorship", body: "Synthetic second suggestion — identify mentors before launch.", decision: "deferred", createdAt: visionFixtureDate },
       { id: "theme-qa-comment-b", authorId: reviewers[1].id, authorName: reviewers[1].name, kind: "question", sectionKey: "general", body: "Synthetic feedback B — another reviewer asks about capacity.", decision: "pending", createdAt: visionFixtureDate },
     ],
   },

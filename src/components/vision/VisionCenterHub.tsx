@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { VisionShareButton } from "@/components/vision/VisionShareButton";
 import { VisionMinistryReporting } from "@/components/vision/VisionMinistryReporting";
 import { reviewerHasSubmitted } from "@/lib/vision-review-notifications";
+import { VisionReviewerMinutes } from "@/components/vision/VisionReviewerMinutes";
 import { VisionApprovalHistory } from "@/components/vision/VisionApprovalHistory";
 import "./vision-center.css";
 
@@ -21,7 +22,7 @@ type Assignment = {
   proposal?: string | null; supportNeeds?: string | null; submittedAt?: string | null;
 };
 type Comment = { id: string; authorId?: string; authorName: string; kind: string; sectionKey: string; body: string; referenceUrl?: string | null; decision: string; decisionNote?: string | null; decidedAt?: string | null; decidedById?: string | null; createdAt: string };
-type InboxFeedback = Comment & { planId: string; plan: { title: string } };
+type InboxFeedback = Comment & { authorId: string; planId: string; plan: { title: string } };
 type AuditEvent = { id: string; actorId: string; action: string; detail?: string | null; createdAt: string };
 type Plan = { id: string; createdById?: string; title: string; ministryKey: string; summary: string; content: string; status: string; version: number; assignments: Assignment[]; comments?: Comment[]; audits?: AuditEvent[]; _count?: { comments: number } };
 type Ministry = { key: string; title: string };
@@ -355,9 +356,16 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
                 <span className={"vision-feedback-chevron" + (open ? " is-open" : "")} aria-hidden="true"/>
               </button></h3>
               <div id={"vision-inbox-group-" + id} hidden={!open}>
-                {group.entries.map(c => <Link key={c.id} href={"/leadership/vision/" + encodeURIComponent(c.planId) + "?comment=" + encodeURIComponent(c.id)} className="vision-feedback-row">
-                  <FeedbackRowContent comment={c} showSection={c.sectionKey !== "general"}/>
-                </Link>)}
+                {Array.from(group.entries.reduce((reviewers, c) => {
+                  // Use the stable reviewer ID, not a potentially shared display name.
+                  const key = c.authorId || c.id;
+                  const entries = reviewers.get(key) ?? [];
+                  entries.push(c);
+                  reviewers.set(key, entries);
+                  return reviewers;
+                }, new Map<string, InboxFeedback[]>()), ([reviewerId, entries]) =>
+                  <VisionReviewerMinutes key={reviewerId} planId={id} name={entries[0].authorName} comments={entries}/>)}
+                <Link className="vision-minutes-meeting-link" href={"/leadership/vision/meeting?" + new URLSearchParams({ ministry: plans.find(p => p.id === id)?.ministryKey ?? "", plan: id }).toString() + "#ministry-feedback"}>Read complete ministry reviews</Link>
               </div>
             </div>;
           })}

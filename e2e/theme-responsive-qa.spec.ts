@@ -642,7 +642,7 @@ test("Senior Pastor vision meeting consolidates feedback and flags calendar clas
         page.waitForURL(url => url.searchParams.get("ministry") === "men"),
         page.getByRole("button", { name: "View feedback" }).click(),
       ]);
-      await expect(feedback.getByText("Synthetic Men-only feedback.")).toBeVisible();
+      await expect(feedback.locator(".vision-minutes-body").getByText("Synthetic Men-only feedback.", { exact: true })).toBeVisible();
       await expect(feedback.getByText(/Synthetic feedback A/)).toHaveCount(0);
       await page.waitForLoadState("load");
       await page.getByLabel("Choose a ministry").selectOption("young-adults");
@@ -653,8 +653,13 @@ test("Senior Pastor vision meeting consolidates feedback and flags calendar clas
       ]);
       await expect(feedback.getByRole("heading", { name: "Synthetic Reviewer A" })).toBeVisible();
       await expect(feedback.getByRole("heading", { name: "Synthetic Reviewer B" })).toBeVisible();
-      await expect(feedback.getByText("Synthetic feedback A — complete feedback for leadership discussion.")).toBeVisible();
-      await expect(feedback.getByText("Synthetic feedback B — another reviewer asks about capacity.")).toBeVisible();
+      const reviewerMinutes = feedback.getByRole("article", { name: "Feedback by Synthetic Reviewer A" });
+      await expect(reviewerMinutes).toHaveCount(1);
+      await expect(reviewerMinutes.locator(".vision-minutes-body").getByText("Synthetic feedback A — complete feedback for leadership discussion.", { exact: true })).toBeVisible();
+      await expect(reviewerMinutes.locator(".vision-minutes-body").getByText("Synthetic second suggestion — identify mentors before launch.", { exact: true })).toBeVisible();
+      await expect(reviewerMinutes.getByRole("heading", { name: "Mentorship" })).toBeVisible();
+      await expect(reviewerMinutes.getByRole("heading", { name: "Submitted review" })).toBeVisible();
+      await expect(feedback.locator(".vision-minutes-body").getByText("Synthetic feedback B — another reviewer asks about capacity.", { exact: true })).toBeVisible();
       await expect(feedback.getByText("Two volunteers.")).toBeVisible();
       await expect(feedback.getByText("Awaiting: Synthetic Reviewer C")).toBeVisible();
       await expect(page.getByText("Unsubmitted draft must not display.")).toHaveCount(0);
@@ -746,18 +751,23 @@ test("Vision comment links open dedicated private discussion for pastor and invi
         await expect(inbox.getByRole("heading", { name: "Leadership feedback" })).toBeVisible();
         const group = inbox.getByRole("button", { name: /Young Adults/ });
         await expect(group).toHaveAttribute("aria-expanded", "true");
-        await expect(inbox.locator(".vision-feedback-row:visible")).toHaveCount(2);
+        await expect(inbox.locator(".vision-reviewer-minutes:visible")).toHaveCount(2);
+        const reviewerMinutes = inbox.getByRole("article", { name: "Feedback by Synthetic Reviewer A" });
+        await expect(reviewerMinutes.locator(".vision-minutes-body").getByText("Synthetic second suggestion — identify mentors before launch.", { exact: true })).toBeVisible();
+        await expect(reviewerMinutes.getByRole("heading", { name: "Mentorship" })).toBeVisible();
         await expect(inbox.getByRole("button", { name: /Men of Legacy/ })).toHaveAttribute("aria-expanded", "false");
         await page.evaluate(() => document.fonts.ready);
         await inbox.scrollIntoViewIfNeeded();
         await page.screenshot({ path: path.join(artifacts, view.name + "-compact-inbox.png") });
         await inbox.getByRole("button", { name: "Questions", exact: true }).click();
-        await expect(inbox.locator(".vision-feedback-row:visible")).toHaveCount(1);
+        await expect(inbox.locator(".vision-reviewer-minutes:visible")).toHaveCount(1);
         await inbox.getByRole("button", { name: "All", exact: true }).click();
         await inbox.getByLabel("Search feedback").fill("Men-only");
-        await expect(inbox.locator(".vision-feedback-row:visible")).toHaveCount(1);
+        await expect(inbox.locator(".vision-reviewer-minutes:visible")).toHaveCount(1);
         await inbox.getByLabel("Search feedback").fill("");
-        await inbox.getByRole("link", { name: /Synthetic feedback B/ }).click();
+        const original = inbox.getByRole("article", { name: "Feedback by Synthetic Reviewer B" });
+        await original.locator("summary").click();
+        await original.getByRole("link", { name: "Read & respond" }).click();
         await expect(page).toHaveURL(/comment=theme-qa-comment-b/);
       } else {
         expect((await page.request.get("/api/vision/plans?feedbackInbox=1")).status()).toBe(403);
@@ -800,7 +810,7 @@ test("Vision comment links open dedicated private discussion for pastor and invi
       await expect(page.locator("#vision-direction")).toBeVisible();
       await expect(page.locator("#vision-feedback")).toHaveCount(0);
       await page.getByRole("navigation", { name: "Vision document views" }).getByRole("link", { name: /Discussion/ }).click();
-      await expect(discussion.locator("article")).toHaveCount(2);
+      await expect(discussion.locator("article")).toHaveCount(3);
     } finally { await context.close(); }
   }
   const denied = await browser.newContext();

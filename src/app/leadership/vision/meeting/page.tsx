@@ -9,6 +9,7 @@ import { isGroupMember } from "@/lib/group-admin-utils";
 import { isPrivateChurchCalendarEvent } from "@/lib/calendar-utils";
 import { reviewerHasSubmitted, visionCommentHref, visionPlanHref, visionSubmissionHref } from "@/lib/vision-review-notifications";
 import { VISION_MONTHS, visionMonth, visionMonthExcerpts, visionMonthFeedback, explicitVisionDates, calendarPlanningDates, monthlyPlanningAgenda, planningDateLabel, planningWeeklyLimit, explicitPlanningTimeRange, recurringVisionGatheringExcerpts, type MonthlyPlanningItem } from "@/lib/vision-meeting-calendar";
+import { VisionReviewerMinutes } from "@/components/vision/VisionReviewerMinutes";
 import "@/components/vision/vision-center.css";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,6 @@ const field = "w-full min-h-11 rounded-lg border border-slate-300 bg-white px-3 
 const link = "font-semibold underline underline-offset-4";
 const muted = "text-sm text-slate-600 dark:text-slate-300";
 const label = (key: string) => VISION_MINISTRIES.find(m => m.key === key)?.title.replace(/^2027 /, "").replace(/ Vision & Leadership Plan$/, "").replace(/ Master Vision — Pastoral Review Proposal$/, "wide") ?? key;
-const dateLabel = (date: Date) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Denver" }).format(date);
 const submitted = (a: { submittedAt: Date | null; status: string }) => Boolean(a.submittedAt) || a.status === "submitted";
 
 function evidencePreview(text: string, limit = 160) {
@@ -31,7 +31,7 @@ function PlanningEvidence({ text }: { text: string }) {
   return <details><summary className="cursor-pointer break-words font-medium">{evidencePreview(text, 180)} <span className={muted}>Read full reference</span></summary><p className="whitespace-pre-wrap break-words pt-2">{text}</p></details>;
 }
 
-export default async function VisionMeetingPage({ searchParams }: { searchParams: Promise<{ ministry?: string; month?: string; view?: string; limit?: string }> }) {
+export default async function VisionMeetingPage({ searchParams }: { searchParams: Promise<{ ministry?: string; month?: string; view?: string; limit?: string; plan?: string }> }) {
   const { user, isOwner } = await getVisionActor();
   if (!user) redirect("/sign-in?next=/leadership/vision/meeting");
   if (!isOwner) notFound();
@@ -44,7 +44,7 @@ export default async function VisionMeetingPage({ searchParams }: { searchParams
     orderBy: { title: "asc" },
     include: { assignments: { orderBy: { createdAt: "asc" } }, comments: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] } },
   });
-  const selected = plans.find(p => p.ministryKey === query.ministry) ?? plans.find(p => p.ministryKey === "churchwide") ?? plans[0];
+  const selected = plans.find(p => p.id === query.plan) ?? plans.find(p => p.ministryKey === query.ministry) ?? plans.find(p => p.ministryKey === "churchwide") ?? plans[0];
   const selectedAssignments = selected?.assignments ?? [];
   const selectedComments = selected?.comments ?? [];
   const people = [...new Set([...selectedAssignments.map(a => a.userId), ...selectedComments.map(c => c.authorId)])];
@@ -149,20 +149,11 @@ export default async function VisionMeetingPage({ searchParams }: { searchParams
         </div>
         {waiting.length > 0 && <p className={muted}>Awaiting: {waiting.map(a => names.get(a.userId) ?? "Assigned reviewer").join(", ")}</p>}
         {!people.some(id => selectedComments.some(c => c.authorId === id) || selectedAssignments.some(a => a.userId === id && submitted(a))) && <p>No feedback submitted yet.</p>}
-        {people.filter(id => selectedComments.some(c => c.authorId === id) || selectedAssignments.some(a => a.userId === id && submitted(a))).sort((a,b) => (names.get(a) ?? "").localeCompare(names.get(b) ?? "")).map(id => <article key={id} className="space-y-3 border-b border-slate-200 pb-5 dark:border-slate-600">
-          <h3 className="text-lg font-bold">{names.get(id) ?? "Reviewer"}</h3>
-          {selectedAssignments.filter(a => a.userId === id && submitted(a)).map(a => <div key={a.id} className="space-y-2">
-            <h4 className="font-semibold">Submitted leader review{a.submittedAt ? " — " + dateLabel(a.submittedAt) : ""}</h4>
-            {([["Capacity", a.capacity], ["Proposals", a.proposal], ["Support needed", a.supportNeeds]] as const).filter(([,value]) => value).map(([title,value]) => <div key={title}><p className="font-medium">{title}</p><p className="whitespace-pre-wrap break-words">{value}</p></div>)}
-            <Link className={link} href={visionSubmissionHref(selected.id,id)}>Open original review</Link>
-          </div>)}
-          {selectedComments.filter(c => c.authorId === id).map(c => <div key={c.id} className="space-y-1 border-t border-slate-200 pt-3 dark:border-slate-600">
-            <p className={muted}>{c.kind === "idea" ? "Suggestion" : "Question"} — {c.sectionKey === "general" ? "General" : c.sectionKey} — {dateLabel(c.createdAt)}</p>
-            <p className="whitespace-pre-wrap break-words">{c.body}</p>
-            <p className={muted}>Decision: {c.decision}{c.decisionNote ? " — " + c.decisionNote : ""}</p>
-            <Link className={link} href={visionCommentHref(selected.id,c.id)}>Open discussion</Link>
-          </div>)}
-        </article>)}
+        {people.filter(id => selectedComments.some(c => c.authorId === id) || selectedAssignments.some(a => a.userId === id && submitted(a))).sort((a,b) => (names.get(a) ?? "").localeCompare(names.get(b) ?? "")).map(id =>
+          <VisionReviewerMinutes key={id} name={names.get(id) ?? "Reviewer"} planId={selected.id}
+            reviews={selectedAssignments.filter(a => a.userId === id && submitted(a))}
+            comments={selectedComments.filter(c => c.authorId === id)}/>)}
+
       </> : <p>No 2027 vision plans have been created yet.</p>}
     </section>}
     <section id="monthly-calendar" className={panel + " scroll-mt-24 space-y-5"}>

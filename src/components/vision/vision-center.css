@@ -334,3 +334,87 @@
   .vision-center-readable .vision-feedback-row { grid-template-columns: 25px minmax(0,1fr) auto; gap: 5px; }
   .vision-center-readable .vision-feedback-avatar { width: 25px; height: 25px; }
 }
+
+/* Reviewer minutes preserve original text and keep source controls secondary. */
+.vision-center-readable .vision-reviewer-minutes {
+  min-width: 0;
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-ink);
+}
+.vision-center-readable .vision-reviewer-minutes:last-child { border-bottom: 0; }
+.vision-center-readable .vision-reviewer-minutes header h3 {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.35;
+  margin: 0 0 3px;
+}
+.vision-center-readable .vision-minutes-meta {
+  color: var(--color-ink-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.vision-center-readable .vision-minutes-body {
+  display: grid;
+  gap: 16px;
+  margin-top: 14px;
+}
+.vision-center-readable .vision-minutes-topic h4 {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.45;
+  margin: 0 0 4px;
+  color: var(--color-ink);
+}
+.vision-center-readable .vision-minutes-topic p {
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.vision-center-readable .vision-minutes-topic p + p { margin-top: 7px; }
+.vision-center-readable .vision-minutes-topic p strong { font-weight: 600; }
+.vision-center-readable .vision-minutes-sources {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.vision-center-readable .vision-minutes-sources summary {
+  cursor: pointer;
+  display: list-item;
+  min-height: 44px;
+  padding-block: 12px;
+  color: var(--color-ink-muted);
+  font-weight: 500;
+}
+.vision-center-readable .vision-minutes-source {
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+.vision-center-readable .vision-minutes-source-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.vision-center-readable :is(.vision-minutes-source a,.vision-minutes-meeting-link) {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--premium-navy, #10264a);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dark .vision-center-readable :is(.vision-minutes-source a,.vision-minutes-meeting-link) { color: #b9d1f5; }
+.vision-center-readable .vision-minutes-meeting-link { margin: 0 12px 6px; }
+.vision-center-readable .vision-minutes-sources summary:focus-visible { outline: 2px solid var(--color-ink-muted); outline-offset: 2px; }
+@media (min-width: 640px) {
+  .vision-center-readable .vision-reviewer-minutes { padding: 18px 20px; }
+  .vision-center-readable .vision-minutes-body { max-width: 78ch; }
+}
