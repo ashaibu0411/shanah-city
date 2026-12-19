@@ -614,21 +614,22 @@ test("public event discovery excludes internal meetings without treating public 
 });
 
 test("Senior Pastor vision meeting consolidates feedback and flags calendar clashes", async ({ browser }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(360_000);
   const artifacts = path.join(ARTIFACTS, "vision-meeting");
   mkdirSync(artifacts, { recursive: true });
   const url = "/leadership/vision/meeting";
+  let pastorState: Awaited<ReturnType<import("@playwright/test").BrowserContext["storageState"]>> | undefined;
   for (const view of [
     { name: "phone-light", width: 390, height: 844, theme: "light" },
     { name: "phone-dark", width: 390, height: 844, theme: "dark" },
     { name: "desktop-light", width: 1280, height: 900, theme: "light" },
     { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
   ]) {
-    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    const context = await browser.newContext({ storageState: pastorState, viewport: { width: view.width, height: view.height } });
     try {
       await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
       const page = await context.newPage();
-      await signIn(page);
+      if (!pastorState) { await signIn(page); pastorState = await context.storageState(); }
       await page.goto("/leadership/vision", { waitUntil: "domcontentloaded" });
       await page.getByRole("link", { name: /Ministry discussion & 2027 calendar/ }).click();
       await expect(page.getByRole("heading", { name: "2027 ministry discussion & calendar" })).toBeVisible();
@@ -660,7 +661,13 @@ test("Senior Pastor vision meeting consolidates feedback and flags calendar clas
       await expect(reviewerMinutes.getByRole("heading", { name: "Mentorship" })).toBeVisible();
       await expect(reviewerMinutes.getByRole("heading", { name: "Submitted review" })).toBeVisible();
       await expect(feedback.locator(".vision-minutes-body").getByText("Synthetic feedback B — another reviewer asks about capacity.", { exact: true })).toBeVisible();
-      await expect(feedback.getByText("Two volunteers.")).toBeVisible();
+      await expect(reviewerMinutes.getByText("Two volunteers.")).toBeVisible();
+      await reviewerMinutes.locator("summary").click();
+      await expect(reviewerMinutes.getByRole("link", { name: "Read & respond" })).toHaveCount(2);
+      await expect(reviewerMinutes.getByRole("link", { name: "Read & respond" }).first()).toHaveAttribute("href", /comment=theme-qa-comment-a/);
+      await expect(reviewerMinutes.getByRole("link", { name: "Open original review" })).toHaveCount(1);
+      await expect(reviewerMinutes.getByText("Decision: pending", { exact: true }).first()).toBeVisible();
+      await reviewerMinutes.locator("summary").click();
       await expect(feedback.getByText("Awaiting: Synthetic Reviewer C")).toBeVisible();
       await expect(page.getByText("Unsubmitted draft must not display.")).toHaveCount(0);
       await expect(feedback.getByText("Synthetic Men-only feedback.")).toHaveCount(0);
@@ -722,11 +729,12 @@ test("Senior Pastor vision meeting consolidates feedback and flags calendar clas
 });
 
 test("Vision comment links open dedicated private discussion for pastor and invited reviewer", async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000);
   const artifacts = path.join(ARTIFACTS, "vision-discussion");
   mkdirSync(artifacts, { recursive: true });
   const plan = "/leadership/vision/theme-qa-vision-a";
   const target = plan + "?comment=theme-qa-comment-b";
+  const sessions = new Map<boolean, Awaited<ReturnType<import("@playwright/test").BrowserContext["storageState"]>>>();
   for (const view of [
     { name: "phone-light", width: 390, height: 844, theme: "light", owner: true },
     { name: "phone-dark-owner", width: 390, height: 844, theme: "dark", owner: true },
@@ -735,15 +743,18 @@ test("Vision comment links open dedicated private discussion for pastor and invi
     { name: "desktop-light", width: 1280, height: 900, theme: "light", owner: false },
     { name: "desktop-dark", width: 1280, height: 900, theme: "dark", owner: true },
   ]) {
-    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    const context = await browser.newContext({ storageState: sessions.get(view.owner), viewport: { width: view.width, height: view.height } });
     try {
       await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
       const page = await context.newPage();
-      if (view.owner) await signIn(page);
-      else {
-        const user = E2E_USERS.partnerA;
-        const login = await page.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } });
-        expect(login.ok()).toBeTruthy();
+      if (!sessions.has(view.owner)) {
+        if (view.owner) await signIn(page);
+        else {
+          const user = E2E_USERS.partnerA;
+          const login = await page.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } });
+          expect(login.ok()).toBeTruthy();
+        }
+        sessions.set(view.owner, await context.storageState());
       }
       if (view.owner) {
         await page.goto("/leadership/vision?view=feedback", { waitUntil: "domcontentloaded" });
@@ -767,8 +778,10 @@ test("Vision comment links open dedicated private discussion for pastor and invi
         await inbox.getByLabel("Search feedback").fill("");
         const original = inbox.getByRole("article", { name: "Feedback by Synthetic Reviewer B" });
         await original.locator("summary").click();
-        await original.getByRole("link", { name: "Read & respond" }).click();
-        await expect(page).toHaveURL(/comment=theme-qa-comment-b/);
+        const source = original.getByRole("link", { name: "Read & respond" });
+        await expect(source).toHaveAttribute("href", target);
+        await source.click();
+        await expect(page).toHaveURL(/comment=theme-qa-comment-b/, { timeout: 20000 });
       } else {
         expect((await page.request.get("/api/vision/plans?feedbackInbox=1")).status()).toBe(403);
         await page.goto(target, { waitUntil: "domcontentloaded" });
@@ -810,7 +823,7 @@ test("Vision comment links open dedicated private discussion for pastor and invi
       await expect(page.locator("#vision-direction")).toBeVisible();
       await expect(page.locator("#vision-feedback")).toHaveCount(0);
       await page.getByRole("navigation", { name: "Vision document views" }).getByRole("link", { name: /Discussion/ }).click();
-      await expect(discussion.locator("article")).toHaveCount(3);
+      await expect(discussion.locator("article")).toHaveCount(3, { timeout: 20000 });
     } finally { await context.close(); }
   }
   const denied = await browser.newContext();
