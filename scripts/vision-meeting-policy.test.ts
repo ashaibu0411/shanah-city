@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import { validMeetingDay, canAssignMeetingAction, meetingActionPeriod, validRecording, MAX_RECORDING_BYTES } from "../src/lib/vision-meeting-policy";
+assert.equal(validMeetingDay("2027-02-29"), false);
+assert.equal(validMeetingDay("2028-02-29"), true);
+assert.equal(validMeetingDay("2027-01-01"), true);
+assert.equal(validMeetingDay("01/01/2027"), false);
+assert.equal(canAssignMeetingAction({year:2027,status:"approved"},true), true);
+assert.equal(canAssignMeetingAction({year:2027,status:"draft"},true), false);
+assert.equal(canAssignMeetingAction({year:2027,status:"approved"},false), false);
+assert.equal(canAssignMeetingAction(null,true), false);
+assert.equal(meetingActionPeriod("one"),"meeting-one");
+assert.equal(validRecording({type:"audio/webm;codecs=opus",size:100}),true);
+assert.equal(validRecording({type:"audio/mp4",size:MAX_RECORDING_BYTES+1}),false);
+assert.equal(validRecording({type:"text/html",size:100}),false);
+console.log("Vision meeting policy passed");
