@@ -1,0 +1,6 @@
+CREATE TABLE "VisionLeadershipMeeting" ("id" TEXT PRIMARY KEY, "title" TEXT NOT NULL, "meetingOn" TEXT NOT NULL, "createdById" TEXT NOT NULL, "consentConfirmedAt" TIMESTAMP(3) NOT NULL, "minutes" TEXT NOT NULL DEFAULT '', "transcript" TEXT NOT NULL DEFAULT '', "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL);
+CREATE TABLE "VisionMeetingActionDraft" ("id" TEXT PRIMARY KEY, "meetingId" TEXT NOT NULL, "planId" TEXT NOT NULL, "assigneeId" TEXT NOT NULL, "title" TEXT NOT NULL, "description" TEXT NOT NULL, "dueOn" TEXT NOT NULL, "sourceRef" TEXT NOT NULL, "milestoneId" TEXT, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX "VisionLeadershipMeeting_createdById_meetingOn_idx" ON "VisionLeadershipMeeting" ("createdById", "meetingOn");
+CREATE INDEX "VisionMeetingActionDraft_meetingId_createdAt_idx" ON "VisionMeetingActionDraft" ("meetingId", "createdAt");
+CREATE UNIQUE INDEX "VisionMeetingActionDraft_milestoneId_key" ON "VisionMeetingActionDraft" ("milestoneId");
+ALTER TABLE "VisionMeetingActionDraft" ADD CONSTRAINT "VisionMeetingActionDraft_meetingId_fkey" FOREIGN KEY ("meetingId") REFERENCES "VisionLeadershipMeeting"("id") ON DELETE CASCADE ON UPDATE CASCADE;

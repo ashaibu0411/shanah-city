@@ -4913,3 +4913,32 @@ model PrayerFastingProgramControl {
   updatedAt DateTime @updatedAt
   updatedBy String?
 }
+
+
+model VisionLeadershipMeeting {
+  id String @id @default(cuid())
+  title String
+  meetingOn String
+  createdById String
+  consentConfirmedAt DateTime
+  minutes String @default("")
+  transcript String @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  actions VisionMeetingActionDraft[]
+  @@index([createdById, meetingOn])
+}
+model VisionMeetingActionDraft {
+  id String @id @default(cuid())
+  meetingId String
+  meeting VisionLeadershipMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  planId String
+  assigneeId String
+  title String
+  description String
+  dueOn String
+  sourceRef String
+  milestoneId String? @unique
+  createdAt DateTime @default(now())
+  @@index([meetingId, createdAt])
+}

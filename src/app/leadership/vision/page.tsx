@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getVisionActor } from "@/lib/vision-center-access-server";
 import { VisionCenterHub, type VisionCenterView } from "@/components/vision/VisionCenterHub";
@@ -22,5 +23,8 @@ export default async function VisionCenterPage({
   const { user, isOwner } = await getVisionActor();
   if (!user) redirect("/sign-in?next=/leadership/vision");
   const selectedView: VisionCenterView = view === "feedback" || view === "accountability" || view === "reports" ? view : "visions";
-  return <VisionCenterHub owner={isOwner} view={selectedView} />;
+  return <>
+    {isOwner && <div className="mx-auto max-w-5xl px-4 pt-4"><Link href="/leadership/vision/recordings" className="inline-flex rounded-lg border px-4 py-3 text-sm font-semibold">Meetings &amp; action steps →</Link></div>}
+    <VisionCenterHub owner={isOwner} view={selectedView} />
+  </>;
 }
