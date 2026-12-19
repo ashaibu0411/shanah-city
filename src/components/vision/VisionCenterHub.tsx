@@ -660,7 +660,7 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
                   const open = expandedDiscussion === c.id;
                   return <article key={c.id} id={"vision-comment-" + c.id} className={"vision-discussion-item scroll-mt-28 min-w-0 break-words " + (focusedComment === c.id && open ? "vision-discussion-selected" : "")}>
                   {focusedComment === c.id && open && <p className="vision-feedback-topic px-2 pt-1">Selected feedback</p>}
-                  <button type="button" aria-expanded={open} aria-controls={"vision-feedback-detail-" + c.id} className="vision-feedback-row vision-feedback-disclosure" onClick={() => { setExpandedDiscussion(open ? "" : c.id); if (replyToId && replyToId !== c.id) setReplyToId(""); }}>
+                  <button type="button" aria-expanded={open} aria-controls={"vision-feedback-detail-" + c.id} className="vision-feedback-row vision-feedback-disclosure" onClick={() => setExpandedDiscussion(open ? "" : c.id)}>
                     <FeedbackRowContent comment={c} expanded={open} showSection/>
                   </button>
                   {open && <div id={"vision-feedback-detail-" + c.id} className="vision-feedback-detail space-y-2">

@@ -717,14 +717,16 @@ test("Senior Pastor vision meeting consolidates feedback and flags calendar clas
 });
 
 test("Vision comment links open dedicated private discussion for pastor and invited reviewer", async ({ browser }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   const artifacts = path.join(ARTIFACTS, "vision-discussion");
   mkdirSync(artifacts, { recursive: true });
   const plan = "/leadership/vision/theme-qa-vision-a";
   const target = plan + "?comment=theme-qa-comment-b";
   for (const view of [
     { name: "phone-light", width: 390, height: 844, theme: "light", owner: true },
+    { name: "phone-dark-owner", width: 390, height: 844, theme: "dark", owner: true },
     { name: "phone-dark", width: 390, height: 844, theme: "dark", owner: false },
+    { name: "desktop-light-owner", width: 1280, height: 900, theme: "light", owner: true },
     { name: "desktop-light", width: 1280, height: 900, theme: "light", owner: false },
     { name: "desktop-dark", width: 1280, height: 900, theme: "dark", owner: true },
   ]) {
