@@ -60,6 +60,19 @@ function feedbackSectionName(key: string) {
   return key;
 }
 
+function FeedbackRowContent({ comment, expanded = false, showSection = false }: { comment: Comment; expanded?: boolean; showSection?: boolean }) {
+  const initials = comment.authorName.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(name => name[0]).join("").toUpperCase();
+  return <>
+    <span className="vision-feedback-avatar" aria-hidden="true">{initials || "?"}</span>
+    <span className="vision-feedback-copy">
+      <span className="vision-feedback-meta"><strong>{comment.authorName}</strong><time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Denver" })}</time></span>
+      <span className={"vision-feedback-body" + (expanded ? " vision-feedback-body-full" : "")}>{comment.body}</span>
+      {showSection && <span className="vision-feedback-topic">{feedbackSectionName(comment.sectionKey)}</span>}
+    </span>
+    <span className="vision-feedback-end"><span className="vision-feedback-status" data-status={comment.kind === "question" ? "question" : comment.decision}>{comment.kind === "question" ? "Question" : comment.decision}</span><span className={"vision-feedback-chevron" + (expanded ? " is-open" : "")} aria-hidden="true"/></span>
+  </>;
+}
+
 export function VisionCenterHub({ owner, planId, view = "visions", discussion = false, commentId = "" }: { owner: boolean; planId?: string; view?: VisionCenterView; discussion?: boolean; commentId?: string }) {
   const router = useRouter();
   const detailPath = planId ? "/leadership/vision/" + encodeURIComponent(planId) : "";
@@ -73,6 +86,8 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
   const [feedbackSearch, setFeedbackSearch] = useState("");
   const [feedbackInbox, setFeedbackInbox] = useState<InboxFeedback[]>([]);
   const [feedbackFilter, setFeedbackFilter] = useState("all");
+  const [groupOverrides, setGroupOverrides] = useState<Record<string, boolean>>({});
+  const [expandedDiscussion, setExpandedDiscussion] = useState(commentId);
   const [feedbackError, setFeedbackError] = useState("");
   const [focusedComment, setFocusedComment] = useState(commentId);
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -151,6 +166,7 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
   }, [owner, planId, activeView]);
   useEffect(() => {
     setFocusedComment(commentId);
+    setExpandedDiscussion(commentId);
     setDiscussionSearch("");
     setDiscussionFilter("all");
   }, [commentId, planId]);
@@ -201,12 +217,14 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
 
   const myAssignment = selected?.assignments?.[0];
   const pendingFeedback = feedbackInbox.filter(c => c.kind === "idea" && c.decision === "pending").length;
-  const feedbackByPlan = new Map<string, { title: string; entries: InboxFeedback[] }>();
+  const feedbackByPlan = new Map<string, { title: string; ministry: string; entries: InboxFeedback[] }>();
   for (const c of feedbackInbox) {
     const matchesFilter = feedbackFilter === "all" || (feedbackFilter === "question" ? c.kind === "question" : c.kind === "idea" && (feedbackFilter === "pending" ? c.decision === "pending" : c.decision !== "pending"));
-    const matchesSearch = `${c.authorName} ${c.plan.title} ${feedbackSectionName(c.sectionKey)} ${c.body}`.toLowerCase().includes(feedbackSearch.trim().toLowerCase());
+    const plan = plans.find(p => p.id === c.planId);
+    const ministry = ministries.find(m => m.key === plan?.ministryKey)?.title || c.plan.title.replace(/^2027\s+/i, "").replace(/\s*[—–·-]?\s*vision(?:\s.*)?$/i, "").trim() || c.plan.title;
+    const matchesSearch = `${c.authorName} ${c.plan.title} ${ministry} ${feedbackSectionName(c.sectionKey)} ${c.body}`.toLowerCase().includes(feedbackSearch.trim().toLowerCase());
     if (!matchesFilter || !matchesSearch) continue;
-    const group = feedbackByPlan.get(c.planId) || { title: c.plan.title, entries: [] };
+    const group = feedbackByPlan.get(c.planId) || { title: c.plan.title, ministry, entries: [] };
     group.entries.push(c);
     feedbackByPlan.set(c.planId, group);
   }
@@ -268,6 +286,7 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
     setCommentKind("question");
     setCommentText(old => old || ("Reply to " + c.authorName + ": "));
     setReplyToId(c.id);
+    setExpandedDiscussion(c.id);
     setShowComposer(true);
   }
   const feedbackForm = selected && showComposer ? (
@@ -315,32 +334,33 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
       {notice && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">{notice}</p>}
       <div className="space-y-5">
-        {!planId && owner && activeView === "feedback" && <section className={panel + " space-y-4"} id="feedback-inbox">
+        {!planId && owner && activeView === "feedback" && <section className={panel + " vision-feedback-inbox space-y-3"} id="feedback-inbox">
           <h2>Leadership feedback</h2>
-          {!feedbackLoading && !feedbackError && <p className="vision-muted">{pendingFeedback} pending suggestions among the latest {feedbackInbox.length} feedback entries.</p>}
-          <label className="block text-sm font-semibold">Search feedback
-            <input type="search" className={field + " mt-1"} value={feedbackSearch} onChange={e => setFeedbackSearch(e.target.value)} placeholder="Pastor, vision, topic or comment" />
-          </label>
-          <select aria-label="Filter feedback" className={field} value={feedbackFilter} onChange={e => setFeedbackFilter(e.target.value)}>
-            <option value="all">All feedback</option><option value="pending">Pending suggestions</option><option value="question">Questions</option><option value="reviewed">Reviewed suggestions</option>
-          </select>
+          {!feedbackLoading && !feedbackError && <p className="vision-muted">{feedbackInbox.length} recent entries · {pendingFeedback} pending suggestions</p>}
+          <label className="sr-only" htmlFor="vision-inbox-search">Search feedback</label>
+          <input id="vision-inbox-search" type="search" className="vision-feedback-search" value={feedbackSearch} onChange={e => { setFeedbackSearch(e.target.value); setGroupOverrides({}); }} placeholder="Search feedback" />
+          <div className="vision-feedback-filters" role="group" aria-label="Filter feedback">
+            {([["all", "All"], ["pending", "Pending"], ["question", "Questions"], ["reviewed", "Reviewed"]] as const).map(([value, label]) =>
+              <button type="button" key={value} aria-pressed={feedbackFilter === value} onClick={() => { setFeedbackFilter(value); setGroupOverrides({}); }}>{label}</button>)}
+          </div>
           {feedbackLoading && <p role="status">Loading feedback…</p>}
           {feedbackError && <p role="alert">{feedbackError}</p>}
           {!feedbackLoading && !feedbackError && feedbackByPlan.size === 0 && <p role="status">No feedback matches your filters.</p>}
-          {!feedbackLoading && !feedbackError && Array.from(feedbackByPlan, ([id, group]) => (
-            <div key={id} className="vision-feedback-group min-w-0">
-              <h3>{group.title}</h3>
-              {group.entries.map(c => <Link key={c.id} href={"/leadership/vision/" + encodeURIComponent(c.planId) + "?comment=" + encodeURIComponent(c.id)} className="vision-feedback-row">
-                <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-                  <strong className="min-w-0 break-words">{c.authorName}</strong>
-                  <span className="vision-muted capitalize">{c.kind === "idea" ? c.decision : "Question"}</span>
-                </div>
-                <p className="vision-muted">{feedbackSectionName(c.sectionKey)} · {new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Denver" })}</p>
-                <p className="line-clamp-2 whitespace-pre-wrap break-words">{c.body}</p>
-                <span className="vision-action">Read & respond →</span>
-              </Link>)}
-            </div>
-          ))}
+          {!feedbackLoading && !feedbackError && Array.from(feedbackByPlan, ([id, group], index) => {
+            const open = groupOverrides[id] ?? (index === 0 || Boolean(feedbackSearch.trim()) || feedbackFilter !== "all");
+            const pending = group.entries.filter(c => c.kind === "idea" && c.decision === "pending").length;
+            return <div key={id} className="vision-feedback-group min-w-0">
+              <h3><button type="button" className="vision-feedback-group-toggle" aria-expanded={open} aria-controls={"vision-inbox-group-" + id} title={group.title} onClick={() => setGroupOverrides(old => ({ ...old, [id]: !open }))}>
+                <span className="min-w-0"><span className="block break-words">{group.ministry}</span><span className="vision-feedback-topic">{group.entries.length} {group.entries.length === 1 ? "entry" : "entries"}{pending > 0 ? " · " + pending + " pending" : ""}</span></span>
+                <span className={"vision-feedback-chevron" + (open ? " is-open" : "")} aria-hidden="true"/>
+              </button></h3>
+              <div id={"vision-inbox-group-" + id} hidden={!open}>
+                {group.entries.map(c => <Link key={c.id} href={"/leadership/vision/" + encodeURIComponent(c.planId) + "?comment=" + encodeURIComponent(c.id)} className="vision-feedback-row">
+                  <FeedbackRowContent comment={c} showSection={c.sectionKey !== "general"}/>
+                </Link>)}
+              </div>
+            </div>;
+          })}
         </section>}
         {!planId && activeView === "accountability" && (owner ? <VisionAccountabilityOverview /> : <MyLeadershipDashboard plans={plans} />)}
         {!planId && activeView === "accountability" && <VisionMyUpcoming />}
@@ -621,32 +641,29 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
                 </section>
               ) : null}
               </>}
-              {discussion && <section id="vision-feedback" className={panel + " vision-discussion scroll-mt-24 space-y-4"}>
+              {discussion && <section id="vision-feedback" className={panel + " vision-discussion scroll-mt-24 space-y-3"}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2>Questions &amp; suggestions</h2>
                   <button type="button" className={button} onClick={() => { setReplyToId(""); setShowComposer(true); }}>Add feedback</button>
                 </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="block text-sm font-semibold">Search discussion
-                    <input type="search" className={field + " mt-1"} value={discussionSearch} onChange={e => { setDiscussionSearch(e.target.value); setReplyToId(""); }} placeholder="Name, topic or feedback" />
-                  </label>
-                  <label className="block text-sm font-semibold">Filter discussion
-                    <select className={field + " mt-1"} value={discussionFilter} onChange={e => { setDiscussionFilter(e.target.value); setReplyToId(""); }}>
-                      <option value="all">All feedback</option><option value="question">Questions</option><option value="suggestion">Suggestions</option><option value="pending">Pending suggestions</option><option value="reviewed">Reviewed suggestions</option>
-                    </select>
-                  </label>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <label className="sr-only" htmlFor="vision-discussion-search">Search discussion</label>
+                  <input id="vision-discussion-search" type="search" className="vision-feedback-search" value={discussionSearch} onChange={e => { setDiscussionSearch(e.target.value); setReplyToId(""); }} placeholder="Search discussion" />
+                  <select aria-label="Filter discussion" className="vision-feedback-search" value={discussionFilter} onChange={e => { setDiscussionFilter(e.target.value); setReplyToId(""); }}>
+                    <option value="all">All feedback</option><option value="question">Questions</option><option value="suggestion">Suggestions</option><option value="pending">Pending suggestions</option><option value="reviewed">Reviewed suggestions</option>
+                  </select>
                 </div>
                 {showComposer && !replyToId && feedbackForm}
                 {commentId && !selected.comments?.some(c => c.id === commentId) && <p role="status" className="vision-muted">This feedback is no longer available. You can still read the discussion.</p>}
                 {discussionComments.length === 0 && <p role="status" className="vision-muted">{selected.comments?.length ? "No feedback matches your search." : "No discussion yet."}</p>}
-                {discussionComments.map(c => <article key={c.id} id={"vision-comment-" + c.id} className={"vision-discussion-item scroll-mt-28 min-w-0 space-y-2 break-words " + (focusedComment === c.id ? "vision-discussion-selected" : "")}>
-                  {focusedComment === c.id && <p className="vision-muted font-semibold">Selected feedback</p>}
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <h3 className="font-sans">{c.authorName}</h3>
-                    <time dateTime={c.createdAt} className="vision-muted">{new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Denver" })}</time>
-                  </div>
-                  <p className="vision-muted">{c.kind === "idea" ? "Suggestion" : "Question"} — {feedbackSectionName(c.sectionKey)}</p>
-                  <p className="whitespace-pre-wrap break-words text-[17px] leading-[1.65] text-slate-900 dark:text-slate-100">{c.body}</p>
+                {discussionComments.map(c => {
+                  const open = expandedDiscussion === c.id;
+                  return <article key={c.id} id={"vision-comment-" + c.id} className={"vision-discussion-item scroll-mt-28 min-w-0 break-words " + (focusedComment === c.id && open ? "vision-discussion-selected" : "")}>
+                  {focusedComment === c.id && open && <p className="vision-feedback-topic px-2 pt-1">Selected feedback</p>}
+                  <button type="button" aria-expanded={open} aria-controls={"vision-feedback-detail-" + c.id} className="vision-feedback-row vision-feedback-disclosure" onClick={() => { setExpandedDiscussion(open ? "" : c.id); if (replyToId && replyToId !== c.id) setReplyToId(""); }}>
+                    <FeedbackRowContent comment={c} expanded={open} showSection/>
+                  </button>
+                  {open && <div id={"vision-feedback-detail-" + c.id} className="vision-feedback-detail space-y-2">
                   {c.referenceUrl && <a href={c.referenceUrl} target="_blank" rel="noopener noreferrer" className="mt-3 block break-all text-base font-bold text-blue-700 dark:text-blue-300 underline">Open creative reference</a>}
                   {c.kind === "idea" && <p className="mt-3 break-words text-base font-bold capitalize text-slate-700 dark:text-slate-200">Pastoral decision: {c.decision}{c.decisionNote ? " — " + c.decisionNote : ""}</p>}
                   {owner && c.kind === "idea" && <div className="mt-3 space-y-2">
@@ -665,7 +682,9 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
                   </div>}
                   <button type="button" className="vision-action min-h-11 px-1 text-left" onClick={() => startReply(c)}>Respond</button>
                   {showComposer && replyToId === c.id && feedbackForm}
-                </article>)}
+                  </div>}
+                </article>;
+                })}
 
               </section>}
             </>

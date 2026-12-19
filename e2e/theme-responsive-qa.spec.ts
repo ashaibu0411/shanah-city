@@ -738,7 +738,29 @@ test("Vision comment links open dedicated private discussion for pastor and invi
         const login = await page.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } });
         expect(login.ok()).toBeTruthy();
       }
-      await page.goto(target, { waitUntil: "domcontentloaded" });
+      if (view.owner) {
+        await page.goto("/leadership/vision?view=feedback", { waitUntil: "domcontentloaded" });
+        const inbox = page.locator("#feedback-inbox");
+        await expect(inbox.getByRole("heading", { name: "Leadership feedback" })).toBeVisible();
+        const group = inbox.getByRole("button", { name: /Young Adults/ });
+        await expect(group).toHaveAttribute("aria-expanded", "true");
+        await expect(inbox.locator(".vision-feedback-row:visible")).toHaveCount(2);
+        await expect(inbox.getByRole("button", { name: /Men of Legacy/ })).toHaveAttribute("aria-expanded", "false");
+        await page.evaluate(() => document.fonts.ready);
+        await inbox.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: path.join(artifacts, view.name + "-compact-inbox.png") });
+        await inbox.getByRole("button", { name: "Questions", exact: true }).click();
+        await expect(inbox.locator(".vision-feedback-row:visible")).toHaveCount(1);
+        await inbox.getByRole("button", { name: "All", exact: true }).click();
+        await inbox.getByLabel("Search feedback").fill("Men-only");
+        await expect(inbox.locator(".vision-feedback-row:visible")).toHaveCount(1);
+        await inbox.getByLabel("Search feedback").fill("");
+        await inbox.getByRole("link", { name: /Synthetic feedback B/ }).click();
+        await expect(page).toHaveURL(/comment=theme-qa-comment-b/);
+      } else {
+        expect((await page.request.get("/api/vision/plans?feedbackInbox=1")).status()).toBe(403);
+        await page.goto(target, { waitUntil: "domcontentloaded" });
+      }
       const discussion = page.locator("#vision-feedback");
       await expect(discussion.getByRole("heading", { name: "Questions & suggestions" })).toBeVisible();
       await expect(discussion.locator("article").first()).toHaveAttribute("id", "vision-comment-theme-qa-comment-b");
@@ -747,7 +769,13 @@ test("Vision comment links open dedicated private discussion for pastor and invi
       await expect(discussion.getByText("Synthetic Men-only feedback.")).toHaveCount(0);
       if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
       else await expect(page.locator("html")).not.toHaveClass(/dark/);
-      await expect(discussion.getByRole("button", { name: "accepted", exact: true })).toHaveCount(view.owner ? 1 : 0);
+      await expect(discussion.getByRole("button", { name: "accepted", exact: true })).toHaveCount(0);
+      const suggestion = discussion.locator("#vision-comment-theme-qa-comment-a");
+      await suggestion.getByRole("button", { name: /Synthetic Reviewer A/ }).click();
+      await expect(suggestion.getByRole("button", { name: "accepted", exact: true })).toHaveCount(view.owner ? 1 : 0);
+      await expect(discussion.locator("#vision-comment-theme-qa-comment-b button[aria-expanded]")).toHaveAttribute("aria-expanded", "false");
+      await discussion.locator("#vision-comment-theme-qa-comment-b button[aria-expanded]").click();
+      await expect(discussion.locator("#vision-comment-theme-qa-comment-b button[aria-expanded]")).toHaveAttribute("aria-expanded", "true");
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: path.join(artifacts, view.name + "-discussion.png") });
