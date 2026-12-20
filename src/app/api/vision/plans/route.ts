@@ -207,6 +207,40 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ assignedCount });
   }
+  if (action === "invite-reviewers") {
+    const planId = safeVisionString(body.planId, 100);
+    // Validate the entire batch before granting access to anyone.
+    if (!Array.isArray(body.userIds) || body.userIds.length < 1 || body.userIds.length > 50 ||
+        body.userIds.some((id: unknown) => typeof id !== "string" || !id.trim() || id.length > 120)) {
+      return invalid("Choose between 1 and 50 registered member accounts.");
+    }
+    const userIds = [...new Set<string>(body.userIds)];
+    if (userIds.includes(user.id)) return invalid("The Senior Pastor already has access.");
+    const plan = await prisma.visionPlan.findUnique({ where: { id: planId }, select: { year: true, status: true } });
+    if (!plan || plan.year !== 2027 || plan.status === "approved") return invalid("Choose a working 2027 vision proposal.");
+    const members = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true } });
+    if (members.length !== userIds.length) return invalid("One or more selected accounts no longer exist. Search again.");
+    // Do not overwrite deadlines, submitted responses or existing assignments.
+    // The unique plan/user constraint also prevents duplicate notifications on concurrent requests.
+    const invited = await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "VisionPlan" WHERE "id" = ${planId} FOR UPDATE`;
+      const current = await tx.visionPlan.findUnique({ where: { id: planId }, select: { year: true, status: true } });
+      if (!current || current.year !== 2027 || current.status === "approved") return null;
+      const created = await tx.visionAssignment.createManyAndReturn({
+        data: userIds.map(userId => ({ planId, userId })),
+        skipDuplicates: true,
+        select: { userId: true },
+      });
+      if (created.length) await tx.visionAuditEvent.createMany({
+        data: created.map(({ userId }) => ({ planId, actorId: user.id, action: "assigned", detail: userId })),
+      });
+      return created.map(row => row.userId);
+    });
+    if (!invited) return invalid("This proposal is no longer open for review.");
+    // Reuse the existing private invitation channel, only after assignments commit.
+    await Promise.all(invited.map(id => notifyVisionLeader(id, planId, "assigned")));
+    return NextResponse.json({ invitedCount: invited.length, existingCount: userIds.length - invited.length }, { headers: { "Cache-Control": "private, no-store" } });
+  }
   if (action === "assign") {
     const planId = safeVisionString(body.planId, 100);
     const userId = safeVisionString(body.userId, 120);
