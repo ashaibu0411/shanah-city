@@ -7,6 +7,7 @@ import { generateMinutesDraft } from "@/lib/vision-meeting-assistant";
 import {
   generateVisionMeetingDraft,
   isVisionMeetingAIConfigured,
+  visionMeetingAIConfigHint,
   transcribeVisionMeetingAudio,
 } from "@/lib/vision-meeting-ai";
 import { readPrivateVisionMeetingRecording } from "@/lib/vision-meeting-private-storage";
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 const response = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 const fail = (error: string, status = 400) => response({ error }, status);
+const transcriptionFailure = (error: string) => response({ error }, 502);
 
 function participantHasUser(participants: unknown, userId: string) {
   if (!Array.isArray(participants)) return false;
@@ -32,8 +34,13 @@ function canAccessMeeting(
   isOwner: boolean,
 ) {
   if (isOwner) return true;
+  if (meeting.ministryKey === "cares") return false;
   if (meeting.createdById === userId) return true;
   return participantHasUser(meeting.participants, userId);
+}
+
+function meetingProcessingLocked(meeting: { transcriptStatus: string; recordingStatus: string }) {
+  return meeting.transcriptStatus === "processing" || meeting.recordingStatus === "processing";
 }
 
 const meetingInclude = {
@@ -171,29 +178,51 @@ export async function POST(request: Request) {
     if (!canEditMeeting) return fail("Only meeting owners can edit notes.", 403);
     const minutes = safeVisionString(data.minutes, 60000);
     const transcript = safeVisionString(data.transcript, 150000);
-    const minutesChanged = minutes !== meeting.minutes;
-    const transcriptChanged = transcript !== meeting.transcript;
-    const approvalInvalidated = Boolean(meeting.approvedAt && (minutesChanged || transcriptChanged));
-    const updated = await prisma.$transaction(async (tx) => {
-      const nextMeeting = await tx.visionLeadershipMeeting.update({
-        where: { id },
-        data: {
-          minutes,
-          transcript,
-          transcriptStatus: transcript ? "draft" : meeting.transcriptStatus,
-          minutesStatus: minutes ? "draft" : meeting.minutesStatus,
-          ...(approvalInvalidated ? { approvedById: null, approvedAt: null, releasedAt: null } : {}),
-        },
-        include: meetingInclude,
-      });
-      if (approvalInvalidated) {
-        await tx.visionMeetingActionDraft.updateMany({
-          where: { meetingId: id, milestoneId: null },
-          data: { status: "draft", approvedById: null, approvedAt: null },
+    let approvalInvalidated = false;
+    let updated: Awaited<ReturnType<typeof prisma.visionLeadershipMeeting.update>>;
+    try {
+      updated = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
+        const locked = await tx.visionLeadershipMeeting.findUnique({
+          where: { id },
+          select: {
+            approvedAt: true,
+            minutes: true,
+            transcript: true,
+            transcriptStatus: true,
+            recordingStatus: true,
+          },
         });
-      }
-      return nextMeeting;
-    });
+        if (!locked) throw new Error("Meeting not found.");
+        if (meetingProcessingLocked(locked)) throw new Error("Meeting processing is in progress.");
+        const minutesChanged = minutes !== locked.minutes;
+        const transcriptChanged = transcript !== locked.transcript;
+        approvalInvalidated = Boolean(locked.approvedAt && (minutesChanged || transcriptChanged));
+        const nextMeeting = await tx.visionLeadershipMeeting.update({
+          where: { id },
+          data: {
+            minutes,
+            transcript,
+            transcriptStatus: transcript ? "draft" : locked.transcriptStatus,
+            minutesStatus: "draft",
+            ...(approvalInvalidated ? { approvedById: null, approvedAt: null, releasedAt: null } : {}),
+          },
+          include: meetingInclude,
+        });
+        if (approvalInvalidated) {
+          await tx.visionMeetingActionDraft.updateMany({
+            where: { meetingId: id, milestoneId: null },
+            data: { status: "draft", approvedById: null, approvedAt: null },
+          });
+        }
+        return nextMeeting;
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to save notes.";
+      if (message === "Meeting not found.") return fail(message, 404);
+      if (message === "Meeting processing is in progress.") return fail(message, 409);
+      return fail("Unable to save notes.", 500);
+    }
     return response({
       meeting: updated,
       approvalInvalidated,
@@ -208,128 +237,237 @@ export async function POST(request: Request) {
       transcript: safeVisionString(data.transcript, 150000) || meeting.transcript,
       existingMinutes: meeting.minutes,
     });
-    const updated = await prisma.$transaction(async (tx) => {
-      const nextMeeting = await tx.visionLeadershipMeeting.update({
-        where: { id },
-        data: {
-          minutes: draftMinutes,
-          minutesStatus: "draft",
-          transcriptStatus: "draft",
-          ...(meeting.approvedAt ? { approvedById: null, approvedAt: null, releasedAt: null } : {}),
-        },
-        include: meetingInclude,
-      });
-      if (meeting.approvedAt) {
-        await tx.visionMeetingActionDraft.updateMany({
-          where: { meetingId: id, milestoneId: null },
-          data: { status: "draft", approvedById: null, approvedAt: null },
+    let approvalInvalidated = false;
+    let updated: Awaited<ReturnType<typeof prisma.visionLeadershipMeeting.update>>;
+    try {
+      updated = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
+        const locked = await tx.visionLeadershipMeeting.findUnique({
+          where: { id },
+          select: { approvedAt: true, transcriptStatus: true, recordingStatus: true },
         });
-      }
-      return nextMeeting;
-    });
-    return response({
-      meeting: updated,
-      approvalInvalidated: Boolean(meeting.approvedAt),
-    });
-  }
-
-  if (action === "request-transcription") {
-    if (!canEditMeeting) return fail("Only authorized meeting editors can request transcription.", 403);
-    const hasConsent = Boolean(meeting.consentConfirmedAt);
-    if (!hasConsent) return fail("Recording and transcription require documented participant consent.");
-    if (!isVisionMeetingAIConfigured()) {
-      return fail("AI transcription is not configured for this environment.", 503);
-    }
-    const requestedRecordingId = safeVisionString(data.recordingId, 100);
-    const recording = requestedRecordingId
-      ? await prisma.visionMeetingRecording.findFirst({
-          where: { id: requestedRecordingId, meetingId: id },
-          orderBy: { createdAt: "desc" },
-        })
-      : await prisma.visionMeetingRecording.findFirst({
-          where: { meetingId: id },
-          orderBy: { createdAt: "desc" },
-        });
-    if (!recording) return fail("Upload a recording before requesting transcription.", 409);
-    const bytes = await readPrivateVisionMeetingRecording(recording.storageRef);
-    if (!bytes) return fail("Uploaded recording could not be read from private storage.", 409);
-    await prisma.visionLeadershipMeeting.update({
-      where: { id },
-      data: { transcriptStatus: "processing", recordingStatus: "processing" },
-    });
-    const transcriptResult = await transcribeVisionMeetingAudio({
-      bytes,
-      fileName: recording.fileName,
-      contentType: recording.contentType,
-    });
-    const knownMinistries = await prisma.visionPlan.findMany({
-      where: { year: 2027 },
-      select: { ministryKey: true },
-    });
-    const aiDraft = await generateVisionMeetingDraft({
-      transcript: transcriptResult.transcript,
-      meetingTitle: meeting.title,
-      meetingOn: meeting.meetingOn,
-      knownMinistries: knownMinistries.map((plan) => plan.ministryKey),
-    });
-    const approvalInvalidated = Boolean(meeting.approvedAt);
-    const updated = await prisma.$transaction(async (tx) => {
-      await tx.visionMeetingTranscriptDraft.create({
-        data: {
-          meetingId: id,
-          sourceRecordingId: recording.id,
-          provider: `${transcriptResult.provider}+${aiDraft.provider}`,
-          model: `${transcriptResult.model}+${aiDraft.model}`,
-          status: "draft",
-          transcriptText: transcriptResult.transcript,
-          minutesMarkdown: aiDraft.minutesMarkdown,
-          extractedJson: {
-            ministries: aiDraft.ministries,
-            decisions: aiDraft.decisions,
-            recommendations: aiDraft.recommendations,
-            actionItems: aiDraft.actionItems,
+        if (!locked) throw new Error("Meeting not found.");
+        if (meetingProcessingLocked(locked)) throw new Error("Meeting processing is in progress.");
+        approvalInvalidated = Boolean(locked.approvedAt);
+        const nextMeeting = await tx.visionLeadershipMeeting.update({
+          where: { id },
+          data: {
+            minutes: draftMinutes,
+            minutesStatus: "draft",
+            transcriptStatus: "draft",
+            ...(approvalInvalidated ? { approvedById: null, approvedAt: null, releasedAt: null } : {}),
           },
-          createdById: user.id,
-        },
-      });
-      if (approvalInvalidated) {
-        await tx.visionMeetingActionDraft.updateMany({
-          where: { meetingId: id, milestoneId: null },
-          data: { status: "draft", approvedById: null, approvedAt: null },
+          include: meetingInclude,
         });
-      }
-      return tx.visionLeadershipMeeting.update({
-        where: { id },
-        data: {
-          transcript: transcriptResult.transcript,
-          minutes: aiDraft.minutesMarkdown,
-          transcriptStatus: "draft",
-          minutesStatus: "draft",
-          recordingStatus: "uploaded",
-          ...(approvalInvalidated ? { approvedById: null, approvedAt: null, releasedAt: null } : {}),
-        },
-        include: meetingInclude,
+        if (approvalInvalidated) {
+          await tx.visionMeetingActionDraft.updateMany({
+            where: { meetingId: id, milestoneId: null },
+            data: { status: "draft", approvedById: null, approvedAt: null },
+          });
+        }
+        return nextMeeting;
       });
-    });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to generate minutes draft.";
+      if (message === "Meeting not found.") return fail(message, 404);
+      if (message === "Meeting processing is in progress.") return fail(message, 409);
+      return fail("Unable to generate minutes draft.", 500);
+    }
     return response({
       meeting: updated,
       approvalInvalidated,
     });
   }
 
+  if (action === "request-transcription") {
+    if (!canEditMeeting) return fail("Only authorized meeting editors can request transcription.", 403);
+    if (!isVisionMeetingAIConfigured()) {
+      return fail(visionMeetingAIConfigHint(), 503);
+    }
+    const requestedRecordingId = safeVisionString(data.recordingId, 100);
+    const start = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
+      const lockedMeeting = await tx.visionLeadershipMeeting.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          title: true,
+          meetingOn: true,
+          consentConfirmedAt: true,
+          transcriptStatus: true,
+          recordingStatus: true,
+        },
+      });
+      if (!lockedMeeting) return { error: "Meeting not found." as const };
+      if (!lockedMeeting.consentConfirmedAt) {
+        return { error: "Recording and transcription require documented participant consent." as const };
+      }
+      if (meetingProcessingLocked(lockedMeeting)) {
+        return { error: "Another transcription or recording workflow is already processing for this meeting." as const };
+      }
+      const recording = requestedRecordingId
+        ? await tx.visionMeetingRecording.findFirst({
+            where: { id: requestedRecordingId, meetingId: id },
+            orderBy: { createdAt: "desc" },
+          })
+        : await tx.visionMeetingRecording.findFirst({
+            where: { meetingId: id },
+            orderBy: { createdAt: "desc" },
+          });
+      if (!recording) return { error: "Upload a recording before requesting transcription." as const };
+      await tx.visionLeadershipMeeting.update({
+        where: { id },
+        data: { transcriptStatus: "processing", recordingStatus: "processing" },
+      });
+      return {
+        meetingTitle: lockedMeeting.title,
+        meetingOn: lockedMeeting.meetingOn,
+        recording: {
+          id: recording.id,
+          storageRef: recording.storageRef,
+          fileName: recording.fileName,
+          contentType: recording.contentType,
+        },
+      };
+    });
+    if ("error" in start) {
+      const message = start.error || "Unable to start transcription.";
+      return fail(message, message === "Meeting not found." ? 404 : 409);
+    }
+    const bytes = await readPrivateVisionMeetingRecording(start.recording.storageRef);
+    if (!bytes) {
+      await prisma.visionLeadershipMeeting.update({
+        where: { id },
+        data: { transcriptStatus: "draft", recordingStatus: "uploaded" },
+      });
+      return fail("Uploaded recording could not be read from private storage.", 409);
+    }
+    try {
+      const transcriptResult = await transcribeVisionMeetingAudio({
+        bytes,
+        fileName: start.recording.fileName,
+        contentType: start.recording.contentType,
+      });
+      const knownMinistries = await prisma.visionPlan.findMany({
+        where: { year: 2027 },
+        select: { ministryKey: true },
+      });
+      const aiDraft = await generateVisionMeetingDraft({
+        transcript: transcriptResult.transcript,
+        meetingTitle: start.meetingTitle,
+        meetingOn: start.meetingOn,
+        knownMinistries: knownMinistries.map((plan) => plan.ministryKey),
+      });
+      let approvalInvalidated = false;
+      const updated = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
+        const locked = await tx.visionLeadershipMeeting.findUnique({
+          where: { id },
+          select: { approvedAt: true, transcriptStatus: true, recordingStatus: true },
+        });
+        if (!locked) throw new Error("Meeting not found.");
+        if (!meetingProcessingLocked(locked)) throw new Error("Meeting is no longer in transcription processing state.");
+        approvalInvalidated = Boolean(locked.approvedAt);
+        await tx.visionMeetingTranscriptDraft.create({
+          data: {
+            meetingId: id,
+            sourceRecordingId: start.recording.id,
+            provider: `${transcriptResult.provider}+${aiDraft.provider}`,
+            model: `${transcriptResult.model}+${aiDraft.model}`,
+            status: "draft",
+            transcriptText: transcriptResult.transcript,
+            minutesMarkdown: aiDraft.minutesMarkdown,
+            extractedJson: {
+              ministries: aiDraft.ministries,
+              decisions: aiDraft.decisions,
+              recommendations: aiDraft.recommendations,
+              actionItems: aiDraft.actionItems,
+            },
+            createdById: user.id,
+          },
+        });
+        if (approvalInvalidated) {
+          await tx.visionMeetingActionDraft.updateMany({
+            where: { meetingId: id, milestoneId: null },
+            data: { status: "draft", approvedById: null, approvedAt: null },
+          });
+        }
+        return tx.visionLeadershipMeeting.update({
+          where: { id },
+          data: {
+            transcript: transcriptResult.transcript,
+            minutes: aiDraft.minutesMarkdown,
+            transcriptStatus: "draft",
+            minutesStatus: "draft",
+            recordingStatus: "uploaded",
+            ...(approvalInvalidated ? { approvedById: null, approvedAt: null, releasedAt: null } : {}),
+          },
+          include: meetingInclude,
+        });
+      });
+      return response({
+        meeting: updated,
+        approvalInvalidated,
+      });
+    } catch (error) {
+      await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
+        const locked = await tx.visionLeadershipMeeting.findUnique({
+          where: { id },
+          select: { transcriptStatus: true, recordingStatus: true },
+        });
+        if (!locked) return;
+        if (!meetingProcessingLocked(locked)) return;
+        await tx.visionLeadershipMeeting.update({
+          where: { id },
+          data: { transcriptStatus: "draft", recordingStatus: "uploaded" },
+        });
+      });
+      const message =
+        error instanceof Error ? error.message : "Transcription failed. Retry with a shorter recording or try again.";
+      if (message === "Meeting is no longer in transcription processing state.") {
+        return fail("Transcription state changed. Re-open the meeting and retry.", 409);
+      }
+      return transcriptionFailure(message);
+    }
+  }
+
   if (action === "approve-minutes") {
     if (!isOwner) return fail("Only the Senior Pastor can approve minutes.", 403);
-    return response({
-      meeting: await prisma.visionLeadershipMeeting.update({
-        where: { id },
-        data: { approvedById: user.id, approvedAt: new Date(), minutesStatus: "approved", transcriptStatus: "reviewed" },
-        include: meetingInclude,
-      }),
-    });
+    let updated: Awaited<ReturnType<typeof prisma.visionLeadershipMeeting.update>>;
+    try {
+      updated = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
+        const locked = await tx.visionLeadershipMeeting.findUnique({
+          where: { id },
+          select: { transcriptStatus: true, recordingStatus: true, minutes: true },
+        });
+        if (!locked) throw new Error("Meeting not found.");
+        if (meetingProcessingLocked(locked)) throw new Error("Wait for processing to finish before approving minutes.");
+        if (!safeVisionString(locked.minutes, 60000)) {
+          throw new Error("Add minutes before requesting approval.");
+        }
+        return tx.visionLeadershipMeeting.update({
+          where: { id },
+          data: { approvedById: user.id, approvedAt: new Date(), minutesStatus: "approved", transcriptStatus: "reviewed" },
+          include: meetingInclude,
+        });
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to approve minutes.";
+      if (message === "Meeting not found.") return fail(message, 404);
+      if (message === "Wait for processing to finish before approving minutes.") return fail(message, 409);
+      if (message === "Add minutes before requesting approval.") return fail(message, 409);
+      return fail("Unable to approve minutes.", 500);
+    }
+    return response({ meeting: updated });
   }
 
   if (action === "draft-action") {
     if (!canEditMeeting) return fail("Only meeting owners can draft actions.", 403);
+    if (meetingProcessingLocked(meeting)) {
+      return fail("Wait for transcription processing to complete before drafting action items.", 409);
+    }
     const planId = safeVisionString(data.planId, 100);
     const assigneeId = safeVisionString(data.assigneeId, 130);
     const title = safeVisionString(data.title, 180);
@@ -362,12 +500,18 @@ export async function POST(request: Request) {
     if (!meeting.actions.some((item) => item.id === draftId)) return fail("Action not found.", 404);
     if (action === "discard-action") {
       if (!canEditMeeting) return fail("Only meeting owners can discard draft actions.", 403);
+      if (meetingProcessingLocked(meeting)) {
+        return fail("Wait for transcription processing to complete before changing action drafts.", 409);
+      }
       const removed = await prisma.visionMeetingActionDraft.deleteMany({
         where: { id: draftId, meetingId: id, milestoneId: null },
       });
       if (!removed.count) return fail("Published actions cannot be discarded here.", 409);
     } else if (action === "review-action") {
       if (!isOwner) return fail("Only the Senior Pastor can review action release.", 403);
+      if (meetingProcessingLocked(meeting)) {
+        return fail("Wait for transcription processing to complete before reviewing action release.", 409);
+      }
       await prisma.visionMeetingActionDraft.update({
         where: { id: draftId },
         data: { status: "reviewed", approvedById: user.id, approvedAt: new Date() },
@@ -379,9 +523,10 @@ export async function POST(request: Request) {
         await tx.$queryRaw`SELECT "id" FROM "VisionMeetingActionDraft" WHERE "id" = ${draftId} FOR UPDATE`;
         const lockedMeeting = await tx.visionLeadershipMeeting.findUnique({
           where: { id },
-          select: { approvedAt: true },
+          select: { approvedAt: true, transcriptStatus: true, recordingStatus: true },
         });
         if (!lockedMeeting?.approvedAt) return "reapproval-required";
+        if (meetingProcessingLocked(lockedMeeting)) return "processing";
         const current = await tx.visionMeetingActionDraft.findUnique({ where: { id: draftId } });
         if (!current || current.meetingId !== id) return "invalid";
         if (current.milestoneId || current.status === "released") return "already-released";
@@ -422,6 +567,9 @@ export async function POST(request: Request) {
       }
       if (result === "blocked") {
         return fail("Approve the ministry vision and confirm the leader assignment first.", 409);
+      }
+      if (result === "processing") {
+        return fail("Wait for transcription processing to finish before releasing actions.", 409);
       }
       if (result === "invalid") {
         return fail("Action not found.", 404);

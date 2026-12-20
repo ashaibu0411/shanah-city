@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getVisionActor, safeVisionString } from "@/lib/vision-center-access-server";
 import { visionAccessibleMinistries } from "@/lib/vision-workspace-access";
 import {
+  deletePrivateVisionMeetingRecording,
   savePrivateVisionMeetingRecording,
   isVisionMeetingStorageWritable,
   visionMeetingStorageConfigHint,
@@ -25,11 +26,16 @@ function participantHasUser(participants: unknown, userId: string) {
 }
 
 function canReadMeeting(
-  meeting: { createdById: string; participants: unknown },
+  meeting: { createdById: string; participants: unknown; ministryKey: string },
   userId: string,
   isOwner: boolean,
 ) {
+  if (!isOwner && meeting.ministryKey === "cares") return false;
   return isOwner || meeting.createdById === userId || participantHasUser(meeting.participants, userId);
+}
+
+function processingLocked(meeting: { transcriptStatus?: string; recordingStatus?: string }) {
+  return meeting.transcriptStatus === "processing" || meeting.recordingStatus === "processing";
 }
 
 export async function GET(request: Request) {
@@ -39,7 +45,7 @@ export async function GET(request: Request) {
   if (!meetingId) return fail("Meeting id is required.");
   const meeting = await prisma.visionLeadershipMeeting.findUnique({
     where: { id: meetingId },
-    select: { id: true, createdById: true, participants: true },
+    select: { id: true, createdById: true, participants: true, ministryKey: true },
   });
   if (!meeting) return fail("Meeting not found.", 404);
   if (!canReadMeeting(meeting, user.id, isOwner)) return fail("Not authorized.", 403);
@@ -122,4 +128,73 @@ export async function POST(request: Request) {
       createdAt: recording.createdAt,
     },
   }, 201);
+}
+
+export async function DELETE(request: Request) {
+  const { user, isOwner } = await getVisionActor();
+  if (!user) return fail("Sign in required.", 401);
+  const params = new URL(request.url).searchParams;
+  const meetingId = safeVisionString(params.get("meetingId"), 100);
+  const recordingId = safeVisionString(params.get("recordingId"), 100);
+  if (!meetingId || !recordingId) return fail("Meeting id and recording id are required.");
+  const ministries = await visionAccessibleMinistries(user.id, isOwner, {
+    includeCares: false,
+    requirePastoralRole: !isOwner,
+  });
+  const meeting = await prisma.visionLeadershipMeeting.findUnique({
+    where: { id: meetingId },
+    select: {
+      id: true,
+      ministryKey: true,
+      createdById: true,
+      participants: true,
+      transcriptStatus: true,
+      recordingStatus: true,
+    },
+  });
+  if (!meeting) return fail("Meeting not found.", 404);
+  if (!canReadMeeting(meeting, user.id, isOwner)) return fail("Not authorized.", 403);
+  if (!isOwner && !ministries.has(meeting.ministryKey)) return fail("Not authorized.", 403);
+  if (processingLocked(meeting)) {
+    return fail("Recording cannot be deleted while transcription is processing.", 409);
+  }
+  const target = await prisma.visionMeetingRecording.findFirst({
+    where: { id: recordingId, meetingId },
+    select: { id: true, storageRef: true },
+  });
+  if (!target) return fail("Recording not found.", 404);
+  const removal = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${meetingId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "VisionMeetingRecording" WHERE "id" = ${recordingId} FOR UPDATE`;
+    const lockedMeeting = await tx.visionLeadershipMeeting.findUnique({
+      where: { id: meetingId },
+      select: { transcriptStatus: true, recordingStatus: true },
+    });
+    if (!lockedMeeting) return { error: "Meeting not found." as const };
+    if (processingLocked(lockedMeeting)) {
+      return { error: "Recording cannot be deleted while transcription is processing." as const };
+    }
+    const hasDraft = await tx.visionMeetingTranscriptDraft.findFirst({
+      where: { sourceRecordingId: recordingId },
+      select: { id: true },
+    });
+    if (hasDraft) {
+      return { error: "Delete linked transcript drafts before removing this recording." as const };
+    }
+    await tx.visionMeetingRecording.delete({ where: { id: recordingId } });
+    const remaining = await tx.visionMeetingRecording.count({ where: { meetingId } });
+    await tx.visionLeadershipMeeting.update({
+      where: { id: meetingId },
+      data: { recordingStatus: remaining > 0 ? "uploaded" : "not_recorded" },
+    });
+    return { deleted: true };
+  });
+  if ("error" in removal) {
+    const message = removal.error || "Unable to delete recording.";
+    if (message === "Meeting not found.") return fail(message, 404);
+    return fail(message, 409);
+  }
+  const storageRef = target.storageRef;
+  await deletePrivateVisionMeetingRecording(storageRef);
+  return ok({ deleted: true });
 }

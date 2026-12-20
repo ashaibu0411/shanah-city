@@ -42,6 +42,10 @@ export function isVisionMeetingAIConfigured() {
   return Boolean(openAiApiKey());
 }
 
+export function visionMeetingAIConfigHint() {
+  return "Configure VISION_MEETING_AI_API_KEY (or OPENAI_API_KEY) and optional transcription/analysis model overrides before enabling AI transcription.";
+}
+
 export async function transcribeVisionMeetingAudio(input: {
   bytes: Buffer;
   fileName: string;

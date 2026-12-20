@@ -41,7 +41,6 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const ministry = safeVisionString(params.get("ministry"), 64);
   const planId = safeVisionString(params.get("planId"), 100);
-  const includeSensitive = params.get("includeSensitive") === "true";
   const allowedMinistries = await visionAccessibleMinistries(user.id, isOwner);
 
   const where = {
@@ -59,7 +58,7 @@ export async function GET(request: Request) {
       objectives: { orderBy: [{ priority: "desc" }, { createdAt: "asc" }] },
       quarterReports: { orderBy: [{ quarter: "desc" }, { createdAt: "desc" }] },
       supportRequests: {
-        where: isOwner || includeSensitive ? {} : { confidential: false },
+        where: isOwner ? {} : { confidential: false },
         orderBy: [{ status: "asc" }, { priority: "desc" }, { createdAt: "desc" }],
       },
       milestones: {
