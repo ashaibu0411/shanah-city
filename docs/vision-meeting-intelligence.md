@@ -7,7 +7,7 @@ Guardrails enforced:
 - Ministry membership or reviewer assignment does not automatically open confidential meeting records.
 - Shanah Care leadership records remain Senior Pastor scoped.
 - No automatic publication, assignment, reminder send, or event scheduling from generated content.
-- AI generation requires explicit enablement (`VISION_MEETING_AI_ENABLED=1`) plus API credentials.
+- AI generation is centralized through Ask Shepherd and requires explicit enablement (`ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=1`) plus Ask Shepherd provider credentials.
 - Recording storage in production requires private blob credentials; dedicated store enforcement is supported with `VISION_MEETING_REQUIRE_STORE_ID=1`.
 - Retention cleanup is run via `/api/cron/vision-meeting-retention` and defaults to dry-run mode until policy approval.
 - Long meetings can be uploaded as multiple sequential recording segments and transcribed into one combined draft.

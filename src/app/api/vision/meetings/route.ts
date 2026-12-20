@@ -10,6 +10,7 @@ import {
   visionMeetingAIConfigHint,
   transcribeVisionMeetingAudio,
 } from "@/lib/vision-meeting-ai";
+import { getAskShepherdAiCapabilities } from "@/lib/ask-shepherd-ai-server";
 import {
   isVisionMeetingStorageWritable,
   readPrivateVisionMeetingRecording,
@@ -91,6 +92,7 @@ export async function GET(request: Request) {
     aiReady: isVisionMeetingAIConfigured(),
     storageHint: visionMeetingStorageConfigHint(),
     aiHint: visionMeetingAIConfigHint(),
+    aiProvider: getAskShepherdAiCapabilities(),
   };
   const params = new URL(request.url).searchParams;
   const meetingId = safeVisionString(params.get("meetingId"), 100);
@@ -147,6 +149,7 @@ export async function POST(request: Request) {
     aiReady: isVisionMeetingAIConfigured(),
     storageHint: visionMeetingStorageConfigHint(),
     aiHint: visionMeetingAIConfigHint(),
+    aiProvider: getAskShepherdAiCapabilities(),
   };
   const data = await request.json().catch(() => null);
   if (!data || typeof data !== "object") return fail("Invalid request.");
@@ -415,6 +418,7 @@ export async function POST(request: Request) {
         if (!meetingProcessingLocked(locked)) throw new Error("Meeting is no longer in transcription processing state.");
         approvalInvalidated = Boolean(locked.approvedAt);
         const sourceRecordingId = start.recordings.length === 1 ? start.recordings[0]?.id : null;
+        const sourceRecordingIds = start.recordings.map((recording) => recording.id);
         const existingDraft = sourceRecordingId
           ? await tx.visionMeetingTranscriptDraft.findFirst({
               where: {
@@ -424,7 +428,26 @@ export async function POST(request: Request) {
               },
               orderBy: { createdAt: "desc" },
             })
-          : null;
+          : await tx.visionMeetingTranscriptDraft.findFirst({
+              where: {
+                meetingId: id,
+                status: "draft",
+              },
+              orderBy: { createdAt: "desc" },
+              select: {
+                id: true,
+                extractedJson: true,
+              },
+            });
+        const existingMultiDraftId =
+          sourceRecordingId || !existingDraft ? null : (() => {
+            const payload = existingDraft.extractedJson;
+            if (!payload || typeof payload !== "object" || !("sourceRecordingIds" in payload)) return null;
+            const prior = (payload as { sourceRecordingIds?: unknown }).sourceRecordingIds;
+            if (!Array.isArray(prior)) return null;
+            const normalizedPrior = [...new Set(prior.map((item) => safeVisionString(item, 100)).filter(Boolean))];
+            return normalizedPrior.join(",") === sourceRecordingIds.join(",") ? existingDraft.id : null;
+          })();
         const transcriptDraftData = {
           meetingId: id,
           sourceRecordingId,
@@ -442,13 +465,18 @@ export async function POST(request: Request) {
             outstandingQuestions: aiDraft.outstandingQuestions,
             followUpItems: aiDraft.followUpItems,
             actionItems: aiDraft.actionItems,
-            sourceRecordingIds: start.recordings.map((recording) => recording.id),
+            sourceRecordingIds,
           },
           createdById: user.id,
         } as const;
-        if (existingDraft) {
+        if (existingDraft && sourceRecordingId) {
           await tx.visionMeetingTranscriptDraft.update({
             where: { id: existingDraft.id },
+            data: transcriptDraftData,
+          });
+        } else if (existingMultiDraftId) {
+          await tx.visionMeetingTranscriptDraft.update({
+            where: { id: existingMultiDraftId },
             data: transcriptDraftData,
           });
         } else {

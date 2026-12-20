@@ -6,8 +6,8 @@ This checklist enables the Leadership Workspace AI meeting assistant without exp
 
 Default state remains disabled unless **all** are true:
 
-- `VISION_MEETING_AI_ENABLED=1`
-- `VISION_MEETING_AI_API_KEY` (or `OPENAI_API_KEY`) is set in Vercel
+- `ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=1`
+- `ASK_SHEPHERD_AI_API_KEY` (or `OPENAI_API_KEY`) is set in Vercel
 - `VISION_MEETING_BLOB_READ_WRITE_TOKEN` is set
 - `VISION_MEETING_BLOB_STORE_ID` is set (recommended and enforceable)
 - security verification and synthetic end-to-end tests are complete
@@ -18,12 +18,14 @@ If any item is missing, AI stays off and the UI/API return a safe configuration 
 
 Set the following in Vercel project environment variables (Production + Staging as needed):
 
-- `VISION_MEETING_AI_ENABLED=0` (initially keep disabled)
-- `VISION_MEETING_AI_API_KEY=<OpenAI secret>`
-- `VISION_MEETING_TRANSCRIBE_MODEL=gpt-4o-mini-transcribe` (optional override)
-- `VISION_MEETING_ANALYSIS_MODEL=gpt-4o-mini` (optional override)
-- `VISION_MEETING_AI_TIMEOUT_MS=90000` (optional)
-- `VISION_MEETING_AI_RETRIES=2` (optional)
+- `ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=0` (initially keep disabled)
+- `ASK_SHEPHERD_AI_API_KEY=<OpenAI-compatible provider secret>`
+- `ASK_SHEPHERD_AI_API_URL=<existing Ask Shepherd chat endpoint>` (if already set, keep)
+- `ASK_SHEPHERD_AI_TRANSCRIBE_API_URL=<provider transcription endpoint>` (required if provider does not derive `/audio/transcriptions` from chat URL)
+- `ASK_SHEPHERD_AI_TRANSCRIBE_MODEL=gpt-4o-mini-transcribe` (optional override)
+- `ASK_SHEPHERD_AI_STRUCTURED_MODEL=gpt-4o-mini` (optional override)
+- `ASK_SHEPHERD_AI_TIMEOUT_MS=90000` (optional)
+- `ASK_SHEPHERD_AI_RETRIES=2` (optional)
 - `VISION_MEETING_BLOB_READ_WRITE_TOKEN=<private blob token>`
 - `VISION_MEETING_BLOB_STORE_ID=<dedicated private store id>`
 - `VISION_MEETING_REQUIRE_STORE_ID=1`
@@ -72,7 +74,7 @@ What it verifies:
 - private storage write/read/delete cycle
 - long-recording threshold presence (size-based check; supports multi-segment meeting upload strategy)
 - OpenAI transcription request path (if enabled/configured)
-- AI minutes/action extraction structure
+- Ask Shepherd structured meeting intelligence extraction structure
 
 Long-meeting strategy:
 
@@ -93,11 +95,11 @@ If configuration is incomplete, the script fails fast with a non-secret hint.
 ## 6) Production enablement sequence
 
 1. Apply Vercel secrets and storage settings.
-2. Keep `VISION_MEETING_AI_ENABLED=0`.
+2. Keep `ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=0`.
 3. Run synthetic verification in staging.
 4. Validate mobile + desktop authenticated flows (light/dark).
 5. Confirm approval/release audit behavior.
-6. Switch `VISION_MEETING_AI_ENABLED=1` in staging and repeat verification.
+6. Switch `ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=1` in staging and repeat verification.
 7. Promote same verified settings to production.
 8. Perform production synthetic verification.
 9. Announce availability only after successful verification evidence is captured.

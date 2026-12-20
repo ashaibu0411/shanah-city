@@ -1,4 +1,12 @@
 import { safeVisionString } from "@/lib/vision-center-access-server";
+import {
+  callAskShepherdStructuredJson,
+  callAskShepherdTranscription,
+  getAskShepherdAiCapabilities,
+  isAskShepherdAiConfigured,
+  type ChatMessage,
+} from "@/lib/ask-shepherd-ai-server";
+import { isAskShepherdMeetingIntelligenceEnabled } from "@/lib/ask-shepherd-feature";
 
 export type VisionMeetingAIDraft = {
   transcript: string;
@@ -22,82 +30,16 @@ export type VisionMeetingAIDraft = {
   model: string;
 };
 
-function openAiApiKey() {
-  return process.env.VISION_MEETING_AI_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim() || null;
-}
-
 function aiFeatureEnabled() {
-  return process.env.VISION_MEETING_AI_ENABLED === "1";
+  return isAskShepherdMeetingIntelligenceEnabled();
 }
 
 function transcriptionModel() {
-  return process.env.VISION_MEETING_TRANSCRIBE_MODEL?.trim() || "gpt-4o-mini-transcribe";
+  return process.env.ASK_SHEPHERD_AI_TRANSCRIBE_MODEL?.trim() || "gpt-4o-mini-transcribe";
 }
 
 function analysisModel() {
-  return process.env.VISION_MEETING_ANALYSIS_MODEL?.trim() || "gpt-4o-mini";
-}
-
-function requestTimeoutMs() {
-  const raw = Number(process.env.VISION_MEETING_AI_TIMEOUT_MS || 90_000);
-  if (!Number.isFinite(raw)) return 90_000;
-  return Math.min(Math.max(Math.trunc(raw), 15_000), 300_000);
-}
-
-function maxRetries() {
-  const raw = Number(process.env.VISION_MEETING_AI_RETRIES || 2);
-  if (!Number.isFinite(raw)) return 2;
-  return Math.min(Math.max(Math.trunc(raw), 0), 5);
-}
-
-function retryDelayMs(attempt: number) {
-  return Math.min(2_000 + attempt * 1_500, 8_000);
-}
-
-function shouldRetry(status: number) {
-  return status === 408 || status === 409 || status === 425 || status === 429 || status >= 500;
-}
-
-async function wait(ms: number) {
-  await new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function fetchWithRetries(
-  input: RequestInfo | URL,
-  init: RequestInit,
-  phase: "transcription" | "analysis",
-) {
-  const timeoutMs = requestTimeoutMs();
-  const retries = maxRetries();
-  let lastError: Error | null = null;
-  for (let attempt = 0; attempt <= retries; attempt += 1) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const response = await fetch(input, {
-        ...init,
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-      if (response.ok) return response;
-      if (!shouldRetry(response.status) || attempt >= retries) {
-        throw new Error(`${phase} request failed (${response.status}).`);
-      }
-      await wait(retryDelayMs(attempt));
-      continue;
-    } catch (error) {
-      clearTimeout(timer);
-      const aborted = error instanceof Error && error.name === "AbortError";
-      lastError = aborted
-        ? new Error(`${phase} request timed out after ${timeoutMs}ms.`)
-        : error instanceof Error
-          ? error
-          : new Error(`${phase} request failed.`);
-      if (attempt >= retries) break;
-      await wait(retryDelayMs(attempt));
-    }
-  }
-  throw lastError || new Error(`${phase} request failed.`);
+  return process.env.ASK_SHEPHERD_AI_STRUCTURED_MODEL?.trim() || "gpt-4o-mini";
 }
 
 function minifyLines(lines: string[]) {
@@ -113,11 +55,21 @@ function safeShortText(value: string, limit: number) {
 }
 
 export function isVisionMeetingAIConfigured() {
-  return aiFeatureEnabled() && Boolean(openAiApiKey());
+  return aiFeatureEnabled() && isAskShepherdAiConfigured();
 }
 
 export function visionMeetingAIConfigHint() {
-  return "Enable VISION_MEETING_AI_ENABLED=1 and configure VISION_MEETING_AI_API_KEY (or OPENAI_API_KEY) before enabling AI transcription.";
+  const caps = getAskShepherdAiCapabilities();
+  if (!aiFeatureEnabled()) {
+    return "Enable ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=1 to allow Ask Shepherd Meeting Intelligence.";
+  }
+  if (!isAskShepherdAiConfigured()) {
+    return "Configure ASK_SHEPHERD_AI_API_KEY (or OPENAI_API_KEY) for centralized Ask Shepherd AI access.";
+  }
+  if (!caps.supportsAudioTranscription) {
+    return "Configured Ask Shepherd provider endpoint does not advertise audio transcription support. Set ASK_SHEPHERD_AI_TRANSCRIBE_API_URL explicitly.";
+  }
+  return "Ask Shepherd Meeting Intelligence is configured.";
 }
 
 export async function transcribeVisionMeetingAudio(input: {
@@ -125,21 +77,18 @@ export async function transcribeVisionMeetingAudio(input: {
   fileName: string;
   contentType: string;
 }) {
-  const apiKey = openAiApiKey();
-  if (!aiFeatureEnabled()) throw new Error("AI transcription is disabled until VISION_MEETING_AI_ENABLED=1 is set.");
-  if (!apiKey) throw new Error("VISION_MEETING_AI_API_KEY or OPENAI_API_KEY is required for transcription.");
-  const form = new FormData();
-  form.append("model", transcriptionModel());
-  form.append("response_format", "text");
-  form.append("file", new Blob([new Uint8Array(input.bytes)], { type: input.contentType }), input.fileName);
-  const res = await fetchWithRetries("https://api.openai.com/v1/audio/transcriptions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}` },
-    body: form,
-  }, "transcription");
-  const text = (await res.text()).trim();
-  if (!text) throw new Error("Transcription returned no text.");
-  return { transcript: text.slice(0, 150000), provider: "openai", model: transcriptionModel() };
+  if (!aiFeatureEnabled()) throw new Error("Ask Shepherd Meeting Intelligence is disabled until ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=1 is set.");
+  const result = await callAskShepherdTranscription({
+    bytes: input.bytes,
+    fileName: input.fileName,
+    contentType: input.contentType,
+    model: transcriptionModel(),
+  });
+  if (!result.ok) {
+    if (result.code === "not_configured") throw new Error("ASK_SHEPHERD_AI_API_KEY or OPENAI_API_KEY is required for transcription.");
+    throw new Error(`Ask Shepherd transcription failed (${result.logHint}${result.httpStatus ? `, ${result.httpStatus}` : ""}).`);
+  }
+  return { transcript: result.text, provider: "ask-shepherd", model: result.model };
 }
 
 export async function generateVisionMeetingDraft(input: {
@@ -148,9 +97,7 @@ export async function generateVisionMeetingDraft(input: {
   meetingOn: string;
   knownMinistries: string[];
 }) {
-  const apiKey = openAiApiKey();
-  if (!aiFeatureEnabled()) throw new Error("AI minutes generation is disabled until VISION_MEETING_AI_ENABLED=1 is set.");
-  if (!apiKey) throw new Error("VISION_MEETING_AI_API_KEY or OPENAI_API_KEY is required for analysis.");
+  if (!aiFeatureEnabled()) throw new Error("Ask Shepherd Meeting Intelligence is disabled until ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=1 is set.");
   const system = [
     "You are a church leadership meeting assistant.",
     "Return strict JSON only.",
@@ -225,28 +172,21 @@ export async function generateVisionMeetingDraft(input: {
       },
     },
   };
-  const res = await fetchWithRetries("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: analysisModel(),
-      temperature: 0.2,
-      response_format: schema,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-    }),
-  }, "analysis");
-  const json = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  const content = json.choices?.[0]?.message?.content?.trim();
-  if (!content) throw new Error("Minutes generation returned no content.");
-  const parsed = JSON.parse(content) as Omit<VisionMeetingAIDraft, "transcript" | "provider" | "model">;
+  const result = await callAskShepherdStructuredJson<Omit<VisionMeetingAIDraft, "transcript" | "provider" | "model">>({
+    messages: [
+      { role: "system", content: system } satisfies ChatMessage,
+      { role: "user", content: user } satisfies ChatMessage,
+    ],
+    schemaName: "vision_meeting_draft",
+    schema: schema.json_schema.schema as Record<string, unknown>,
+    model: analysisModel(),
+    temperature: 0.2,
+  });
+  if (!result.ok) {
+    if (result.code === "not_configured") throw new Error("ASK_SHEPHERD_AI_API_KEY or OPENAI_API_KEY is required for analysis.");
+    throw new Error(`Ask Shepherd minutes generation failed (${result.logHint}${result.httpStatus ? `, ${result.httpStatus}` : ""}).`);
+  }
+  const parsed = result.data;
   return {
     transcript: safeVisionString(input.transcript, 150000),
     minutesMarkdown: safeVisionString(parsed.minutesMarkdown, 60000),
@@ -274,7 +214,7 @@ export async function generateVisionMeetingDraft(input: {
         priority: ["low", "medium", "high", "critical"].includes(item.priority) ? item.priority : "medium",
       }))
       .filter((item) => item.title.length > 0),
-    provider: "openai",
-    model: analysisModel(),
+    provider: "ask-shepherd",
+    model: result.model,
   } satisfies VisionMeetingAIDraft;
 }
