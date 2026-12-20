@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getVisionActor, VISION_MINISTRIES } from "@/lib/vision-center-access-server";
 import { visibleWorkspaceTasks, workspaceTaskSummary, workspaceToday, workspaceDateLabel } from "@/lib/vision-department-workspace";
+import { VisionLeadershipNav } from "@/components/vision/VisionLeadershipNav";
 import "./department-workspace.css";
 
 export const dynamic = "force-dynamic";
@@ -115,6 +116,15 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
   return (
     <main className="directory-page dw-page pb-24">
       <Link className="dw-back" href={selected ? root : "/leadership/vision"}>← {selected ? "All departments" : "Vision Center"}</Link>
+      <VisionLeadershipNav
+        active="workspaces"
+        metrics={{
+          ministries: entries.length,
+          overdue: metrics.overdue,
+          pendingApprovals: entries.filter((plan) => plan.status !== "approved").length,
+          openActions: metrics.open,
+        }}
+      />
       <header className="dw-header">
         <p className="dw-muted">Shanah City / Leadership / 2027</p>
         <h1>{selected ? nameFor(selected.ministryKey, selected.title) : "Ministry workspaces"}</h1>

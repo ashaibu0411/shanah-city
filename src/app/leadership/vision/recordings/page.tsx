@@ -4,6 +4,7 @@ import { getVisionActor } from "@/lib/vision-center-access-server";
 import { prisma } from "@/lib/db";
 import { VisionMeetingWorkspace } from "@/components/vision/VisionMeetingWorkspace";
 import { visionAccessibleMinistries } from "@/lib/vision-workspace-access";
+import { VisionLeadershipNav } from "@/components/vision/VisionLeadershipNav";
 export const dynamic = "force-dynamic";
 export default async function VisionRecordingsPage() {
   const { user, isOwner } = await getVisionActor();
@@ -20,8 +21,34 @@ export default async function VisionRecordingsPage() {
   const ids = [...new Set(plans.flatMap(p => p.assignments.map(a => a.userId)))];
   const people = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, displayName: true } });
   const names = new Map(people.map(p => [p.id, p.displayName || p.name]));
+  const meetings = await prisma.visionLeadershipMeeting.findMany({
+    where: isOwner ? {} : { ministryKey: { in: [...ministries] } },
+    select: {
+      approvedAt: true,
+      actions: { select: { dueOn: true, status: true } },
+    },
+  });
+  const today = new Date().toISOString().slice(0, 10);
+  const pendingApprovals = meetings.filter((item) => !item.approvedAt).length;
+  const openActions = meetings.reduce(
+    (sum, item) => sum + item.actions.filter((action) => action.status !== "released").length,
+    0,
+  );
+  const overdue = meetings.reduce(
+    (sum, item) => sum + item.actions.filter((action) => action.status !== "released" && action.dueOn < today).length,
+    0,
+  );
   return <main className="mx-auto max-w-4xl space-y-5 px-4 py-6">
     <Link className="text-sm font-semibold underline" href="/leadership/vision">← Vision Center</Link>
+    <VisionLeadershipNav
+      active="meetings"
+      metrics={{
+        ministries: visiblePlans.length,
+        overdue,
+        pendingApprovals,
+        openActions,
+      }}
+    />
     <VisionMeetingWorkspace plans={visiblePlans.map(p => ({ id: p.id, title: p.title, ministryKey: p.ministryKey, status: p.status, leaders: p.assignments.filter(a => names.has(a.userId)).map(a => ({ id: a.userId, name: names.get(a.userId)! })) }))} />
   </main>;
 }

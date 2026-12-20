@@ -414,6 +414,35 @@ export async function POST(request: Request) {
     if (!isVisionMeetingAIConfigured()) return fail(visionMeetingAIConfigHint(), 503);
     const transcriptInput = safeVisionString(data.transcript, 150000) || meeting.transcript;
     if (!transcriptInput) return fail("Import or enter transcript text before AI analysis.");
+    const start = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
+      const lockedMeeting = await tx.visionLeadershipMeeting.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          title: true,
+          meetingOn: true,
+          transcriptStatus: true,
+          recordingStatus: true,
+        },
+      });
+      if (!lockedMeeting) return { error: "Meeting not found." as const };
+      if (meetingProcessingLocked(lockedMeeting)) {
+        return { error: "Another transcription or recording workflow is already processing for this meeting." as const };
+      }
+      await tx.visionLeadershipMeeting.update({
+        where: { id },
+        data: { transcriptStatus: "processing" },
+      });
+      return {
+        meetingTitle: lockedMeeting.title,
+        meetingOn: lockedMeeting.meetingOn,
+      };
+    });
+    if ("error" in start) {
+      const message = start.error || "Unable to start transcript analysis.";
+      return fail(message, message === "Meeting not found." ? 404 : 409);
+    }
     const knownMinistries = await prisma.visionPlan.findMany({
       where: { year: 2027 },
       select: { ministryKey: true },
@@ -422,11 +451,23 @@ export async function POST(request: Request) {
     try {
       aiDraft = await generateVisionMeetingDraft({
         transcript: transcriptInput,
-        meetingTitle: meeting.title,
-        meetingOn: meeting.meetingOn,
+        meetingTitle: start.meetingTitle,
+        meetingOn: start.meetingOn,
         knownMinistries: knownMinistries.map((plan) => plan.ministryKey),
       });
     } catch (error) {
+      await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
+        const locked = await tx.visionLeadershipMeeting.findUnique({
+          where: { id },
+          select: { transcriptStatus: true },
+        });
+        if (!locked || locked.transcriptStatus !== "processing") return;
+        await tx.visionLeadershipMeeting.update({
+          where: { id },
+          data: { transcriptStatus: "draft" },
+        });
+      });
       const message = error instanceof Error ? error.message : "AI analysis failed.";
       return transcriptionFailure(message);
     }
@@ -440,7 +481,7 @@ export async function POST(request: Request) {
         select: { approvedAt: true, transcriptStatus: true, recordingStatus: true },
       });
       if (!locked) throw new Error("Meeting not found.");
-      if (meetingProcessingLocked(locked)) throw new Error("Meeting processing is in progress.");
+      if (locked.transcriptStatus !== "processing") throw new Error("Meeting analysis state changed. Re-open the meeting and retry.");
       approvalInvalidated = Boolean(locked.approvedAt);
       await tx.visionMeetingTranscriptDraft.create({
         data: {
@@ -484,9 +525,21 @@ export async function POST(request: Request) {
       });
       });
     } catch (error) {
+      await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
+        const locked = await tx.visionLeadershipMeeting.findUnique({
+          where: { id },
+          select: { transcriptStatus: true },
+        });
+        if (!locked || locked.transcriptStatus !== "processing") return;
+        await tx.visionLeadershipMeeting.update({
+          where: { id },
+          data: { transcriptStatus: "draft" },
+        });
+      });
       const message = error instanceof Error ? error.message : "Unable to save AI analysis.";
       if (message === "Meeting not found.") return fail(message, 404);
-      if (message === "Meeting processing is in progress.") return fail(message, 409);
+      if (message === "Meeting analysis state changed. Re-open the meeting and retry.") return fail(message, 409);
       return fail("Unable to save AI analysis.", 500);
     }
     return response({ meeting: updated, approvalInvalidated, capabilities, analyzed: true });

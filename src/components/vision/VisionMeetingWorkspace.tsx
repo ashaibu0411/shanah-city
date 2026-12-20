@@ -161,8 +161,23 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
     if(libraryApproval==="draft" && item.approvedAt) return false;
     return true;
   });
+  const meetingMetrics = {
+    total: list.length,
+    pendingApproval: list.filter((item) => !item.approvedAt).length,
+    overdueActions: list.reduce((sum, item) => sum + (item.actionSummary?.overdue || 0), 0),
+    openActions: list.reduce((sum, item) => sum + (item.actionSummary?.open || 0), 0),
+  };
   return <div className="space-y-5">
-    <header><h1 className="text-2xl font-bold">Meetings &amp; action steps</h1><p className="text-sm opacity-75">{isOwner ? "Senior Pastor workspace" : "Authorized ministry workspace"} · 2027 Vision</p></header>
+    <header className="rounded-xl border border-current/20 bg-[#f7f3ea] p-4 dark:bg-slate-900">
+      <h1 className="text-2xl font-bold">Meeting Library &amp; Action Releases</h1>
+      <p className="text-sm opacity-75">{isOwner ? "Senior Pastor workspace" : "Authorized ministry workspace"} · 2027 Vision</p>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <article className="rounded-lg border border-current/20 bg-white p-2 dark:bg-slate-800"><p className="text-xs opacity-70">Meetings</p><p className="text-lg font-bold">{meetingMetrics.total}</p></article>
+        <article className="rounded-lg border border-current/20 bg-white p-2 dark:bg-slate-800"><p className="text-xs opacity-70">Pending approval</p><p className="text-lg font-bold">{meetingMetrics.pendingApproval}</p></article>
+        <article className="rounded-lg border border-current/20 bg-white p-2 dark:bg-slate-800"><p className="text-xs opacity-70">Open actions</p><p className="text-lg font-bold">{meetingMetrics.openActions}</p></article>
+        <article className="rounded-lg border border-current/20 bg-white p-2 dark:bg-slate-800"><p className="text-xs opacity-70">Overdue actions</p><p className="text-lg font-bold">{meetingMetrics.overdueActions}</p></article>
+      </div>
+    </header>
     {error&&<p role="alert" className="border border-red-700/40 rounded-lg p-3">{error}</p>}{message&&<p role="status">{message}</p>}
     <section className={panel}><h2 className="text-lg font-semibold">Meeting library</h2>
       <p className="text-sm opacity-75">Search and filter by ministry, source, approval state, and action progress.</p>
@@ -173,6 +188,17 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
         <label className="block text-sm">Approval status<select className={field} value={libraryApproval} onChange={e=>setLibraryApproval(e.target.value)}><option value="all">All</option><option value="approved">Approved</option><option value="draft">Pending approval</option></select></label>
       </div>
       <label className="block text-sm">Open meeting<select className={field} value={meeting?.id||""} disabled={busy||recording!=="idle"} onChange={e=>{if(!dirty||window.confirm("Discard unsaved notes?"))void call("open",{meetingId:e.target.value},"Meeting opened.");}}><option value="" disabled>Select meeting</option>{filteredMeetings.map(m=><option key={m.id} value={m.id}>{dateLabel(m.meetingOn)} — {m.title} ({m.ministryKey}) · {(m.sourcePlatform||"native")} · {m.actionSummary ? `${m.actionSummary.released}/${m.actionSummary.total} actions released` : "no actions"}</option>)}</select></label>
+      <div className="max-h-72 space-y-2 overflow-auto rounded-lg border border-current/20 p-2">
+        {filteredMeetings.length === 0 && <p className="text-sm opacity-70">No meetings match the selected filters.</p>}
+        {filteredMeetings.map((item) => <button key={item.id} type="button" className="w-full rounded-lg border border-current/20 p-3 text-left hover:bg-black/5 dark:hover:bg-white/5" onClick={()=>{if(!dirty||window.confirm("Discard unsaved notes?"))void call("open",{meetingId:item.id},"Meeting opened.");}}>
+          <p className="text-sm font-semibold">{item.title}</p>
+          <p className="text-xs opacity-75">{dateLabel(item.meetingOn)} · {item.ministryKey} · {(item.sourcePlatform || "native")} / {(item.sourceFormat || "manual")}</p>
+          <p className="text-xs opacity-75">{item.actionSummary ? `${item.actionSummary.overdue} overdue · ${item.actionSummary.open} open · ${item.actionSummary.released} released` : "No action summary"}</p>
+        </button>)}
+      </div>
+    </section>
+    <section className={panel}><h2 className="text-lg font-semibold">Create focused meeting</h2>
+      <p className="text-sm opacity-75">Start a ministry meeting with explicit consent before any recording, upload, or transcription workflow.</p>
       <form className="space-y-3" onSubmit={e=>{e.preventDefault();if(!dirty||window.confirm("Discard unsaved notes?"))void call("create",{title,meetingOn:date,consent},"Meeting created.");}}>
         <label className="block text-sm">Ministry workspace<select className={field} value={ministryKey} onChange={e=>setMinistryKey(e.target.value)}>{plans.map(p=><option key={p.id} value={p.ministryKey}>{p.title}</option>)}</select></label>
         <label className="block text-sm">Title<input className={field} required maxLength={180} value={title} onChange={e=>setTitle(e.target.value)}/></label>
