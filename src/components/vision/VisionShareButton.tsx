@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { VisionInviteReviewers } from "@/components/vision/VisionInviteReviewers";
 import {
   buildVisionShareInvitation,
   buildVisionShareInvitationBody,
@@ -12,6 +13,9 @@ import {
 type VisionShareButtonProps = {
   planId: string;
   planTitle: string;
+  canInvite?: boolean;
+  assignedIds?: string[];
+  onInvited?: () => Promise<void>;
   onNotice?: (message: string) => void;
   onError?: (message: string) => void;
   className?: string;
@@ -25,6 +29,9 @@ const secondary =
 export function VisionShareButton({
   planId,
   planTitle,
+  canInvite = false,
+  assignedIds = [],
+  onInvited,
   onNotice,
   onError,
   className = "",
@@ -99,12 +106,12 @@ export function VisionShareButton({
     >
       <h3 className="text-xl font-extrabold text-slate-950 dark:text-white">Share Vision</h3>
       <p className="mt-2 text-sm font-medium leading-relaxed text-slate-700 dark:text-slate-200">
-        Assign pastors and ministry leaders in Vision Center first, then share through WhatsApp, Messenger,
-        SMS, email, or any app. The link only works for people who already have an assignment after sign-in.
+        {canInvite ? "Choose registered leaders below to grant private access and send their invitation. Already invited? You can also share the link." : "Share this link only with assigned leaders. Signing in does not grant access."}
       </p>
+      {canInvite && <VisionInviteReviewers key={planId} planId={planId} assignedIds={assignedIds} onInvited={onInvited} />}
       <div className="mt-4 flex flex-wrap gap-3">
         <button type="button" className={primary} disabled={busy} onClick={() => void shareNative()}>
-          Share Vision
+          Share link with invited leaders
         </button>
         <button type="button" className={secondary} disabled={busy} onClick={() => void copyText(shareUrl, "link")}>
           {linkCopied ? "Link copied" : "Copy link"}
