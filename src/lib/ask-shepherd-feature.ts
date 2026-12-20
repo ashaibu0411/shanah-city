@@ -15,3 +15,14 @@ export function isAskShepherdMeetingIntelligenceEnabled(): boolean {
     process.env.ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED === "true"
   );
 }
+
+/**
+ * Safety gate: production AI meeting intelligence remains disabled until
+ * synthetic verification has been completed by leadership and explicitly enabled.
+ */
+export function isAskShepherdMeetingIntelligenceVerified(): boolean {
+  return (
+    process.env.ASK_SHEPHERD_MEETING_INTELLIGENCE_VERIFIED === "1" ||
+    process.env.ASK_SHEPHERD_MEETING_INTELLIGENCE_VERIFIED === "true"
+  );
+}

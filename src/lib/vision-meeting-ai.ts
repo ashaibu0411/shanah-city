@@ -6,7 +6,10 @@ import {
   isAskShepherdAiConfigured,
   type ChatMessage,
 } from "@/lib/ask-shepherd-ai-server";
-import { isAskShepherdMeetingIntelligenceEnabled } from "@/lib/ask-shepherd-feature";
+import {
+  isAskShepherdMeetingIntelligenceEnabled,
+  isAskShepherdMeetingIntelligenceVerified,
+} from "@/lib/ask-shepherd-feature";
 
 export type VisionMeetingAIDraft = {
   transcript: string;
@@ -55,13 +58,16 @@ function safeShortText(value: string, limit: number) {
 }
 
 export function isVisionMeetingAIConfigured() {
-  return aiFeatureEnabled() && isAskShepherdAiConfigured();
+  return aiFeatureEnabled() && isAskShepherdMeetingIntelligenceVerified() && isAskShepherdAiConfigured();
 }
 
 export function visionMeetingAIConfigHint() {
   const caps = getAskShepherdAiCapabilities();
   if (!aiFeatureEnabled()) {
     return "Enable ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=1 to allow Ask Shepherd Meeting Intelligence.";
+  }
+  if (!isAskShepherdMeetingIntelligenceVerified()) {
+    return "Run synthetic verification and set ASK_SHEPHERD_MEETING_INTELLIGENCE_VERIFIED=1 before enabling production meeting AI.";
   }
   if (!isAskShepherdAiConfigured()) {
     return "Configure ASK_SHEPHERD_AI_API_KEY (or OPENAI_API_KEY) for centralized Ask Shepherd AI access.";
