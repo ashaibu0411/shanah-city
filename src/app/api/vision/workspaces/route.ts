@@ -116,6 +116,14 @@ export async function POST(request: Request) {
   const action = safeVisionString(body.action, 40);
   const planId = safeVisionString(body.planId, 100);
   if (!planId) return fail("Missing plan.");
+  const plan = await prisma.visionPlan.findUnique({
+    where: { id: planId },
+    select: { ministryKey: true, year: true },
+  });
+  if (!plan || plan.year !== 2027) return fail("Vision plan not found.", 404);
+  if (!isOwner && plan.ministryKey === "cares") {
+    return fail("Only the Senior Pastor can manage Shanah Care workspace records.", 403);
+  }
   const canManage = await canManageVisionPlan(planId, user.id, isOwner);
   if (!canManage) return fail("Not authorized.", 403);
 
@@ -205,9 +213,12 @@ export async function PATCH(request: Request) {
     const objectiveId = safeVisionString(body.objectiveId, 100);
     const existing = await prisma.visionWorkspaceObjective.findUnique({
       where: { id: objectiveId },
-      select: { planId: true },
+      select: { planId: true, plan: { select: { ministryKey: true } } },
     });
     if (!existing) return fail("Objective not found.", 404);
+    if (!isOwner && existing.plan.ministryKey === "cares") {
+      return fail("Only the Senior Pastor can manage Shanah Care workspace records.", 403);
+    }
     const canManage = await canManageVisionPlan(existing.planId, user.id, isOwner);
     if (!canManage) return fail("Not authorized.", 403);
     const objective = await prisma.visionWorkspaceObjective.update({
@@ -236,9 +247,12 @@ export async function PATCH(request: Request) {
     const reportId = safeVisionString(body.reportId, 100);
     const existing = await prisma.visionWorkspaceQuarterReport.findUnique({
       where: { id: reportId },
-      select: { planId: true },
+      select: { planId: true, plan: { select: { ministryKey: true } } },
     });
     if (!existing) return fail("Quarter report not found.", 404);
+    if (!isOwner && existing.plan.ministryKey === "cares") {
+      return fail("Only the Senior Pastor can manage Shanah Care workspace records.", 403);
+    }
     const canManage = await canManageVisionPlan(existing.planId, user.id, isOwner);
     if (!canManage) return fail("Not authorized.", 403);
     const status = safeVisionString(body.status, 24).toLowerCase();
@@ -263,9 +277,12 @@ export async function PATCH(request: Request) {
     const requestId = safeVisionString(body.requestId, 100);
     const existing = await prisma.visionWorkspaceSupportRequest.findUnique({
       where: { id: requestId },
-      select: { planId: true, requesterId: true },
+      select: { planId: true, requesterId: true, plan: { select: { ministryKey: true } } },
     });
     if (!existing) return fail("Support request not found.", 404);
+    if (!isOwner && existing.plan.ministryKey === "cares") {
+      return fail("Only the Senior Pastor can manage Shanah Care workspace records.", 403);
+    }
     const canManage = await canManageVisionPlan(existing.planId, user.id, isOwner);
     const isRequester = existing.requesterId === user.id;
     if (!canManage && !isRequester) return fail("Not authorized.", 403);

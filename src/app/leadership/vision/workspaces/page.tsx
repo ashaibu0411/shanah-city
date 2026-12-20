@@ -23,7 +23,10 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
   if (!user) redirect("/sign-in?next=" + encodeURIComponent(root + (department ? "?department=" + encodeURIComponent(department) : "")));
   // Filter at the database and again at the response boundary. Review access is not elevated to ministry management.
   const raw = await prisma.visionPlan.findMany({
-    where: { year: 2027, ...(isOwner ? {} : { assignments: { some: { userId: user.id } } }) },
+    where: {
+      year: 2027,
+      ...(isOwner ? {} : { assignments: { some: { userId: user.id } }, ministryKey: { not: "cares" } }),
+    },
     select: {
       id: true, title: true, ministryKey: true, status: true,
       assignments: { where: isOwner ? {} : { userId: user.id }, select: { userId: true } },
@@ -78,7 +81,9 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
   const openSupportRequests = entries.reduce((sum, plan) => sum + plan.openSupport, 0);
   const approvedQuarterReports = entries.reduce((sum, plan) => sum + plan.quarterReports.filter(report => report.status === "approved").length, 0);
   const metrics = selected?.stats ?? all;
-  const absent = isOwner ? VISION_MINISTRIES.filter(ministry => !entries.some(plan => plan.ministryKey === ministry.key)) : [];
+  const absent = isOwner
+    ? VISION_MINISTRIES.filter(ministry => !entries.some(plan => plan.ministryKey === ministry.key))
+    : [];
   const planHref = selected ? "/leadership/vision/" + encodeURIComponent(selected.id) : "";
   return (
     <main className="directory-page dw-page pb-24">

@@ -8,7 +8,10 @@ export const dynamic = "force-dynamic";
 export default async function VisionRecordingsPage() {
   const { user, isOwner } = await getVisionActor();
   if (!user) redirect("/sign-in?next=/leadership/vision/recordings");
-  const ministries = await visionAccessibleMinistries(user.id, isOwner);
+  const ministries = await visionAccessibleMinistries(user.id, isOwner, {
+    includeCares: false,
+    requirePastoralRole: !isOwner,
+  });
   if (!isOwner && ministries.size === 0) notFound();
   const plans = await prisma.visionPlan.findMany({ where: { year: 2027 }, orderBy: { title: "asc" }, select: {
     id: true, title: true, ministryKey: true, status: true, assignments: { select: { userId: true } },

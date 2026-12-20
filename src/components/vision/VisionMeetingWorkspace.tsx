@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import { MAX_RECORDING_BYTES, validRecording } from "@/lib/vision-meeting-policy";
 type Plan = {id:string;title:string;ministryKey:string;status:string;leaders:{id:string;name:string}[]};
 type Action = {id:string;planId:string;assigneeId:string;title:string;description:string;dueOn:string;sourceRef:string;priority:string;status:string;milestoneId:string|null};
-type Meeting = {id:string;title:string;meetingOn:string;ministryKey:string;minutes:string;transcript:string;approvedAt:string|null;actions:Action[]};
+type Meeting = {id:string;title:string;meetingOn:string;ministryKey:string;minutes:string;transcript:string;approvedAt:string|null;recordingStatus:string;transcriptStatus:string;minutesStatus:string;actions:Action[]};
 type MeetingListItem = Pick<Meeting,"id"|"title"|"meetingOn"|"ministryKey"> & {minutesStatus?:string; transcriptStatus?:string};
 const field = "w-full rounded-lg border border-current/20 bg-transparent p-3 text-base";
 const btn = "rounded-lg border border-current/30 px-4 py-3 text-sm font-semibold disabled:opacity-40";
@@ -25,6 +25,7 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
   useEffect(()=>{
     alive.current = true;
     setDate(new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"America/Denver"}).format(new Date()));
+    if(plans.length > 0) setMinistryKey(plans[0].ministryKey);
     void fetch("/api/vision/meetings",{cache:"no-store"}).then(async r=>{
       if(!r.ok) throw Error("Could not load meetings.");
       const d=await r.json();
@@ -66,7 +67,7 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
       if(["generate-minutes-draft","approve-minutes"].includes(action)){setMinutes(m.minutes);setTranscript(m.transcript);}
       if(action==="create"){setList(prev=>[{id:m.id,title:m.title,meetingOn:m.meetingOn,ministryKey:m.ministryKey},...prev]);setTitle("");}
       if(action==="draft-action")setDraft(blank);
-      setMessage(success);
+      setMessage(d.approvalInvalidated ? `${success} Prior approval was invalidated and must be re-approved before releasing more action steps.` : success);
     }catch(e){setError(e instanceof Error?e.message:"Unable to save.");}finally{setBusy(false);}
   }
   const plan=plans.find(p=>p.id===draft.planId);
@@ -83,7 +84,7 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
         <button className={btn} disabled={busy||!consent||!title.trim()||!date||recording!=="idle"}>Create meeting</button>
       </form>
     </section>
-    <section className={panel}><h2 className="text-lg font-semibold">Record or review audio</h2><p className="text-sm opacity-75">Audio remains on this device. Download before leaving. It is not stored with the meeting; automatic transcription is not available yet.</p>
+    <section className={panel}><h2 className="text-lg font-semibold">Record or review audio</h2><p className="text-sm opacity-75">Audio remains on this device. Download before leaving. It is not stored with the meeting. AI transcription and speaker identification are not active in production yet.</p>
       <div className="flex flex-wrap gap-2"><button className={btn} disabled={!consent||recording!=="idle"} onClick={()=>void start()}>Start recording</button>
       {recording==="recording"&&<button className={btn} onClick={()=>{recorder.current?.pause();setRecording("paused");}}>Pause</button>}
       {recording==="paused"&&<button className={btn} onClick={()=>{recorder.current?.resume();setRecording("recording");}}>Resume</button>}
@@ -95,11 +96,14 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
     {meeting&&<><section className={panel}><h2 className="text-lg font-semibold">{meeting.title}</h2><p className="text-sm opacity-75">{dateLabel(meeting.meetingOn)} · {meeting.ministryKey}</p>
       <label className="block text-sm">Meeting minutes<textarea className={field} rows={6} value={minutes} maxLength={60000} onChange={e=>setMinutes(e.target.value)}/></label>
       <details><summary className="cursor-pointer">Transcript (paste optional text)</summary><textarea aria-label="Transcript" className={field} rows={6} value={transcript} maxLength={150000} onChange={e=>setTranscript(e.target.value)}/></details>
+      <p className="text-xs opacity-70">Minutes helper uses deterministic rules and keyword extraction only. It does not perform AI summarization or speaker attribution.</p>
       <div className="flex flex-wrap gap-2">
         <button className={btn} disabled={busy||!dirty} onClick={()=>void call("save-notes",{minutes,transcript},"Private notes saved.")}>Save notes</button>
-        <button className={btn} disabled={busy||!transcript.trim()} onClick={()=>void call("generate-minutes-draft",{transcript},"Draft minutes generated for review.")}>Generate minutes draft</button>
+        <button className={btn} disabled={busy||!transcript.trim()} onClick={()=>void call("generate-minutes-draft",{transcript},"Rule-based draft minutes generated for review.")}>Generate rule-based draft</button>
+        <button className={btn} disabled={busy||!consent||!audio} onClick={()=>void call("request-transcription",{},"Transcription request marked for secure processing queue.")}>Request secure transcription</button>
         {isOwner && <button className={btn} disabled={busy||!minutes.trim()||Boolean(meeting.approvedAt)} onClick={()=>{if(window.confirm("Approve these minutes for release workflow?"))void call("approve-minutes",{},"Meeting minutes approved.");}}>{meeting.approvedAt ? "Minutes approved" : "Approve minutes"}</button>}
       </div>
+      <p className="text-xs opacity-70">Recording: {meeting.recordingStatus} · Transcript: {meeting.transcriptStatus} · Minutes: {meeting.minutesStatus}</p>
       {dirty&&<p className="text-sm">Unsaved changes</p>}
     </section><section className={panel}><h2 className="text-lg font-semibold">Action steps</h2><p className="text-sm opacity-75">Only approved actions go to assigned leaders. The ministry vision must be approved before release.</p>
       {meeting.actions.map(a=><article key={a.id} className="space-y-2 border-b border-current/20 pb-3"><h3 className="font-semibold">{a.title}</h3><p className="text-sm opacity-75">{plans.find(p=>p.id===a.planId)?.title} · {plans.find(p=>p.id===a.planId)?.leaders.find(l=>l.id===a.assigneeId)?.name} · {dateLabel(a.dueOn)} · {a.priority}</p><p className="whitespace-pre-wrap text-sm">{a.description}</p>{a.sourceRef&&<p className="text-sm">Source: {a.sourceRef}</p>}{a.milestoneId?<p className="font-semibold text-sm">Released to accountability</p>:<div className="flex flex-wrap gap-2">{isOwner && <button className={btn} disabled={busy||plans.find(p=>p.id===a.planId)?.status!=="approved"||!meeting.approvedAt} onClick={()=>{if(window.confirm("Release this action to the assigned leader?"))void call("approve-action",{draftId:a.id},"Action released.");}}>Approve &amp; assign</button>}{isOwner && <button className={btn} disabled={busy} onClick={()=>void call("review-action",{draftId:a.id},"Action reviewed and ready for release.")}>Mark reviewed</button>}<button className={btn} disabled={busy} onClick={()=>{if(window.confirm("Discard this draft?"))void call("discard-action",{draftId:a.id},"Draft discarded.");}}>Discard</button></div>}<p className="text-xs opacity-70">Status: {a.status}</p></article>)}

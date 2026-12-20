@@ -10,10 +10,29 @@ const response = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 const fail = (error: string, status = 400) => response({ error }, status);
 
+function participantHasUser(participants: unknown, userId: string) {
+  if (!Array.isArray(participants)) return false;
+  return participants.some((item) => {
+    if (typeof item === "string") return item === userId;
+    if (!item || typeof item !== "object") return false;
+    const row = item as Record<string, unknown>;
+    return row.userId === userId || row.id === userId || row.memberId === userId;
+  });
+}
+
+function canAccessMeeting(
+  meeting: { createdById: string; ministryKey: string; participants: unknown },
+  userId: string,
+  isOwner: boolean,
+) {
+  if (isOwner) return true;
+  if (meeting.createdById === userId) return true;
+  return participantHasUser(meeting.participants, userId);
+}
+
 export async function GET(request: Request) {
   const { user, isOwner } = await getVisionActor();
   if (!user) return fail("Sign in required.", 401);
-  const ministries = await visionAccessibleMinistries(user.id, isOwner);
   const params = new URL(request.url).searchParams;
   const meetingId = safeVisionString(params.get("meetingId"), 100);
 
@@ -23,33 +42,41 @@ export async function GET(request: Request) {
       include: { actions: { orderBy: { createdAt: "asc" } } },
     });
     if (!meeting) return fail("Meeting not found.", 404);
-    if (!isOwner && !ministries.has(meeting.ministryKey) && meeting.createdById !== user.id) {
+    if (!canAccessMeeting(meeting, user.id, isOwner)) {
       return fail("Not authorized.", 403);
     }
     return response({ meeting, isOwner });
   }
 
   const meetings = await prisma.visionLeadershipMeeting.findMany({
-    where: isOwner
-      ? {}
-      : {
-          OR: [
-            { createdById: user.id },
-            { ministryKey: { in: [...ministries] } },
-          ],
-        },
+    where: isOwner ? {} : {},
     orderBy: { meetingOn: "desc" },
     select: {
       id: true,
       title: true,
       meetingOn: true,
       ministryKey: true,
+      createdById: true,
+      participants: true,
       minutesStatus: true,
       transcriptStatus: true,
     },
-    take: 150,
+    take: isOwner ? 150 : 300,
   });
-  return response({ meetings, isOwner });
+  const visibleMeetings = isOwner
+    ? meetings
+    : meetings.filter((meeting) => canAccessMeeting(meeting, user.id, false));
+  return response({
+    meetings: visibleMeetings.map((meeting) => ({
+      id: meeting.id,
+      title: meeting.title,
+      meetingOn: meeting.meetingOn,
+      ministryKey: meeting.ministryKey,
+      minutesStatus: meeting.minutesStatus,
+      transcriptStatus: meeting.transcriptStatus,
+    })),
+    isOwner,
+  });
 }
 
 export async function POST(request: Request) {
@@ -59,7 +86,10 @@ export async function POST(request: Request) {
   if (!data || typeof data !== "object") return fail("Invalid request.");
   const action = safeVisionString(data.action, 40);
   const ministryKey = safeVisionString(data.ministryKey, 64) || "churchwide";
-  const ministries = await visionAccessibleMinistries(user.id, isOwner);
+  const ministries = await visionAccessibleMinistries(user.id, isOwner, {
+    includeCares: false,
+    requirePastoralRole: !isOwner,
+  });
 
   if (action === "create") {
     if (!isOwner && !ministries.has(ministryKey)) return fail("Not authorized.", 403);
@@ -77,7 +107,9 @@ export async function POST(request: Request) {
             participants: Array.isArray(data.participants) ? data.participants.slice(0, 100) : null,
             createdById: user.id,
             consentConfirmedAt: new Date(),
-            recordingStatus: "recorded",
+            recordingStatus: "not_recorded",
+            transcriptStatus: "draft",
+            minutesStatus: "draft",
           },
           include: { actions: { orderBy: { createdAt: "asc" } } },
         }),
@@ -92,9 +124,12 @@ export async function POST(request: Request) {
     include: { actions: { orderBy: { createdAt: "asc" } } },
   });
   if (!meeting) return fail("Meeting not found.", 404);
-  const canReadMeeting = isOwner || meeting.createdById === user.id || ministries.has(meeting.ministryKey);
+  const canReadMeeting = canAccessMeeting(meeting, user.id, isOwner);
   if (!canReadMeeting) return fail("Not authorized.", 403);
-  const canEditMeeting = isOwner || meeting.createdById === user.id;
+  const canEditMeeting =
+    isOwner ||
+    meeting.createdById === user.id ||
+    (participantHasUser(meeting.participants, user.id) && ministries.has(meeting.ministryKey));
 
   if (action === "open") return response({ meeting });
 
@@ -102,17 +137,32 @@ export async function POST(request: Request) {
     if (!canEditMeeting) return fail("Only meeting owners can edit notes.", 403);
     const minutes = safeVisionString(data.minutes, 60000);
     const transcript = safeVisionString(data.transcript, 150000);
-    return response({
-      meeting: await prisma.visionLeadershipMeeting.update({
+    const minutesChanged = minutes !== meeting.minutes;
+    const transcriptChanged = transcript !== meeting.transcript;
+    const approvalInvalidated = Boolean(meeting.approvedAt && (minutesChanged || transcriptChanged));
+    const updated = await prisma.$transaction(async (tx) => {
+      const nextMeeting = await tx.visionLeadershipMeeting.update({
         where: { id },
         data: {
           minutes,
           transcript,
           transcriptStatus: transcript ? "draft" : meeting.transcriptStatus,
           minutesStatus: minutes ? "draft" : meeting.minutesStatus,
+          ...(approvalInvalidated ? { approvedById: null, approvedAt: null, releasedAt: null } : {}),
         },
         include: { actions: { orderBy: { createdAt: "asc" } } },
-      }),
+      });
+      if (approvalInvalidated) {
+        await tx.visionMeetingActionDraft.updateMany({
+          where: { meetingId: id, milestoneId: null },
+          data: { status: "draft", approvedById: null, approvedAt: null },
+        });
+      }
+      return nextMeeting;
+    });
+    return response({
+      meeting: updated,
+      approvalInvalidated,
     });
   }
 
@@ -124,10 +174,42 @@ export async function POST(request: Request) {
       transcript: safeVisionString(data.transcript, 150000) || meeting.transcript,
       existingMinutes: meeting.minutes,
     });
+    const updated = await prisma.$transaction(async (tx) => {
+      const nextMeeting = await tx.visionLeadershipMeeting.update({
+        where: { id },
+        data: {
+          minutes: draftMinutes,
+          minutesStatus: "draft",
+          transcriptStatus: "draft",
+          ...(meeting.approvedAt ? { approvedById: null, approvedAt: null, releasedAt: null } : {}),
+        },
+        include: { actions: { orderBy: { createdAt: "asc" } } },
+      });
+      if (meeting.approvedAt) {
+        await tx.visionMeetingActionDraft.updateMany({
+          where: { meetingId: id, milestoneId: null },
+          data: { status: "draft", approvedById: null, approvedAt: null },
+        });
+      }
+      return nextMeeting;
+    });
+    return response({
+      meeting: updated,
+      approvalInvalidated: Boolean(meeting.approvedAt),
+    });
+  }
+
+  if (action === "request-transcription") {
+    if (!canEditMeeting) return fail("Only authorized meeting editors can request transcription.", 403);
+    const hasConsent = Boolean(meeting.consentConfirmedAt);
+    if (!hasConsent) return fail("Recording and transcription require documented participant consent.");
     return response({
       meeting: await prisma.visionLeadershipMeeting.update({
         where: { id },
-        data: { minutes: draftMinutes, minutesStatus: "draft", transcriptStatus: "draft" },
+        data: {
+          recordingStatus: meeting.recordingStatus === "not_recorded" ? "uploaded" : meeting.recordingStatus,
+          transcriptStatus: "requested",
+        },
         include: { actions: { orderBy: { createdAt: "asc" } } },
       }),
     });
@@ -190,17 +272,22 @@ export async function POST(request: Request) {
       });
     } else if (action === "approve-action") {
       if (!isOwner) return fail("Only the Senior Pastor can approve action release.", 403);
-      if (!meeting.approvedAt) return fail("Approve meeting minutes before releasing action steps.", 409);
       const result = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
         await tx.$queryRaw`SELECT "id" FROM "VisionMeetingActionDraft" WHERE "id" = ${draftId} FOR UPDATE`;
+        const lockedMeeting = await tx.visionLeadershipMeeting.findUnique({
+          where: { id },
+          select: { approvedAt: true },
+        });
+        if (!lockedMeeting?.approvedAt) return "reapproval-required";
         const current = await tx.visionMeetingActionDraft.findUnique({ where: { id: draftId } });
-        if (!current || current.meetingId !== id) return false;
-        if (current.milestoneId) return true;
+        if (!current || current.meetingId !== id) return "invalid";
+        if (current.milestoneId || current.status === "released") return "already-released";
         const plan = await tx.visionPlan.findUnique({ where: { id: current.planId }, select: { year: true, status: true } });
         const assigned = await tx.visionAssignment.findUnique({
           where: { planId_userId: { planId: current.planId, userId: current.assigneeId } },
         });
-        if (!canAssignMeetingAction(plan, Boolean(assigned))) return false;
+        if (!canAssignMeetingAction(plan, Boolean(assigned))) return "blocked";
         const milestone = await tx.visionMilestone.create({
           data: {
             planId: current.planId,
@@ -226,9 +313,17 @@ export async function POST(request: Request) {
         await tx.visionAuditEvent.create({
           data: { planId: current.planId, actorId: user.id, action: "milestone-created", detail: milestone.id },
         });
-        return true;
+        return "released";
       });
-      if (!result) return fail("Approve the ministry vision and confirm the leader assignment first.", 409);
+      if (result === "reapproval-required") {
+        return fail("Minutes or transcript changed after approval. Senior Pastor must approve again before release.", 409);
+      }
+      if (result === "blocked") {
+        return fail("Approve the ministry vision and confirm the leader assignment first.", 409);
+      }
+      if (result === "invalid") {
+        return fail("Action not found.", 404);
+      }
     } else {
       return fail("Invalid action.");
     }
