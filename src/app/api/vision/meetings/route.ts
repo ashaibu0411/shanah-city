@@ -10,6 +10,7 @@ import {
   visionMeetingAIConfigHint,
   transcribeVisionMeetingAudio,
 } from "@/lib/vision-meeting-ai";
+import { extractActionItemsFromImportedText, type MeetingImportFormat, type MeetingImportPlatform } from "@/lib/vision-meeting-import";
 import { getAskShepherdAiCapabilities } from "@/lib/ask-shepherd-ai-server";
 import {
   isVisionMeetingStorageWritable,
@@ -84,6 +85,23 @@ const meetingInclude = {
   },
 };
 
+function meetingContinuitySummary(input: {
+  priorMinutes: string[];
+  openActions: Array<{ title: string; dueOn: string; status: string }>;
+}) {
+  const decisions = input.priorMinutes
+    .flatMap((entry) => entry.split(/\r?\n/))
+    .map((line) => line.trim())
+    .filter((line) => /^[-*]\s+/.test(line) || /\b(decision|decide|approved|agreed)\b/i.test(line))
+    .slice(0, 8)
+    .map((line) => line.replace(/^[-*]\s+/, ""));
+  const outstanding = input.openActions
+    .filter((item) => item.status !== "complete")
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn))
+    .slice(0, 12);
+  return { decisions, outstanding };
+}
+
 export async function GET(request: Request) {
   const { user, isOwner } = await getVisionActor();
   if (!user) return fail("Sign in required.", 401);
@@ -106,7 +124,34 @@ export async function GET(request: Request) {
     if (!canAccessMeeting(meeting, user.id, isOwner)) {
       return fail("Not authorized.", 403);
     }
-    return response({ meeting, isOwner, capabilities });
+    const priorMeetings = await prisma.visionLeadershipMeeting.findMany({
+      where: {
+        id: { not: meeting.id },
+        ministryKey: meeting.ministryKey,
+        meetingOn: { lte: meeting.meetingOn },
+      },
+      orderBy: [{ meetingOn: "desc" }],
+      take: 3,
+      select: { id: true, meetingOn: true, title: true, minutes: true },
+    });
+    const linkedActions = await prisma.visionMeetingActionDraft.findMany({
+      where: { meetingId: { in: priorMeetings.map((item) => item.id) }, milestoneId: { not: null } },
+      select: { milestoneId: true, title: true, dueOn: true },
+    });
+    const milestones = await prisma.visionMilestone.findMany({
+      where: { id: { in: linkedActions.map((item) => item.milestoneId!).filter(Boolean) } },
+      select: { id: true, status: true },
+    });
+    const milestoneStatus = new Map(milestones.map((item) => [item.id, item.status]));
+    const continuity = meetingContinuitySummary({
+      priorMinutes: priorMeetings.map((item) => item.minutes).filter(Boolean),
+      openActions: linkedActions.map((item) => ({
+        title: item.title,
+        dueOn: item.dueOn,
+        status: item.milestoneId ? milestoneStatus.get(item.milestoneId) || "pending" : "pending",
+      })),
+    });
+    return response({ meeting, isOwner, capabilities, continuity });
   }
 
   const meetings = await prisma.visionLeadershipMeeting.findMany({
@@ -117,10 +162,21 @@ export async function GET(request: Request) {
       title: true,
       meetingOn: true,
       ministryKey: true,
+      sourcePlatform: true,
+      sourceFormat: true,
       createdById: true,
       participants: true,
       minutesStatus: true,
       transcriptStatus: true,
+      approvedAt: true,
+      actions: {
+        select: {
+          id: true,
+          status: true,
+          dueOn: true,
+          milestoneId: true,
+        },
+      },
     },
     take: isOwner ? 150 : 300,
   });
@@ -128,14 +184,31 @@ export async function GET(request: Request) {
     ? meetings
     : meetings.filter((meeting) => canAccessMeeting(meeting, user.id, false));
   return response({
-    meetings: visibleMeetings.map((meeting) => ({
-      id: meeting.id,
-      title: meeting.title,
-      meetingOn: meeting.meetingOn,
-      ministryKey: meeting.ministryKey,
-      minutesStatus: meeting.minutesStatus,
-      transcriptStatus: meeting.transcriptStatus,
-    })),
+    meetings: visibleMeetings.map((meeting) => {
+      const totalActions = meeting.actions.length;
+      const openActions = meeting.actions.filter((item) => item.status !== "released").length;
+      const overdueActions = meeting.actions.filter(
+        (item) => item.status !== "released" && item.dueOn < new Date().toISOString().slice(0, 10),
+      ).length;
+      const releasedActions = meeting.actions.filter((item) => item.status === "released").length;
+      return {
+        id: meeting.id,
+        title: meeting.title,
+        meetingOn: meeting.meetingOn,
+        ministryKey: meeting.ministryKey,
+        sourcePlatform: meeting.sourcePlatform,
+        sourceFormat: meeting.sourceFormat,
+        approvedAt: meeting.approvedAt,
+        minutesStatus: meeting.minutesStatus,
+        transcriptStatus: meeting.transcriptStatus,
+        actionSummary: {
+          total: totalActions,
+          open: openActions,
+          overdue: overdueActions,
+          released: releasedActions,
+        },
+      };
+    }),
     isOwner,
     capabilities,
   });
@@ -173,6 +246,9 @@ export async function POST(request: Request) {
             title,
             meetingOn: data.meetingOn,
             ministryKey,
+            sourcePlatform: "native",
+            sourceFormat: "manual",
+            sourceLabel: "",
             participants: Array.isArray(data.participants) ? data.participants.slice(0, 100) : null,
             createdById: user.id,
             consentConfirmedAt: new Date(),
@@ -257,6 +333,208 @@ export async function POST(request: Request) {
       approvalInvalidated,
       capabilities,
     });
+  }
+
+  if (action === "import-transcript") {
+    if (!canEditMeeting) return fail("Only meeting owners can import transcript text.", 403);
+    const transcriptText = safeVisionString(data.transcript, 150000);
+    if (!transcriptText) return fail("Transcript text is required.");
+    const platformRaw = safeVisionString(data.sourcePlatform, 40).toLowerCase();
+    const formatRaw = safeVisionString(data.sourceFormat, 40).toLowerCase();
+    const sourceLabel = safeVisionString(data.sourceLabel, 180);
+    const sourcePlatform: MeetingImportPlatform = (
+      ["native", "microsoft-teams", "zoom", "text", "document", "pasted"].includes(platformRaw)
+        ? platformRaw
+        : "pasted"
+    ) as MeetingImportPlatform;
+    const sourceFormat: MeetingImportFormat = (
+      ["txt", "vtt", "srt", "docx", "pdf", "pasted"].includes(formatRaw) ? formatRaw : "pasted"
+    ) as MeetingImportFormat;
+    let approvalInvalidated = false;
+    let updated: Awaited<ReturnType<typeof prisma.visionLeadershipMeeting.update>>;
+    try {
+      updated = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
+      const locked = await tx.visionLeadershipMeeting.findUnique({
+        where: { id },
+        select: { approvedAt: true, transcriptStatus: true, recordingStatus: true },
+      });
+      if (!locked) throw new Error("Meeting not found.");
+      if (meetingProcessingLocked(locked)) throw new Error("Meeting processing is in progress.");
+      approvalInvalidated = Boolean(locked.approvedAt);
+      await tx.visionMeetingTranscriptDraft.create({
+        data: {
+          meetingId: id,
+          sourceRecordingId: null,
+          provider: "import",
+          model: "none",
+          status: "draft",
+          transcriptText,
+          minutesMarkdown: "",
+          extractedJson: {
+            imported: true,
+            sourcePlatform,
+            sourceFormat,
+            sourceLabel,
+          },
+          createdById: user.id,
+        },
+      });
+      if (approvalInvalidated) {
+        await tx.visionMeetingActionDraft.updateMany({
+          where: { meetingId: id, milestoneId: null },
+          data: { status: "draft", approvedById: null, approvedAt: null },
+        });
+      }
+      return tx.visionLeadershipMeeting.update({
+        where: { id },
+        data: {
+          transcript: transcriptText,
+          transcriptStatus: "draft",
+          minutesStatus: "draft",
+          sourcePlatform,
+          sourceFormat,
+          sourceLabel,
+          ...(approvalInvalidated ? { approvedById: null, approvedAt: null, releasedAt: null } : {}),
+        },
+        include: meetingInclude,
+      });
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to import transcript.";
+      if (message === "Meeting not found.") return fail(message, 404);
+      if (message === "Meeting processing is in progress.") return fail(message, 409);
+      return fail("Unable to import transcript.", 500);
+    }
+    return response({ meeting: updated, approvalInvalidated, capabilities, imported: true });
+  }
+
+  if (action === "analyze-transcript") {
+    if (!canEditMeeting) return fail("Only authorized meeting editors can run transcript analysis.", 403);
+    if (!isVisionMeetingAIConfigured()) return fail(visionMeetingAIConfigHint(), 503);
+    const transcriptInput = safeVisionString(data.transcript, 150000) || meeting.transcript;
+    if (!transcriptInput) return fail("Import or enter transcript text before AI analysis.");
+    const knownMinistries = await prisma.visionPlan.findMany({
+      where: { year: 2027 },
+      select: { ministryKey: true },
+    });
+    let aiDraft: Awaited<ReturnType<typeof generateVisionMeetingDraft>>;
+    try {
+      aiDraft = await generateVisionMeetingDraft({
+        transcript: transcriptInput,
+        meetingTitle: meeting.title,
+        meetingOn: meeting.meetingOn,
+        knownMinistries: knownMinistries.map((plan) => plan.ministryKey),
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "AI analysis failed.";
+      return transcriptionFailure(message);
+    }
+    let approvalInvalidated = false;
+    let updated: Awaited<ReturnType<typeof prisma.visionLeadershipMeeting.update>>;
+    try {
+      updated = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
+      const locked = await tx.visionLeadershipMeeting.findUnique({
+        where: { id },
+        select: { approvedAt: true, transcriptStatus: true, recordingStatus: true },
+      });
+      if (!locked) throw new Error("Meeting not found.");
+      if (meetingProcessingLocked(locked)) throw new Error("Meeting processing is in progress.");
+      approvalInvalidated = Boolean(locked.approvedAt);
+      await tx.visionMeetingTranscriptDraft.create({
+        data: {
+          meetingId: id,
+          sourceRecordingId: null,
+          provider: "ask-shepherd",
+          model: aiDraft.model,
+          status: "draft",
+          transcriptText: aiDraft.transcript,
+          minutesMarkdown: aiDraft.minutesMarkdown,
+          extractedJson: {
+            executiveSummary: aiDraft.executiveSummary,
+            ministrySummaries: aiDraft.ministrySummaries,
+            ministries: aiDraft.ministries,
+            decisions: aiDraft.decisions,
+            recommendations: aiDraft.recommendations,
+            outstandingQuestions: aiDraft.outstandingQuestions,
+            followUpItems: aiDraft.followUpItems,
+            actionItems: aiDraft.actionItems,
+            imported: true,
+          },
+          createdById: user.id,
+        },
+      });
+      if (approvalInvalidated) {
+        await tx.visionMeetingActionDraft.updateMany({
+          where: { meetingId: id, milestoneId: null },
+          data: { status: "draft", approvedById: null, approvedAt: null },
+        });
+      }
+      return tx.visionLeadershipMeeting.update({
+        where: { id },
+        data: {
+          transcript: aiDraft.transcript,
+          minutes: aiDraft.minutesMarkdown,
+          transcriptStatus: "draft",
+          minutesStatus: "draft",
+          ...(approvalInvalidated ? { approvedById: null, approvedAt: null, releasedAt: null } : {}),
+        },
+        include: meetingInclude,
+      });
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to save AI analysis.";
+      if (message === "Meeting not found.") return fail(message, 404);
+      if (message === "Meeting processing is in progress.") return fail(message, 409);
+      return fail("Unable to save AI analysis.", 500);
+    }
+    return response({ meeting: updated, approvalInvalidated, capabilities, analyzed: true });
+  }
+
+  if (action === "import-action-items") {
+    if (!canEditMeeting) return fail("Only meeting owners can import action items.", 403);
+    if (meetingProcessingLocked(meeting)) {
+      return fail("Wait for processing to finish before importing action items.", 409);
+    }
+    const rawText = safeVisionString(data.actionText, 150000);
+    const provided = Array.isArray(data.actionItems) ? data.actionItems : null;
+    const parsed =
+      provided?.map((item: Record<string, unknown>) => ({
+        title: safeVisionString(item?.title, 180),
+        detail: safeVisionString(item?.detail, 800),
+        suggestedOwnerName: safeVisionString(item?.suggestedOwnerName, 120),
+        suggestedDueDate: safeVisionString(item?.suggestedDueDate, 20),
+        ministryKey: safeVisionString(item?.ministryKey, 64),
+        priority: safeVisionString(item?.priority, 16),
+      })) ||
+      (rawText ? extractActionItemsFromImportedText(rawText) : []);
+    const filtered = parsed
+      .map((item: { title: string; detail: string; suggestedOwnerName: string; suggestedDueDate: string; ministryKey: string; priority: string }) => ({
+        title: item.title,
+        detail: item.detail || item.title,
+        suggestedOwnerName: item.suggestedOwnerName,
+        suggestedDueDate: /^\d{4}-\d{2}-\d{2}$/.test(item.suggestedDueDate) ? item.suggestedDueDate : "",
+        ministryKey: item.ministryKey,
+        priority: ["low", "medium", "high", "critical"].includes(item.priority) ? item.priority : "medium",
+      }))
+      .filter((item: { title: string }) => item.title.length > 0)
+      .slice(0, 40);
+    if (!filtered.length) return fail("No action items found in import.");
+    await prisma.visionMeetingTranscriptDraft.create({
+      data: {
+        meetingId: id,
+        sourceRecordingId: null,
+        provider: "import",
+        model: "manual-action-import",
+        status: "draft",
+        transcriptText: rawText || "",
+        minutesMarkdown: "",
+        extractedJson: { actionItems: filtered, importedActionOnly: true },
+        createdById: user.id,
+      },
+    });
+    return response({ meeting: await prisma.visionLeadershipMeeting.findUnique({ where: { id }, include: meetingInclude }), importedActions: filtered, capabilities });
   }
 
   if (action === "generate-minutes-draft") {

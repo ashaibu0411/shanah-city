@@ -4923,6 +4923,9 @@ model VisionLeadershipMeeting {
   title String
   meetingOn String
   ministryKey String @default("churchwide")
+  sourcePlatform String @default("native")
+  sourceFormat String @default("manual")
+  sourceLabel String @default("")
   participants Json?
   createdById String
   consentConfirmedAt DateTime

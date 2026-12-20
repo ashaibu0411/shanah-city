@@ -5,8 +5,9 @@ type Plan = {id:string;title:string;ministryKey:string;status:string;leaders:{id
 type Action = {id:string;planId:string;assigneeId:string;title:string;description:string;dueOn:string;sourceRef:string;priority:string;status:string;milestoneId:string|null};
 type MeetingRecording = {id:string;fileName:string;contentType:string;byteLength:number;source:string;createdAt:string};
 type TranscriptDraft = {id:string;provider:string;model:string;status:string;createdAt:string;extractedJson?:{executiveSummary?:string;ministrySummaries?:Array<{ministryKey:string;summary:string}>;ministries?:string[];decisions?:string[];recommendations?:string[];outstandingQuestions?:string[];followUpItems?:string[];actionItems?:Array<{title:string;detail:string;suggestedOwnerName:string;suggestedDueDate:string;ministryKey:string;priority:string}>;sourceRecordingIds?:string[]}};
-type Meeting = {id:string;title:string;meetingOn:string;ministryKey:string;minutes:string;transcript:string;approvedAt:string|null;recordingStatus:string;transcriptStatus:string;minutesStatus:string;actions:Action[];recordings:MeetingRecording[];transcriptDrafts:TranscriptDraft[]};
-type MeetingListItem = Pick<Meeting,"id"|"title"|"meetingOn"|"ministryKey"> & {minutesStatus?:string; transcriptStatus?:string};
+type Meeting = {id:string;title:string;meetingOn:string;ministryKey:string;sourcePlatform?:string;sourceFormat?:string;sourceLabel?:string;minutes:string;transcript:string;approvedAt:string|null;recordingStatus:string;transcriptStatus:string;minutesStatus:string;actions:Action[];recordings:MeetingRecording[];transcriptDrafts:TranscriptDraft[]};
+type MeetingListItem = Pick<Meeting,"id"|"title"|"meetingOn"|"ministryKey"> & {sourcePlatform?:string;sourceFormat?:string;approvedAt?:string|null;minutesStatus?:string; transcriptStatus?:string; actionSummary?:{total:number;open:number;overdue:number;released:number}};
+type Continuity = {decisions:string[]; outstanding:Array<{title:string;dueOn:string;status:string}>};
 type AssistantCapabilities = {
   storageReady:boolean;
   aiReady:boolean;
@@ -28,7 +29,17 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
   const [minutes,setMinutes] = useState(""); const [transcript,setTranscript] = useState("");
   const [draft,setDraft] = useState(blank);
   const [busy,setBusy] = useState(false); const [message,setMessage] = useState(""); const [error,setError] = useState("");
+  const [continuity,setContinuity] = useState<Continuity>({ decisions: [], outstanding: [] });
   const [capabilities,setCapabilities] = useState<AssistantCapabilities>({storageReady:false,aiReady:false,storageHint:"",aiHint:""});
+  const [libraryQuery,setLibraryQuery] = useState("");
+  const [libraryMinistry,setLibraryMinistry] = useState("all");
+  const [librarySource,setLibrarySource] = useState("all");
+  const [libraryApproval,setLibraryApproval] = useState("all");
+  const [importSource,setImportSource] = useState("pasted");
+  const [importMode,setImportMode] = useState<"transcript"|"actions">("transcript");
+  const [importText,setImportText] = useState("");
+  const [importFile,setImportFile] = useState<File|null>(null);
+  const [importedActions,setImportedActions] = useState<Array<{title:string;detail:string;suggestedOwnerName:string;suggestedDueDate:string;ministryKey:string;priority:string}>>([]);
   const [recording,setRecording] = useState("idle"); const [audio,setAudio] = useState<{url:string;name:string}|null>(null);
   const recorder = useRef<MediaRecorder|null>(null), stream = useRef<MediaStream|null>(null), url = useRef<string|null>(null), alive = useRef(true);
   const dirty = Boolean(meeting && (minutes!==meeting.minutes || transcript!==meeting.transcript));
@@ -73,6 +84,7 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
       const r=await fetch("/api/vision/meetings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,meetingId:meeting?.id,ministryKey,...payload})});
       const d=await r.json();if(!r.ok)throw Error(d.error||"Unable to save.");
       if(d.capabilities)setCapabilities(d.capabilities);
+      if(d.continuity) setContinuity(d.continuity);
       const m:Meeting=d.meeting;setMeeting(m);
       if(["open","create","save-notes"].includes(action)){setMinutes(m.minutes);setTranscript(m.transcript);}
       if(["generate-minutes-draft","approve-minutes"].includes(action)){setMinutes(m.minutes);setTranscript(m.transcript);}
@@ -97,12 +109,70 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
     }catch(e){setError(e instanceof Error?e.message:"Could not upload recording.");}
     finally{setBusy(false);}
   }
+  async function importMeetingContent(){
+    if(!meeting) return;
+    if(!importText.trim() && !importFile){setError("Paste transcript/action text or choose a file.");return;}
+    setBusy(true);setError("");setMessage("");
+    try{
+      const form=new FormData();
+      form.append("meetingId",meeting.id);
+      form.append("mode",importMode);
+      form.append("sourcePlatform",importSource);
+      form.append("sourceLabel",importSource==="zoom"?"Zoom import":importSource==="microsoft-teams"?"Microsoft Teams import":"Manual import");
+      if(importText.trim()) form.append("text",importText);
+      if(importFile) form.append("file",importFile);
+      const r=await fetch("/api/vision/meetings/imports",{method:"POST",body:form});
+      const d=await r.json();
+      if(!r.ok) throw Error(d.error||"Import failed.");
+      if(importMode==="actions"){
+        setImportedActions(d.actionItems || []);
+        setMessage("Action items imported as editable draft suggestions.");
+      }else{
+        setImportedActions([]);
+        setImportText("");
+        setImportFile(null);
+        setMessage("Transcript import saved. Review and run AI analysis when ready.");
+        await call("open",{meetingId:meeting.id},"Meeting opened.");
+      }
+    }catch(e){setError(e instanceof Error?e.message:"Import failed.");}
+    finally{setBusy(false);}
+  }
+  async function applyImportedAction(actionItem:{title:string;detail:string;suggestedOwnerName:string;suggestedDueDate:string;ministryKey:string;priority:string}){
+    const plan = plans.find((p)=>p.ministryKey===actionItem.ministryKey) || plans.find((p)=>p.ministryKey===meeting?.ministryKey) || plans[0];
+    if(!plan || !plan.leaders.length){setError("No assigned leaders are available for this ministry."); return;}
+    const assignee = plan.leaders.find((l)=>l.name.toLowerCase()===actionItem.suggestedOwnerName.toLowerCase()) || plan.leaders[0];
+    const dueOn = /^\d{4}-\d{2}-\d{2}$/.test(actionItem.suggestedDueDate) ? actionItem.suggestedDueDate : date;
+    await call("draft-action",{
+      planId: plan.id,
+      assigneeId: assignee.id,
+      title: actionItem.title,
+      description: actionItem.detail,
+      dueOn,
+      sourceRef: `Imported ${importSource}`,
+      priority: actionItem.priority,
+    },"Imported action drafted for review.");
+  }
   const plan=plans.find(p=>p.id===draft.planId);
+  const filteredMeetings=list.filter((item)=>{
+    if(libraryQuery.trim() && !`${item.title} ${item.ministryKey}`.toLowerCase().includes(libraryQuery.trim().toLowerCase())) return false;
+    if(libraryMinistry!=="all" && item.ministryKey!==libraryMinistry) return false;
+    if(librarySource!=="all" && (item.sourcePlatform || "native")!==librarySource) return false;
+    if(libraryApproval==="approved" && !item.approvedAt) return false;
+    if(libraryApproval==="draft" && item.approvedAt) return false;
+    return true;
+  });
   return <div className="space-y-5">
     <header><h1 className="text-2xl font-bold">Meetings &amp; action steps</h1><p className="text-sm opacity-75">{isOwner ? "Senior Pastor workspace" : "Authorized ministry workspace"} · 2027 Vision</p></header>
     {error&&<p role="alert" className="border border-red-700/40 rounded-lg p-3">{error}</p>}{message&&<p role="status">{message}</p>}
     <section className={panel}><h2 className="text-lg font-semibold">Meeting library</h2>
-      <label className="block text-sm">Open meeting<select className={field} value={meeting?.id||""} disabled={busy||recording!=="idle"} onChange={e=>{if(!dirty||window.confirm("Discard unsaved notes?"))void call("open",{meetingId:e.target.value},"Meeting opened.");}}><option value="" disabled>Select meeting</option>{list.map(m=><option key={m.id} value={m.id}>{dateLabel(m.meetingOn)} — {m.title} ({m.ministryKey})</option>)}</select></label>
+      <p className="text-sm opacity-75">Search and filter by ministry, source, approval state, and action progress.</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="block text-sm">Search meetings<input className={field} value={libraryQuery} onChange={e=>setLibraryQuery(e.target.value)} placeholder="Title or ministry"/></label>
+        <label className="block text-sm">Ministry filter<select className={field} value={libraryMinistry} onChange={e=>setLibraryMinistry(e.target.value)}><option value="all">All ministries</option>{[...new Set(list.map(item=>item.ministryKey))].sort().map(key=><option key={key} value={key}>{key}</option>)}</select></label>
+        <label className="block text-sm">Source platform<select className={field} value={librarySource} onChange={e=>setLibrarySource(e.target.value)}><option value="all">All sources</option><option value="native">Native recording</option><option value="microsoft-teams">Microsoft Teams</option><option value="zoom">Zoom</option><option value="text">Text transcript</option><option value="document">Document import</option><option value="pasted">Pasted transcript</option></select></label>
+        <label className="block text-sm">Approval status<select className={field} value={libraryApproval} onChange={e=>setLibraryApproval(e.target.value)}><option value="all">All</option><option value="approved">Approved</option><option value="draft">Pending approval</option></select></label>
+      </div>
+      <label className="block text-sm">Open meeting<select className={field} value={meeting?.id||""} disabled={busy||recording!=="idle"} onChange={e=>{if(!dirty||window.confirm("Discard unsaved notes?"))void call("open",{meetingId:e.target.value},"Meeting opened.");}}><option value="" disabled>Select meeting</option>{filteredMeetings.map(m=><option key={m.id} value={m.id}>{dateLabel(m.meetingOn)} — {m.title} ({m.ministryKey}) · {(m.sourcePlatform||"native")} · {m.actionSummary ? `${m.actionSummary.released}/${m.actionSummary.total} actions released` : "no actions"}</option>)}</select></label>
       <form className="space-y-3" onSubmit={e=>{e.preventDefault();if(!dirty||window.confirm("Discard unsaved notes?"))void call("create",{title,meetingOn:date,consent},"Meeting created.");}}>
         <label className="block text-sm">Ministry workspace<select className={field} value={ministryKey} onChange={e=>setMinistryKey(e.target.value)}>{plans.map(p=><option key={p.id} value={p.ministryKey}>{p.title}</option>)}</select></label>
         <label className="block text-sm">Title<input className={field} required maxLength={180} value={title} onChange={e=>setTitle(e.target.value)}/></label>
@@ -124,10 +194,36 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
       {audio&&<div className="space-y-2"><audio controls className="w-full" src={audio.url}/><div className="flex gap-2 flex-wrap"><a className={btn} href={audio.url} download={audio.name}>Download audio</a><button className={btn} disabled={recording!=="idle"} onClick={()=>{if(url.current)URL.revokeObjectURL(url.current);url.current=null;setAudio(null);}}>Remove audio</button></div></div>}
       <p className="text-xs opacity-70">For long meetings, upload multiple sequential audio segments. The AI transcription run combines selected meeting segments in order.</p>
     </section>
-    {meeting&&<><section className={panel}><h2 className="text-lg font-semibold">{meeting.title}</h2><p className="text-sm opacity-75">{dateLabel(meeting.meetingOn)} · {meeting.ministryKey}</p>
+    {meeting && <section className={panel}><h2 className="text-lg font-semibold">Unified meeting import</h2>
+      <p className="text-sm opacity-75">Import Microsoft Teams or Zoom exports, TXT/VTT/SRT/DOCX/PDF files, or pasted transcript/action summaries without requiring audio processing.</p>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <label className="text-sm">Source platform<select className={field} value={importSource} onChange={e=>setImportSource(e.target.value)}><option value="pasted">Pasted / manual</option><option value="microsoft-teams">Microsoft Teams</option><option value="zoom">Zoom</option><option value="text">TXT or subtitle export</option><option value="document">DOCX / PDF</option></select></label>
+        <label className="text-sm">Import mode<select className={field} value={importMode} onChange={e=>setImportMode(e.target.value as "transcript"|"actions")}><option value="transcript">Transcript / summary</option><option value="actions">Action items only</option></select></label>
+        <label className="text-sm">Optional file<input className={field} type="file" accept=".txt,.md,.vtt,.srt,.docx,.pdf,text/plain,text/vtt,application/x-subrip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e=>setImportFile(e.target.files?.[0] || null)} /></label>
+      </div>
+      <label className="block text-sm">{importMode==="actions"?"Paste action export":"Paste transcript or summary"}<textarea className={field} rows={5} value={importText} maxLength={180000} onChange={e=>setImportText(e.target.value)} placeholder={importMode==="actions"?"- Action: ... Owner: ... Due: YYYY-MM-DD":"Paste transcript text if you are not uploading a file."}/></label>
+      <div className="flex flex-wrap gap-2">
+        <button className={btn} disabled={busy||(!importText.trim()&&!importFile)} onClick={()=>void importMeetingContent()}>{importMode==="actions"?"Import actions":"Import transcript"}</button>
+        {importMode==="transcript" && <button className={btn} disabled={busy||!capabilities.aiReady||!(meeting.transcript||importText.trim())} onClick={()=>void call("analyze-transcript",{transcript: importText.trim() || meeting.transcript},"AI draft analysis generated.")}>Analyze imported transcript with Ask Shepherd</button>}
+      </div>
+      {importedActions.length>0 && <div className="space-y-2">
+        <p className="text-sm font-semibold">Imported action suggestions ({importedActions.length})</p>
+        <div className="space-y-2 max-h-72 overflow-auto">{importedActions.map((item,idx)=><article key={idx} className="rounded-lg border border-current/20 p-3 text-sm">
+          <p className="font-semibold">{item.title}</p>
+          <p className="opacity-75">{item.detail}</p>
+          <p className="text-xs opacity-70">Owner: {item.suggestedOwnerName || "unassigned"} · Due: {item.suggestedDueDate || "not set"} · Ministry: {item.ministryKey || "meeting ministry"}</p>
+          <button className={btn + " mt-2"} disabled={busy} onClick={()=>void applyImportedAction(item)}>Draft into workspace assignment</button>
+        </article>)}</div>
+      </div>}
+    </section>}
+    {meeting&&<><section className={panel}><h2 className="text-lg font-semibold">{meeting.title}</h2><p className="text-sm opacity-75">{dateLabel(meeting.meetingOn)} · {meeting.ministryKey} · source {(meeting.sourcePlatform||"native")} / {(meeting.sourceFormat||"manual")}</p>
+      {(continuity.decisions.length>0 || continuity.outstanding.length>0) && <details className="rounded-lg border border-current/20 p-3"><summary className="cursor-pointer font-semibold">Start-with-briefing for this ministry</summary>
+        {continuity.decisions.length>0 && <div className="pt-2"><p className="text-sm font-semibold">Previous decisions</p><ul className="list-disc pl-5 text-sm">{continuity.decisions.map((item,idx)=><li key={idx}>{item}</li>)}</ul></div>}
+        {continuity.outstanding.length>0 && <div className="pt-2"><p className="text-sm font-semibold">Outstanding actions</p><ul className="list-disc pl-5 text-sm">{continuity.outstanding.map((item,idx)=><li key={idx}>{item.title} · due {dateLabel(item.dueOn)} · {item.status}</li>)}</ul></div>}
+      </details>}
       <label className="block text-sm">Meeting minutes<textarea className={field} rows={6} value={minutes} maxLength={60000} onChange={e=>setMinutes(e.target.value)}/></label>
       <details><summary className="cursor-pointer">Transcript (paste optional text)</summary><textarea aria-label="Transcript" className={field} rows={6} value={transcript} maxLength={150000} onChange={e=>setTranscript(e.target.value)}/></details>
-      <p className="text-xs opacity-70">Minutes helper uses deterministic rules and keyword extraction only. It does not perform AI summarization or speaker attribution.</p>
+      <p className="text-xs opacity-70">Rule-based draft is deterministic only. Ask Shepherd analysis is a separate draft workflow and always requires pastoral review before release.</p>
       <div className="flex flex-wrap gap-2">
         <button className={btn} disabled={busy||!dirty} onClick={()=>void call("save-notes",{minutes,transcript},"Private notes saved.")}>Save notes</button>
         <button className={btn} disabled={busy||!transcript.trim()} onClick={()=>void call("generate-minutes-draft",{transcript},"Rule-based draft minutes generated for review.")}>Generate rule-based draft</button>
