@@ -14,6 +14,7 @@ import { VisionMinistryReporting } from "@/components/vision/VisionMinistryRepor
 import { reviewerHasSubmitted } from "@/lib/vision-review-notifications";
 import { VisionReviewerMinutes } from "@/components/vision/VisionReviewerMinutes";
 import { VisionApprovalHistory } from "@/components/vision/VisionApprovalHistory";
+import { VisionExecutiveOverview } from "@/components/vision/VisionExecutiveOverview";
 import "./vision-center.css";
 
 type Assignment = {
@@ -332,6 +333,16 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
         </nav>
         <Link href="/leadership/vision/workspaces" className="flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-3 text-center font-semibold dark:border-slate-500 dark:bg-slate-800">Ministry workspaces →</Link>
         {owner && <Link href="/leadership/vision/meeting" className="flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-3 text-center font-semibold dark:border-slate-500 dark:bg-slate-800">Ministry discussion &amp; 2027 calendar →</Link>}
+        <VisionExecutiveOverview
+          owner={owner}
+          activeView={activeView}
+          counts={{
+            plans: plans.length,
+            approved: approvedPlans,
+            awaitingResponse,
+            pendingFeedback,
+          }}
+        />
       </>}
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
       {notice && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">{notice}</p>}

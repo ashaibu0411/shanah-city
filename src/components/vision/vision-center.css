@@ -57,6 +57,99 @@
   background: var(--premium-navy, #10264a);
   color: white;
 }
+.vision-center-readable .vision-exec-shell {
+  border: 1px solid color-mix(in srgb, var(--premium-gold, #c9a66b) 38%, var(--color-border));
+  border-radius: 14px;
+  padding: 14px;
+  background: linear-gradient(180deg, #f8f4ea 0%, #f2eee3 100%);
+  color: #1f252e;
+}
+.dark .vision-center-readable .vision-exec-shell {
+  background: #1e293b;
+  color: #f1f5f9;
+  border-color: #4b5563;
+}
+.vision-center-readable .vision-exec-head h2 {
+  margin: 4px 0 6px;
+  font-size: clamp(22px, 4vw, 28px);
+}
+.vision-center-readable .vision-exec-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #7b5a22;
+}
+.dark .vision-center-readable .vision-exec-kicker {
+  color: #f3d99e;
+}
+.vision-center-readable .vision-exec-head p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.vision-center-readable .vision-exec-metrics {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.vision-center-readable .vision-exec-metrics article {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: #fffdf7;
+  padding: 10px;
+}
+.dark .vision-center-readable .vision-exec-metrics article {
+  background: #0f172a;
+}
+.vision-center-readable .vision-exec-metrics span {
+  display: block;
+  font-size: 12px;
+  color: var(--color-ink-muted);
+}
+.vision-center-readable .vision-exec-metrics strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.vision-center-readable .vision-exec-links {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.vision-center-readable .vision-exec-links a {
+  display: block;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #fff;
+}
+.dark .vision-center-readable .vision-exec-links a {
+  background: #0f172a;
+}
+.vision-center-readable .vision-exec-links a span {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--color-ink);
+}
+.vision-center-readable .vision-exec-links a small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--color-ink-muted);
+}
+.vision-center-readable .vision-exec-view {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--color-ink-muted);
+}
+.vision-center-readable .vision-exec-view strong {
+  color: var(--color-ink);
+}
 .vision-center-readable .vision-nav-count {
   flex: 0 0 auto;
   padding: 2px 5px;
@@ -143,6 +236,8 @@
   .vision-center-readable .vision-index-nav { display: flex; flex-wrap: wrap; }
   .vision-center-readable .vision-index-link { flex: 1 0 auto; padding-inline: 16px; }
   .vision-center-readable .vision-plan-link { padding: 12px; border: 1px solid var(--color-border); border-radius: 8px; }
+  .vision-center-readable .vision-exec-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vision-center-readable .vision-exec-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* Legacy report and accountability panels use explicit light neutral utilities. */

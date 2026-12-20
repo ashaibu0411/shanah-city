@@ -7,6 +7,7 @@ This checklist enables the Leadership Workspace AI meeting assistant without exp
 Default state remains disabled unless **all** are true:
 
 - `ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=1`
+- `ASK_SHEPHERD_MEETING_INTELLIGENCE_VERIFIED=1`
 - `ASK_SHEPHERD_AI_API_KEY` (or `OPENAI_API_KEY`) is set in Vercel
 - `VISION_MEETING_BLOB_READ_WRITE_TOKEN` is set
 - `VISION_MEETING_BLOB_STORE_ID` is set (recommended and enforceable)
@@ -19,6 +20,7 @@ If any item is missing, AI stays off and the UI/API return a safe configuration 
 Set the following in Vercel project environment variables (Production + Staging as needed):
 
 - `ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=0` (initially keep disabled)
+- `ASK_SHEPHERD_MEETING_INTELLIGENCE_VERIFIED=0` (keep off until synthetic verification is complete)
 - `ASK_SHEPHERD_AI_API_KEY=<OpenAI-compatible provider secret>`
 - `ASK_SHEPHERD_AI_API_URL=<existing Ask Shepherd chat endpoint>` (if already set, keep)
 - `ASK_SHEPHERD_AI_TRANSCRIBE_API_URL=<provider transcription endpoint>` (required if provider does not derive `/audio/transcriptions` from chat URL)
@@ -100,6 +102,7 @@ If configuration is incomplete, the script fails fast with a non-secret hint.
 4. Validate mobile + desktop authenticated flows (light/dark).
 5. Confirm approval/release audit behavior.
 6. Switch `ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=1` in staging and repeat verification.
-7. Promote same verified settings to production.
-8. Perform production synthetic verification.
-9. Announce availability only after successful verification evidence is captured.
+7. Set `ASK_SHEPHERD_MEETING_INTELLIGENCE_VERIFIED=1` only after synthetic transcription/import/minutes/action extraction checks pass.
+8. Promote same verified settings to production.
+9. Perform production synthetic verification.
+10. Announce availability only after successful verification evidence is captured.
