@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "test:vision:meetings": "tsx scripts/vision-meeting-policy.test.ts",
+    "test:vision:meetings": "tsx scripts/vision-meeting-policy.test.ts && tsx scripts/vision-meeting-import.test.ts",
     "test:vision:ai:synthetic": "tsx scripts/vision-meeting-ai-synthetic-verification.ts",
     "test:vision:audio:synthetic:generate": "tsx scripts/generate-synthetic-meeting-audio.ts",
     "test:home:watch-video-contrast": "tsx scripts/home-watch-video-contrast.test.ts",
