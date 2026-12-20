@@ -21,6 +21,16 @@ function executeBuildScript(env, { run, failBuild }) {
     run(command, runEnv);
   };
 
+  const nextBuildEnv = { ...env };
+  const configuredMb = Number(env.NEXT_BUILD_MAX_OLD_SPACE_MB || (env.VERCEL_ENV === "production" ? 6144 : 3584));
+  if (Number.isFinite(configuredMb) && configuredMb > 0) {
+    const maxOld = `--max-old-space-size=${Math.trunc(configuredMb)}`;
+    nextBuildEnv.NODE_OPTIONS = nextBuildEnv.NODE_OPTIONS?.includes("--max-old-space-size=")
+      ? nextBuildEnv.NODE_OPTIONS
+      : `${nextBuildEnv.NODE_OPTIONS ? `${nextBuildEnv.NODE_OPTIONS} ` : ""}${maxOld}`;
+  }
+  nextBuildEnv.NEXT_TELEMETRY_DISABLED = "1";
+
   if (!isVercelPreviewBuild(env)) {
     try {
       enforceStagingMigrateGuardIfNeeded(env);
@@ -57,7 +67,7 @@ function executeBuildScript(env, { run, failBuild }) {
     trackRun("npm run test:temperament:shepherding");
   }
 
-  trackRun("npx next build");
+  trackRun("npx next build", nextBuildEnv);
   return { ok: true, invocations };
 }
 

@@ -10,7 +10,11 @@ import {
   visionMeetingAIConfigHint,
   transcribeVisionMeetingAudio,
 } from "@/lib/vision-meeting-ai";
-import { readPrivateVisionMeetingRecording } from "@/lib/vision-meeting-private-storage";
+import {
+  isVisionMeetingStorageWritable,
+  readPrivateVisionMeetingRecording,
+  visionMeetingStorageConfigHint,
+} from "@/lib/vision-meeting-private-storage";
 
 export const dynamic = "force-dynamic";
 const response = (body: unknown, status = 200) =>
@@ -41,6 +45,14 @@ function canAccessMeeting(
 
 function meetingProcessingLocked(meeting: { transcriptStatus: string; recordingStatus: string }) {
   return meeting.transcriptStatus === "processing" || meeting.recordingStatus === "processing";
+}
+
+function requestedRecordingIds(input: unknown) {
+  if (!Array.isArray(input)) return [];
+  const values = input
+    .map((item) => safeVisionString(item, 100))
+    .filter((value): value is string => Boolean(value));
+  return [...new Set(values)].slice(0, 12);
 }
 
 const meetingInclude = {
@@ -74,6 +86,12 @@ const meetingInclude = {
 export async function GET(request: Request) {
   const { user, isOwner } = await getVisionActor();
   if (!user) return fail("Sign in required.", 401);
+  const capabilities = {
+    storageReady: isVisionMeetingStorageWritable(),
+    aiReady: isVisionMeetingAIConfigured(),
+    storageHint: visionMeetingStorageConfigHint(),
+    aiHint: visionMeetingAIConfigHint(),
+  };
   const params = new URL(request.url).searchParams;
   const meetingId = safeVisionString(params.get("meetingId"), 100);
 
@@ -86,7 +104,7 @@ export async function GET(request: Request) {
     if (!canAccessMeeting(meeting, user.id, isOwner)) {
       return fail("Not authorized.", 403);
     }
-    return response({ meeting, isOwner });
+    return response({ meeting, isOwner, capabilities });
   }
 
   const meetings = await prisma.visionLeadershipMeeting.findMany({
@@ -117,12 +135,19 @@ export async function GET(request: Request) {
       transcriptStatus: meeting.transcriptStatus,
     })),
     isOwner,
+    capabilities,
   });
 }
 
 export async function POST(request: Request) {
   const { user, isOwner } = await getVisionActor();
   if (!user) return fail("Sign in required.", 401);
+  const capabilities = {
+    storageReady: isVisionMeetingStorageWritable(),
+    aiReady: isVisionMeetingAIConfigured(),
+    storageHint: visionMeetingStorageConfigHint(),
+    aiHint: visionMeetingAIConfigHint(),
+  };
   const data = await request.json().catch(() => null);
   if (!data || typeof data !== "object") return fail("Invalid request.");
   const action = safeVisionString(data.action, 40);
@@ -154,6 +179,7 @@ export async function POST(request: Request) {
           },
           include: { actions: { orderBy: { createdAt: "asc" } } },
         }),
+        capabilities,
       },
       201,
     );
@@ -172,7 +198,7 @@ export async function POST(request: Request) {
     meeting.createdById === user.id ||
     (participantHasUser(meeting.participants, user.id) && ministries.has(meeting.ministryKey));
 
-  if (action === "open") return response({ meeting });
+  if (action === "open") return response({ meeting, capabilities });
 
   if (action === "save-notes") {
     if (!canEditMeeting) return fail("Only meeting owners can edit notes.", 403);
@@ -226,6 +252,7 @@ export async function POST(request: Request) {
     return response({
       meeting: updated,
       approvalInvalidated,
+      capabilities,
     });
   }
 
@@ -276,6 +303,7 @@ export async function POST(request: Request) {
     return response({
       meeting: updated,
       approvalInvalidated,
+      capabilities,
     });
   }
 
@@ -285,6 +313,7 @@ export async function POST(request: Request) {
       return fail(visionMeetingAIConfigHint(), 503);
     }
     const requestedRecordingId = safeVisionString(data.recordingId, 100);
+    const requestedIds = requestedRecordingIds(data.recordingIds);
     const start = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
       const lockedMeeting = await tx.visionLeadershipMeeting.findUnique({
@@ -305,16 +334,26 @@ export async function POST(request: Request) {
       if (meetingProcessingLocked(lockedMeeting)) {
         return { error: "Another transcription or recording workflow is already processing for this meeting." as const };
       }
-      const recording = requestedRecordingId
-        ? await tx.visionMeetingRecording.findFirst({
-            where: { id: requestedRecordingId, meetingId: id },
-            orderBy: { createdAt: "desc" },
+      const recordings = requestedIds.length
+        ? await tx.visionMeetingRecording.findMany({
+            where: { meetingId: id, id: { in: requestedIds } },
+            orderBy: { createdAt: "asc" },
           })
-        : await tx.visionMeetingRecording.findFirst({
-            where: { meetingId: id },
-            orderBy: { createdAt: "desc" },
-          });
-      if (!recording) return { error: "Upload a recording before requesting transcription." as const };
+        : requestedRecordingId
+          ? await tx.visionMeetingRecording.findMany({
+              where: { meetingId: id, id: requestedRecordingId },
+              orderBy: { createdAt: "asc" },
+              take: 1,
+            })
+          : await tx.visionMeetingRecording.findMany({
+              where: { meetingId: id },
+              orderBy: { createdAt: "desc" },
+              take: 1,
+            });
+      if (requestedIds.length && recordings.length !== requestedIds.length) {
+        return { error: "One or more selected recording segments were not found." as const };
+      }
+      if (!recordings.length) return { error: "Upload a recording before requesting transcription." as const };
       await tx.visionLeadershipMeeting.update({
         where: { id },
         data: { transcriptStatus: "processing", recordingStatus: "processing" },
@@ -322,38 +361,45 @@ export async function POST(request: Request) {
       return {
         meetingTitle: lockedMeeting.title,
         meetingOn: lockedMeeting.meetingOn,
-        recording: {
+        recordings: recordings.map((recording) => ({
           id: recording.id,
           storageRef: recording.storageRef,
           fileName: recording.fileName,
           contentType: recording.contentType,
-        },
+        })),
       };
     });
     if ("error" in start) {
       const message = start.error || "Unable to start transcription.";
       return fail(message, message === "Meeting not found." ? 404 : 409);
     }
-    const bytes = await readPrivateVisionMeetingRecording(start.recording.storageRef);
-    if (!bytes) {
-      await prisma.visionLeadershipMeeting.update({
-        where: { id },
-        data: { transcriptStatus: "draft", recordingStatus: "uploaded" },
-      });
-      return fail("Uploaded recording could not be read from private storage.", 409);
-    }
+    const transcriptParts: string[] = [];
+    const transcriptionModels: string[] = [];
     try {
-      const transcriptResult = await transcribeVisionMeetingAudio({
-        bytes,
-        fileName: start.recording.fileName,
-        contentType: start.recording.contentType,
-      });
+      for (const recording of start.recordings) {
+        const bytes = await readPrivateVisionMeetingRecording(recording.storageRef);
+        if (!bytes) {
+          throw new Error(`Uploaded recording segment could not be read from private storage (${recording.fileName}).`);
+        }
+        const transcriptResult = await transcribeVisionMeetingAudio({
+          bytes,
+          fileName: recording.fileName,
+          contentType: recording.contentType,
+        });
+        transcriptionModels.push(transcriptResult.model);
+        transcriptParts.push(
+          start.recordings.length > 1
+            ? `Segment: ${recording.fileName}\n${transcriptResult.transcript}`
+            : transcriptResult.transcript,
+        );
+      }
+      const combinedTranscript = transcriptParts.join("\n\n");
       const knownMinistries = await prisma.visionPlan.findMany({
         where: { year: 2027 },
         select: { ministryKey: true },
       });
       const aiDraft = await generateVisionMeetingDraft({
-        transcript: transcriptResult.transcript,
+        transcript: combinedTranscript,
         meetingTitle: start.meetingTitle,
         meetingOn: start.meetingOn,
         knownMinistries: knownMinistries.map((plan) => plan.ministryKey),
@@ -368,24 +414,48 @@ export async function POST(request: Request) {
         if (!locked) throw new Error("Meeting not found.");
         if (!meetingProcessingLocked(locked)) throw new Error("Meeting is no longer in transcription processing state.");
         approvalInvalidated = Boolean(locked.approvedAt);
-        await tx.visionMeetingTranscriptDraft.create({
-          data: {
-            meetingId: id,
-            sourceRecordingId: start.recording.id,
-            provider: `${transcriptResult.provider}+${aiDraft.provider}`,
-            model: `${transcriptResult.model}+${aiDraft.model}`,
-            status: "draft",
-            transcriptText: transcriptResult.transcript,
-            minutesMarkdown: aiDraft.minutesMarkdown,
-            extractedJson: {
-              ministries: aiDraft.ministries,
-              decisions: aiDraft.decisions,
-              recommendations: aiDraft.recommendations,
-              actionItems: aiDraft.actionItems,
-            },
-            createdById: user.id,
+        const sourceRecordingId = start.recordings.length === 1 ? start.recordings[0]?.id : null;
+        const existingDraft = sourceRecordingId
+          ? await tx.visionMeetingTranscriptDraft.findFirst({
+              where: {
+                meetingId: id,
+                sourceRecordingId,
+                status: "draft",
+              },
+              orderBy: { createdAt: "desc" },
+            })
+          : null;
+        const transcriptDraftData = {
+          meetingId: id,
+          sourceRecordingId,
+          provider: "openai+openai",
+          model: [...new Set([...transcriptionModels, aiDraft.model])].join("+"),
+          status: "draft",
+          transcriptText: combinedTranscript,
+          minutesMarkdown: aiDraft.minutesMarkdown,
+          extractedJson: {
+            executiveSummary: aiDraft.executiveSummary,
+            ministrySummaries: aiDraft.ministrySummaries,
+            ministries: aiDraft.ministries,
+            decisions: aiDraft.decisions,
+            recommendations: aiDraft.recommendations,
+            outstandingQuestions: aiDraft.outstandingQuestions,
+            followUpItems: aiDraft.followUpItems,
+            actionItems: aiDraft.actionItems,
+            sourceRecordingIds: start.recordings.map((recording) => recording.id),
           },
-        });
+          createdById: user.id,
+        } as const;
+        if (existingDraft) {
+          await tx.visionMeetingTranscriptDraft.update({
+            where: { id: existingDraft.id },
+            data: transcriptDraftData,
+          });
+        } else {
+          await tx.visionMeetingTranscriptDraft.create({
+            data: transcriptDraftData,
+          });
+        }
         if (approvalInvalidated) {
           await tx.visionMeetingActionDraft.updateMany({
             where: { meetingId: id, milestoneId: null },
@@ -395,7 +465,7 @@ export async function POST(request: Request) {
         return tx.visionLeadershipMeeting.update({
           where: { id },
           data: {
-            transcript: transcriptResult.transcript,
+            transcript: combinedTranscript,
             minutes: aiDraft.minutesMarkdown,
             transcriptStatus: "draft",
             minutesStatus: "draft",
@@ -408,6 +478,7 @@ export async function POST(request: Request) {
       return response({
         meeting: updated,
         approvalInvalidated,
+        capabilities,
       });
     } catch (error) {
       await prisma.$transaction(async (tx) => {
@@ -460,7 +531,7 @@ export async function POST(request: Request) {
       if (message === "Add minutes before requesting approval.") return fail(message, 409);
       return fail("Unable to approve minutes.", 500);
     }
-    return response({ meeting: updated });
+    return response({ meeting: updated, capabilities });
   }
 
   if (action === "draft-action") {
@@ -584,5 +655,6 @@ export async function POST(request: Request) {
       where: { id },
       include: meetingInclude,
     }),
+    capabilities,
   });
 }

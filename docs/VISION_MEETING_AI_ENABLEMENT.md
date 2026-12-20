@@ -1,0 +1,103 @@
+# Vision Meeting AI Enablement (Secure Rollout)
+
+This checklist enables the Leadership Workspace AI meeting assistant without exposing credentials or weakening safeguards.
+
+## 1) Keep AI disabled until prerequisites pass
+
+Default state remains disabled unless **all** are true:
+
+- `VISION_MEETING_AI_ENABLED=1`
+- `VISION_MEETING_AI_API_KEY` (or `OPENAI_API_KEY`) is set in Vercel
+- `VISION_MEETING_BLOB_READ_WRITE_TOKEN` is set
+- `VISION_MEETING_BLOB_STORE_ID` is set (recommended and enforceable)
+- security verification and synthetic end-to-end tests are complete
+
+If any item is missing, AI stays off and the UI/API return a safe configuration hint.
+
+## 2) Vercel configuration (no secret exposure)
+
+Set the following in Vercel project environment variables (Production + Staging as needed):
+
+- `VISION_MEETING_AI_ENABLED=0` (initially keep disabled)
+- `VISION_MEETING_AI_API_KEY=<OpenAI secret>`
+- `VISION_MEETING_TRANSCRIBE_MODEL=gpt-4o-mini-transcribe` (optional override)
+- `VISION_MEETING_ANALYSIS_MODEL=gpt-4o-mini` (optional override)
+- `VISION_MEETING_AI_TIMEOUT_MS=90000` (optional)
+- `VISION_MEETING_AI_RETRIES=2` (optional)
+- `VISION_MEETING_BLOB_READ_WRITE_TOKEN=<private blob token>`
+- `VISION_MEETING_BLOB_STORE_ID=<dedicated private store id>`
+- `VISION_MEETING_REQUIRE_STORE_ID=1`
+- `VISION_MEETING_RECORDING_RETENTION_DAYS=90`
+- `CRON_SECRET=<shared cron bearer token>`
+
+Security notes:
+
+- Never commit secrets to git, screenshots, logs, `.env.example`, or PR comments.
+- Rotate keys if leaked and redeploy.
+- Restrict access to Vercel environment settings to trusted administrators only.
+
+## 3) Dedicated private storage and retention controls
+
+- Meeting recordings are stored only through private storage references (`private://...`).
+- Production should enforce dedicated blob store usage with `VISION_MEETING_REQUIRE_STORE_ID=1`.
+- Daily retention cleanup is scheduled via:
+  - `/api/cron/vision-meeting-retention?dryRun=1&batch=200` (dry-run by default pending Pastor approval)
+- Cleanup is conservative:
+  - skips any recording linked to transcript drafts
+  - skips processing meetings
+  - updates meeting recording status atomically
+
+Manual retention run:
+
+- `GET /api/cron/vision-meeting-retention?dryRun=1&batch=50`
+- Header: `Authorization: Bearer <CRON_SECRET>`
+
+After policy approval, switch to active deletion by setting `dryRun=0` in the cron path.
+
+## 4) Synthetic end-to-end verification before enablement
+
+Use synthetic recordings (no real pastoral/member data):
+
+- `npm run test:vision:ai:synthetic -- --audio <file1.wav> --audio <file2.m4a> --min-long-mb 30 --strict`
+
+For realistic long-form simulation, generate or provide synthetic files approximating:
+
+- 30-minute meeting segment
+- 60-minute meeting segment
+- 120-minute meeting (as one file if under 100 MB, or as multiple sequential segments)
+
+What it verifies:
+
+- upload-size/type policy (100 MB max)
+- private storage write/read/delete cycle
+- long-recording threshold presence (size-based check; supports multi-segment meeting upload strategy)
+- OpenAI transcription request path (if enabled/configured)
+- AI minutes/action extraction structure
+
+Long-meeting strategy:
+
+- Upload each contiguous segment independently (resumable by design: failed segment can be retried without replacing existing segments).
+- Run AI transcription on selected meeting segments in order; transcript combines segments into one draft.
+- Processing recovery is safe: meeting lock + processing status prevents duplicate concurrent runs; failed runs reset to draft/uploaded states without releasing actions.
+
+If configuration is incomplete, the script fails fast with a non-secret hint.
+
+## 5) Operational safeguards to keep
+
+- explicit participant consent required before upload/transcription
+- meeting edits/regeneration invalidate prior approval automatically
+- action release requires fresh Senior Pastor approval
+- no auto-publish of AI minutes or action assignments
+- Shanah Care confidentiality and ministry-scoped access controls remain enforced
+
+## 6) Production enablement sequence
+
+1. Apply Vercel secrets and storage settings.
+2. Keep `VISION_MEETING_AI_ENABLED=0`.
+3. Run synthetic verification in staging.
+4. Validate mobile + desktop authenticated flows (light/dark).
+5. Confirm approval/release audit behavior.
+6. Switch `VISION_MEETING_AI_ENABLED=1` in staging and repeat verification.
+7. Promote same verified settings to production.
+8. Perform production synthetic verification.
+9. Announce availability only after successful verification evidence is captured.
