@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getVisionActor, safeVisionString } from "@/lib/vision-center-access-server";
-import { validMeetingDay, canAssignMeetingAction, meetingActionPeriod } from "@/lib/vision-meeting-policy";
+import { validMeetingDay, canAssignMeetingAction, meetingActionPeriod, participantHasUser, canAccessMeeting } from "@/lib/vision-meeting-policy";
 import { canManageVisionPlan, visionAccessibleMinistries } from "@/lib/vision-workspace-access";
 import { generateMinutesDraft } from "@/lib/vision-meeting-assistant";
 import {
@@ -23,27 +23,6 @@ const response = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 const fail = (error: string, status = 400) => response({ error }, status);
 const transcriptionFailure = (error: string) => response({ error }, 502);
-
-function participantHasUser(participants: unknown, userId: string) {
-  if (!Array.isArray(participants)) return false;
-  return participants.some((item) => {
-    if (typeof item === "string") return item === userId;
-    if (!item || typeof item !== "object") return false;
-    const row = item as Record<string, unknown>;
-    return row.userId === userId || row.id === userId || row.memberId === userId;
-  });
-}
-
-function canAccessMeeting(
-  meeting: { createdById: string; ministryKey: string; participants: unknown },
-  userId: string,
-  isOwner: boolean,
-) {
-  if (isOwner) return true;
-  if (meeting.ministryKey === "cares") return false;
-  if (meeting.createdById === userId) return true;
-  return participantHasUser(meeting.participants, userId);
-}
 
 function meetingProcessingLocked(meeting: { transcriptStatus: string; recordingStatus: string }) {
   return meeting.transcriptStatus === "processing" || meeting.recordingStatus === "processing";
@@ -124,16 +103,17 @@ export async function GET(request: Request) {
     if (!canAccessMeeting(meeting, user.id, isOwner)) {
       return fail("Not authorized.", 403);
     }
-    const priorMeetings = await prisma.visionLeadershipMeeting.findMany({
+    const priorMeetingCandidates = await prisma.visionLeadershipMeeting.findMany({
       where: {
         id: { not: meeting.id },
         ministryKey: meeting.ministryKey,
         meetingOn: { lte: meeting.meetingOn },
       },
       orderBy: [{ meetingOn: "desc" }],
-      take: 3,
-      select: { id: true, meetingOn: true, title: true, minutes: true },
+      ...(isOwner ? { take: 3 } : {}),
+      select: { id: true, meetingOn: true, title: true, minutes: true, createdById: true, ministryKey: true, participants: true },
     });
+    const priorMeetings = priorMeetingCandidates.filter((item) => canAccessMeeting(item, user.id, isOwner)).slice(0, 3);
     const linkedActions = await prisma.visionMeetingActionDraft.findMany({
       where: { meetingId: { in: priorMeetings.map((item) => item.id) }, milestoneId: { not: null } },
       select: { milestoneId: true, title: true, dueOn: true },
