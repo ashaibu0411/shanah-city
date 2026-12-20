@@ -471,6 +471,9 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
                 <VisionShareButton
                   planId={selected.id}
                   planTitle={selected.title}
+                  canInvite={owner && selected.status !== "approved"}
+                  assignedIds={selected.assignments.map(a => a.userId)}
+                  onInvited={() => refresh(selected.id)}
                   onNotice={setNotice}
                   onError={setError}
                 />

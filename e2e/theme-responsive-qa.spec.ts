@@ -918,3 +918,59 @@ test("Private ministry workspace scopes assigned tasks and responsive views", as
     await expect(page.getByText("Synthetic other leader task")).toHaveCount(0);
   } finally {await context.close();}
 });
+
+test("Vision owner can select multiple private reviewers before sharing; other users cannot grant access", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const artifacts = path.join(ARTIFACTS, "vision-invite");
+  mkdirSync(artifacts, { recursive: true });
+  const url = "/leadership/vision/theme-qa-vision-a";
+  const owner = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const page = await owner.newPage();
+    await signIn(page);
+    const requests: unknown[] = [];
+    // Synthetic directory and invitation transport: no real members or notifications.
+    await page.route("**/api/vision/plans*", async route => {
+      const request = route.request();
+      const query = new URL(request.url()).searchParams.get("memberSearch");
+      if (query) return route.fulfill({ json: { memberResults: [
+        { id: query === "Ada" ? "synthetic-ada" : "synthetic-ben", name: query === "Ada" ? "Synthetic Ada" : "Synthetic Ben", email: query === "Ada" ? "ada@example.test" : "ben@example.test" },
+      ] } });
+      const data = request.method() === "POST" ? request.postDataJSON() : null;
+      if (data?.action === "invite-reviewers") {
+        requests.push(data);
+        if (requests.length === 1) return route.fulfill({ status: 400, json: { error: "Synthetic retry required." } });
+        return route.fulfill({ json: { invitedCount: 2, existingCount: 0 } });
+      }
+      return route.continue();
+    });
+    await page.goto(url);
+    const sharing = page.getByRole("region", { name: "Share vision proposal" });
+    const search = sharing.getByLabel("Find leaders to invite");
+    await search.fill("Ada");
+    await sharing.getByRole("button", { name: /Synthetic Ada/ }).click();
+    await search.fill("Ben");
+    await sharing.getByRole("button", { name: /Synthetic Ben/ }).click();
+    await expect(sharing.getByRole("button", { name: /Invite & share · 2 recipients/ })).toBeEnabled();
+    await sharing.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(artifacts, "phone-selected.png") });
+    await sharing.getByRole("button", { name: /Invite & share · 2 recipients/ }).click();
+    await expect(sharing.getByRole("alert")).toContainText("Synthetic retry required.");
+    await expect(sharing.getByRole("button", { name: /Invite & share · 2 recipients/ })).toBeEnabled();
+    await sharing.getByRole("button", { name: /Invite & share · 2 recipients/ }).click();
+    await expect(sharing.getByText(/Private review access confirmed for 2/)).toBeVisible();
+    expect(requests[1]).toEqual({ action: "invite-reviewers", planId: "theme-qa-vision-a", userIds: ["synthetic-ada", "synthetic-ben"] });
+    await page.screenshot({ path: path.join(artifacts, "phone-confirmed.png") });
+  } finally { await owner.close(); }
+  const reviewer = await browser.newContext();
+  try {
+    const page = await reviewer.newPage();
+    const user = E2E_USERS.partnerA;
+    expect((await page.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } })).ok()).toBeTruthy();
+    await page.goto(url);
+    await expect(page.getByRole("region", { name: "Share vision proposal" })).toBeVisible();
+    await expect(page.getByLabel("Find leaders to invite")).toHaveCount(0);
+    const denied = await page.request.post("/api/vision/plans", { data: { action: "invite-reviewers", planId: "theme-qa-vision-a", userIds: ["synthetic-ada"] } });
+    expect(denied.status()).toBe(403);
+  } finally { await reviewer.close(); }
+});
