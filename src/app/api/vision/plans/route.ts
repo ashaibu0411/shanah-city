@@ -51,7 +51,7 @@ export async function GET(request: Request) {
       where: { plan: { year: 2027 }, authorId: { not: user.id } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 250,
-      select: { id: true, planId: true, authorName: true, kind: true, sectionKey: true, body: true, decision: true, createdAt: true, plan: { select: { title: true } } },
+      select: { id: true, planId: true, authorId: true, authorName: true, kind: true, sectionKey: true, body: true, decision: true, decisionNote: true, createdAt: true, plan: { select: { title: true } } },
     });
     return NextResponse.json({ feedback }, { headers: { "Cache-Control": "private, no-store" } });
   }
