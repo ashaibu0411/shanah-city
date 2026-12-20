@@ -7,7 +7,13 @@ type MeetingRecording = {id:string;fileName:string;contentType:string;byteLength
 type TranscriptDraft = {id:string;provider:string;model:string;status:string;createdAt:string;extractedJson?:{executiveSummary?:string;ministrySummaries?:Array<{ministryKey:string;summary:string}>;ministries?:string[];decisions?:string[];recommendations?:string[];outstandingQuestions?:string[];followUpItems?:string[];actionItems?:Array<{title:string;detail:string;suggestedOwnerName:string;suggestedDueDate:string;ministryKey:string;priority:string}>;sourceRecordingIds?:string[]}};
 type Meeting = {id:string;title:string;meetingOn:string;ministryKey:string;minutes:string;transcript:string;approvedAt:string|null;recordingStatus:string;transcriptStatus:string;minutesStatus:string;actions:Action[];recordings:MeetingRecording[];transcriptDrafts:TranscriptDraft[]};
 type MeetingListItem = Pick<Meeting,"id"|"title"|"meetingOn"|"ministryKey"> & {minutesStatus?:string; transcriptStatus?:string};
-type AssistantCapabilities = {storageReady:boolean; aiReady:boolean; storageHint:string; aiHint:string};
+type AssistantCapabilities = {
+  storageReady:boolean;
+  aiReady:boolean;
+  storageHint:string;
+  aiHint:string;
+  aiProvider?: { providerKind?: "openai" | "custom"; supportsStructuredChat?: boolean; supportsAudioTranscription?: boolean };
+};
 const field = "w-full rounded-lg border border-current/20 bg-transparent p-3 text-base";
 const btn = "rounded-lg border border-current/30 px-4 py-3 text-sm font-semibold disabled:opacity-40";
 const panel = "space-y-4 rounded-xl border border-current/20 p-4 sm:p-6";
@@ -108,6 +114,7 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
     <section className={panel}><h2 className="text-lg font-semibold">Record or review audio</h2><p className="text-sm opacity-75">Audio remains on this device until you upload it. Uploaded files are saved to private storage only after participant consent.</p>
       {!capabilities.storageReady && <p className="text-xs opacity-80">{capabilities.storageHint || "Private recording storage is not configured."}</p>}
       {!capabilities.aiReady && <p className="text-xs opacity-80">{capabilities.aiHint || "AI transcription remains disabled until secure configuration is complete."}</p>}
+      {capabilities.aiProvider && <p className="text-xs opacity-70">AI provider: {capabilities.aiProvider.providerKind || "configured"} · structured chat {capabilities.aiProvider.supportsStructuredChat ? "yes" : "no"} · transcription {capabilities.aiProvider.supportsAudioTranscription ? "yes" : "check endpoint"}</p>}
       <div className="flex flex-wrap gap-2"><button className={btn} disabled={!consent||recording!=="idle"} onClick={()=>void start()}>Start recording</button>
       {recording==="recording"&&<button className={btn} onClick={()=>{recorder.current?.pause();setRecording("paused");}}>Pause</button>}
       {recording==="paused"&&<button className={btn} onClick={()=>{recorder.current?.resume();setRecording("recording");}}>Resume</button>}
