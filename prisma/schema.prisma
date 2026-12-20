@@ -4937,6 +4937,8 @@ model VisionLeadershipMeeting {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   actions VisionMeetingActionDraft[]
+  recordings VisionMeetingRecording[]
+  transcriptDrafts VisionMeetingTranscriptDraft[]
   @@index([createdById, meetingOn])
   @@index([ministryKey, meetingOn])
 }
@@ -4959,6 +4961,46 @@ model VisionMeetingActionDraft {
   createdAt DateTime @default(now())
   @@index([meetingId, createdAt])
   @@index([planId, status, dueOn])
+}
+
+model VisionMeetingRecording {
+  id String @id @default(cuid())
+  meetingId String
+  meeting VisionLeadershipMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  uploadedById String
+  source String @default("upload")
+  fileName String
+  contentType String
+  byteLength Int
+  durationSeconds Int?
+  storageRef String
+  consentConfirmedAt DateTime
+  createdAt DateTime @default(now())
+  sourceDrafts VisionMeetingTranscriptDraft[] @relation("VisionTranscriptSourceRecording")
+
+  @@index([meetingId, createdAt])
+}
+
+model VisionMeetingTranscriptDraft {
+  id String @id @default(cuid())
+  meetingId String
+  meeting VisionLeadershipMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  sourceRecordingId String?
+  sourceRecording VisionMeetingRecording? @relation("VisionTranscriptSourceRecording", fields: [sourceRecordingId], references: [id], onDelete: SetNull)
+  provider String
+  model String
+  status String @default("draft")
+  transcriptText String
+  minutesMarkdown String
+  extractedJson Json?
+  createdById String
+  reviewedById String?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([meetingId, createdAt])
+  @@index([status, createdAt])
 }
 
 model VisionWorkspaceObjective {

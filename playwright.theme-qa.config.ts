@@ -7,7 +7,7 @@ export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
-  workers: process.env.CI ? 2 : 2,
+  workers: 1,
   timeout: 120_000,
   retries: process.env.CI ? 1 : 0,
   outputDir: "test-results/playwright-theme-qa",

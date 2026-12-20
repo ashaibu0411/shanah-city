@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 test("public About, leadership and Visit layouts preserve content and visitor actions", async ({ browser }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   const artifacts = path.join(process.cwd(), "test-results", "theme-qa", "public-visitor");
   mkdirSync(artifacts, { recursive: true });
   for (const view of [

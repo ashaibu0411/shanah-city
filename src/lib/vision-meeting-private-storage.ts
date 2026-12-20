@@ -1,0 +1,146 @@
+import { randomUUID } from "crypto";
+import { mkdir, readFile, unlink, writeFile } from "fs/promises";
+import path from "path";
+import { del, get, put } from "@vercel/blob";
+
+const PRIVATE_BLOB_REF_PREFIX = "private://vision-meetings/";
+const PRIVATE_LOCAL_REF_PREFIX = "private://vision-local/";
+const LOCAL_DIR =
+  process.env.VISION_MEETING_PRIVATE_DIR?.trim() ||
+  path.join(process.cwd(), "data", "vision-private", "meetings");
+
+function productionContext() {
+  return process.env.VERCEL === "1" || process.env.NODE_ENV === "production";
+}
+
+function blobToken() {
+  return process.env.VISION_MEETING_BLOB_READ_WRITE_TOKEN?.trim() || null;
+}
+
+function blobStoreId() {
+  return process.env.VISION_MEETING_BLOB_STORE_ID?.trim() || null;
+}
+
+function blobOptions() {
+  const token = blobToken();
+  if (!token) return null;
+  const storeId = blobStoreId();
+  return storeId ? { token, storeId } : { token };
+}
+
+export function isVisionMeetingStorageWritable() {
+  return Boolean(blobToken()) || !productionContext();
+}
+
+export function visionMeetingStorageConfigHint() {
+  return "Configure VISION_MEETING_BLOB_READ_WRITE_TOKEN for private meeting recording storage in production.";
+}
+
+export function assertVisionMeetingStorageWritable() {
+  if (!isVisionMeetingStorageWritable()) {
+    throw new Error(visionMeetingStorageConfigHint());
+  }
+}
+
+function toBlobPath(ref: string) {
+  if (!ref.startsWith(PRIVATE_BLOB_REF_PREFIX)) return null;
+  const pathname = ref.slice(PRIVATE_BLOB_REF_PREFIX.length);
+  if (!pathname || pathname.includes("..")) return null;
+  return pathname;
+}
+
+function toLocalFile(ref: string) {
+  if (!ref.startsWith(PRIVATE_LOCAL_REF_PREFIX)) return null;
+  const file = ref.slice(PRIVATE_LOCAL_REF_PREFIX.length);
+  if (!file || file.includes("..")) return null;
+  return file;
+}
+
+async function streamToBuffer(stream: ReadableStream<Uint8Array>) {
+  const reader = stream.getReader();
+  const chunks: Buffer[] = [];
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value?.length) chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks);
+}
+
+export async function savePrivateVisionMeetingRecording(input: {
+  meetingId: string;
+  fileName: string;
+  contentType: string;
+  bytes: Buffer;
+}) {
+  if (input.bytes.length > 100 * 1024 * 1024) {
+    throw new Error("Recording exceeds the 100 MB upload limit.");
+  }
+  assertVisionMeetingStorageWritable();
+  const safeName = input.fileName.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 80) || "meeting-audio.webm";
+  const objectName = `${input.meetingId}-${Date.now()}-${randomUUID()}-${safeName}`;
+  const blobPath = `vision/private/meetings/${objectName}`;
+  const opts = blobOptions();
+  if (opts) {
+    await put(blobPath, input.bytes, {
+      ...opts,
+      access: "private",
+      contentType: input.contentType,
+      addRandomSuffix: false,
+    });
+    return `${PRIVATE_BLOB_REF_PREFIX}${blobPath}`;
+  }
+  await mkdir(LOCAL_DIR, { recursive: true });
+  await writeFile(path.join(LOCAL_DIR, objectName), input.bytes);
+  return `${PRIVATE_LOCAL_REF_PREFIX}${objectName}`;
+}
+
+export async function readPrivateVisionMeetingRecording(ref: string) {
+  const blobPath = toBlobPath(ref);
+  if (blobPath) {
+    const opts = blobOptions();
+    if (!opts) return null;
+    try {
+      const result = await get(blobPath, {
+        ...opts,
+        access: "private",
+        useCache: false,
+      });
+      if (!result || result.statusCode !== 200 || !result.stream) return null;
+      return await streamToBuffer(result.stream);
+    } catch {
+      return null;
+    }
+  }
+  const localFile = toLocalFile(ref);
+  if (localFile) {
+    try {
+      return await readFile(path.join(LOCAL_DIR, localFile));
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+export async function deletePrivateVisionMeetingRecording(ref: string) {
+  const blobPath = toBlobPath(ref);
+  if (blobPath) {
+    const opts = blobOptions();
+    if (!opts) return;
+    try {
+      await del(blobPath, opts);
+    } catch {
+      // no-op
+    }
+    return;
+  }
+  const localFile = toLocalFile(ref);
+  if (localFile) {
+    try {
+      await unlink(path.join(LOCAL_DIR, localFile));
+    } catch {
+      // no-op
+    }
+  }
+}

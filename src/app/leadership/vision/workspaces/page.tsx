@@ -22,11 +22,12 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
   const { user, isOwner } = await getVisionActor();
   if (!user) redirect("/sign-in?next=" + encodeURIComponent(root + (department ? "?department=" + encodeURIComponent(department) : "")));
   // Filter at the database and again at the response boundary. Review access is not elevated to ministry management.
+  const where = {
+    year: 2027,
+    ...(isOwner ? {} : { assignments: { some: { userId: user.id } }, ministryKey: { not: "cares" } }),
+  };
   const raw = await prisma.visionPlan.findMany({
-    where: {
-      year: 2027,
-      ...(isOwner ? {} : { assignments: { some: { userId: user.id } }, ministryKey: { not: "cares" } }),
-    },
+    where,
     select: {
       id: true, title: true, ministryKey: true, status: true,
       assignments: { where: isOwner ? {} : { userId: user.id }, select: { userId: true } },
@@ -58,15 +59,41 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
       },
     },
     orderBy: { title: "asc" },
+  }).catch(async () => {
+    const fallback = await prisma.visionPlan.findMany({
+      where,
+      select: {
+        id: true, title: true, ministryKey: true, status: true,
+        assignments: { where: isOwner ? {} : { userId: user.id }, select: { userId: true } },
+        milestones: {
+          where: isOwner ? {} : { assigneeId: user.id },
+          select: { id: true, assigneeId: true, status: true, dueOn: true, title: true },
+          orderBy: { dueOn: "asc" },
+        },
+      },
+      orderBy: { title: "asc" },
+    });
+    return fallback.map((plan) => ({
+      ...plan,
+      objectives: [],
+      quarterReports: [],
+      supportRequests: [],
+    }));
   });
   const plans = raw.filter(plan => isOwner || plan.assignments.some(assignment => assignment.userId === user.id));
   const today = workspaceToday();
   const entries = plans.map(plan => {
     const tasks = visibleWorkspaceTasks(plan.milestones, user.id, isOwner);
-    const completedObjectives = plan.objectives.filter(objective => objective.status === "complete").length;
-    const openSupport = plan.supportRequests.filter(request => request.status !== "resolved").length;
+    const objectives = Array.isArray(plan.objectives) ? plan.objectives : [];
+    const quarterReports = Array.isArray(plan.quarterReports) ? plan.quarterReports : [];
+    const supportRequests = Array.isArray(plan.supportRequests) ? plan.supportRequests : [];
+    const completedObjectives = objectives.filter(objective => objective.status === "complete").length;
+    const openSupport = supportRequests.filter(request => request.status !== "resolved").length;
     return {
       ...plan,
+      objectives,
+      quarterReports,
+      supportRequests,
       tasks,
       completedObjectives,
       openSupport,

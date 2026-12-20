@@ -310,7 +310,11 @@ export async function auditThemeRoute(browser: Browser, route: ThemeRoute): Prom
 
 async function runProbe(page: Page, route: ThemeRoute, probe: Probe, theme: Probe["theme"], where: string, problems: string[]) {
   await page.setViewportSize({ width: probe.width, height: probe.height });
-  const response = await page.goto(route.visitPath, { waitUntil: "domcontentloaded", timeout: 30_000 }).catch(() => null);
+  let response = await page.goto(route.visitPath, { waitUntil: "domcontentloaded", timeout: 30_000 }).catch(() => null);
+  if (route.auth === "leader" && /\/sign-in(?:[?#]|$)/.test(page.url())) {
+    await signIn(page).catch(() => undefined);
+    response = await page.goto(route.visitPath, { waitUntil: "domcontentloaded", timeout: 30_000 }).catch(() => null);
+  }
   if (!response) {
     problems.push(`${where} did not load`);
     return;
