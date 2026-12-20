@@ -27,6 +27,27 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
     select: {
       id: true, title: true, ministryKey: true, status: true,
       assignments: { where: isOwner ? {} : { userId: user.id }, select: { userId: true } },
+      objectives: {
+        orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          priority: true,
+          dueOn: true,
+          targetQuarter: true,
+          progressPercent: true,
+        },
+      },
+      quarterReports: {
+        orderBy: [{ quarter: "desc" }],
+        select: { id: true, quarter: true, status: true, summary: true, approvedAt: true, submittedAt: true },
+      },
+      supportRequests: {
+        where: isOwner ? {} : { confidential: false },
+        orderBy: [{ status: "asc" }, { priority: "desc" }, { createdAt: "desc" }],
+        select: { id: true, category: true, status: true, priority: true, summary: true, confidential: true, neededBy: true },
+      },
       milestones: {
         where: isOwner ? {} : { assigneeId: user.id },
         select: { id: true, assigneeId: true, status: true, dueOn: true, title: true },
@@ -39,11 +60,23 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
   const today = workspaceToday();
   const entries = plans.map(plan => {
     const tasks = visibleWorkspaceTasks(plan.milestones, user.id, isOwner);
-    return { ...plan, tasks, stats: workspaceTaskSummary(tasks, today) };
+    const completedObjectives = plan.objectives.filter(objective => objective.status === "complete").length;
+    const openSupport = plan.supportRequests.filter(request => request.status !== "resolved").length;
+    return {
+      ...plan,
+      tasks,
+      completedObjectives,
+      openSupport,
+      stats: workspaceTaskSummary(tasks, today),
+    };
   });
   const selected = department ? entries.find(plan => plan.ministryKey === department) : undefined;
   if (department && !selected) notFound();
   const all = workspaceTaskSummary(entries.flatMap(plan => plan.tasks), today);
+  const totalObjectives = entries.reduce((sum, plan) => sum + plan.objectives.length, 0);
+  const completeObjectives = entries.reduce((sum, plan) => sum + plan.completedObjectives, 0);
+  const openSupportRequests = entries.reduce((sum, plan) => sum + plan.openSupport, 0);
+  const approvedQuarterReports = entries.reduce((sum, plan) => sum + plan.quarterReports.filter(report => report.status === "approved").length, 0);
   const metrics = selected?.stats ?? all;
   const absent = isOwner ? VISION_MINISTRIES.filter(ministry => !entries.some(plan => plan.ministryKey === ministry.key)) : [];
   const planHref = selected ? "/leadership/vision/" + encodeURIComponent(selected.id) : "";
@@ -60,6 +93,16 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
           <div key={label}><span>{label}</span><strong className={label === "Overdue" && value ? "dw-overdue" : ""}>{value}</strong></div>
         ))}
       </section>
+      {isOwner && <section className="dw-metrics" aria-label="Executive workspace summary">
+        {[
+          ["Objectives", totalObjectives],
+          ["Objectives complete", completeObjectives],
+          ["Approved reports", approvedQuarterReports],
+          ["Open support requests", openSupportRequests],
+        ].map(([label, value]) => (
+          <div key={label}><span>{label}</span><strong>{value}</strong></div>
+        ))}
+      </section>}
       {selected ? <>
         <section className="dw-panel">
           <div className="dw-heading-row"><h2>Ministry action steps</h2><span className="dw-status">{titleStatus(selected.status)}</span></div>
@@ -74,11 +117,58 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
           {selected.status === "approved" && <Link className="dw-action" href={planHref + "#vision-accountability"}>Manage responsibilities →</Link>}
         </section>
         <section className="dw-panel">
+          <h2>Annual objectives</h2>
+          <p className="dw-muted">Track ministry outcomes with priorities, quarter targets and progress.</p>
+          {selected.objectives.length === 0 ? <p className="dw-empty">No objectives documented yet.</p> : <ul className="dw-list">
+            {selected.objectives.map(objective => <li key={objective.id}>
+              <div>
+                <strong>{objective.title}</strong>
+                <p className="dw-muted">
+                  {objective.priority} priority · {objective.targetQuarter || "No quarter target"} · {objective.progressPercent}% complete
+                  {objective.dueOn ? " · Due " + workspaceDateLabel(objective.dueOn) : ""}
+                </p>
+              </div>
+              <span className={"dw-status" + (objective.status !== "complete" && objective.dueOn && objective.dueOn < today ? " dw-overdue" : "")}>{titleStatus(objective.status)}</span>
+            </li>)}
+          </ul>}
+          <p className="dw-note">Create and manage objectives in the ministry workspace API while leadership UX is finalized.</p>
+        </section>
+        <section className="dw-panel">
+          <h2>Quarterly performance reports</h2>
+          {selected.quarterReports.length === 0 ? <p className="dw-empty">No quarterly reports submitted yet.</p> : <ul className="dw-list">
+            {selected.quarterReports.map(report => <li key={report.id}>
+              <div>
+                <strong>{report.quarter}</strong>
+                <p className="dw-muted">{report.summary.slice(0, 160)}{report.summary.length > 160 ? "…" : ""}</p>
+              </div>
+              <span className="dw-status">{titleStatus(report.status)}</span>
+            </li>)}
+          </ul>}
+        </section>
+        <section className="dw-panel">
+          <h2>Pastoral support requests</h2>
+          {selected.supportRequests.length === 0 ? <p className="dw-empty">No support requests logged.</p> : <ul className="dw-list">
+            {selected.supportRequests.map(request => <li key={request.id}>
+              <div>
+                <strong>{request.summary}</strong>
+                <p className="dw-muted">
+                  {request.category} · {request.priority}
+                  {request.neededBy ? " · Needed by " + workspaceDateLabel(request.neededBy) : ""}
+                  {request.confidential ? " · confidential" : ""}
+                </p>
+              </div>
+              <span className="dw-status">{titleStatus(request.status)}</span>
+            </li>)}
+          </ul>}
+          {selected.ministryKey === "cares" && <p className="dw-note">Protect personal member case details. Use this stream only for leadership support decisions and operational requests.</p>}
+        </section>
+        <section className="dw-panel">
           <h2>Ministry resources</h2>
           <div className="dw-links">
             <Link href={planHref}>Vision document <span>→</span></Link>
             <Link href={planHref + "?view=discussion"}>Discussion & feedback <span>→</span></Link>
-            {isOwner && <Link href={"/leadership/vision/meeting?ministry=" + encodeURIComponent(selected.ministryKey)}>Meeting & calendar <span>→</span></Link>}
+            <Link href={"/leadership/vision/meeting?ministry=" + encodeURIComponent(selected.ministryKey)}>Meeting & calendar <span>→</span></Link>
+            <Link href="/leadership/vision/recordings">Meeting assistant <span>→</span></Link>
           </div>
           {selected.ministryKey === "cares" && <p className="dw-note">This is for ministry initiatives and operational responsibilities only. Do not enter confidential pastoral care, counseling or member case details here.</p>}
         </section>

@@ -1,17 +1,20 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { MAX_RECORDING_BYTES, validRecording } from "@/lib/vision-meeting-policy";
-type Plan = {id:string;title:string;status:string;leaders:{id:string;name:string}[]};
-type Action = {id:string;planId:string;assigneeId:string;title:string;description:string;dueOn:string;sourceRef:string;milestoneId:string|null};
-type Meeting = {id:string;title:string;meetingOn:string;minutes:string;transcript:string;actions:Action[]};
+type Plan = {id:string;title:string;ministryKey:string;status:string;leaders:{id:string;name:string}[]};
+type Action = {id:string;planId:string;assigneeId:string;title:string;description:string;dueOn:string;sourceRef:string;priority:string;status:string;milestoneId:string|null};
+type Meeting = {id:string;title:string;meetingOn:string;ministryKey:string;minutes:string;transcript:string;approvedAt:string|null;actions:Action[]};
+type MeetingListItem = Pick<Meeting,"id"|"title"|"meetingOn"|"ministryKey"> & {minutesStatus?:string; transcriptStatus?:string};
 const field = "w-full rounded-lg border border-current/20 bg-transparent p-3 text-base";
 const btn = "rounded-lg border border-current/30 px-4 py-3 text-sm font-semibold disabled:opacity-40";
 const panel = "space-y-4 rounded-xl border border-current/20 p-4 sm:p-6";
 const dateLabel = (day:string) => new Date(day+"T12:00:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
-const blank = {planId:"",assigneeId:"",title:"",description:"",dueOn:"",sourceRef:""};
+const blank = {planId:"",assigneeId:"",title:"",description:"",dueOn:"",sourceRef:"",priority:"medium"};
 export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
-  const [list,setList] = useState<Pick<Meeting,"id"|"title"|"meetingOn">[]>([]);
+  const [list,setList] = useState<MeetingListItem[]>([]);
   const [meeting,setMeeting] = useState<Meeting|null>(null);
+  const [isOwner,setIsOwner] = useState(false);
+  const [ministryKey,setMinistryKey] = useState("churchwide");
   const [title,setTitle] = useState(""); const [date,setDate] = useState(""); const [consent,setConsent] = useState(false);
   const [minutes,setMinutes] = useState(""); const [transcript,setTranscript] = useState("");
   const [draft,setDraft] = useState(blank);
@@ -22,7 +25,11 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
   useEffect(()=>{
     alive.current = true;
     setDate(new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"America/Denver"}).format(new Date()));
-    void fetch("/api/vision/meetings",{cache:"no-store"}).then(async r=>{if(!r.ok) throw Error("Could not load meetings."); const d=await r.json();if(alive.current)setList(d.meetings);}).catch(()=>{if(alive.current)setError("Could not load meetings.");});
+    void fetch("/api/vision/meetings",{cache:"no-store"}).then(async r=>{
+      if(!r.ok) throw Error("Could not load meetings.");
+      const d=await r.json();
+      if(alive.current){setList(d.meetings);setIsOwner(Boolean(d.isOwner));}
+    }).catch(()=>{if(alive.current)setError("Could not load meetings.");});
     return()=>{alive.current=false; if(recorder.current && recorder.current.state!=="inactive")recorder.current.stop();stream.current?.getTracks().forEach(t=>t.stop());if(url.current)URL.revokeObjectURL(url.current);};
   },[]);
   useEffect(()=>{
@@ -52,22 +59,24 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
   async function call(action:string,payload:object={},success="Saved."){
     setBusy(true);setError("");setMessage("");
     try{
-      const r=await fetch("/api/vision/meetings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,meetingId:meeting?.id,...payload})});
+      const r=await fetch("/api/vision/meetings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,meetingId:meeting?.id,ministryKey,...payload})});
       const d=await r.json();if(!r.ok)throw Error(d.error||"Unable to save.");
       const m:Meeting=d.meeting;setMeeting(m);
       if(["open","create","save-notes"].includes(action)){setMinutes(m.minutes);setTranscript(m.transcript);}
-      if(action==="create"){setList(prev=>[{id:m.id,title:m.title,meetingOn:m.meetingOn},...prev]);setTitle("");}
+      if(["generate-minutes-draft","approve-minutes"].includes(action)){setMinutes(m.minutes);setTranscript(m.transcript);}
+      if(action==="create"){setList(prev=>[{id:m.id,title:m.title,meetingOn:m.meetingOn,ministryKey:m.ministryKey},...prev]);setTitle("");}
       if(action==="draft-action")setDraft(blank);
       setMessage(success);
     }catch(e){setError(e instanceof Error?e.message:"Unable to save.");}finally{setBusy(false);}
   }
   const plan=plans.find(p=>p.id===draft.planId);
   return <div className="space-y-5">
-    <header><h1 className="text-2xl font-bold">Meetings &amp; action steps</h1><p className="text-sm opacity-75">Private pastoral workspace · 2027 Vision</p></header>
+    <header><h1 className="text-2xl font-bold">Meetings &amp; action steps</h1><p className="text-sm opacity-75">{isOwner ? "Senior Pastor workspace" : "Authorized ministry workspace"} · 2027 Vision</p></header>
     {error&&<p role="alert" className="border border-red-700/40 rounded-lg p-3">{error}</p>}{message&&<p role="status">{message}</p>}
     <section className={panel}><h2 className="text-lg font-semibold">Meeting library</h2>
-      <label className="block text-sm">Open meeting<select className={field} value={meeting?.id||""} disabled={busy||recording!=="idle"} onChange={e=>{if(!dirty||window.confirm("Discard unsaved notes?"))void call("open",{meetingId:e.target.value},"Meeting opened.");}}><option value="" disabled>Select meeting</option>{list.map(m=><option key={m.id} value={m.id}>{dateLabel(m.meetingOn)} — {m.title}</option>)}</select></label>
+      <label className="block text-sm">Open meeting<select className={field} value={meeting?.id||""} disabled={busy||recording!=="idle"} onChange={e=>{if(!dirty||window.confirm("Discard unsaved notes?"))void call("open",{meetingId:e.target.value},"Meeting opened.");}}><option value="" disabled>Select meeting</option>{list.map(m=><option key={m.id} value={m.id}>{dateLabel(m.meetingOn)} — {m.title} ({m.ministryKey})</option>)}</select></label>
       <form className="space-y-3" onSubmit={e=>{e.preventDefault();if(!dirty||window.confirm("Discard unsaved notes?"))void call("create",{title,meetingOn:date,consent},"Meeting created.");}}>
+        <label className="block text-sm">Ministry workspace<select className={field} value={ministryKey} onChange={e=>setMinistryKey(e.target.value)}>{plans.map(p=><option key={p.id} value={p.ministryKey}>{p.title}</option>)}</select></label>
         <label className="block text-sm">Title<input className={field} required maxLength={180} value={title} onChange={e=>setTitle(e.target.value)}/></label>
         <label className="block text-sm">Date<input className={field} type="date" required value={date} onChange={e=>setDate(e.target.value)}/></label>
         <label className="flex gap-2 text-sm items-start"><input type="checkbox" checked={consent} disabled={recording!=="idle"} onChange={e=>setConsent(e.target.checked)}/>All participants have agreed to recording and private meeting processing.</label>
@@ -83,17 +92,23 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
       <label className="block text-sm">Open audio file (up to 100 MB)<input className={field} type="file" accept="audio/*" disabled={!consent||recording!=="idle"} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(!file)return;if(!validRecording(file)){setError("Choose a supported audio file up to 100 MB.");return;}if(audio&&!window.confirm("Replace local audio?"))return;preview(file,file.name);}}/></label>
       {audio&&<div className="space-y-2"><audio controls className="w-full" src={audio.url}/><div className="flex gap-2 flex-wrap"><a className={btn} href={audio.url} download={audio.name}>Download audio</a><button className={btn} disabled={recording!=="idle"} onClick={()=>{if(url.current)URL.revokeObjectURL(url.current);url.current=null;setAudio(null);}}>Remove audio</button></div></div>}
     </section>
-    {meeting&&<><section className={panel}><h2 className="text-lg font-semibold">{meeting.title}</h2><p className="text-sm opacity-75">{dateLabel(meeting.meetingOn)}</p>
+    {meeting&&<><section className={panel}><h2 className="text-lg font-semibold">{meeting.title}</h2><p className="text-sm opacity-75">{dateLabel(meeting.meetingOn)} · {meeting.ministryKey}</p>
       <label className="block text-sm">Meeting minutes<textarea className={field} rows={6} value={minutes} maxLength={60000} onChange={e=>setMinutes(e.target.value)}/></label>
       <details><summary className="cursor-pointer">Transcript (paste optional text)</summary><textarea aria-label="Transcript" className={field} rows={6} value={transcript} maxLength={150000} onChange={e=>setTranscript(e.target.value)}/></details>
-      <button className={btn} disabled={busy||!dirty} onClick={()=>void call("save-notes",{minutes,transcript},"Private notes saved.")}>Save notes</button>{dirty&&<p className="text-sm">Unsaved changes</p>}
+      <div className="flex flex-wrap gap-2">
+        <button className={btn} disabled={busy||!dirty} onClick={()=>void call("save-notes",{minutes,transcript},"Private notes saved.")}>Save notes</button>
+        <button className={btn} disabled={busy||!transcript.trim()} onClick={()=>void call("generate-minutes-draft",{transcript},"Draft minutes generated for review.")}>Generate minutes draft</button>
+        {isOwner && <button className={btn} disabled={busy||!minutes.trim()||Boolean(meeting.approvedAt)} onClick={()=>{if(window.confirm("Approve these minutes for release workflow?"))void call("approve-minutes",{},"Meeting minutes approved.");}}>{meeting.approvedAt ? "Minutes approved" : "Approve minutes"}</button>}
+      </div>
+      {dirty&&<p className="text-sm">Unsaved changes</p>}
     </section><section className={panel}><h2 className="text-lg font-semibold">Action steps</h2><p className="text-sm opacity-75">Only approved actions go to assigned leaders. The ministry vision must be approved before release.</p>
-      {meeting.actions.map(a=><article key={a.id} className="space-y-2 border-b border-current/20 pb-3"><h3 className="font-semibold">{a.title}</h3><p className="text-sm opacity-75">{plans.find(p=>p.id===a.planId)?.title} · {plans.find(p=>p.id===a.planId)?.leaders.find(l=>l.id===a.assigneeId)?.name} · {dateLabel(a.dueOn)}</p><p className="whitespace-pre-wrap text-sm">{a.description}</p>{a.sourceRef&&<p className="text-sm">Source: {a.sourceRef}</p>}{a.milestoneId?<p className="font-semibold text-sm">Released to accountability</p>:<div className="flex flex-wrap gap-2"><button className={btn} disabled={busy||plans.find(p=>p.id===a.planId)?.status!=="approved"} onClick={()=>{if(window.confirm("Release this action to the assigned leader?"))void call("approve-action",{draftId:a.id},"Action released.");}}>Approve &amp; assign</button><button className={btn} disabled={busy} onClick={()=>{if(window.confirm("Discard this draft?"))void call("discard-action",{draftId:a.id},"Draft discarded.");}}>Discard</button></div>}</article>)}
+      {meeting.actions.map(a=><article key={a.id} className="space-y-2 border-b border-current/20 pb-3"><h3 className="font-semibold">{a.title}</h3><p className="text-sm opacity-75">{plans.find(p=>p.id===a.planId)?.title} · {plans.find(p=>p.id===a.planId)?.leaders.find(l=>l.id===a.assigneeId)?.name} · {dateLabel(a.dueOn)} · {a.priority}</p><p className="whitespace-pre-wrap text-sm">{a.description}</p>{a.sourceRef&&<p className="text-sm">Source: {a.sourceRef}</p>}{a.milestoneId?<p className="font-semibold text-sm">Released to accountability</p>:<div className="flex flex-wrap gap-2">{isOwner && <button className={btn} disabled={busy||plans.find(p=>p.id===a.planId)?.status!=="approved"||!meeting.approvedAt} onClick={()=>{if(window.confirm("Release this action to the assigned leader?"))void call("approve-action",{draftId:a.id},"Action released.");}}>Approve &amp; assign</button>}{isOwner && <button className={btn} disabled={busy} onClick={()=>void call("review-action",{draftId:a.id},"Action reviewed and ready for release.")}>Mark reviewed</button>}<button className={btn} disabled={busy} onClick={()=>{if(window.confirm("Discard this draft?"))void call("discard-action",{draftId:a.id},"Draft discarded.");}}>Discard</button></div>}<p className="text-xs opacity-70">Status: {a.status}</p></article>)}
       <form className="space-y-3" onSubmit={e=>{e.preventDefault();void call("draft-action",draft,"Private action draft saved.");}}>
         <label className="block text-sm">Ministry<select className={field} required value={draft.planId} onChange={e=>setDraft({...draft,planId:e.target.value,assigneeId:""})}><option value="">Choose ministry</option>{plans.map(p=><option key={p.id} value={p.id}>{p.title}{p.status!=="approved"?" (not approved)":""}</option>)}</select></label>
         <label className="block text-sm">Responsible leader<select className={field} required value={draft.assigneeId} onChange={e=>setDraft({...draft,assigneeId:e.target.value})}><option value="">Choose leader</option>{plan?.leaders.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
         <label className="block text-sm">Action<input className={field} required maxLength={180} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
         <label className="block text-sm">Details<textarea className={field} rows={3} maxLength={1600} value={draft.description} onChange={e=>setDraft({...draft,description:e.target.value})}/></label>
+        <label className="block text-sm">Priority<select className={field} value={draft.priority} onChange={e=>setDraft({...draft,priority:e.target.value})}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select></label>
         <label className="block text-sm">Due date<input className={field} type="date" required value={draft.dueOn} onChange={e=>setDraft({...draft,dueOn:e.target.value})}/></label>
         <label className="block text-sm">Source topic or timestamp (optional)<input className={field} maxLength={200} value={draft.sourceRef} onChange={e=>setDraft({...draft,sourceRef:e.target.value})}/></label>
         <button className={btn} disabled={busy||!draft.planId||!draft.assigneeId||!draft.title.trim()||!draft.dueOn}>Save draft action</button>
