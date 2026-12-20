@@ -974,3 +974,74 @@ test("Vision owner can select multiple private reviewers before sharing; other u
     expect(denied.status()).toBe(403);
   } finally { await reviewer.close(); }
 });
+
+test("Meeting Library confidentiality filters dashboard totals and continuity for owner and explicit participant", async ({ browser }) => {
+  test.setTimeout(420_000);
+  const artifacts = path.join(ARTIFACTS, "vision-recordings");
+  mkdirSync(artifacts, { recursive: true });
+  const meetingId = (key: string) => "theme-qa-leadership-" + key;
+  for (const owner of [true, false]) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    try {
+      const page = await context.newPage();
+      if (owner) await signIn(page);
+      else {
+        const user = E2E_USERS.partnerA;
+        expect((await page.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } })).ok()).toBeTruthy();
+      }
+      const result = await page.request.get("/api/vision/meetings");
+      expect(result.status()).toBe(200);
+      const list = await result.json();
+      expect(list.isOwner).toBe(owner);
+      expect(list.meetings.map((m: {id: string}) => m.id).sort()).toEqual(
+        (owner ? ["participant","creator","private-a","private-b","private-c","care"] : ["participant","creator"]).map(meetingId).sort());
+      for (const key of ["participant", "creator", "private-a", "private-b", "private-c", "care"]) {
+        const detail = await page.request.get("/api/vision/meetings?meetingId=" + meetingId(key));
+        expect(detail.status()).toBe(owner || ["participant", "creator"].includes(key) ? 200 : 403);
+        if (!owner && !["participant","creator"].includes(key)) expect(await detail.text()).not.toContain("Synthetic decision");
+      }
+      const current = await page.request.get("/api/vision/meetings?meetingId=" + meetingId("participant"));
+      const { continuity } = await current.json();
+      expect(continuity.decisions).toEqual(owner ? ["Synthetic decision private-a","Synthetic decision private-b","Synthetic decision private-c"] : ["Synthetic decision creator"]);
+      expect(continuity.outstanding.map((a: {title: string}) => a.title)).toEqual(owner ? ["Synthetic outstanding private-a","Synthetic outstanding private-b","Synthetic outstanding private-c"] : ["Synthetic outstanding creator"]);
+      for (const view of [
+        { name: "phone-light", width: 390, height: 844, theme: "light" },
+        { name: "phone-dark", width: 390, height: 844, theme: "dark" },
+        { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+        { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+      ]) {
+        await page.setViewportSize({ width: view.width, height: view.height });
+        // Make theme explicit for subsequent navigations in the same authenticated session.
+        await page.goto("/leadership/vision/recordings", { waitUntil: "domcontentloaded" });
+        await page.evaluate(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await expect(page.getByRole("heading", { name: "Meeting Library & Action Releases" })).toBeVisible();
+        const metrics = page.getByLabel("Executive workspace metrics");
+        for (const label of ["Pending approvals", "Open actions", "Overdue assignments"]) {
+          await expect(metrics.locator("article").filter({hasText: label}).getByText(owner ? "6" : "2", {exact:true})).toBeVisible();
+        }
+        const meetingSelect = page.getByLabel("Open meeting");
+        await expect(meetingSelect.locator("option")).toHaveCount(owner ? 7 : 3);
+        await expect(meetingSelect.locator("option", {hasText: "Synthetic meeting private-a"})).toHaveCount(owner ? 1 : 0);
+        await expect(meetingSelect.locator("option", {hasText: "Synthetic meeting care"})).toHaveCount(owner ? 1 : 0);
+        if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+        else await expect(page.locator("html")).not.toHaveClass(/dark/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+        await page.evaluate(() => document.fonts.ready);
+        const prefix = (owner ? "owner-" : "participant-") + view.name;
+        await page.screenshot({ path: path.join(artifacts, prefix + "-library.png"), fullPage: true });
+        await meetingSelect.selectOption(meetingId("participant"));
+        const briefing = page.getByText("Start-with-briefing for this ministry", { exact: true });
+        await briefing.click();
+        await expect(page.getByText(owner ? "Synthetic decision private-a" : "Synthetic decision creator", {exact:true})).toBeVisible();
+        await expect(page.getByText(owner ? /Synthetic outstanding private-a/ : /Synthetic outstanding creator/)).toBeVisible();
+        if (!owner) await expect(page.getByText(/Synthetic (decision|outstanding) private-/)).toHaveCount(0);
+        await briefing.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: path.join(artifacts, prefix + "-continuity.png") });
+        await meetingSelect.selectOption(meetingId("creator"));
+        await expect(page.getByRole("heading", {name:"Synthetic meeting creator", exact:true})).toBeVisible();
+        await expect(briefing).toHaveCount(0);
+      }
+    } finally { await context.close(); }
+  }
+});
