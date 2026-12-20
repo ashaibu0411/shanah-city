@@ -119,6 +119,10 @@
     {
       "path": "/api/cron/birthdays",
       "schedule": "0,5,20,35 13,14 * * *"
+    },
+    {
+      "path": "/api/cron/vision-meeting-retention?dryRun=1&batch=200",
+      "schedule": "10 16 * * *"
     }
   ],
   "headers": [

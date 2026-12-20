@@ -1,19 +1,18 @@
 # Vision meeting intelligence
-Current baseline: private meeting library with consent acknowledgement, local microphone capture/playback/download, private transcript text storage, rule-based minutes draft helper, and human-reviewed action release into existing milestones.
+Current baseline: private meeting library with consent acknowledgement, local microphone capture/playback/download, private audio upload storage, AI-assisted transcription/minutes drafts (explicitly feature-flag gated), and human-reviewed action release into existing milestones.
 
-Guardrails now enforced:
+Guardrails enforced:
 - Minutes/transcript edits or draft regeneration automatically invalidate prior Senior Pastor approval.
 - Action release checks approval state transactionally to avoid stale-release races.
 - Ministry membership or reviewer assignment does not automatically open confidential meeting records.
 - Shanah Care leadership records remain Senior Pastor scoped.
 - No automatic publication, assignment, reminder send, or event scheduling from generated content.
+- AI generation requires explicit enablement (`VISION_MEETING_AI_ENABLED=1`) plus API credentials.
+- Recording storage in production requires private blob credentials; dedicated store enforcement is supported with `VISION_MEETING_REQUIRE_STORE_ID=1`.
+- Retention cleanup is run via `/api/cron/vision-meeting-retention` and defaults to dry-run mode until policy approval.
+- Long meetings can be uploaded as multiple sequential recording segments and transcribed into one combined draft.
 
-Current limitation:
-- The minutes helper is deterministic and keyword-based. It is not AI transcription, AI summarization, or speaker attribution.
-
-Next secure phases:
-- encrypted private audio upload + retention/deletion lifecycle controls;
-- explicit transcription request queue with consent verification;
-- ministry-specific transcript speaker labeling where feasible;
-- review/edit/approve workflow before any action proposal can be released;
-- stronger audit trail for approval resets and release decisions.
+Known constraints:
+- Speaker attribution is not yet guaranteed and should remain manual verification.
+- AI output remains draft-only until explicit Senior Pastor approval.
+- Cross-ministry or Shanah Care confidential access remains blocked by role and ministry checks.

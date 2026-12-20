@@ -21,6 +21,16 @@ function blobStoreId() {
   return process.env.VISION_MEETING_BLOB_STORE_ID?.trim() || null;
 }
 
+function requireDedicatedBlobStore() {
+  return productionContext() && process.env.VISION_MEETING_REQUIRE_STORE_ID === "1";
+}
+
+function retentionDays() {
+  const raw = Number(process.env.VISION_MEETING_RECORDING_RETENTION_DAYS || 90);
+  if (!Number.isFinite(raw)) return 90;
+  return Math.min(Math.max(Math.trunc(raw), 7), 365);
+}
+
 function blobOptions() {
   const token = blobToken();
   if (!token) return null;
@@ -29,10 +39,16 @@ function blobOptions() {
 }
 
 export function isVisionMeetingStorageWritable() {
+  if (requireDedicatedBlobStore()) {
+    return Boolean(blobToken() && blobStoreId());
+  }
   return Boolean(blobToken()) || !productionContext();
 }
 
 export function visionMeetingStorageConfigHint() {
+  if (requireDedicatedBlobStore()) {
+    return "Configure VISION_MEETING_BLOB_READ_WRITE_TOKEN and VISION_MEETING_BLOB_STORE_ID for dedicated private meeting recording storage.";
+  }
   return "Configure VISION_MEETING_BLOB_READ_WRITE_TOKEN for private meeting recording storage in production.";
 }
 
@@ -40,6 +56,10 @@ export function assertVisionMeetingStorageWritable() {
   if (!isVisionMeetingStorageWritable()) {
     throw new Error(visionMeetingStorageConfigHint());
   }
+}
+
+export function visionMeetingRecordingRetentionDays() {
+  return retentionDays();
 }
 
 function toBlobPath(ref: string) {
