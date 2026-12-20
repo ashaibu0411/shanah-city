@@ -21,6 +21,7 @@ test("private Vision document formats inline dates and paragraphs at phone and d
       const page = await context.newPage();
       const login = await page.request.post("/api/auth", { data: { action: "signin", email: THEME_QA_LEADER.email, password: THEME_QA_LEADER.password } });
       expect(login.ok()).toBeTruthy();
+      await expect.poll(async () => (await page.request.get("/api/vision/plans?planId=theme-qa-vision-a")).status()).toBe(200);
       // Confirm the real authenticated isolated API returns the full authorized fixture.
       const fixture = await page.request.get("/api/vision/plans?planId=theme-qa-vision-a");
       expect(fixture.ok()).toBeTruthy();

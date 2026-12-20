@@ -3903,6 +3903,9 @@ model VisionPlan {
   comments     VisionComment[]
   audits       VisionAuditEvent[]
   milestones   VisionMilestone[]
+  objectives   VisionWorkspaceObjective[]
+  quarterReports VisionWorkspaceQuarterReport[]
+  supportRequests VisionWorkspaceSupportRequest[]
 
   @@unique([year, ministryKey])
   @@index([status, year])
@@ -4912,4 +4915,151 @@ model PrayerFastingProgramControl {
   stateJson String
   updatedAt DateTime @updatedAt
   updatedBy String?
+}
+
+
+model VisionLeadershipMeeting {
+  id String @id @default(cuid())
+  title String
+  meetingOn String
+  ministryKey String @default("churchwide")
+  participants Json?
+  createdById String
+  consentConfirmedAt DateTime
+  recordingStatus String @default("not_recorded")
+  transcriptStatus String @default("draft")
+  minutesStatus String @default("draft")
+  approvedById String?
+  approvedAt DateTime?
+  releasedAt DateTime?
+  minutes String @default("")
+  transcript String @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  actions VisionMeetingActionDraft[]
+  recordings VisionMeetingRecording[]
+  transcriptDrafts VisionMeetingTranscriptDraft[]
+  @@index([createdById, meetingOn])
+  @@index([ministryKey, meetingOn])
+}
+model VisionMeetingActionDraft {
+  id String @id @default(cuid())
+  meetingId String
+  meeting VisionLeadershipMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  planId String
+  assigneeId String
+  status String @default("draft")
+  priority String @default("medium")
+  title String
+  description String
+  dueOn String
+  sourceRef String
+  milestoneId String? @unique
+  approvedById String?
+  approvedAt DateTime?
+  releasedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([meetingId, createdAt])
+  @@index([planId, status, dueOn])
+}
+
+model VisionMeetingRecording {
+  id String @id @default(cuid())
+  meetingId String
+  meeting VisionLeadershipMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  uploadedById String
+  source String @default("upload")
+  fileName String
+  contentType String
+  byteLength Int
+  durationSeconds Int?
+  storageRef String
+  consentConfirmedAt DateTime
+  createdAt DateTime @default(now())
+  sourceDrafts VisionMeetingTranscriptDraft[] @relation("VisionTranscriptSourceRecording")
+
+  @@index([meetingId, createdAt])
+}
+
+model VisionMeetingTranscriptDraft {
+  id String @id @default(cuid())
+  meetingId String
+  meeting VisionLeadershipMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  sourceRecordingId String?
+  sourceRecording VisionMeetingRecording? @relation("VisionTranscriptSourceRecording", fields: [sourceRecordingId], references: [id], onDelete: SetNull)
+  provider String
+  model String
+  status String @default("draft")
+  transcriptText String
+  minutesMarkdown String
+  extractedJson Json?
+  createdById String
+  reviewedById String?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([meetingId, createdAt])
+  @@index([status, createdAt])
+}
+
+model VisionWorkspaceObjective {
+  id            String   @id @default(cuid())
+  planId         String
+  plan           VisionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  title          String
+  description    String   @default("")
+  priority       String   @default("medium")
+  status         String   @default("planned")
+  targetQuarter  String?
+  dueOn          String?
+  progressPercent Int     @default(0)
+  ownerId        String?
+  createdById    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([planId, status, priority])
+}
+
+model VisionWorkspaceQuarterReport {
+  id            String   @id @default(cuid())
+  planId         String
+  plan           VisionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  quarter        String
+  summary        String
+  growthNotes    String   @default("")
+  blockers       String   @default("")
+  nextSteps      String   @default("")
+  status         String   @default("draft")
+  submittedById  String
+  submittedAt    DateTime?
+  approvedById   String?
+  approvedAt     DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([planId, quarter])
+  @@index([planId, status])
+}
+
+model VisionWorkspaceSupportRequest {
+  id            String   @id @default(cuid())
+  planId         String
+  plan           VisionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  requesterId    String
+  category       String   @default("pastoral-support")
+  priority       String   @default("normal")
+  summary        String
+  details        String
+  confidential   Boolean  @default(false)
+  neededBy       String?
+  status         String   @default("open")
+  resolvedById   String?
+  resolvedAt     DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([planId, status, priority])
+  @@index([requesterId, status])
 }
