@@ -81,10 +81,13 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
   async function call(action:string,payload:object={},success="Saved."){
     setBusy(true);setError("");setMessage("");
     try{
-      const r=await fetch("/api/vision/meetings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,meetingId:meeting?.id,ministryKey,...payload})});
+      const r=action==="open"
+        ? await fetch("/api/vision/meetings?meetingId="+encodeURIComponent((payload as {meetingId?:string}).meetingId||meeting?.id||""),{cache:"no-store"})
+        : await fetch("/api/vision/meetings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,meetingId:meeting?.id,ministryKey,...payload})});
       const d=await r.json();if(!r.ok)throw Error(d.error||"Unable to save.");
       if(d.capabilities)setCapabilities(d.capabilities);
       if(d.continuity) setContinuity(d.continuity);
+      else if(action==="open"||action==="create") setContinuity({decisions:[],outstanding:[]});
       const m:Meeting=d.meeting;setMeeting(m);
       if(["open","create","save-notes"].includes(action)){setMinutes(m.minutes);setTranscript(m.transcript);}
       if(["generate-minutes-draft","approve-minutes"].includes(action)){setMinutes(m.minutes);setTranscript(m.transcript);}
