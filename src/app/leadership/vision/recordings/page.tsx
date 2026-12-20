@@ -4,6 +4,7 @@ import { getVisionActor } from "@/lib/vision-center-access-server";
 import { prisma } from "@/lib/db";
 import { VisionMeetingWorkspace } from "@/components/vision/VisionMeetingWorkspace";
 import { visionAccessibleMinistries } from "@/lib/vision-workspace-access";
+import { canAccessMeeting } from "@/lib/vision-meeting-policy";
 import { VisionLeadershipNav } from "@/components/vision/VisionLeadershipNav";
 export const dynamic = "force-dynamic";
 export default async function VisionRecordingsPage() {
@@ -21,13 +22,17 @@ export default async function VisionRecordingsPage() {
   const ids = [...new Set(plans.flatMap(p => p.assignments.map(a => a.userId)))];
   const people = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, displayName: true } });
   const names = new Map(people.map(p => [p.id, p.displayName || p.name]));
-  const meetings = await prisma.visionLeadershipMeeting.findMany({
+  const meetingCandidates = await prisma.visionLeadershipMeeting.findMany({
     where: isOwner ? {} : { ministryKey: { in: [...ministries] } },
     select: {
       approvedAt: true,
+      createdById: true,
+      ministryKey: true,
+      participants: true,
       actions: { select: { dueOn: true, status: true } },
     },
   });
+  const meetings = meetingCandidates.filter((item) => canAccessMeeting(item, user.id, isOwner));
   const today = new Date().toISOString().slice(0, 10);
   const pendingApprovals = meetings.filter((item) => !item.approvedAt).length;
   const openActions = meetings.reduce(
