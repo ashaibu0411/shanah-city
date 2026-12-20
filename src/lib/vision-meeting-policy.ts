@@ -11,3 +11,25 @@ export function meetingActionPeriod(id: string) { return "meeting-" + id; }
 export function validRecording(file: { size: number; type: string }) {
   return file.size > 0 && file.size <= MAX_RECORDING_BYTES && /^audio\/(webm|mp4|mpeg|wav|x-wav|ogg|aac|m4a|x-m4a)(;.*)?$/i.test(file.type);
 }
+
+export function participantHasUser(participants: unknown, userId: string) {
+  if (!Array.isArray(participants)) return false;
+  return participants.some((item) => {
+    if (typeof item === "string") return item === userId;
+    if (!item || typeof item !== "object") return false;
+    const row = item as Record<string, unknown>;
+    return row.userId === userId || row.id === userId || row.memberId === userId;
+  });
+}
+
+export function canAccessMeeting(
+  meeting: { createdById: string; ministryKey: string; participants: unknown },
+  userId: string,
+  isOwner: boolean,
+) {
+  if (isOwner) return true;
+  if (meeting.ministryKey === "cares") return false;
+  if (meeting.createdById === userId) return true;
+  return participantHasUser(meeting.participants, userId);
+}
+
