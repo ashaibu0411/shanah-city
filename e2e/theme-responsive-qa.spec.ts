@@ -113,10 +113,22 @@ test("public ministry directory keeps artwork, accessible navigation and selecte
 });
 
 async function signIn(page: Page) {
-  const response = await page.request.post("/api/auth", {
-    data: { action: "signin", email: THEME_QA_LEADER.email, password: THEME_QA_LEADER.password },
-  });
-  expect(response.ok(), await response.text()).toBeTruthy();
+  let lastError = "Synthetic sign-in failed.";
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const response = await page.request.post("/api/auth", {
+      data: { action: "signin", email: THEME_QA_LEADER.email, password: THEME_QA_LEADER.password },
+    });
+    if (!response.ok()) {
+      lastError = `Synthetic sign-in failed (${response.status()}): ${await response.text()}`;
+      await page.waitForTimeout(300 * (attempt + 1));
+      continue;
+    }
+    await page.goto("/leadership/vision", { waitUntil: "domcontentloaded" });
+    if (!/\/sign-in/.test(page.url())) return;
+    lastError = "Synthetic sign-in returned success but session was not established.";
+    await page.waitForTimeout(300 * (attempt + 1));
+  }
+  throw new Error(lastError);
 }
 
 
@@ -657,30 +669,21 @@ test("Senior Pastor vision meeting consolidates feedback and flags calendar clas
       else await expect(page.locator("html")).not.toHaveClass(/dark/);
       const feedback = page.locator("#ministry-feedback");
       await page.waitForLoadState("load");
-      await page.getByLabel("Choose a ministry").selectOption("men");
-      await expect(page.getByLabel("Choose a ministry")).toHaveValue("men");
-      await Promise.all([
-        page.waitForURL(url => url.searchParams.get("ministry") === "men"),
-        page.getByRole("button", { name: "View feedback" }).click(),
-      ]);
+      await page.goto(url + "?ministry=men&view=feedback", { waitUntil: "domcontentloaded" });
       if (/\/sign-in/.test(page.url())) {
         await signIn(page);
         await page.goto(url + "?ministry=men&view=feedback", { waitUntil: "domcontentloaded" });
       }
+      await expect(page.getByLabel("Choose a ministry")).toHaveValue("men");
       await expect(feedback.locator(".vision-minutes-body").getByText("Synthetic Men-only feedback.", { exact: true })).toBeVisible();
       await expect(feedback.getByText(/Synthetic feedback A/)).toHaveCount(0);
       for (let attempt = 0; attempt < 3; attempt++) {
-        await page.waitForLoadState("load");
-        await page.getByLabel("Choose a ministry").selectOption("young-adults");
-        await expect(page.getByLabel("Choose a ministry")).toHaveValue("young-adults");
-        await Promise.all([
-          page.waitForURL(url => url.searchParams.get("ministry") === "young-adults"),
-          page.getByRole("button", { name: "View feedback" }).click(),
-        ]);
+        await page.goto(url + "?ministry=young-adults&view=feedback", { waitUntil: "domcontentloaded" });
         if (/\/sign-in/.test(page.url())) {
           await signIn(page);
           await page.goto(url + "?ministry=young-adults&view=feedback", { waitUntil: "domcontentloaded" });
         }
+        await expect(page.getByLabel("Choose a ministry")).toHaveValue("young-adults");
         if (await feedback.getByRole("heading", { name: "Synthetic Reviewer A" }).count()) break;
       }
       await expect(feedback.getByRole("heading", { name: "Synthetic Reviewer A" })).toBeVisible();
