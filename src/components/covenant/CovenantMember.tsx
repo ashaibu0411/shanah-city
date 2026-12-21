@@ -48,7 +48,7 @@ const SAMPLE: Partnership = {
 
 export function CovenantUnavailable() {
   return (
-    <div className="finance-shell">
+    <div className="finance-shell" style={{ display: "block", height: "auto", overflow: "visible", maxWidth: 760, marginInline: "auto" }}>
       <FinanceNavHeader href="/give" label="Giving" />
       <header className="fin-page-title">
         <p className="fin-kicker">My Covenant Partnership</p>
@@ -92,7 +92,7 @@ export function CovenantMember({ sample }: { sample: boolean }) {
   const percent = month && month.commitmentCents > 0 ? Math.min(100, Math.round((month.receivedCents / month.commitmentCents) * 100)) : 0;
 
   return (
-    <div className="finance-shell">
+    <div className="finance-shell" style={{ display: "block", height: "auto", overflow: "visible", maxWidth: 760, marginInline: "auto" }}>
       {message ? <p className={`fin-status${tone === "ok" ? " ok" : ""}`} role="status">{message}</p> : null}
       <FinanceNavHeader href="/give" label="Giving" />
       <header className="fin-page-title">
