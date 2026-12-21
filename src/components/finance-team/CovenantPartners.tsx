@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatCents } from "@/lib/finance-team/money";
 import { denverIsoDate, formatFinanceDay } from "@/lib/finance-team/periods";
-import { commitmentLabel, monthLabel, shiftPeriod } from "@/lib/covenant-partners/logic";
+import { COMMITMENT_AMOUNT_ERROR, commitmentLabel, monthLabel, parseCovenantCommitmentCents, shiftPeriod } from "@/lib/covenant-partners/logic";
 import { FinanceEmailSuggest, FinanceMemberSearch } from "@/components/finance-team/FinanceMemberSearch";
 import type { FinanceMemberMatch } from "@/lib/finance-team/member-search";
 
@@ -161,7 +161,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
   const [tone, setTone] = useState<"ok" | "error">(sample ? "ok" : "error");
   const [selected, setSelected] = useState<FinanceMemberMatch | null>(sample ? { id: "sample-member", name: "Ada Mensah", firstName: "Ada", lastName: "Mensah", email: "ada@example.com", phone: "3035550100", avatarUrl: null } : null);
   const [inviteEmail, setInviteEmail] = useState("");
-  const [amount, setAmount] = useState("250.00");
+  const [amount, setAmount] = useState(sample ? "250.00" : "");
   const [notes, setNotes] = useState("");
   const [startDate, setStartDate] = useState(() => (sample ? "2026-12-01" : monthStart()));
   const [preferredDay, setPreferredDay] = useState("5");
@@ -174,7 +174,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
   const [period, setPeriod] = useState(sample ? "2026-12" : "");
   const [profile, setProfile] = useState<PartnerDetail | null>(null);
   const [enrolledName, setEnrolledName] = useState<string | null>(null);
-  const enrollDirty = tab === "enroll" && !enrolledName && (step > 0 || Boolean(selected) || inviteEmail.trim() !== "" || notes.trim() !== "" || amount.trim() !== "250.00");
+  const enrollDirty = tab === "enroll" && !enrolledName && (step > 0 || Boolean(selected) || inviteEmail.trim() !== "" || notes.trim() !== "" || amount.trim() !== (sample ? "250.00" : ""));
   const [partnerQuery, setPartnerQuery] = useState("");
   const [fulfillFilter, setFulfillFilter] = useState("all");
   const [historyFilter, setHistoryFilter] = useState("all");
@@ -246,7 +246,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
   const [needsReview, setNeedsReview] = useState<ReviewGift[]>([]);
   const [enrollPreview, setEnrollPreview] = useState<EnrollPreview | null>(null);
   const [reconcileReport, setReconcileReport] = useState<EnrollPreview | null>(null);
-  const [nextAmount, setNextAmount] = useState("250.00");
+  const [nextAmount, setNextAmount] = useState("");
   const [nextDate, setNextDate] = useState(() => (sample ? "2027-01-01" : nextMonthStart()));
   const [reloadKey, setReloadKey] = useState(0);
   const [statusFilter, setStatusFilter] = useState("all");
@@ -269,7 +269,6 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
   const [matchMethod, setMatchMethod] = useState("");
   const [matchDate, setMatchDate] = useState("");
   const [correctionReason, setCorrectionReason] = useState("");
-  const [defaultAmount, setDefaultAmount] = useState("250.00");
   const [quietStart, setQuietStart] = useState("21");
   const [quietEnd, setQuietEnd] = useState("8");
   const [cooldown, setCooldown] = useState("72");
@@ -300,7 +299,6 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
         if (body.messages) setMessages(body.messages);
         if (body.settings) {
           setAutomation(Boolean(body.settings.automation));
-          setDefaultAmount((Number(body.settings.defaultCents) / 100).toFixed(2));
           setQuietStart(String(body.settings.quietStart));
           setQuietEnd(String(body.settings.quietEnd));
           setCooldown(String(body.settings.cooldownHours));
@@ -347,6 +345,12 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
 
   async function enroll(event: React.FormEvent) {
     event.preventDefault();
+    const commitmentCents = parseCovenantCommitmentCents(amount);
+    if (step >= 1 && commitmentCents === null) {
+      setTone("error");
+      setMessage(COMMITMENT_AMOUNT_ERROR);
+      return;
+    }
     if (sample) {
       setStep(Math.min(3, step + 1));
       return;
@@ -364,7 +368,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
         inviteName: selected?.name ?? inviteEmail,
         inviteEmail: selected?.email ?? inviteEmail,
         invitePhone: selected?.phone ?? null,
-        amountCents: Math.round(Number(amount) * 100),
+        amountCents: commitmentCents,
         startDate,
         preferredDay: Number(preferredDay),
         kind,
@@ -384,7 +388,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
       setSelected(null);
       setInviteEmail("");
       setNotes("");
-      setAmount("250.00");
+      setAmount("");
       setStep(0);
     }
   }
@@ -399,7 +403,6 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
         action: "settings",
         values: {
           "covenant.automation": automation ? "on" : "off",
-          "covenant.defaultCents": String(Math.round(Number(defaultAmount) * 100)),
           "covenant.quietStart": quietStart,
           "covenant.quietEnd": quietEnd,
           "covenant.cooldownHours": cooldown,
@@ -712,8 +715,8 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
           ) : null}
           {step === 1 ? (
             <>
-              <label>Monthly commitment
-                <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
+              <label>Monthly commitment (minimum $250)
+                <input inputMode="decimal" placeholder="250 or more" required value={amount} onChange={(event) => setAmount(event.target.value)} />
               </label>
               <p className="fin-amount" style={{ color: "var(--fin-ink)" }}>{formatCents(Math.round(Number(amount || 0) * 100))}</p>
               <label>Start date<input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
@@ -926,13 +929,21 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
               {profile.notes ? <p className="fin-meta">{profile.notes}</p> : null}
               <details className="fin-menu">
                 <summary>Manage partnership</summary>
-                <label>New monthly commitment
-                  <input inputMode="decimal" value={nextAmount} onChange={(event) => setNextAmount(event.target.value)} />
+                <label>New monthly commitment (minimum $250)
+                  <input inputMode="decimal" placeholder="250 or more" value={nextAmount} onChange={(event) => setNextAmount(event.target.value)} />
                 </label>
                 <label>Effective date
                   <input type="date" value={nextDate} onChange={(event) => setNextDate(event.target.value)} />
                 </label>
-                <button className="fin-secondary" type="button" onClick={() => void partnerAction("commitment", { amountCents: Math.round(Number(nextAmount) * 100), effectiveOn: nextDate })}>Save future commitment</button>
+                <button className="fin-secondary" type="button" onClick={() => {
+                  const commitmentCents = parseCovenantCommitmentCents(nextAmount);
+                  if (commitmentCents === null) {
+                    setTone("error");
+                    setMessage(COMMITMENT_AMOUNT_ERROR);
+                    return;
+                  }
+                  void partnerAction("commitment", { amountCents: commitmentCents, effectiveOn: nextDate });
+                }}>Save future commitment</button>
                 <button className="fin-secondary" type="button" onClick={() => void partnerAction("status", { status: profile.status === "active" ? "paused" : "active" })}>{profile.status === "active" ? "Pause partnership" : "Resume partnership"}</button>
                 <button className="fin-secondary" type="button" onClick={() => void partnerAction("update", { followUp: !profile.followUp })}>{profile.followUp ? "Clear follow-up" : "Needs a call"}</button>
                 <button className="fin-secondary" type="button" onClick={() => void partnerAction("update", { remindersPaused: !profile.remindersPaused })}>{profile.remindersPaused ? "Resume reminders" : "Pause reminders"}</button>
@@ -1181,10 +1192,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
       {tab === "settings" ? (
         <form className="fin-panel" onSubmit={saveAutomation}>
           <h2>Program settings</h2>
-          <p className="fin-meta">New partnerships default to $250 unless you change it here. Automatic reminders stay off until you turn them on. Texts stay off until SMS is approved and the partner has consented.</p>
-          <label>Default monthly commitment
-            <input inputMode="decimal" value={defaultAmount} onChange={(event) => setDefaultAmount(event.target.value)} />
-          </label>
+          <p className="fin-meta">The minimum monthly commitment is $250. Partners can choose a higher commitment, and contributions can be made in installments. Automatic reminders stay off until you turn them on. Texts stay off until SMS is approved and the partner has consented.</p>
           <label>Quiet hours begin
             <input inputMode="numeric" value={quietStart} onChange={(event) => setQuietStart(event.target.value)} />
           </label>
