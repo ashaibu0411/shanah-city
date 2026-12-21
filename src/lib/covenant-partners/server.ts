@@ -22,6 +22,8 @@ import {
   commitmentOn,
   csvCell,
   DEFAULT_COMMITMENT_CENTS,
+  COMMITMENT_AMOUNT_ERROR,
+  isValidCovenantCommitmentCents,
   denverClock,
   duplicateActivePartnership,
   firstName,
@@ -307,8 +309,8 @@ export async function enrollCovenantPartner(actor: FinanceActor, input: {
   assertWrites();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.startDate)) throw new CovenantInputError("Choose a start date.");
   const preferredDay = Math.min(28, Math.max(1, Number(input.preferredDay ?? 1)));
-  const amountCents = Number(input.amountCents ?? DEFAULT_COMMITMENT_CENTS);
-  if (!Number.isInteger(amountCents) || amountCents < 100 || amountCents > 10_000_000) throw new CovenantInputError("Enter a monthly commitment.");
+  const amountCents = Number(input.amountCents);
+  if (!isValidCovenantCommitmentCents(amountCents)) throw new CovenantInputError(COMMITMENT_AMOUNT_ERROR);
   const user = input.userId ? await prisma.user.findUnique({ where: { id: input.userId } }) : null;
   if (input.userId && !user) throw new CovenantInputError("That member was not found.");
   const inviteName = user ? (user.displayName || user.name) : cleanName(input.inviteName);
@@ -495,7 +497,7 @@ export async function addCovenantCommitment(actor: FinanceActor, partnershipId: 
   assertCovenant(actor, "covenant_manage");
   assertWrites();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveOn)) throw new CovenantInputError("Choose the date this commitment begins.");
-  if (!Number.isInteger(amountCents) || amountCents < 100 || amountCents > 10_000_000) throw new CovenantInputError("Enter the new monthly commitment.");
+  if (!isValidCovenantCommitmentCents(amountCents)) throw new CovenantInputError(COMMITMENT_AMOUNT_ERROR);
   const row = await prisma.covenantCommitment.create({
     data: { id: id("ccom"), partnershipId, amountCents, effectiveOn, note: note?.slice(0, 300) || null, createdBy: actor.user.id },
   });
