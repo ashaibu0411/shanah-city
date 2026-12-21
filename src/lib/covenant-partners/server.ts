@@ -1707,7 +1707,8 @@ async function readCovenantGroupProgress(status: string, isoDate: string) {
 }
 
 export async function memberCovenant(userId: string) {
-  if (!useDatabase()) return null;
+  // The isolated QA flag selects the synthetic Prisma stub, never a database connection.
+  if (!useDatabase() && !(process.env.MARRIAGE_E2E_ISOLATED === "1" && process.env.VERCEL_ENV !== "production")) return null;
   const partner = await prisma.covenantPartnership.findFirst({
     where: { userId },
     orderBy: { createdAt: "desc" },
