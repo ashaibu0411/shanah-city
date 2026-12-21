@@ -1088,9 +1088,21 @@ test("Covenant Partners see only their own giving and the same private group sna
       const progress = page.getByRole("region", { name: "Collective progress" });
       await expect(progress.getByText("$10,000.00", { exact: true })).toBeVisible();
       await expect(progress.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "80");
-      await expect(page.getByRole("heading", { name: "My partnership · Private" })).toBeVisible();
+      const privatePanel = page.getByRole("heading", { name: "My partnership · Private" }).locator("..");
+      await expect(privatePanel).toBeVisible();
+      const collectiveBox = await progress.boundingBox();
+      const privateBox = await privatePanel.boundingBox();
+      expect(collectiveBox).not.toBeNull();
+      expect(privateBox).not.toBeNull();
+      expect(collectiveBox!.width).toBeGreaterThanOrEqual(300);
+      expect(privateBox!.width).toBeGreaterThanOrEqual(300);
+      expect(privateBox!.y).toBeGreaterThanOrEqual(collectiveBox!.y + collectiveBox!.height - 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: path.join(artifacts, view.name + ".png"), fullPage: true });
+      const preferences = page.getByRole("button", { name: /Pause reminders|Resume reminders/ });
+      await preferences.scrollIntoViewIfNeeded();
+      await expect(preferences).toBeInViewport();
     } finally { await context.close(); }
   }
   const outsider = await browser.newContext();
