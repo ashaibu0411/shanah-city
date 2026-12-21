@@ -8,6 +8,7 @@ import {
 } from "@/lib/ask-shepherd-ai-server";
 import {
   isAskShepherdMeetingIntelligenceEnabled,
+  isAskShepherdMeetingIntelligenceSyntheticVerificationMode,
   isAskShepherdMeetingIntelligenceVerified,
 } from "@/lib/ask-shepherd-feature";
 
@@ -61,6 +62,14 @@ export function isVisionMeetingAIConfigured() {
   return aiFeatureEnabled() && isAskShepherdMeetingIntelligenceVerified() && isAskShepherdAiConfigured();
 }
 
+/**
+ * Synthetic-only verification path for isolated non-production validation.
+ * This is intentionally separate from production runtime gating.
+ */
+export function isVisionMeetingAISyntheticVerificationConfigured() {
+  return aiFeatureEnabled() && isAskShepherdMeetingIntelligenceSyntheticVerificationMode() && isAskShepherdAiConfigured();
+}
+
 export function visionMeetingAIConfigHint() {
   const caps = getAskShepherdAiCapabilities();
   if (!aiFeatureEnabled()) {
@@ -76,6 +85,19 @@ export function visionMeetingAIConfigHint() {
     return "Configured Ask Shepherd provider endpoint does not advertise audio transcription support. Set ASK_SHEPHERD_AI_TRANSCRIBE_API_URL explicitly.";
   }
   return "Ask Shepherd Meeting Intelligence is configured.";
+}
+
+export function visionMeetingAISyntheticConfigHint() {
+  if (!aiFeatureEnabled()) {
+    return "Enable ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=1 to run synthetic meeting verification.";
+  }
+  if (!isAskShepherdMeetingIntelligenceSyntheticVerificationMode()) {
+    return "Set ASK_SHEPHERD_MEETING_INTELLIGENCE_SYNTHETIC_ONLY=1 in an isolated non-production environment.";
+  }
+  if (!isAskShepherdAiConfigured()) {
+    return "Configure ASK_SHEPHERD_AI_API_KEY (or OPENAI_API_KEY) for synthetic transcription and analysis verification.";
+  }
+  return "Synthetic verification mode is configured.";
 }
 
 export async function transcribeVisionMeetingAudio(input: {

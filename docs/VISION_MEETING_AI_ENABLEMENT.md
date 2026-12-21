@@ -21,6 +21,7 @@ Set the following in Vercel project environment variables (Production + Staging 
 
 - `ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=0` (initially keep disabled)
 - `ASK_SHEPHERD_MEETING_INTELLIGENCE_VERIFIED=0` (keep off until synthetic verification is complete)
+- `ASK_SHEPHERD_MEETING_INTELLIGENCE_SYNTHETIC_ONLY=1` in isolated staging/sandbox only during synthetic verification (never in production)
 - `ASK_SHEPHERD_AI_API_KEY=<OpenAI-compatible provider secret>`
 - `ASK_SHEPHERD_AI_API_URL=<existing Ask Shepherd chat endpoint>` (if already set, keep)
 - `ASK_SHEPHERD_AI_TRANSCRIBE_API_URL=<provider transcription endpoint>` (required if provider does not derive `/audio/transcriptions` from chat URL)
@@ -64,6 +65,13 @@ Use synthetic recordings (no real pastoral/member data):
 
 - `npm run test:vision:ai:synthetic -- --audio <file1.wav> --audio <file2.m4a> --min-long-mb 30 --strict`
 
+Synthetic verification mode requirements:
+
+- `ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=1`
+- `ASK_SHEPHERD_MEETING_INTELLIGENCE_SYNTHETIC_ONLY=1`
+- non-production environment (`VERCEL_ENV` must not be `production`)
+- Ask Shepherd credentials configured
+
 For realistic long-form simulation, generate or provide synthetic files approximating:
 
 - 30-minute meeting segment
@@ -101,8 +109,8 @@ If configuration is incomplete, the script fails fast with a non-secret hint.
 3. Run synthetic verification in staging.
 4. Validate mobile + desktop authenticated flows (light/dark).
 5. Confirm approval/release audit behavior.
-6. Switch `ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=1` in staging and repeat verification.
+6. Switch `ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=1` and `ASK_SHEPHERD_MEETING_INTELLIGENCE_SYNTHETIC_ONLY=1` in staging and repeat verification.
 7. Set `ASK_SHEPHERD_MEETING_INTELLIGENCE_VERIFIED=1` only after synthetic transcription/import/minutes/action extraction checks pass.
-8. Promote same verified settings to production.
+8. Set `ASK_SHEPHERD_MEETING_INTELLIGENCE_SYNTHETIC_ONLY=0` and promote verified settings to production.
 9. Perform production synthetic verification.
 10. Announce availability only after successful verification evidence is captured.

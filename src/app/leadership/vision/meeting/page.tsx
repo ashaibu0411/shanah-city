@@ -10,6 +10,7 @@ import { isPrivateChurchCalendarEvent } from "@/lib/calendar-utils";
 import { reviewerHasSubmitted, visionCommentHref, visionPlanHref, visionSubmissionHref } from "@/lib/vision-review-notifications";
 import { VISION_MONTHS, visionMonth, visionMonthExcerpts, visionMonthFeedback, explicitVisionDates, calendarPlanningDates, monthlyPlanningAgenda, planningDateLabel, planningWeeklyLimit, explicitPlanningTimeRange, recurringVisionGatheringExcerpts, type MonthlyPlanningItem } from "@/lib/vision-meeting-calendar";
 import { VisionReviewerMinutes } from "@/components/vision/VisionReviewerMinutes";
+import { VisionLeadershipNav } from "@/components/vision/VisionLeadershipNav";
 import "@/components/vision/vision-center.css";
 
 export const dynamic = "force-dynamic";
@@ -117,8 +118,17 @@ export default async function VisionMeetingPage({ searchParams }: { searchParams
   const feedbackHref = "/leadership/vision/meeting?" + new URLSearchParams({ ministry: selected?.ministryKey ?? "", month, limit: String(weeklyLimit) }).toString() + "#ministry-feedback";
   const capacityLabel = (value?: string | null) => ({ full: "Can deliver", with_support: "Needs support", revised: "Recommends revised approach" })[value as "full" | "with_support" | "revised"] || value || "Not stated";
   const capacityRows = monthGroups.flatMap(({plan}) => plan.assignments.filter(submitted).map(a => ({ id: a.id, ministry: label(plan.ministryKey), capacity: a.capacity, support: a.supportNeeds, href: visionSubmissionHref(plan.id, a.userId) })));
+  const pendingPlanApprovals = plans.filter((plan) => plan.status !== "approved").length;
   return <main className="directory-page vision-center-readable w-full min-w-0 space-y-4 pb-24 font-sans text-slate-900 dark:text-slate-100">
     <Link className="inline-flex min-h-11 items-center font-semibold" href="/leadership/vision">← Vision Center</Link>
+    <VisionLeadershipNav
+      active="calendar"
+      metrics={{
+        ministries: plans.length,
+        pendingApprovals: pendingPlanApprovals,
+        openActions: waiting.length,
+      }}
+    />
     <header className="vision-heading">
       <p className="vision-kicker">Senior Pastor workspace</p>
       <h1 className="font-display">2027 ministry discussion &amp; calendar</h1>

@@ -26,3 +26,15 @@ export function isAskShepherdMeetingIntelligenceVerified(): boolean {
     process.env.ASK_SHEPHERD_MEETING_INTELLIGENCE_VERIFIED === "true"
   );
 }
+
+/**
+ * Synthetic verification mode is only for isolated non-production validation.
+ * It never replaces the production verified gate.
+ */
+export function isAskShepherdMeetingIntelligenceSyntheticVerificationMode(): boolean {
+  const enabled =
+    process.env.ASK_SHEPHERD_MEETING_INTELLIGENCE_SYNTHETIC_ONLY === "1" ||
+    process.env.ASK_SHEPHERD_MEETING_INTELLIGENCE_SYNTHETIC_ONLY === "true";
+  if (!enabled) return false;
+  return process.env.VERCEL_ENV !== "production";
+}

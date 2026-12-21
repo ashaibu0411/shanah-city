@@ -118,7 +118,7 @@ export function seedThemeQaFixtures() {
 
   writeJson("pastoral-roles.json", {
     seniorPastorUserId: leader,
-    associatePastorUserId: null,
+    associatePastorUserId: "marriage-e2e-partner-a",
     updatedAt: now,
     updatedBy: leader,
     updatedByName: "Theme QA Leader",

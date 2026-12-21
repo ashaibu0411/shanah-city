@@ -53,6 +53,31 @@ const meetingBooking = { id: "theme-qa-meeting-event", title: "Synthetic calenda
 const januaryBooking = { ...meetingBooking, id: "theme-qa-january-event", title: "Synthetic January calendar booking", date: "01/10/2027", time: "7 PM–8 PM", startsOn: "2027-01-10" };
 const januaryPrivateHold = { ...januaryBooking, id: "theme-qa-january-hold", title: "Private appointment", location: "Synthetic private location must be hidden", published: false };
 
+
+// Meeting confidentiality fixtures: same ministry is deliberately not sufficient for access.
+const participantId = "marriage-e2e-partner-a";
+const ownerId = "theme-qa-leader";
+function syntheticLeadershipMeeting(key: string, day: string, ministryKey: string, createdById: string, participants: string[]) {
+  const id = "theme-qa-leadership-" + key;
+  const title = "Synthetic meeting " + key;
+  const action = { id: id + "-draft", planId: "theme-qa-vision-a", assigneeId: participantId, title: title + " draft", description: "", dueOn: "2026-01-01", sourceRef: "", priority: "medium", status: "draft", milestoneId: null };
+  return {
+    id, title, ministryKey, createdById, participants, meetingOn: day,
+    minutes: "- Synthetic decision " + key, transcript: "", sourcePlatform: "teams", sourceFormat: "text", sourceLabel: "",
+    approvedAt: null, recordingStatus: "not_recorded", transcriptStatus: "draft", minutesStatus: "draft",
+    recordings: [], transcriptDrafts: [],
+    actions: [action, { ...action, id: id + "-released", title: "Synthetic outstanding " + key, status: "released", milestoneId: id + "-milestone" }],
+  };
+}
+const leadershipMeetings = [
+  syntheticLeadershipMeeting("participant", "2026-12-10", "young-adults", ownerId, [participantId]),
+  syntheticLeadershipMeeting("private-a", "2026-12-09", "young-adults", ownerId, []),
+  syntheticLeadershipMeeting("private-b", "2026-12-08", "young-adults", ownerId, []),
+  syntheticLeadershipMeeting("private-c", "2026-12-07", "young-adults", ownerId, []),
+  syntheticLeadershipMeeting("creator", "2026-12-06", "young-adults", participantId, []),
+  syntheticLeadershipMeeting("care", "2026-12-05", "cares", participantId, [participantId]),
+];
+
 function isolatedModel(model: string) {
   return new Proxy(
     {},
@@ -61,6 +86,20 @@ function isolatedModel(model: string) {
         if (property === "then") return undefined;
         const name = String(property);
         if (name === "findMany") return async (args?: { where?: { year?: number; id?: { in?: string[] }; archived?: boolean }; select?: Record<string, unknown>; include?: { comments?: { orderBy?: unknown }; assignments?: { orderBy?: unknown } } }) => {
+          const meetingWhere = args?.where as { id?: { not?: string; in?: string[] }; ministryKey?: string | { in?: string[] }; meetingOn?: { lte?: string }; meetingId?: { in?: string[] }; userId?: string; plan?: { year?: number } } | undefined;
+          if (model === "visionLeadershipMeeting") {
+            const rows = leadershipMeetings.filter(row =>
+              row.id !== meetingWhere?.id?.not &&
+              (!meetingWhere?.ministryKey || (typeof meetingWhere.ministryKey === "string" ? row.ministryKey === meetingWhere.ministryKey : meetingWhere.ministryKey.in?.includes(row.ministryKey))) &&
+              (!meetingWhere?.meetingOn?.lte || row.meetingOn <= meetingWhere.meetingOn.lte));
+            const take = (args as { take?: number } | undefined)?.take;
+            return take === undefined ? rows : rows.slice(0, take);
+          }
+          if (model === "visionMeetingActionDraft" && meetingWhere?.meetingId?.in) {
+            return leadershipMeetings.filter(row => meetingWhere.meetingId?.in?.includes(row.id)).flatMap(row => row.actions.filter(action => action.milestoneId !== null));
+          }
+          if (model === "visionMilestone" && args?.where?.id?.in) return args.where.id.in.map(id => ({ id, status: "pending" }));
+          if (model === "visionAssignment" && meetingWhere?.plan?.year === 2027) return meetingWhere.userId === participantId ? [{ plan: { ministryKey: "young-adults" } }] : [];
           // Workspace-specific projection: synthetic assignments and milestones only.
           const workspaceSelect = args?.select?.milestones as { where?: { assigneeId?: string } } | undefined;
           if (model === "visionPlan" && args?.where?.year === 2027 && workspaceSelect?.where) {
@@ -76,6 +115,9 @@ function isolatedModel(model: string) {
                  milestones: tasks.filter(task => !workspaceSelect.where?.assigneeId || task.assigneeId === workspaceSelect.where.assigneeId)};
             }).filter(plan => !assignedUser || plan.assignments.length);
           }
+          if (model === "visionPlan" && args?.where?.year === 2027 && args?.select?.ministryKey && !args?.select?.milestones) {
+            return meetingPlans.map(plan => ({ ...plan, assignments: [...plan.assignments, ...(plan.id === "theme-qa-vision-a" ? [{ userId: participantId }] : [])] }));
+          }
           if (model === "visionComment" && args?.select?.plan) return meetingPlans.flatMap(plan => plan.comments.map(comment => ({ ...comment, planId: plan.id, plan: { title: plan.title } })));
           if (model === "visionPlan" && args?.where?.year === 2027 && Array.isArray(args?.include?.comments?.orderBy) && args?.include?.assignments?.orderBy) return meetingPlans;
           if (model === "user" && Array.isArray(args?.where?.id?.in) && args?.select?.displayName) return reviewers.filter(r => args.where?.id?.in?.includes(r.id));
@@ -86,6 +128,7 @@ function isolatedModel(model: string) {
         if (name === "findFirst" || name === "findUnique") {
           return async (args?: unknown) => {
             const id = fixtureId(args);
+            if (model === "visionLeadershipMeeting") return leadershipMeetings.find(row => row.id === id) ?? null;
             const query = args as { where?: { planId_userId?: { planId?: string; userId?: string } }; include?: { assignments?: boolean | { where?: { userId?: string } }; comments?: unknown } } | undefined;
             const assignedReviewer = "marriage-e2e-partner-a";
             const assignment = { id: "theme-qa-vision-partner-a", userId: assignedReviewer, status: "assigned" };

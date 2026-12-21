@@ -17,6 +17,7 @@ Guardrails enforced:
 - No automatic publication, assignment, reminder send, or event scheduling from generated content.
 - AI generation is centralized through Ask Shepherd and requires explicit enablement (`ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=1`) plus Ask Shepherd provider credentials.
 - Production AI activation also requires explicit synthetic verification acknowledgement (`ASK_SHEPHERD_MEETING_INTELLIGENCE_VERIFIED=1`).
+- Synthetic verification runs in isolated non-production mode only (`ASK_SHEPHERD_MEETING_INTELLIGENCE_SYNTHETIC_ONLY=1` and non-production `VERCEL_ENV`).
 - Recording storage in production requires private blob credentials; dedicated store enforcement is supported with `VISION_MEETING_REQUIRE_STORE_ID=1`.
 - Retention cleanup is run via `/api/cron/vision-meeting-retention` and defaults to dry-run mode until policy approval.
 - Long meetings can be uploaded as multiple sequential recording segments and transcribed into one combined draft.

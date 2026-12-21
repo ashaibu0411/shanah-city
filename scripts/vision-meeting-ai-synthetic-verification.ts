@@ -3,9 +3,9 @@ import { readFile } from "fs/promises";
 import { randomUUID } from "crypto";
 import {
   generateVisionMeetingDraft,
-  isVisionMeetingAIConfigured,
+  isVisionMeetingAISyntheticVerificationConfigured,
   transcribeVisionMeetingAudio,
-  visionMeetingAIConfigHint,
+  visionMeetingAISyntheticConfigHint,
 } from "@/lib/vision-meeting-ai";
 import {
   deletePrivateVisionMeetingRecording,
@@ -51,12 +51,12 @@ async function main() {
   }
 
   const storageReady = isVisionMeetingStorageWritable();
-  const aiReady = isVisionMeetingAIConfigured();
+  const aiReady = isVisionMeetingAISyntheticVerificationConfigured();
   console.log("VISION_MEETING_SYNTHETIC_VERIFY", {
     storageReady,
     aiReady,
     storageHint: storageReady ? null : visionMeetingStorageConfigHint(),
-    aiHint: aiReady ? null : visionMeetingAIConfigHint(),
+    aiHint: aiReady ? null : visionMeetingAISyntheticConfigHint(),
     files: audioArgs.length,
   });
 
@@ -115,9 +115,9 @@ async function main() {
 
   if (!aiReady) {
     if (strict) {
-      throw new Error("AI is not configured. " + visionMeetingAIConfigHint());
+      throw new Error("AI is not configured for synthetic verification. " + visionMeetingAISyntheticConfigHint());
     }
-    console.log("AI_SKIPPED", { reason: visionMeetingAIConfigHint() });
+    console.log("AI_SKIPPED", { reason: visionMeetingAISyntheticConfigHint() });
     return;
   }
 
