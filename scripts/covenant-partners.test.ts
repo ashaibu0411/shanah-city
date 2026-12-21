@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { buildGroupProgress, projectGroupProgress, canReadGroupProgress } from "../src/lib/covenant-partners/group-progress";
 import { buildContributionReport } from "../src/lib/finance-team/reports";
 import { reconcileBatch } from "../src/lib/finance-team/reconciliation";
 import { allowsFinanceAction } from "../src/lib/finance-team/roles";
 import {
   allocationDecision,
+  isValidCovenantCommitmentCents,
+  parseCovenantCommitmentCents,
   appreciationKind,
   eligibleTitheCents,
   normalizeOfflineMethod,
@@ -35,6 +38,21 @@ import {
   templateLanguageError,
 } from "../src/lib/covenant-partners/logic";
 import { pushBody, templateFor } from "../src/lib/covenant-partners/templates";
+
+// New/future commitments have a floor; individual gifts and historical commitments are unchanged.
+for (const cents of [NaN, Infinity, 0, 10000, 24999, 25000.5, 10000001]) {
+  assert.equal(isValidCovenantCommitmentCents(cents), false);
+}
+for (const cents of [25000, 25001, 50000, 100000, 10000000]) {
+  assert.equal(isValidCovenantCommitmentCents(cents), true);
+}
+for (const amount of ["", "249.99", "249.999", "250.001", "-250", "2.5e2", "Infinity", "100000.01"]) {
+  assert.equal(parseCovenantCommitmentCents(amount), null);
+}
+assert.equal(parseCovenantCommitmentCents("250"), 25000);
+assert.equal(parseCovenantCommitmentCents("250.01"), 25001);
+assert.equal(parseCovenantCommitmentCents("500.00"), 50000);
+assert.equal(commitmentOn([{ amountCents: 10000, effectiveOn: "2026-01-01" }], "2026-12-31"), 10000);
 
 const december = [
   { periodKey: "2026-12", amountCents: 10000, status: "applied" as const },
@@ -180,5 +198,22 @@ assert.equal(classifyCovenantGift({ partnerStatus: "active", partnerUserId: null
 assert.equal(classifyCovenantGift({ partnerStatus: "active", partnerUserId: "member", donorUserId: null, emailMatch: true, fund: "tithe", verified: true, reversed: false, creditCents: 25000, givenOn: "2026-12-08", periodKey: "2026-12", alreadyAllocated: false, excludedTest: false }).disposition, "review");
 assert.equal(classifyCovenantGift({ partnerStatus: "active", partnerUserId: "member", donorUserId: "member", emailMatch: true, fund: "tithe", verified: true, reversed: false, creditCents: 100, givenOn: "2026-12-07", periodKey: "2026-12", alreadyAllocated: true, excludedTest: false }).disposition, "allocated");
 assert.equal(classifyCovenantGift({ partnerStatus: "active", partnerUserId: "member", donorUserId: "member", emailMatch: true, fund: "tithe", verified: false, reversed: false, creditCents: 25000, givenOn: "2026-12-08", periodKey: "2026-12", alreadyAllocated: false, excludedTest: false }).disposition, "review");
+
+const groupRows = Array.from({ length: 5 }, (_, index) => ({ userId: `u${index}`, status: "active", commitmentCents: 25000, receivedCents: 20000 }));
+assert.equal(buildGroupProgress(groupRows.slice(0, 4), "2027-01-20"), null);
+assert.equal(buildGroupProgress(groupRows.map(row => ({ ...row, userId: "same" })), "2027-01-20"), null);
+assert.equal(buildGroupProgress(groupRows.map((row, index) => index === 4 ? { ...row, userId: null } : row), "2027-01-20"), null);
+assert.equal(buildGroupProgress(groupRows.map((row, index) => index === 4 ? { ...row, receivedCents: 0 } : row), "2027-01-20"), null);
+const groupSnapshot = buildGroupProgress(groupRows, "2027-01-20");
+assert.deepEqual(groupSnapshot, { asOf: "2027-01-20", periodKey: "2027-01", targetCents: 125000, receivedCents: 100000, remainingCents: 25000, progressPercent: 80 });
+assert.equal(buildGroupProgress(groupRows.map(row => ({ ...row, receivedCents: 30000 })), "2027-01-20")?.remainingCents, 0);
+assert.deepEqual(projectGroupProgress({ ...groupSnapshot, donors: [{ name: "private", amount: 20000 }], userId: "private" }, "2027-01-21"), groupSnapshot);
+assert.equal(projectGroupProgress(groupSnapshot, "2027-02-01"), null);
+assert.equal(projectGroupProgress(groupSnapshot, "2027-01-19"), null);
+assert.equal(projectGroupProgress({ ...groupSnapshot, targetCents: -1 }, "2027-01-21"), null);
+assert.equal(canReadGroupProgress("active"), true);
+assert.equal(canReadGroupProgress("paused"), true);
+assert.equal(canReadGroupProgress("ended"), false);
+assert.equal(canReadGroupProgress("unknown"), false);
 
 console.log("covenant-partners.test.ts OK");

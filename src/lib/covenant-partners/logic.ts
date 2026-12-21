@@ -1,6 +1,21 @@
 import { normalizeProcessorAmounts } from "@/lib/finance-team/history";
 
-export const DEFAULT_COMMITMENT_CENTS = 25000;
+export const MINIMUM_COMMITMENT_CENTS = 25000;
+export const MAXIMUM_COMMITMENT_CENTS = 10_000_000;
+// Retained for legacy settings and read-only previews; enrollment requires an explicit amount.
+export const DEFAULT_COMMITMENT_CENTS = MINIMUM_COMMITMENT_CENTS;
+export const COMMITMENT_AMOUNT_ERROR = "Enter a monthly commitment of at least $250 (up to $100,000).";
+
+export function isValidCovenantCommitmentCents(cents: number): boolean {
+  return Number.isInteger(cents) && cents >= MINIMUM_COMMITMENT_CENTS && cents <= MAXIMUM_COMMITMENT_CENTS;
+}
+
+export function parseCovenantCommitmentCents(value: string): number | null {
+  const amount = value.trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(amount)) return null;
+  const cents = Math.round(Number(amount) * 100);
+  return isValidCovenantCommitmentCents(cents) ? cents : null;
+}
 export const COVENANT_GROUP_ID = "group-covenant-partners";
 export const TITHE_FUNDS = new Set(["tithe", "tithes"]);
 /** Historical Covenant Seed gifts stay stored as covenant_seed and can fulfill an existing partnership once. */

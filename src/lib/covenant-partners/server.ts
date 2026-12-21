@@ -22,6 +22,8 @@ import {
   commitmentOn,
   csvCell,
   DEFAULT_COMMITMENT_CENTS,
+  COMMITMENT_AMOUNT_ERROR,
+  isValidCovenantCommitmentCents,
   denverClock,
   duplicateActivePartnership,
   firstName,
@@ -56,6 +58,7 @@ import {
 import { COVENANT_SIGNATURE, pushBody, PUSH_TITLES, templateFor } from "@/lib/covenant-partners/templates";
 import { renderFinancePdf } from "@/lib/finance-team/pdf-layout";
 import { formatCents } from "@/lib/finance-team/money";
+import { buildGroupProgress, canReadGroupProgress, GROUP_PROGRESS_PREFIX, projectGroupProgress } from "@/lib/covenant-partners/group-progress";
 
 export class CovenantInputError extends Error {}
 
@@ -307,8 +310,8 @@ export async function enrollCovenantPartner(actor: FinanceActor, input: {
   assertWrites();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.startDate)) throw new CovenantInputError("Choose a start date.");
   const preferredDay = Math.min(28, Math.max(1, Number(input.preferredDay ?? 1)));
-  const amountCents = Number(input.amountCents ?? DEFAULT_COMMITMENT_CENTS);
-  if (!Number.isInteger(amountCents) || amountCents < 100 || amountCents > 10_000_000) throw new CovenantInputError("Enter a monthly commitment.");
+  const amountCents = Number(input.amountCents);
+  if (!isValidCovenantCommitmentCents(amountCents)) throw new CovenantInputError(COMMITMENT_AMOUNT_ERROR);
   const user = input.userId ? await prisma.user.findUnique({ where: { id: input.userId } }) : null;
   if (input.userId && !user) throw new CovenantInputError("That member was not found.");
   const inviteName = user ? (user.displayName || user.name) : cleanName(input.inviteName);
@@ -495,7 +498,7 @@ export async function addCovenantCommitment(actor: FinanceActor, partnershipId: 
   assertCovenant(actor, "covenant_manage");
   assertWrites();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveOn)) throw new CovenantInputError("Choose the date this commitment begins.");
-  if (!Number.isInteger(amountCents) || amountCents < 100 || amountCents > 10_000_000) throw new CovenantInputError("Enter the new monthly commitment.");
+  if (!isValidCovenantCommitmentCents(amountCents)) throw new CovenantInputError(COMMITMENT_AMOUNT_ERROR);
   const row = await prisma.covenantCommitment.create({
     data: { id: id("ccom"), partnershipId, amountCents, effectiveOn, note: note?.slice(0, 300) || null, createdBy: actor.user.id },
   });
@@ -1660,8 +1663,52 @@ export async function covenantPdf(report: Awaited<ReturnType<typeof covenantRepo
   });
 }
 
+// A separate cron publishes one immutable aggregate per Denver day. No donor
+// messages are sent, and no contribution or partnership records are modified.
+export async function publishCovenantGroupProgress(now = new Date()) {
+  if (!useDatabase() || financePreviewWritesBlocked()) return { status: "disabled" };
+  const clock = denverClock(now);
+  const key = GROUP_PROGRESS_PREFIX + clock.isoDate;
+  if (await prisma.financeSetting.findUnique({ where: { key } })) return { status: "already_published" };
+  const partners = await prisma.covenantPartnership.findMany({
+    where: { startDate: { lte: monthBounds(clock.periodKey).end } },
+    select: {
+      userId: true, status: true, startDate: true, followUp: true,
+      commitments: { select: { amountCents: true, effectiveOn: true } },
+      allocations: { where: { periodKey: clock.periodKey, status: "applied" }, select: { periodKey: true, amountCents: true, status: true } },
+    },
+  });
+  const snapshot = buildGroupProgress(partners.map((partner) => {
+    const month = partnerPeriods(partner, clock.periodKey);
+    return { userId: partner.userId, status: month.status, commitmentCents: month.commitmentCents, receivedCents: month.receivedCents };
+  }), clock.isoDate);
+  try {
+    await prisma.financeSetting.create({ data: { key, value: JSON.stringify(snapshot), updatedBy: "system:covenant-group-progress" } });
+  } catch (error) {
+    if (!uniqueConflict(error)) throw error;
+    return { status: "already_published" };
+  }
+  return { status: "published" };
+}
+
+async function readCovenantGroupProgress(status: string, isoDate: string) {
+  if (!canReadGroupProgress(status)) return null;
+  const row = await prisma.financeSetting.findFirst({
+    where: { key: { startsWith: GROUP_PROGRESS_PREFIX + isoDate.slice(0, 7), lte: GROUP_PROGRESS_PREFIX + isoDate } },
+    orderBy: { key: "desc" },
+    select: { value: true },
+  });
+  if (!row) return null;
+  try {
+    return projectGroupProgress(JSON.parse(row.value), isoDate);
+  } catch {
+    return null;
+  }
+}
+
 export async function memberCovenant(userId: string) {
-  if (!useDatabase()) return null;
+  // The isolated QA flag selects the synthetic Prisma stub, never a database connection.
+  if (!useDatabase() && !(process.env.MARRIAGE_E2E_ISOLATED === "1" && process.env.VERCEL_ENV !== "production")) return null;
   const partner = await prisma.covenantPartnership.findFirst({
     where: { userId },
     orderBy: { createdAt: "desc" },
@@ -1681,6 +1728,7 @@ export async function memberCovenant(userId: string) {
     preferredDay: partner.preferredDay,
     kind: partner.kind,
     month,
+    groupProgress: await readCovenantGroupProgress(partner.status, clock.isoDate),
     annualCents,
     recurringStatus: partner.recurringStatus,
     recurringProvider: partner.recurringProvider,

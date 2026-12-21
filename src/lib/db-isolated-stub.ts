@@ -128,6 +128,28 @@ function isolatedModel(model: string) {
         if (name === "findFirst" || name === "findUnique") {
           return async (args?: unknown) => {
             const id = fixtureId(args);
+            // Synthetic Covenant Partner accounts and aggregate snapshot. No real giving data.
+            const covenantQuery = args as { where?: { userId?: string; key?: { startsWith?: string; lte?: string } } } | undefined;
+            if (model === "covenantPartnership") {
+              const userId = covenantQuery?.where?.userId;
+              if (userId !== "marriage-e2e-partner-a" && userId !== "marriage-e2e-partner-b") return null;
+              const date = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+              const periodKey = date.slice(0, 7);
+              const ownA = userId.endsWith("-a");
+              return {
+                id: ownA ? "synthetic-covenant-a" : "synthetic-covenant-b", userId,
+                inviteName: ownA ? "Synthetic Covenant A" : "Synthetic Covenant B", status: "active",
+                startDate: "2025-01-01", preferredDay: 5, kind: "individual", recurringStatus: "none",
+                communityOptIn: false, remindersPaused: false, preferredChannel: "none",
+                commitments: [{ amountCents: ownA ? 25000 : 50000, effectiveOn: "2025-01-01" }],
+                allocations: [{ id: ownA ? "synthetic-allocation-a" : "synthetic-allocation-b", periodKey, amountCents: ownA ? 25000 : 30000, status: "applied", source: "cash" }],
+                messages: [],
+              };
+            }
+            if (model === "financeSetting" && covenantQuery?.where?.key?.startsWith?.startsWith("covenant.group-progress.v1.")) {
+              const asOf = covenantQuery.where.key.lte?.slice(-10) || "";
+              return { value: JSON.stringify({ asOf, periodKey: asOf.slice(0,7), targetCents: 1250000, receivedCents: 1000000, privateField: "synthetic internal field" }) };
+            }
             if (model === "visionLeadershipMeeting") return leadershipMeetings.find(row => row.id === id) ?? null;
             const query = args as { where?: { planId_userId?: { planId?: string; userId?: string } }; include?: { assignments?: boolean | { where?: { userId?: string } }; comments?: unknown } } | undefined;
             const assignedReviewer = "marriage-e2e-partner-a";

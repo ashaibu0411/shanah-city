@@ -16,7 +16,7 @@ export async function GET() {
   try {
     const partnership = await memberCovenant(auth.user.id);
     if (!partnership) return NextResponse.json({ error: "No covenant partnership." }, { status: 404 });
-    return NextResponse.json({ partnership });
+    return NextResponse.json({ partnership }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[covenant-me]", error);
     return NextResponse.json({ error: "Covenant request failed." }, { status: 500 });
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   try {
     await updateOwnCovenant(auth.user.id, body);
-    return NextResponse.json({ partnership: await memberCovenant(auth.user.id) });
+    return NextResponse.json({ partnership: await memberCovenant(auth.user.id) }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (error instanceof CovenantInputError) return NextResponse.json({ error: error.message }, { status: 400 });
     console.error("[covenant-me]", error);

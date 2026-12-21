@@ -1048,3 +1048,67 @@ test("Meeting Library confidentiality filters dashboard totals and continuity fo
     } finally { await context.close(); }
   }
 });
+
+
+test("Covenant Partners see only their own giving and the same private group snapshot", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const artifacts = path.join(ARTIFACTS, "covenant-group-progress");
+  mkdirSync(artifacts, { recursive: true });
+  const unsigned = await browser.newContext();
+  try {
+    expect((await unsigned.request.get("/api/me/covenant")).status()).toBe(401);
+  } finally { await unsigned.close(); }
+  let expectedGroup: unknown;
+  for (const view of [
+    { name: "phone-light", width: 390, height: 844, theme: "light", user: E2E_USERS.partnerA, own: 25000, other: "synthetic-covenant-b" },
+    { name: "phone-dark", width: 390, height: 844, theme: "dark", user: E2E_USERS.partnerB, own: 30000, other: "synthetic-covenant-a" },
+    { name: "desktop-light", width: 1280, height: 900, theme: "light", user: E2E_USERS.partnerA, own: 25000, other: "synthetic-covenant-b" },
+    { name: "desktop-dark", width: 1280, height: 900, theme: "dark", user: E2E_USERS.partnerB, own: 30000, other: "synthetic-covenant-a" },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    try {
+      await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+      const page = await context.newPage();
+      expect((await page.request.post("/api/auth", { data: { action: "signin", email: view.user.email, password: view.user.password } })).ok()).toBeTruthy();
+      const response = await page.request.get("/api/me/covenant?userId=" + view.other);
+      expect(response.status()).toBe(200);
+      expect(response.headers()["cache-control"]).toContain("no-store");
+      const body = await response.json();
+      expect(body.partnership.month.receivedCents).toBe(view.own);
+      expect(body.partnership.history).toHaveLength(1);
+      expect(JSON.stringify(body)).not.toContain(view.other);
+      expect(JSON.stringify(body)).not.toContain("privateField");
+      const group = body.partnership.groupProgress;
+      expect(group.receivedCents).toBe(1000000);
+      expect(group.targetCents).toBe(1250000);
+      expect(Object.keys(group).sort()).toEqual(["asOf", "periodKey", "progressPercent", "receivedCents", "remainingCents", "targetCents"]);
+      if (expectedGroup) expect(group).toEqual(expectedGroup);
+      expectedGroup = group;
+      await page.goto("/covenant", { waitUntil: "domcontentloaded" });
+      const progress = page.getByRole("region", { name: "Collective progress" });
+      await expect(progress.getByText("$10,000.00", { exact: true })).toBeVisible();
+      await expect(progress.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "80");
+      const privatePanel = page.getByRole("heading", { name: "My partnership · Private" }).locator("..");
+      await expect(privatePanel).toBeVisible();
+      const collectiveBox = await progress.boundingBox();
+      const privateBox = await privatePanel.boundingBox();
+      expect(collectiveBox).not.toBeNull();
+      expect(privateBox).not.toBeNull();
+      expect(collectiveBox!.width).toBeGreaterThanOrEqual(300);
+      expect(privateBox!.width).toBeGreaterThanOrEqual(300);
+      expect(privateBox!.y).toBeGreaterThanOrEqual(collectiveBox!.y + collectiveBox!.height - 1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: path.join(artifacts, view.name + ".png"), fullPage: true });
+      const preferences = page.getByRole("button", { name: /Pause reminders|Resume reminders/ });
+      await preferences.scrollIntoViewIfNeeded();
+      await expect(preferences).toBeInViewport();
+    } finally { await context.close(); }
+  }
+  const outsider = await browser.newContext();
+  try {
+    const user = E2E_USERS.stranger;
+    expect((await outsider.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } })).ok()).toBeTruthy();
+    expect((await outsider.request.get("/api/me/covenant")).status()).toBe(404);
+  } finally { await outsider.close(); }
+});

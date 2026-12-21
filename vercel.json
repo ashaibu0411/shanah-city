@@ -97,6 +97,10 @@
       "schedule": "0 15 6 12 *"
     },
     {
+      "path": "/api/cron/covenant-group-progress",
+      "schedule": "25 15 * * *"
+    },
+    {
       "path": "/api/cron/covenant-partners",
       "schedule": "20 15 * * *"
     },

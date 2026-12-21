@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { FinanceNavHeader } from "@/components/finance-team/FinanceNavHeader";
 import { formatCents } from "@/lib/finance-team/money";
+import type { GroupProgress } from "@/lib/covenant-partners/group-progress";
+import { monthLabel } from "@/lib/covenant-partners/logic";
 import "@/components/finance-team/finance-workspace.css";
 
 type Partnership = {
@@ -12,6 +14,7 @@ type Partnership = {
   startDate: string;
   preferredDay: number;
   month: { commitmentCents: number; receivedCents: number; remainingCents: number; fulfillment: string; label?: string };
+  groupProgress?: GroupProgress | null;
   annualCents: number;
   recurringStatus: string;
   communityOptIn: boolean;
@@ -29,6 +32,7 @@ const SAMPLE: Partnership = {
   startDate: "2024-12-01",
   preferredDay: 5,
   month: { commitmentCents: 25000, receivedCents: 25000, remainingCents: 0, fulfillment: "fulfilled" },
+  groupProgress: { periodKey: "2026-12", asOf: "2026-12-20", targetCents: 1250000, receivedCents: 1000000, remainingCents: 250000, progressPercent: 80 },
   annualCents: 25000,
   recurringStatus: "none",
   communityOptIn: true,
@@ -44,12 +48,12 @@ const SAMPLE: Partnership = {
 
 export function CovenantUnavailable() {
   return (
-    <div className="finance-shell">
+    <div className="finance-shell" style={{ display: "block", height: "auto", overflow: "visible", maxWidth: 760, marginInline: "auto" }}>
       <FinanceNavHeader href="/give" label="Giving" />
       <header className="fin-page-title">
         <p className="fin-kicker">My Covenant Partnership</p>
         <h1>For enrolled partners</h1>
-        <p>The Finance Team enrolls Covenant Partners. This page shows only your own partnership.</p>
+        <p>The Finance Team enrolls Covenant Partners. Individual partnership details are private.</p>
       </header>
     </div>
   );
@@ -84,10 +88,11 @@ export function CovenantMember({ sample }: { sample: boolean }) {
   }
 
   const month = partnership?.month;
+  const group = partnership?.groupProgress;
   const percent = month && month.commitmentCents > 0 ? Math.min(100, Math.round((month.receivedCents / month.commitmentCents) * 100)) : 0;
 
   return (
-    <div className="finance-shell">
+    <div className="finance-shell" style={{ display: "block", height: "auto", overflow: "visible", maxWidth: 760, marginInline: "auto" }}>
       {message ? <p className={`fin-status${tone === "ok" ? " ok" : ""}`} role="status">{message}</p> : null}
       <FinanceNavHeader href="/give" label="Giving" />
       <header className="fin-page-title">
@@ -95,7 +100,24 @@ export function CovenantMember({ sample }: { sample: boolean }) {
         <h1>{partnership ? `Hello, ${partnership.name}` : "Your partnership"}</h1>
         <p>{partnership ? `Partner since ${partnership.startDate}` : "Only your own partnership is shown here."}</p>
       </header>
+      {partnership && (partnership.status === "active" || partnership.status === "paused") ? (
+        <section className="fin-panel" aria-label="Collective progress">
+          <h2>Together for Expansion</h2>
+          {group ? (
+            <>
+              <p className="fin-meta">{monthLabel(group.periodKey)} · Group progress</p>
+              <p className="fin-amount" style={{ color: "var(--fin-ink)" }}>{formatCents(group.receivedCents)}</p>
+              <p className="fin-meta">Verified contributions toward {formatCents(group.targetCents)}</p>
+              <div className="fin-progress" role="progressbar" aria-label="Group monthly target" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, group.progressPercent)}><i style={{ width: `${Math.min(100, group.progressPercent)}%`, background: "var(--fin-navy)" }} /></div>
+              <p><strong>{group.progressPercent}% achieved</strong> · {group.remainingCents === 0 ? "Group target reached" : `${formatCents(group.remainingCents)} remaining`}</p>
+              <p className="fin-meta">Daily snapshot · {new Date(group.asOf + "T00:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" })}</p>
+            </>
+          ) : <p className="fin-meta">Collective progress will appear when enough partners have contributed and the daily snapshot is ready.</p>}
+          <p className="fin-meta">Only combined totals are shared. Individual amounts and fulfillment are private.</p>
+        </section>
+      ) : null}
       <section className="fin-panel">
+        <h2>My partnership · Private</h2>
         <p className="fin-amount" style={{ color: "var(--fin-ink)" }}>{month ? formatCents(month.receivedCents) : "—"}</p>
         <p className="fin-meta">{month ? `${formatCents(month.commitmentCents)} this month · ${formatCents(month.receivedCents)} contributed · ${formatCents(month.remainingCents)} remaining · ${month.label || month.fulfillment}` : "Loading"}</p>
         <div className="fin-progress" aria-hidden="true"><i style={{ width: `${percent}%`, background: "var(--fin-navy)" }} /></div>
