@@ -4,6 +4,8 @@ import { reconcileBatch } from "../src/lib/finance-team/reconciliation";
 import { allowsFinanceAction } from "../src/lib/finance-team/roles";
 import {
   allocationDecision,
+  isValidCovenantCommitmentCents,
+  parseCovenantCommitmentCents,
   appreciationKind,
   eligibleTitheCents,
   normalizeOfflineMethod,
@@ -35,6 +37,21 @@ import {
   templateLanguageError,
 } from "../src/lib/covenant-partners/logic";
 import { pushBody, templateFor } from "../src/lib/covenant-partners/templates";
+
+// New/future commitments have a floor; individual gifts and historical commitments are unchanged.
+for (const cents of [NaN, Infinity, 0, 10000, 24999, 25000.5, 10000001]) {
+  assert.equal(isValidCovenantCommitmentCents(cents), false);
+}
+for (const cents of [25000, 25001, 50000, 100000, 10000000]) {
+  assert.equal(isValidCovenantCommitmentCents(cents), true);
+}
+for (const amount of ["", "249.99", "249.999", "250.001", "-250", "2.5e2", "Infinity", "100000.01"]) {
+  assert.equal(parseCovenantCommitmentCents(amount), null);
+}
+assert.equal(parseCovenantCommitmentCents("250"), 25000);
+assert.equal(parseCovenantCommitmentCents("250.01"), 25001);
+assert.equal(parseCovenantCommitmentCents("500.00"), 50000);
+assert.equal(commitmentOn([{ amountCents: 10000, effectiveOn: "2026-01-01" }], "2026-12-31"), 10000);
 
 const december = [
   { periodKey: "2026-12", amountCents: 10000, status: "applied" as const },
