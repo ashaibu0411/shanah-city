@@ -1405,7 +1405,7 @@ test("Choir Schedule renders published set lists for a signed-in member with no 
 
 test("My Shortcuts pin on mobile, persist in another session, and enforce membership", async ({ browser }) => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Writes only to isolated synthetic preference storage");
-  test.setTimeout(150_000);
+  test.setTimeout(210_000);
   const artifacts = path.join(ARTIFACTS, "my-home-shortcuts");
   mkdirSync(artifacts, { recursive: true });
   const api = "/api/home/shortcuts";
@@ -1416,7 +1416,9 @@ test("My Shortcuts pin on mobile, persist in another session, and enforce member
 
   const phone = await browser.newContext({ viewport: { width: 320, height: 720 } });
   try {
-    await phone.addInitScript(() => localStorage.setItem("shanah-app-theme", "light"));
+    await phone.addInitScript(() => {
+      if (!localStorage.getItem("shanah-app-theme")) localStorage.setItem("shanah-app-theme", "light");
+    });
     const page = await phone.newPage();
     await signIn(page);
     const initial = await page.request.get(api);
@@ -1444,7 +1446,23 @@ test("My Shortcuts pin on mobile, persist in another session, and enforce member
     await expect(link).toBeVisible();
     expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+    const grid = shortcuts.getByTestId("home-shortcuts-grid");
+    const columns = () => grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
+    expect(await columns()).toBe(1); // narrow phones preserve complete readable shortcut labels
+    await page.evaluate(() => document.fonts.ready);
     await shortcuts.screenshot({ path: path.join(artifacts, "phone-light.png") });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(columns).toBe(2);
+    await page.evaluate(() => localStorage.setItem("shanah-app-theme", "dark"));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await expect(link).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("region", { name: "Quick access" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+    await page.evaluate(() => document.fonts.ready);
+    await shortcuts.screenshot({ path: path.join(artifacts, "phone-dark.png") });
+    await page.screenshot({ path: path.join(artifacts, "phone-dark-home.png"), fullPage: true });
     await link.click();
     await expect(page).toHaveURL(/\/groups\/group-choir\/my-schedule$/);
     expect((await page.request.post(api, { data: { action: "pin", path: "https://example.com" } })).status()).toBe(400);
@@ -1453,7 +1471,9 @@ test("My Shortcuts pin on mobile, persist in another session, and enforce member
 
   const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   try {
-    await desktop.addInitScript(() => localStorage.setItem("shanah-app-theme", "dark"));
+    await desktop.addInitScript(() => {
+      if (!localStorage.getItem("shanah-app-theme")) localStorage.setItem("shanah-app-theme", "dark");
+    });
     const page = await desktop.newPage();
     await signIn(page);
     const persisted = await page.request.get(api);
@@ -1462,7 +1482,19 @@ test("My Shortcuts pin on mobile, persist in another session, and enforce member
     await page.goto("/", { waitUntil: "domcontentloaded" });
     const shortcuts = page.getByTestId("my-home-shortcuts");
     await expect(shortcuts.locator('a[href="' + schedule + '"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await page.evaluate(() => document.fonts.ready);
     await shortcuts.screenshot({ path: path.join(artifacts, "desktop-dark.png") });
+    await page.screenshot({ path: path.join(artifacts, "desktop-dark-home.png"), fullPage: true });
+    await page.evaluate(() => localStorage.setItem("shanah-app-theme", "light"));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+    await expect(shortcuts.locator('a[href="' + schedule + '"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("region", { name: "Quick access" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+    await page.evaluate(() => document.fonts.ready);
+    await shortcuts.screenshot({ path: path.join(artifacts, "desktop-light.png") });
+    await page.screenshot({ path: path.join(artifacts, "desktop-light-home.png"), fullPage: true });
     await shortcuts.getByRole("button", { name: "Edit shortcuts" }).click();
     await shortcuts.getByRole("searchbox", { name: "Find a shortcut" }).fill("My Choir Schedule");
     await shortcuts.getByRole("button", { name: "Unpin My Choir Schedule", exact: true }).click();
