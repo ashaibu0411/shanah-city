@@ -129,6 +129,7 @@ test("invited Power Couples reviewer reads the complete document and submits one
     expect((await page.request.get("/api/vision/plans?planId=" + id)).status()).toBe(403);
     await page.goto(url);
     await expect(page.getByText("This proposal is available only to invited leaders.")).toBeVisible();
+    await expect(page.getByText(user.email, { exact: true })).toBeVisible();
     await expect(page.getByText("Synthetic Couples direction")).toHaveCount(0);
   } finally { await outsider.close(); }
 });
