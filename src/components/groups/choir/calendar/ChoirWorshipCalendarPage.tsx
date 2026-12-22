@@ -19,6 +19,8 @@ import { choirAvailabilityHref, choirMyScheduleHref } from "@/lib/choir-availabi
 import { choirWorshipEventsHref } from "@/lib/choir-events-links";
 import {
   categoryFilterToParam,
+  filterChoirCalendarEvents,
+  choirEventsForMonth,
   parseCalendarCategoryFilter,
   parseCalendarDisplayMode,
   type ChoirCalendarCategoryFilter,
@@ -44,7 +46,7 @@ function parseTab(value: string | null, filter: string | null): ChoirCalendarTab
 }
 
 function monthLabel(year: number, month: number) {
-  return new Date(year, month, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  return new Date(year, month, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
 }
 
 function statusLabel(event: ChoirCalendarEvent) {
@@ -81,7 +83,7 @@ export function ChoirWorshipCalendarPage({
     month: Number(denverToday.month) - 1,
   }));
 
-  const [selectedDateKey, setSelectedDateKey] = useState(denverToday.dateKey);
+  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(searchParams.get("date"));
   const [selectedEventId, setSelectedEventId] = useState<string | null>(searchParams.get("event"));
   const [categoryFilter, setCategoryFilter] = useState<ChoirCalendarCategoryFilter>(() =>
     parseCalendarCategoryFilter(searchParams.get("filter"), searchParams.get("tab")),
@@ -126,21 +128,21 @@ export function ChoirWorshipCalendarPage({
     setCategoryFilter(parseCalendarCategoryFilter(searchParams.get("filter"), searchParams.get("tab")));
     setDisplayMode(parseCalendarDisplayMode(searchParams.get("display")));
     const event = searchParams.get("event");
-    if (event) setSelectedEventId(event);
+    setSelectedEventId(event);
     const date = searchParams.get("date");
-    if (date?.trim()) setSelectedDateKey(date.trim());
+    setSelectedDateKey(date);
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      const parsed = new Date(`${date}T12:00:00`);
+      if (!Number.isNaN(parsed.getTime())) setMonthCursor({ year: parsed.getFullYear(), month: parsed.getMonth() });
+    }
   }, [searchParams, groupId, router]);
 
   const events = payload?.events ?? [];
   const nowMs = Date.now();
 
-  const filteredEvents = useMemo(() => {
-    if (categoryFilter === "all") return events;
-    if (categoryFilter === "mine") {
-      return events.filter((event) => Boolean(event.personalRoleLabel));
-    }
-    return events.filter((event) => event.category === categoryFilter);
-  }, [events, categoryFilter]);
+  const filteredEvents = useMemo(() => filterChoirCalendarEvents(events, categoryFilter), [events, categoryFilter]);
+  const monthEvents = useMemo(() => choirEventsForMonth(filteredEvents, monthCursor.year, monthCursor.month), [filteredEvents, monthCursor]);
+  const visibleEvents = selectedDateKey ? monthEvents.filter((event) => event.dateKey === selectedDateKey) : monthEvents;
 
   const eventsByDate = useMemo(() => {
     const map = new Map<string, Set<ChoirCalendarEventCategory>>();
@@ -151,24 +153,6 @@ export function ChoirWorshipCalendarPage({
     }
     return map;
   }, [filteredEvents]);
-
-  const selectedDayEvents = useMemo(
-    () => filteredEvents.filter((event) => event.dateKey === selectedDateKey).sort((a, b) => a.startsAtMs - b.startsAtMs),
-    [filteredEvents, selectedDateKey],
-  );
-
-  const upcomingFive = useMemo(
-    () => filteredEvents.filter((event) => event.startsAtMs >= nowMs - 3_600_000).slice(0, 5),
-    [filteredEvents, nowMs],
-  );
-
-  const agendaEvents = useMemo(
-    () =>
-      [...filteredEvents]
-        .filter((event) => event.startsAtMs >= nowMs - 3_600_000)
-        .sort((a, b) => a.startsAtMs - b.startsAtMs),
-    [filteredEvents, nowMs],
-  );
 
   const listEvents = useMemo(() => {
     const sorted = [...filteredEvents].sort((a, b) => a.startsAtMs - b.startsAtMs);
@@ -183,6 +167,12 @@ export function ChoirWorshipCalendarPage({
     [events, selectedEventId],
   );
 
+  useEffect(() => {
+    if (!selectedEvent) return;
+    const date = new Date(`${selectedEvent.dateKey}T12:00:00`);
+    if (!Number.isNaN(date.getTime())) setMonthCursor({ year: date.getFullYear(), month: date.getMonth() });
+  }, [selectedEvent]);
+
   function replaceCalendarParams(mutate: (params: URLSearchParams) => void) {
     const params = new URLSearchParams(searchParams.toString());
     mutate(params);
@@ -195,12 +185,17 @@ export function ChoirWorshipCalendarPage({
       return;
     }
     setTab(next);
+    setSelectedDateKey(null);
+    setSelectedEventId(null);
     replaceCalendarParams((params) => {
       params.set("tab", next);
+      params.delete("date");
+      params.delete("event");
       if (next === "rehearsals") {
         params.set("filter", "rehearsals");
       } else if (next === "calendar") {
         params.delete("tab");
+        params.delete("filter");
       } else {
         params.delete("filter");
       }
@@ -209,8 +204,12 @@ export function ChoirWorshipCalendarPage({
 
   function changeCategoryFilter(next: ChoirCalendarCategoryFilter) {
     setCategoryFilter(next);
+    setSelectedDateKey(null);
+    setSelectedEventId(null);
     replaceCalendarParams((params) => {
       params.set("tab", "calendar");
+      params.delete("date");
+      params.delete("event");
       const param = categoryFilterToParam(next);
       if (param) params.set("filter", param);
       else params.delete("filter");
@@ -225,38 +224,35 @@ export function ChoirWorshipCalendarPage({
     });
   }
 
+  function showFullMonth() {
+    setSelectedDateKey(null);
+    setSelectedEventId(null);
+    replaceCalendarParams((params) => { params.delete("date"); params.delete("event"); });
+  }
+
+  function moveMonth(delta: number) {
+    showFullMonth();
+    setMonthCursor((cursor) => shiftMonth(cursor.year, cursor.month, delta));
+  }
+
   function goToToday() {
     setMonthCursor({ year: Number(denverToday.year), month: Number(denverToday.month) - 1 });
-    setSelectedDateKey(denverToday.dateKey);
-    replaceCalendarParams((params) => {
-      params.set("date", denverToday.dateKey);
-    });
+    showFullMonth();
   }
 
   function selectDate(dateKey: string) {
+    setSelectedEventId(null);
     setSelectedDateKey(dateKey);
     const params = new URLSearchParams(searchParams.toString());
     params.set("date", dateKey);
+    params.delete("event");
     router.replace(`?${params.toString()}`, { scroll: false });
   }
 
   function openEvent(event: ChoirCalendarEvent) {
-    if (
-      payload?.canManageWorship &&
-      event.category === "service" &&
-      event.serviceDate &&
-      event.serviceTime
-    ) {
-      router.push(
-        worshipPlannerPath({ serviceDate: event.serviceDate, serviceTime: event.serviceTime }),
-      );
-      return;
-    }
     setSelectedEventId(event.id);
-    setSelectedDateKey(event.dateKey);
     const params = new URLSearchParams(searchParams.toString());
     params.set("event", event.id);
-    params.set("date", event.dateKey);
     router.replace(`?${params.toString()}`, { scroll: false });
   }
 
@@ -337,20 +333,44 @@ export function ChoirWorshipCalendarPage({
 
       <div>
         <h1 className="font-display text-2xl font-bold text-[var(--choir-heading)]">Worship calendar</h1>
-        <p className="mt-1 text-sm text-[var(--choir-muted)]">Services, rehearsals, and team events.</p>
+        <p className="mt-1 text-sm text-[var(--choir-muted)]">Browse published set lists by month. Choose another filter to see rehearsals, time away and other events.</p>
       </div>
 
       <ChoirCalendarTabs active={tab} onChange={changeTab} />
 
       {tab === "calendar" ? (
         <div className="choir-calendar-main space-y-4">
+          <div className="choir-calendar-filter-row" role="group" aria-label="Event filters">
+            {(
+              [
+                { id: "setlists" as const, label: "Set lists" },
+                { id: "all" as const, label: "All Events" },
+                { id: "time-away" as const, label: "Time away / Travel" },
+                { id: "service" as const, label: "Services" },
+                { id: "rehearsal" as const, label: "Rehearsals" },
+                { id: "event" as const, label: "Special Events" },
+                { id: "other" as const, label: "Other" },
+                { id: "mine" as const, label: "My Assignments" },
+              ] as const
+            ).map((filter) => (
+              <button
+                key={filter.id}
+                type="button"
+                className={`choir-calendar-filter ${categoryFilter === filter.id ? "is-active" : ""}`}
+                aria-pressed={categoryFilter === filter.id}
+                onClick={() => changeCategoryFilter(filter.id)}
+              >
+                {filter.label}
+              </button>
+            ))}
+          </div>
           <section className="choir-calendar-month-card" aria-label="Monthly calendar">
             <div className="choir-calendar-month-header">
               <button
                 type="button"
                 className="choir-calendar-month-nav"
                 aria-label="Previous month"
-                onClick={() => setMonthCursor((cursor) => shiftMonth(cursor.year, cursor.month, -1))}
+                onClick={() => moveMonth(-1)}
               >
                 ‹
               </button>
@@ -359,7 +379,7 @@ export function ChoirWorshipCalendarPage({
                 type="button"
                 className="choir-calendar-month-nav"
                 aria-label="Next month"
-                onClick={() => setMonthCursor((cursor) => shiftMonth(cursor.year, cursor.month, 1))}
+                onClick={() => moveMonth(1)}
               >
                 ›
               </button>
@@ -403,7 +423,7 @@ export function ChoirWorshipCalendarPage({
                   })}
                 </div>
                 <div className="choir-calendar-legend">
-                  {LEGEND.map((entry) => (
+                  {LEGEND.filter((entry) => categoryFilter === "all" || categoryFilter === "mine" || (categoryFilter === "setlists" ? entry.category === "service" : entry.category === categoryFilter)).map((entry) => (
                     <span key={entry.category} className="choir-calendar-legend-item">
                       <span className={`choir-calendar-dot choir-calendar-dot-${entry.category}`} aria-hidden />
                       {entry.label}
@@ -435,89 +455,31 @@ export function ChoirWorshipCalendarPage({
             </button>
           </div>
 
-          {displayMode === "agenda" ? (
-            <section aria-label="Agenda">
-              {agendaEvents.length === 0 ? (
-                <p className="text-sm text-[var(--choir-muted)]">No upcoming events match this filter.</p>
-              ) : (
-                <ul className="space-y-2">
-                  {agendaEvents.map((event) => (
-                    <li key={event.id}>
-                      <ChoirEventCard event={event} onSelect={() => openEvent(event)} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          ) : (
-            <section aria-labelledby="choir-selected-day">
-              <h2 id="choir-selected-day" className="choir-section-heading text-base">
-                {new Date(`${selectedDateKey}T12:00:00`).toLocaleDateString(undefined, {
-                  weekday: "long",
-                  month: "long",
-                  day: "numeric",
-                })}
+          <section aria-label="Monthly schedule">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="choir-section-heading text-base">
+                {selectedDateKey ? new Date(`${selectedDateKey}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric" }) : monthLabel(monthCursor.year, monthCursor.month)} · {categoryFilter === "setlists" ? "Set lists" : "Schedule"}
               </h2>
-              {selectedDayEvents.length === 0 ? (
-                <p className="mt-2 text-sm text-[var(--choir-muted)]">No events scheduled for this date.</p>
-              ) : (
-                <ul className="mt-2 space-y-2">
-                  {selectedDayEvents.map((event) => (
-                    <li key={event.id}>
-                      <ChoirEventCard
-                        event={event}
-                        selected={selectedEventId === event.id}
-                        onSelect={() => openEvent(event)}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
-
-          <section aria-labelledby="choir-upcoming-schedule">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <h2 id="choir-upcoming-schedule" className="choir-section-heading text-base">
-                Upcoming events
-              </h2>
-              <button type="button" className="text-xs font-bold text-[var(--choir-gold-dark)]" onClick={() => changeTab("list")}>
-                See all
-              </button>
+              {selectedDateKey ? <button type="button" className="choir-setlist-manage-link" onClick={showFullMonth}>Show full month</button> : null}
             </div>
-            {upcomingFive.length === 0 ? (
-              <p className="text-sm text-[var(--choir-muted)]">No upcoming events published yet.</p>
+            {visibleEvents.length === 0 ? (
+              <p className="mt-2 text-sm text-[var(--choir-muted)]">{categoryFilter === "setlists" ? "No published set lists for this period." : "No events for this period."}</p>
             ) : (
-              <ul className="space-y-2">
-                {upcomingFive.map((event) => (
+              <ul className="mt-2 space-y-3">
+                {visibleEvents.map((event) => (
                   <li key={event.id}>
-                    <ChoirEventCard event={event} onSelect={() => openEvent(event)} />
+                    <ChoirEventCard event={event} selected={selectedEventId === event.id} onSelect={() => openEvent(event)} />
+                    {event.sourceType === "worship-plan" && event.serviceDate && event.serviceTime ? (
+                      <div className="px-4 pb-2 pt-2 text-sm text-[var(--choir-body)]">
+                        {event.songTitles?.length ? <ol className="list-decimal pl-5 space-y-1">{event.songTitles.map((title, index) => <li key={index}>{title}</li>)}</ol> : <p>No songs added yet.</p>}
+                        <Link className="choir-setlist-manage-link inline-block mt-2" href={`/groups/${encodeURIComponent(groupId)}/setlists?date=${encodeURIComponent(event.serviceDate)}&time=${encodeURIComponent(event.serviceTime)}`}>Open set list →</Link>
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>
             )}
           </section>
-
-          <div className="choir-calendar-filter-row" role="group" aria-label="Event filters">
-            {(
-              [
-                { id: "all" as const, label: "All Events" },
-                { id: "service" as const, label: "Services" },
-                { id: "rehearsal" as const, label: "Rehearsals" },
-                { id: "event" as const, label: "Special Events" },
-                { id: "mine" as const, label: "My Assignments" },
-              ] as const
-            ).map((filter) => (
-              <button
-                key={filter.id}
-                type="button"
-                className={`choir-calendar-filter ${categoryFilter === filter.id ? "is-active" : ""}`}
-                onClick={() => changeCategoryFilter(filter.id)}
-              >
-                {filter.label}
-              </button>
-            ))}
-          </div>
         </div>
       ) : null}
 
@@ -595,11 +557,11 @@ export function ChoirWorshipCalendarPage({
         type="button"
         className="choir-calendar-add-btn"
         onClick={() => {
-          const target = selectedEvent ?? upcomingFive[0] ?? events[0];
+          const target = selectedEvent ?? visibleEvents.find((event) => event.startsAtMs >= nowMs) ?? visibleEvents[0];
           if (!target) return;
           exportEventToCalendar(target);
         }}
-        disabled={events.length === 0}
+        disabled={!selectedEvent && visibleEvents.length === 0}
       >
         <span aria-hidden>+</span> Add to calendar
       </button>
@@ -744,3 +706,4 @@ function shiftMonth(year: number, month: number, delta: number) {
   const next = new Date(year, month + delta, 1);
   return { year: next.getFullYear(), month: next.getMonth() };
 }
+

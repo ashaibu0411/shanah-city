@@ -175,6 +175,11 @@ export function ChoirMySchedulePage({
         </div>
       ) : (
         <>
+          <div className="choir-card p-4">
+            <p className="font-semibold text-[var(--choir-heading)]">{data.summary.upcomingCount ? `You have ${data.summary.upcomingCount} upcoming worship assignment(s).` : "You have no upcoming worship assignments."}</p>
+            <p className="text-sm text-[var(--choir-muted)]">Your assigned dates, roles and confirmation status are below.</p>
+            <Link href={`/groups/${encodeURIComponent(groupId)}/calendar`} className="choir-setlist-manage-link inline-block mt-2">View all set lists →</Link>
+          </div>
           <section className="choir-my-schedule-summary" aria-label="Schedule summary">
             <div className="choir-my-schedule-metric">
               <p className="choir-my-schedule-metric-value">{data.summary.upcomingCount}</p>
@@ -450,3 +455,4 @@ function ChangeRequestSheet({
     </div>
   );
 }
+

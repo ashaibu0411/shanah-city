@@ -63,9 +63,14 @@ export async function buildChoirSetlistPagePayload(
 
   const canManage = await canManageWorshipPlan(user);
   const since = todayIso();
-  const plans = (await listWorshipPlans({ since }))
-    .filter((plan) => canViewWorshipServicePlan(canManage, plan))
-    .sort(comparePlan);
+  const plans = (await listWorshipPlans())
+    .filter((plan) => canViewWorshipServicePlan(canManage, plan) && (plan.status === "published" || plan.serviceDate >= since))
+    .sort((a, b) => {
+      const aPast = a.serviceDate < since;
+      const bPast = b.serviceDate < since;
+      if (aPast !== bPast) return aPast ? 1 : -1;
+      return aPast ? comparePlan(b, a) : comparePlan(a, b);
+    });
 
   const favoriteSongIds = await getChoirSetlistFavoriteIds(user.id);
 
@@ -76,3 +81,4 @@ export async function buildChoirSetlistPagePayload(
     groupChatHref: `/groups/${SHANAH_WORSHIP_GROUP_ID}?chat=1`,
   };
 }
+

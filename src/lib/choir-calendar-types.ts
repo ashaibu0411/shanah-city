@@ -14,6 +14,7 @@ export type ChoirCalendarEvent = {
   description?: string;
   teamLabel?: string;
   songCount?: number;
+  songTitles?: string[];
   worshipPlanKey?: string;
   serviceDate?: string;
   serviceTime?: string;
@@ -33,3 +34,4 @@ export type ChoirCalendarPagePayload = {
   managePlannerHref: string;
   legacyCalendarHref: string;
 };
+

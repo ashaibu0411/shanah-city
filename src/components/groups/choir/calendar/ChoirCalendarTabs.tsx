@@ -6,7 +6,7 @@ type ChoirCalendarTabsProps = {
 };
 
 const TABS: { id: ChoirCalendarTabId; label: string }[] = [
-  { id: "calendar", label: "Calendar" },
+  { id: "calendar", label: "Set lists & Calendar" },
   { id: "rehearsals", label: "Rehearsals" },
   { id: "my", label: "My Schedule" },
   { id: "team", label: "Team Schedule" },
@@ -34,3 +34,4 @@ export function ChoirCalendarTabs({ active, onChange }: ChoirCalendarTabsProps) 
     </div>
   );
 }
+
