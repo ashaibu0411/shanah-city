@@ -219,7 +219,7 @@ assert.equal(canReadGroupProgress("unknown"), false);
 
 console.log("covenant-partners.test.ts OK");
 
- // The shared roster is a read-only projection. Membership is not enrollment.
+// The shared roster is a read-only projection. Membership is not enrollment.
 const groupMembers = [
   { id: "linked", email: "new-email@example.test" },
   { id: "invited", email: "Invite@Example.test" },
@@ -239,4 +239,4 @@ const groupIds = ["linked", "invited", "paused", "ended", "pending", "pending", 
 assert.deepEqual(pendingCovenantGroupMembers(groupIds, groupMembers, existingPartnerships).map(row => row.id), ["pending"]);
 assert.deepEqual(pendingCovenantGroupMembers([], groupMembers, existingPartnerships), []);
 assert.deepEqual(pendingCovenantGroupMembers([...groupIds, "outsider"], groupMembers, existingPartnerships).map(row => row.id), ["pending", "outsider"]);
-assert.deepEqual(pendingCovenantGroupMembers(groupIds, groupMembers, [...existingPartnerships, { userId: "pending", status: "active" }]), []);
+assert.deepEqual(pendingCovenantGroupMembers(groupIds, groupMembers, [...existingPartnerships, { userId: "pending" }]), []);
