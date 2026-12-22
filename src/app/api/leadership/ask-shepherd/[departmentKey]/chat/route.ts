@@ -7,9 +7,13 @@ import {
   resolveAskShepherdAccess,
 } from "@/lib/ask-shepherd-access-server";
 import { runAskShepherdChatTurn } from "@/lib/ask-shepherd-server";
+import { assessSafeguardingSignals } from "@/lib/ask-shepherd-safeguarding";
 import {
   ASK_SHEPHERD_EPHEMERAL_PRIVACY_COOKIE,
   appendEphemeralTurnReceipt,
+  createFreshEphemeralPrivacyCookie,
+  createStreamReceiptToken,
+  redeemStreamReceiptToken,
   ephemeralTeamContextLockedFromPayload,
   isAskShepherdEphemeralPrivacyConfigured,
   parseEphemeralPrivacyCookie,
@@ -45,7 +49,22 @@ export async function POST(
       conversationId?: unknown;
       teamMemberUserId?: unknown;
       ephemeralHistory?: unknown;
+      streamReceiptToken?: unknown;
     };
+
+    if (typeof body.streamReceiptToken === "string") {
+      const cookieStore = await cookies();
+      const next = redeemStreamReceiptToken({
+        token: body.streamReceiptToken,
+        previousRaw: cookieStore.get(ASK_SHEPHERD_EPHEMERAL_PRIVACY_COOKIE)?.value,
+        userId: user.id,
+        departmentKey: def.key,
+      });
+      if (!next) return NextResponse.json({ error: "Chat session changed. Start a new chat before continuing." }, { status: 409 });
+      const res = NextResponse.json({ ok: true });
+      setEphemeralPrivacyCookieOnResponse(res, next);
+      return res;
+    }
 
     const message = String(body.message ?? "").trim();
     const category = String(body.category ?? "general").trim() || "general";
@@ -94,7 +113,7 @@ export async function POST(
       }
     }
 
-    const result = await runAskShepherdChatTurn({
+    const turnInput = {
       user,
       department: def,
       conversationId,
@@ -102,7 +121,55 @@ export async function POST(
       category,
       teamMemberUserId,
       ephemeralHistory,
-    });
+    };
+
+    const existingBinding = validateEphemeralPrivacyBinding(parseEphemeralPrivacyCookie(existingPrivacyCookie), user.id, def.key);
+    const wantsStream = request.headers.get("accept") === "application/x-ndjson" && !teamMemberUserId &&
+      assessSafeguardingSignals(message).level === "none" &&
+      !(ephemeralTurn && existingBinding.ok && ephemeralTeamContextLockedFromPayload(existingBinding.payload));
+    if (wantsStream) {
+      const baseCookie = ephemeralTurn ? (existingBinding.ok ? existingPrivacyCookie! : createFreshEphemeralPrivacyCookie({ userId: user.id, departmentKey: def.key })) : null;
+      const encoder = new TextEncoder();
+      const abort = new AbortController();
+      const stop = () => abort.abort();
+      request.signal.addEventListener("abort", stop, { once: true });
+      if (request.signal.aborted) stop();
+      const stream = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          const emit = (frame: object) => {
+            if (!abort.signal.aborted) controller.enqueue(encoder.encode(JSON.stringify(frame) + "\n"));
+          };
+          try {
+            const result = await runAskShepherdChatTurn({ ...turnInput, signal: abort.signal, onDelta: delta => emit({ type: "delta", delta }) });
+            if (!result.ok) {
+              emit({ type: "error", error: result.error, clientErrorCode: result.clientErrorCode });
+              return;
+            }
+            let streamReceiptToken: string | undefined;
+            if (baseCookie) {
+              const next = appendEphemeralTurnReceipt({ existingRaw: baseCookie, userId: user.id, departmentKey: def.key,
+                userMessage: message, assistantMessage: result.assistantMessage, teamContextThisTurn: result.ephemeralUsedTeamContext === true,
+                kind: result.usedStaticSafeguarding ? "crit" : "ai" });
+              streamReceiptToken = createStreamReceiptToken(baseCookie, next);
+            }
+            emit({ type: "complete", ok: true, conversationId: result.conversationId, assistantMessage: result.assistantMessage,
+              safeguarding: result.safeguarding, usedStaticSafeguarding: result.usedStaticSafeguarding ?? false,
+              ephemeralTeamContextLocked: result.ephemeralUsedTeamContext === true, streamReceiptToken });
+          } catch {
+            emit({ type: "error", error: "Request could not be completed. Please try again." });
+          } finally {
+            request.signal.removeEventListener("abort", stop);
+            try { controller.close(); } catch { /* Reader already canceled. */ }
+          }
+        },
+        cancel() { stop(); },
+      });
+      const response = new NextResponse(stream, { headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store, no-transform", "x-accel-buffering": "no" } });
+      if (baseCookie && !existingBinding.ok) setEphemeralPrivacyCookieOnResponse(response, baseCookie);
+      return response;
+    }
+
+    const result = await runAskShepherdChatTurn(turnInput);
 
     const usedThisTurn = "ephemeralUsedTeamContext" in result && result.ephemeralUsedTeamContext === true;
 
