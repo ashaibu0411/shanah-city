@@ -122,6 +122,7 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
   const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [editingVision, setEditingVision] = useState(false);
+  const [showSectionTools, setShowSectionTools] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -140,6 +141,7 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
       setSelected(plan);
       if (plan) {
         setEditingVision(false);
+        setShowSectionTools(false);
         setSummary(plan.summary); setContent(plan.content);
         const own = plan.assignments[0];
         setCapacity(own?.capacity || "with_support");
@@ -218,6 +220,19 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
   }
 
   const myAssignment = selected?.assignments?.[0];
+  const readingReview = !owner && selected?.status !== "approved";
+  async function submitCompleteReview() {
+    if (!selected || !myAssignment || busy || !proposal.trim()) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      // The submit label explicitly confirms reading; preserve the existing server acknowledgement gate.
+      if (!myAssignment.acknowledgedAt) await request("PATCH", { action: "acknowledge", planId: selected.id });
+      await request("PATCH", { action: "submit", planId: selected.id, capacity, proposal, supportNeeds });
+      await refresh(selected.id);
+      setNotice("Your complete review has been submitted for pastoral review.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to submit your review."); }
+    finally { setBusy(false); }
+  }
   const pendingFeedback = feedbackInbox.filter(c => c.kind === "idea" && c.decision === "pending").length;
   const feedbackByPlan = new Map<string, { title: string; ministry: string; entries: InboxFeedback[] }>();
   for (const c of feedbackInbox) {
@@ -457,7 +472,7 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
                 </nav>
                 {!discussion && <>
                 <p className="max-w-3xl text-base font-normal leading-[1.65] text-slate-700 dark:text-slate-200">{selected.summary}</p>
-                <div className="vision-metric-tiles grid grid-cols-1 gap-2 border-t border-slate-100 pt-4 sm:grid-cols-3" aria-label="This vision at a glance">
+                {!readingReview && <div className="vision-metric-tiles grid grid-cols-1 gap-2 border-t border-slate-100 pt-4 sm:grid-cols-3" aria-label="This vision at a glance">
                   <div className="rounded-2xl bg-blue-50 p-4">
                     <p className="text-sm font-bold text-blue-900">Assigned reviewers</p>
                     <p className="mt-1 text-2xl font-extrabold text-blue-950">{selected.assignments.length}</p>
@@ -470,16 +485,16 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
                     <p className="text-sm font-bold text-amber-900">{owner ? selected.status === "approved" ? "Implementation readiness" : "Pending responses" : "Pending suggestions"}</p>
                     <p className="mt-1 text-2xl font-extrabold text-amber-950">{owner ? selected.status === "approved" ? selected.assignments.filter(a => !a.acknowledgedAt).length : selectedPending : selectedFeedback}</p>
                   </div>
-                </div>
-                <nav aria-label="On this vision page" className="flex flex-wrap gap-2 border-t border-slate-100 pt-5">
+                </div>}
+                {!readingReview && <nav aria-label="On this vision page" className="flex flex-wrap gap-2 border-t border-slate-100 pt-5">
                   <a href="#vision-direction" className="inline-flex min-h-[44px] items-center rounded-full border border-blue-200 bg-blue-50 px-4 text-sm font-bold text-blue-800 hover:bg-blue-100">Read vision</a>
                   {selected.status === "approved" && <a href="#vision-response" className="inline-flex min-h-[44px] items-center rounded-full border border-blue-200 bg-blue-50 px-4 text-sm font-bold text-blue-800">Acknowledge vision</a>}
                   {selected.status === "approved" && <a href="#vision-accountability" className="inline-flex min-h-[44px] items-center rounded-full border border-slate-200 dark:border-slate-600 px-4 text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:bg-slate-800">2027 tasks</a>}
                   <a href="#vision-reporting" className="inline-flex min-h-[44px] items-center rounded-full border border-slate-200 dark:border-slate-600 px-4 text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:bg-slate-800">Monthly reports</a>
                   <a href="#vision-response" className="inline-flex min-h-[44px] items-center rounded-full border border-slate-200 dark:border-slate-600 px-4 text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:bg-slate-800">{owner ? "Leader submissions" : "My response"}</a>
                   <Link href={detailPath + "?view=discussion"} className="inline-flex min-h-[44px] items-center rounded-full border border-slate-200 dark:border-slate-600 px-4 text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:bg-slate-800">Questions & feedback</Link>
-                </nav>
-                <VisionShareButton
+                </nav>}
+                {!readingReview && <VisionShareButton
                   planId={selected.id}
                   planTitle={selected.title}
                   canInvite={owner && selected.status !== "approved"}
@@ -487,7 +502,7 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
                   onInvited={() => refresh(selected.id)}
                   onNotice={setNotice}
                   onError={setError}
-                />
+                />}
                 {owner && selected.status !== "approved" && !editingVision ? <button type="button" className={secondary} onClick={() => setEditingVision(true)}>Edit pastoral direction</button> : null}
                 {owner && selected.status !== "approved" && editingVision ? (
                   <form className="space-y-5 rounded-2xl border border-blue-100 bg-blue-50/40 dark:bg-slate-800 p-5 sm:p-7" onSubmit={e => { e.preventDefault(); void run("PATCH", { action: "update-plan", planId: selected.id, summary, content }, selected.id); }}>
@@ -495,11 +510,39 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
                     <label className="block text-base font-bold">Detailed direction<GrowingVisionTextarea className={field + " mt-2 font-normal leading-[1.8]"} value={content} onChange={e => setContent(e.target.value)} maxLength={20000}/></label>
                     <div className="flex flex-wrap gap-3"><button className={button} disabled={busy}>Save vision revision</button><button type="button" className={secondary} onClick={() => setEditingVision(false)}>Cancel editing</button></div>
                   </form>
-                ) : <div id="vision-direction" className="reading-page w-full min-w-0 scroll-mt-24 border-t border-slate-200 pt-8 dark:border-slate-600"><VisionDocument content={selected.content} onSuggest={suggestFor} /></div>}
+                ) : <div id="vision-direction" aria-label="Complete proposed vision" className="reading-page w-full min-w-0 scroll-mt-24 border-t border-slate-200 pt-8 dark:border-slate-600">
+                  {owner && <button type="button" className={secondary + " mb-5"} aria-expanded={showSectionTools} onClick={() => setShowSectionTools(value => !value)}>{showSectionTools ? "Hide section feedback tools" : "Show section feedback tools"}</button>}
+                  <VisionDocument content={selected.content} onSuggest={owner && showSectionTools ? suggestFor : undefined} />
+                </div>}
                 <p className="border-t border-slate-100 pt-5 text-sm font-semibold text-slate-500 dark:text-slate-300">Version {selected.version} · Private leadership material</p>
                 </>}
               </section>
               {!discussion && <>
+              {readingReview && myAssignment && <section id="vision-response" className={panel + " scroll-mt-24 space-y-5"} aria-label="Complete vision review">
+                <div className="space-y-2">
+                  <h2 className="text-2xl font-bold text-slate-950 dark:text-white">Your complete review</h2>
+                  <p className="text-base leading-relaxed text-slate-700 dark:text-slate-200">Having read the proposed vision, write your suggestions, corrections, additions and recommendations in one document. Use a heading or topic reference for each point.</p>
+                  <p className="text-sm text-slate-600 dark:text-slate-300">Review deadline: {formatDeadline(myAssignment.deadline)}.</p>
+                  {myAssignment.submittedAt && <p role="status" className="font-semibold text-emerald-700 dark:text-emerald-300">Review submitted. You can read your response or submit a revised version below.</p>}
+                </div>
+                <label className="block font-semibold text-slate-900 dark:text-slate-100">Your suggestions and recommendations
+                  <GrowingVisionTextarea className={field + " mt-2 font-normal leading-[1.8]"} value={proposal} onChange={e => setProposal(e.target.value)} placeholder={"Topic or heading\nYour suggestions, reasons and recommended action…\n\nNext topic…"} maxLength={12000}/>
+                </label>
+                <p className="text-xs text-slate-600 dark:text-slate-300 text-right">{proposal.length.toLocaleString("en-US")} / 12,000</p>
+                <details className="rounded-lg border border-slate-200 p-4 dark:border-slate-600">
+                  <summary className="cursor-pointer font-semibold">Delivery capacity and support (optional)</summary>
+                  <label className="mt-4 block font-semibold">Delivery capacity<select className={field + " mt-2"} value={capacity} onChange={e => setCapacity(e.target.value)}><option value="full">Can deliver</option><option value="with_support">Can deliver with support</option><option value="revised">Recommend revised approach</option></select></label>
+                  <label className="mt-4 block font-semibold">Resources, risks or help needed<GrowingVisionTextarea className={field + " mt-2 font-normal"} value={supportNeeds} onChange={e => setSupportNeeds(e.target.value)} maxLength={5000}/></label>
+                </details>
+                <div className="flex flex-wrap gap-3">
+                  <button type="button" className={secondary} disabled={busy || Boolean(myAssignment.submittedAt)} onClick={() => void run("PATCH", { action: "save-response", planId: selected.id, capacity, proposal, supportNeeds }, selected.id)}>Save draft</button>
+                  <button type="button" className="min-h-11 rounded-lg bg-[#FFE58F] px-5 py-3 font-bold text-[#29251F] disabled:opacity-50" disabled={busy || !proposal.trim()} onClick={() => void submitCompleteReview()}>I have read and submit review</button>
+                </div>
+                <p className="text-sm text-slate-600 dark:text-slate-300">Your complete response goes to the Senior Pastor for review. Existing discussion remains available separately.</p>
+                {notice && <p role="status" className="text-sm font-semibold text-slate-700 dark:text-slate-200">{notice}</p>}
+                {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
+              </section>}
+              {readingReview && <VisionShareButton planId={selected.id} planTitle={selected.title} assignedIds={selected.assignments.map(a => a.userId)} onNotice={setNotice} onError={setError}/>}
               {selected.ministryKey === "men" && <MenLegacyScorecard />}
               {selected.ministryKey === "women" && <TransformedWomenScorecard />}
               {(["worship", "young-adults", "kids"] as const).includes(selected.ministryKey as "worship" | "young-adults" | "kids") && <MinistryGrowthScorecard ministry={selected.ministryKey as "worship" | "young-adults" | "kids"} />}
@@ -569,7 +612,7 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
                         <span className={"rounded-full px-3 py-1 text-sm font-bold " + (a.acknowledgedAt ? "bg-blue-100 text-blue-900" : "bg-slate-200 text-slate-800 dark:text-slate-100")}>{a.acknowledgedAt ? "Vision read" : "Awaiting acknowledgement"}</span>
                         <span className={"rounded-full px-3 py-1 text-sm font-bold " + (a.submittedAt ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-950")}>{a.submittedAt ? "Review submitted" : "Awaiting proposal"}</span>
                       </div>
-                      {a.proposal && <p className="whitespace-pre-wrap break-words pt-2 leading-[1.8]"><strong>Proposal: </strong>{a.proposal}</p>}
+                      {a.proposal && <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-600"><h4 className="font-semibold">{a.submittedAt ? "Complete submitted review" : "Draft response"}</h4><VisionDocument content={a.proposal}/></div>}
                       {a.capacity && <p><strong>Capacity: </strong>{a.capacity}</p>}
                       {a.supportNeeds && <p><strong>Support needed: </strong>{a.supportNeeds}</p>}
                     </div>
@@ -633,34 +676,6 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
                   {!myAssignment.acknowledgedAt && <button type="button" className={button} disabled={busy} onClick={() => void run("PATCH", { action: "acknowledge", planId: selected.id }, selected.id)}>I have read and accept this vision</button>}
                   <p className="text-sm text-slate-600 dark:text-slate-300">Your assigned implementation tasks appear in Monthly responsibilities & reminders. Submit progress through your ministry monthly report.</p>
                   <a href="#vision-accountability" className={secondary}>View my implementation responsibilities</a>
-                </section>
-              ) : myAssignment && selected.status !== "approved" ? (
-                <section id="vision-response" className={panel + " scroll-mt-24 space-y-5"}>
-                  <h3 className="text-2xl font-extrabold text-slate-950 dark:text-white">{selected.ministryKey === "churchwide" ? "Your pastoral assessment of this proposal" : "My response"}</h3>
-                  <div className="grid gap-3 sm:grid-cols-3" aria-label="Your review progress">
-                    <div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-4">
-                      <p className="text-sm font-bold uppercase tracking-wide text-slate-500 dark:text-slate-300">Step 1 · Read</p>
-                      <p className="mt-1 font-bold text-slate-900 dark:text-slate-100">{myAssignment.acknowledgedAt ? "Acknowledged" : "Not yet acknowledged"}</p>
-                    </div>
-                    <div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-4">
-                      <p className="text-sm font-bold uppercase tracking-wide text-slate-500 dark:text-slate-300">Step 2 · Respond</p>
-                      <p className="mt-1 font-bold text-slate-900 dark:text-slate-100">{myAssignment.proposal?.trim() ? "Draft available" : "Write your response"}</p>
-                    </div>
-                    <div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-4">
-                      <p className="text-sm font-bold uppercase tracking-wide text-slate-500 dark:text-slate-300">Step 3 · Submit</p>
-                      <p className="mt-1 font-bold text-slate-900 dark:text-slate-100">{myAssignment.submittedAt ? "Submitted" : "Awaiting submission"}</p>
-                    </div>
-                  </div>
-                  <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">Review deadline: {formatDeadline(myAssignment.deadline)}. Save your draft as often as needed before submitting.</p>
-                  <p className="text-base font-bold capitalize text-slate-700 dark:text-slate-200">{myAssignment.status.replaceAll("_", " ")}</p>
-                  {!myAssignment.acknowledgedAt && <button type="button" className={secondary} disabled={busy} onClick={() => void run("PATCH", { action: "acknowledge", planId: selected.id }, selected.id)}>I have read the vision</button>}
-                  <label className="block text-base font-bold text-slate-900 dark:text-slate-100">Delivery capacity<select className={field + " mt-2"} value={capacity} onChange={e => setCapacity(e.target.value)}><option value="full">Can deliver</option><option value="with_support">Can deliver with support</option><option value="revised">Recommend revised approach</option></select></label>
-                  <label className="block text-base font-bold text-slate-900 dark:text-slate-100">{selected.ministryKey === "churchwide" ? "My full pastoral review, corrections and additions" : "My proposal and creative ideas"}<GrowingVisionTextarea className={field + " mt-2"} value={proposal} onChange={e => setProposal(e.target.value)} placeholder="What do you affirm? What would you change or add? What is achievable? What leadership, budget or preparation would it require?" maxLength={12000}/></label>
-                  <label className="block text-base font-bold text-slate-900 dark:text-slate-100">Resources, risks or help needed<GrowingVisionTextarea className={field + " mt-2"} value={supportNeeds} onChange={e => setSupportNeeds(e.target.value)} maxLength={5000}/></label>
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" className={secondary} disabled={busy} onClick={() => void run("PATCH", { action: "save-response", planId: selected.id, capacity, proposal, supportNeeds }, selected.id)}>Save draft</button>
-                    <button type="button" className={button} disabled={busy || !proposal.trim()} onClick={() => void run("PATCH", { action: "submit", planId: selected.id, capacity, proposal, supportNeeds }, selected.id)}>Submit for pastoral review</button>
-                  </div>
                 </section>
               ) : null}
               </>}

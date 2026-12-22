@@ -83,7 +83,7 @@ export async function GET(request: Request) {
   const leaders = isOwner ? await (async () => {
     const groups = await getGroups();
     const roles = await getPastoralRoleAssignments();
-    const ids = [...new Set([roles.seniorPastorUserId, roles.associatePastorUserId, ...groups.flatMap(g => [...g.adminIds, ...(g.assistantAdminIds || [])])].filter(Boolean) as string[])];
+    const ids = [...new Set([roles.seniorPastorUserId, roles.associatePastorUserId, ...groups.flatMap(g => [...g.adminIds, ...(g.assistantAdminIds || [])]), ...plans.flatMap(p => p.assignments.map(assignment => assignment.userId))].filter(Boolean) as string[])];
     const users = await Promise.all(ids.map(getUserById));
     return users.filter((u): u is NonNullable<typeof u> => Boolean(u))
       .map(u => ({ id: u.id, name: u.name }))
