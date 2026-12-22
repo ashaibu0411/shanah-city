@@ -51,7 +51,7 @@ function SetlistCard({ event }: { event: ChoirCalendarEvent }) {
               <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-[var(--choir-body)]">
                 {event.songTitles.map((title, index) => (
                   <li key={index} className="break-words">
-                    {title}
+                    <span>{title}</span>
                     {event.songLeaderNames?.[index] && <span className="block text-[var(--choir-muted)]">Led by {event.songLeaderNames[index]}</span>}
                   </li>
                 ))}
