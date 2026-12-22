@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
-import { choirScheduleSetlistMonths, upcomingChoirSetlists } from "@/lib/choir-calendar-url";
+import { choirScheduleSetlistMonths } from "@/lib/choir-calendar-url";
 import type { ChoirCalendarEvent, ChoirCalendarPagePayload } from "@/lib/choir-calendar-types";
 import { getZonedDateParts } from "@/lib/denver-time";
 import { worshipMemberServicePath } from "@/lib/worship-plan-links";
@@ -13,7 +13,8 @@ function monthLabel(month: string) {
 
 function SetlistCard({ event }: { event: ChoirCalendarEvent }) {
   const date = new Date(`${event.dateKey}T12:00:00`);
-  const href = event.serviceDate && event.serviceTime
+  const isPublished = event.sourceType === "worship-plan";
+  const href = isPublished && event.serviceDate && event.serviceTime
     ? worshipMemberServicePath({ serviceDate: event.serviceDate, serviceTime: event.serviceTime })
     : event.detailHref;
   return (
@@ -26,8 +27,10 @@ function SetlistCard({ event }: { event: ChoirCalendarEvent }) {
         </time>
         <div className="min-w-0 flex-1">
           <p className="break-words font-semibold text-[var(--choir-heading)]">{event.title}</p>
-          <p className="text-sm text-[var(--choir-muted)]">{event.timeLabel} · {event.songCount ?? event.songTitles?.length ?? 0} songs</p>
-          {event.songTitles?.length ? (
+          <p className="text-sm text-[var(--choir-muted)]">{event.timeLabel}{isPublished ? ` · ${event.songCount ?? event.songTitles?.length ?? 0} songs` : ""}</p>
+          {!isPublished ? (
+            <p className="mt-2 text-sm font-medium text-[var(--choir-body)]">Set list not yet published.</p>
+          ) : event.songTitles?.length ? (
             <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-[var(--choir-body)]">
               {event.songTitles.map((title, index) => <li key={index} className="break-words">{title}</li>)}
             </ol>
@@ -37,7 +40,7 @@ function SetlistCard({ event }: { event: ChoirCalendarEvent }) {
               Your role: {event.personalRoleLabel} · {event.personalStatus === "confirmed" ? "Confirmed" : "Assigned"}
             </p>
           ) : null}
-          <span className="choir-setlist-manage-link mt-2 inline-block">Open set list &amp; practice →</span>
+          <span className="choir-setlist-manage-link mt-2 inline-block">{isPublished ? "Open set list & practice →" : "View scheduled service →"}</span>
         </div>
       </Link>
     </li>
@@ -71,8 +74,8 @@ export function ChoirScheduleSetlists({ groupId }: { groupId: string }) {
     return () => controller.abort();
   }, [groupId, attempt]);
 
-  const schedule = useMemo(() => choirScheduleSetlistMonths(events ?? [], currentMonth), [events, currentMonth]);
-  const upcoming = useMemo(() => choirScheduleSetlistMonths(upcomingChoirSetlists(events ?? [], dateKey), currentMonth).months, [events, dateKey, currentMonth]);
+  const schedule = useMemo(() => choirScheduleSetlistMonths(events ?? [], currentMonth, dateKey), [events, currentMonth, dateKey]);
+  const upcoming = useMemo(() => schedule.months.map(entry => ({ ...entry, events: entry.events.filter(event => event.dateKey >= dateKey) })).filter(entry => entry.events.length > 0), [schedule, dateKey]);
   const activeMonth = selectedMonth === "all" || schedule.months.some((entry) => entry.month === selectedMonth)
     ? selectedMonth
     : "upcoming";
@@ -82,7 +85,7 @@ export function ChoirScheduleSetlists({ groupId }: { groupId: string }) {
     <section className="space-y-3" aria-labelledby="choir-schedule-setlists-heading">
       <div>
         <h2 id="choir-schedule-setlists-heading" className="font-display text-xl font-bold text-[var(--choir-heading)]">All set lists</h2>
-        <p className="mt-1 text-sm text-[var(--choir-muted)]">Upcoming published worship plans for the whole team. Browse earlier months when needed.</p>
+        <p className="mt-1 text-sm text-[var(--choir-muted)]">Upcoming worship services and published set lists for the whole team. Browse earlier months when needed.</p>
       </div>
       {error ? (
         <div className="choir-card p-4">
@@ -92,7 +95,7 @@ export function ChoirScheduleSetlists({ groupId }: { groupId: string }) {
       ) : events === null ? (
         <p role="status" className="text-sm text-[var(--choir-muted)]">Loading set lists…</p>
       ) : schedule.months.length === 0 ? (
-        <p className="choir-card p-4 text-sm text-[var(--choir-muted)]">No published set lists yet.</p>
+        <p className="choir-card p-4 text-sm text-[var(--choir-muted)]">No scheduled services or published set lists yet.</p>
       ) : (
         <>
           <div>

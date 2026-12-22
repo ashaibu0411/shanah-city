@@ -26,7 +26,7 @@ const future = plan(date(70), "10:00", "published", "Future", [assignment("qa-sa
 const draft = plan(date(12), "10:00", "draft", "Private draft", [assignment("qa-alex")]);
 const plans = [old, current, second, future, draft];
 const group = { id: groupId, name: "Synthetic choir", memberIds: [...members, "qa-alex"], adminIds: ["qa-leader"] };
-const fixture = { group, users, plans, calls: [], inbox: [], chat: [], listQueries: [], date: date(10) };
+const fixture = { group, users, plans, calls: [], inbox: [], chat: [], listQueries: [], date: date(10), pendingDate: date(90) };
 globalThis.__choirScheduleFixture = fixture;
 const f = "globalThis.__choirScheduleFixture";
 const empty = "export const unused = null;";
@@ -36,7 +36,7 @@ const stub = {
   "ministry-readiness-server": "export const isMemberTrainingRequired = async () => false;",
   "group-permissions-server": "export const canManageGroupEvents = async () => false;",
   "group-admin-utils": "export const isGroupLeaderOrAssistant = (_group, id) => id === 'qa-leader';",
-  "event-server": `export const getEvents = async () => [{id:'manual',title:'Manual service',time:'10:00 AM',location:'Fixture',startsOn:${f}.date}];`,
+  "event-server": `export const getEvents = async () => [{id:'manual',title:'Manual service',time:'10:00 AM',location:'Fixture',startsOn:${f}.date},{id:'group-schedule-group-choir-january',title:'Scheduled future service',time:'10:00 AM',location:'Fixture',startsOn:${f}.pendingDate},{id:'group-schedule-group-choir-published',title:'Published service duplicate',time:'10:00 AM',location:'Fixture',startsOn:${f}.date}];`,
   "member-server": `export const getUnavailabilityRequests = async () => [{id:'away',group:'choir',status:'approved',personName:'Fixture Traveler',startDate:${f}.date,endDate:${f}.date,reason:'Travel'}];`,
   "site": "export const site = {heroChurchName:'Fixture church'};",
   "worship-server": `export const listWorshipPlans = async (q={}) => { ${f}.listQueries.push(q); return ${f}.plans.filter(p => (!q.since || p.serviceDate >= q.since) && (!q.status || p.status === q.status)); };`,
@@ -84,6 +84,13 @@ try {
   const calendar = await buildChoirCalendarPagePayload(person("qa-alex"),groupId,{includeHistory:true});
   const published = filterChoirCalendarEvents(calendar.events,"setlists");
   assert.equal(published.length,4);
+  const scheduleWithFutureSlots = choirScheduleSetlistMonths(calendar.events, current.serviceDate.slice(0,7), date(0)).months.flatMap(m=>m.events);
+  assert.equal(scheduleWithFutureSlots.length,5);
+  const pending = scheduleWithFutureSlots.find(e=>e.sourceId==="group-schedule-group-choir-january");
+  assert.ok(pending && pending.category==="service" && pending.sourceType==="group-event");
+  assert.equal(pending.songTitles,undefined);
+  assert.ok(!scheduleWithFutureSlots.some(e=>e.sourceId==="group-schedule-group-choir-published"));
+
   assert.ok(fixture.listQueries.some(q=>q.status==="published"&&!q.since));
   assert.deepEqual(published.find(e=>e.dateKey===current.serviceDate&&e.serviceTime==="10:00").songTitles,["First service song"]);
   assert.equal(published.find(e=>e.dateKey===old.serviceDate).songTitles[0],"Historical song");

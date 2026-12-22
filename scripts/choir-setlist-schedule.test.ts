@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { categoryFilterToParam, parseCalendarCategoryFilter, filterChoirCalendarEvents, choirEventsForMonth, choirScheduleSetlistMonths, upcomingChoirSetlists, partitionChoirScheduleRecipients } from "../src/lib/choir-calendar-url";
+import { categoryFilterToParam, parseCalendarCategoryFilter, filterChoirCalendarEvents, choirEventsForMonth, choirScheduleSetlistMonths, choirScheduleServiceEvents, upcomingChoirSetlists, partitionChoirScheduleRecipients } from "../src/lib/choir-calendar-url";
 import type { ChoirCalendarEvent } from "../src/lib/choir-calendar-types";
 const event = (id: string, dateKey: string, category: ChoirCalendarEvent["category"], sourceType: ChoirCalendarEvent["sourceType"], mine = false): ChoirCalendarEvent => ({
   id, sourceId: id, dateKey, category, sourceType, title: id, timeLabel: "10 AM", location: "Church", detailHref: "/", startsAtMs: Date.parse(dateKey), personalRoleLabel: mine ? "Vocals" : null, personalStatus: mine ? "assigned" : null,
@@ -44,3 +44,24 @@ assert.deepEqual(upcomingChoirSetlists(records, "2027-01-04").map(e=>e.id), ["fu
 assert.ok(upcomingChoirSetlists(records, "2027-01-03").some(e=>e.id==="first"));
 assert.deepEqual(upcomingChoirSetlists(records, "2027-03-01"), []);
 assert.match(readFileSync("src/components/groups/choir/calendar/ChoirWorshipCalendarPage.tsx","utf8"), /upcomingChoirSetlists\(events, denverToday.dateKey\)/);
+
+ 
+// The planner also displays future synced service slots before songs are published.
+// No manual calendar items, time away, stale slots or duplicate published slots.
+const scheduled = (id: string, date: string, timeLabel: string): ChoirCalendarEvent => ({
+  ...event(id, date, "service", "group-event"), sourceId: "group-schedule-group-choir-" + id, timeLabel,
+});
+const january = scheduled("jan", "2027-01-17", "10:00 AM");
+const duplicate = scheduled("same-slot", "2027-01-03", "10 AM");
+const secondSlot = scheduled("different-slot", "2027-01-03", "7:00 PM");
+const expired = scheduled("expired", "2026-12-20", "10:00 AM");
+const calendarRecords = [...records, january, duplicate, secondSlot, expired, {...january,id:"duplicate-legacy",sourceId:"choir-schedule-jan"}];
+const serviceEvents = choirScheduleServiceEvents(calendarRecords, "2026-12-22");
+assert.deepEqual(serviceEvents.filter(e=>e.sourceType==="group-event").map(e=>e.id),["jan","different-slot"]);
+assert.ok(serviceEvents.every(e=>e.category==="service"));
+const includedMonths = choirScheduleSetlistMonths(calendarRecords,"2026-12","2026-12-22");
+assert.ok(includedMonths.months.find(m=>m.month==="2027-01")?.events.some(e=>e.id==="jan"));
+assert.ok(!includedMonths.months.some(m=>m.events.some(e=>e.id==="expired")));
+assert.match(setlistsSource,/Set list not yet published/);
+assert.match(setlistsSource,/View scheduled service/);
+console.log("Upcoming choir service slots, unpublished status, history and deduplication passed");

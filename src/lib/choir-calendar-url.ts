@@ -48,10 +48,34 @@ export function partitionChoirScheduleRecipients(memberIds: string[], assignedId
   return { assigned: members.filter((id) => assigned.has(id)), others: members.filter((id) => !assigned.has(id)) };
 }
 
-/** Published service events grouped for the Schedule page, with the current month first when available. */
-export function choirScheduleSetlistMonths(events: ChoirCalendarEvent[], currentMonth: string) {
+/** Published sets plus future service slots already visible in the Worship Planner.
+ * A slot is not a published set list: it carries no draft song content.
+ */
+export function choirScheduleServiceEvents(events: ChoirCalendarEvent[], todayKey: string) {
+  const published = filterChoirCalendarEvents(events, "setlists");
+  const slotKey = (event: ChoirCalendarEvent) => {
+    const time = event.timeLabel.trim().toLowerCase().replace(/\s+/g, "");
+    const clock = time.match(/^(\d{1,2})(?::(\d{2}))?(am|pm)$/);
+    const canonical = clock ? `${(Number(clock[1]) % 12) + (clock[3] === "pm" ? 12 : 0)}:${clock[2] ?? "00"}` : time;
+    return `${event.dateKey}|${canonical}`;
+  };
+  const seen = new Set(published.map(slotKey));
+  const pending = events.filter(event => {
+    if (event.sourceType !== "group-event" || event.category !== "service" || event.dateKey < todayKey) return false;
+    if (!event.sourceId.startsWith("group-schedule-") && !event.sourceId.startsWith("choir-schedule-")) return false;
+    const key = slotKey(event);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return [...published, ...pending];
+}
+
+/** Published service events grouped for the Schedule page; optionally include future synced service slots. */
+export function choirScheduleSetlistMonths(events: ChoirCalendarEvent[], currentMonth: string, includeScheduledFrom?: string) {
   const grouped = new Map<string, ChoirCalendarEvent[]>();
-  for (const event of filterChoirCalendarEvents(events, "setlists").sort((a, b) => a.startsAtMs - b.startsAtMs)) {
+  const serviceEvents = includeScheduledFrom ? choirScheduleServiceEvents(events, includeScheduledFrom) : filterChoirCalendarEvents(events, "setlists");
+  for (const event of serviceEvents.sort((a, b) => a.startsAtMs - b.startsAtMs)) {
     const month = event.dateKey.slice(0, 7);
     if (!grouped.has(month)) grouped.set(month, []);
     grouped.get(month)!.push(event);
