@@ -1538,6 +1538,7 @@ test("Covenant shared roster keeps pending commitments private and renders in bo
     const body = await response.json();
     expect(body.partners.map((row: { userId: string }) => row.userId)).toEqual([E2E_USERS.partnerA.id]);
     expect(body.pendingCommitments.map((row: { id: string }) => row.id)).toEqual([E2E_USERS.counselor.id]);
+    expect(body.canEnroll).toBe(true);
     expect(body.pendingCommitments[0]).not.toHaveProperty("commitmentCents");
     expect(body.pendingCommitments[0]).not.toHaveProperty("allocations");
     expect((await (await finance.request.get(api)).json()).pendingCommitments).toEqual(body.pendingCommitments);
@@ -1566,9 +1567,20 @@ test("Covenant shared roster keeps pending commitments private and renders in bo
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
       await page.screenshot({ path: path.join(artifacts, view.name + ".png"), fullPage: true });
       await pending.getByRole("button", { name: "Confirm commitment" }).click();
-      await expect(page.locator(".fin-member-card")).toContainText("Sample Group Member");
+      // The enrollment form renders both a directory selection card and a summary card.
+      // Assert the canonical directory selection, not the ambiguous shared CSS class.
+      const selected = page.locator(".fin-member-card").filter({ has: page.getByRole("button", { name: "Change member", exact: true }) });
+      await expect(selected.getByText("Sample Group Member", { exact: true })).toBeVisible();
+      await expect(selected.getByText("pending@example.com", { exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Continue", exact: true }).click();
-      await expect(page.getByLabel("Monthly commitment (minimum $250)")).toHaveValue("");
+      const commitment = page.getByLabel("Monthly commitment (minimum $250)");
+      await expect(commitment).toHaveValue("");
+      // Use a temporary sample-only value to inspect the consent/preferences step, never activate.
+      await commitment.fill("250");
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
+      await expect(page.getByLabel("Preferred channel")).toHaveValue("none");
+      await expect(page.getByLabel("They agree to receive partnership texts")).not.toBeChecked();
+      await expect(page.getByLabel("Invite them to the private Covenant Partners family")).not.toBeChecked();
       // No activation, gift, or notification is sent.
     } finally { await context.close(); }
   }
