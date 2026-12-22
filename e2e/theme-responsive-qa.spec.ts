@@ -1396,7 +1396,12 @@ test("Choir Schedule renders published set lists for a signed-in member with no 
         const monthly = page.getByRole("region", { name: "Monthly schedule" });
         await expect(monthly.getByText("No upcoming set lists for this period.", { exact: true })).toBeVisible({ timeout: 30_000 });
         await expect(monthly.getByText("Synthetic song", { exact: true })).toHaveCount(0);
-        await page.getByRole("button", { name: "Show past set lists", exact: true }).click();
+        // The server-rendered button can be visible before React hydration; wait for the actual toggle state.
+        const historyToggle = page.getByRole("button", { name: /^(Show|Hide) past set lists$/ });
+        await expect(async () => {
+          if (await historyToggle.getAttribute("aria-pressed") === "false") await historyToggle.click();
+          await expect(historyToggle).toHaveAttribute("aria-pressed", "true", { timeout: 1500 });
+        }).toPass({ timeout: 15_000 });
         await expect(monthly.getByText("Synthetic song", { exact: true })).toBeVisible();
       }
     } finally {
