@@ -46,7 +46,8 @@ export async function GET(request: Request) {
       });
     }
     if (view === "overview") return NextResponse.json({ overview: await covenant.covenantOverview(auth.actor, period), settings: await covenant.covenantSettings() });
-    if (view === "partners" || view === "followup") return NextResponse.json({ partners: await covenant.listCovenantPartners(auth.actor, period) });
+    if (view === "partners") return NextResponse.json(await covenant.covenantPartnerDirectory(auth.actor, period), { headers: { "Cache-Control": "private, no-store" } });
+    if (view === "followup") return NextResponse.json({ partners: await covenant.listCovenantPartners(auth.actor, period) });
     if (view === "partner") return NextResponse.json({ partner: await covenant.getCovenantPartner(auth.actor, url.searchParams.get("id") ?? "", period) });
     if (view === "member") return NextResponse.json({ partnership: await covenant.covenantMemberPreview(auth.actor, url.searchParams.get("userId") ?? "") });
     if (view === "enroll-preview") return NextResponse.json({ preview: await covenant.previewEnrollmentContributions(auth.actor, url.searchParams.get("userId") ?? "", url.searchParams.get("start") ?? "", Number(url.searchParams.get("commitmentCents") ?? 0) || undefined) });
