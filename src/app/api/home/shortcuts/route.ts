@@ -26,7 +26,15 @@ export async function POST(request: Request) {
     if (!user) return reply({ error: "Sign in to manage shortcuts." }, 401);
     if (!request.headers.get("content-type")?.includes("application/json")) return reply({ error: "Invalid shortcut request." }, 415);
     const origin = request.headers.get("origin");
-    if (origin && origin !== new URL(request.url).origin) return reply({ error: "Invalid request origin." }, 403);
+    // Next may normalize the request URL hostname (for example localhost rather
+    // than 127.0.0.1 in isolated QA). The HTTP Host is the authority the browser
+    // actually requested; keep the protocol and port exact and reject foreign origins.
+    const requestUrl = new URL(request.url);
+    const host = request.headers.get("host");
+    const expectedOrigin = host ? `${requestUrl.protocol}//${host}` : requestUrl.origin;
+    if (origin && origin !== expectedOrigin) {
+      return reply({ error: "Invalid request origin." }, 403);
+    }
     const body = await request.json().catch(() => null);
     const path = shortcutPath(body?.path);
     const action = body?.action;
