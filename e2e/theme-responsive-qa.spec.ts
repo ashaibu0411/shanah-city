@@ -1426,14 +1426,18 @@ test("My Shortcuts pin on mobile, persist in another session, and enforce member
       expect.objectContaining({ path: "/groups/group-choir" }),
       expect.objectContaining({ path: schedule }),
     ]));
-    await page.request.post(api, { data: { action: "unpin", path: schedule } });
+    expect((await page.request.post(api, { data: { action: "unpin", path: schedule } })).status()).toBe(200);
+    expect((await page.request.post(api, { headers: { origin: "https://unrelated.example" }, data: { action: "pin", path: schedule } })).status()).toBe(403);
     await page.goto("/", { waitUntil: "domcontentloaded" });
     const shortcuts = page.getByTestId("my-home-shortcuts");
     await expect(shortcuts.getByRole("heading", { name: "My Shortcuts" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("region", { name: "Quick access" })).toBeVisible();
     await shortcuts.getByRole("button", { name: "Edit shortcuts" }).click();
     await shortcuts.getByRole("searchbox", { name: "Find a shortcut" }).fill("My Choir Schedule");
+    const pinResponse = page.waitForResponse(response => response.url().endsWith(api) && response.request().method() === "POST" && response.request().postDataJSON()?.action === "pin");
     await shortcuts.getByRole("button", { name: "Pin My Choir Schedule", exact: true }).click();
+    const saved = await pinResponse;
+    expect(saved.status(), await saved.text()).toBe(200);
     await expect(shortcuts.getByRole("button", { name: "Unpin My Choir Schedule", exact: true })).toHaveAttribute("aria-pressed", "true");
     await shortcuts.getByRole("button", { name: "Done", exact: true }).click();
     const link = shortcuts.locator('a[href="' + schedule + '"]');
