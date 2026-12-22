@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ChoirScheduleSetlists } from "@/components/groups/choir/schedule/ChoirScheduleSetlists";
 import { ChoirAssignmentDetailSheet } from "@/components/groups/choir/ChoirAssignmentDetailSheet";
 import { ChoirSetlistHeader } from "@/components/groups/choir/setlist/ChoirSetlistHeader";
 import { choirAvailabilityHref } from "@/lib/choir-availability-links";
@@ -150,12 +151,14 @@ export function ChoirMySchedulePage({
   const body = (
     <div className={`choir-my-schedule-page space-y-5 ${embedded ? "" : "pb-8"}`}>
       <div>
-        <h1 className="font-display text-2xl font-bold text-[var(--choir-heading)]">My Schedule</h1>
-        <p className="mt-1 text-sm text-[var(--choir-muted)]">
-          Published worship assignments from the service planner — not availability responses.
-        </p>
+        <h1 className="font-display text-2xl font-bold text-[var(--choir-heading)]">Schedule</h1>
+        <p className="mt-1 text-sm text-[var(--choir-muted)]">Set lists and your personal worship assignments.</p>
+        <a href="#my-worship-assignments" className="choir-setlist-manage-link mt-2 inline-block">My assignments{data ? ` (${data.summary.upcomingCount} upcoming)` : ""} ↓</a>
       </div>
 
+      <ChoirScheduleSetlists groupId={groupId} />
+
+      <h2 id="my-worship-assignments" className="scroll-mt-24 font-display text-xl font-bold text-[var(--choir-heading)]">My Schedule</h2>
       {loading ? (
         <p className="text-sm text-[var(--choir-muted)]">Loading your schedule…</p>
       ) : error ? (
@@ -178,7 +181,6 @@ export function ChoirMySchedulePage({
           <div className="choir-card p-4">
             <p className="font-semibold text-[var(--choir-heading)]">{data.summary.upcomingCount ? `You have ${data.summary.upcomingCount} upcoming worship assignment(s).` : "You have no upcoming worship assignments."}</p>
             <p className="text-sm text-[var(--choir-muted)]">Your assigned dates, roles and confirmation status are below.</p>
-            <Link href={`/groups/${encodeURIComponent(groupId)}/calendar`} className="choir-setlist-manage-link inline-block mt-2">View all set lists →</Link>
           </div>
           <section className="choir-my-schedule-summary" aria-label="Schedule summary">
             <div className="choir-my-schedule-metric">

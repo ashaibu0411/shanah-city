@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChoirSetlistHeader } from "@/components/groups/choir/setlist/ChoirSetlistHeader";
 import { ChoirCalendarTabs, type ChoirCalendarTabId } from "@/components/groups/choir/calendar/ChoirCalendarTabs";
@@ -21,6 +21,7 @@ import {
   categoryFilterToParam,
   filterChoirCalendarEvents,
   choirEventsForMonth,
+  upcomingChoirSetlists,
   parseCalendarCategoryFilter,
   parseCalendarDisplayMode,
   type ChoirCalendarCategoryFilter,
@@ -92,6 +93,8 @@ export function ChoirWorshipCalendarPage({
     parseCalendarDisplayMode(searchParams.get("display")),
   );
   const [listMode, setListMode] = useState<"upcoming" | "past">("upcoming");
+  const [includePastSetlists, setIncludePastSetlists] = useState(false);
+  const initialSetlistMonthChosen = useRef(false);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -140,7 +143,20 @@ export function ChoirWorshipCalendarPage({
   const events = payload?.events ?? [];
   const nowMs = Date.now();
 
-  const filteredEvents = useMemo(() => filterChoirCalendarEvents(events, categoryFilter), [events, categoryFilter]);
+  const filteredEvents = useMemo(() => categoryFilter === "setlists" && !includePastSetlists
+    ? upcomingChoirSetlists(events, denverToday.dateKey)
+    : filterChoirCalendarEvents(events, categoryFilter), [events, categoryFilter, includePastSetlists, denverToday.dateKey]);
+  // Open the first upcoming published month when the current month has no remaining plans.
+  useEffect(() => {
+    if (!payload || initialSetlistMonthChosen.current) return;
+    initialSetlistMonthChosen.current = true;
+    if (categoryFilter !== "setlists" || searchParams.get("date") || searchParams.get("event")) return;
+    const first = upcomingChoirSetlists(payload.events, denverToday.dateKey).sort((a, b) => a.startsAtMs - b.startsAtMs)[0];
+    if (first) {
+      const [year, month] = first.dateKey.split("-").map(Number);
+      setMonthCursor({ year, month: month - 1 });
+    }
+  }, [payload, categoryFilter, searchParams, denverToday.dateKey]);
   const monthEvents = useMemo(() => choirEventsForMonth(filteredEvents, monthCursor.year, monthCursor.month), [filteredEvents, monthCursor]);
   const visibleEvents = selectedDateKey ? monthEvents.filter((event) => event.dateKey === selectedDateKey) : monthEvents;
 
@@ -333,7 +349,7 @@ export function ChoirWorshipCalendarPage({
 
       <div>
         <h1 className="font-display text-2xl font-bold text-[var(--choir-heading)]">Worship calendar</h1>
-        <p className="mt-1 text-sm text-[var(--choir-muted)]">Browse published set lists by month. Choose another filter to see rehearsals, time away and other events.</p>
+        <p className="mt-1 text-sm text-[var(--choir-muted)]">Upcoming published set lists are shown first. Include past set lists or choose another event filter when needed.</p>
       </div>
 
       <ChoirCalendarTabs active={tab} onChange={changeTab} />
@@ -364,6 +380,7 @@ export function ChoirWorshipCalendarPage({
               </button>
             ))}
           </div>
+          {categoryFilter === "setlists" && <button type="button" className="choir-calendar-filter" aria-pressed={includePastSetlists} onClick={() => setIncludePastSetlists(value => !value)}>{includePastSetlists ? "Hide past set lists" : "Show past set lists"}</button>}
           <section className="choir-calendar-month-card" aria-label="Monthly calendar">
             <div className="choir-calendar-month-header">
               <button
@@ -463,7 +480,7 @@ export function ChoirWorshipCalendarPage({
               {selectedDateKey ? <button type="button" className="choir-setlist-manage-link" onClick={showFullMonth}>Show full month</button> : null}
             </div>
             {visibleEvents.length === 0 ? (
-              <p className="mt-2 text-sm text-[var(--choir-muted)]">{categoryFilter === "setlists" ? "No published set lists for this period." : "No events for this period."}</p>
+              <p className="mt-2 text-sm text-[var(--choir-muted)]">{categoryFilter === "setlists" ? (includePastSetlists ? "No published set lists for this period." : "No upcoming set lists for this period.") : "No events for this period."}</p>
             ) : (
               <ul className="mt-2 space-y-3">
                 {visibleEvents.map((event) => (
