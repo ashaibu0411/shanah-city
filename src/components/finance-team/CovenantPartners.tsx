@@ -156,6 +156,9 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
   const [step, setStep] = useState(initialStep);
   const [overview, setOverview] = useState<Overview | null>(sample ? SAMPLE_OVERVIEW : null);
   const [partners, setPartners] = useState<PartnerRow[]>(sample ? SAMPLE_PARTNERS : []);
+  const [pendingCommitments, setPendingCommitments] = useState<FinanceMemberMatch[]>([]);
+  const [canEnrollGroupMember, setCanEnrollGroupMember] = useState(false);
+  const [directoryReady, setDirectoryReady] = useState(sample);
   const [queueNote, setQueueNote] = useState(sample ? "Ada Mensah reported a Zelle gift. It stays in review until Finance matches it." : "");
   const [message, setMessage] = useState<string | null>(sample ? "Sample preview. Nothing here is a real partnership." : null);
   const [tone, setTone] = useState<"ok" | "error">(sample ? "ok" : "error");
@@ -280,16 +283,28 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
 
   useEffect(() => {
     if (sample || tab === "enroll") return;
+    let active = true;
+    if (tab === "partners") {
+      setDirectoryReady(false);
+      setPendingCommitments([]);
+      setCanEnrollGroupMember(false);
+    }
     const view = tab === "reports" ? "report" : tab === "reminders" || tab === "messages" || tab === "history" || tab === "test" ? "messages" : tab === "queue" ? "queue" : tab === "settings" || tab === "templates" || tab === "channels" ? "settings" : tab === "partners" ? "partners" : "overview";
     const periodQuery = period ? `&period=${encodeURIComponent(period)}` : "";
     void fetch(`/api/finance/covenant?view=${view}${periodQuery}`, { cache: "no-store" })
       .then(async (response) => {
         const body = await response.json();
+        if (!active) return;
         if (!response.ok) throw new Error(body.error || "Unable to load Covenant Partners.");
         if (body.overview) setOverview(body.overview);
         if (body.report?.overview) setOverview(body.report.overview);
         if (!period && (body.overview?.periodKey || body.report?.overview?.periodKey)) setPeriod(body.overview?.periodKey || body.report.overview.periodKey);
         if (body.partners) setPartners(body.partners);
+        if (view === "partners") {
+          setPendingCommitments(body.pendingCommitments ?? []);
+          setCanEnrollGroupMember(body.canEnroll === true);
+          setDirectoryReady(true);
+        }
         if (body.report?.partners) setPartners(body.report.partners);
         if (body.intents) {
           setIntents(body.intents);
@@ -325,10 +340,12 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
         setReady(true);
       })
       .catch((error: Error) => {
+        if (!active) return;
         setTone("error");
         setMessage(error.message);
         setReady(true);
       });
+    return () => { active = false; };
   }, [sample, tab, period, reloadKey]);
 
   useEffect(() => {
@@ -342,6 +359,23 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
       .then((body) => setEnrollPreview(body.preview ?? null))
       .catch(() => setEnrollPreview(null));
   }, [sample, tab, step, selected, startDate, amount]);
+
+  function enrollGroupMember(member: FinanceMemberMatch) {
+    if (!canEnrollGroupMember) return;
+    setSelected(member);
+    setEnrolledName(null);
+    setInviteEmail("");
+    setAmount("");
+    setNotes("");
+    setStartDate(monthStart());
+    setPreferredDay("5");
+    setKind("individual");
+    setChannel("none");
+    setSms(false);
+    setCommunity(false);
+    setStep(0);
+    go("enroll");
+  }
 
   async function enroll(event: React.FormEvent) {
     event.preventDefault();
@@ -965,6 +999,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
                   <option value="active">Active</option>
                   <option value="paused">Paused</option>
                   <option value="ended">Ended</option>
+                  <option value="pending_commitment">Pending commitment</option>
                   <option value="all">All partners</option>
                 </select>
               </label>
@@ -990,8 +1025,11 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
                   const phone = (row.phone ?? "").replace(/\D/g, "");
                   return hay.includes(needle) || (digits.length > 0 && phone.includes(digits));
                 });
-                if (!ready) return <p className="fin-meta">Loading partners.</p>;
-                if (!partners.length) {
+                const pendingVisible = (statusFilter === "all" || statusFilter === "pending_commitment") && fulfillFilter === "all"
+                  ? pendingCommitments.filter(member => !needle || `${member.name} ${member.email ?? ""}`.toLowerCase().includes(needle) || (digits.length > 0 && (member.phone ?? "").replace(/\D/g, "").includes(digits)))
+                  : [];
+                if (!directoryReady) return <p className="fin-meta">{tone === "error" && message ? "Partner directory unavailable. Please try again." : "Loading partners."}</p>;
+                if (!partners.length && !pendingCommitments.length) {
                   return (
                     <>
                       <h2>Build your Covenant Partners family.</h2>
@@ -1002,7 +1040,7 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
                 }
                 return (
                   <>
-                    <p className="fin-meta">{visible.length} {visible.length === 1 ? "partner" : "partners"}</p>
+                    <p className="fin-meta">{visible.length} enrolled {visible.length === 1 ? "partner" : "partners"} · {pendingVisible.length} pending commitment</p>
                     {visible.map((row) => {
                       const percent = row.commitmentCents > 0 ? Math.min(100, Math.round((row.receivedCents / row.commitmentCents) * 100)) : 0;
                       return (
@@ -1020,7 +1058,24 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
                         </button>
                       );
                     })}
-                    {visible.length === 0 ? <p className="fin-meta">No partners match this search.</p> : null}
+                    {pendingVisible.length > 0 ? (
+                      <div aria-label="Group members pending commitment">
+                        <h2>Pending commitment</h2>
+                        <p className="fin-meta">Members from the Covenant Partners group appear here automatically. They are not included in financial totals until their commitment is confirmed.</p>
+                        {pendingVisible.map(member => (
+                          <div key={member.id} className="fin-partner">
+                            <span className="fin-avatar-fallback" aria-hidden="true">{initials(member.name)}</span>
+                            <span className="min-w-0 break-words">
+                              <strong>{member.name}</strong>
+                              <br />
+                              <span className="fin-meta">Group member · Pending commitment</span>
+                              {canEnrollGroupMember ? <><br /><button className="fin-secondary" type="button" onClick={() => enrollGroupMember(member)}>Confirm commitment</button></> : null}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                    {visible.length === 0 && pendingVisible.length === 0 ? <p className="fin-meta">No partners match this search.</p> : null}
                   </>
                 );
               })()}
