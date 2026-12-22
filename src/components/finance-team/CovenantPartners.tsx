@@ -147,6 +147,8 @@ const SAMPLE_OVERVIEW: Overview = {
   ],
 };
 
+const SAMPLE_PENDING: FinanceMemberMatch[] = [{ id: "sample-pending", name: "Sample Group Member", firstName: "Sample", lastName: "Group Member", email: "pending@example.com", phone: null, avatarUrl: null }];
+
 const SAMPLE_PARTNERS: PartnerRow[] = [
   { id: "ada", name: "Ada Mensah", status: "active", commitmentCents: 25000, receivedCents: 25000, remainingCents: 0, fulfillment: "fulfilled" },
 ];
@@ -156,8 +158,8 @@ export function CovenantPartners({ sample, initialTab = "overview", initialStep 
   const [step, setStep] = useState(initialStep);
   const [overview, setOverview] = useState<Overview | null>(sample ? SAMPLE_OVERVIEW : null);
   const [partners, setPartners] = useState<PartnerRow[]>(sample ? SAMPLE_PARTNERS : []);
-  const [pendingCommitments, setPendingCommitments] = useState<FinanceMemberMatch[]>([]);
-  const [canEnrollGroupMember, setCanEnrollGroupMember] = useState(false);
+  const [pendingCommitments, setPendingCommitments] = useState<FinanceMemberMatch[]>(sample ? SAMPLE_PENDING : []);
+  const [canEnrollGroupMember, setCanEnrollGroupMember] = useState(sample);
   const [directoryReady, setDirectoryReady] = useState(sample);
   const [queueNote, setQueueNote] = useState(sample ? "Ada Mensah reported a Zelle gift. It stays in review until Finance matches it." : "");
   const [message, setMessage] = useState<string | null>(sample ? "Sample preview. Nothing here is a real partnership." : null);
