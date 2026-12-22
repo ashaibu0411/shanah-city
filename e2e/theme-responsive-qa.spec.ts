@@ -1325,6 +1325,27 @@ test("Choir Schedule renders published set lists for a signed-in member with no 
         await expect(lists.getByText("Synthetic song", { exact: true })).toHaveCount(0);
         await lists.getByLabel("Month", { exact: true }).selectOption("all");
         await expect(lists.getByText("Synthetic song", { exact: true })).toBeVisible();
+        // Real published plan stays in history; simulate the synced upcoming slots
+        // returned by the same calendar endpoint used by the planner.
+        const pendingService = {
+          id: "group-event-group-schedule-group-choir-fixture", sourceType: "group-event",
+          sourceId: "group-schedule-group-choir-fixture", category: "service",
+          title: "Synthetic January service", dateKey: "2027-01-03", timeLabel: "10:00 AM",
+          location: "Fixture church", startsAtMs: Date.parse("2027-01-03T17:00:00Z"),
+          detailHref: "/groups/group-choir?calendar=1&event=group-schedule-group-choir-fixture",
+        };
+        await page.route("**/api/groups/choir-calendar?groupId=group-choir", async route => {
+          await route.fulfill({ json: { payload: { ...payload, events: [...payload.events, pendingService] } } });
+        });
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await expect(lists.getByText("Synthetic January service", { exact: true })).toBeVisible({ timeout: 30_000 });
+        await expect(lists.getByText("Set list not yet published.", { exact: true })).toBeVisible();
+        await expect(lists.getByText("Synthetic song", { exact: true })).toHaveCount(0);
+        await expect(lists.getByRole("link", { name: /View scheduled service/ })).toHaveAttribute("href", pendingService.detailHref);
+        await lists.getByLabel("Month", { exact: true }).selectOption("2027-01");
+        await expect(lists.getByText("Synthetic January service", { exact: true })).toBeVisible();
+        await page.screenshot({ path: path.join(artifacts, "phone-light-upcoming-service.png"), fullPage: true });
+        await page.unroute("**/api/groups/choir-calendar?groupId=group-choir");
         await page.goto("/groups/group-choir/calendar", { waitUntil: "domcontentloaded" });
         const monthly = page.getByRole("region", { name: "Monthly schedule" });
         await expect(monthly.getByText("No upcoming set lists for this period.", { exact: true })).toBeVisible({ timeout: 30_000 });
