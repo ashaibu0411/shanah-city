@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ASK_SHEPHERD_BUILTIN_RESOURCES } from "@/lib/ask-shepherd-resources-data";
 import { AskShepherdMarkdown } from "@/components/leadership/AskShepherdMarkdown";
 
-const DEPT = "worship";
+import type { AskShepherdDepartmentKey } from "@/lib/ask-shepherd-departments";
 
 type SessionPayload = {
   department: { key: string; label: string; groupId: string };
@@ -22,7 +22,8 @@ type ConvSummary = {
   updatedAt: string;
 };
 
-export function AskShepherdClient() {
+export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey?: AskShepherdDepartmentKey }) {
+  const supportsTeamContext = departmentKey === "worship";
   const [session, setSession] = useState<SessionPayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [conversations, setConversations] = useState<ConvSummary[]>([]);
@@ -40,7 +41,7 @@ export function AskShepherdClient() {
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
-  const base = `/api/leadership/ask-shepherd/${DEPT}`;
+  const base = `/api/leadership/ask-shepherd/${departmentKey}`;
 
   const refreshSession = useCallback(async () => {
     setLoadError(null);
@@ -74,8 +75,8 @@ export function AskShepherdClient() {
   useEffect(() => {
     if (!session) return;
     void refreshConversations();
-    void refreshMembers();
-  }, [session, refreshConversations, refreshMembers]);
+    if (supportsTeamContext) void refreshMembers();
+  }, [session, refreshConversations, refreshMembers, supportsTeamContext]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -312,7 +313,7 @@ export function AskShepherdClient() {
               ))}
             </select>
           </label>
-          <label className="block text-xs font-medium text-night-700">
+          {supportsTeamContext && <label className="block text-xs font-medium text-night-700">
             Optional: consented team context
             <select
               className="mt-1 w-full rounded-xl border border-night-200 px-3 py-2 text-sm"
@@ -326,13 +327,13 @@ export function AskShepherdClient() {
                 </option>
               ))}
             </select>
-          </label>
+          </label>}
         </div>
-        <p className="mt-2 text-xs text-night-500">
+        {supportsTeamContext ? <p className="mt-2 text-xs text-night-500">
           Only members who completed the temperament reflection and chose to share a summary with leaders appear here.
           Temperament highlights are used only for this request — they are not written into saved library notes (saving is
           blocked while team context is on).
-        </p>
+        </p> : <p className="mt-2 text-xs text-night-500">Name your ministry and describe the leadership challenge without including confidential personal details. Ask Shepherd does not retrieve member profiles or other restricted records.</p>}
         <p className="mt-2 text-xs text-amber-800">
           Unsaved chats stay in this browser session only — nothing is written to the server until you tap{" "}
           <strong>Save to library</strong>. Critical safeguarding topics never store your message text on the server.
@@ -476,12 +477,12 @@ export function AskShepherdClient() {
             </li>
           ))}
         </ul>
-        <p className="mt-4 text-xs text-night-500">
+        {supportsTeamContext && <p className="mt-4 text-xs text-night-500">
           Temperament hub:{" "}
           <Link href="/worship/shepherding" className="text-brand-800 underline">
             Shepherding hub
           </Link>
-        </p>
+        </p>}
       </section>
     </div>
   );

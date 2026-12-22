@@ -31,6 +31,9 @@ export async function GET(
       return NextResponse.json({ error: "Not authorized." }, { status: 403 });
     }
 
+    // The general leadership workspace never lists member profiles.
+    if (!def.temperamentDepartmentKey) return NextResponse.json({ members: [] });
+    const temperamentDepartmentKey = def.temperamentDepartmentKey;
     const groups = await getGroups();
     const group = groups.find((g) => g.id === def.groupId);
     if (!group) {
@@ -50,7 +53,7 @@ export async function GET(
       }
       const highlights = await buildLeaderHighlightsForUser({
         subjectUserId: id,
-        departmentKey: def.temperamentDepartmentKey,
+        departmentKey: temperamentDepartmentKey,
       });
       out.push({
         id,

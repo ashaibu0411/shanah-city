@@ -1,4 +1,6 @@
 import type { PublicMember } from "@/lib/auth-types";
+import { CHURCH_MINISTRY_GROUPS, LEADERS_GROUP_ID, PASTORS_GROUP_ID } from "@/lib/church-groups";
+import type { Group } from "@/lib/group-types";
 import { canManageAsAdmin } from "@/lib/admin-access-server";
 import { getGroups } from "@/lib/group-server";
 import { isGroupLeaderOrAssistant, isGroupMember } from "@/lib/group-admin-utils";
@@ -14,7 +16,7 @@ export type AskShepherdAccess = {
   canUseAskShepherd: boolean;
   department: AskShepherdDepartmentDef;
   /** Why access was granted (for audits / debugging). */
-  accessReason: "pastoral_oversight" | "worship_leader_or_assistant" | "explicit_grant";
+  accessReason: "pastoral_oversight" | "worship_leader_or_assistant" | "explicit_grant" | "ministry_leader";
   isPastoralOversight: boolean;
 };
 
@@ -29,6 +31,7 @@ export type AskShepherdAccessSyncInput = {
     assistantAdminIds?: string[];
   } | null;
   explicitGrantActive: boolean;
+  ministryLeader?: boolean;
 };
 
 /** Pure helper — used by tests without DB. */
@@ -45,13 +48,17 @@ export function computeAskShepherdAccessSync(input: AskShepherdAccessSyncInput):
   }
 
   const g = input.worshipGroup;
-  if (g && isGroupMember(g, userId) && isGroupLeaderOrAssistant(g, userId)) {
+  if (department.key === "worship" && g && isGroupMember(g, userId) && isGroupLeaderOrAssistant(g, userId)) {
     return {
       canUseAskShepherd: true,
       department,
       accessReason: "worship_leader_or_assistant",
       isPastoralOversight: false,
     };
+  }
+
+  if (department.key === "leadership" && input.ministryLeader) {
+    return { canUseAskShepherd: true, department, accessReason: "ministry_leader", isPastoralOversight: false };
   }
 
   if (input.explicitGrantActive) {
@@ -66,10 +73,21 @@ export function computeAskShepherdAccessSync(input: AskShepherdAccessSyncInput):
   return null;
 }
 
-async function getWorshipGroupSnapshot() {
-  const groupId = getConfiguredWorshipGroupId();
-  const groups = await getGroups();
-  return groups.find((g) => g.id === groupId) ?? null;
+// Use trusted staff-managed rosters and seeded ministry groups, never arbitrary user-created groups.
+const officialMinistryIds = new Set(CHURCH_MINISTRY_GROUPS.filter(group =>
+  ["ministry", "choir", "youth"].includes(group.category) ||
+  ["group-finance", "group-team-lead"].includes(group.id),
+).map(group => group.id));
+
+export function isApprovedMinistryLeader(
+  userId: string,
+  groups: Pick<Group, "id" | "memberIds" | "adminIds" | "assistantAdminIds" | "isSystem">[],
+): boolean {
+  return groups.some(group => {
+    if (!group.isSystem || !isGroupMember(group, userId)) return false;
+    if (group.id === LEADERS_GROUP_ID || group.id === PASTORS_GROUP_ID) return true;
+    return officialMinistryIds.has(group.id) && isGroupLeaderOrAssistant(group, userId);
+  });
 }
 
 async function hasActiveExplicitGrant(userId: string, departmentKey: string) {
@@ -82,8 +100,7 @@ async function hasActiveExplicitGrant(userId: string, departmentKey: string) {
 }
 
 /**
- * Resolve Ask Shepherd access for Phase 1 (worship only).
- * Denies site admins unless they are pastoral or worship leader/assistant or hold an explicit grant.
+ * Resolve access using current assignments; ministry leaders receive general guidance only.
  */
 export async function resolveAskShepherdAccess(
   user: Pick<PublicMember, "id"> | null,
@@ -92,7 +109,8 @@ export async function resolveAskShepherdAccess(
   if (!user) return null;
 
   const assignments = await getPastoralRoleAssignments();
-  const worshipGroup = await getWorshipGroupSnapshot();
+  const groups = await getGroups();
+  const worshipGroup = groups.find(group => group.id === getConfiguredWorshipGroupId()) ?? null;
   const explicit = await hasActiveExplicitGrant(user.id, department.key);
 
   return computeAskShepherdAccessSync({
@@ -108,6 +126,7 @@ export async function resolveAskShepherdAccess(
         }
       : null,
     explicitGrantActive: explicit,
+    ministryLeader: isApprovedMinistryLeader(user.id, groups) || Boolean(worshipGroup && isGroupMember(worshipGroup, user.id) && isGroupLeaderOrAssistant(worshipGroup, user.id)),
   });
 }
 
@@ -115,20 +134,23 @@ export async function resolveAskShepherdAccess(
 export async function assertNotAdminBypassingAskShepherd(user: Pick<PublicMember, "id"> | null) {
   if (!user) return;
   const access = await resolveAskShepherdAccess(user, ASK_SHEPHERD_DEPARTMENT_MAP.worship);
-  if (access) return;
+  if (access || await resolveAskShepherdAccess(user, ASK_SHEPHERD_DEPARTMENT_MAP.leadership)) return;
   if (await canManageAsAdmin(user)) {
-    throw new Error("Site administrators cannot use Ask Shepherd unless assigned pastoral or worship leadership.");
+    throw new Error("Site administrators cannot use Ask Shepherd unless assigned pastoral or ministry leadership.");
   }
 }
 
-export async function getAskShepherdNavPermission(user: PublicMember | null): Promise<boolean> {
-  if (!user) return false;
-  if (!isAskShepherdEnabledServer() || !isAskShepherdUiPublicEnabled()) {
-    return false;
+export async function getAskShepherdDefaultDepartment(user: PublicMember | null): Promise<AskShepherdDepartmentDef | null> {
+  if (!user || !isAskShepherdEnabledServer() || !isAskShepherdUiPublicEnabled()) return null;
+  // Retain worship access and saved history for existing users.
+  for (const def of [ASK_SHEPHERD_DEPARTMENT_MAP.worship, ASK_SHEPHERD_DEPARTMENT_MAP.leadership]) {
+    if (await resolveAskShepherdAccess(user, def)) return def;
   }
-  const def = ASK_SHEPHERD_DEPARTMENT_MAP.worship;
-  const access = await resolveAskShepherdAccess(user, def);
-  return Boolean(access?.canUseAskShepherd);
+  return null;
+}
+
+export async function getAskShepherdNavPermission(user: PublicMember | null): Promise<boolean> {
+  return Boolean(await getAskShepherdDefaultDepartment(user));
 }
 
 export async function getAskShepherdSessionPermission(user: PublicMember | null) {

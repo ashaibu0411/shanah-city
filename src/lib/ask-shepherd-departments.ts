@@ -1,6 +1,7 @@
+import { LEADERS_GROUP_ID } from "@/lib/church-groups";
 import { WORSHIP_GROUP_ID } from "@/lib/worship-types";
 
-export const ASK_SHEPHERD_DEPARTMENTS = ["worship"] as const;
+export const ASK_SHEPHERD_DEPARTMENTS = ["worship", "leadership"] as const;
 export type AskShepherdDepartmentKey = (typeof ASK_SHEPHERD_DEPARTMENTS)[number];
 
 export type AskShepherdDepartmentDef = {
@@ -8,7 +9,7 @@ export type AskShepherdDepartmentDef = {
   groupId: string;
   label: string;
   /** Matches TemperamentShepherding department keys for shared context. */
-  temperamentDepartmentKey: "worship";
+  temperamentDepartmentKey: "worship" | null;
 };
 
 export const ASK_SHEPHERD_DEPARTMENT_MAP: Record<AskShepherdDepartmentKey, AskShepherdDepartmentDef> =
@@ -19,10 +20,16 @@ export const ASK_SHEPHERD_DEPARTMENT_MAP: Record<AskShepherdDepartmentKey, AskSh
       label: "Shanah Worship",
       temperamentDepartmentKey: "worship",
     },
+    leadership: {
+      key: "leadership",
+      groupId: LEADERS_GROUP_ID,
+      label: "Ministry Leadership",
+      temperamentDepartmentKey: null,
+    },
   };
 
 export function parseAskShepherdDepartmentKey(value: string): AskShepherdDepartmentDef | null {
-  if (value in ASK_SHEPHERD_DEPARTMENT_MAP) {
+  if (Object.prototype.hasOwnProperty.call(ASK_SHEPHERD_DEPARTMENT_MAP, value)) {
     return ASK_SHEPHERD_DEPARTMENT_MAP[value as AskShepherdDepartmentKey];
   }
   return null;
