@@ -19,6 +19,7 @@ import {
   commitmentOn,
   csvCell,
   duplicateActivePartnership,
+  pendingCovenantGroupMembers,
   commitmentLabel,
   financeSummaryDue,
   fulfillmentOf,
@@ -217,3 +218,25 @@ assert.equal(canReadGroupProgress("ended"), false);
 assert.equal(canReadGroupProgress("unknown"), false);
 
 console.log("covenant-partners.test.ts OK");
+
+ // The shared roster is a read-only projection. Membership is not enrollment.
+const groupMembers = [
+  { id: "linked", email: "new-email@example.test" },
+  { id: "invited", email: "Invite@Example.test" },
+  { id: "paused", email: "paused@example.test" },
+  { id: "ended", email: "ended@example.test" },
+  { id: "pending", email: "pending@example.test" },
+  { id: "pending", email: "pending@example.test" },
+  { id: "outsider", email: "outsider@example.test" },
+];
+const existingPartnerships = [
+  { userId: "linked", inviteEmail: "old-email@example.test", status: "active" },
+  { userId: null, inviteEmail: " invite@example.TEST ", status: "active" },
+  { userId: "paused", status: "paused" },
+  { userId: "ended", status: "ended" },
+];
+const groupIds = ["linked", "invited", "paused", "ended", "pending", "pending", "missing"];
+assert.deepEqual(pendingCovenantGroupMembers(groupIds, groupMembers, existingPartnerships).map(row => row.id), ["pending"]);
+assert.deepEqual(pendingCovenantGroupMembers([], groupMembers, existingPartnerships), []);
+assert.deepEqual(pendingCovenantGroupMembers([...groupIds, "outsider"], groupMembers, existingPartnerships).map(row => row.id), ["pending", "outsider"]);
+assert.deepEqual(pendingCovenantGroupMembers(groupIds, groupMembers, [...existingPartnerships, { userId: "pending", status: "active" }]), []);
