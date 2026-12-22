@@ -2,16 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { AppNavIconGlyph } from "@/components/home/premium/PremiumHomeIcons";
 import { ASK_SHEPHERD_BUILTIN_RESOURCES } from "@/lib/ask-shepherd-resources-data";
 import { AskShepherdMarkdown } from "@/components/leadership/AskShepherdMarkdown";
 
 import type { AskShepherdDepartmentKey } from "@/lib/ask-shepherd-departments";
 
 const STARTERS = [
-  { title: "Plan ministry growth", category: "leadership-development", prompt: "Help me set measurable ministry growth goals and create a practical 30-day action plan." },
-  { title: "Build a stronger team", category: "team-challenges", prompt: "Help me build an engaged, reliable ministry team and delegate responsibilities effectively." },
-  { title: "Prepare a message", category: "communication", prompt: "Help me write an encouraging, clear message to my ministry team about our next steps." },
-  { title: "Navigate a challenge", category: "conflict", prompt: "Help me approach a difficult ministry conversation with biblical wisdom, empathy and accountability." },
+  { title: "Plan ministry growth", icon: "growth", category: "leadership-development", prompt: "Help me set measurable ministry growth goals and create a practical 30-day action plan." },
+  { title: "Build a stronger team", icon: "/community", category: "team-challenges", prompt: "Help me build an engaged, reliable ministry team and delegate responsibilities effectively." },
+  { title: "Prepare a message", icon: "/messages", category: "communication", prompt: "Help me write an encouraging, clear message to my ministry team about our next steps." },
+  { title: "Navigate a challenge", icon: "/give", category: "conflict", prompt: "Help me approach a difficult ministry conversation with biblical wisdom, empathy and accountability." },
 ] as const;
 
 type SessionPayload = {
@@ -317,19 +318,20 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
             <p className="text-sm font-semibold text-night-900">{conversationId ? "Saved conversation" : "New conversation"}</p>
             <a href="#saved" className="text-sm font-medium text-night-700 underline underline-offset-4 xl:hidden">Saved guidance</a>
           </div>
-          <div role="log" aria-label="Ask Shepherd conversation" aria-live="polite" className="max-h-[65vh] min-w-0 overflow-y-auto px-4 py-5 sm:px-6">
+          <div role="log" aria-label="Ask Shepherd conversation" aria-live="polite" className={`min-w-0 px-3 py-4 sm:px-6 sm:py-5 ${messages.length ? "max-h-[65vh] overflow-y-auto" : ""}`}>
             {messages.length === 0 && (
-              <div className="py-2 sm:py-5">
+              <div className="py-1 sm:py-5">
                 <div className="mx-auto max-w-lg text-center">
-                  <div aria-hidden="true" className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#ffe58f] text-xl font-semibold text-[#29251e]">✦</div>
-                  <h2 className="text-2xl font-semibold tracking-tight text-night-950 sm:text-3xl">How can I help you lead today?</h2>
-                  <p className="mt-2 text-sm leading-relaxed text-night-600">Ask a question or choose a starting point below.</p>
+                  <div aria-hidden="true" className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#ffe58f] text-2xl font-semibold text-[#29251e]">✦</div>
+                  <h2 className="text-2xl font-semibold tracking-tight text-night-950 sm:text-3xl">Ask Shepherd</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-night-600">How can I help you lead today?</p>
                 </div>
-                <div className="mt-5 grid grid-cols-2 gap-2">
+                <div data-testid="shepherd-starters" className="mt-5 grid grid-cols-2 gap-2 sm:gap-3">
                   {STARTERS.map(starter => (
                     <button key={starter.title} type="button" onClick={() => chooseStarter(starter)} disabled={busy || Boolean(input.trim())}
-                      className="flex min-h-[54px] items-center justify-between gap-2 rounded-xl border border-night-200 bg-sand-50 px-3 py-3 text-left text-sm font-medium text-night-900 transition hover:border-[#9b762d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9b762d] disabled:opacity-50">
-                      <span>{starter.title}</span><span aria-hidden="true" className="text-lg font-normal text-night-600">↗</span>
+                      className="flex min-h-[82px] min-w-0 flex-col items-start justify-center gap-2 rounded-xl border border-night-200 bg-white px-3 py-3 text-left text-sm font-medium leading-snug text-night-900 transition hover:border-[#9b762d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9b762d] disabled:opacity-50 sm:min-h-[92px]">
+                      {starter.icon === "growth" ? <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center text-xl font-semibold leading-none text-night-700">↗</span> : <AppNavIconGlyph href={starter.icon} className="h-5 w-5 shrink-0 text-night-700" />}
+                      <span className="break-words">{starter.title}</span>
                     </button>
                   ))}
                 </div>
@@ -348,7 +350,7 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
             </div>
             <div ref={bottomRef} />
           </div>
-          <div className="border-t border-night-200 px-4 pb-4 pt-3 sm:px-6">
+          <div className="border-t border-night-200 px-3 pb-4 pt-3 sm:px-6">
             {containsCriticalSafeguarding && !conversationId && (
               <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950" role="status">This conversation includes critical safeguarding guidance and cannot be saved to the library.</p>
             )}
@@ -359,14 +361,14 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
                 className="min-h-[88px] w-full resize-y bg-white text-[16px] leading-relaxed text-night-900 outline-none"
                 placeholder="Ask anything about leading your ministry…"
                 value={input} onChange={e => setInput(e.target.value)} disabled={busy} />
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-night-200 pt-2">
-                <label className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-xs font-medium text-night-700">
+              <div className="flex items-center justify-between gap-2 border-t border-night-200 pt-2">
+                <label className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-xs font-medium text-night-700 sm:gap-2">
                   Topic
-                  <select className="max-w-full rounded-lg border border-night-200 bg-white px-2 py-2 text-sm text-night-900" value={category} disabled={busy} onChange={e => setCategory(e.target.value)}>
+                  <select className="min-h-[44px] min-w-0 max-w-full flex-1 rounded-lg border border-night-200 bg-white px-2 py-2 text-sm text-night-900" value={category} disabled={busy} onChange={e => setCategory(e.target.value)}>
                     {session.categories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
                   </select>
                 </label>
-                <button type="submit" className="min-h-[44px] shrink-0 rounded-lg bg-[#ffe58f] px-5 py-2 text-sm font-semibold text-[#29251e] transition hover:bg-[#f4d66f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b762d] disabled:opacity-50" disabled={busy || !input.trim()}>
+                <button type="submit" className="min-h-[44px] shrink-0 rounded-lg bg-[#ffe58f] px-3 py-2 text-sm font-semibold text-[#29251e] sm:px-5 transition hover:bg-[#f4d66f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b762d] disabled:opacity-50" disabled={busy || !input.trim()}>
                   {busy ? "Thinking…" : "Send"} <span aria-hidden="true" className="ml-1">↑</span>
                 </button>
               </div>

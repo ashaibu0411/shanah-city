@@ -1115,7 +1115,7 @@ test("Covenant Partners see only their own giving and the same private group sna
 
 test("Ask Shepherd permits appointed ministry leaders without exposing worship profiles", async ({ browser }) => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Requires the local isolated synthetic server");
-  test.setTimeout(150_000);
+  test.setTimeout(210_000);
   const base = "/api/leadership/ask-shepherd";
   const artifacts = path.join(ARTIFACTS, "ask-shepherd-ministry-leaders");
   mkdirSync(artifacts, { recursive: true });
@@ -1124,6 +1124,7 @@ test("Ask Shepherd permits appointed ministry leaders without exposing worship p
     expect((await unsigned.request.get(base + "/leadership/session")).status()).toBe(401);
   } finally { await unsigned.close(); }
   for (const view of [
+    { name: "phone-small-light", width: 320, height: 720, theme: "light" },
     { name: "phone-light", width: 390, height: 844, theme: "light" },
     { name: "phone-dark", width: 390, height: 844, theme: "dark" },
     { name: "desktop-light", width: 1280, height: 900, theme: "light" },
@@ -1156,8 +1157,23 @@ test("Ask Shepherd permits appointed ministry leaders without exposing worship p
       await expect(page.getByText(/Name your ministry and describe the leadership challenge/)).toBeVisible();
       await expect(page.getByRole("log", { name: "Ask Shepherd conversation" })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await expect(page.getByText("How can I help you lead today?")).toBeVisible();
+      const starters = page.getByTestId("shepherd-starters");
+      const starterButtons = starters.getByRole("button");
+      await expect(starterButtons).toHaveCount(4);
+      const dimensions = await starterButtons.evaluateAll(buttons => buttons.map(button => {
+        const r = button.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height, scrollWidth: button.scrollWidth, clientWidth: button.clientWidth };
+      }));
+      expect(dimensions.every(r => r.width >= 44 && r.height >= 44 && r.scrollWidth <= r.clientWidth + 2)).toBeTruthy();
+      expect(Math.abs(dimensions[0].y - dimensions[1].y)).toBeLessThanOrEqual(2);
+      expect(dimensions[1].x).toBeGreaterThan(dimensions[0].x);
+      expect(Math.abs(dimensions[2].y - dimensions[3].y)).toBeLessThanOrEqual(2);
+      expect(dimensions[2].y).toBeGreaterThan(dimensions[0].y);
+      await expect(page.getByRole("button", { name: "Send", exact: true })).toHaveCSS("background-color", "rgb(255, 229, 143)");
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: path.join(artifacts, view.name + ".png"), fullPage: true });
+      await page.getByRole("region", { name: "Ask Shepherd chat" }).screenshot({ path: path.join(artifacts, view.name + "-workspace.png") });
       const composer = page.getByRole("textbox", { name: "Your question" });
       await page.getByRole("button", { name: "Plan ministry growth" }).click();
       await expect(composer).toHaveValue(/measurable ministry growth goals/);
