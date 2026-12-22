@@ -1266,3 +1266,52 @@ test("Ask Shepherd permits appointed ministry leaders without exposing worship p
     } finally { await context.close(); }
   }
 });
+
+
+test("Choir Schedule renders published set lists for a signed-in member with no assignments", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const artifacts = path.join(ARTIFACTS, "choir-schedule-setlists");
+  mkdirSync(artifacts, { recursive: true });
+  // Existing isolated theme fixture: choir member/leader, one published service
+  // on December 13, 2026 with a song but no assigned team. No writes or sends.
+  for (const view of [
+    { name: "phone-light", width: 390, height: 844, theme: "light" },
+    { name: "phone-dark", width: 390, height: 844, theme: "dark" },
+    { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+    { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    try {
+      await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+      const page = await context.newPage();
+      await signIn(page);
+      const calendar = await page.request.get("/api/groups/choir-calendar?groupId=group-choir");
+      expect(calendar.status()).toBe(200);
+      const { payload } = await calendar.json();
+      expect(payload.events).toEqual(expect.arrayContaining([expect.objectContaining({
+        sourceType: "worship-plan", category: "service", serviceDate: "2026-12-13", serviceTime: "10:00",
+        songTitles: ["Synthetic song"], personalRoleLabel: null,
+      })]));
+      await page.goto("/groups/group-choir/my-schedule", { waitUntil: "domcontentloaded" });
+      const lists = page.getByRole("region", { name: "All set lists" });
+      await expect(lists.getByText("Synthetic song", { exact: true })).toBeVisible({ timeout: 30_000 });
+      await expect(lists.getByLabel("Month", { exact: true })).toHaveValue("2026-12");
+      await expect(lists.locator('time[datetime="2026-12-13"]')).toBeVisible();
+      await expect(lists.getByRole("link", { name: /Open set list & practice/ })).toHaveAttribute("href", "/worship/service?date=2026-12-13&time=10%3A00");
+      await expect(page.getByText("You have no upcoming worship assignments.", { exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "My Schedule", exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: /My assignments/ })).toHaveAttribute("href", "#my-worship-assignments");
+      if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+      else await expect(page.locator("html")).not.toHaveClass(/dark/);
+      await lists.getByLabel("Month", { exact: true }).selectOption("all");
+      await expect(lists.getByRole("heading", { name: "December 2026", exact: true })).toBeVisible();
+      await expect(lists.getByText("Synthetic song", { exact: true })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await page.evaluate(() => document.fonts.ready);
+      await lists.getByRole("heading", { name: "All set lists" }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(artifacts, view.name + "-schedule.png"), fullPage: true });
+    } finally {
+      await context.close();
+    }
+  }
+});
