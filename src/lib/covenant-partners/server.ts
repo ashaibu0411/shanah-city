@@ -26,6 +26,7 @@ import {
   isValidCovenantCommitmentCents,
   denverClock,
   duplicateActivePartnership,
+  pendingCovenantGroupMembers,
   firstName,
   commitmentLabel,
   financeSummaryDue,
@@ -58,6 +59,7 @@ import {
 import { COVENANT_SIGNATURE, pushBody, PUSH_TITLES, templateFor } from "@/lib/covenant-partners/templates";
 import { renderFinancePdf } from "@/lib/finance-team/pdf-layout";
 import { formatCents } from "@/lib/finance-team/money";
+import { presentMember } from "@/lib/finance-team/member-search";
 import { buildGroupProgress, canReadGroupProgress, GROUP_PROGRESS_PREFIX, projectGroupProgress } from "@/lib/covenant-partners/group-progress";
 
 export class CovenantInputError extends Error {}
@@ -250,6 +252,26 @@ export async function listCovenantPartners(actor: FinanceActor, periodKey: strin
       ...month,
     };
   });
+}
+
+/** Live, read-only roster projection. No enrollment, financial or notification writes. */
+export async function covenantPartnerDirectory(actor: FinanceActor, periodKey: string) {
+  assertCovenant(actor, "covenant_read");
+  const [partners, group] = await Promise.all([
+    listCovenantPartners(actor, periodKey),
+    prisma.group.findUnique({ where: { id: COVENANT_GROUP_ID }, select: { memberIds: true } }),
+  ]);
+  const memberIds = [...new Set(asIds(group?.memberIds))];
+  const members = memberIds.length
+    ? await prisma.user.findMany({
+        where: { id: { in: memberIds } },
+        select: { id: true, name: true, displayName: true, email: true, phone: true },
+        orderBy: { name: "asc" },
+      })
+    : [];
+  const pending = pendingCovenantGroupMembers(memberIds, members, partners.map(row => ({ userId: row.userId, inviteEmail: row.email })))
+    .map(presentMember);
+  return { partners, pendingCommitments: pending, canEnroll: allows(actor, "covenant_manage") && !financePreviewWritesBlocked() };
 }
 
 export async function getCovenantPartner(actor: FinanceActor, partnershipId: string, periodKey: string) {
