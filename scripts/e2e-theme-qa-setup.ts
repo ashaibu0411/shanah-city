@@ -11,6 +11,13 @@ export const THEME_QA_LEADER = {
   password: "ThemeQaLeader!local",
 };
 
+export const THEME_QA_FINANCE_ADMIN = {
+  id: "theme-qa-finance-admin",
+  email: "theme-qa-finance-admin@test.local",
+  name: "Synthetic Finance Admin",
+  password: "ThemeQaFinance!local",
+};
+
 export default async function globalSetup() {
   await prepareE2eIsolatedData();
   const file = join(E2E_DATA, "users.json");
@@ -37,8 +44,16 @@ export default async function globalSetup() {
     createdAt: now,
     updatedAt: now,
   });
+  users.push({ ...users[users.length - 1], id: THEME_QA_FINANCE_ADMIN.id, name: THEME_QA_FINANCE_ADMIN.name, email: THEME_QA_FINANCE_ADMIN.email, passwordHash: await bcrypt.hash(THEME_QA_FINANCE_ADMIN.password, 10), family: [] });
   writeFileSync(file, JSON.stringify(users, null, 2));
   seedThemeQaFixtures();
+  const groupsFile = join(E2E_DATA, "groups.json");
+  const groups = JSON.parse(readFileSync(groupsFile, "utf8")) as Array<Record<string, unknown>>;
+  const adminGroup = groups.find(group => group.id === "group-admin");
+  if (!adminGroup) throw new Error("Synthetic admin group missing.");
+  adminGroup.memberIds = [THEME_QA_FINANCE_ADMIN.id];
+  // Keep the authorization fixture separate from all ordinary QA accounts.
+  writeFileSync(groupsFile, JSON.stringify(groups, null, 2));
   const stampDir = join(process.cwd(), "test-results", "theme-qa");
   mkdirSync(stampDir, { recursive: true });
   const keepResults = process.env.THEME_QA_KEEP_RESULTS === "1" || existsSync(join(stampDir, ".keep"));
