@@ -78,7 +78,7 @@ function MemberShortcuts({ userId }: { userId: string }) {
       {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error} {!view && <button type="button" className={controlStyle} onClick={() => void refresh()}>Retry</button>}</p>}
       {!!view && <>
         {!tiles.length && !editing && <p className="mb-2 text-sm text-[#62594b] dark:text-[#d1d5db]">Pin the pages you use most to open them in one tap.</p>}
-        {!!visible.length && <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{visible.map(item => <ShortcutTile key={item.path} item={item} pinned={pinned.has(item.path)} />)}</div>}
+        {!!visible.length && <div data-testid="home-shortcuts-grid" className="grid grid-cols-1 gap-2 min-[390px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">{visible.map(item => <ShortcutTile key={item.path} item={item} pinned={pinned.has(item.path)} />)}</div>}
         {tiles.length > 6 && <button type="button" className={controlStyle} onClick={() => setShowAll(value => !value)}>{showAll ? "Show fewer" : "View all shortcuts"}</button>}
         {!editing && !!view.suggested.length && <p className="mt-2 text-xs text-[#62594b] dark:text-[#d1d5db]">Suggested for you • Pin your favorites in Edit shortcuts.</p>}
         {!editing && !!view.recent.length && <div className="mt-3 border-t border-[#e5dbca] pt-3 dark:border-[#465064]"><h3 className="mb-1 text-xs font-semibold text-[#62594b] dark:text-[#d1d5db]">Recently visited</h3>
