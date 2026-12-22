@@ -63,3 +63,8 @@ export function choirScheduleSetlistMonths(events: ChoirCalendarEvent[], current
     months: months.map((month) => ({ month, events: grouped.get(month)! })),
   };
 }
+
+/** Upcoming published set lists include today's Denver date; older dates remain available through history. */
+export function upcomingChoirSetlists(events: ChoirCalendarEvent[], todayKey: string) {
+  return filterChoirCalendarEvents(events, "setlists").filter(event => event.dateKey >= todayKey);
+}

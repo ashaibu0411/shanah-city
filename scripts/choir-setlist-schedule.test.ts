@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { categoryFilterToParam, parseCalendarCategoryFilter, filterChoirCalendarEvents, choirEventsForMonth, choirScheduleSetlistMonths, partitionChoirScheduleRecipients } from "../src/lib/choir-calendar-url";
+import { categoryFilterToParam, parseCalendarCategoryFilter, filterChoirCalendarEvents, choirEventsForMonth, choirScheduleSetlistMonths, upcomingChoirSetlists, partitionChoirScheduleRecipients } from "../src/lib/choir-calendar-url";
 import type { ChoirCalendarEvent } from "../src/lib/choir-calendar-types";
 const event = (id: string, dateKey: string, category: ChoirCalendarEvent["category"], sourceType: ChoirCalendarEvent["sourceType"], mine = false): ChoirCalendarEvent => ({
   id, sourceId: id, dateKey, category, sourceType, title: id, timeLabel: "10 AM", location: "Church", detailHref: "/", startsAtMs: Date.parse(dateKey), personalRoleLabel: mine ? "Vocals" : null, personalStatus: mine ? "assigned" : null,
@@ -39,3 +39,8 @@ assert.match(setlistsSource, /worshipMemberServicePath\(\{ serviceDate: event.se
 assert.match(setlistsSource, /event.songTitles.map/);
 assert.match(setlistsSource, /All months/);
 console.log("Schedule page published set lists and month selection regressions passed");
+
+assert.deepEqual(upcomingChoirSetlists(records, "2027-01-04").map(e=>e.id), ["future","second"]);
+assert.ok(upcomingChoirSetlists(records, "2027-01-03").some(e=>e.id==="first"));
+assert.deepEqual(upcomingChoirSetlists(records, "2027-03-01"), []);
+assert.match(readFileSync("src/components/groups/choir/calendar/ChoirWorshipCalendarPage.tsx","utf8"), /upcomingChoirSetlists\(events, denverToday.dateKey\)/);

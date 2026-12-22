@@ -1292,10 +1292,11 @@ test("Choir Schedule renders published set lists for a signed-in member with no 
         sourceType: "worship-plan", category: "service", serviceDate: "2026-12-13", serviceTime: "10:00",
         songTitles: ["Synthetic song"], personalRoleLabel: null,
       })]));
+      await page.clock.setFixedTime(new Date("2026-12-12T19:00:00Z"));
       await page.goto("/groups/group-choir/my-schedule", { waitUntil: "domcontentloaded" });
       const lists = page.getByRole("region", { name: "All set lists" });
       await expect(lists.getByText("Synthetic song", { exact: true })).toBeVisible({ timeout: 30_000 });
-      await expect(lists.getByLabel("Month", { exact: true })).toHaveValue("2026-12");
+      await expect(lists.getByLabel("Month", { exact: true })).toHaveValue("upcoming");
       const dateTile = lists.locator('time[datetime="2026-12-13"]');
       await expect(dateTile).toBeVisible();
       await expect(dateTile).toHaveCSS("flex-direction", "column");
@@ -1317,6 +1318,20 @@ test("Choir Schedule renders published set lists for a signed-in member with no 
       await page.evaluate(() => document.fonts.ready);
       await lists.getByRole("heading", { name: "All set lists" }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(artifacts, view.name + "-schedule.png"), fullPage: true });
+      if (view.name === "phone-light") {
+        await page.clock.setFixedTime(new Date("2026-12-22T19:00:00Z"));
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await expect(lists.getByText("No upcoming published set lists.", { exact: true })).toBeVisible({ timeout: 30_000 });
+        await expect(lists.getByText("Synthetic song", { exact: true })).toHaveCount(0);
+        await lists.getByLabel("Month", { exact: true }).selectOption("all");
+        await expect(lists.getByText("Synthetic song", { exact: true })).toBeVisible();
+        await page.goto("/groups/group-choir/calendar", { waitUntil: "domcontentloaded" });
+        const monthly = page.getByRole("region", { name: "Monthly schedule" });
+        await expect(monthly.getByText("No upcoming set lists for this period.", { exact: true })).toBeVisible({ timeout: 30_000 });
+        await expect(monthly.getByText("Synthetic song", { exact: true })).toHaveCount(0);
+        await page.getByRole("button", { name: "Show past set lists", exact: true }).click();
+        await expect(monthly.getByText("Synthetic song", { exact: true })).toBeVisible();
+      }
     } finally {
       await context.close();
     }
