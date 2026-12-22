@@ -4,7 +4,7 @@ import Link from "next/link";
  * Shown when a signed-in member opens a vision deep link without an assignment.
  * Does not reveal proposal text, comments, or publication status.
  */
-export function VisionAccessGate() {
+export function VisionAccessGate({ signedInEmail }: { signedInEmail?: string } = {}) {
   const panel =
     "min-w-0 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-600 dark:bg-slate-800 sm:p-10";
 
@@ -23,9 +23,9 @@ export function VisionAccessGate() {
           This proposal is available only to invited leaders.
         </p>
         <p className="font-medium text-slate-700 dark:text-slate-100">
-          If someone shared a link with you, sign-in alone does not grant access. Ask the Senior Pastor
-          to invite your Shanah City account through Vision Center, then open the same link again.
+          A copied link does not grant access. Ask the Senior Pastor to invite the exact account you use in Shanah City, then reopen this same link.
         </p>
+        {signedInEmail && <p className="rounded-xl border border-slate-200 p-4 text-sm break-all dark:border-slate-600">Signed in as <strong>{signedInEmail}</strong>. Confirm this is the account the Pastor invited.</p>}
         <p className="text-base font-semibold leading-[1.7] text-slate-600 dark:text-slate-200">
           Review comments and unpublished drafts stay private and are never exposed through a share link.
         </p>

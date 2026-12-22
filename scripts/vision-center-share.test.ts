@@ -26,7 +26,7 @@ assert.equal(visionShareDocumentTitle("Kids Ministry"), "Shanah City — Kids Mi
 
 assert.match(planPage, /VisionAccessGate/);
 assert.match(planPage, /visionPlan\.findUnique/);
-assert.match(planPage, /return <VisionAccessGate \/>/);
+assert.match(planPage, /if \(!\(await canReadVision\(planId, user\.id, isOwner\)\)\) return <VisionAccessGate signedInEmail=\{user\.email\} \/>/);
 
 assert.match(hub, /VisionShareButton/);
 assert.doesNotMatch(hub, /Copy private review link/);
@@ -38,6 +38,8 @@ assert.match(shareUi, /Copy link/);
 assert.match(shareUi, /Copy invitation/);
 assert.doesNotMatch(shareUi, /whatsAppShareUrl/);
 
-assert.match(gate, /sign-in alone does not grant access/i);
+assert.match(gate, /A copied link does not grant access/i);
+assert.match(gate, /invite the exact account you use in Shanah City/i);
+assert.match(gate, /Signed in as <strong>\{signedInEmail\}<\/strong>/);
 
 console.log("Vision Center external share regression checks passed.");

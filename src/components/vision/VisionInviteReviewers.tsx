@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 
 type Member = { id: string; name: string; email: string };
 
-export function VisionInviteReviewers({ planId, assignedIds, onInvited }: {
+export function VisionInviteReviewers({ planId, assignedIds, onInvited, onSelectionChange, onAccessConfirmed }: {
   planId: string;
   assignedIds: string[];
   onInvited?: () => Promise<void>;
+  onSelectionChange?: (count: number) => void;
+  onAccessConfirmed?: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Member[]>([]);
@@ -19,6 +21,8 @@ export function VisionInviteReviewers({ planId, assignedIds, onInvited }: {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const assigned = new Set([...assignedIds, ...granted]);
+
+  useEffect(() => { onSelectionChange?.(selected.length); }, [selected.length, onSelectionChange]);
 
   useEffect(() => {
     setResults([]);
@@ -54,6 +58,8 @@ export function VisionInviteReviewers({ planId, assignedIds, onInvited }: {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to grant access.");
+      if (result.invitedCount + result.existingCount !== userIds.length) throw new Error("Could not verify access for every selected account. Retry before sharing.");
+      onAccessConfirmed?.();
       setGranted(previous => [...previous, ...userIds]);
       setSelected([]); setQuery(""); setResults([]);
       setNotice(`Private review access confirmed for ${userIds.length} selected account(s). ${result.invitedCount} new invitation notification(s) requested; ${result.existingCount} already had access. Share the link below if needed.`);
@@ -93,7 +99,7 @@ export function VisionInviteReviewers({ planId, assignedIds, onInvited }: {
           <button type="button" disabled={sending} className="min-h-11 px-2 text-sm font-semibold underline" aria-label={"Remove " + member.name} onClick={() => setSelected(previous => previous.filter(item => item.id !== member.id))}>Remove</button>
         </li>)}
       </ul>}
-      <p className="text-sm text-slate-600 dark:text-slate-300">Only these selected accounts receive access. An invitation does not grant ministry administration privileges.</p>
+      <p className="text-sm text-slate-600 dark:text-slate-300">Confirm each email matches the leader’s sign-in account. Only selected accounts receive access; an invitation does not grant ministry administration privileges.</p>
       <button type="button" disabled={!selected.length || sending} onClick={() => void invite()}
         className="min-h-11 w-full rounded-lg bg-[#39312b] px-4 py-3 text-sm font-bold text-white disabled:opacity-50 dark:bg-[#e8d7b5] dark:text-[#302922]">
         {sending ? "Inviting…" : `Invite & share · ${selected.length} recipient${selected.length === 1 ? "" : "s"}`}

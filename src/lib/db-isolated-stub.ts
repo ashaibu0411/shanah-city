@@ -156,11 +156,13 @@ function isolatedModel(model: string) {
             const assignment = { id: "theme-qa-vision-partner-a", userId: assignedReviewer, status: "assigned" };
             if (model === "visionAssignment" && query?.where?.planId_userId) {
               const key = query.where.planId_userId;
-              return key.planId === "theme-qa-vision-a" && key.userId === assignedReviewer ? assignment : null;
+              return ["theme-qa-vision-a", "theme-qa-vision-couples"].includes(key.planId ?? "") && key.userId === assignedReviewer ? assignment : null;
             }
-            const plan = model === "visionPlan" ? meetingPlans.find(row => row.id === id) : undefined;
+            const couples = { id: "theme-qa-vision-couples", ministryKey: "power-couples", title: "Synthetic Power Couples Vision", status: "draft",
+              content: "01 · Synthetic Couples direction\nGatherings: Synthetic proposal.\n02 · Retreat\nSynthetic final paragraph.", assignments: [], comments: [] };
+            const plan = model === "visionPlan" ? (id === couples.id ? couples : meetingPlans.find(row => row.id === id)) : undefined;
             if (plan) {
-              const assignments = [...plan.assignments, ...(plan.id === "theme-qa-vision-a" ? [assignment] : [])];
+              const assignments = [...plan.assignments, ...(["theme-qa-vision-a", "theme-qa-vision-couples"].includes(plan.id) ? [assignment] : [])];
               const ownUser = typeof query?.include?.assignments === "object" ? query.include.assignments.where?.userId : undefined;
               return { ...plan, summary: "Synthetic ministry direction for isolated discussion QA.", version: 1, assignments: ownUser ? assignments.filter(row => row.userId === ownUser) : assignments, audits: [] };
             }

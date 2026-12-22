@@ -32,6 +32,6 @@ export default async function VisionPlanPage({
   if (!planId) notFound();
   const exists = await prisma.visionPlan.findUnique({ where: { id: planId }, select: { id: true } });
   if (!exists) notFound();
-  if (!(await canReadVision(planId, user.id, isOwner))) return <VisionAccessGate />;
+  if (!(await canReadVision(planId, user.id, isOwner))) return <VisionAccessGate signedInEmail={user.email} />;
   return <VisionCenterHub owner={isOwner} planId={planId} discussion={discussion} commentId={commentId} />;
 }

@@ -37,6 +37,9 @@ export function VisionShareButton({
   className = "",
 }: VisionShareButtonProps) {
   const [busy, setBusy] = useState(false);
+  const [pendingRecipients, setPendingRecipients] = useState(0);
+  const [confirmedAccess, setConfirmedAccess] = useState(false);
+  const canCopy = !canInvite || ((assignedIds.length > 0 || confirmedAccess) && pendingRecipients === 0);
   const [linkCopied, setLinkCopied] = useState(false);
   const [invitationCopied, setInvitationCopied] = useState(false);
 
@@ -100,26 +103,27 @@ export function VisionShareButton({
   return (
     <section
       className={
-        "w-full min-w-0 rounded-2xl border border-blue-200 bg-blue-50/50 p-5 sm:p-6 " + className
+        "w-full min-w-0 rounded-2xl border border-blue-200 bg-blue-50/50 p-5 sm:p-6 dark:border-slate-600 dark:bg-slate-900/80 " + className
       }
       aria-label="Share vision proposal"
     >
       <h3 className="text-xl font-extrabold text-slate-950 dark:text-white">Share Vision</h3>
       <p className="mt-2 text-sm font-medium leading-relaxed text-slate-700 dark:text-slate-200">
-        {canInvite ? "Choose registered leaders below to grant private access and send their invitation. Already invited? You can also share the link." : "Share this link only with assigned leaders. Signing in does not grant access."}
+        {canInvite ? "Select the exact Shanah City accounts your leaders use, then Invite & share. This grants access before opening the link. Copying a link alone does not invite anyone." : "Share this link only with assigned leaders. Signing in does not grant access."}
       </p>
-      {canInvite && <VisionInviteReviewers key={planId} planId={planId} assignedIds={assignedIds} onInvited={onInvited} />}
+      {canInvite && <VisionInviteReviewers key={planId} planId={planId} assignedIds={assignedIds} onInvited={onInvited} onSelectionChange={setPendingRecipients} onAccessConfirmed={() => setConfirmedAccess(true)} />}
+      {canInvite && <p className="mt-4 text-sm font-semibold text-slate-700 dark:text-slate-200">{pendingRecipients > 0 ? "Finish inviting the selected accounts before sharing a link." : canCopy ? "Link is available for invited accounts only. Leaders must sign in with that same account." : "Invite at least one registered leader to unlock sharing."}</p>}
       <div className="mt-4 flex flex-wrap gap-3">
-        <button type="button" className={primary} disabled={busy} onClick={() => void shareNative()}>
+        <button type="button" className={primary} disabled={busy || !canCopy} onClick={() => void shareNative()}>
           Share link with invited leaders
         </button>
-        <button type="button" className={secondary} disabled={busy} onClick={() => void copyText(shareUrl, "link")}>
+        <button type="button" className={secondary} disabled={busy || !canCopy} onClick={() => void copyText(shareUrl, "link")}>
           {linkCopied ? "Link copied" : "Copy link"}
         </button>
         <button
           type="button"
           className={secondary}
-          disabled={busy}
+          disabled={busy || !canCopy}
           onClick={() => void copyText(invitation, "invitation")}
         >
           {invitationCopied ? "Invitation copied" : "Copy invitation"}
