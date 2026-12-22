@@ -103,7 +103,7 @@ export function VisionShareButton({
   return (
     <section
       className={
-        "w-full min-w-0 rounded-2xl border border-blue-200 bg-blue-50/50 p-5 sm:p-6 " + className
+        "w-full min-w-0 rounded-2xl border border-blue-200 bg-blue-50/50 p-5 sm:p-6 dark:border-slate-600 dark:bg-slate-900/80 " + className
       }
       aria-label="Share vision proposal"
     >
