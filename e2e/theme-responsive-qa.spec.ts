@@ -1296,7 +1296,14 @@ test("Choir Schedule renders published set lists for a signed-in member with no 
       const lists = page.getByRole("region", { name: "All set lists" });
       await expect(lists.getByText("Synthetic song", { exact: true })).toBeVisible({ timeout: 30_000 });
       await expect(lists.getByLabel("Month", { exact: true })).toHaveValue("2026-12");
-      await expect(lists.locator('time[datetime="2026-12-13"]')).toBeVisible();
+      const dateTile = lists.locator('time[datetime="2026-12-13"]');
+      await expect(dateTile).toBeVisible();
+      await expect(dateTile).toHaveCSS("flex-direction", "column");
+      await expect(dateTile).toHaveCSS("border-radius", "12px");
+      expect(await dateTile.evaluate(el => {
+        const parts = Array.from(el.children).map(child => child.getBoundingClientRect());
+        return parts.length === 3 && parts[0].bottom <= parts[1].top && parts[1].bottom <= parts[2].top;
+      })).toBeTruthy();
       await expect(lists.getByRole("link", { name: /Open set list & practice/ })).toHaveAttribute("href", "/worship/service?date=2026-12-13&time=10%3A00");
       await expect(page.getByText("You have no upcoming worship assignments.", { exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { name: "My Schedule", exact: true })).toBeVisible();

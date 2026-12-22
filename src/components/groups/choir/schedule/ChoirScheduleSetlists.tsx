@@ -19,10 +19,10 @@ function SetlistCard({ event }: { event: ChoirCalendarEvent }) {
   return (
     <li className="choir-card p-3 sm:p-4">
       <Link href={href} className="flex items-start gap-3 rounded-lg text-left">
-        <time dateTime={event.dateKey} className="choir-calendar-event-date shrink-0">
-          <span className="choir-calendar-event-month">{date.toLocaleDateString("en-US", { month: "short" }).toUpperCase()}</span>
-          <span className="choir-calendar-event-day">{date.getDate()}</span>
-          <span className="choir-calendar-event-dow">{date.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase()}</span>
+        <time dateTime={event.dateKey} className="choir-calendar-event-date flex min-h-[66px] w-[54px] shrink-0 flex-col items-center justify-center gap-[3px] rounded-xl border border-[var(--choir-border)] bg-[var(--choir-surface-soft)] px-1 py-1.5 leading-[1.1]">
+          <span className="choir-calendar-event-month text-[10px] font-extrabold text-[var(--choir-muted)]">{date.toLocaleDateString("en-US", { month: "short" }).toUpperCase()}</span>
+          <span className="choir-calendar-event-day text-2xl font-extrabold text-[var(--choir-heading)]">{date.getDate()}</span>
+          <span className="choir-calendar-event-dow text-[10px] font-bold text-[var(--choir-muted)]">{date.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase()}</span>
         </time>
         <div className="min-w-0 flex-1">
           <p className="break-words font-semibold text-[var(--choir-heading)]">{event.title}</p>
