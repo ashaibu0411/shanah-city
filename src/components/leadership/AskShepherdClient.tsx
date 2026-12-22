@@ -289,7 +289,7 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
   }
 
   const control = "min-h-[44px] rounded-lg border border-night-200 px-3 py-2 text-sm font-medium text-night-800 transition hover:bg-sand-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b762d] disabled:opacity-50";
-  const selectStyle = "mt-1 w-full min-w-0 rounded-lg border border-night-200 bg-white px-3 py-2 text-sm text-night-900";
+  const selectStyle = "mt-1 min-h-[44px] w-full min-w-0 rounded-lg border border-night-200 bg-white px-3 py-2 text-sm text-night-900";
   const hasResponse = messages.some(m => m.role === "assistant");
 
   function chooseStarter(starter: typeof STARTERS[number]) {
@@ -358,17 +358,17 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
             <form onSubmit={e => { e.preventDefault(); void send(); }} className="rounded-xl border border-night-300 bg-white p-3 focus-within:border-[#9b762d]">
               <label htmlFor="shepherd-message" className="sr-only">Your question</label>
               <textarea id="shepherd-message" ref={composerRef}
-                className="min-h-[88px] w-full resize-y bg-white text-[16px] leading-relaxed text-night-900 outline-none"
+                className="min-h-[88px] w-full resize-y bg-white text-[16px] leading-relaxed text-night-900 placeholder:text-night-600 outline-none"
                 placeholder="Ask anything about leading your ministry…"
                 value={input} onChange={e => setInput(e.target.value)} disabled={busy} />
-              <div className="flex items-center justify-between gap-2 border-t border-night-200 pt-2">
-                <label className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-xs font-medium text-night-700 sm:gap-2">
+              <div className="flex flex-col items-stretch gap-2 border-t border-night-200 pt-2 sm:flex-row sm:items-end sm:justify-between">
+                <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-night-700">
                   Topic
-                  <select className="min-h-[44px] min-w-0 max-w-full flex-1 rounded-lg border border-night-200 bg-white px-2 py-2 text-sm text-night-900" value={category} disabled={busy} onChange={e => setCategory(e.target.value)}>
+                  <select className="min-h-[44px] w-full min-w-0 rounded-lg border border-night-200 bg-white px-2 py-2 text-sm text-night-900" value={category} disabled={busy} onChange={e => setCategory(e.target.value)}>
                     {session.categories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
                   </select>
                 </label>
-                <button type="submit" className="min-h-[44px] shrink-0 rounded-lg bg-[#ffe58f] px-3 py-2 text-sm font-semibold text-[#29251e] sm:px-5 transition hover:bg-[#f4d66f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b762d] disabled:opacity-50" disabled={busy || !input.trim()}>
+                <button type="submit" className="min-h-[44px] shrink-0 self-end rounded-lg bg-[#ffe58f] px-3 py-2 text-sm font-semibold text-[#29251e] sm:px-5 transition hover:bg-[#f4d66f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b762d] disabled:opacity-50" disabled={busy || !input.trim()}>
                   {busy ? "Thinking…" : "Send"} <span aria-hidden="true" className="ml-1">↑</span>
                 </button>
               </div>

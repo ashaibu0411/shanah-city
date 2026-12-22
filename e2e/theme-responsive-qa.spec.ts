@@ -1178,6 +1178,14 @@ test("Ask Shepherd permits appointed ministry leaders without exposing worship p
       await page.getByRole("button", { name: "Plan ministry growth" }).click();
       await expect(composer).toHaveValue(/measurable ministry growth goals/);
       await expect(page.getByLabel("Topic")).toHaveValue("leadership-development");
+      const topicFits = await page.getByLabel("Topic").evaluate(select => {
+        const element = select as HTMLSelectElement;
+        const style = getComputedStyle(element);
+        const ctx = document.createElement("canvas").getContext("2d")!;
+        ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        return element.clientWidth >= ctx.measureText(element.selectedOptions[0].textContent ?? "").width + 36;
+      });
+      expect(topicFits).toBeTruthy();
       // Synthetic chat transport only: no provider call or real conversation.
       let attempts = 0;
       await page.route("**/api/leadership/ask-shepherd/leadership/chat", async route => {
@@ -1202,6 +1210,49 @@ test("Ask Shepherd permits appointed ministry leaders without exposing worship p
       await page.screenshot({ path: path.join(artifacts, view.name + "-conversation.png"), fullPage: true });
       await page.getByText("Ministry resources", { exact: true }).click();
       await expect(page.getByText("Biblical leadership foundations")).toBeVisible();
+      // Exercise the controls on one synthetic desktop session; save/load and clipboard use synthetic fixtures, never real records.
+      if (view.name === "desktop-light") {
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+            writeText: async (value: string) => { document.body.dataset.syntheticShepherdCopy = value; },
+          } });
+        });
+        await page.getByRole("button", { name: "Copy last response" }).click();
+        await expect(page.getByText("Response copied", { exact: true })).toBeVisible();
+        await expect(page.locator("body")).toHaveAttribute("data-synthetic-shepherd-copy", /Your 30-day plan/);
+        let saved = false;
+        let messages: { role: string; content: string }[] = [];
+        let clears = 0;
+        const title = "Synthetic leadership plan";
+        const id = "synthetic-shepherd-conversation";
+        await page.route("**/api/leadership/ask-shepherd/leadership/save", async route => {
+          const data = route.request().postDataJSON();
+          expect(data.title).toBe(title);
+          expect(data.messages).toHaveLength(2);
+          messages = data.messages;
+          saved = true;
+          await route.fulfill({ status: 200, json: { ok: true } });
+        });
+        await page.route("**/api/leadership/ask-shepherd/leadership/conversations", async route => {
+          await route.fulfill({ json: { conversations: saved ? [{ id, title, category: "leadership-development", savedToLibrary: true, updatedAt: "2026-12-21T00:00:00Z" }] : [] } });
+        });
+        await page.route("**/api/leadership/ask-shepherd/leadership/conversations/" + id, async route => {
+          await route.fulfill({ json: { conversation: { id, messages } } });
+        });
+        await page.route("**/api/leadership/ask-shepherd/leadership/session/clear-ephemeral-team-context", async route => {
+          clears++;
+          await route.fulfill({ json: { ok: true } });
+        });
+        page.once("dialog", dialog => dialog.accept(title));
+        await page.getByRole("button", { name: "Save to library" }).click();
+        await expect(page.getByRole("button", { name: title })).toBeVisible();
+        await expect(page.getByText("How can I help you lead today?")).toBeVisible();
+        await page.getByRole("button", { name: title }).click();
+        await expect(page.getByRole("log", { name: "Ask Shepherd conversation" })).toContainText("Your 30-day plan");
+        await page.getByRole("button", { name: "New chat", exact: true }).click();
+        await expect(page.getByText("How can I help you lead today?")).toBeVisible();
+        expect(clears).toBe(2);
+      }
     } finally { await context.close(); }
   }
   for (const entry of [
