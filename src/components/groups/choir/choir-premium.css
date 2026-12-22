@@ -1545,7 +1545,7 @@ html.dark .choir-group-home {
 
 .choir-calendar-page .choir-calendar-event-card {
   display: grid;
-  grid-template-columns: auto auto 1fr auto auto;
+  grid-template-columns: 60px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 10px;
   border-radius: 16px;
@@ -1563,7 +1563,13 @@ html.dark .choir-group-home {
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 42px;
+  justify-content: center;
+  min-height: 66px;
+  gap: 3px;
+  border: 1px solid var(--choir-border);
+  border-radius: 12px;
+  background: var(--choir-surface-soft);
+  padding: 6px 4px;
   line-height: 1.1;
 }
 
@@ -1574,7 +1580,7 @@ html.dark .choir-group-home {
 }
 
 .choir-calendar-page .choir-calendar-event-day {
-  font-size: 1.25rem;
+  font-size: 1.5rem;
   font-weight: 800;
   color: var(--choir-heading);
 }
@@ -1585,14 +1591,8 @@ html.dark .choir-group-home {
   color: var(--choir-muted);
 }
 
-.choir-calendar-page .choir-calendar-event-thumb {
-  border-radius: 10px;
-  object-fit: cover;
-  height: 52px;
-  width: 52px;
-}
-
 .choir-calendar-page .choir-calendar-event-title {
+  overflow-wrap: anywhere;
   font-size: 15px;
   font-weight: 800;
   color: var(--choir-heading);

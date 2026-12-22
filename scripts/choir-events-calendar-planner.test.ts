@@ -81,4 +81,21 @@ const server = readFileSync("src/lib/choir-service-schedule-server.ts", "utf8");
 assert.match(server, /title: programLabel\(config, entry\.program\)/);
 const notify = readFileSync("src/lib/choir-notify-server.ts", "utf8");
 assert.match(notify, /programLabel\(config, input\.entry\.program\)/);
+// Every calendar event category uses a single date tile, not a decorative photo.
+const calendarCard = readFileSync("src/components/groups/choir/calendar/ChoirEventCard.tsx", "utf8");
+assert.doesNotMatch(calendarCard, /next\/image|<Image\b|<img\b|CHOIR_HERO_IMAGE_PATH|event-thumb/);
+assert.equal((calendarCard.match(/className="choir-calendar-event-date"/g) ?? []).length, 1);
+assert.match(calendarCard, /<time dateTime=\{event\.dateKey\}/);
+assert.match(calendarCard, /new Date\(\x60\$\{event\.dateKey\}T12:00:00\x60\)/);
+for (const part of ["month", "day", "dow"]) {
+  assert.match(calendarCard, new RegExp("choir-calendar-event-" + part));
+}
+assert.match(calendarCard, /BADGE_LABEL\[event\.category\]/);
+for (const view of ["ChoirWorshipCalendarPage", "ChoirRehearsalsListView"]) {
+  assert.match(readFileSync("src/components/groups/choir/calendar/" + view + ".tsx", "utf8"), /<ChoirEventCard\b/);
+}
+const calendarCss = readFileSync("src/components/groups/choir/choir-premium.css", "utf8");
+assert.doesNotMatch(calendarCss, /\.choir-calendar-event-thumb\b/);
+assert.match(calendarCss, /\.choir-calendar-event-card \{[^}]*grid-template-columns: 60px minmax\(0, 1fr\) auto auto;/);
+assert.match(calendarCss, /\.choir-calendar-event-date \{[^}]*background: var\(--choir-surface-soft\)/);
 console.log("choir-events-calendar-planner.test.ts OK");
