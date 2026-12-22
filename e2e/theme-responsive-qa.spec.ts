@@ -1310,12 +1310,19 @@ test("Choir Schedule renders published set lists for a signed-in member with no 
       const { payload } = await calendar.json();
       expect(payload.events).toEqual(expect.arrayContaining([expect.objectContaining({
         sourceType: "worship-plan", category: "service", serviceDate: "2026-12-13", serviceTime: "10:00",
-        songTitles: ["Synthetic song"], personalRoleLabel: null,
+        songTitles: ["Synthetic song"], songLeaderNames: ["Synthetic Song Leader"], personalRoleLabel: null,
       })]));
       await page.clock.setFixedTime(new Date("2026-12-12T19:00:00Z"));
       await page.goto("/groups/group-choir/my-schedule", { waitUntil: "domcontentloaded" });
       const lists = page.getByRole("region", { name: "All set lists" });
-      await expect(lists.getByText("Synthetic song", { exact: true })).toBeVisible({ timeout: 30_000 });
+      const publishedCard = lists.locator("details").filter({ has: page.locator('time[datetime="2026-12-13"]') });
+      await expect(publishedCard.locator("summary")).toBeVisible({ timeout: 30_000 });
+      await expect(lists.getByText("Synthetic song", { exact: true })).toBeHidden();
+      await publishedCard.locator("summary").click();
+      await expect(publishedCard).toHaveAttribute("open", "");
+      await expect(lists.getByText("Synthetic song", { exact: true })).toBeVisible();
+      await expect(lists.getByText("Led by Synthetic Song Leader", { exact: true })).toBeVisible();
+      await expect(page).toHaveURL(/\/groups\/group-choir\/my-schedule$/);
       await expect(lists.getByLabel("Month", { exact: true })).toHaveValue("upcoming");
       const dateTile = lists.locator('time[datetime="2026-12-13"]');
       await expect(dateTile).toBeVisible();
@@ -1326,6 +1333,10 @@ test("Choir Schedule renders published set lists for a signed-in member with no 
         return parts.length === 3 && parts[0].bottom <= parts[1].top && parts[1].bottom <= parts[2].top;
       })).toBeTruthy();
       await expect(lists.getByRole("link", { name: /Open set list & practice/ })).toHaveAttribute("href", "/worship/service?date=2026-12-13&time=10%3A00");
+      await publishedCard.locator("summary").press("Enter");
+      await expect(lists.getByText("Synthetic song", { exact: true })).toBeHidden();
+      await publishedCard.locator("summary").press("Enter");
+      await expect(lists.getByText("Synthetic song", { exact: true })).toBeVisible();
       await expect(page.getByText("You have no upcoming worship assignments.", { exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { name: "My Schedule", exact: true })).toBeVisible();
       await expect(page.getByRole("link", { name: /My assignments/ })).toHaveAttribute("href", "#my-worship-assignments");
@@ -1344,6 +1355,7 @@ test("Choir Schedule renders published set lists for a signed-in member with no 
         await expect(lists.getByText("No upcoming published set lists.", { exact: true })).toBeVisible({ timeout: 30_000 });
         await expect(lists.getByText("Synthetic song", { exact: true })).toHaveCount(0);
         await lists.getByLabel("Month", { exact: true }).selectOption("all");
+        await publishedCard.locator("summary").click();
         await expect(lists.getByText("Synthetic song", { exact: true })).toBeVisible();
         // Real published plan stays in history; simulate the synced upcoming slots
         // returned by the same calendar endpoint used by the planner.
@@ -1351,6 +1363,7 @@ test("Choir Schedule renders published set lists for a signed-in member with no 
           id: "group-event-group-schedule-group-choir-fixture", sourceType: "group-event",
           sourceId: "group-schedule-group-choir-fixture", category: "service",
           title: "Synthetic January service", dateKey: "2027-01-03", timeLabel: "10:00 AM",
+          serviceLeaders: [{ name: "Synthetic Praise Leader", role: "Praise" }, { name: "Synthetic Worship Leader", role: "Worship" }],
           location: "Fixture church", startsAtMs: Date.parse("2027-01-03T17:00:00Z"),
           detailHref: "/groups/group-choir?calendar=1&event=group-schedule-group-choir-fixture",
         };
@@ -1361,9 +1374,19 @@ test("Choir Schedule renders published set lists for a signed-in member with no 
         await expect(lists.getByText("Synthetic January service", { exact: true })).toBeVisible({ timeout: 30_000 });
         await expect(lists.getByText("Set list not yet published.", { exact: true })).toBeVisible();
         await expect(lists.getByText("Synthetic song", { exact: true })).toHaveCount(0);
-        await expect(lists.getByRole("link", { name: /View scheduled service/ })).toHaveAttribute("href", pendingService.detailHref);
+        const pendingCard = lists.locator("details").filter({ hasText: "Synthetic January service" });
+        await expect(pendingCard.getByText("Synthetic Praise Leader", { exact: true })).toBeHidden();
+        await pendingCard.locator("summary").click();
+        await expect(pendingCard.getByText("Synthetic Praise Leader", { exact: true })).toBeVisible();
+        await expect(pendingCard.getByText("Synthetic Worship Leader", { exact: true })).toBeVisible();
+        await expect(pendingCard.getByText("Songs will appear once the set list is published.", { exact: true })).toBeVisible();
+        await expect(page).toHaveURL(/\/groups\/group-choir\/my-schedule$/);
+        await pendingCard.locator("summary").click();
+        await expect(pendingCard.getByText("Synthetic Praise Leader", { exact: true })).toBeHidden();
         await lists.getByLabel("Month", { exact: true }).selectOption("2027-01");
         await expect(lists.getByText("Synthetic January service", { exact: true })).toBeVisible();
+        await pendingCard.locator("summary").click();
+        await expect(pendingCard.getByText("Synthetic Praise Leader", { exact: true })).toBeVisible();
         await page.screenshot({ path: path.join(artifacts, "phone-light-upcoming-service.png"), fullPage: true });
         await page.unroute("**/api/groups/choir-calendar?groupId=group-choir");
         await page.goto("/groups/group-choir/calendar", { waitUntil: "domcontentloaded" });

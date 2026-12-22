@@ -65,3 +65,10 @@ assert.ok(!includedMonths.months.some(m=>m.events.some(e=>e.id==="expired")));
 assert.match(setlistsSource,/Set list not yet published/);
 assert.match(setlistsSource,/View scheduled service/);
 console.log("Upcoming choir service slots, unpublished status, history and deduplication passed");
+
+assert.match(setlistsSource, /<details className="group">/);
+assert.match(setlistsSource, /<summary className=/);
+assert.match(setlistsSource, /event\.serviceLeaders\.map/);
+assert.match(setlistsSource, /event\.songLeaderNames\?\.\[index\]/);
+assert.match(setlistsSource, /isPublished && event\.songTitles\?\.length/);
+console.log("Inline service disclosure preserves publication gate and practice action");

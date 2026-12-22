@@ -290,7 +290,7 @@ export function seedThemeQaFixtures() {
       serviceType: "sunday",
       title: "Synthetic service",
       status: "published",
-      songs: [{ id: "theme-qa-song", title: "Synthetic song", key: "G" }],
+      songs: [{ id: "theme-qa-song", title: "Synthetic song", key: "G", leaderName: "Synthetic Song Leader" }],
       team: [],
       createdBy: leader,
       createdByName: "Theme QA Leader",

@@ -24,13 +24,21 @@ const current = plan(date(10), "10:00", "published", "First service", [assignmen
 const second = plan(date(10), "19:00", "published", "Second service", [assignment("qa-alex")]);
 const future = plan(date(70), "10:00", "published", "Future", [assignment("qa-same-name")]);
 const draft = plan(date(12), "10:00", "draft", "Private draft", [assignment("qa-alex")]);
+current.songs[0].leaderName = "Synthetic Song Leader";
+second.songs[0].leaderUserId = "qa-alex";
+draft.songs[0].leaderName = "PRIVATE DRAFT LEADER";
 const plans = [old, current, second, future, draft];
 const group = { id: groupId, name: "Synthetic choir", memberIds: [...members, "qa-alex"], adminIds: ["qa-leader"] };
 const fixture = { group, users, plans, calls: [], inbox: [], chat: [], listQueries: [], date: date(10), pendingDate: date(90) };
+fixture.schedules = [
+  {id:"january", groupId, serviceDate:fixture.pendingDate, serviceTime:"10:00", assignments:[{personName:"Synthetic Praise Leader",role:"praise"}, {personName:"Synthetic Worship Leader",role:"worship"}, {personName:"Synthetic Praise Leader",role:"praise"}], notes:"PRIVATE ATTIRE NOTE"},
+  {id:"published", groupId, serviceDate:fixture.date, serviceTime:"10:00", assignments:[{personName:"Synthetic Ministration Leader",role:"ministration-song"}]},
+];
 globalThis.__choirScheduleFixture = fixture;
 const f = "globalThis.__choirScheduleFixture";
 const empty = "export const unused = null;";
 const stub = {
+  "choir-service-schedule-server": `export const listGroupServiceSchedules = async groupId => ${f}.schedules.filter(row => row.groupId === groupId);`,
   "admin-access-server": "export const canManageAsAdmin = async () => false;",
   "group-server": `export const getGroups = async () => [${f}.group]; export const getGroupDetail = async (groupId, id) => groupId === ${f}.group.id ? {...${f}.group, isMember: ${f}.group.memberIds.includes(id)} : null;`,
   "ministry-readiness-server": "export const isMemberTrainingRequired = async () => false;",
@@ -89,10 +97,18 @@ try {
   const pending = scheduleWithFutureSlots.find(e=>e.sourceId==="group-schedule-group-choir-january");
   assert.ok(pending && pending.category==="service" && pending.sourceType==="group-event");
   assert.equal(pending.songTitles,undefined);
+  assert.equal(pending.songLeaderNames,undefined);
+  assert.deepEqual(pending.serviceLeaders,[{name:"Synthetic Praise Leader",role:"Praise"},{name:"Synthetic Worship Leader",role:"Worship"}]);
+  assert.ok(!JSON.stringify(pending.serviceLeaders).includes("PRIVATE ATTIRE NOTE"));
+  assert.ok(!JSON.stringify(calendar.events).includes("PRIVATE DRAFT LEADER"));
   assert.ok(!scheduleWithFutureSlots.some(e=>e.sourceId==="group-schedule-group-choir-published"));
 
   assert.ok(fixture.listQueries.some(q=>q.status==="published"&&!q.since));
   assert.deepEqual(published.find(e=>e.dateKey===current.serviceDate&&e.serviceTime==="10:00").songTitles,["First service song"]);
+  assert.deepEqual(published.find(e=>e.dateKey===current.serviceDate&&e.serviceTime==="10:00").songLeaderNames,["Synthetic Song Leader"]);
+  assert.deepEqual(published.find(e=>e.dateKey===current.serviceDate&&e.serviceTime==="10:00").serviceLeaders,[{name:"Synthetic Ministration Leader",role:"Ministration song"}]);
+  assert.deepEqual(published.find(e=>e.dateKey===current.serviceDate&&e.serviceTime==="19:00").songLeaderNames,["Synthetic Same Name"]);
+  assert.deepEqual(published.find(e=>e.dateKey===current.serviceDate&&e.serviceTime==="19:00").serviceLeaders,[]);
   assert.equal(published.find(e=>e.dateKey===old.serviceDate).songTitles[0],"Historical song");
   for (const p of [old,current,second,future]) {
     const [year,month] = p.serviceDate.split("-").map(Number);
