@@ -80,7 +80,7 @@ try {
   const {buildChoirSetlistPagePayload} = await import("../src/lib/choir-setlist-server.ts");
   const {buildChoirMySchedulePayload} = await import("../src/lib/choir-availability-server.ts");
   const {notifyChoirWorshipPlanPublished} = await import("../src/lib/choir-notify-server.ts");
-  const {filterChoirCalendarEvents,choirEventsForMonth} = await import("../src/lib/choir-calendar-url.ts");
+  const {filterChoirCalendarEvents,choirEventsForMonth,choirScheduleSetlistMonths} = await import("../src/lib/choir-calendar-url.ts");
   const calendar = await buildChoirCalendarPagePayload(person("qa-alex"),groupId,{includeHistory:true});
   const published = filterChoirCalendarEvents(calendar.events,"setlists");
   assert.equal(published.length,4);
@@ -100,6 +100,14 @@ try {
   assert.equal(setlists.services.length,4);
   assert.ok(setlists.services.every(e=>e.status==="published"));
   assert.equal(await buildChoirSetlistPagePayload(person("qa-outsider"),groupId),null);
+  const unassigned = await buildChoirMySchedulePayload(person("qa-no-device"),groupId);
+  assert.equal(unassigned.summary.upcomingCount,0);
+  const unassignedCalendar = await buildChoirCalendarPagePayload(person("qa-no-device"),groupId,{includeHistory:true});
+  const unassignedMonths = choirScheduleSetlistMonths(unassignedCalendar.events,current.serviceDate.slice(0,7));
+  const unassignedSetlists = unassignedMonths.months.flatMap(month=>month.events);
+  assert.equal(unassignedSetlists.length,4);
+  assert.ok(unassignedSetlists.every(e=>!e.personalRoleLabel && e.sourceType==="worship-plan" && e.category==="service"));
+  assert.deepEqual(unassignedSetlists.filter(e=>e.dateKey===current.serviceDate).map(e=>e.serviceTime),["10:00","19:00"]);
   const schedule = await buildChoirMySchedulePayload(person("qa-alex"),groupId);
   assert.deepEqual(schedule.summary,{upcomingCount:2,confirmedCount:1,awaitingConfirmationCount:1});
   assert.deepEqual(schedule.assignments.map(e=>[e.serviceTime,e.status]),[["10:00","confirmed"],["19:00","assigned"]]);

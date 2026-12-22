@@ -47,3 +47,19 @@ export function partitionChoirScheduleRecipients(memberIds: string[], assignedId
   const members = [...new Set(memberIds)];
   return { assigned: members.filter((id) => assigned.has(id)), others: members.filter((id) => !assigned.has(id)) };
 }
+
+/** Published service events grouped for the Schedule page, with the current month first when available. */
+export function choirScheduleSetlistMonths(events: ChoirCalendarEvent[], currentMonth: string) {
+  const grouped = new Map<string, ChoirCalendarEvent[]>();
+  for (const event of filterChoirCalendarEvents(events, "setlists").sort((a, b) => a.startsAtMs - b.startsAtMs)) {
+    const month = event.dateKey.slice(0, 7);
+    if (!grouped.has(month)) grouped.set(month, []);
+    grouped.get(month)!.push(event);
+  }
+  const months = [...grouped.keys()].sort();
+  const defaultMonth = months.find((month) => month >= currentMonth) ?? months[months.length - 1] ?? currentMonth;
+  return {
+    defaultMonth,
+    months: months.map((month) => ({ month, events: grouped.get(month)! })),
+  };
+}
