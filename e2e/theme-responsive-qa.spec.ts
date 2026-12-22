@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { auditThemeRoute, probesFor, writeRouteAudit } from "./theme-route-audit";
 import { E2E_USERS } from "./helpers/e2e-isolated-data";
-import { THEME_QA_LEADER } from "../scripts/e2e-theme-qa-setup";
+import { THEME_QA_LEADER, THEME_QA_FINANCE_ADMIN } from "../scripts/e2e-theme-qa-setup";
 import { visitableThemeRoutes } from "../scripts/theme-qa/inventory";
 import { outstandingVisitPaths } from "../scripts/theme-qa/fixtures";
 
@@ -1511,4 +1511,65 @@ test("My Shortcuts pin on mobile, persist in another session, and enforce member
     expect(view.options.some((item: {path: string}) => item.path === schedule)).toBe(false);
     expect((await outsider.request.post(api, { data: { action: "pin", path: schedule } })).status()).toBe(403);
   } finally { await outsider.close(); }
+});
+
+
+test("Covenant shared roster keeps pending commitments private and renders in both themes", async ({ browser }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Isolated synthetic Finance fixtures only");
+  test.setTimeout(180_000);
+  const api = "/api/finance/covenant?view=partners&period=2026-12";
+  const anonymous = await browser.newContext();
+  try { expect((await anonymous.request.get(api)).status()).toBe(401); }
+  finally { await anonymous.close(); }
+
+  const ordinary = await browser.newContext();
+  try {
+    const user = E2E_USERS.stranger;
+    expect((await ordinary.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } })).ok()).toBeTruthy();
+    expect((await ordinary.request.get(api)).status()).toBe(403);
+  } finally { await ordinary.close(); }
+
+  const finance = await browser.newContext();
+  try {
+    expect((await finance.request.post("/api/auth", { data: { action: "signin", email: THEME_QA_FINANCE_ADMIN.email, password: THEME_QA_FINANCE_ADMIN.password } })).ok()).toBeTruthy();
+    const response = await finance.request.get(api);
+    expect(response.status(), await response.text()).toBe(200);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    const body = await response.json();
+    expect(body.partners.map((row: { userId: string }) => row.userId)).toEqual([E2E_USERS.partnerA.id]);
+    expect(body.pendingCommitments.map((row: { id: string }) => row.id)).toEqual([E2E_USERS.counselor.id]);
+    expect(body.pendingCommitments[0]).not.toHaveProperty("commitmentCents");
+    expect(body.pendingCommitments[0]).not.toHaveProperty("allocations");
+    expect((await (await finance.request.get(api)).json()).pendingCommitments).toEqual(body.pendingCommitments);
+  } finally { await finance.close(); }
+
+  const artifacts = path.join(ARTIFACTS, "covenant-shared-roster");
+  mkdirSync(artifacts, { recursive: true });
+  for (const view of [
+    { name: "phone-light", width: 390, height: 844, theme: "light" },
+    { name: "phone-dark", width: 390, height: 844, theme: "dark" },
+    { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+    { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    try {
+      await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+      const page = await context.newPage();
+      await page.goto("/finance/covenant?sample=1&tab=partners", { waitUntil: "domcontentloaded" });
+      const pending = page.getByLabel("Group members pending commitment");
+      await expect(pending.getByText("Sample Group Member", { exact: true })).toBeVisible();
+      await expect(pending.getByText("Group member · Pending commitment")).toBeVisible();
+      await expect(pending.getByText("$250.00")).toHaveCount(0);
+      if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+      else await expect(page.locator("html")).not.toHaveClass(/dark/);
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await page.screenshot({ path: path.join(artifacts, view.name + ".png"), fullPage: true });
+      await pending.getByRole("button", { name: "Confirm commitment" }).click();
+      await expect(page.locator(".fin-member-card")).toContainText("Sample Group Member");
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
+      await expect(page.getByLabel("Monthly commitment (minimum $250)")).toHaveValue("");
+      // No activation, gift, or notification is sent.
+    } finally { await context.close(); }
+  }
 });
