@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/components/app/ThemeProvider";
 import { AppShellProvider } from "@/components/app/AppShellContext";
 
 import { AuthProvider } from "@/components/auth/AuthProvider";
+import { HomeShortcutVisitTracker } from "@/components/home/HomeShortcutVisitTracker";
 
 import { AppSidebar } from "@/components/app/AppSidebar";
 
@@ -39,6 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
 
     <AuthProvider>
+      <HomeShortcutVisitTracker />
 
       <AppProvider>
 

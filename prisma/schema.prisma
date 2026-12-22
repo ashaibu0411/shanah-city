@@ -31,6 +31,7 @@ model User {
   family              FamilyMember[]
   sessions            Session[]
   activities          ActivityLog[]
+  homeShortcuts       MemberHomeShortcut[]
   temperamentAssessmentResponses TemperamentAssessmentResponse[]
   temperamentInvitesSent         TemperamentAssessmentInvitation[] @relation("TemperamentInviteInviter")
   temperamentInvitesReceived     TemperamentAssessmentInvitation[] @relation("TemperamentInviteInvitee")
@@ -5065,4 +5066,17 @@ model VisionWorkspaceSupportRequest {
 
   @@index([planId, status, priority])
   @@index([requesterId, status])
+}
+
+
+/// Member-owned shortcuts and minimal route usage; no page content or query strings.
+model MemberHomeShortcut {
+  userId        String
+  path          String
+  pinnedAt      DateTime?
+  visits        Int      @default(0)
+  lastVisitedAt DateTime?
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, path])
 }
