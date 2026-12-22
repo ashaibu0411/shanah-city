@@ -43,7 +43,17 @@ assert.match(members, /if \(!def\.temperamentDepartmentKey\) return NextResponse
 assert.match(server, /if \(!input\.department\.temperamentDepartmentKey\)[\s\S]{0,200}status: 403/, "general leadership cannot attach a member profile even with a forged API request");
 for (const file of routes) {
   const src = readFileSync(file, "utf8");
-  assert.match(src, /resolveAskShepherdAccess\(user, def\)/, "every department endpoint checks its exact authorization");
+  // Grant management has a stricter pastor-only gate rather than ordinary department access.
+  if (src.includes("prisma.askShepherdAccessGrant.create") && src.includes("prisma.askShepherdAccessGrant.updateMany")) {
+    assert.match(src, /assignments\.seniorPastorUserId === user\.id \|\| assignments\.associatePastorUserId === user\.id/);
+    assert.match(src, /if \(!isPastor\)[\s\S]{0,200}status: 403/);
+    assert.match(src, /departmentKey: def\.key, revokedAt: null/);
+    assert.match(src, /departmentKey: def\.key,\s+grantedByUserId: user\.id/);
+    assert.ok(src.indexOf("if (!isPastor)") < src.indexOf("prisma.askShepherdAccessGrant.updateMany"));
+    assert.ok(src.indexOf("if (!isPastor)") < src.indexOf("prisma.askShepherdAccessGrant.create"));
+  } else {
+    assert.match(src, /resolveAskShepherdAccess\(user, def\)/, `${file} must check exact department authorization`);
+  }
 }
 
 console.log(`ask-shepherd-security.test.mjs: OK (${routes.length} routes)`);
