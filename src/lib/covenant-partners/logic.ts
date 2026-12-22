@@ -480,3 +480,24 @@ export function csvCell(value: string | number) {
   const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
   return `"${safe.replaceAll("\"", "\"\"")}"`;
 }
+
+// Group membership is not a financial commitment. Exclude every existing
+// partnership (including paused/ended records and unlinked email invitations)
+// from the pending enrollment roster. Never match by name or phone.
+export function pendingCovenantGroupMembers<T extends { id: string; email?: string | null }>(
+  memberIds: readonly string[],
+  members: readonly T[],
+  partnerships: readonly { userId?: string | null; inviteEmail?: string | null }[],
+): T[] {
+  const groupIds = new Set(memberIds);
+  const linked = new Set(partnerships.map(row => row.userId).filter(Boolean));
+  const normalizeEmail = (value?: string | null) => (value ?? "").trim().toLowerCase();
+  const existingEmails = new Set(partnerships.map(row => normalizeEmail(row.inviteEmail)).filter(Boolean));
+  const seen = new Set<string>();
+  return members.filter(member => {
+    if (!groupIds.has(member.id) || seen.has(member.id) || linked.has(member.id)) return false;
+    if (existingEmails.has(normalizeEmail(member.email))) return false;
+    seen.add(member.id);
+    return true;
+  });
+}
