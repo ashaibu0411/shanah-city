@@ -7,6 +7,13 @@ import { AskShepherdMarkdown } from "@/components/leadership/AskShepherdMarkdown
 
 import type { AskShepherdDepartmentKey } from "@/lib/ask-shepherd-departments";
 
+const STARTERS = [
+  { title: "Plan ministry growth", category: "leadership-development", prompt: "Help me set measurable ministry growth goals and create a practical 30-day action plan." },
+  { title: "Build a stronger team", category: "team-challenges", prompt: "Help me build an engaged, reliable ministry team and delegate responsibilities effectively." },
+  { title: "Prepare a message", category: "communication", prompt: "Help me write an encouraging, clear message to my ministry team about our next steps." },
+  { title: "Navigate a challenge", category: "conflict", prompt: "Help me approach a difficult ministry conversation with biblical wisdom, empathy and accountability." },
+] as const;
+
 type SessionPayload = {
   department: { key: string; label: string; groupId: string };
   access: { accessReason: string; isPastoralOversight: boolean };
@@ -40,6 +47,8 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const [copyFeedback, setCopyFeedback] = useState("");
 
   const base = `/api/leadership/ask-shepherd/${departmentKey}`;
 
@@ -79,7 +88,7 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
   }, [session, refreshConversations, refreshMembers, supportsTeamContext]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (messages.length > 0) bottomRef.current?.scrollIntoView({ behavior: "auto", block: "nearest" });
   }, [messages.length]);
 
   const eligibleMembers = memberOptions.filter((m) => m.hasSharedTemperamentSummary);
@@ -93,6 +102,7 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
     }
     setBusy(true);
     setError(null);
+    setCopyFeedback("");
     const historyBefore = messages;
     setMessages((m) => [...m, { role: "user", content: msg }]);
     setInput("");
@@ -134,12 +144,14 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error");
       setMessages(historyBefore);
+      setInput(msg);
     } finally {
       setBusy(false);
     }
   }
 
   async function loadConversation(id: string) {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -154,6 +166,9 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
       if (!res.ok) throw new Error(data.error ?? "Could not load conversation");
       const conv = data.conversation!;
       setConversationId(conv.id);
+      setTeamMemberUserId("");
+      setInput("");
+      setCopyFeedback("");
       setTeamContextSaveLocked(false);
       setContainsCriticalSafeguarding(false);
       setMessages(
@@ -169,6 +184,7 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
   }
 
   async function newChat() {
+    setBusy(true);
     try {
       const res = await fetch(`${base}/session/clear-ephemeral-team-context`, {
         method: "POST",
@@ -177,12 +193,16 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
       if (!res.ok) throw new Error("Could not start a new private chat. Please try again.");
       setConversationId(null);
       setMessages([]);
+      setInput("");
+      setCopyFeedback("");
       setTeamMemberUserId("");
       setTeamContextSaveLocked(false);
       setContainsCriticalSafeguarding(false);
       setError(null);
     } catch {
       setError("Could not start a new private chat. Please try again.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -221,7 +241,7 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
       if (!res.ok) throw new Error(String(data.error ?? "Save failed"));
-      void newChat();
+      await newChat();
       void refreshConversations();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Save failed");
@@ -231,6 +251,7 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
   }
 
   async function removeConversation(id: string) {
+    if (busy) return;
     if (!confirm("Delete this saved conversation?")) return;
     const res = await fetch(`${base}/conversations/${id}`, { method: "DELETE" });
     if (res.ok) {
@@ -241,8 +262,17 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
 
   async function copyLast() {
     const last = [...messages].reverse().find((m) => m.role === "assistant");
-    if (!last?.content || !navigator.clipboard) return;
-    await navigator.clipboard.writeText(last.content);
+    if (!last?.content) return;
+    if (!navigator.clipboard) {
+      setCopyFeedback("Copy is unavailable here. Select the response text to copy it manually.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(last.content);
+      setCopyFeedback("Response copied");
+    } catch {
+      setCopyFeedback("Could not copy. Select the response text to copy it manually.");
+    }
   }
 
   if (loadError) {
@@ -257,233 +287,148 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
     return <div className="text-sm text-night-600">Loading…</div>;
   }
 
-  return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6 pb-24">
-      <nav className="flex flex-wrap gap-2 text-xs font-medium text-night-600">
-        <a href="#ask" className="rounded-full bg-night-100 px-3 py-1 hover:bg-night-200">
-          Ask Shepherd
-        </a>
-        <a href="#communication" className="rounded-full bg-night-100 px-3 py-1 hover:bg-night-200">
-          Communication
-        </a>
-        <a href="#team" className="rounded-full bg-night-100 px-3 py-1 hover:bg-night-200">
-          Team challenges
-        </a>
-        <a href="#development" className="rounded-full bg-night-100 px-3 py-1 hover:bg-night-200">
-          Leadership development
-        </a>
-        <a href="#saved" className="rounded-full bg-night-100 px-3 py-1 hover:bg-night-200">
-          Saved guidance
-        </a>
-        <a href="#resources" className="rounded-full bg-night-100 px-3 py-1 hover:bg-night-200">
-          Ministry resources
-        </a>
-      </nav>
+  const control = "min-h-[44px] rounded-lg border border-night-200 px-3 py-2 text-sm font-medium text-night-800 transition hover:bg-sand-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b762d] disabled:opacity-50";
+  const selectStyle = "mt-1 w-full min-w-0 rounded-lg border border-night-200 bg-white px-3 py-2 text-sm text-night-900";
+  const hasResponse = messages.some(m => m.role === "assistant");
 
+  function chooseStarter(starter: typeof STARTERS[number]) {
+    if (busy) return;
+    setInput(starter.prompt);
+    if (session?.categories.some(c => c.id === starter.category)) setCategory(starter.category);
+    composerRef.current?.focus();
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl pb-24">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-night-600">Private leadership support for {session.department.label}</p>
+        <button type="button" className={control} disabled={busy} onClick={() => void newChat()}>
+          <span aria-hidden="true" className="mr-2 text-lg leading-none">+</span>New chat
+        </button>
+      </div>
       {!session.aiConfigured && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-          Ask Shepherd AI guidance is temporarily unavailable. You can still review ministry resources and receive
-          immediate safeguarding guidance for critical concerns.
+        <div role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+          AI guidance is temporarily unavailable. You can still review ministry resources and receive immediate safeguarding guidance for critical concerns.
         </div>
       )}
-
-      <section id="ask" className="scroll-mt-24 rounded-2xl border border-night-200 bg-white p-4 shadow-sm">
-        <h2 className="text-lg font-semibold text-night-900">Ask Shepherd</h2>
-        <p className="mt-1 text-sm text-night-600">
-          Private leadership support for {session.department.label}. This does not replace pastoral judgment or licensed
-          counseling.
-        </p>
-        <p className="mt-2 text-xs text-night-500">
-          Access: {session.access.accessReason.replace(/_/g, " ")}
-          {session.access.isPastoralOversight ? " · Pastoral oversight" : ""}
-        </p>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs font-medium text-night-700">
-            Topic
-            <select
-              className="mt-1 w-full rounded-xl border border-night-200 px-3 py-2 text-sm"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-            >
-              {session.categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {supportsTeamContext && <label className="block text-xs font-medium text-night-700">
-            Optional: consented team context
-            <select
-              className="mt-1 w-full rounded-xl border border-night-200 px-3 py-2 text-sm"
-              value={teamMemberUserId}
-              onChange={(e) => setTeamMemberUserId(e.target.value)}
-            >
-              <option value="">General guidance (no member profile)</option>
-              {eligibleMembers.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name} — shared temperament summary
-                </option>
-              ))}
-            </select>
-          </label>}
-        </div>
-        {supportsTeamContext ? <p className="mt-2 text-xs text-night-500">
-          Only members who completed the temperament reflection and chose to share a summary with leaders appear here.
-          Temperament highlights are used only for this request — they are not written into saved library notes (saving is
-          blocked while team context is on).
-        </p> : <p className="mt-2 text-xs text-night-500">Name your ministry and describe the leadership challenge without including confidential personal details. Ask Shepherd does not retrieve member profiles or other restricted records.</p>}
-        <p className="mt-2 text-xs text-amber-800">
-          Unsaved chats stay in this browser session only — nothing is written to the server until you tap{" "}
-          <strong>Save to library</strong>. Critical safeguarding topics never store your message text on the server.
-        </p>
-
-        <div
-          role="log"
-          aria-label="Ask Shepherd conversation"
-          aria-live="polite"
-          className={messages.length === 0
-            ? "mt-4 min-h-[90px] max-h-[64vh] overflow-y-auto rounded-xl bg-night-50 p-3 sm:p-4"
-            : "mt-4 min-h-[180px] max-h-[64vh] overflow-y-auto rounded-xl bg-night-50 p-3 sm:p-4"}
-        >
-          {messages.length === 0 && (
-            <p className="text-sm text-night-500">
-              Ask about correction, conflict, volunteers, or team communication. Follow up as needed.
-            </p>
-          )}
-          {messages.map((m, i) => (
-            <div
-              key={`${i}-${m.role}`}
-              className={`mb-4 rounded-xl px-3 py-3 text-[15px] leading-relaxed sm:px-4 ${
-                m.role === "user" ? "ml-8 bg-brand-100 text-night-900" : "mr-4 bg-white text-night-800 shadow-sm"
-              }`}
-            >
-              {m.role === "assistant" ? <AskShepherdMarkdown content={m.content} /> : m.content}
-            </div>
-          ))}
-          <div ref={bottomRef} />
-        </div>
-
-        {containsCriticalSafeguarding && !conversationId && (
-          <p className="mt-2 text-sm text-amber-800" role="status">
-            This conversation includes critical safeguarding guidance and cannot be saved to the library.
-          </p>
-        )}
-        {error && <p className="mt-2 text-sm text-rose-600">{error}</p>}
-
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
-          <textarea
-            className="min-h-[88px] flex-1 rounded-xl border border-night-200 px-3 py-2 text-[15px]"
-            placeholder="Describe the situation. What have you already tried?"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            disabled={busy}
-          />
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="rounded-xl bg-night-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-              onClick={() => void send()}
-              disabled={busy || !input.trim()}
-            >
-              {busy ? "Thinking…" : "Send"}
-            </button>
-            <button
-              type="button"
-              className="rounded-xl border border-night-300 px-3 py-2 text-sm"
-              onClick={() => void copyLast()}
-              disabled={messages.length === 0}
-            >
-              Copy last
-            </button>
-            <button type="button" className="rounded-xl border border-night-300 px-3 py-2 text-sm" onClick={() => void newChat()}>
-              New chat
-            </button>
-            {!conversationId && messages.length > 0 && !containsCriticalSafeguarding && (
-              <button
-                type="button"
-                className="rounded-xl border border-brand-600 px-3 py-2 text-sm font-medium text-brand-900"
-                onClick={() => void saveToLibrary()}
-                disabled={busy || teamContextSaveLocked}
-              >
-                Save to library
-              </button>
-            )}
+      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <section id="ask" aria-label="Ask Shepherd chat" className="min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-night-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-night-200 px-4 py-3 sm:px-6">
+            <p className="text-sm font-semibold text-night-900">{conversationId ? "Saved conversation" : "New conversation"}</p>
+            <a href="#saved" className="text-sm font-medium text-night-700 underline underline-offset-4 xl:hidden">Saved guidance</a>
           </div>
-        </div>
-      </section>
-
-      <section id="communication" className="scroll-mt-24 rounded-2xl border border-night-200 bg-white p-4">
-        <h2 className="text-lg font-semibold">Communication guidance</h2>
-        <p className="mt-1 text-sm text-night-600">
-          For tone, clarity, and hard conversations — combine with prayer and your team’s real context. Try the prompt:
-          “How do I address recurring lateness without shaming?”
-        </p>
-      </section>
-
-      <section id="team" className="scroll-mt-24 rounded-2xl border border-night-200 bg-white p-4">
-        <h2 className="text-lg font-semibold">Team challenges</h2>
-        <p className="mt-1 text-sm text-night-600">
-          Use Ask Shepherd above for conflict between volunteers, unclear roles, or discouragement. Escalate safeguarding
-          or abuse concerns to human leaders immediately.
-        </p>
-      </section>
-
-      <section id="development" className="scroll-mt-24 rounded-2xl border border-night-200 bg-white p-4">
-        <h2 className="text-lg font-semibold">Leadership development</h2>
-        <p className="mt-1 text-sm text-night-600">
-          Ask about mentoring emerging leaders, delegation, and building trust — always paired with your pastoral
-          oversight and local culture.
-        </p>
-      </section>
-
-      <section id="saved" className="scroll-mt-24 rounded-2xl border border-night-200 bg-white p-4">
-        <h2 className="text-lg font-semibold">Saved guidance</h2>
-        <p className="mt-1 text-sm text-night-600">
-          Use <strong>Save to library</strong> after reviewing an unsaved chat. Opening a saved thread continues on the
-          server; delete when you are done.
-        </p>
-        <ul className="mt-3 space-y-2 text-sm">
-          {conversations.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-night-50 px-3 py-2">
-                <button type="button" className="text-left font-medium text-night-900" onClick={() => void loadConversation(c.id)}>
-                  {c.title}
-                </button>
-                <span className="text-xs text-night-500">{new Date(c.updatedAt).toLocaleString()}</span>
-                <div className="flex gap-2">
-                  <button type="button" className="text-xs text-rose-700" onClick={() => void removeConversation(c.id)}>
-                    Delete
-                  </button>
+          <div role="log" aria-label="Ask Shepherd conversation" aria-live="polite" className="max-h-[65vh] min-w-0 overflow-y-auto px-4 py-5 sm:px-6">
+            {messages.length === 0 && (
+              <div className="py-2 sm:py-5">
+                <div className="mx-auto max-w-lg text-center">
+                  <div aria-hidden="true" className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#ffe58f] text-xl font-semibold text-[#29251e]">✦</div>
+                  <h2 className="text-2xl font-semibold tracking-tight text-night-950 sm:text-3xl">How can I help you lead today?</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-night-600">Ask a question or choose a starting point below.</p>
                 </div>
-              </li>
-            ))}
-          {conversations.length === 0 && <li className="text-night-500">No saved conversations yet.</li>}
-        </ul>
-      </section>
-
-      <section id="resources" className="scroll-mt-24 rounded-2xl border border-night-200 bg-white p-4">
-        <h2 className="text-lg font-semibold">Ministry resources</h2>
-        <p className="mt-1 text-sm text-night-600">
-          Curated themes — not a substitute for your church’s formal policies. Approved internal documents can be added
-          by pastoral staff in the database when ready.
-        </p>
-        <ul className="mt-3 space-y-3">
-          {ASK_SHEPHERD_BUILTIN_RESOURCES.map((r) => (
-            <li key={r.slug} className="rounded-xl border border-night-100 bg-night-50/80 p-3 text-sm">
-              <p className="font-medium text-night-900">{r.title}</p>
-              <p className="text-xs uppercase tracking-wide text-night-500">{r.category}</p>
-              <p className="mt-1 text-night-700">{r.summary}</p>
-            </li>
-          ))}
-        </ul>
-        {supportsTeamContext && <p className="mt-4 text-xs text-night-500">
-          Temperament hub:{" "}
-          <Link href="/worship/shepherding" className="text-brand-800 underline">
-            Shepherding hub
-          </Link>
-        </p>}
-      </section>
+                <div className="mt-5 grid grid-cols-2 gap-2">
+                  {STARTERS.map(starter => (
+                    <button key={starter.title} type="button" onClick={() => chooseStarter(starter)} disabled={busy || Boolean(input.trim())}
+                      className="flex min-h-[54px] items-center justify-between gap-2 rounded-xl border border-night-200 bg-sand-50 px-3 py-3 text-left text-sm font-medium text-night-900 transition hover:border-[#9b762d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9b762d] disabled:opacity-50">
+                      <span>{starter.title}</span><span aria-hidden="true" className="text-lg font-normal text-night-600">↗</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="space-y-5">
+              {messages.map((m, i) => (
+                <div key={`${i}-${m.role}`} className={m.role === "user" ? "ml-auto max-w-[90%]" : "mr-auto w-full"}>
+                  <p className={`mb-1 text-xs font-semibold text-night-600 ${m.role === "user" ? "text-right" : ""}`}>{m.role === "user" ? "You" : "Ask Shepherd"}</p>
+                  <div className={m.role === "user" ? "whitespace-pre-wrap break-words rounded-2xl bg-sand-100 px-4 py-3 text-[15px] leading-relaxed text-night-900" : "min-w-0 rounded-xl border border-night-200 bg-white px-4 py-4 shadow-sm"}>
+                    {m.role === "assistant" ? <AskShepherdMarkdown content={m.content} /> : m.content}
+                  </div>
+                </div>
+              ))}
+              {busy && messages.at(-1)?.role === "user" && <p role="status" className="text-sm text-night-600">Ask Shepherd is thinking…</p>}
+            </div>
+            <div ref={bottomRef} />
+          </div>
+          <div className="border-t border-night-200 px-4 pb-4 pt-3 sm:px-6">
+            {containsCriticalSafeguarding && !conversationId && (
+              <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950" role="status">This conversation includes critical safeguarding guidance and cannot be saved to the library.</p>
+            )}
+            {error && <p role="alert" className="mb-2 text-sm text-rose-600">{error}</p>}
+            <form onSubmit={e => { e.preventDefault(); void send(); }} className="rounded-xl border border-night-300 bg-white p-3 focus-within:border-[#9b762d]">
+              <label htmlFor="shepherd-message" className="sr-only">Your question</label>
+              <textarea id="shepherd-message" ref={composerRef}
+                className="min-h-[88px] w-full resize-y bg-white text-[16px] leading-relaxed text-night-900 outline-none"
+                placeholder="Ask anything about leading your ministry…"
+                value={input} onChange={e => setInput(e.target.value)} disabled={busy} />
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-night-200 pt-2">
+                <label className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-xs font-medium text-night-700">
+                  Topic
+                  <select className="max-w-full rounded-lg border border-night-200 bg-white px-2 py-2 text-sm text-night-900" value={category} disabled={busy} onChange={e => setCategory(e.target.value)}>
+                    {session.categories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+                  </select>
+                </label>
+                <button type="submit" className="min-h-[44px] shrink-0 rounded-lg bg-[#ffe58f] px-5 py-2 text-sm font-semibold text-[#29251e] transition hover:bg-[#f4d66f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b762d] disabled:opacity-50" disabled={busy || !input.trim()}>
+                  {busy ? "Thinking…" : "Send"} <span aria-hidden="true" className="ml-1">↑</span>
+                </button>
+              </div>
+            </form>
+            {supportsTeamContext ? (
+              <div className="mt-3">
+                <label className="block text-xs font-medium text-night-700">
+                  Optional: consented team context
+                  <select className={selectStyle} value={teamMemberUserId} disabled={busy || Boolean(conversationId)} onChange={e => setTeamMemberUserId(e.target.value)}>
+                    <option value="">General guidance (no member profile)</option>
+                    {eligibleMembers.map(m => <option key={m.id} value={m.id}>{m.name} — shared temperament summary</option>)}
+                  </select>
+                </label>
+                <p className="mt-2 text-xs leading-relaxed text-night-600">Only members who completed the temperament reflection and chose to share a summary appear here. Shared context is never written into the saved library; saving is blocked for threads that used it.</p>
+              </div>
+            ) : <p className="mt-3 text-xs leading-relaxed text-night-600">Name your ministry and describe the leadership challenge without including confidential personal details. Ask Shepherd does not retrieve member profiles or other restricted records.</p>}
+            {hasResponse && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button type="button" className={control} disabled={busy} onClick={() => void copyLast()}>Copy last response</button>
+                {!conversationId && !containsCriticalSafeguarding && (
+                  <button type="button" className={control} disabled={busy || teamContextSaveLocked} onClick={() => void saveToLibrary()}>Save to library</button>
+                )}
+                {teamContextSaveLocked && <p className="text-xs text-night-600">Threads using consented team context cannot be saved.</p>}
+              </div>
+            )}
+            <p role="status" className="mt-1 text-xs text-night-600">{copyFeedback}</p>
+            <p className="mt-3 text-xs leading-relaxed text-night-600">Unsaved chats are private to this session. Review guidance before acting.</p>
+            <details className="mt-2 border-t border-night-200 pt-2 text-xs leading-relaxed text-night-600">
+              <summary className="cursor-pointer font-medium text-night-800">Privacy and responsible use</summary>
+              <p className="mt-2">Unsaved chats stay in this browser session only. Use Save to library to keep guidance; critical safeguarding topics never store your message text on the server. Opening a saved thread continues on the server.</p>
+              <p className="mt-2">Ask Shepherd is not a substitute for pastoral judgment or licensed counseling. Escalate abuse or safeguarding concerns through the church safeguarding process.</p>
+            </details>
+          </div>
+        </section>
+        <aside className="min-w-0 space-y-4">
+          <section id="saved" className="scroll-mt-24 rounded-2xl border border-night-200 bg-white p-4">
+            <h2 className="text-base font-semibold text-night-900">Saved guidance</h2>
+            <p className="mt-1 text-xs leading-relaxed text-night-600">Return to conversations you have chosen to save.</p>
+            <ul className="mt-3 divide-y divide-night-200 text-sm">
+              {conversations.map(c => <li key={c.id} className="min-w-0 py-2">
+                <button type="button" disabled={busy} className="w-full break-words py-2 text-left font-medium text-night-900 hover:underline disabled:opacity-50" onClick={() => void loadConversation(c.id)}>{c.title}</button>
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="text-xs text-night-600">{new Date(c.updatedAt).toLocaleDateString("en-US")}</span>
+                  <button type="button" disabled={busy} className="min-h-[36px] px-2 text-xs text-rose-700 disabled:opacity-50" onClick={() => void removeConversation(c.id)}>Delete</button>
+                </div>
+              </li>)}
+              {conversations.length === 0 && <li className="rounded-lg bg-sand-50 p-3 text-sm text-night-600">No saved conversations yet.</li>}
+            </ul>
+          </section>
+          <details id="resources" className="scroll-mt-24 rounded-2xl border border-night-200 bg-white p-4">
+            <summary className="cursor-pointer text-base font-semibold text-night-900">Ministry resources</summary>
+            <p className="mt-2 text-xs text-night-600">Biblical guidance and practical principles, not a substitute for church policies.</p>
+            <ul className="mt-3 divide-y divide-night-200">
+              {ASK_SHEPHERD_BUILTIN_RESOURCES.map(r => <li key={r.slug} className="py-3 text-sm">
+                <p className="font-medium text-night-900">{r.title}</p>
+                <p className="mt-1 leading-relaxed text-night-700">{r.summary}</p>
+              </li>)}
+            </ul>
+            {supportsTeamContext && <Link href="/worship/shepherding" className="text-sm font-medium text-brand-800 underline">Shepherding hub</Link>}
+          </details>
+        </aside>
+      </div>
     </div>
   );
 }

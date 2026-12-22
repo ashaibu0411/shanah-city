@@ -1158,6 +1158,34 @@ test("Ask Shepherd permits appointed ministry leaders without exposing worship p
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: path.join(artifacts, view.name + ".png"), fullPage: true });
+      const composer = page.getByRole("textbox", { name: "Your question" });
+      await page.getByRole("button", { name: "Plan ministry growth" }).click();
+      await expect(composer).toHaveValue(/measurable ministry growth goals/);
+      await expect(page.getByLabel("Topic")).toHaveValue("leadership-development");
+      // Synthetic chat transport only: no provider call or real conversation.
+      let attempts = 0;
+      await page.route("**/api/leadership/ask-shepherd/leadership/chat", async route => {
+        attempts++;
+        const body = route.request().postDataJSON();
+        expect(body.category).toBe("leadership-development");
+        expect(body.teamMemberUserId).toBeNull();
+        await route.fulfill(attempts === 1
+          ? { status: 503, json: { error: "Synthetic temporary failure" } }
+          : { status: 200, json: { assistantMessage: "## Your 30-day plan\n\n1. Set one measurable growth goal.\n2. Assign an owner and review progress weekly.", conversationId: null } });
+      });
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      await expect(page.getByRole("alert")).toContainText("Synthetic temporary failure");
+      await expect(composer).toHaveValue(/measurable ministry growth goals/);
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      await expect(page.getByRole("log", { name: "Ask Shepherd conversation" })).toContainText("Your 30-day plan");
+      await expect(page.getByRole("button", { name: "Copy last response" })).toBeEnabled();
+      await expect(page.getByRole("button", { name: "Save to library" })).toBeEnabled();
+      await expect(composer).toHaveValue("");
+      expect(attempts).toBe(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await page.screenshot({ path: path.join(artifacts, view.name + "-conversation.png"), fullPage: true });
+      await page.getByText("Ministry resources", { exact: true }).click();
+      await expect(page.getByText("Biblical leadership foundations")).toBeVisible();
     } finally { await context.close(); }
   }
   for (const entry of [
