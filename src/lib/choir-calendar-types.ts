@@ -15,6 +15,10 @@ export type ChoirCalendarEvent = {
   teamLabel?: string;
   songCount?: number;
   songTitles?: string[];
+  /** Names aligned with songTitles, only from published plans. */
+  songLeaderNames?: (string | null)[];
+  /** Member-visible service assignments; no member IDs or private notes. */
+  serviceLeaders?: { name: string; role: string }[];
   worshipPlanKey?: string;
   serviceDate?: string;
   serviceTime?: string;

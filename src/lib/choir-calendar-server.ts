@@ -10,6 +10,8 @@ import {
 } from "@/lib/choir-group-constants";
 import type { ChoirCalendarEvent, ChoirCalendarPagePayload } from "@/lib/choir-calendar-types";
 import { isGroupScheduleDetailEvent } from "@/lib/choir-calendar-utils";
+import { listGroupServiceSchedules } from "@/lib/choir-service-schedule-server";
+import { groupScheduleEntryIdFromEventId, CHOIR_ASSIGNMENT_ROLES, type GroupServiceScheduleEntry } from "@/lib/choir-service-schedule-types";
 import { getEvents } from "@/lib/event-server";
 import { buildChoirTimeAwayCalendarEvents } from "@/lib/choir-time-away-calendar";
 import { getUnavailabilityRequests } from "@/lib/member-server";
@@ -57,7 +59,25 @@ function personalStatus(member: WorshipTeamMember | undefined): ChoirCalendarEve
   return "assigned";
 }
 
-function planServiceEvent(plan: WorshipServicePlan, userId: string): ChoirCalendarEvent | null {
+function scheduledLeaders(entries: GroupServiceScheduleEntry[]): NonNullable<ChoirCalendarEvent["serviceLeaders"]> {
+  return entries.flatMap(entry => entry.assignments.flatMap(assignment => {
+    const name = assignment.personName.trim();
+    const role = CHOIR_ASSIGNMENT_ROLES.find(item => item.value === assignment.role)?.label;
+    return name && role ? [{ name, role }] : [];
+  }));
+}
+
+function distinctLeaders(rows: NonNullable<ChoirCalendarEvent["serviceLeaders"]>) {
+  const seen = new Set<string>();
+  return rows.filter(row => {
+    const key = JSON.stringify([row.name.toLowerCase(), row.role.toLowerCase()]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function planServiceEvent(plan: WorshipServicePlan, userId: string, schedules: GroupServiceScheduleEntry[]): ChoirCalendarEvent | null {
   if (plan.status !== "published") return null;
   const mine = plan.team.find((member) => member.userId === userId);
   const planKey = choirPlanKey(plan.serviceDate, plan.serviceTime);
@@ -77,6 +97,11 @@ function planServiceEvent(plan: WorshipServicePlan, userId: string): ChoirCalend
     teamLabel: mine ? memberRoleLabel(mine) : "Worship team",
     songCount: plan.songs.length,
     songTitles: plan.songs.map((song) => song.title),
+    songLeaderNames: plan.songs.map(song => song.leaderName?.trim() || plan.team.find(member => member.userId === song.leaderUserId)?.name?.trim() || null),
+    serviceLeaders: distinctLeaders([
+      ...scheduledLeaders(schedules.filter(entry => entry.serviceDate === plan.serviceDate && entry.serviceTime === plan.serviceTime)),
+      ...plan.team.filter(member => member.role === "worship-leader" && member.name.trim()).map(member => ({name: member.name.trim(), role: worshipRoleLabel(member.role)})),
+    ]),
     worshipPlanKey: planKey,
     personalRoleLabel: mine ? memberRoleLabel(mine) : null,
     personalStatus: personalStatus(mine),
@@ -190,11 +215,14 @@ export async function buildChoirCalendarPagePayload(
         combinePlanDateTime(b.serviceDate, b.serviceTime).getTime(),
     );
 
+  // Read only the choir schedule, after the existing membership and training gates.
+  // A schedule-store failure must not hide published plans or other calendar events.
+  const schedules = await listGroupServiceSchedules(groupId).catch(() => [] as GroupServiceScheduleEntry[]);
   const worshipServiceSlots = new Set<string>();
   const events: ChoirCalendarEvent[] = [];
 
   for (const plan of plans) {
-    const service = planServiceEvent(plan, user.id);
+    const service = planServiceEvent(plan, user.id, schedules);
     if (service) {
       worshipServiceSlots.add(`${service.dateKey}|${service.serviceTime ?? ""}`);
       events.push(service);
@@ -221,6 +249,11 @@ export async function buildChoirCalendarPagePayload(
     }
     const mapped = churchEventToCalendarEvent(event);
     if (mapped) {
+      if (isGroupScheduleDetailEvent(event.id)) {
+        const entryId = groupScheduleEntryIdFromEventId(event.id, groupId);
+        const matching = schedules.filter(entry => entry.id === entryId && entry.serviceDate === mapped.dateKey && (worshipTimeLabel(entry.serviceTime) || entry.serviceTime) === mapped.timeLabel);
+        mapped.serviceLeaders = distinctLeaders(scheduledLeaders(matching));
+      }
       events.push(mapped);
     }
   }
