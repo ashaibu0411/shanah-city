@@ -1,8 +1,8 @@
 import type { GroupServiceScheduleConfig } from "@/lib/group-service-schedule-config";
-import { programLabel, roleLabel } from "@/lib/group-service-schedule-config";
+import { CHOIR_SERVICE_PROGRAM_OPTIONS, programLabel, roleLabel } from "@/lib/group-service-schedule-config";
 import { worshipTimeLabel } from "@/lib/worship-types";
 
-export type ChoirServiceProgram = "glory-encounter" | "sunday-service" | "special-program";
+export type ChoirServiceProgram = (typeof CHOIR_SERVICE_PROGRAM_OPTIONS)[number]["value"];
 
 export type ChoirAssignmentRole =
   | "worship"
@@ -35,11 +35,8 @@ export type GroupServiceScheduleEntry = {
 /** @deprecated Use GroupServiceScheduleEntry */
 export type ChoirServiceScheduleEntry = GroupServiceScheduleEntry;
 
-export const CHOIR_SERVICE_PROGRAMS: { value: ChoirServiceProgram; label: string }[] = [
-  { value: "glory-encounter", label: "Glory Encounter" },
-  { value: "sunday-service", label: "Sunday Service" },
-  { value: "special-program", label: "Special Program" },
-];
+export const CHOIR_SERVICE_PROGRAMS: { value: ChoirServiceProgram; label: string }[] =
+  [...CHOIR_SERVICE_PROGRAM_OPTIONS];
 
 export const CHOIR_ASSIGNMENT_ROLES: { value: ChoirAssignmentRole; label: string }[] = [
   { value: "worship", label: "Worship" },

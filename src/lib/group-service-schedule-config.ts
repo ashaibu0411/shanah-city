@@ -17,12 +17,21 @@ const CHOIR_GROUP_ID = "group-choir";
 
 export const CHOIR_SCHEDULE_ATTIRE_NOTES_LABEL = "Uniform / attire";
 
+export const CHOIR_SERVICE_PROGRAM_OPTIONS = [
+  { value: "glory-encounter", label: "Glory Encounter" },
+  { value: "sunday-service", label: "Sunday Service" },
+  { value: "special-program", label: "Special Program" },
+  { value: "prayer-meeting", label: "Prayer Meeting" },
+  { value: "meeting", label: "Meeting" },
+  { value: "choir-rehearsal", label: "Choir Rehearsal" },
+  { value: "worship-night", label: "Worship Night" },
+  { value: "conference", label: "Conference" },
+  { value: "training-workshop", label: "Training / Workshop" },
+  { value: "outreach", label: "Outreach" },
+] as const;
+
 const CHOIR_CONFIG: GroupServiceScheduleConfig = {
-  programs: [
-    { value: "glory-encounter", label: "Glory Encounter" },
-    { value: "sunday-service", label: "Sunday Service" },
-    { value: "special-program", label: "Special Program" },
-  ],
+  programs: [...CHOIR_SERVICE_PROGRAM_OPTIONS],
   roles: [
     { value: "worship", label: "Worship" },
     { value: "praise", label: "Praise" },

@@ -1190,7 +1190,7 @@ test("Ask Shepherd permits appointed ministry leaders without exposing worship p
           : { status: 200, json: { assistantMessage: "## Your 30-day plan\n\n1. Set one measurable growth goal.\n2. Assign an owner and review progress weekly.", conversationId: null } });
       });
       await page.getByRole("button", { name: "Send", exact: true }).click();
-      await expect(page.getByRole("alert")).toContainText("Synthetic temporary failure");
+      await expect(page.getByRole("alert").filter({ hasText: "Synthetic temporary failure" })).toBeVisible();
       await expect(composer).toHaveValue(/measurable ministry growth goals/);
       await page.getByRole("button", { name: "Send", exact: true }).click();
       await expect(page.getByRole("log", { name: "Ask Shepherd conversation" })).toContainText("Your 30-day plan");
