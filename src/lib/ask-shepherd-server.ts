@@ -7,6 +7,7 @@ import { isGroupMember } from "@/lib/group-admin-utils";
 import { buildLeaderHighlightsForUser } from "@/lib/temperament-shepherding-server";
 import {
   callAskShepherdChat,
+  streamAskShepherdChat,
   isAskShepherdAiConfigured,
   type ChatMessage,
 } from "@/lib/ask-shepherd-ai-server";
@@ -201,6 +202,8 @@ export type ChatTurnInput = {
    * Client-held history for **unsaved** chats (user/assistant pairs). Not stored server-side until explicit save.
    */
   ephemeralHistory: { role: "user" | "assistant"; content: string }[];
+  onDelta?: (delta: string) => void;
+  signal?: AbortSignal;
 };
 
 export type ChatTurnResult =
@@ -372,7 +375,10 @@ export async function runAskShepherdChatTurn(input: ChatTurnInput): Promise<Chat
     };
   }
 
-  const ai = await callAskShepherdChat(messages);
+  // Sensitive guidance retains its existing buffered response and safeguarding notice.
+  const ai = input.onDelta && sgLevel !== "caution" && !memberHighlights
+    ? await streamAskShepherdChat(messages, input.onDelta, input.signal)
+    : await callAskShepherdChat(messages);
   if (!ai.ok) {
     await appendAskShepherdAudit({
       departmentKey: input.department.key,

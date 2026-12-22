@@ -10,6 +10,8 @@ async function main() {
     appendEphemeralTurnReceipt,
     contentHash16,
     createFreshEphemeralPrivacyCookie,
+    createStreamReceiptToken,
+    redeemStreamReceiptToken,
     parseEphemeralPrivacyCookie,
     validateEphemeralHistoryAgainstCookie,
     validateEphemeralPrivacyBinding,
@@ -32,6 +34,7 @@ async function main() {
   assert.equal(save.ok ? "" : save.clientErrorCode, "privacy_session_invalid");
 
   let cookie = createFreshEphemeralPrivacyCookie({ userId, departmentKey: dept });
+  const priorCookie = cookie;
   cookie = appendEphemeralTurnReceipt({
     existingRaw: cookie,
     userId,
@@ -41,6 +44,17 @@ async function main() {
     teamContextThisTurn: false,
     kind: "ai",
   });
+
+  const token = createStreamReceiptToken(priorCookie, cookie);
+  const redeem = (previousRaw: string | undefined, uid = userId, departmentKey = dept, proof = token) =>
+    redeemStreamReceiptToken({ token: proof, previousRaw, userId: uid, departmentKey });
+  assert.equal(redeem(priorCookie), cookie);
+  assert.equal(redeem(cookie), null, "cannot replay after committing");
+  assert.equal(redeem(undefined), null, "cannot replay after clearing");
+  assert.equal(redeem(createFreshEphemeralPrivacyCookie({ userId, departmentKey: dept })), null, "cannot replay across sessions");
+  assert.equal(redeem(priorCookie, "other"), null);
+  assert.equal(redeem(priorCookie, userId, "other"), null);
+  assert.equal(redeem(priorCookie, userId, dept, token.slice(0, 10) + (token[10] === "a" ? "b" : "a") + token.slice(11)), null);
 
   save = validateEphemeralSaveMessages({
     cookieRaw: cookie,

@@ -217,6 +217,98 @@ export async function callAskShepherdChat(messages: ChatMessage[]): Promise<AiCh
   }
 }
 
+
+/** Stream chat only; structured outputs and transcription retain their existing transport. */
+export async function streamAskShepherdChat(
+  messages: ChatMessage[],
+  onDelta: (delta: string) => void,
+  signal?: AbortSignal,
+): Promise<AiChatResult> {
+  const model = getModel();
+  const apiKey = getApiKey();
+  if (!apiKey) return { ok: false, code: "not_configured", logHint: "missing_api_key" };
+  const maxTokens = Math.min(4096, Math.max(256, Number(process.env.ASK_SHEPHERD_AI_MAX_TOKENS) || 1200));
+  const retries = getMaxRetries();
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    let text = "";
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener("abort", abort, { once: true });
+    if (signal?.aborted) abort();
+    const timer = setTimeout(abort, getTimeoutMs());
+    try {
+      const res = await fetchImpl(getChatApiUrl(), {
+        method: "POST",
+        headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+        body: JSON.stringify({ model, messages, max_tokens: maxTokens, temperature: 0.4, stream: true }),
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        await res.body?.cancel();
+        if (signal?.aborted || attempt >= retries || !shouldRetry(res.status)) {
+          return { ok: false, code: "provider_error", logHint: `provider_http_${res.status}`, httpStatus: res.status };
+        }
+      } else {
+        const emit = (chunk: string) => {
+          const part = chunk.slice(0, Math.max(0, 24_000 - text.length));
+          if (part) { text += part; onDelta(part); }
+        };
+        if (!res.headers.get("content-type")?.includes("text/event-stream")) {
+          // Compatible providers may return a regular completion even when streaming is requested.
+          const data = await res.json() as { choices?: Array<{ message?: { content?: string } }> };
+          emit(data.choices?.[0]?.message?.content ?? "");
+        } else {
+          if (!res.body) throw new Error("missing_stream_body");
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let pending = "";
+          let completed = false;
+          try {
+            while (!completed) {
+              const { done, value } = await reader.read();
+              pending += decoder.decode(value, { stream: !done });
+              let newline: number;
+              while ((newline = pending.indexOf("\n")) >= 0) {
+                const line = pending.slice(0, newline).trim();
+                pending = pending.slice(newline + 1);
+                if (!line.startsWith("data:")) continue;
+                const payload = line.slice(5).trim();
+                if (payload === "[DONE]") { completed = true; break; }
+                const frame = JSON.parse(payload) as {
+                  error?: unknown;
+                  choices?: Array<{ delta?: { content?: string }; finish_reason?: string | null }>;
+                };
+                if (frame.error) throw new Error("provider_stream_error");
+                const choice = frame.choices?.[0];
+                if (typeof choice?.delta?.content === "string") emit(choice.delta.content);
+                if (choice?.finish_reason === "content_filter") throw new Error("provider_content_filter");
+              }
+              if (done) break;
+            }
+            if (!completed) throw new Error("incomplete_provider_stream");
+          } finally {
+            await reader.cancel().catch(() => {});
+            reader.releaseLock();
+          }
+        }
+        if (!text.trim()) return { ok: false, code: "empty_response", logHint: "empty_choices" };
+        return { ok: true, text: text.trim(), model };
+      }
+    } catch {
+      // Never replay a partially displayed reply.
+      if (text || signal?.aborted || attempt >= retries) {
+        return { ok: false, code: "network_error", logHint: "stream_interrupted" };
+      }
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+    }
+    if (signal?.aborted) return { ok: false, code: "network_error", logHint: "stream_interrupted" };
+    await wait(retryDelayMs(attempt));
+  }
+  return { ok: false, code: "network_error", logHint: "stream_interrupted" };
+}
+
 export async function callAskShepherdStructuredJson<T>(input: {
   messages: ChatMessage[];
   schemaName: string;
