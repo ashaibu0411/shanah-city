@@ -23,7 +23,7 @@ export default async function AskShepherdPage() {
   }
 
   return (
-    <>
+    <AskShepherdClient departmentKey={department.key} welcomeHeader={
       <PageHeader
         eyebrow="Leadership"
         title="Ask Shepherd"
@@ -31,7 +31,6 @@ export default async function AskShepherdPage() {
         sectionIndex={0}
         accentWord="shepherd"
       />
-      <AskShepherdClient departmentKey={department.key} />
-    </>
+    } />
   );
 }

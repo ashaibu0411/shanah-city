@@ -28,16 +28,16 @@ export function AskShepherdMarkdown({ content }: { content: string }) {
   const blocks = parseAskShepherdMarkdown(content);
 
   return (
-    <div className="space-y-3 break-words text-[15px] leading-[1.75] text-night-800">
+    <div className="space-y-4 break-words text-base leading-[1.8] text-night-800">
       {blocks.map((block, i) => {
         switch (block.type) {
           case "heading":
             return block.level <= 3 ? (
-              <h3 key={i} className="pt-2 text-[16px] font-semibold leading-snug text-night-900">
+              <h3 key={i} className="pt-4 text-lg font-semibold leading-snug sm:text-xl text-night-900">
                 {renderInline(block.text)}
               </h3>
             ) : (
-              <h4 key={i} className="pt-1 text-[15px] font-semibold leading-snug text-night-900">
+              <h4 key={i} className="pt-2 text-base font-semibold leading-snug text-night-900">
                 {renderInline(block.text)}
               </h4>
             );
