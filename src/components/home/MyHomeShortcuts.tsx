@@ -7,16 +7,16 @@ import { AppNavIconGlyph } from "@/components/home/premium/PremiumHomeIcons";
 import type { HomeShortcut, ShortcutView } from "@/lib/home-shortcuts";
 
 const iconStyle = "h-5 w-5";
-const controlStyle = "inline-flex min-h-[44px] items-center justify-center rounded-lg px-3 text-sm font-semibold text-[#72520c] hover:bg-[#fff0bd] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b762d] disabled:opacity-50 dark:text-[#ffe58f] dark:hover:bg-[#40371c]";
+const controlStyle = "inline-flex min-h-[44px] items-center justify-center rounded-lg px-3 text-sm font-semibold text-[var(--sc-warm-accent)] hover:bg-[var(--sc-warm-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b762d] disabled:opacity-50";
 
 function ShortcutTile({ item, pinned = false }: { item: HomeShortcut; pinned?: boolean }) {
   return (
     <Link href={item.path} className="flex min-h-[68px] min-w-0 items-center gap-2 rounded-xl border border-[#e5dbca] bg-[#fffdf8] px-2.5 py-2.5 text-[#2d2418] transition hover:border-[#9b762d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b762d] dark:border-[#465064] dark:bg-[#1d2635] dark:text-[#f7f5f0]">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#ffe58f] text-[#33250b]">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--sc-home-champagne)] text-[#33250b]">
         <AppNavIconGlyph href={item.iconPath} className={iconStyle} />
       </span>
       <span className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug sm:text-sm">{item.label}</span>
-      {pinned && <span aria-label="Pinned" className="shrink-0 text-xs text-[#86620f] dark:text-[#ffe58f]">★</span>}
+      {pinned && <span aria-label="Pinned" className="shrink-0 text-xs text-[var(--sc-warm-accent)]">★</span>}
     </Link>
   );
 }
