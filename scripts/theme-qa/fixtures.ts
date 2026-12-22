@@ -272,7 +272,7 @@ export function seedThemeQaFixtures() {
         createdAt: now,
         updatedAt: now,
         visibility: seed.visibility,
-        memberIds: enrolled ? [leader] : [],
+        memberIds: seed.id === "group-leaders" ? ["marriage-e2e-partner-b"] : enrolled ? [leader] : [],
         adminIds: enrolled ? [leader] : [],
         assistantAdminIds: [],
         requiresApproval: seed.requiresApproval,
