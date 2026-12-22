@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { AppNavIconGlyph } from "@/components/home/premium/PremiumHomeIcons";
 import { ASK_SHEPHERD_BUILTIN_RESOURCES } from "@/lib/ask-shepherd-resources-data";
@@ -30,7 +30,7 @@ type ConvSummary = {
   updatedAt: string;
 };
 
-export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey?: AskShepherdDepartmentKey }) {
+export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: { departmentKey?: AskShepherdDepartmentKey; welcomeHeader?: ReactNode }) {
   const supportsTeamContext = departmentKey === "worship";
   const [session, setSession] = useState<SessionPayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -47,7 +47,8 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const answerRef = useRef<HTMLHeadingElement | null>(null);
+  const [showLibrary, setShowLibrary] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const [copyFeedback, setCopyFeedback] = useState("");
 
@@ -89,7 +90,11 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
   }, [session, refreshConversations, refreshMembers, supportsTeamContext]);
 
   useEffect(() => {
-    if (messages.length > 0) bottomRef.current?.scrollIntoView({ behavior: "auto", block: "nearest" });
+    if (messages.length > 0) {
+      answerRef.current?.focus({ preventScroll: true });
+      answerRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
+    }
+    setShowLibrary(false);
   }, [messages.length]);
 
   const eligibleMembers = memberOptions.filter((m) => m.hasSharedTemperamentSummary);
@@ -277,20 +282,19 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
   }
 
   if (loadError) {
-    return (
-      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
-        {loadError}
-      </div>
-    );
+    return <>{welcomeHeader}<div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">{loadError}</div></>;
   }
 
   if (!session) {
-    return <div className="text-sm text-night-600">Loading…</div>;
+    return <>{welcomeHeader}<div className="text-sm text-night-600">Loading…</div></>;
   }
 
   const control = "min-h-[44px] rounded-lg border border-night-200 px-3 py-2 text-sm font-medium text-night-800 transition hover:bg-sand-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b762d] disabled:opacity-50";
   const selectStyle = "mt-1 min-h-[44px] w-full min-w-0 rounded-lg border border-night-200 bg-white px-3 py-2 text-sm text-night-900";
   const hasResponse = messages.some(m => m.role === "assistant");
+  const readingMode = messages.length > 0;
+  const latest = messages.at(-1);
+  const answer = latest?.role === "assistant" ? latest.content : null;
 
   function chooseStarter(starter: typeof STARTERS[number]) {
     if (busy) return;
@@ -300,25 +304,30 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
   }
 
   return (
-    <div className="mx-auto max-w-6xl pb-24">
+    <>
+    {!readingMode && welcomeHeader}
+    <div className={`mx-auto pb-24 ${readingMode ? "max-w-[760px]" : "max-w-6xl"}`}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-night-600">Private leadership support for {session.department.label}</p>
+        {!readingMode && <p className="text-sm text-night-600">Private leadership support for {session.department.label}</p>}
+        <div className={`flex flex-wrap items-center gap-2 ${readingMode ? "ml-auto" : ""}`}>
+          {readingMode && <button type="button" className={control} aria-expanded={showLibrary} aria-controls="shepherd-library" disabled={busy} onClick={() => setShowLibrary(v => !v)}>Saved guidance &amp; resources</button>}
         <button type="button" className={control} disabled={busy} onClick={() => void newChat()}>
           <span aria-hidden="true" className="mr-2 text-lg leading-none">+</span>New chat
         </button>
+        </div>
       </div>
       {!session.aiConfigured && (
         <div role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
           AI guidance is temporarily unavailable. You can still review ministry resources and receive immediate safeguarding guidance for critical concerns.
         </div>
       )}
-      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
-        <section id="ask" aria-label="Ask Shepherd chat" className="min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-night-200 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-night-200 px-4 py-3 sm:px-6">
+      <div className={`grid min-w-0 gap-5 ${readingMode ? "" : "xl:grid-cols-[minmax(0,1fr)_280px]"}`}>
+        <section id="ask" aria-label="Ask Shepherd chat" className={`min-w-0 scroll-mt-24 ${readingMode ? "bg-transparent" : "overflow-hidden rounded-2xl border border-night-200 bg-white shadow-sm"}`}>
+          {!readingMode && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-night-200 px-4 py-3 sm:px-6">
             <p className="text-sm font-semibold text-night-900">{conversationId ? "Saved conversation" : "New conversation"}</p>
             <a href="#saved" className="text-sm font-medium text-night-700 underline underline-offset-4 xl:hidden">Saved guidance</a>
-          </div>
-          <div role="log" aria-label="Ask Shepherd conversation" aria-live="polite" className={`min-w-0 px-3 py-4 sm:px-6 sm:py-5 ${messages.length ? "max-h-[65vh] overflow-y-auto" : ""}`}>
+          </div>}
+          <div role="log" aria-label="Ask Shepherd conversation" aria-live="polite" className={`min-w-0 ${readingMode ? "px-1 py-4 sm:px-4 sm:py-6" : "px-3 py-4 sm:px-6 sm:py-5"}`}>
             {messages.length === 0 && (
               <div className="py-1 sm:py-5">
                 <div className="mx-auto max-w-lg text-center">
@@ -337,20 +346,31 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
                 </div>
               </div>
             )}
-            <div className="space-y-5">
-              {messages.map((m, i) => (
-                <div key={`${i}-${m.role}`} className={m.role === "user" ? "ml-auto max-w-[90%]" : "mr-auto w-full"}>
-                  <p className={`mb-1 text-xs font-semibold text-night-600 ${m.role === "user" ? "text-right" : ""}`}>{m.role === "user" ? "You" : "Ask Shepherd"}</p>
-                  <div className={m.role === "user" ? "whitespace-pre-wrap break-words rounded-2xl bg-sand-100 px-4 py-3 text-[15px] leading-relaxed text-night-900" : "min-w-0 rounded-xl border border-night-200 bg-white px-4 py-4 shadow-sm"}>
-                    {m.role === "assistant" ? <AskShepherdMarkdown content={m.content} /> : m.content}
-                  </div>
-                </div>
-              ))}
-              {busy && messages.at(-1)?.role === "user" && <p role="status" className="text-sm text-night-600">Ask Shepherd is thinking…</p>}
-            </div>
-            <div ref={bottomRef} />
+            {readingMode && (
+              <div data-testid="shepherd-answer-page">
+                <h1 ref={answerRef} tabIndex={-1} className="mb-5 scroll-mt-28 font-display text-xl font-semibold text-night-900 outline-none sm:text-2xl">{conversationId ? "Saved guidance" : "Ask Shepherd"}</h1>
+                {answer !== null ? (
+                  <article aria-label="Latest answer" data-testid="shepherd-latest-answer">
+                    <AskShepherdMarkdown content={answer} />
+                  </article>
+                ) : <p role="status" className="text-night-600">Ask Shepherd is thinking…</p>}
+              </div>
+            )}
           </div>
-          <div className="border-t border-night-200 px-3 pb-4 pt-3 sm:px-6">
+          {readingMode && answer !== null && (
+            <details key={messages.length} className="mx-1 mb-4 border-t border-night-200 pt-3 sm:mx-4">
+              <summary className="min-h-[44px] cursor-pointer py-3 text-sm font-medium text-night-700">Conversation history</summary>
+              <div className="space-y-5 pb-3">
+                {messages.slice(0, -1).map((m, i) => (
+                  <div key={i} className="min-w-0">
+                    <p className="mb-1 text-xs font-semibold text-night-600">{m.role === "user" ? "You" : "Ask Shepherd"}</p>
+                    {m.role === "assistant" ? <AskShepherdMarkdown content={m.content} /> : <p className="whitespace-pre-wrap break-words text-night-900">{m.content}</p>}
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+          <div className={`border-t border-night-200 pb-4 pt-3 ${readingMode ? "px-1 sm:px-4" : "px-3 sm:px-6"}`}>
             {containsCriticalSafeguarding && !conversationId && (
               <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950" role="status">This conversation includes critical safeguarding guidance and cannot be saved to the library.</p>
             )}
@@ -358,8 +378,8 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
             <form onSubmit={e => { e.preventDefault(); void send(); }} className="rounded-xl border border-night-300 bg-white p-3 focus-within:border-[#9b762d]">
               <label htmlFor="shepherd-message" className="sr-only">Your question</label>
               <textarea id="shepherd-message" ref={composerRef}
-                className="min-h-[88px] w-full resize-y bg-white text-[16px] leading-relaxed text-night-900 placeholder:text-night-600 outline-none"
-                placeholder="Ask anything about leading your ministry…"
+                className={`${readingMode ? "min-h-[56px]" : "min-h-[88px]"} w-full resize-y bg-white text-[16px] leading-relaxed text-night-900 placeholder:text-night-600 outline-none`}
+                placeholder={readingMode ? "Ask a follow-up question…" : "Ask anything about leading your ministry…"}
                 value={input} onChange={e => setInput(e.target.value)} disabled={busy} />
               <div className="flex flex-col items-stretch gap-2 border-t border-night-200 pt-2 sm:flex-row sm:items-end sm:justify-between">
                 <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-night-700">
@@ -373,6 +393,9 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
                 </button>
               </div>
             </form>
+            {readingMode && supportsTeamContext && teamMemberUserId && <p className="mt-3 text-xs text-night-600">Consented team context is attached. Review or clear it below before sending a follow-up.</p>}
+            <details open={readingMode ? undefined : true} key={readingMode ? "answer-context" : "welcome-context"} className="mt-3">
+              <summary className="cursor-pointer py-2 text-xs font-medium text-night-700">Ministry context &amp; privacy</summary>
             {supportsTeamContext ? (
               <div className="mt-3">
                 <label className="block text-xs font-medium text-night-700">
@@ -385,7 +408,8 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
                 <p className="mt-2 text-xs leading-relaxed text-night-600">Only members who completed the temperament reflection and chose to share a summary appear here. Shared context is never written into the saved library; saving is blocked for threads that used it.</p>
               </div>
             ) : <p className="mt-3 text-xs leading-relaxed text-night-600">Name your ministry and describe the leadership challenge without including confidential personal details. Ask Shepherd does not retrieve member profiles or other restricted records.</p>}
-            {hasResponse && (
+            </details>
+            {hasResponse && answer !== null && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button type="button" className={control} disabled={busy} onClick={() => void copyLast()}>Copy last response</button>
                 {!conversationId && !containsCriticalSafeguarding && (
@@ -403,7 +427,7 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
             </details>
           </div>
         </section>
-        <aside className="min-w-0 space-y-4">
+        <aside id="shepherd-library" hidden={readingMode && !showLibrary} className={`min-w-0 space-y-4 ${readingMode ? "order-first" : ""}`}>
           <section id="saved" className="scroll-mt-24 rounded-2xl border border-night-200 bg-white p-4">
             <h2 className="text-base font-semibold text-night-900">Saved guidance</h2>
             <p className="mt-1 text-xs leading-relaxed text-night-600">Return to conversations you have chosen to save.</p>
@@ -432,5 +456,6 @@ export function AskShepherdClient({ departmentKey = "worship" }: { departmentKey
         </aside>
       </div>
     </div>
+    </>
   );
 }

@@ -5,6 +5,21 @@ import {
   setAskShepherdAiFetchForTests,
 } from "../src/lib/ask-shepherd-ai-server";
 
+import { buildAskShepherdSystemPrompt } from "../src/lib/ask-shepherd-prompt";
+
+for (const departmentLabel of ["Shanah Worship", "Ministry Leadership"]) {
+  const prompt = buildAskShepherdSystemPrompt({ departmentLabel, memberContext: null });
+  assert.match(prompt, /2027 theme is Expansion/);
+  assert.match(prompt, /membership and discipleship/);
+  assert.match(prompt, /church building and capacity/);
+  assert.match(prompt, /finances and responsible stewardship/);
+  assert.match(prompt, /community reach and impact/);
+  assert.match(prompt, /including follow-ups, irrespective of selected topic/);
+  assert.match(prompt, /Do not force the theme into unrelated questions/);
+  assert.match(prompt, /override safeguarding, confidentiality or pastoral judgment/);
+  assert.match(prompt, /Do not invent targets, budgets, approvals or internal ministry plans/);
+}
+
 async function main() {
   process.env.ASK_SHEPHERD_AI_API_KEY = "test-key";
 
