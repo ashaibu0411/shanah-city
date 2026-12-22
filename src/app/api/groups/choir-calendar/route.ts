@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   const groupId = searchParams.get("groupId")?.trim() ?? SHANAH_WORSHIP_GROUP_ID;
 
   try {
-    const payload = await buildChoirCalendarPagePayload(user, groupId);
+    const payload = await buildChoirCalendarPagePayload(user, groupId, { includeHistory: true });
     if (!payload) {
       return NextResponse.json({ error: "Access denied." }, { status: 403 });
     }
@@ -31,3 +31,4 @@ export async function GET(request: Request) {
     );
   }
 }
+

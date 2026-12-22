@@ -40,7 +40,7 @@ export default async function GroupWorshipCalendarPage({ params }: CalendarPageP
   let initialPayload = null;
   let initialError: string | null = null;
   try {
-    initialPayload = await buildChoirCalendarPagePayload(user, id);
+    initialPayload = await buildChoirCalendarPagePayload(user, id, { includeHistory: true });
     if (!initialPayload) {
       initialError = "Access denied.";
     }
@@ -61,3 +61,4 @@ export default async function GroupWorshipCalendarPage({ params }: CalendarPageP
     </WorshipStudioRouteFrame>
   );
 }
+

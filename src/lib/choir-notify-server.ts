@@ -10,6 +10,8 @@ import {
   getGroupServiceScheduleConfig,
   programLabel,
 } from "@/lib/group-service-schedule-config";
+import { partitionChoirScheduleRecipients } from "@/lib/choir-calendar-url";
+import { emptyPushDeliveryResult } from "@/lib/push-delivery-utils";
 import { sendPushToUsersWithPushEnabled } from "@/lib/push-server";
 import { serviceDateTimeLabel, type WorshipServicePlan } from "@/lib/worship-types";
 import {
@@ -187,14 +189,47 @@ export async function notifyChoirWorshipPlanPublished(
   for (const entry of await listWorshipLibrarySongs().catch(() => [])) {
     if (entry.artist?.trim()) artists.set(entry.id, entry.artist.trim());
   }
-  return broadcastChoirUpdate({
-    actor,
-    pushTitle: "Worship plan published",
-    pushBody: formatWorshipPlanSetlistForPush(plan),
-    chatBody: formatWorshipPlanSetlistForChat(plan, artists),
-    pushUrl: worshipMemberServicePath(plan),
-    includeActorInPush: true,
+  const recipients = partitionChoirScheduleRecipients(
+    await eligibleChoirMemberIds(),
+    plan.team.map((member) => member.userId),
+  );
+  const myScheduleUrl = `/groups/${encodeURIComponent(choirGroupId())}/my-schedule`;
+  const chat = await postChoirGroupChatAnnouncement({
+    senderId: actor.id,
+    senderName: actor.name,
+    content: `${formatWorshipPlanSetlistForChat(plan, artists)}\n\nAssigned members: open My Schedule to review and confirm your assignment.\nhttps://shanahcity.org${myScheduleUrl}`,
   });
+  const assigned = recipients.assigned.length
+    ? await sendPushToUsersWithPushEnabled(recipients.assigned, {
+        title: "You have a worship assignment",
+        body: `${serviceDateTimeLabel(plan.serviceDate, plan.serviceTime)} · Review your role in My Schedule.`,
+        url: myScheduleUrl,
+      })
+    : emptyPushDeliveryResult(true);
+  const others = recipients.others.length
+    ? await sendPushToUsersWithPushEnabled(recipients.others, {
+        title: "Worship plan published",
+        body: formatWorshipPlanSetlistForPush(plan),
+        url: worshipMemberServicePath(plan),
+      })
+    : emptyPushDeliveryResult(true);
+  const push = {
+    sent: assigned.sent + others.sent,
+    skipped: assigned.skipped + others.skipped,
+    webSent: assigned.webSent + others.webSent,
+    nativeSent: assigned.nativeSent + others.nativeSent,
+    errors: [...assigned.errors, ...others.errors],
+    configured: assigned.configured && others.configured,
+    eligibleUsers: assigned.eligibleUsers + others.eligibleUsers,
+    deliveredUsers: assigned.deliveredUsers + others.deliveredUsers,
+    failedUsers: assigned.failedUsers + others.failedUsers,
+    skippedPrefUsers: assigned.skippedPrefUsers + others.skippedPrefUsers,
+    skippedNoDeviceUsers: assigned.skippedNoDeviceUsers + others.skippedNoDeviceUsers,
+    inboxRecorded: assigned.inboxRecorded + others.inboxRecorded,
+    nativeEligibleUsers: assigned.nativeEligibleUsers + others.nativeEligibleUsers,
+    priorNativeDeliveries: assigned.priorNativeDeliveries + others.priorNativeDeliveries,
+  };
+  return { push, chat };
 }
 
 export async function notifyChoirWorshipRotationPublished(input: {
@@ -243,3 +278,4 @@ export async function notifyChoirUnavailabilityApproved(input: {
     pushUrl: choirCalendarUrl(),
   });
 }
+

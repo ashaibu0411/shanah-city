@@ -76,6 +76,7 @@ function planServiceEvent(plan: WorshipServicePlan, userId: string): ChoirCalend
     description: plan.rehearsalNotes?.trim() || undefined,
     teamLabel: mine ? memberRoleLabel(mine) : "Worship team",
     songCount: plan.songs.length,
+    songTitles: plan.songs.map((song) => song.title),
     worshipPlanKey: planKey,
     personalRoleLabel: mine ? memberRoleLabel(mine) : null,
     personalStatus: personalStatus(mine),
@@ -161,6 +162,7 @@ function churchEventToCalendarEvent(event: {
 export async function buildChoirCalendarPagePayload(
   user: PublicMember,
   groupId: string,
+  options: { includeHistory?: boolean } = {},
 ): Promise<ChoirCalendarPagePayload | null> {
   if (groupId !== SHANAH_WORSHIP_GROUP_ID) {
     return null;
@@ -180,7 +182,7 @@ export async function buildChoirCalendarPagePayload(
   const canManageSchedule = await canManageGroupEvents(user, groupId);
   const since = isoDaysAgo(30);
 
-  const plans = (await listWorshipPlans({ since }))
+  const plans = (await listWorshipPlans(options.includeHistory ? { status: "published" } : { since }))
     .filter((plan) => canViewWorshipServicePlan(canManageWorship, plan))
     .sort(
       (a, b) =>
@@ -247,3 +249,4 @@ export async function buildChoirCalendarPagePayload(
     legacyCalendarHref: `/groups/${SHANAH_WORSHIP_GROUP_ID}?calendar=1`,
   };
 }
+
