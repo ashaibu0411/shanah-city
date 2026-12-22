@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { choirScheduleSetlistMonths } from "@/lib/choir-calendar-url";
 import type { ChoirCalendarEvent, ChoirCalendarPagePayload } from "@/lib/choir-calendar-types";
 import { getZonedDateParts } from "@/lib/denver-time";
@@ -45,6 +45,7 @@ function SetlistCard({ event }: { event: ChoirCalendarEvent }) {
 }
 
 export function ChoirScheduleSetlists({ groupId }: { groupId: string }) {
+  const monthSelectId = useId();
   const [events, setEvents] = useState<ChoirCalendarEvent[] | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -93,13 +94,13 @@ export function ChoirScheduleSetlists({ groupId }: { groupId: string }) {
         <p className="choir-card p-4 text-sm text-[var(--choir-muted)]">No published set lists yet.</p>
       ) : (
         <>
-          <label className="block text-sm font-semibold text-[var(--choir-heading)]">
-            Month
-            <select className="choir-input mt-1 min-h-[44px] w-full" value={activeMonth ?? schedule.defaultMonth} onChange={(event) => setSelectedMonth(event.target.value)}>
+          <div>
+            <label htmlFor={monthSelectId} className="block text-sm font-semibold text-[var(--choir-heading)]">Month</label>
+            <select id={monthSelectId} className="choir-input mt-1 min-h-[44px] w-full" value={activeMonth ?? schedule.defaultMonth} onChange={(event) => setSelectedMonth(event.target.value)}>
               <option value="all">All months</option>
               {schedule.months.map(({ month }) => <option key={month} value={month}>{monthLabel(month)}</option>)}
             </select>
-          </label>
+          </div>
           {visible.map(({ month, events }) => (
             <div key={month} className="space-y-2">
               {activeMonth === "all" ? <h3 className="font-semibold text-[var(--choir-heading)]">{monthLabel(month)}</h3> : null}
