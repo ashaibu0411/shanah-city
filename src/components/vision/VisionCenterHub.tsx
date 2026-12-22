@@ -528,7 +528,7 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
                 <label className="block font-semibold text-slate-900 dark:text-slate-100">Your suggestions and recommendations
                   <GrowingVisionTextarea className={field + " mt-2 font-normal leading-[1.8]"} value={proposal} onChange={e => setProposal(e.target.value)} placeholder={"Topic or heading\nYour suggestions, reasons and recommended action…\n\nNext topic…"} maxLength={12000}/>
                 </label>
-                <p className="text-xs text-slate-600 dark:text-slate-300 text-right">{proposal.length.toLocaleString("en-US")} / 12,000</p>
+                <p className="text-sm text-slate-600 dark:text-slate-300 text-right">{proposal.length.toLocaleString("en-US")} / 12,000</p>
                 <details className="rounded-lg border border-slate-200 p-4 dark:border-slate-600">
                   <summary className="cursor-pointer font-semibold">Delivery capacity and support (optional)</summary>
                   <label className="mt-4 block font-semibold">Delivery capacity<select className={field + " mt-2"} value={capacity} onChange={e => setCapacity(e.target.value)}><option value="full">Can deliver</option><option value="with_support">Can deliver with support</option><option value="revised">Recommend revised approach</option></select></label>
