@@ -1401,3 +1401,78 @@ test("Choir Schedule renders published set lists for a signed-in member with no 
     }
   }
 });
+
+
+test("My Shortcuts pin on mobile, persist in another session, and enforce membership", async ({ browser }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Writes only to isolated synthetic preference storage");
+  test.setTimeout(150_000);
+  const artifacts = path.join(ARTIFACTS, "my-home-shortcuts");
+  mkdirSync(artifacts, { recursive: true });
+  const api = "/api/home/shortcuts";
+  const schedule = "/groups/group-choir/my-schedule";
+  const anonymous = await browser.newContext();
+  try { expect((await anonymous.request.get(api)).status()).toBe(401); }
+  finally { await anonymous.close(); }
+
+  const phone = await browser.newContext({ viewport: { width: 320, height: 720 } });
+  try {
+    await phone.addInitScript(() => localStorage.setItem("shanah-app-theme", "light"));
+    const page = await phone.newPage();
+    await signIn(page);
+    const initial = await page.request.get(api);
+    expect(initial.status()).toBe(200);
+    const options = (await initial.json()).options;
+    expect(options).toEqual(expect.arrayContaining([
+      expect.objectContaining({ path: "/groups/group-choir" }),
+      expect.objectContaining({ path: schedule }),
+    ]));
+    await page.request.post(api, { data: { action: "unpin", path: schedule } });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const shortcuts = page.getByTestId("my-home-shortcuts");
+    await expect(shortcuts.getByRole("heading", { name: "My Shortcuts" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("region", { name: "Quick access" })).toBeVisible();
+    await shortcuts.getByRole("button", { name: "Edit shortcuts" }).click();
+    await shortcuts.getByRole("searchbox", { name: "Find a shortcut" }).fill("My Choir Schedule");
+    await shortcuts.getByRole("button", { name: "Pin My Choir Schedule", exact: true }).click();
+    await expect(shortcuts.getByRole("button", { name: "Unpin My Choir Schedule", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await shortcuts.getByRole("button", { name: "Done", exact: true }).click();
+    const link = shortcuts.locator('a[href="' + schedule + '"]');
+    await expect(link).toBeVisible();
+    expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+    await shortcuts.screenshot({ path: path.join(artifacts, "phone-light.png") });
+    await link.click();
+    await expect(page).toHaveURL(/\/groups\/group-choir\/my-schedule$/);
+    expect((await page.request.post(api, { data: { action: "pin", path: "https://example.com" } })).status()).toBe(400);
+    expect((await page.request.post(api, { data: { action: "visit", path: "/give" } })).status()).toBe(403);
+  } finally { await phone.close(); }
+
+  const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    await desktop.addInitScript(() => localStorage.setItem("shanah-app-theme", "dark"));
+    const page = await desktop.newPage();
+    await signIn(page);
+    const persisted = await page.request.get(api);
+    expect(persisted.status()).toBe(200);
+    expect((await persisted.json()).pinned).toEqual(expect.arrayContaining([expect.objectContaining({ path: schedule })]));
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const shortcuts = page.getByTestId("my-home-shortcuts");
+    await expect(shortcuts.locator('a[href="' + schedule + '"]')).toBeVisible({ timeout: 30_000 });
+    await shortcuts.screenshot({ path: path.join(artifacts, "desktop-dark.png") });
+    await shortcuts.getByRole("button", { name: "Edit shortcuts" }).click();
+    await shortcuts.getByRole("searchbox", { name: "Find a shortcut" }).fill("My Choir Schedule");
+    await shortcuts.getByRole("button", { name: "Unpin My Choir Schedule", exact: true }).click();
+    await expect(shortcuts.getByRole("button", { name: "Pin My Choir Schedule", exact: true })).toHaveAttribute("aria-pressed", "false");
+  } finally { await desktop.close(); }
+
+  const outsider = await browser.newContext();
+  try {
+    const user = E2E_USERS.stranger;
+    expect((await outsider.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } })).ok()).toBeTruthy();
+    const response = await outsider.request.get(api);
+    expect(response.status()).toBe(200);
+    const view = await response.json();
+    expect(view.options.some((item: {path: string}) => item.path === schedule)).toBe(false);
+    expect((await outsider.request.post(api, { data: { action: "pin", path: schedule } })).status()).toBe(403);
+  } finally { await outsider.close(); }
+});
