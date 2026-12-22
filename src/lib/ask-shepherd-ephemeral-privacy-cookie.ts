@@ -4,7 +4,7 @@
  * Team-context use is sticky per sid; clearing the cookie starts a new sid (replay blocked on save).
  */
 
-import { createHmac, createHash, randomBytes, timingSafeEqual } from "crypto";
+import { createHmac, createHash, randomBytes, timingSafeEqual, createCipheriv, createDecipheriv } from "crypto";
 import type { NextResponse } from "next/server";
 
 export const ASK_SHEPHERD_EPHEMERAL_PRIVACY_COOKIE = "ask_shepherd_ephemeral_priv";
@@ -358,4 +358,55 @@ export function clearEphemeralPrivacyCookieOnResponse(res: NextResponse) {
     ...cookieOptionsEphemeralPrivacy(),
     maxAge: 0,
   });
+}
+
+
+/** The final receipt must be installed through an authenticated HTTP response.
+ * Encrypt the transfer token so the HttpOnly cookie is never exposed to client JS.
+ * Bind it to the exact prior cookie; stale or cleared sessions cannot install it.
+ */
+function streamReceiptKey() {
+  const secret = privacySecret();
+  if (!secret) throw new Error("missing_privacy_secret");
+  return createHmac("sha256", secret).update("ask-shepherd-stream-receipt-v1").digest();
+}
+
+export function createStreamReceiptToken(previousRaw: string, nextRaw: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", streamReceiptKey(), iv);
+  const payload = JSON.stringify({
+    previous: createHash("sha256").update(previousRaw).digest("hex"),
+    nextRaw,
+    expires: Date.now() + 5 * 60_000,
+  });
+  const encrypted = Buffer.concat([cipher.update(payload, "utf8"), cipher.final()]);
+  return b64url(Buffer.concat([iv, cipher.getAuthTag(), encrypted]));
+}
+
+export function redeemStreamReceiptToken(args: {
+  token: string;
+  previousRaw: string | undefined;
+  userId: string;
+  departmentKey: string;
+}): string | null {
+  try {
+    if (!args.previousRaw || args.token.length > 16_000) return null;
+    const bytes = b64urlDecode(args.token);
+    if (bytes.length < 29) return null;
+    const decipher = createDecipheriv("aes-256-gcm", streamReceiptKey(), bytes.subarray(0, 12));
+    decipher.setAuthTag(bytes.subarray(12, 28));
+    const payload = JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8")) as {
+      previous: string; nextRaw: string; expires: number;
+    };
+    if (payload.expires < Date.now() || payload.previous !== createHash("sha256").update(args.previousRaw).digest("hex")) return null;
+    const prior = validateEphemeralPrivacyBinding(parseEphemeralPrivacyCookie(args.previousRaw), args.userId, args.departmentKey);
+    const next = validateEphemeralPrivacyBinding(parseEphemeralPrivacyCookie(payload.nextRaw), args.userId, args.departmentKey);
+    if (!prior.ok || !next.ok || prior.payload.sid !== next.payload.sid ||
+      next.payload.r.length !== prior.payload.r.length + 1 ||
+      (prior.payload.x === 1 && next.payload.x !== 1) ||
+      JSON.stringify(next.payload.r.slice(0, -1)) !== JSON.stringify(prior.payload.r)) return null;
+    return payload.nextRaw;
+  } catch {
+    return null;
+  }
 }
