@@ -1112,3 +1112,62 @@ test("Covenant Partners see only their own giving and the same private group sna
     expect((await outsider.request.get("/api/me/covenant")).status()).toBe(404);
   } finally { await outsider.close(); }
 });
+
+test("Ask Shepherd permits appointed ministry leaders without exposing worship profiles", async ({ browser }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Requires the local isolated synthetic server");
+  test.setTimeout(150_000);
+  const base = "/api/leadership/ask-shepherd";
+  const artifacts = path.join(ARTIFACTS, "ask-shepherd-ministry-leaders");
+  mkdirSync(artifacts, { recursive: true });
+  const unsigned = await browser.newContext();
+  try {
+    expect((await unsigned.request.get(base + "/leadership/session")).status()).toBe(401);
+  } finally { await unsigned.close(); }
+  for (const view of [
+    { name: "phone-light", width: 390, height: 844, theme: "light" },
+    { name: "phone-dark", width: 390, height: 844, theme: "dark" },
+    { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+    { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    try {
+      await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+      const user = E2E_USERS.partnerB;
+      expect((await context.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } })).ok()).toBeTruthy();
+      const session = await context.request.get(base + "/leadership/session");
+      expect(session.status()).toBe(200);
+      const payload = await session.json();
+      expect(payload.department.key).toBe("leadership");
+      expect(payload.access.accessReason).toBe("ministry_leader");
+      expect(payload.access.isPastoralOversight).toBe(false);
+      expect((await context.request.get(base + "/worship/session")).status()).toBe(403);
+      expect((await context.request.get(base + "/worship/members")).status()).toBe(403);
+      const members = await context.request.get(base + "/leadership/members");
+      expect(members.status()).toBe(200);
+      expect(await members.json()).toEqual({ members: [] });
+      const injection = await context.request.post(base + "/leadership/chat", {
+        data: { message: "Help with team communication", teamMemberUserId: THEME_QA_LEADER.id, ephemeralHistory: [] },
+      });
+      expect(injection.status()).toBe(403);
+      const page = await context.newPage();
+      await page.goto("/leadership/ask-shepherd", { waitUntil: "domcontentloaded" });
+      await expect(page.getByText(/Private leadership support for Ministry Leadership/)).toBeVisible();
+      await expect(page.getByText("Optional: consented team context")).toHaveCount(0);
+      await expect(page.getByText(/Name your ministry and describe the leadership challenge/)).toBeVisible();
+      await expect(page.getByRole("log", { name: "Ask Shepherd conversation" })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: path.join(artifacts, view.name + ".png"), fullPage: true });
+    } finally { await context.close(); }
+  }
+  for (const entry of [
+    { user: E2E_USERS.stranger, department: "leadership", status: 403 },
+    { user: THEME_QA_LEADER, department: "worship", status: 200 },
+  ]) {
+    const context = await browser.newContext();
+    try {
+      expect((await context.request.post("/api/auth", { data: { action: "signin", email: entry.user.email, password: entry.user.password } })).ok()).toBeTruthy();
+      expect((await context.request.get(base + "/" + entry.department + "/session")).status()).toBe(entry.status);
+    } finally { await context.close(); }
+  }
+});

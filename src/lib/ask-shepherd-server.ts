@@ -270,6 +270,9 @@ export async function runAskShepherdChatTurn(input: ChatTurnInput): Promise<Chat
 
   let memberHighlights: TemperamentLeaderSharedHighlights | null = null;
   if (input.teamMemberUserId) {
+    if (!input.department.temperamentDepartmentKey) {
+      return { ok: false, error: "Member context is not available in this workspace.", status: 403 };
+    }
     if (savedConv) {
       return {
         ok: false,

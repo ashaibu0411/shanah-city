@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { PageHeader } from "@/components/ui";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
-import { getAskShepherdNavPermission } from "@/lib/ask-shepherd-access-server";
+import { getAskShepherdDefaultDepartment } from "@/lib/ask-shepherd-access-server";
 import { isAskShepherdUiPublicEnabled } from "@/lib/ask-shepherd-feature";
 import { AskShepherdClient } from "@/components/leadership/AskShepherdClient";
 
@@ -17,7 +17,8 @@ export default async function AskShepherdPage() {
   if (!isAskShepherdUiPublicEnabled()) {
     redirect("/");
   }
-  if (!(await getAskShepherdNavPermission(user))) {
+  const department = await getAskShepherdDefaultDepartment(user);
+  if (!department) {
     redirect("/");
   }
 
@@ -30,7 +31,7 @@ export default async function AskShepherdPage() {
         sectionIndex={0}
         accentWord="shepherd"
       />
-      <AskShepherdClient />
+      <AskShepherdClient departmentKey={department.key} />
     </>
   );
 }

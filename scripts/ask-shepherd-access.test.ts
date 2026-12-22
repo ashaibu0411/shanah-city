@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import {
   computeAskShepherdAccessSync,
+  isApprovedMinistryLeader,
   type AskShepherdAccessSyncInput,
 } from "../src/lib/ask-shepherd-access-server";
-import { ASK_SHEPHERD_DEPARTMENT_MAP } from "../src/lib/ask-shepherd-departments";
+import { ASK_SHEPHERD_DEPARTMENT_MAP, parseAskShepherdDepartmentKey } from "../src/lib/ask-shepherd-departments";
 
 const dept = ASK_SHEPHERD_DEPARTMENT_MAP.worship;
 
@@ -57,5 +58,31 @@ assert.equal(
   )?.accessReason,
   "explicit_grant",
 );
+
+const leadership = ASK_SHEPHERD_DEPARTMENT_MAP.leadership;
+const group = (id: string, memberIds: string[], adminIds: string[] = [], assistantAdminIds: string[] = [], isSystem = true) =>
+  ({ id, memberIds, adminIds, assistantAdminIds, isSystem });
+const groups = [
+  group("group-leaders", ["approved"]),
+  group("group-men-legacy", ["head", "assistant", "ordinary"], ["head"], ["assistant"]),
+  group("group-finance", ["financeLead", "counter"], ["financeLead"]),
+  group("group-random", ["selfAppointed"], ["selfAppointed"], [], false),
+  group("group-admin", ["admin"], ["admin"]),
+  group("group-kids", ["ordinary"], ["staleHead"]),
+];
+for (const userId of ["approved", "head", "assistant", "financeLead"]) {
+  assert.equal(isApprovedMinistryLeader(userId, groups), true);
+  assert.equal(computeAskShepherdAccessSync(base({ userId, department: leadership, ministryLeader: true }))?.accessReason, "ministry_leader");
+  assert.equal(computeAskShepherdAccessSync(base({ userId, ministryLeader: true })), null, "general leaders cannot enter worship");
+}
+for (const userId of ["ordinary", "counter", "selfAppointed", "admin", "staleHead", "outsider"]) {
+  assert.equal(isApprovedMinistryLeader(userId, groups), false);
+  assert.equal(computeAskShepherdAccessSync(base({ userId, department: leadership })), null);
+}
+assert.equal(isApprovedMinistryLeader("head", [group("group-men-legacy", ["head"])]), false, "demotion revokes general access");
+assert.equal(isApprovedMinistryLeader("approved", [group("group-leaders", [])]), false, "removal revokes access");
+assert.equal(computeAskShepherdAccessSync(base({ userId: "ordinary", department: leadership, explicitGrantActive: true }))?.accessReason, "explicit_grant");
+assert.equal(leadership.temperamentDepartmentKey, null);
+assert.equal(parseAskShepherdDepartmentKey("constructor"), null);
 
 console.log("ask-shepherd-access.test.ts OK");
