@@ -6,7 +6,7 @@ import { E2E_USERS } from "./helpers/e2e-isolated-data";
 import { VISION_2027_DRAFTS } from "../src/lib/vision-2027-drafts";
 
 test("private Vision document formats inline dates and paragraphs at phone and desktop widths", async ({ browser }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const draft = VISION_2027_DRAFTS.find(d => d.ministryKey === "power-couples")!;
   const artifacts = path.join(process.cwd(), "test-results", "theme-qa", "vision-document-format");
   mkdirSync(artifacts, { recursive: true });
@@ -20,12 +20,27 @@ test("private Vision document formats inline dates and paragraphs at phone and d
     try {
       await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
       const page = await context.newPage();
-      const login = await page.request.post("/api/auth", { data: { action: "signin", email: THEME_QA_LEADER.email, password: THEME_QA_LEADER.password } });
-      expect(login.ok()).toBeTruthy();
-      await expect.poll(async () => (await page.request.get("/api/vision/plans?planId=theme-qa-vision-a")).status()).toBe(200);
-      // Confirm the real authenticated isolated API returns the full authorized fixture.
-      const fixture = await page.request.get("/api/vision/plans?planId=theme-qa-vision-a");
-      expect(fixture.ok()).toBeTruthy();
+      // The isolated Next server may restart under CI memory pressure. Re-establish
+      // the session and require a real authorized fixture response before intercepting.
+      let fixture: Awaited<ReturnType<typeof page.request.get>> | undefined;
+      let lastStatus = "no response";
+      for (let attempt = 1; attempt <= 4; attempt++) {
+        try {
+          const login = await page.request.post("/api/auth", {
+            data: { action: "signin", email: THEME_QA_LEADER.email, password: THEME_QA_LEADER.password },
+            timeout: 15_000,
+          });
+          lastStatus = "login " + login.status();
+          if (login.ok()) {
+            const candidate = await page.request.get("/api/vision/plans?planId=theme-qa-vision-a", { timeout: 15_000 });
+            lastStatus = "fixture " + candidate.status();
+            if (candidate.ok()) { fixture = candidate; break; }
+          }
+        } catch { lastStatus = "isolated server not ready"; }
+        if (attempt < 4) await new Promise(resolve => setTimeout(resolve, 500 * attempt));
+      }
+      if (!fixture) throw new Error("Could not obtain authenticated isolated Vision fixture: " + lastStatus);
+      expect(fixture.status()).toBe(200);
       const fixtureData = await fixture.json();
       expect(fixtureData.plan.id).toBe("theme-qa-vision-a");
       expect(fixtureData.plan.content).toContain("Synthetic");
@@ -114,7 +129,10 @@ test("invited Power Couples reviewer reads the complete document and submits one
       await review.getByLabel("Your suggestions and recommendations").fill(body);
       await review.scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(artifacts, view.name + "-complete-review.png") });
-      await review.getByRole("button", { name: "I have read and submit review" }).click();
+      const submit = review.getByRole("button", { name: "I have read and submit review" });
+      await submit.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(artifacts, view.name + "-complete-review-submit.png") });
+      await submit.click();
       await expect(review.getByText(/Review submitted\./)).toBeVisible();
       expect(writes.map(w => w.action)).toEqual(["acknowledge", "submit"]);
       expect(writes[1]).toMatchObject({ planId: id, proposal: body });
