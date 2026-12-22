@@ -22,6 +22,48 @@ type SessionPayload = {
   aiConfigured: boolean;
 };
 
+type ChatReply = {
+  error?: string;
+  assistantMessage?: string;
+  conversationId?: string | null;
+  ephemeralTeamContextLocked?: boolean;
+  usedStaticSafeguarding?: boolean;
+  safeguarding?: string;
+  streamReceiptToken?: string;
+};
+
+async function readStreamingReply(response: Response, onDelta: (delta: string) => void): Promise<ChatReply> {
+  if (!response.body) throw new Error("No reply received. Please try again.");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let pending = "";
+  let complete: ChatReply | undefined;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      pending += decoder.decode(value, { stream: !done });
+      let newline: number;
+      while ((newline = pending.indexOf("\n")) >= 0) {
+        const line = pending.slice(0, newline);
+        pending = pending.slice(newline + 1);
+        if (!line.trim()) continue;
+        const frame = JSON.parse(line) as ChatReply & { type: string; delta?: string };
+        if (frame.type === "delta" && typeof frame.delta === "string") onDelta(frame.delta);
+        if (frame.type === "error") throw new Error(frame.error || "Ask Shepherd could not complete the reply.");
+        if (frame.type === "complete") complete = frame;
+      }
+      if (done) break;
+    }
+    if (pending.trim() || !complete || typeof complete.assistantMessage !== "string") {
+      throw new Error("The reply was interrupted. Please try again.");
+    }
+    return complete;
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
 type ConvSummary = {
   id: string;
   title: string;
@@ -46,6 +88,7 @@ export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: 
   const [memberOptions, setMemberOptions] = useState<{ id: string; name: string; hasSharedTemperamentSummary: boolean }[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [streamingAnswer, setStreamingAnswer] = useState("");
   const [error, setError] = useState<string | null>(null);
   const answerRef = useRef<HTMLHeadingElement | null>(null);
   const [showLibrary, setShowLibrary] = useState(false);
@@ -109,13 +152,14 @@ export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: 
     setBusy(true);
     setError(null);
     setCopyFeedback("");
+    setStreamingAnswer("");
     const historyBefore = messages;
     setMessages((m) => [...m, { role: "user", content: msg }]);
     setInput("");
     try {
       const res = await fetch(`${base}/chat`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", accept: "application/x-ndjson" },
         credentials: "include",
         body: JSON.stringify({
           message: msg,
@@ -125,14 +169,19 @@ export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: 
           ephemeralHistory: historyBefore,
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        assistantMessage?: string;
-        conversationId?: string | null;
-        ephemeralTeamContextLocked?: boolean;
-        usedStaticSafeguarding?: boolean;
-        safeguarding?: string;
-      };
+      const data = res.ok && res.headers.get("content-type")?.includes("application/x-ndjson")
+        ? await readStreamingReply(res, delta => setStreamingAnswer(previous => previous + delta))
+        : (await res.json().catch(() => ({}))) as ChatReply;
+      // The final reply is not added to chat history until its private receipt is installed.
+      if (data.streamReceiptToken) {
+        const receipt = await fetch(`${base}/chat`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ streamReceiptToken: data.streamReceiptToken }),
+        });
+        if (!receipt.ok) throw new Error("Could not verify the private chat. Start a new chat before continuing.");
+      }
       if (data.ephemeralTeamContextLocked === true) {
         setTeamContextSaveLocked(true);
       }
@@ -152,6 +201,7 @@ export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: 
       setMessages(historyBefore);
       setInput(msg);
     } finally {
+      setStreamingAnswer("");
       setBusy(false);
     }
   }
@@ -353,6 +403,11 @@ export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: 
                   <article aria-label="Latest answer" data-testid="shepherd-latest-answer">
                     <AskShepherdMarkdown content={answer} />
                   </article>
+                ) : streamingAnswer ? (
+                  <article aria-label="Answer in progress" aria-live="off" aria-busy="true" data-testid="shepherd-streaming-answer">
+                    <AskShepherdMarkdown content={streamingAnswer} />
+                    <p role="status" className="mt-3 text-sm text-night-600">Writing your answer…</p>
+                  </article>
                 ) : <p role="status" className="text-night-600">Ask Shepherd is thinking…</p>}
               </div>
             )}
@@ -389,7 +444,7 @@ export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: 
                   </select>
                 </label>
                 <button type="submit" className="min-h-[44px] shrink-0 self-end rounded-lg bg-[#ffe58f] px-3 py-2 text-sm font-semibold text-[#29251e] sm:px-5 transition hover:bg-[#f4d66f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b762d] disabled:opacity-50" disabled={busy || !input.trim()}>
-                  {busy ? "Thinking…" : "Send"} <span aria-hidden="true" className="ml-1">↑</span>
+                  {busy ? (streamingAnswer ? "Writing…" : "Thinking…") : "Send"} <span aria-hidden="true" className="ml-1">↑</span>
                 </button>
               </div>
             </form>
