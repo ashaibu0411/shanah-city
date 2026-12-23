@@ -1585,9 +1585,14 @@ test("Covenant shared roster keeps pending commitments private and renders in bo
       else await expect(page.locator("html")).not.toHaveClass(/dark/);
       await page.evaluate(() => document.fonts.ready);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
-      await page.screenshot({ path: path.join(artifacts, view.name + ".png"), fullPage: true });
-      // The sample list is server-rendered; wait for the real client transition rather than treating visibility as hydration.
+      // Wait for the sample-only toast to dismiss via its client effect, then reveal the actual roster row.
+      await expect(page.getByText("Sample preview. Nothing here is a real partnership.", { exact: true })).toBeHidden({ timeout: 20_000 });
       const confirm = pending.getByRole("button", { name: "Confirm commitment", exact: true });
+      await pending.evaluate(el => el.scrollIntoView({ block: "center", inline: "nearest" }));
+      await expect(confirm).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: path.join(artifacts, view.name + ".png"), fullPage: true });
+      await pending.screenshot({ path: path.join(artifacts, view.name + "-pending.png") });
+      // The sample list is server-rendered; wait for the real client transition rather than treating visibility as hydration.
       const selected = page.locator(".fin-member-card").filter({ has: page.getByRole("button", { name: "Change member", exact: true }) });
       await expect(async () => {
         if (await confirm.isVisible()) await confirm.click();
