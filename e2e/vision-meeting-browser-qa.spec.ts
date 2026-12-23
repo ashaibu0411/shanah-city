@@ -32,7 +32,7 @@ async function open(page: Page, meetingId: string, view: typeof views[number]) {
   await page.goto(route, { waitUntil: "domcontentloaded" });
   await page.evaluate(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.getByLabel("Open meeting", { exact: true }).selectOption(meetingId);
+  await page.getByRole("combobox", { name: "Open meeting", exact: true }).selectOption(meetingId);
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
   if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
   else await expect(page.locator("html")).not.toHaveClass(/dark/);
@@ -49,6 +49,8 @@ test("real private meeting API, bounded provider checkpoint recovery, role denia
   // No browser egress: all application and model interactions stay on loopback.
   const contexts = await Promise.all(["owner", "associate", "member", "unsigned"].map(async () => {
     const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+    context.setDefaultTimeout(20_000);
+    context.setDefaultNavigationTimeout(45_000);
     await context.route("**/*", request => {
       const url = request.request().url();
       return url.startsWith(origin + "/") || url.startsWith("blob:") || url.startsWith("data:") ? request.continue() : request.abort();
@@ -56,6 +58,8 @@ test("real private meeting API, bounded provider checkpoint recovery, role denia
     return context;
   }));
   const [owner, associate, member, unsigned] = contexts;
+  let stage = "authorization";
+  let diagnosticPage: Page | undefined;
   try {
     await login(owner, "owner"); await login(associate, "associate"); await login(member, "member");
     expect((await unsigned.request.get(api)).status()).toBe(401);
@@ -66,22 +70,29 @@ test("real private meeting API, bounded provider checkpoint recovery, role denia
     expect((await owner.request.post(api, { data: { ...createData, consent: false } })).status()).toBe(400);
     expect((await member.request.post(api, { data: { ...createData, consent: true } })).status()).toBe(403);
 
+    stage = "create consent and meeting";
     const page = await owner.newPage();
+    diagnosticPage = page;
     page.on("dialog", dialog => dialog.accept());
     await page.goto(route, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Meeting Library & Action Releases" })).toBeVisible();
-    await page.getByLabel("Ministry workspace", { exact: true }).selectOption("young-adults");
-    await page.getByLabel("Title", { exact: true }).fill(title);
+    // Wait for the authenticated client capability load, not just server-rendered markup.
+    await expect(page.getByText("AI provider: custom · structured chat yes · transcription yes", { exact: true })).toBeVisible();
+    await page.getByRole("combobox", { name: "Ministry workspace", exact: true }).selectOption("young-adults");
+    await expect(page.getByRole("combobox", { name: "Ministry workspace", exact: true })).toHaveValue("young-adults");
+    await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
     await page.getByLabel("Date", { exact: true }).fill("2027-01-10");
     await expect(page.getByRole("button", { name: "Create meeting" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Start recording" })).toBeDisabled();
     await readyForConsent(page);
+    await expect(page.getByRole("button", { name: "Create meeting" })).toBeEnabled();
     await page.getByRole("button", { name: "Create meeting" }).click();
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
-    const meetingId = await page.getByLabel("Open meeting", { exact: true }).inputValue();
+    const meetingId = await page.getByRole("combobox", { name: "Open meeting", exact: true }).inputValue();
     expect(meetingId).not.toBe("");
     const created = await owner.request.get(api + "?meetingId=" + meetingId);
     expect((await created.json()).meeting.consentConfirmedAt).toBeTruthy();
+    stage = "private meeting access denial";
     for (const context of [associate, member]) {
       expect((await context.request.get(api + "?meetingId=" + meetingId)).status()).toBe(403);
       expect((await context.request.get(api + "/recordings?meetingId=" + meetingId)).status()).toBe(403);
@@ -89,6 +100,7 @@ test("real private meeting API, bounded provider checkpoint recovery, role denia
       expect((await (await context.request.get(api)).json()).meetings.map((m: { id: string }) => m.id)).not.toContain(meetingId);
     }
     await expect(page.getByRole("button", { name: "Run AI transcription" })).toBeDisabled();
+    stage = "private local recording upload";
     for (const [name, marker] of [["first.wav", 1234], ["second.wav", 2345]] as const) {
       await page.getByLabel("Open audio file (up to 100 MB per segment)").setInputFiles({ name, mimeType: "audio/wav", buffer: wave(marker) });
       await page.getByRole("button", { name: "Upload recording securely" }).click();
@@ -96,6 +108,7 @@ test("real private meeting API, bounded provider checkpoint recovery, role denia
       await page.getByRole("button", { name: "Remove audio" }).click();
     }
     await expect(page.getByText("Secure recordings (2)", { exact: true })).toBeVisible();
+    stage = "checkpoint failure and privacy";
     await page.getByRole("button", { name: "Run AI transcription" }).click();
     // The loopback-only fake provider accepts the first real PCM request and fails the second.
     await expect(page.getByText(/Ask Shepherd transcription failed on audio part/)).toBeVisible({ timeout: 90_000 });
@@ -108,6 +121,7 @@ test("real private meeting API, bounded provider checkpoint recovery, role denia
     expect(partial.recordings.every((r: object) => !("storageRef" in r))).toBe(true);
     expect((await owner.request.post(api, { data: { action: "approve-minutes", meetingId } })).status()).toBe(409);
     for (const view of views) {
+      stage = "progress visual " + view.name;
       await open(page, meetingId, view);
       await expect(page.getByRole("button", { name: "Resume transcription" })).toBeDisabled();
       await readyForConsent(page);
@@ -115,6 +129,7 @@ test("real private meeting API, bounded provider checkpoint recovery, role denia
       const panel = page.locator("section").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
       await panel.screenshot({ path: path.join(artifacts, view.name + "-progress.png") });
     }
+    stage = "complete transcription and private draft";
     await page.getByRole("button", { name: "Resume transcription" }).click();
     await expect(page.getByText("AI transcription and draft minutes generated for review.", { exact: true })).toBeVisible({ timeout: 90_000 });
     const complete = (await (await owner.request.get(api + "?meetingId=" + meetingId)).json()).meeting;
@@ -124,8 +139,9 @@ test("real private meeting API, bounded provider checkpoint recovery, role denia
     expect(complete.transcriptDrafts).toHaveLength(1); expect(complete.actions).toHaveLength(0);
     expect(complete.transcriptDrafts[0].extractedJson.actionItems[0].suggestedDueDate).toBe("2027-01-15");
     for (const view of views) {
+      stage = "review visual " + view.name;
       await open(page, meetingId, view);
-      await expect(page.getByLabel("Meeting minutes", { exact: true })).toHaveValue(/blue checklist/);
+      await expect(page.getByRole("textbox", { name: "Meeting minutes", exact: true })).toHaveValue(/blue checklist/);
       await page.getByText("AI draft extraction (1)", { exact: true }).click();
       await expect(page.getByText("Decisions:", { exact: true })).toBeVisible();
       await expect(page.getByText("Suggested actions:", { exact: true })).toBeVisible();
@@ -134,10 +150,11 @@ test("real private meeting API, bounded provider checkpoint recovery, role denia
       await panel.screenshot({ path: path.join(artifacts, view.name + "-review.png") });
       await page.screenshot({ path: path.join(artifacts, view.name + ".png"), fullPage: true });
     }
-    await page.getByLabel("Ministry", { exact: true }).selectOption("vision-qa-plan");
-    await page.getByLabel("Responsible leader", { exact: true }).selectOption("vision-qa-associate");
-    await page.getByLabel("Action", { exact: true }).fill("Prepare twelve paper folders");
-    await page.getByLabel("Details", { exact: true }).fill("Reviewed synthetic action from meeting draft.");
+    stage = "action review and approval invalidation";
+    await page.getByRole("combobox", { name: "Ministry", exact: true }).selectOption("vision-qa-plan");
+    await page.getByRole("combobox", { name: "Responsible leader", exact: true }).selectOption("vision-qa-associate");
+    await page.getByRole("textbox", { name: "Action", exact: true }).fill("Prepare twelve paper folders");
+    await page.getByRole("textbox", { name: "Details", exact: true }).fill("Reviewed synthetic action from meeting draft.");
     await page.getByLabel("Due date", { exact: true }).fill("2027-01-15");
     await page.getByRole("button", { name: "Save draft action" }).click();
     await expect(page.getByText("Private action draft saved.", { exact: true })).toBeVisible();
@@ -147,7 +164,7 @@ test("real private meeting API, bounded provider checkpoint recovery, role denia
     await page.getByRole("button", { name: "Approve minutes" }).click();
     await expect(page.getByRole("button", { name: "Minutes approved" })).toBeDisabled();
     // Editing reviewed minutes must invalidate approval before any action release.
-    await page.getByLabel("Meeting minutes", { exact: true }).fill(complete.minutes + "\nPastoral review: confirm the count.");
+    await page.getByRole("textbox", { name: "Meeting minutes", exact: true }).fill(complete.minutes + "\nPastoral review: confirm the count.");
     await page.getByRole("button", { name: "Save notes" }).click();
     await expect(page.getByText(/Prior approval was invalidated/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Approve & assign" })).toBeDisabled();
@@ -161,6 +178,7 @@ test("real private meeting API, bounded provider checkpoint recovery, role denia
 
     // Explicitly invited Associate Pastor can read/edit the assigned ministry;
     // the same assignment alone never grants ordinary-members access or approval.
+    stage = "explicit participant and ministry authorization";
     const invited = await owner.request.post(api, { data: { ...createData, title: "Synthetic participant meeting", consent: true, participants: ["vision-qa-associate"] } });
     expect(invited.status()).toBe(201);
     const invitedId = (await invited.json()).meeting.id;
@@ -171,7 +189,12 @@ test("real private meeting API, bounded provider checkpoint recovery, role denia
     expect((await associate.request.post(api, { data: { action: "request-transcription", meetingId: invitedId, allRecordings: true } })).status()).toBe(409);
     expect((await associate.request.post(api, { data: { ...createData, ministryKey: "worship", consent: true } })).status()).toBe(403);
     console.log("VISION_QA_PRIVATE_WORKFLOW_PASSED; loopback fake provider only; actual long provider verification remains separate.");
+  } catch (error) {
+    console.error("VISION_QA_FAILED_STAGE:", stage);
+    // Preserve the original assertion or locator failure, including its call log.
+    if (diagnosticPage) await diagnosticPage.screenshot({ path: path.join(artifacts, "failed-stage.png"), timeout: 5_000 }).catch(() => {});
+    throw error;
   } finally {
-    await Promise.all(contexts.map(context => context.close()));
+    await Promise.allSettled(contexts.map(context => context.close()));
   }
 });

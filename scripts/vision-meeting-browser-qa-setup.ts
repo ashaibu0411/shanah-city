@@ -1,4 +1,5 @@
 import { prisma } from "../src/lib/db";
+import { ADMIN_GROUP_ID, CHURCH_MINISTRY_GROUPS } from "../src/lib/church-groups";
 import { createRequire } from "node:module";
 const { assertLocalVisionQA } = createRequire(process.cwd() + "/package.json")("./scripts/vision-meeting-browser-qa-guard.cjs");
 
@@ -21,6 +22,15 @@ export default async function setup() {
       } });
       await prisma.session.create({ data: { token: user.id + "-local-only-session", userId: user.id, expiresAt: new Date(Date.now() + 3_600_000) } });
     }
+    // Initialize the canonical system rows before concurrent first-page auth requests.
+    // Match the normal empty-database bootstrap in the synthetic DB only.
+    const leaderIds = users.filter(user => user.role === "leader").map(user => user.id);
+    await prisma.group.createMany({ data: CHURCH_MINISTRY_GROUPS.map(seed => ({
+      ...seed, campusId: null, createdBy: users[0].id, creatorName: "Shanah City",
+      memberIds: seed.id === ADMIN_GROUP_ID ? leaderIds : [],
+      adminIds: seed.id === ADMIN_GROUP_ID ? leaderIds : [], assistantAdminIds: [],
+      createdAt: new Date(), updatedAt: new Date(),
+    })) });
     for (const [role, userId] of [["senior_pastor", users[0].id], ["associate_pastor", users[1].id]]) {
       await prisma.pastoralRoleSlot.upsert({ where: { role }, create: { role, userId }, update: { userId } });
     }

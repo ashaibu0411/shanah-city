@@ -8,6 +8,7 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   timeout: 420_000,
+  expect: { timeout: 15_000 },
   reporter: [["list"]],
   outputDir: "test-results/vision-meeting-intelligence/failures",
   globalSetup: "./scripts/vision-meeting-browser-qa-setup.ts",
