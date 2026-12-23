@@ -1,9 +1,9 @@
 import { isPublicChurchDiscoveryEvent } from "../src/lib/public-church-events";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { auditThemeRoute, probesFor, writeRouteAudit } from "./theme-route-audit";
-import { E2E_USERS } from "./helpers/e2e-isolated-data";
+import { E2E_DATA, E2E_USERS } from "./helpers/e2e-isolated-data";
 import { THEME_QA_LEADER, THEME_QA_FINANCE_ADMIN, THEME_QA_FINANCE_GUIDE_COUNTER, THEME_QA_WORKSPACE_LEADER } from "../scripts/e2e-theme-qa-setup";
 import { visitableThemeRoutes } from "../scripts/theme-qa/inventory";
 import { outstandingVisitPaths } from "../scripts/theme-qa/fixtures";
@@ -1739,14 +1739,56 @@ test("My Workspaces is read-only and limited to current leader assignments and d
   test.setTimeout(180_000);
   const api = "/api/home/workspaces";
   const anonymous = await browser.newContext();
-  try { expect((await anonymous.request.get(api)).status()).toBe(401); }
-  finally { await anonymous.close(); }
+  try {
+    const response = await anonymous.request.get(api);
+    expect(response.status()).toBe(401);
+    expect(response.headers()["cache-control"]).toContain("private");
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    // GET must reject an expired synthetic session without cleaning it up.
+    const sessionsPath = path.join(E2E_DATA, "sessions.json");
+    const original = readFileSync(sessionsPath);
+    const token = "synthetic-expired-workspaces-session";
+    const sessions = JSON.parse(original.toString("utf8"));
+    const changed = Buffer.from(JSON.stringify([...sessions, {
+      token, userId: E2E_USERS.stranger.id, expiresAt: "2000-01-01T00:00:00.000Z",
+    }], null, 2));
+    try {
+      writeFileSync(sessionsPath, changed);
+      expect((await anonymous.request.get(api, { headers: { Cookie: "shanah_session=" + token } })).status()).toBe(401);
+      expect(readFileSync(sessionsPath).equals(changed), "Workspace GET must not delete expired sessions").toBe(true);
+    } finally { writeFileSync(sessionsPath, original); }
+  } finally { await anonymous.close(); }
 
   const ordinary = await browser.newContext();
   try {
     const user = E2E_USERS.stranger;
     expect((await ordinary.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } })).ok()).toBeTruthy();
-    const response = await ordinary.request.get(api);
+    // Legacy helpers normally repair seeded groups on reads; the workspace
+    // endpoint must not. Deliberately make an unassigned seed stale; restore
+    // exact synthetic records before taking homepage screenshots.
+    const groupsPath = path.join(E2E_DATA, "groups.json");
+    const rolesPath = path.join(E2E_DATA, "pastoral-roles.json");
+    const originalGroups = readFileSync(groupsPath);
+    const originalRoles = readFileSync(rolesPath);
+    const groups = JSON.parse(originalGroups.toString("utf8")) as Array<{ id: string; description: string }>;
+    const choir = groups.find(group => group.id === "group-choir");
+    if (!choir) throw new Error("Synthetic choir group missing.");
+    choir.description = "Synthetic stale seed description";
+    const changedGroups = Buffer.from(JSON.stringify(groups, null, 2));
+    const emptyRoles = Buffer.from(JSON.stringify({ seniorPastorUserId: null, associatePastorUserId: null }));
+    const response = await (async () => {
+      try {
+        writeFileSync(groupsPath, changedGroups);
+        writeFileSync(rolesPath, emptyRoles);
+        const read = await ordinary.request.get(api);
+        expect(readFileSync(groupsPath).equals(changedGroups), "Workspace GET must not repair groups or grant bootstrap roles").toBe(true);
+        expect(readFileSync(rolesPath).equals(emptyRoles), "Workspace GET must not initialize pastoral assignments").toBe(true);
+        return read;
+      } finally {
+        writeFileSync(groupsPath, originalGroups);
+        writeFileSync(rolesPath, originalRoles);
+      }
+    })();
     expect(response.status()).toBe(200);
     expect(response.headers()["cache-control"]).toContain("no-store");
     expect((await response.json()).workspaces).toEqual([]);

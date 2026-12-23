@@ -1,3 +1,4 @@
+import { isReadOnlyNavigation } from "@/lib/read-only-navigation";
 import { getUserById } from "@/lib/auth-server";
 import {
   ASSOCIATE_PASTOR_GROUP_ID,
@@ -51,7 +52,7 @@ async function migrateLegacyGroupAssignments(): Promise<PastoralRoleAssignments 
 
 export async function getPastoralRoleAssignments() {
   let assignments = await store().getPastoralRoleAssignments();
-  if (isEmpty(assignments)) {
+  if (!isReadOnlyNavigation() && isEmpty(assignments)) {
     const migrated = await migrateLegacyGroupAssignments();
     if (migrated) {
       for (const role of PASTORAL_ROLES) {

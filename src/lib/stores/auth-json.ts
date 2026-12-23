@@ -1,3 +1,4 @@
+import { isReadOnlyNavigation } from "@/lib/read-only-navigation";
 import { randomBytes } from "crypto";
 import { promises as fs } from "fs";
 import path from "path";
@@ -224,7 +225,7 @@ export async function getUserFromSession(token?: string | null) {
   const session = sessions.find((item) => item.token === token);
   if (!session) return null;
   if (new Date(session.expiresAt) < new Date()) {
-    await deleteSession(token);
+    if (!isReadOnlyNavigation()) await deleteSession(token);
     return null;
   }
   const user = await getUserById(session.userId);

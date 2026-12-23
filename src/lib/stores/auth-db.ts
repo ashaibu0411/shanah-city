@@ -1,3 +1,4 @@
+import { isReadOnlyNavigation } from "@/lib/read-only-navigation";
 import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import type {
@@ -232,7 +233,7 @@ export async function getUserFromSession(token?: string | null) {
   if (!session) return null;
 
   if (session.expiresAt < new Date()) {
-    await deleteSession(token);
+    if (!isReadOnlyNavigation()) await deleteSession(token);
     return null;
   }
 
