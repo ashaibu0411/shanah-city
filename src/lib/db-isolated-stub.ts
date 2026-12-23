@@ -109,6 +109,10 @@ function isolatedModel(model: string) {
           const workspaceSelect = args?.select?.milestones as { where?: { assigneeId?: string } } | undefined;
           if (model === "visionPlan" && args?.where?.year === 2027 && workspaceSelect?.where) {
             const assignedUser = (args?.where as { assignments?: { some?: { userId?: string } } } | undefined)?.assignments?.some?.userId;
+            // A separate synthetic Kids vision, explicitly assigned to this actor. Teens must never resolve it.
+            if (assignedUser === "theme-qa-workspace-leader" && meetingWhere?.ministryKey === "kids") {
+              return [{ id: "theme-qa-vision-kids", ministryKey: "kids", title: "Synthetic Kids vision", status: "draft", assignments: [{ userId: assignedUser }], milestones: [] }];
+            }
             return meetingPlans.map(plan => {
               const assignments = [...plan.assignments, ...(plan.id === "theme-qa-vision-a" ? [{userId: "marriage-e2e-partner-a"}, {userId: "theme-qa-workspace-leader"}] : plan.id === "theme-qa-vision-b" ? [{userId: "theme-qa-workspace-leader"}] : [])];
               const tasks = plan.id === "theme-qa-vision-a" ? [

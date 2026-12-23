@@ -6,8 +6,10 @@ import { VISION_MINISTRIES } from "../src/lib/vision-center-access-server";
 import { normalizeVisionReferenceUrl } from "../src/lib/vision-center-reference-url";
 
 assert.equal(VISION_2027_DRAFTS.length, 11, "eleven private 2027 ministry drafts including Shanah Kids and Power Couples");
-assert.equal(VISION_MINISTRIES.length, 11);
-assert.deepEqual(VISION_2027_DRAFTS.map(draft => draft.ministryKey).sort(), VISION_MINISTRIES.map(ministry => ministry.key).sort(), "every configured ministry has exactly one draft");
+assert.equal(VISION_MINISTRIES.length, 12);
+assert.ok(VISION_MINISTRIES.some(ministry => ministry.key === "teens"), "Teens has an independent owner-create option");
+assert.ok(!VISION_2027_DRAFTS.some(draft => String(draft.ministryKey) === "teens"), "Teens direction must be created explicitly; never auto-copy Kids");
+assert.deepEqual(VISION_2027_DRAFTS.map(draft => draft.ministryKey).sort(), VISION_MINISTRIES.filter(ministry => ministry.key !== "teens").map(ministry => ministry.key).sort(), "every preexisting configured ministry has exactly one draft; Teens is owner-created");
 assert.ok(VISION_2027_DRAFTS.some(draft => draft.ministryKey === "power-couples"));
 for (const draft of VISION_2027_DRAFTS) {
   assert.match(draft.content, /NOT APPROVED|not approved|proposed|Proposed/i, `${draft.ministryKey} must stay draft-only`);

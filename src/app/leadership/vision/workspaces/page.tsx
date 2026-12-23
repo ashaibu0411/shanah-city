@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 const names: Record<string, string> = {
   churchwide: "Churchwide", worship: "Shanah Worship", "young-adults": "Young Adults",
-  kids: "Shanah Kids & Teens", men: "Men of Legacy", women: "Transformed Women",
+  kids: "Shanah Kids", teens: "Shanah Teens", men: "Men of Legacy", women: "Transformed Women",
   "power-couples": "Power Couples", shift: "SHIFT Conference", "hail-the-king": "Hail the King",
   cares: "Shanah Cares", operations: "Operations & Creative",
 };
@@ -141,7 +141,7 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
       />}
       <header className="dw-header">
         <p className="dw-muted">{group ? "Leadership workspace" : "Shanah City / Leadership / 2027"}</p>
-        <h1>{group ? group.name : selected ? nameFor(selected.ministryKey, selected.title) : "Ministry workspaces"}</h1>
+        <h1>{group ? (group.id === "group-teens" ? "Shanah Teens" : group.name) : selected ? nameFor(selected.ministryKey, selected.title) : "Ministry workspaces"}</h1>
         <p>{group ? "2027 · Year of Expansion" : (isOwner ? "Pastoral oversight" : "My assigned responsibilities") + " · Year of Expansion"}</p>
       </header>
       {group && <section className="dw-panel dw-ministry-vision">

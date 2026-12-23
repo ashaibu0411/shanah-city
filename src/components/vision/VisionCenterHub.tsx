@@ -445,7 +445,7 @@ export function VisionCenterHub({ owner, planId, view = "visions", discussion = 
         <div className="min-w-0 space-y-8">
           {planId && !selected && <Link href="/leadership/vision" className="vision-back inline-flex min-h-11 items-center">← Back to all ministry visions</Link>}
           {planId && !selected && !error && <div role="status" className={panel + " text-lg font-semibold text-slate-700 dark:text-slate-200"}>Opening ministry vision…</div>}
-          {owner && !planId && activeView === "visions" && !loading && !error && !selected && ministries.some(m => !plans.some(p => p.ministryKey === m.key)) && <button type="button" className={button} disabled={busy} onClick={() => void run("POST", { action: "initialize-2027" })}>Load missing private 2027 working drafts</button>}
+          {owner && !planId && activeView === "visions" && !loading && !error && !selected && ministries.some(m => m.key !== "teens" && !plans.some(p => p.ministryKey === m.key)) && <button type="button" className={button} disabled={busy} onClick={() => void run("POST", { action: "initialize-2027" })}>Load missing private 2027 working drafts</button>}
           {owner && !planId && activeView === "visions" && !loading && !error && !selected && (
             <details className="vision-create"><summary>Create a ministry vision</summary>
             <form className={panel + " space-y-4"} onSubmit={(event: FormEvent) => { event.preventDefault(); void run("POST", { action: "create", ministryKey, summary, content }); }}>
