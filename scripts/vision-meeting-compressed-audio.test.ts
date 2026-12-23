@@ -15,7 +15,7 @@ async function fullPcmDigest(path: string) {
   const child = spawn(visionMeetingDecoderPath(), ["-hide_banner", "-loglevel", "error", "-nostdin",
     "-xerror", "-threads", "1", "-i", path, "-map", "0:a", "-ac", "1", "-ar", "16000",
     "-sample_fmt", "s16", "-threads", "1", "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1"],
-    { stdio: ["ignore", "pipe", "ignore"], env: { LANG: "C" } });
+    { stdio: ["ignore", "pipe", "ignore"], env: { NODE_ENV: "production", LANG: "C" } });
   child.stdout.on("data", (chunk: Buffer) => { bytes += chunk.length; hash.update(chunk); });
   const status = await new Promise<number | null>((resolve, reject) => {
     child.once("error", reject); child.once("close", resolve);
@@ -69,7 +69,7 @@ async function main() {
       // No provider, database, real user data, network or external input.
       const result = spawnSync(visionMeetingDecoderPath(), ["-hide_banner", "-loglevel", "error", "-nostdin",
         "-f", "lavfi", "-i", `sine=frequency=440:sample_rate=44100:duration=${fixture.seconds}`,
-        "-c:a", fixture.codec, "-b:a", fixture.bitrate, "-y", path], { env: { LANG: "C" }, stdio: "ignore", timeout: 60_000 });
+        "-c:a", fixture.codec, "-b:a", fixture.bitrate, "-y", path], { env: { NODE_ENV: "production", LANG: "C" }, stdio: "ignore", timeout: 60_000 });
       assert.equal(result.status, 0, `fixture generation failed: ${fixture.extension}`);
       await check(path, fixture.type, fixture.parts, fixture.oversized);
     }

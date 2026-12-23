@@ -128,7 +128,7 @@ export async function decodeVisionMeetingCompressedPart(input: { bytes: Buffer; 
     let decoded = 0;
     let stored = 0;
     // Drop the entire environment (especially provider/store/database secrets).
-    const child = spawn(executable, args, { cwd: directory, env: { LANG: "C", LC_ALL: "C", HOME: directory, TMPDIR: directory },
+    const child = spawn(executable, args, { cwd: directory, env: { NODE_ENV: "production", LANG: "C", LC_ALL: "C", HOME: directory, TMPDIR: directory },
       stdio: ["ignore", "pipe", "ignore", handle.fd], windowsHide: true });
     let timedOut = false;
     let overflow = false;
