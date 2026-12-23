@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { auditThemeRoute, probesFor, writeRouteAudit } from "./theme-route-audit";
 import { E2E_USERS } from "./helpers/e2e-isolated-data";
-import { THEME_QA_LEADER, THEME_QA_FINANCE_ADMIN } from "../scripts/e2e-theme-qa-setup";
+import { THEME_QA_LEADER, THEME_QA_FINANCE_ADMIN, THEME_QA_FINANCE_GUIDE_COUNTER } from "../scripts/e2e-theme-qa-setup";
 import { visitableThemeRoutes } from "../scripts/theme-qa/inventory";
 import { outstandingVisitPaths } from "../scripts/theme-qa/fixtures";
 
@@ -1666,6 +1666,68 @@ test("Ask Shepherd app guide answers real synthetic requests without an AI provi
       await page.evaluate(() => document.fonts.ready);
       await answer.scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(artifacts, view.name + ".png"), fullPage: true });
+      await answer.screenshot({ path: path.join(artifacts, view.name + "-answer.png") });
+    } finally { await context.close(); }
+  }
+});
+
+
+test("Finance team only app guide uses delegated role and cannot access leadership or private finance tasks", async ({ browser }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Isolated synthetic Ask Shepherd only");
+  test.setTimeout(180_000);
+  const base = "/api/leadership/ask-shepherd/finance-guide";
+  const user = THEME_QA_FINANCE_GUIDE_COUNTER;
+  const denied = await browser.newContext();
+  try {
+    const ordinary = E2E_USERS.stranger;
+    expect((await denied.request.post("/api/auth", { data: { action: "signin", email: ordinary.email, password: ordinary.password } })).ok()).toBeTruthy();
+    expect((await denied.request.get(base + "/session")).status()).toBe(403);
+  } finally { await denied.close(); }
+  for (const question of ["How do I enroll someone as a Covenant Partner?", "How do I edit My Shortcuts?", "Help me lead my ministry"]) {
+    const context = await browser.newContext();
+    try {
+      expect((await context.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } })).ok()).toBeTruthy();
+      expect((await context.request.get("/api/leadership/ask-shepherd/leadership/session")).status()).toBe(403);
+      expect((await context.request.get("/api/leadership/ask-shepherd/worship/session")).status()).toBe(403);
+      const session = await context.request.get(base + "/session");
+      expect(session.status(), await session.text()).toBe(200);
+      expect((await session.json()).categories).toEqual([{ id: "app-guide", label: "App guide" }]);
+      const response = await context.request.post(base + "/chat", { data: { category: "general", message: question, ephemeralHistory: [] } });
+      expect(response.status(), await response.text()).toBe(200);
+      const body = await response.json();
+      expect(body.assistantMessage).not.toMatch(/Confirm commitment|Edit shortcuts|Open Member app/);
+      expect(body.assistantMessage).toMatch(/additional workspace permission|Finance app guide/);
+    } finally { await context.close(); }
+  }
+  const artifacts = path.join(ARTIFACTS, "ask-shepherd-finance-guide");
+  mkdirSync(artifacts, { recursive: true });
+  for (const view of [
+    { name: "phone-light", width: 390, height: 844, theme: "light" },
+    { name: "phone-dark", width: 390, height: 844, theme: "dark" },
+    { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+    { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    try {
+      await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+      expect((await context.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } })).ok()).toBeTruthy();
+      const page = await context.newPage();
+      await page.goto("/leadership/ask-shepherd", { waitUntil: "domcontentloaded" });
+      await expect(page.getByText("Private help for your Finance Team role")).toBeVisible();
+      await expect(page.getByLabel("Topic")).toHaveValue("app-guide");
+      await expect(page.getByRole("button", { name: "Plan ministry growth" })).toHaveCount(0);
+      await expect(page.getByText("AI guidance is temporarily unavailable", { exact: false })).toHaveCount(0);
+      await page.evaluate(() => document.fonts.ready);
+      if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+      else await expect(page.locator("html")).not.toHaveClass(/dark/);
+      await page.screenshot({ path: path.join(artifacts, view.name + ".png"), fullPage: true });
+      await page.getByRole("textbox", { name: "Your question" }).fill("How do I submit a Sunday count?");
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      const answer = page.getByTestId("shepherd-latest-answer");
+      await expect(answer).toContainText("Submit count", { timeout: 30000 });
+      await expect(answer.getByRole("link", { name: "Open Finance" })).toHaveAttribute("href", "/finance/count");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await answer.scrollIntoViewIfNeeded();
       await answer.screenshot({ path: path.join(artifacts, view.name + "-answer.png") });
     } finally { await context.close(); }
   }

@@ -349,7 +349,9 @@ export async function runAskShepherdChatTurn(input: ChatTurnInput): Promise<Chat
   }
   messages.push({ role: "user", content: userMsg });
 
-  const appGuide = sgLevel === "none" && isAppGuideRequest(userMsg, input.category);
+  const financeOnly = input.department.key === "finance-guide";
+  // Every Finance-only turn stays deterministic, even if a caller forges the topic.
+  const appGuide = financeOnly || (sgLevel === "none" && isAppGuideRequest(userMsg, input.category));
   if (!appGuide && !isAskShepherdAiConfigured()) {
     await appendAskShepherdAudit({
       departmentKey: input.department.key,
@@ -381,7 +383,7 @@ export async function runAskShepherdChatTurn(input: ChatTurnInput): Promise<Chat
   // Sensitive guidance retains its existing buffered response and safeguarding notice.
   // App instructions come from the reviewed catalog, not the provider or private records.
   const ai = appGuide
-    ? { ok: true as const, text: await getAppGuideAnswer(input.user, userMsg), model: "shanah-app-guide" }
+    ? { ok: true as const, text: financeOnly && sgLevel === "caution" ? "This guide is for Finance app workflows only. Contact designated church leadership for personal or safeguarding support." : await getAppGuideAnswer(input.user, userMsg, financeOnly), model: "shanah-app-guide" }
     : input.onDelta && sgLevel !== "caution" && !memberHighlights
       ? await streamAskShepherdChat(messages, input.onDelta, input.signal)
       : await callAskShepherdChat(messages);
@@ -456,7 +458,7 @@ export async function runAskShepherdChatTurn(input: ChatTurnInput): Promise<Chat
     conversationId: savedConv?.id ?? null,
     assistantMessage: assistantText,
     safeguarding: sgLevel,
-    aiConfigured: isAskShepherdAiConfigured(),
+    aiConfigured: !financeOnly && isAskShepherdAiConfigured(),
     ...(ephemeralTurn ? { ephemeralUsedTeamContext: thisTurnUsedTeamContext } : {}),
   };
 }

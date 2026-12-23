@@ -1323,13 +1323,17 @@ export function renderAppGuide(guide: AppGuide): string {
  * unauthorized request cannot silently fall back to a different privileged guide.
  * Re-resolve permissions on every turn; history never grants access.
  */
-export function answerAppGuide(message: string, capabilities: ReadonlySet<AppGuideCapability>): string {
+export function answerAppGuide(message: string, capabilities: ReadonlySet<AppGuideCapability>, financeOnly = false): string {
   const matching = matchAppGuides(message);
   if (matching.length) {
-    const allowed = matching.filter(guide => capabilities.has(guide.capability));
+    const allowed = matching.filter(guide => (!financeOnly || guide.workspace === "Finance") && capabilities.has(guide.capability));
     if (!allowed.length) return "That workflow requires additional workspace permission. Open your app navigation to see the tools available to your account, or ask the designated ministry lead to review your access. Ask Shepherd cannot grant access or retrieve private records.";
     if (allowed.length === 1) return renderAppGuide(allowed[0]);
     return "## Which task do you mean?\n\n" + allowed.map(guide => "- " + guide.title + " — ask about **" + guide.phrases[0] + "**.").join("\n");
+  }
+  if (financeOnly) {
+    const available = APP_GUIDES.filter(guide => guide.workspace === "Finance" && capabilities.has(guide.capability));
+    return "## Finance app guide\n\nAsk about a specific Finance task. I only provide reviewed instructions for your current Finance Team permissions.\n\n" + available.map(guide => "- " + guide.title).join("\n");
   }
   const available = [...new Set(APP_GUIDES.filter(guide => capabilities.has(guide.capability)).map(guide => guide.workspace))];
   return "## Shanah City app guide\n\nAsk me about a specific task, for example editing My Shortcuts or joining a group. I only use reviewed app instructions, so I won't guess when a workflow is not documented.\n\nAvailable guide areas:\n" + available.map(name => "- " + name).join("\n") + "\n\nTell me which workspace and what you want to do.";

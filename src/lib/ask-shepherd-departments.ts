@@ -1,7 +1,7 @@
 import { LEADERS_GROUP_ID } from "@/lib/church-groups";
 import { WORSHIP_GROUP_ID } from "@/lib/worship-types";
 
-export const ASK_SHEPHERD_DEPARTMENTS = ["worship", "leadership"] as const;
+export const ASK_SHEPHERD_DEPARTMENTS = ["worship", "leadership", "finance-guide"] as const;
 export type AskShepherdDepartmentKey = (typeof ASK_SHEPHERD_DEPARTMENTS)[number];
 
 export type AskShepherdDepartmentDef = {
@@ -19,6 +19,12 @@ export const ASK_SHEPHERD_DEPARTMENT_MAP: Record<AskShepherdDepartmentKey, AskSh
       groupId: WORSHIP_GROUP_ID,
       label: "Shanah Worship",
       temperamentDepartmentKey: "worship",
+    },
+    "finance-guide": {
+      key: "finance-guide",
+      groupId: "group-finance",
+      label: "Finance App Guide",
+      temperamentDepartmentKey: null,
     },
     leadership: {
       key: "leadership",

@@ -25,9 +25,9 @@ export default async function AskShepherdPage() {
   return (
     <AskShepherdClient departmentKey={department.key} welcomeHeader={
       <PageHeader
-        eyebrow="Leadership"
+        eyebrow={department.key === "finance-guide" ? "Finance" : "Leadership"}
         title="Ask Shepherd"
-        description="A private assistant for biblical, practical ministry leadership — not a substitute for pastoral judgment or licensed counseling."
+        description={department.key === "finance-guide" ? "Step-by-step help with your authorized Finance workspace tasks." : "A private assistant for biblical, practical ministry leadership — not a substitute for pastoral judgment or licensed counseling."}
         sectionIndex={0}
         accentWord="shepherd"
       />

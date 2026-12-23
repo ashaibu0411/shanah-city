@@ -41,8 +41,8 @@ export async function GET(
     return NextResponse.json({
       department: def,
       access,
-      categories: CATEGORIES,
-      aiConfigured: isAskShepherdAiConfigured(),
+      categories: def.key === "finance-guide" ? CATEGORIES.filter(category => category.id === "app-guide") : CATEGORIES,
+      aiConfigured: def.key !== "finance-guide" && isAskShepherdAiConfigured(),
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Error";

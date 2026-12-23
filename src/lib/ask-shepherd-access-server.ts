@@ -10,13 +10,14 @@ import type { AskShepherdDepartmentDef } from "@/lib/ask-shepherd-departments";
 import { ASK_SHEPHERD_DEPARTMENT_MAP } from "@/lib/ask-shepherd-departments";
 import { isAskShepherdEnabledServer, isAskShepherdUiPublicEnabled } from "@/lib/ask-shepherd-feature";
 import { useDatabase } from "@/lib/use-database";
+import { userCanOpenFinanceWorkspace } from "@/lib/finance-team/access-server";
 import { getConfiguredWorshipGroupId } from "@/lib/worship-access-server";
 
 export type AskShepherdAccess = {
   canUseAskShepherd: boolean;
   department: AskShepherdDepartmentDef;
   /** Why access was granted (for audits / debugging). */
-  accessReason: "pastoral_oversight" | "worship_leader_or_assistant" | "explicit_grant" | "ministry_leader";
+  accessReason: "pastoral_oversight" | "worship_leader_or_assistant" | "explicit_grant" | "ministry_leader" | "finance_team";
   isPastoralOversight: boolean;
 };
 
@@ -32,11 +33,15 @@ export type AskShepherdAccessSyncInput = {
   } | null;
   explicitGrantActive: boolean;
   ministryLeader?: boolean;
+  financeGuideAllowed?: boolean;
 };
 
 /** Pure helper — used by tests without DB. */
 export function computeAskShepherdAccessSync(input: AskShepherdAccessSyncInput): AskShepherdAccess | null {
   const { userId, department, seniorPastorUserId, associatePastorUserId } = input;
+  if (department.key === "finance-guide") {
+    return input.financeGuideAllowed ? { canUseAskShepherd: true, department, accessReason: "finance_team", isPastoralOversight: false } : null;
+  }
   const isPastoral = seniorPastorUserId === userId || associatePastorUserId === userId;
   if (isPastoral) {
     return {
@@ -103,10 +108,14 @@ async function hasActiveExplicitGrant(userId: string, departmentKey: string) {
  * Resolve access using current assignments; ministry leaders receive general guidance only.
  */
 export async function resolveAskShepherdAccess(
-  user: Pick<PublicMember, "id"> | null,
+  user: PublicMember | null,
   department: AskShepherdDepartmentDef,
 ): Promise<AskShepherdAccess | null> {
   if (!user) return null;
+
+  if (department.key === "finance-guide") {
+    return computeAskShepherdAccessSync({ userId: user.id, department, seniorPastorUserId: null, associatePastorUserId: null, worshipGroup: null, explicitGrantActive: false, financeGuideAllowed: await userCanOpenFinanceWorkspace(user) });
+  }
 
   const assignments = await getPastoralRoleAssignments();
   const groups = await getGroups();
@@ -131,19 +140,19 @@ export async function resolveAskShepherdAccess(
 }
 
 /** Block generic admins from using Ask Shepherd APIs (per product spec). Pastors and grants still allowed. */
-export async function assertNotAdminBypassingAskShepherd(user: Pick<PublicMember, "id"> | null) {
+export async function assertNotAdminBypassingAskShepherd(user: PublicMember | null) {
   if (!user) return;
   const access = await resolveAskShepherdAccess(user, ASK_SHEPHERD_DEPARTMENT_MAP.worship);
-  if (access || await resolveAskShepherdAccess(user, ASK_SHEPHERD_DEPARTMENT_MAP.leadership)) return;
+  if (access || await resolveAskShepherdAccess(user, ASK_SHEPHERD_DEPARTMENT_MAP.leadership) || await resolveAskShepherdAccess(user, ASK_SHEPHERD_DEPARTMENT_MAP["finance-guide"])) return;
   if (await canManageAsAdmin(user)) {
-    throw new Error("Site administrators cannot use Ask Shepherd unless assigned pastoral or ministry leadership.");
+    throw new Error("Site administrators cannot use Ask Shepherd unless assigned pastoral or ministry leadership or Finance Team access.");
   }
 }
 
 export async function getAskShepherdDefaultDepartment(user: PublicMember | null): Promise<AskShepherdDepartmentDef | null> {
   if (!user || !isAskShepherdEnabledServer() || !isAskShepherdUiPublicEnabled()) return null;
   // Retain worship access and saved history for existing users.
-  for (const def of [ASK_SHEPHERD_DEPARTMENT_MAP.worship, ASK_SHEPHERD_DEPARTMENT_MAP.leadership]) {
+  for (const def of [ASK_SHEPHERD_DEPARTMENT_MAP.worship, ASK_SHEPHERD_DEPARTMENT_MAP.leadership, ASK_SHEPHERD_DEPARTMENT_MAP["finance-guide"]]) {
     if (await resolveAskShepherdAccess(user, def)) return def;
   }
   return null;

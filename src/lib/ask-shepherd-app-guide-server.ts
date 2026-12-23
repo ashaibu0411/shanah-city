@@ -26,10 +26,10 @@ import { canManageBirthdays } from "@/lib/birthday-server";
  * No private record payloads, names, IDs, or authorization state go to a provider.
  * A failed permission service is treated as unavailable, not permission granted.
  */
-export async function resolveAppGuideCapabilities(user: PublicMember, message: string): Promise<Set<AppGuideCapability>> {
+export async function resolveAppGuideCapabilities(user: PublicMember, message: string, financeOnly = false): Promise<Set<AppGuideCapability>> {
   const matching = matchAppGuides(message);
-  const wanted = new Set((matching.length ? matching : APP_GUIDES).map(guide => guide.capability));
-  const granted = new Set<AppGuideCapability>(["member"]);
+  const wanted = new Set((matching.length ? matching : APP_GUIDES).filter(guide => !financeOnly || guide.workspace === "Finance").map(guide => guide.capability));
+  const granted = new Set<AppGuideCapability>(financeOnly ? [] : ["member"]);
   const grant = (key: AppGuideCapability, allowed: boolean) => { if (wanted.has(key) && allowed) granted.add(key); };
   const tasks: Promise<void>[] = [];
   function check(keys: AppGuideCapability[], run: () => Promise<void>) {
@@ -76,6 +76,6 @@ export async function resolveAppGuideCapabilities(user: PublicMember, message: s
   return granted;
 }
 
-export async function getAppGuideAnswer(user: PublicMember, message: string) {
-  return answerAppGuide(message, await resolveAppGuideCapabilities(user, message));
+export async function getAppGuideAnswer(user: PublicMember, message: string, financeOnly = false) {
+  return answerAppGuide(message, await resolveAppGuideCapabilities(user, message, financeOnly), financeOnly);
 }
