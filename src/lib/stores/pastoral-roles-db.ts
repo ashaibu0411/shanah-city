@@ -1,3 +1,4 @@
+import { isReadOnlyNavigation } from "@/lib/read-only-navigation";
 import { prisma } from "@/lib/db";
 import type { PastoralRole, PastoralRoleAssignments } from "@/lib/pastoral-roles-types";
 
@@ -41,7 +42,7 @@ function mapAssignments(
 }
 
 export async function getPastoralRoleAssignments() {
-  await ensureSlots();
+  if (!isReadOnlyNavigation()) await ensureSlots();
   const records = await prisma.pastoralRoleSlot.findMany({
     where: { role: { in: ROLES } },
   });

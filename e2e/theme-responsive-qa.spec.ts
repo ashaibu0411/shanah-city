@@ -1,10 +1,10 @@
 import { isPublicChurchDiscoveryEvent } from "../src/lib/public-church-events";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { auditThemeRoute, probesFor, writeRouteAudit } from "./theme-route-audit";
-import { E2E_USERS } from "./helpers/e2e-isolated-data";
-import { THEME_QA_LEADER, THEME_QA_FINANCE_ADMIN, THEME_QA_FINANCE_GUIDE_COUNTER } from "../scripts/e2e-theme-qa-setup";
+import { E2E_DATA, E2E_USERS } from "./helpers/e2e-isolated-data";
+import { THEME_QA_LEADER, THEME_QA_FINANCE_ADMIN, THEME_QA_FINANCE_GUIDE_COUNTER, THEME_QA_WORKSPACE_LEADER } from "../scripts/e2e-theme-qa-setup";
 import { visitableThemeRoutes } from "../scripts/theme-qa/inventory";
 import { outstandingVisitPaths } from "../scripts/theme-qa/fixtures";
 
@@ -1729,6 +1729,134 @@ test("Finance team only app guide uses delegated role and cannot access leadersh
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
       await answer.scrollIntoViewIfNeeded();
       await answer.screenshot({ path: path.join(artifacts, view.name + "-answer.png") });
+    } finally { await context.close(); }
+  }
+});
+
+
+test("My Workspaces is read-only and limited to current leader assignments and delegated Finance roles", async ({ browser }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Isolated synthetic workspace fixtures only");
+  test.setTimeout(180_000);
+  const api = "/api/home/workspaces";
+  const anonymous = await browser.newContext();
+  try {
+    const response = await anonymous.request.get(api);
+    expect(response.status()).toBe(401);
+    expect(response.headers()["cache-control"]).toContain("private");
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    // GET must reject an expired synthetic session without cleaning it up.
+    const sessionsPath = path.join(E2E_DATA, "sessions.json");
+    const original = readFileSync(sessionsPath);
+    const token = "synthetic-expired-workspaces-session";
+    const sessions = JSON.parse(original.toString("utf8"));
+    const changed = Buffer.from(JSON.stringify([...sessions, {
+      token, userId: E2E_USERS.stranger.id, expiresAt: "2000-01-01T00:00:00.000Z",
+    }], null, 2));
+    try {
+      writeFileSync(sessionsPath, changed);
+      expect((await anonymous.request.get(api, { headers: { Cookie: "shanah_session=" + token } })).status()).toBe(401);
+      expect(readFileSync(sessionsPath).equals(changed), "Workspace GET must not delete expired sessions").toBe(true);
+    } finally { writeFileSync(sessionsPath, original); }
+  } finally { await anonymous.close(); }
+
+  const ordinary = await browser.newContext();
+  try {
+    const user = E2E_USERS.stranger;
+    expect((await ordinary.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } })).ok()).toBeTruthy();
+    // Legacy helpers normally repair seeded groups on reads; the workspace
+    // endpoint must not. Deliberately make an unassigned seed stale; restore
+    // exact synthetic records before taking homepage screenshots.
+    const groupsPath = path.join(E2E_DATA, "groups.json");
+    const rolesPath = path.join(E2E_DATA, "pastoral-roles.json");
+    const originalGroups = readFileSync(groupsPath);
+    const originalRoles = readFileSync(rolesPath);
+    const groups = JSON.parse(originalGroups.toString("utf8")) as Array<{ id: string; description: string }>;
+    const choir = groups.find(group => group.id === "group-choir");
+    if (!choir) throw new Error("Synthetic choir group missing.");
+    choir.description = "Synthetic stale seed description";
+    const changedGroups = Buffer.from(JSON.stringify(groups, null, 2));
+    const emptyRoles = Buffer.from(JSON.stringify({ seniorPastorUserId: null, associatePastorUserId: null }));
+    const response = await (async () => {
+      try {
+        writeFileSync(groupsPath, changedGroups);
+        writeFileSync(rolesPath, emptyRoles);
+        const read = await ordinary.request.get(api);
+        expect(readFileSync(groupsPath).equals(changedGroups), "Workspace GET must not repair groups or grant bootstrap roles").toBe(true);
+        expect(readFileSync(rolesPath).equals(emptyRoles), "Workspace GET must not initialize pastoral assignments").toBe(true);
+        return read;
+      } finally {
+        writeFileSync(groupsPath, originalGroups);
+        writeFileSync(rolesPath, originalRoles);
+      }
+    })();
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    expect((await response.json()).workspaces).toEqual([]);
+    const page = await ordinary.newPage();
+    const loaded = page.waitForResponse(response => response.url().endsWith(api));
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await loaded;
+    await expect(page.getByTestId("my-home-workspaces")).toHaveCount(0);
+    await expect(page.getByTestId("my-home-shortcuts")).toBeVisible({ timeout: 30_000 });
+  } finally { await ordinary.close(); }
+
+  const artifacts = path.join(ARTIFACTS, "my-home-workspaces");
+  mkdirSync(artifacts, { recursive: true });
+  for (const fixture of [
+    { name: "leader", user: THEME_QA_WORKSPACE_LEADER, paths: ["/worship", "/groups/group-young-adults", "/leadership/vision/workspaces", "/leadership/ask-shepherd"] },
+    { name: "finance", user: THEME_QA_FINANCE_GUIDE_COUNTER, paths: ["/finance", "/leadership/ask-shepherd"] },
+  ]) {
+    // One isolated sign-in per actor, not one per screenshot. Avoid exhausting auth rate limits.
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    try {
+      const user = fixture.user;
+      const signin = await context.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } });
+      expect(signin.ok(), "Synthetic workspace sign-in returned " + signin.status()).toBeTruthy();
+      const response = await context.request.get(api);
+      expect(response.status(), await response.text()).toBe(200);
+      expect(response.headers()["cache-control"]).toContain("private");
+      expect(response.headers()["cache-control"]).toContain("no-store");
+      const { workspaces } = await response.json();
+      expect(workspaces.map((item: { path: string }) => item.path).sort()).toEqual([...fixture.paths].sort());
+      for (const item of workspaces) expect(Object.keys(item).sort()).toEqual(["description", "iconPath", "label", "path"]);
+      const page = await context.newPage();
+      await page.goto("/", { waitUntil: "domcontentloaded" });
+      const section = page.getByTestId("my-home-workspaces");
+      for (const view of [
+        { name: "phone-light", width: 390, height: 844, theme: "light" },
+        { name: "phone-dark", width: 390, height: 844, theme: "dark" },
+        { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+        { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+      ]) {
+        await page.setViewportSize({ width: view.width, height: view.height });
+        await page.evaluate(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await expect(section.locator("a")).toHaveCount(fixture.paths.length, { timeout: 30_000 });
+        for (const href of fixture.paths) await expect(section.locator('a[href="' + href + '"]')).toBeVisible();
+        await expect(page.getByTestId("my-home-shortcuts")).toBeVisible({ timeout: 30_000 });
+        if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+        else await expect(page.locator("html")).not.toHaveClass(/dark/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+        await page.evaluate(() => document.fonts.ready);
+        await section.screenshot({ path: path.join(artifacts, fixture.name + "-" + view.name + ".png") });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: path.join(artifacts, fixture.name + "-" + view.name + "-home.png"), fullPage: true });
+      }
+      for (const href of fixture.paths.filter(href => href !== "/leadership/ask-shepherd")) {
+        await section.locator('a[href="' + href + '"]').click();
+        await expect(page).toHaveURL(url => url.pathname === href, { timeout: 30_000 });
+        if (href === "/worship") await expect(page.getByRole("heading", { name: "Worship planner" })).toBeVisible();
+        if (href === "/leadership/vision/workspaces") {
+          await expect(page.getByRole("heading", { name: "Ministry workspaces" })).toBeVisible();
+          await expect(page.getByRole("link", { name: /Young Adults/ })).toBeVisible();
+          await expect(page.getByRole("link", { name: /Men of Legacy/ })).toHaveCount(0);
+        }
+        await page.goto("/", { waitUntil: "domcontentloaded" });
+      }
+      await section.getByRole("link", { name: /Ask Shepherd/ }).click();
+      await expect(page).toHaveURL(/\/leadership\/ask-shepherd$/);
+      await expect(page.getByLabel("Topic")).toBeVisible({ timeout: 30_000 });
+      if (fixture.name === "finance") await expect(page.getByText("Private help for your Finance Team role")).toBeVisible();
     } finally { await context.close(); }
   }
 });

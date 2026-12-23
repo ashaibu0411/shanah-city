@@ -1,3 +1,4 @@
+import { isReadOnlyNavigation } from "@/lib/read-only-navigation";
 import { promises as fs } from "fs";
 import path from "path";
 import { getUserByEmail, getUserById, getUsers } from "@/lib/auth-server";
@@ -66,6 +67,7 @@ export async function getGroups() {
 }
 
 async function ensureChurchGroups() {
+  if (isReadOnlyNavigation()) return;
   const groups = await readJson<Group[]>(groupsFile(), []);
   const users = await getUsers();
   const leaderIds = users.filter((user) => user.role === "leader").map((user) => user.id);

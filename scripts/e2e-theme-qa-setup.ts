@@ -25,6 +25,14 @@ export const THEME_QA_FINANCE_GUIDE_COUNTER = {
   password: "ThemeQaCounter!local",
 };
 
+// A ministry leader without pastoral or Finance privileges.
+export const THEME_QA_WORKSPACE_LEADER = {
+  id: "theme-qa-workspace-leader",
+  email: "theme-qa-workspace-leader@test.local",
+  name: "Synthetic Ministry Leader",
+  password: "ThemeQaWorkspace!local",
+};
+
 export default async function globalSetup() {
   await prepareE2eIsolatedData();
   const file = join(E2E_DATA, "users.json");
@@ -53,6 +61,7 @@ export default async function globalSetup() {
   });
   users.push({ ...users[users.length - 1], id: THEME_QA_FINANCE_ADMIN.id, name: THEME_QA_FINANCE_ADMIN.name, email: THEME_QA_FINANCE_ADMIN.email, passwordHash: await bcrypt.hash(THEME_QA_FINANCE_ADMIN.password, 10), family: [] });
   users.push({ ...users[users.length - 1], id: THEME_QA_FINANCE_GUIDE_COUNTER.id, name: THEME_QA_FINANCE_GUIDE_COUNTER.name, email: THEME_QA_FINANCE_GUIDE_COUNTER.email, role: "member", passwordHash: await bcrypt.hash(THEME_QA_FINANCE_GUIDE_COUNTER.password, 10), family: [] });
+  users.push({ ...users[users.length - 1], id: THEME_QA_WORKSPACE_LEADER.id, name: THEME_QA_WORKSPACE_LEADER.name, email: THEME_QA_WORKSPACE_LEADER.email, role: "member", passwordHash: await bcrypt.hash(THEME_QA_WORKSPACE_LEADER.password, 10), family: [] });
   writeFileSync(file, JSON.stringify(users, null, 2));
   seedThemeQaFixtures();
   const groupsFile = join(E2E_DATA, "groups.json");
@@ -60,6 +69,16 @@ export default async function globalSetup() {
   const adminGroup = groups.find(group => group.id === "group-admin");
   if (!adminGroup) throw new Error("Synthetic admin group missing.");
   adminGroup.memberIds = [THEME_QA_FINANCE_ADMIN.id];
+  for (const [id, role] of [["group-choir", "adminIds"], ["group-young-adults", "assistantAdminIds"], ["group-kids", "adminIds"]]) {
+    const group = groups.find(entry => entry.id === id);
+    if (!group) throw new Error("Synthetic ministry group missing: " + id);
+    group.memberIds = [...group.memberIds as string[], THEME_QA_WORKSPACE_LEADER.id];
+    group[role] = [...group[role] as string[], THEME_QA_WORKSPACE_LEADER.id];
+  }
+  const readinessFile = join(E2E_DATA, "ministry-readiness-completions.json");
+  const readiness = existsSync(readinessFile) ? JSON.parse(readFileSync(readinessFile, "utf8")) : [];
+  readiness.push({ id: "theme-qa-workspace-training-required", userId: THEME_QA_WORKSPACE_LEADER.id, readinessKey: "kids", groupId: "group-kids", groupName: "Kids Ministry", source: "training_required", score: 0, totalQuestions: 0, answers: {}, agreedAt: now, createdAt: now });
+  writeFileSync(readinessFile, JSON.stringify(readiness, null, 2));
   // Keep the authorization fixture separate from all ordinary QA accounts.
   writeFileSync(groupsFile, JSON.stringify(groups, null, 2));
   const stampDir = join(process.cwd(), "test-results", "theme-qa");

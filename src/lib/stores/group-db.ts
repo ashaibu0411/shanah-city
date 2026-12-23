@@ -1,3 +1,4 @@
+import { isReadOnlyNavigation } from "@/lib/read-only-navigation";
 import { getUserByEmail, getUserById, getUsers } from "@/lib/auth-server";
 import {
   ADMIN_GROUP_ID,
@@ -89,6 +90,7 @@ function mapGroup(record: {
 }
 
 async function ensureChurchGroups() {
+  if (isReadOnlyNavigation()) return;
   const users = await getUsers();
   const leaderIds = users.filter((user) => user.role === "leader").map((user) => user.id);
   const bootstrapEmail = process.env.ADMIN_BOOTSTRAP_EMAIL?.trim().toLowerCase();
