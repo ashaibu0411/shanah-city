@@ -2,12 +2,17 @@
 
 import * as React from "react";
 import type { ReactNode } from "react";
+import { isAppGuidePath } from "@/lib/ask-shepherd-guide-links";
 import { parseAskShepherdMarkdown } from "@/lib/ask-shepherd-markdown";
 
-/** Safe inline emphasis only. React escapes any HTML-like model content. */
+/** Inline emphasis and exact, reviewed internal app links only. React escapes other content. */
 function renderInline(text: string): ReactNode[] {
-  const parts = text.split(/(\*\*[^*\n]+?\*\*|__[^_\n]+?__|`[^`\n]+?`|\*[^*\n]+?\*|_[^_\n]+?_)/g);
+  const parts = text.split(/(\[Open [^\]\n]{1,80}\]\([^\s()]+\)|\*\*[^*\n]+?\*\*|__[^_\n]+?__|`[^`\n]+?`|\*[^*\n]+?\*|_[^_\n]+?_)/g);
   return parts.map((part, i) => {
+    const link = /^\[(Open [^\]\n]{1,80})\]\(([^\s()]+)\)$/.exec(part);
+    if (link && isAppGuidePath(link[2])) {
+      return <a key={i} href={link[2]} className="inline-flex min-h-[44px] items-center font-semibold text-night-900 underline decoration-brand-500 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{link[1]}</a>;
+    }
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return <strong key={i} className="font-semibold text-night-900">{part.slice(2, -2)}</strong>;
     }

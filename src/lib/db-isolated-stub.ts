@@ -87,6 +87,11 @@ function isolatedModel(model: string) {
         const name = String(property);
         if (name === "findMany") return async (args?: { where?: { year?: number; id?: { in?: string[] }; archived?: boolean }; select?: Record<string, unknown>; include?: { comments?: { orderBy?: unknown }; assignments?: { orderBy?: unknown } } }) => {
           const meetingWhere = args?.where as { id?: { not?: string; in?: string[] }; ministryKey?: string | { in?: string[] }; meetingOn?: { lte?: string }; meetingId?: { in?: string[] }; userId?: string; plan?: { year?: number } } | undefined;
+          // Test-only delegated role; the isolated adapter is never a production finance roster.
+          if (model === "delegatedPermission" && meetingWhere?.userId === "theme-qa-finance-guide-counter") {
+            const where = args?.where as { active?: boolean; permission?: { in?: string[] } } | undefined;
+            if (where?.active === true && where.permission?.in?.includes("finance.counter")) return [{ permission: "finance.counter" }];
+          }
           if (model === "visionLeadershipMeeting") {
             const rows = leadershipMeetings.filter(row =>
               row.id !== meetingWhere?.id?.not &&

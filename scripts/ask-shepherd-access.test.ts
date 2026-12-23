@@ -85,4 +85,11 @@ assert.equal(computeAskShepherdAccessSync(base({ userId: "ordinary", department:
 assert.equal(leadership.temperamentDepartmentKey, null);
 assert.equal(parseAskShepherdDepartmentKey("constructor"), null);
 
+const finance = ASK_SHEPHERD_DEPARTMENT_MAP["finance-guide"];
+assert.equal(computeAskShepherdAccessSync(base({ userId: "counter", department: finance, financeGuideAllowed: true }))?.accessReason, "finance_team");
+assert.equal(computeAskShepherdAccessSync(base({ userId: "counter", department: finance })), null);
+assert.equal(computeAskShepherdAccessSync(base({ userId: "counter", department: leadership, financeGuideAllowed: true })), null);
+assert.equal(computeAskShepherdAccessSync(base({ userId: "counter", financeGuideAllowed: true })), null);
+assert.equal(computeAskShepherdAccessSync(base({ userId: "ordinary", department: finance, explicitGrantActive: true })), null);
+assert.equal(finance.temperamentDepartmentKey, null);
 console.log("ask-shepherd-access.test.ts OK");

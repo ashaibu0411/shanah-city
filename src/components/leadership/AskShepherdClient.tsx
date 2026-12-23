@@ -15,6 +15,13 @@ const STARTERS = [
   { title: "Navigate a challenge", icon: "/give", category: "conflict", prompt: "Help me approach a difficult ministry conversation with biblical wisdom, empathy and accountability." },
 ] as const;
 
+const FINANCE_STARTERS = [
+  { title: "Sunday count", icon: "/give", category: "app-guide", prompt: "How do I submit a Sunday count?" },
+  { title: "Record a gift", icon: "/give", category: "app-guide", prompt: "How do I record a gift?" },
+  { title: "Covenant Partners", icon: "/community", category: "app-guide", prompt: "How do I view Covenant Partners?" },
+  { title: "Finance reports", icon: "growth", category: "app-guide", prompt: "How do I view finance reports?" },
+] as const;
+
 type SessionPayload = {
   department: { key: string; label: string; groupId: string };
   access: { accessReason: string; isPastoralOversight: boolean };
@@ -73,6 +80,7 @@ type ConvSummary = {
 };
 
 export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: { departmentKey?: AskShepherdDepartmentKey; welcomeHeader?: ReactNode }) {
+  const financeGuideOnly = departmentKey === "finance-guide";
   const supportsTeamContext = departmentKey === "worship";
   const [session, setSession] = useState<SessionPayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -83,7 +91,7 @@ export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: 
   /** Server-signed state: ephemeral thread used consented team context — save must stay disabled. */
   const [teamContextSaveLocked, setTeamContextSaveLocked] = useState(false);
   const [containsCriticalSafeguarding, setContainsCriticalSafeguarding] = useState(false);
-  const [category, setCategory] = useState("general");
+  const [category, setCategory] = useState(financeGuideOnly ? "app-guide" : "general");
   const [teamMemberUserId, setTeamMemberUserId] = useState("");
   const [memberOptions, setMemberOptions] = useState<{ id: string; name: string; hasSharedTemperamentSummary: boolean }[]>([]);
   const [input, setInput] = useState("");
@@ -346,7 +354,7 @@ export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: 
   const latest = messages.at(-1);
   const answer = latest?.role === "assistant" ? latest.content : null;
 
-  function chooseStarter(starter: typeof STARTERS[number]) {
+  function chooseStarter(starter: typeof STARTERS[number] | typeof FINANCE_STARTERS[number]) {
     if (busy) return;
     setInput(starter.prompt);
     if (session?.categories.some(c => c.id === starter.category)) setCategory(starter.category);
@@ -358,17 +366,17 @@ export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: 
     {!readingMode && welcomeHeader}
     <div className={`mx-auto pb-24 ${readingMode ? "max-w-[760px]" : "max-w-6xl"}`}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        {!readingMode && <p className="text-sm text-night-600">Private leadership support for {session.department.label}</p>}
+        {!readingMode && <p className="text-sm text-night-600">{financeGuideOnly ? "Private help for your Finance Team role" : `Private leadership support for ${session.department.label}`}</p>}
         <div className={`flex flex-wrap items-center gap-2 ${readingMode ? "ml-auto" : ""}`}>
-          {readingMode && <button type="button" className={control} aria-expanded={showLibrary} aria-controls="shepherd-library" disabled={busy} onClick={() => setShowLibrary(v => !v)}>Saved guidance &amp; resources</button>}
+          {readingMode && <button type="button" className={control} aria-expanded={showLibrary} aria-controls="shepherd-library" disabled={busy} onClick={() => setShowLibrary(v => !v)}>{financeGuideOnly ? "Saved guidance" : "Saved guidance & resources"}</button>}
         <button type="button" className={control} disabled={busy} onClick={() => void newChat()}>
           <span aria-hidden="true" className="mr-2 text-lg leading-none">+</span>New chat
         </button>
         </div>
       </div>
-      {!session.aiConfigured && (
+      {!financeGuideOnly && !session.aiConfigured && (
         <div role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-          AI guidance is temporarily unavailable. You can still review ministry resources and receive immediate safeguarding guidance for critical concerns.
+          AI guidance is temporarily unavailable. App guide instructions, ministry resources and immediate safeguarding guidance are still available.
         </div>
       )}
       <div className={`grid min-w-0 gap-5 ${readingMode ? "" : "xl:grid-cols-[minmax(0,1fr)_280px]"}`}>
@@ -383,10 +391,10 @@ export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: 
                 <div className="mx-auto max-w-lg text-center">
                   <div aria-hidden="true" className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#ffe58f] text-2xl font-semibold text-[#29251e]">✦</div>
                   <h2 className="text-2xl font-semibold tracking-tight text-night-950 sm:text-3xl">Ask Shepherd</h2>
-                  <p className="mt-2 text-sm leading-relaxed text-night-600">How can I help you lead today?</p>
+                  <p className="mt-2 text-sm leading-relaxed text-night-600">{financeGuideOnly ? "What would you like to do in Finance?" : "How can I help you lead today?"}</p>
                 </div>
                 <div data-testid="shepherd-starters" className="mt-5 grid grid-cols-2 gap-2 sm:gap-3">
-                  {STARTERS.map(starter => (
+                  {(financeGuideOnly ? FINANCE_STARTERS : STARTERS).map(starter => (
                     <button key={starter.title} type="button" onClick={() => chooseStarter(starter)} disabled={busy || Boolean(input.trim())}
                       className="flex min-h-[82px] min-w-0 flex-col items-start justify-center gap-2 rounded-xl border border-night-200 bg-white px-3 py-3 text-left text-sm font-medium leading-snug text-night-900 transition hover:border-[#9b762d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9b762d] disabled:opacity-50 sm:min-h-[92px]">
                       {starter.icon === "growth" ? <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center text-xl font-semibold leading-none text-night-700">↗</span> : <AppNavIconGlyph href={starter.icon} className="h-5 w-5 shrink-0 text-night-700" />}
@@ -434,7 +442,7 @@ export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: 
               <label htmlFor="shepherd-message" className="sr-only">Your question</label>
               <textarea id="shepherd-message" ref={composerRef}
                 className={`${readingMode ? "min-h-[56px]" : "min-h-[88px]"} w-full resize-y bg-white text-[16px] leading-relaxed text-night-900 placeholder:text-night-600 outline-none`}
-                placeholder={readingMode ? "Ask a follow-up question…" : "Ask anything about leading your ministry…"}
+                placeholder={readingMode ? "Ask a follow-up question…" : financeGuideOnly ? "Ask how to use a Finance workspace task…" : "Ask about leading your ministry or using the Shanah City app…"}
                 value={input} onChange={e => setInput(e.target.value)} disabled={busy} />
               <div className="flex flex-col items-stretch gap-2 border-t border-night-200 pt-2 sm:flex-row sm:items-end sm:justify-between">
                 <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-night-700">
@@ -462,7 +470,7 @@ export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: 
                 </label>
                 <p className="mt-2 text-xs leading-relaxed text-night-600">Only members who completed the temperament reflection and chose to share a summary appear here. Shared context is never written into the saved library; saving is blocked for threads that used it.</p>
               </div>
-            ) : <p className="mt-3 text-xs leading-relaxed text-night-600">Name your ministry and describe the leadership challenge without including confidential personal details. Ask Shepherd does not retrieve member profiles or other restricted records.</p>}
+            ) : <p className="mt-3 text-xs leading-relaxed text-night-600">{financeGuideOnly ? "Ask about a Finance task without entering donor names, amounts or other confidential information. This guide does not retrieve records or perform transactions." : "Name your ministry and describe the leadership challenge without including confidential personal details. Ask Shepherd does not retrieve member profiles or other restricted records."}</p>}
             </details>
             {hasResponse && answer !== null && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -497,7 +505,7 @@ export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: 
               {conversations.length === 0 && <li className="rounded-lg bg-sand-50 p-3 text-sm text-night-600">No saved conversations yet.</li>}
             </ul>
           </section>
-          <details id="resources" className="scroll-mt-24 rounded-2xl border border-night-200 bg-white p-4">
+          {!financeGuideOnly && <details id="resources" className="scroll-mt-24 rounded-2xl border border-night-200 bg-white p-4">
             <summary className="cursor-pointer text-base font-semibold text-night-900">Ministry resources</summary>
             <p className="mt-2 text-xs text-night-600">Biblical guidance and practical principles, not a substitute for church policies.</p>
             <ul className="mt-3 divide-y divide-night-200">
@@ -507,7 +515,7 @@ export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: 
               </li>)}
             </ul>
             {supportsTeamContext && <Link href="/worship/shepherding" className="text-sm font-medium text-brand-800 underline">Shepherding hub</Link>}
-          </details>
+          </details>}
         </aside>
       </div>
     </div>

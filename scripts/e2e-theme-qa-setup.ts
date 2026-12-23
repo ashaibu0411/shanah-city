@@ -18,6 +18,13 @@ export const THEME_QA_FINANCE_ADMIN = {
   password: "ThemeQaFinance!local",
 };
 
+export const THEME_QA_FINANCE_GUIDE_COUNTER = {
+  id: "theme-qa-finance-guide-counter",
+  email: "theme-qa-finance-guide-counter@test.local",
+  name: "Synthetic Finance Counter",
+  password: "ThemeQaCounter!local",
+};
+
 export default async function globalSetup() {
   await prepareE2eIsolatedData();
   const file = join(E2E_DATA, "users.json");
@@ -45,6 +52,7 @@ export default async function globalSetup() {
     updatedAt: now,
   });
   users.push({ ...users[users.length - 1], id: THEME_QA_FINANCE_ADMIN.id, name: THEME_QA_FINANCE_ADMIN.name, email: THEME_QA_FINANCE_ADMIN.email, passwordHash: await bcrypt.hash(THEME_QA_FINANCE_ADMIN.password, 10), family: [] });
+  users.push({ ...users[users.length - 1], id: THEME_QA_FINANCE_GUIDE_COUNTER.id, name: THEME_QA_FINANCE_GUIDE_COUNTER.name, email: THEME_QA_FINANCE_GUIDE_COUNTER.email, role: "member", passwordHash: await bcrypt.hash(THEME_QA_FINANCE_GUIDE_COUNTER.password, 10), family: [] });
   writeFileSync(file, JSON.stringify(users, null, 2));
   seedThemeQaFixtures();
   const groupsFile = join(E2E_DATA, "groups.json");

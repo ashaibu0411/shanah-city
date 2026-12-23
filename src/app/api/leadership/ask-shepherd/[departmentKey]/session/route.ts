@@ -3,6 +3,7 @@ import { requireAskShepherdApiRequest } from "@/lib/ask-shepherd-route";
 import { parseAskShepherdDepartmentKey } from "@/lib/ask-shepherd-departments";
 import {
   assertNotAdminBypassingAskShepherd,
+  canUseLeadershipAppGuide,
   resolveAskShepherdAccess,
 } from "@/lib/ask-shepherd-access-server";
 import { isAskShepherdAiConfigured } from "@/lib/ask-shepherd-ai-server";
@@ -14,6 +15,7 @@ const CATEGORIES = [
   { id: "conflict", label: "Conflict and repair" },
   { id: "volunteers", label: "Volunteer care" },
   { id: "general", label: "General" },
+  { id: "app-guide", label: "App guide" },
 ] as const;
 
 export async function GET(
@@ -37,11 +39,12 @@ export async function GET(
       return NextResponse.json({ error: "Not authorized for Ask Shepherd." }, { status: 403 });
     }
 
+    const allowGuide = await canUseLeadershipAppGuide(user, access);
     return NextResponse.json({
       department: def,
       access,
-      categories: CATEGORIES,
-      aiConfigured: isAskShepherdAiConfigured(),
+      categories: def.key === "finance-guide" ? CATEGORIES.filter(category => category.id === "app-guide") : CATEGORIES.filter(category => category.id !== "app-guide" || allowGuide),
+      aiConfigured: def.key !== "finance-guide" && isAskShepherdAiConfigured(),
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Error";

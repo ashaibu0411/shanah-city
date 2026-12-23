@@ -37,7 +37,7 @@ export async function getFinanceActor(user: PublicMember | null): Promise<Financ
   const [isAdmin, senior, grants] = await Promise.all([
     canManageAsAdmin(user),
     isSeniorPastor(user).catch(() => false),
-    useDatabase()
+    (useDatabase() || (process.env.ASK_SHEPHERD_ISOLATED_QA === "1" && process.env.MARRIAGE_E2E_ISOLATED === "1" && process.env.NODE_ENV !== "production" && process.env.VERCEL_ENV !== "production" && !process.env.DATABASE_URL?.trim()))
       ? prisma.delegatedPermission.findMany({
           where: {
             userId: user.id,
