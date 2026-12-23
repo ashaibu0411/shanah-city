@@ -149,13 +149,24 @@ export async function assertNotAdminBypassingAskShepherd(user: PublicMember | nu
   }
 }
 
+/** Explicit grants retain their existing pastoral chat access, but do not independently unlock the App Guide. */
+export async function canUseLeadershipAppGuide(user: PublicMember, access: AskShepherdAccess): Promise<boolean> {
+  if (access.accessReason !== "explicit_grant") return true;
+  const leadership = await resolveAskShepherdAccess(user, ASK_SHEPHERD_DEPARTMENT_MAP.leadership);
+  return Boolean(leadership && leadership.accessReason !== "explicit_grant");
+}
+
 export async function getAskShepherdDefaultDepartment(user: PublicMember | null): Promise<AskShepherdDepartmentDef | null> {
   if (!user || !isAskShepherdEnabledServer() || !isAskShepherdUiPublicEnabled()) return null;
   // Retain worship access and saved history for existing users.
-  for (const def of [ASK_SHEPHERD_DEPARTMENT_MAP.worship, ASK_SHEPHERD_DEPARTMENT_MAP.leadership, ASK_SHEPHERD_DEPARTMENT_MAP["finance-guide"]]) {
-    if (await resolveAskShepherdAccess(user, def)) return def;
+  let existingGrant: AskShepherdDepartmentDef | null = null;
+  for (const def of [ASK_SHEPHERD_DEPARTMENT_MAP.worship, ASK_SHEPHERD_DEPARTMENT_MAP.leadership]) {
+    const access = await resolveAskShepherdAccess(user, def);
+    if (access && await canUseLeadershipAppGuide(user, access)) return def;
+    if (access && !existingGrant) existingGrant = def;
   }
-  return null;
+  if (await resolveAskShepherdAccess(user, ASK_SHEPHERD_DEPARTMENT_MAP["finance-guide"])) return ASK_SHEPHERD_DEPARTMENT_MAP["finance-guide"];
+  return existingGrant;
 }
 
 export async function getAskShepherdNavPermission(user: PublicMember | null): Promise<boolean> {

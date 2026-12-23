@@ -4,9 +4,11 @@ import { requireAskShepherdApiRequest } from "@/lib/ask-shepherd-route";
 import { parseAskShepherdDepartmentKey } from "@/lib/ask-shepherd-departments";
 import {
   assertNotAdminBypassingAskShepherd,
+  canUseLeadershipAppGuide,
   resolveAskShepherdAccess,
 } from "@/lib/ask-shepherd-access-server";
 import { runAskShepherdChatTurn } from "@/lib/ask-shepherd-server";
+import { isAppGuideRequest } from "@/lib/ask-shepherd-app-guide";
 import { assessSafeguardingSignals } from "@/lib/ask-shepherd-safeguarding";
 import {
   ASK_SHEPHERD_EPHEMERAL_PRIVACY_COOKIE,
@@ -68,6 +70,9 @@ export async function POST(
 
     const message = String(body.message ?? "").trim();
     const category = String(body.category ?? "general").trim() || "general";
+    if (assessSafeguardingSignals(message).level === "none" && isAppGuideRequest(message, category) && !await canUseLeadershipAppGuide(user, access)) {
+      return NextResponse.json({ error: "App Guide is reserved for department leaders and authorized Finance Team members." }, { status: 403 });
+    }
     const conversationId =
       body.conversationId === null || body.conversationId === undefined || body.conversationId === ""
         ? null

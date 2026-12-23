@@ -3,6 +3,7 @@ import { requireAskShepherdApiRequest } from "@/lib/ask-shepherd-route";
 import { parseAskShepherdDepartmentKey } from "@/lib/ask-shepherd-departments";
 import {
   assertNotAdminBypassingAskShepherd,
+  canUseLeadershipAppGuide,
   resolveAskShepherdAccess,
 } from "@/lib/ask-shepherd-access-server";
 import { isAskShepherdAiConfigured } from "@/lib/ask-shepherd-ai-server";
@@ -38,10 +39,11 @@ export async function GET(
       return NextResponse.json({ error: "Not authorized for Ask Shepherd." }, { status: 403 });
     }
 
+    const allowGuide = await canUseLeadershipAppGuide(user, access);
     return NextResponse.json({
       department: def,
       access,
-      categories: def.key === "finance-guide" ? CATEGORIES.filter(category => category.id === "app-guide") : CATEGORIES,
+      categories: def.key === "finance-guide" ? CATEGORIES.filter(category => category.id === "app-guide") : CATEGORIES.filter(category => category.id !== "app-guide" || allowGuide),
       aiConfigured: def.key !== "finance-guide" && isAskShepherdAiConfigured(),
     });
   } catch (e) {
