@@ -120,6 +120,16 @@ function isolatedModel(model: string) {
           }
           if (model === "visionComment" && args?.select?.plan) return meetingPlans.flatMap(plan => plan.comments.map(comment => ({ ...comment, planId: plan.id, plan: { title: plan.title } })));
           if (model === "visionPlan" && args?.where?.year === 2027 && Array.isArray(args?.include?.comments?.orderBy) && args?.include?.assignments?.orderBy) return meetingPlans;
+          // Exact Finance directory projection fixtures; no real accounts or contributions.
+          if (model === "covenantPartnership" && (args as { orderBy?: { inviteName?: string } } | undefined)?.orderBy?.inviteName === "asc") {
+            return [{ id: "synthetic-roster-partner", userId: "marriage-e2e-partner-a", inviteName: "E2E Partner A", inviteEmail: "marriage-e2e-partner-a@test.local", invitePhone: null, status: "active", kind: "individual", startDate: "2025-01-01", preferredDay: 5, followUp: false, commitments: [{ amountCents: 25000, effectiveOn: "2025-01-01" }], allocations: [] }];
+          }
+          if (model === "user" && args?.select?.email && args?.where?.id?.in?.includes("marriage-e2e-counselor")) {
+            return [
+              { id: "marriage-e2e-partner-a", name: "E2E Partner A", email: "marriage-e2e-partner-a@test.local", displayName: null, phone: null },
+              { id: "marriage-e2e-counselor", name: "E2E Counselor", email: "marriage-e2e-counselor@test.local", displayName: null, phone: null },
+            ].filter(row => args.where?.id?.in?.includes(row.id));
+          }
           if (model === "user" && Array.isArray(args?.where?.id?.in) && args?.select?.displayName) return reviewers.filter(r => args.where?.id?.in?.includes(r.id));
           if (model === "churchEvent" && args?.where?.archived === false && args?.select?.startsOn && args?.select?.published) return [meetingBooking, januaryBooking, januaryPrivateHold];
           return [];
@@ -128,6 +138,8 @@ function isolatedModel(model: string) {
         if (name === "findFirst" || name === "findUnique") {
           return async (args?: unknown) => {
             const id = fixtureId(args);
+            const rosterQuery = args as { where?: { id?: string }; select?: { memberIds?: boolean } } | undefined;
+            if (model === "group" && rosterQuery?.where?.id === "group-covenant-partners" && rosterQuery.select?.memberIds) return { memberIds: ["marriage-e2e-partner-a", "marriage-e2e-counselor", "marriage-e2e-counselor"] };
             // Synthetic Covenant Partner accounts and aggregate snapshot. No real giving data.
             const covenantQuery = args as { where?: { userId?: string; key?: { startsWith?: string; lte?: string } } } | undefined;
             if (model === "covenantPartnership") {
