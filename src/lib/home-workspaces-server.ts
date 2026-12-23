@@ -1,0 +1,64 @@
+import type { PublicMember } from "@/lib/auth-types";
+import { CHURCH_MINISTRY_GROUPS, LEADERS_GROUP_ID, PASTORS_GROUP_ID } from "@/lib/church-groups";
+import { getGroups } from "@/lib/group-server";
+import { isGroupLeaderOrAssistant, isGroupMember } from "@/lib/group-admin-utils";
+import { isMemberTrainingRequired } from "@/lib/ministry-readiness-server";
+import { getWorshipPermissions, getConfiguredWorshipGroupId } from "@/lib/worship-access-server";
+import { getKidsMinistryPermissions, getConfiguredKidsGroupId } from "@/lib/kids-access-server";
+import { getFrontLinersPermissions, getConfiguredFrontLinersGroupId } from "@/lib/frontliners-access-server";
+import { getFollowUpPermissions, getConfiguredFollowUpGroupId } from "@/lib/follow-up-access-server";
+import { userCanOpenFinanceWorkspace } from "@/lib/finance-team/access-server";
+import { getAskShepherdDefaultDepartment, isApprovedMinistryLeader, resolveAskShepherdAccess, canUseLeadershipAppGuide } from "@/lib/ask-shepherd-access-server";
+import { getPastoralRoleAssignments } from "@/lib/pastoral-roles-server";
+import { visionAccessibleMinistries } from "@/lib/vision-workspace-access";
+
+export type HomeWorkspace = { path: string; label: string; description: string; iconPath: string };
+
+const officialIds = new Set(CHURCH_MINISTRY_GROUPS.filter(group =>
+  ["ministry", "choir", "youth"].includes(group.category) &&
+  ![LEADERS_GROUP_ID, PASTORS_GROUP_ID].includes(group.id),
+).map(group => group.id));
+
+/** Read-only navigation based on current trusted assignments. No records, history,
+ * role grants or private member details are returned. Target pages keep their own gates. */
+export async function getHomeWorkspaces(user: PublicMember): Promise<HomeWorkspace[]> {
+  const [groups, pastoral, finance] = await Promise.all([
+    getGroups().catch(() => []),
+    getPastoralRoleAssignments().catch(() => null),
+    userCanOpenFinanceWorkspace(user).catch(() => false),
+  ]);
+  const owner = pastoral?.seniorPastorUserId === user.id;
+  const configured = [
+    { id: getConfiguredWorshipGroupId(), path: "/worship", label: "Worship Workspace", description: "Setlists, rehearsals and team schedules", iconPath: "/groups", allowed: async () => { const p = await getWorshipPermissions(user); return p.canAccessWorshipPlanner && p.canManageWorshipPlan; } },
+    { id: getConfiguredKidsGroupId(), path: "/kids-ministry", label: "Kids Ministry Workspace", description: "Lessons, classrooms and team management", iconPath: "/groups", allowed: async () => { const p = await getKidsMinistryPermissions(user); return p.canAccessKidsMinistry && p.canManageKidsMinistry; } },
+    { id: getConfiguredFrontLinersGroupId(), path: "/frontliners", label: "FrontLiners", description: "Service teams and scheduling", iconPath: "/groups", allowed: async () => { const p = await getFrontLinersPermissions(user); return p.canAccessFrontLiners && p.canManageFrontLiners; } },
+    { id: getConfiguredFollowUpGroupId(), path: "/follow-up/guests", label: "Follow-Up Workspace", description: "Guest follow-up and assignments", iconPath: "/groups", allowed: async () => { const p = await getFollowUpPermissions(user); return p.canAccessFollowUp && p.canManageFollowUp; } },
+  ];
+  const assignments = groups.filter(group =>
+    (group.isSystem && officialIds.has(group.id) || configured.some(item => item.id === group.id)) &&
+    isGroupMember(group, user.id) && isGroupLeaderOrAssistant(group, user.id));
+  const visible = (await Promise.all(assignments.map(async group => {
+    if (await isMemberTrainingRequired(user.id, group).catch(() => true)) return null;
+    const dedicated = configured.find(item => item.id === group.id);
+    if (dedicated && await dedicated.allowed().catch(() => false)) {
+      const { path, label, description, iconPath } = dedicated;
+      return { path, label, description, iconPath };
+    }
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(group.id)) return null;
+    return { path: "/groups/" + group.id, label: group.name, description: "Ministry members, events and reports", iconPath: "/groups" };
+  }))).filter((item): item is HomeWorkspace => item !== null)
+    .sort((a, b) => a.label.localeCompare(b.label));
+  if (finance) visible.push({ path: "/finance", label: "Finance Workspace", description: "Your authorized Finance Team tasks", iconPath: "/give" });
+  const hasVision = owner || (await visionAccessibleMinistries(user.id, false).catch(() => new Set<string>())).size > 0;
+  if (hasVision) visible.push({ path: "/leadership/vision/workspaces", label: "My Ministry Vision", description: "2027 goals, assignments and progress", iconPath: "/calendar" });
+  if (owner || finance || assignments.length > 0 || isApprovedMinistryLeader(user.id, groups) || hasVision) {
+    const department = await getAskShepherdDefaultDepartment(user).catch(() => null);
+    if (department) {
+      const access = await resolveAskShepherdAccess(user, department).catch(() => null);
+      if (access && await canUseLeadershipAppGuide(user, access).catch(() => false)) {
+        visible.push({ path: "/leadership/ask-shepherd", label: "Ask Shepherd", description: "Step-by-step help with your workspace", iconPath: "/devotions" });
+      }
+    }
+  }
+  return [...new Map(visible.map(item => [item.path, item])).values()];
+}

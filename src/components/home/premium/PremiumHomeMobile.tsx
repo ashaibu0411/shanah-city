@@ -3,6 +3,7 @@
 import { AppHomePromos } from "@/components/home/AppHomePromos";
 import { HomeQuickAccess } from "@/components/home/HomeQuickAccess";
 import { MyHomeShortcuts } from "@/components/home/MyHomeShortcuts";
+import { MyHomeWorkspaces } from "@/components/home/MyHomeWorkspaces";
 import { MiracleWallHomeSection } from "@/components/home/MiracleWallHomeSection";
 import { PrayerHomeBanner } from "@/components/meetings/PrayerHomeBanner";
 import { UpperRoomHomeCard } from "@/components/upper-room/UpperRoomHomeCard";
@@ -55,6 +56,7 @@ export function PremiumHomeMobile({
           homeV3
         />
         <PremiumHomeV4Hero firstName={firstName} campusLabel={campus.city} editorial heroV3 />
+        <MyHomeWorkspaces />
         <MyHomeShortcuts />
         <HomeQuickAccess />
         <AppHomePromos>

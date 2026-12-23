@@ -1732,3 +1732,73 @@ test("Finance team only app guide uses delegated role and cannot access leadersh
     } finally { await context.close(); }
   }
 });
+
+
+test("My Workspaces is read-only and limited to current leader assignments and delegated Finance roles", async ({ browser }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Isolated synthetic workspace fixtures only");
+  test.setTimeout(180_000);
+  const api = "/api/home/workspaces";
+  const anonymous = await browser.newContext();
+  try { expect((await anonymous.request.get(api)).status()).toBe(401); }
+  finally { await anonymous.close(); }
+
+  const ordinary = await browser.newContext();
+  try {
+    const user = E2E_USERS.stranger;
+    expect((await ordinary.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } })).ok()).toBeTruthy();
+    const response = await ordinary.request.get(api);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    expect((await response.json()).workspaces).toEqual([]);
+    const page = await ordinary.newPage();
+    const loaded = page.waitForResponse(response => response.url().endsWith(api));
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await loaded;
+    await expect(page.getByTestId("my-home-workspaces")).toHaveCount(0);
+    await expect(page.getByTestId("my-home-shortcuts")).toBeVisible({ timeout: 30_000 });
+  } finally { await ordinary.close(); }
+
+  const artifacts = path.join(ARTIFACTS, "my-home-workspaces");
+  mkdirSync(artifacts, { recursive: true });
+  for (const fixture of [
+    { name: "leader", user: THEME_QA_LEADER, path: "/worship", forbidden: "/finance" },
+    { name: "finance", user: THEME_QA_FINANCE_GUIDE_COUNTER, path: "/finance", forbidden: "/worship" },
+  ]) {
+    for (const view of [
+      { name: "phone-light", width: 390, height: 844, theme: "light" },
+      { name: "phone-dark", width: 390, height: 844, theme: "dark" },
+      { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+      { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+    ]) {
+      const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+      try {
+        await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+        const user = fixture.user;
+        expect((await context.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } })).ok()).toBeTruthy();
+        const response = await context.request.get(api);
+        expect(response.status(), await response.text()).toBe(200);
+        const { workspaces } = await response.json();
+        expect(workspaces.map((item: { path: string }) => item.path)).toContain(fixture.path);
+        expect(workspaces.map((item: { path: string }) => item.path)).not.toContain(fixture.forbidden);
+        expect(workspaces.map((item: { path: string }) => item.path)).toContain("/leadership/ask-shepherd");
+        if (fixture.name === "finance") expect(workspaces.map((item: { path: string }) => item.path)).toEqual(["/finance", "/leadership/ask-shepherd"]);
+        for (const item of workspaces) expect(Object.keys(item).sort()).toEqual(["description", "iconPath", "label", "path"]);
+        const page = await context.newPage();
+        await page.goto("/", { waitUntil: "domcontentloaded" });
+        const section = page.getByTestId("my-home-workspaces");
+        await expect(section.locator('a[href="' + fixture.path + '"]')).toBeVisible({ timeout: 30_000 });
+        await expect(section.locator('a[href="' + fixture.forbidden + '"]')).toHaveCount(0);
+        await expect(page.getByTestId("my-home-shortcuts")).toBeVisible({ timeout: 30_000 });
+        if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+        else await expect(page.locator("html")).not.toHaveClass(/dark/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+        await page.evaluate(() => document.fonts.ready);
+        await section.screenshot({ path: path.join(artifacts, fixture.name + "-" + view.name + ".png") });
+        await page.screenshot({ path: path.join(artifacts, fixture.name + "-" + view.name + "-home.png"), fullPage: true });
+        await section.getByRole("link", { name: /Ask Shepherd/ }).click();
+        await expect(page).toHaveURL(/\/leadership\/ask-shepherd$/);
+        await expect(page.getByLabel("Topic")).toBeVisible({ timeout: 30_000 });
+      } finally { await context.close(); }
+    }
+  }
+});

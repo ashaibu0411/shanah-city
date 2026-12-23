@@ -3,6 +3,7 @@
 import { AppHomePromos } from "@/components/home/AppHomePromos";
 import { HomeQuickAccess } from "@/components/home/HomeQuickAccess";
 import { MyHomeShortcuts } from "@/components/home/MyHomeShortcuts";
+import { MyHomeWorkspaces } from "@/components/home/MyHomeWorkspaces";
 import { MiracleWallHomeSection } from "@/components/home/MiracleWallHomeSection";
 import { site } from "@/lib/site";
 import { homeTimeGreeting } from "@/lib/home-premium";
@@ -112,6 +113,7 @@ export function PremiumHomeDesktop({
     <div className="shanah-app-home-desktop premium-home premium-home--desktop">
       <PremiumStoriesSection sectionTitle="Stories" />
       <PremiumHomeHero variant="desktop" firstName={firstName} />
+      <MyHomeWorkspaces />
       <MyHomeShortcuts />
       <HomeQuickAccess />
       <AppHomePromos>
