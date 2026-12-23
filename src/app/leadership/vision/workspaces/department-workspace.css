@@ -34,3 +34,14 @@
 .dw-unconfigured li{padding:.25rem 0}
 .dw-foot{font-size:.75rem}
 @media(min-width:640px){.dw-page{gap:1.5rem}.dw-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.dw-metrics>div:nth-child(n+3){border-top:0}.dw-metrics>div+div{border-left:1px solid var(--color-border)}.dw-panel{padding:1.5rem}.dw-metrics>div{padding:1.25rem}}
+
+/* Homepage entry: scoped champagne accents; retain the existing Vision Center theme. */
+.dw-page.dw-ministry-home{--dw-accent:#72552e;--dw-tint:#eee5d6}
+.dark .dw-page.dw-ministry-home{--dw-accent:#C5A46D;--dw-tint:#3d3328}
+.dw-ministry-home .dw-ministry-vision{border-top:3px solid #C5A46D}
+.dw-ministry-home .dw-ministry-vision .dw-action{justify-content:space-between;gap:.75rem}
+.dw-ministry-home .dw-ministry-links a{padding:.85rem 0}
+.dw-ministry-home .dw-ministry-links a div{min-width:0;overflow-wrap:anywhere}
+.dw-ministry-home .dw-ministry-links a strong{font-weight:650}
+.dw-ministry-home .dw-ministry-links a p{margin-top:.2rem;font-weight:400}
+.dw-ministry-home .dw-ministry-links a>span{flex-shrink:0}

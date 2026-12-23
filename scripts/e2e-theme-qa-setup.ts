@@ -69,7 +69,7 @@ export default async function globalSetup() {
   const adminGroup = groups.find(group => group.id === "group-admin");
   if (!adminGroup) throw new Error("Synthetic admin group missing.");
   adminGroup.memberIds = [THEME_QA_FINANCE_ADMIN.id];
-  for (const [id, role] of [["group-choir", "adminIds"], ["group-young-adults", "assistantAdminIds"], ["group-kids", "adminIds"]]) {
+  for (const [id, role] of [["group-choir", "adminIds"], ["group-young-adults", "assistantAdminIds"], ["group-men-legacy", "adminIds"], ["group-prayer", "adminIds"], ["group-kids", "adminIds"]]) {
     const group = groups.find(entry => entry.id === id);
     if (!group) throw new Error("Synthetic ministry group missing: " + id);
     group.memberIds = [...group.memberIds as string[], THEME_QA_WORKSPACE_LEADER.id];

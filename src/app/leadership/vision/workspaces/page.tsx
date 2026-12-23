@@ -4,6 +4,10 @@ import { prisma } from "@/lib/db";
 import { getVisionActor, VISION_MINISTRIES } from "@/lib/vision-center-access-server";
 import { visibleWorkspaceTasks, workspaceTaskSummary, workspaceToday, workspaceDateLabel } from "@/lib/vision-department-workspace";
 import { VisionLeadershipNav } from "@/components/vision/VisionLeadershipNav";
+import { canOpenWorkspaceAppGuide, getAssignedMinistryWorkspace, ministryWorkspacePath, visionKeyForMinistryGroup } from "@/lib/home-workspaces-server";
+import { withReadOnlyNavigation } from "@/lib/read-only-navigation";
+import { groupHasEmbeddedCalendar, SHANAH_POWER_COUPLES_GROUP_ID } from "@/lib/church-groups";
+import { isReportableMinistryGroup } from "@/lib/ministry-report-types";
 import "./department-workspace.css";
 
 export const dynamic = "force-dynamic";
@@ -18,16 +22,24 @@ const root = "/leadership/vision/workspaces";
 const nameFor = (key: string, fallback: string) => names[key] ?? fallback;
 const titleStatus = (status: string) => status.replace(/[-_]/g, " ");
 
-export default async function DepartmentWorkspaces({ searchParams }: { searchParams: Promise<{ department?: string }> }) {
-  const { department } = await searchParams;
-  const { user, isOwner } = await getVisionActor();
-  if (!user) redirect("/sign-in?next=" + encodeURIComponent(root + (department ? "?department=" + encodeURIComponent(department) : "")));
+export default async function DepartmentWorkspaces({ searchParams }: { searchParams: Promise<{ department?: string; group?: string }> }) {
+  const { department, group: groupId } = await searchParams;
+  const groupMode = groupId !== undefined;
+  if (groupMode && (typeof groupId !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(groupId) || department !== undefined)) notFound();
+  const { user, isOwner } = await (groupMode ? withReadOnlyNavigation(getVisionActor) : getVisionActor());
+  if (!user) redirect("/sign-in?next=" + encodeURIComponent(groupId ? ministryWorkspacePath(groupId) : root + (department ? "?department=" + encodeURIComponent(department) : "")));
+  const group = groupId ? await withReadOnlyNavigation(() => getAssignedMinistryWorkspace(user, groupId)) : null;
+  if (groupMode && !group) notFound();
+  const visionKey = group ? visionKeyForMinistryGroup(group.id) : undefined;
+  const groupHref = group ? "/groups/" + encodeURIComponent(group.id) : "";
+  const appGuide = group ? await withReadOnlyNavigation(() => canOpenWorkspaceAppGuide(user)) : false;
   // Filter at the database and again at the response boundary. Review access is not elevated to ministry management.
   const where = {
     year: 2027,
     ...(isOwner ? {} : { assignments: { some: { userId: user.id } }, ministryKey: { not: "cares" } }),
+    ...(group && visionKey ? { ministryKey: visionKey } : {}),
   };
-  const raw = await prisma.visionPlan.findMany({
+  const raw = group && !visionKey ? [] : await prisma.visionPlan.findMany({
     where,
     select: {
       id: true, title: true, ministryKey: true, status: true,
@@ -81,7 +93,9 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
       supportRequests: [],
     }));
   });
-  const plans = raw.filter(plan => isOwner || plan.assignments.some(assignment => assignment.userId === user.id));
+  const plans = raw.filter(plan =>
+    (!group || plan.ministryKey === visionKey) &&
+    (isOwner || plan.assignments.some(assignment => assignment.userId === user.id)));
   const today = workspaceToday();
   const entries = plans.map(plan => {
     const tasks = visibleWorkspaceTasks(plan.milestones, user.id, isOwner);
@@ -101,7 +115,7 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
       stats: workspaceTaskSummary(tasks, today),
     };
   });
-  const selected = department ? entries.find(plan => plan.ministryKey === department) : undefined;
+  const selected = group ? entries.find(plan => plan.ministryKey === visionKey) : department ? entries.find(plan => plan.ministryKey === department) : undefined;
   if (department && !selected) notFound();
   const all = workspaceTaskSummary(entries.flatMap(plan => plan.tasks), today);
   const totalObjectives = entries.reduce((sum, plan) => sum + plan.objectives.length, 0);
@@ -114,9 +128,9 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
     : [];
   const planHref = selected ? "/leadership/vision/" + encodeURIComponent(selected.id) : "";
   return (
-    <main className="directory-page dw-page pb-24">
-      <Link className="dw-back" href={selected ? root : "/leadership/vision"}>← {selected ? "All departments" : "Vision Center"}</Link>
-      <VisionLeadershipNav
+    <main className={"directory-page dw-page pb-24" + (group ? " dw-ministry-home" : "")}>
+      <Link className="dw-back" href={group ? "/" : selected ? root : "/leadership/vision"}>← {group ? "My Workspaces" : selected ? "All departments" : "Vision Center"}</Link>
+      {!group && <VisionLeadershipNav
         active="workspaces"
         metrics={{
           ministries: entries.length,
@@ -124,18 +138,25 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
           pendingApprovals: entries.filter((plan) => plan.status !== "approved").length,
           openActions: metrics.open,
         }}
-      />
+      />}
       <header className="dw-header">
-        <p className="dw-muted">Shanah City / Leadership / 2027</p>
-        <h1>{selected ? nameFor(selected.ministryKey, selected.title) : "Ministry workspaces"}</h1>
-        <p>{isOwner ? "Pastoral oversight" : "My assigned responsibilities"} · Year of Expansion</p>
+        <p className="dw-muted">{group ? "Leadership workspace" : "Shanah City / Leadership / 2027"}</p>
+        <h1>{group ? group.name : selected ? nameFor(selected.ministryKey, selected.title) : "Ministry workspaces"}</h1>
+        <p>{group ? "2027 · Year of Expansion" : (isOwner ? "Pastoral oversight" : "My assigned responsibilities") + " · Year of Expansion"}</p>
       </header>
-      <section className="dw-metrics" aria-label="Task summary">
+      {group && <section className="dw-panel dw-ministry-vision">
+        <h2>Ministry vision & annual goals</h2>
+        {selected ? <>
+          <p className="dw-muted">{selected.completedObjectives} of {selected.objectives.length} objectives complete.</p>
+          <Link className="dw-action" href={planHref}>Open vision document <span aria-hidden="true">→</span></Link>
+        </> : <p className="dw-note">A 2027 ministry vision is not available to your account. Contact the Senior Pastor for a vision assignment. Your ministry tools remain available below.</p>}
+      </section>}
+      {(!group || selected) && <section className="dw-metrics" aria-label="Task summary">
         {[[ "Assigned tasks", metrics.total ], [ "Completed", metrics.completed ], [ "Open", metrics.open ], [ "Overdue", metrics.overdue ]].map(([label, value]) => (
           <div key={label}><span>{label}</span><strong className={label === "Overdue" && value ? "dw-overdue" : ""}>{value}</strong></div>
         ))}
-      </section>
-      {isOwner && <section className="dw-metrics" aria-label="Executive workspace summary">
+      </section>}
+      {isOwner && !group && <section className="dw-metrics" aria-label="Executive workspace summary">
         {[
           ["Objectives", totalObjectives],
           ["Objectives complete", completeObjectives],
@@ -144,6 +165,16 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
         ].map(([label, value]) => (
           <div key={label}><span>{label}</span><strong>{value}</strong></div>
         ))}
+      </section>}
+      {group && <section className="dw-panel" aria-label="Ministry tools">
+        <div className="dw-heading-row"><h2>Ministry tools</h2><span className="dw-muted">{group.memberIds.length} {group.memberIds.length === 1 ? "member" : "members"}</span></div>
+        <div className="dw-links dw-ministry-links">
+          <Link href={groupHref + (group.id === SHANAH_POWER_COUPLES_GROUP_ID ? "?info=1" : "?manage=1")}><div><strong>Membership & team</strong><p className="dw-muted">View your roster and authorized member tools</p></div><span aria-hidden="true">→</span></Link>
+          {isReportableMinistryGroup(group) && <Link href={groupHref + "?report=1"}><div><strong>Ministry reports & attendance</strong><p className="dw-muted">Submit ministry updates and participation reports</p></div><span aria-hidden="true">→</span></Link>}
+          {groupHasEmbeddedCalendar(group) && <Link href={groupHref + "?calendar=1"}><div><strong>Ministry calendar</strong><p className="dw-muted">View and manage ministry events</p></div><span aria-hidden="true">→</span></Link>}
+          {appGuide && <Link href="/leadership/ask-shepherd"><div><strong>Ask Shepherd</strong><p className="dw-muted">Step-by-step workspace guidance</p></div><span aria-hidden="true">→</span></Link>}
+          <Link href={groupHref}><div><strong>Ministry group</strong><p className="dw-muted">Group dashboard, chat and polls</p></div><span aria-hidden="true">→</span></Link>
+        </div>
       </section>}
       {selected ? <>
         <section className="dw-panel">
@@ -173,7 +204,7 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
               <span className={"dw-status" + (objective.status !== "complete" && objective.dueOn && objective.dueOn < today ? " dw-overdue" : "")}>{titleStatus(objective.status)}</span>
             </li>)}
           </ul>}
-          <p className="dw-note">Create and manage objectives in the ministry workspace API while leadership UX is finalized.</p>
+          {!group && <p className="dw-note">Create and manage objectives in the ministry workspace API while leadership UX is finalized.</p>}
         </section>
         <section className="dw-panel">
           <h2>Quarterly performance reports</h2>
@@ -214,7 +245,7 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
           </div>
           {selected.ministryKey === "cares" && <p className="dw-note">This is for ministry initiatives and operational responsibilities only. Do not enter confidential pastoral care, counseling or member case details here.</p>}
         </section>
-      </> : <>
+      </> : group ? null : <>
         <section className="dw-panel">
           <h2>{isOwner ? "Departments & initiatives" : "Your ministries"}</h2>
           {entries.length === 0 && <p className="dw-empty">No ministry visions assigned yet.</p>}
@@ -228,7 +259,7 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
         </section>
         {isOwner && <Link href="/leadership/vision/meeting?view=calendar" className="dw-action">Consolidated ministry calendar →</Link>}
       </>}
-      <p className="dw-muted dw-foot">Completion reflects assigned tasks, not ministry growth or attendance.</p>
+      {(!group || selected) && <p className="dw-muted dw-foot">Completion reflects assigned tasks, not ministry growth or attendance.</p>}
     </main>
   );
 }

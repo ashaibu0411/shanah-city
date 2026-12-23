@@ -1736,10 +1736,16 @@ test("Finance team only app guide uses delegated role and cannot access leadersh
 
 test("My Workspaces is read-only and limited to current leader assignments and delegated Finance roles", async ({ browser }) => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Isolated synthetic workspace fixtures only");
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const api = "/api/home/workspaces";
+  const groupWorkspace = (id: string) => "/leadership/vision/workspaces?group=" + id;
+  const men = groupWorkspace("group-men-legacy");
   const anonymous = await browser.newContext();
   try {
+    const anonymousPage = await anonymous.newPage();
+    await anonymousPage.goto(men, { waitUntil: "domcontentloaded" });
+    await expect(anonymousPage).toHaveURL(/\/sign-in(?:\?|$)/);
+    await expect(anonymousPage.getByRole("region", { name: "Ministry tools" })).toHaveCount(0);
     const response = await anonymous.request.get(api);
     expect(response.status()).toBe(401);
     expect(response.headers()["cache-control"]).toContain("private");
@@ -1798,12 +1804,15 @@ test("My Workspaces is read-only and limited to current leader assignments and d
     await loaded;
     await expect(page.getByTestId("my-home-workspaces")).toHaveCount(0);
     await expect(page.getByTestId("my-home-shortcuts")).toBeVisible({ timeout: 30_000 });
+    await page.goto(men, { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "Men of Legacy", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Ministry tools" })).toHaveCount(0);
   } finally { await ordinary.close(); }
 
   const artifacts = path.join(ARTIFACTS, "my-home-workspaces");
   mkdirSync(artifacts, { recursive: true });
   for (const fixture of [
-    { name: "leader", user: THEME_QA_WORKSPACE_LEADER, paths: ["/worship", "/groups/group-young-adults", "/leadership/vision/workspaces", "/leadership/ask-shepherd"] },
+    { name: "leader", user: THEME_QA_WORKSPACE_LEADER, paths: ["/worship", groupWorkspace("group-young-adults"), men, groupWorkspace("group-prayer"), "/leadership/vision/workspaces", "/leadership/ask-shepherd"] },
     { name: "finance", user: THEME_QA_FINANCE_GUIDE_COUNTER, paths: ["/finance", "/leadership/ask-shepherd"] },
   ]) {
     // One isolated sign-in per actor, not one per screenshot. Avoid exhausting auth rate limits.
@@ -1822,6 +1831,8 @@ test("My Workspaces is read-only and limited to current leader assignments and d
       const page = await context.newPage();
       await page.goto("/", { waitUntil: "domcontentloaded" });
       const section = page.getByTestId("my-home-workspaces");
+      const departmentArtifacts = path.join(ARTIFACTS, "department-home-workspaces");
+      mkdirSync(departmentArtifacts, { recursive: true });
       for (const view of [
         { name: "phone-light", width: 390, height: 844, theme: "light" },
         { name: "phone-dark", width: 390, height: 844, theme: "dark" },
@@ -1841,18 +1852,63 @@ test("My Workspaces is read-only and limited to current leader assignments and d
         await section.screenshot({ path: path.join(artifacts, fixture.name + "-" + view.name + ".png") });
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.screenshot({ path: path.join(artifacts, fixture.name + "-" + view.name + "-home.png"), fullPage: true });
+        if (fixture.name === "leader") {
+          await section.locator('a[href="' + men + '"]').click();
+          await expect(page).toHaveURL(url => url.pathname + url.search === men);
+          await expect(page.getByRole("heading", { name: "Men of Legacy", exact: true })).toBeVisible();
+          await expect(page.getByRole("heading", { name: "Ministry vision & annual goals" })).toBeVisible();
+          await expect(page.getByText("Synthetic monthly men's prayer", { exact: true })).toBeVisible();
+          await expect(page.getByText("Synthetic other leader men's task", { exact: true })).toHaveCount(0);
+          await expect(page.getByRole("heading", { name: "Quarterly performance reports" })).toBeVisible();
+          await expect(page.getByRole("heading", { name: "Pastoral support requests" })).toBeVisible();
+          await expect(page.getByRole("link", { name: /Open vision document/ })).toHaveAttribute("href", "/leadership/vision/theme-qa-vision-b");
+          const tools = page.getByRole("region", { name: "Ministry tools" });
+          await expect(tools.getByRole("link", { name: /Membership & team/ })).toHaveAttribute("href", "/groups/group-men-legacy?manage=1");
+          await expect(tools.getByRole("link", { name: /Ministry reports & attendance/ })).toHaveAttribute("href", "/groups/group-men-legacy?report=1");
+          await expect(tools.getByRole("link", { name: /Ministry calendar/ })).toHaveAttribute("href", "/groups/group-men-legacy?calendar=1");
+          await expect(tools.getByRole("link", { name: /Ask Shepherd/ })).toBeVisible();
+          if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+          else await expect(page.locator("html")).not.toHaveClass(/dark/);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+          await page.evaluate(() => document.fonts.ready);
+          await page.screenshot({ path: path.join(departmentArtifacts, "men-" + view.name + ".png"), fullPage: true });
+          await page.goto(groupWorkspace("group-prayer"), { waitUntil: "domcontentloaded" });
+          await expect(page.getByRole("heading", { name: "Prayer Ministry", exact: true })).toBeVisible();
+          await expect(page.getByText(/A 2027 ministry vision is not available to your account/)).toBeVisible();
+          await expect(page.getByRole("region", { name: "Task summary" })).toHaveCount(0);
+          await expect(page.getByRole("link", { name: /Open vision document/ })).toHaveCount(0);
+          await expect(page.getByRole("region", { name: "Ministry tools" })).toBeVisible();
+          await page.screenshot({ path: path.join(departmentArtifacts, "prayer-" + view.name + ".png"), fullPage: true });
+          await page.goto("/", { waitUntil: "domcontentloaded" });
+        }
       }
       for (const href of fixture.paths.filter(href => href !== "/leadership/ask-shepherd")) {
         await section.locator('a[href="' + href + '"]').click();
-        await expect(page).toHaveURL(url => url.pathname === href, { timeout: 30_000 });
+        await expect(page).toHaveURL(url => url.pathname + url.search === href, { timeout: 30_000 });
         if (href === "/worship") await expect(page.getByRole("heading", { name: "Worship planner" })).toBeVisible();
         if (href === "/leadership/vision/workspaces") {
           await expect(page.getByRole("heading", { name: "Ministry workspaces" })).toBeVisible();
           await expect(page.getByRole("link", { name: /Young Adults/ })).toBeVisible();
-          await expect(page.getByRole("link", { name: /Men of Legacy/ })).toHaveCount(0);
+          await expect(page.getByRole("link", { name: /Men of Legacy/ })).toBeVisible();
+          await expect(page.getByRole("link", { name: /Transformed Women/ })).toHaveCount(0);
+        }
+        if (href === men) {
+          await page.getByRole("region", { name: "Ministry tools" }).getByRole("link", { name: /Ministry group/ }).click();
+          await expect(page).toHaveURL(url => url.pathname === "/groups/group-men-legacy");
+          await expect(page.getByText("Men of Legacy", { exact: true }).first()).toBeVisible();
+        }
+        if (href === groupWorkspace("group-young-adults")) {
+          await expect(page.getByRole("heading", { name: /Young Adults/ })).toBeVisible();
+          await expect(page.getByRole("link", { name: /Open vision document/ })).toHaveAttribute("href", "/leadership/vision/theme-qa-vision-a");
         }
         await page.goto("/", { waitUntil: "domcontentloaded" });
       }
+      for (const id of fixture.name === "leader" ? ["group-shanah-ladies", "group-kids", "group-admin"] : ["group-men-legacy"]) {
+        await page.goto(groupWorkspace(id), { waitUntil: "domcontentloaded" });
+        await expect(page.getByRole("region", { name: "Ministry tools" })).toHaveCount(0);
+        await expect(page.getByRole("link", { name: /Open vision document/ })).toHaveCount(0);
+      }
+      await page.goto("/", { waitUntil: "domcontentloaded" });
       await section.getByRole("link", { name: /Ask Shepherd/ }).click();
       await expect(page).toHaveURL(/\/leadership\/ask-shepherd$/);
       await expect(page.getByLabel("Topic")).toBeVisible({ timeout: 30_000 });
