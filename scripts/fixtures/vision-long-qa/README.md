@@ -1,0 +1,2 @@
+# Synthetic QA-only voice clips
+Fictional English speech synthesized locally using FFmpeg flite, not real people or meetings. The guarded QA runner constructs voiced 30, 60 and 120 minute MP3 meetings with repeated dialogue, distinct markers at every 8 minute boundary, opening/closing decisions and dated actions. No raw transcript, audio URL, keys, member information or output text is logged. Test uses dedicated staging Preview Blob and authorized staging provider only. Never merge this QA-only branch or allow it to complete a Vercel deployment.

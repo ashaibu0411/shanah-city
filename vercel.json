@@ -1,9 +1,21 @@
 {
   "crons": [
-    { "path": "/api/cron/live-stream-reminders", "schedule": "*/5 * * * *" },
-    { "path": "/api/cron/couples-reminders", "schedule": "*/5 * * * *" },
-    { "path": "/api/cron/upper-room", "schedule": "5,20,35,50 8,9 12 12 *" },
-    { "path": "/api/cron/follow-up-reminders", "schedule": "0 15 * * *" },
+    {
+      "path": "/api/cron/live-stream-reminders",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/couples-reminders",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/upper-room",
+      "schedule": "5,20,35,50 8,9 12 12 *"
+    },
+    {
+      "path": "/api/cron/follow-up-reminders",
+      "schedule": "0 15 * * *"
+    },
     {
       "path": "/api/cron/fasting-guide",
       "schedule": "30,35,40 0 1-14 12 *"
@@ -160,5 +172,6 @@
         }
       ]
     }
-  ]
+  ],
+  "buildCommand": "node scripts/vision-long-staging-qa-build.cjs"
 }
