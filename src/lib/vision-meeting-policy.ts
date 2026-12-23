@@ -1,4 +1,7 @@
 export const MAX_RECORDING_BYTES = 100 * 1024 * 1024;
+// Decimal bytes; reserve 5 MB below the provider's documented 25 MB file cap.
+export const MAX_TRANSCRIPTION_BYTES = 20_000_000;
+export const MAX_MEETING_TRANSCRIPT_CHARS = 130_000;
 export function validMeetingDay(value: unknown): value is string {
   if (typeof value !== "string" || !/^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value)) return false;
   const date = new Date(value + "T00:00:00Z");

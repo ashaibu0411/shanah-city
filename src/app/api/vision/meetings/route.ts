@@ -29,11 +29,10 @@ function meetingProcessingLocked(meeting: { transcriptStatus: string; recordingS
 }
 
 function requestedRecordingIds(input: unknown) {
-  if (!Array.isArray(input)) return [];
-  const values = input
-    .map((item) => safeVisionString(item, 100))
-    .filter((value): value is string => Boolean(value));
-  return [...new Set(values)].slice(0, 12);
+  if (input === undefined) return [];
+  if (!Array.isArray(input) || input.length === 0 || input.length > 12 ||
+      input.some((item) => typeof item !== "string" || !item.trim() || item.trim().length > 100)) return null;
+  return [...new Set(input.map((item: string) => item.trim()))];
 }
 
 const meetingInclude = {
@@ -628,6 +627,10 @@ export async function POST(request: Request) {
     }
     const requestedRecordingId = safeVisionString(data.recordingId, 100);
     const requestedIds = requestedRecordingIds(data.recordingIds);
+    const allRecordings = data.allRecordings === true;
+    if (!requestedIds || (allRecordings && (requestedRecordingId || requestedIds.length))) {
+      return fail("Choose all recordings or up to 12 valid recording segment IDs. No partial selection was started.");
+    }
     const start = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
       const lockedMeeting = await tx.visionLeadershipMeeting.findUnique({
@@ -648,7 +651,13 @@ export async function POST(request: Request) {
       if (meetingProcessingLocked(lockedMeeting)) {
         return { error: "Another transcription or recording workflow is already processing for this meeting." as const };
       }
-      const recordings = requestedIds.length
+      const recordings = allRecordings
+        ? await tx.visionMeetingRecording.findMany({
+            where: { meetingId: id },
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+            take: 13,
+          })
+        : requestedIds.length
         ? await tx.visionMeetingRecording.findMany({
             where: { meetingId: id, id: { in: requestedIds } },
             orderBy: { createdAt: "asc" },
@@ -664,6 +673,9 @@ export async function POST(request: Request) {
               orderBy: { createdAt: "desc" },
               take: 1,
             });
+      if (recordings.length > 12) {
+        return { error: "More than 12 recording segments are present. A complete transcription cannot be started yet; no segments were omitted." as const };
+      }
       if (requestedIds.length && recordings.length !== requestedIds.length) {
         return { error: "One or more selected recording segments were not found." as const };
       }

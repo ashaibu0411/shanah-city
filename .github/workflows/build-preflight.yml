@@ -28,6 +28,7 @@ jobs:
       - run: npm run test:vercel:cron
       - run: npm run test:fasting:guide
       - run: npm run test:theme:qa
+      - run: npm run test:vision:meetings
       - run: npx tsc --noEmit
       - run: npm run test:worship:studio-sprint-a
       - run: npm run test:worship:studio-sprint-c

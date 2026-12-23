@@ -1,3 +1,5 @@
+import { MAX_TRANSCRIPTION_BYTES, MAX_MEETING_TRANSCRIPT_CHARS } from "@/lib/vision-meeting-policy";
+
 /**
  * Server-only AI calls for Ask Shepherd.
  * Credentials never exposed to the browser.
@@ -316,6 +318,7 @@ export async function callAskShepherdStructuredJson<T>(input: {
   model?: string;
   temperature?: number;
   maxTokens?: number;
+  requireComplete?: boolean;
 }): Promise<AiStructuredResult<T>> {
   const model = input.model?.trim() || process.env.ASK_SHEPHERD_AI_STRUCTURED_MODEL?.trim() || getModel();
   const maxTokens = Math.min(4096, Math.max(256, input.maxTokens || Number(process.env.ASK_SHEPHERD_AI_MAX_TOKENS) || 1200));
@@ -338,7 +341,10 @@ export async function callAskShepherdStructuredJson<T>(input: {
   });
   if (!response.ok) return response;
   try {
-    const parsed = JSON.parse(response.text) as { choices?: Array<{ message?: { content?: string } }> };
+    const parsed = JSON.parse(response.text) as { choices?: Array<{ finish_reason?: string; message?: { content?: string } }> };
+    if (input.requireComplete && parsed.choices?.[0]?.finish_reason !== "stop") {
+      return { ok: false, code: "provider_error", logHint: "incomplete_structured_response" };
+    }
     const content = parsed.choices?.[0]?.message?.content?.trim();
     if (!content) return { ok: false, code: "empty_response", logHint: "empty_choices" };
     return { ok: true, model, data: JSON.parse(content) as T };
@@ -353,17 +359,30 @@ export async function callAskShepherdTranscription(input: {
   contentType: string;
   model?: string;
 }): Promise<AiTranscriptionResult> {
-  const model = input.model?.trim() || process.env.ASK_SHEPHERD_AI_TRANSCRIBE_MODEL?.trim() || "gpt-4o-mini-transcribe";
+  const model = input.model?.trim() || process.env.ASK_SHEPHERD_AI_TRANSCRIBE_MODEL?.trim() || "gpt-transcribe";
+  if (!input.bytes.length || input.bytes.length > MAX_TRANSCRIPTION_BYTES) {
+    return { ok: false, code: "provider_error", logHint: "transcription_file_size_out_of_bounds" };
+  }
   const form = new FormData();
   form.append("model", model);
-  form.append("response_format", "text");
+  const currentModel = model === "gpt-transcribe" || model.startsWith("gpt-transcribe-");
+  form.append("response_format", currentModel ? "json" : "text");
+  if (currentModel) form.append("chunking_strategy", "auto");
   form.append("file", new Blob([new Uint8Array(input.bytes)], { type: input.contentType }), input.fileName);
   const response = await providerRequest({
     url: getTranscriptionApiUrl(),
     body: form,
   });
   if (!response.ok) return response;
-  const text = response.text.trim();
+  let text: string;
+  try {
+    const value: unknown = currentModel ? JSON.parse(response.text)?.text : response.text;
+    if (typeof value !== "string") return { ok: false, code: "provider_error", logHint: "invalid_transcription_response" };
+    text = value.trim();
+  } catch {
+    return { ok: false, code: "provider_error", logHint: "invalid_transcription_response" };
+  }
   if (!text) return { ok: false, code: "empty_response", logHint: "empty_transcription" };
-  return { ok: true, text: text.slice(0, 150000), model };
+  if (text.length > MAX_MEETING_TRANSCRIPT_CHARS) return { ok: false, code: "provider_error", logHint: "transcript_too_long" };
+  return { ok: true, text, model };
 }

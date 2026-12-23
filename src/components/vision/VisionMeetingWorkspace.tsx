@@ -257,7 +257,7 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
         <button className={btn} disabled={busy||!dirty} onClick={()=>void call("save-notes",{minutes,transcript},"Private notes saved.")}>Save notes</button>
         <button className={btn} disabled={busy||!transcript.trim()} onClick={()=>void call("generate-minutes-draft",{transcript},"Rule-based draft minutes generated for review.")}>Generate rule-based draft</button>
         <button className={btn} disabled={busy||!capabilities.storageReady||!consent||!audio||!meeting} onClick={()=>void uploadRecording()}>Upload recording securely</button>
-        <button className={btn} disabled={busy||!capabilities.aiReady||!consent||meeting.recordings.length===0} onClick={()=>void call("request-transcription",{recordingIds:[...meeting.recordings].reverse().map((item)=>item.id)},"AI transcription + draft minutes generated for review.")}>Run AI transcription</button>
+        <button className={btn} disabled={busy||!capabilities.aiReady||!consent||meeting.recordings.length===0} onClick={()=>void call("request-transcription",{allRecordings:true},"AI transcription + draft minutes generated for review.")}>Run AI transcription</button>
         {isOwner && <button className={btn} disabled={busy||!minutes.trim()||Boolean(meeting.approvedAt)} onClick={()=>{if(window.confirm("Approve these minutes for release workflow?"))void call("approve-minutes",{},"Meeting minutes approved.");}}>{meeting.approvedAt ? "Minutes approved" : "Approve minutes"}</button>}
       </div>
       <p className="text-xs opacity-70">Recording: {meeting.recordingStatus} · Transcript: {meeting.transcriptStatus} · Minutes: {meeting.minutesStatus}</p>
