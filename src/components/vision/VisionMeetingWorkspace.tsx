@@ -1,9 +1,10 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { MAX_RECORDING_BYTES, validRecording } from "@/lib/vision-meeting-policy";
+import { MAX_RECORDING_BYTES, MAX_INLINE_RECORDING_BYTES, validRecording } from "@/lib/vision-meeting-policy";
 type Plan = {id:string;title:string;ministryKey:string;status:string;leaders:{id:string;name:string}[]};
 type Action = {id:string;planId:string;assigneeId:string;title:string;description:string;dueOn:string;sourceRef:string;priority:string;status:string;milestoneId:string|null};
 type MeetingRecording = {id:string;fileName:string;contentType:string;byteLength:number;source:string;createdAt:string};
+type PendingUpload = Pick<MeetingRecording, "id" | "fileName" | "contentType" | "byteLength" | "createdAt">;
 type TranscriptDraft = {id:string;provider:string;model:string;status:string;createdAt:string;extractedJson?:{executiveSummary?:string;ministrySummaries?:Array<{ministryKey:string;summary:string}>;ministries?:string[];decisions?:string[];recommendations?:string[];outstandingQuestions?:string[];followUpItems?:string[];actionItems?:Array<{title:string;detail:string;suggestedOwnerName:string;suggestedDueDate:string;ministryKey:string;priority:string}>;sourceRecordingIds?:string[]}};
 type Meeting = {id:string;title:string;meetingOn:string;ministryKey:string;sourcePlatform?:string;sourceFormat?:string;sourceLabel?:string;minutes:string;transcript:string;approvedAt:string|null;recordingStatus:string;transcriptStatus:string;minutesStatus:string;actions:Action[];recordings:MeetingRecording[];transcriptDrafts:TranscriptDraft[]};
 type MeetingListItem = Pick<Meeting,"id"|"title"|"meetingOn"|"ministryKey"> & {sourcePlatform?:string;sourceFormat?:string;approvedAt?:string|null;minutesStatus?:string; transcriptStatus?:string; actionSummary?:{total:number;open:number;overdue:number;released:number}};
@@ -42,6 +43,20 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
   const [importedActions,setImportedActions] = useState<Array<{title:string;detail:string;suggestedOwnerName:string;suggestedDueDate:string;ministryKey:string;priority:string}>>([]);
   const [recording,setRecording] = useState("idle"); const [audio,setAudio] = useState<{url:string;name:string}|null>(null);
   const recorder = useRef<MediaRecorder|null>(null), stream = useRef<MediaStream|null>(null), url = useRef<string|null>(null), alive = useRef(true);
+  const [pending,setPending] = useState<{meetingId:string;uploads:PendingUpload[]}>({meetingId:"",uploads:[]});
+  const uploadAttempt = useRef<{meetingId:string;audioUrl:string;id:string}|null>(null);
+  const pendingUploads = pending.meetingId === meeting?.id ? pending.uploads : [];
+  async function loadPendingUploads(meetingId:string, signal?:AbortSignal){
+    try {
+      const response=await fetch("/api/vision/meetings/recordings?meetingId="+encodeURIComponent(meetingId),{cache:"no-store",signal});
+      if(response.ok && !signal?.aborted){const data=await response.json();if(!signal?.aborted && alive.current)setPending({meetingId,uploads:data.pendingUploads||[]});}
+    } catch { /* failed metadata read never changes the local recording */ }
+  }
+  useEffect(()=>{
+    const controller=new AbortController();
+    if(meeting?.id)void loadPendingUploads(meeting.id,controller.signal);
+    return()=>controller.abort();
+  },[meeting?.id]);
   const dirty = Boolean(meeting && (minutes!==meeting.minutes || transcript!==meeting.transcript));
   useEffect(()=>{
     alive.current = true;
@@ -96,21 +111,71 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
       setMessage(d.approvalInvalidated ? `${success} Prior approval was invalidated and must be re-approved before releasing more action steps.` : success);
     }catch(e){setError(e instanceof Error?e.message:"Unable to save.");}finally{setBusy(false);}
   }
+  async function directUploadRequest(meetingId:string, uploadId:string, action:string, payload:object={}){
+    const response=await fetch("/api/vision/meetings/recordings",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({meetingId,uploadId,action,...payload}),
+    });
+    const data=await response.json().catch(()=>null);
+    if(!response.ok || !data)throw Error(data?.error||"Could not complete the private recording upload.");
+    return data;
+  }
+  async function recoverUpload(item:PendingUpload, discard:boolean){
+    if(!meeting || busy || !consent)return;
+    const meetingId=meeting.id;
+    if(discard&&!window.confirm("Discard this unfinished private upload? Keep a local copy of the recording first."))return;
+    setBusy(true);setError("");setMessage("");
+    try {
+      await directUploadRequest(meetingId,item.id,discard?"discard-upload":"complete-upload");
+      if(uploadAttempt.current?.id===item.id)uploadAttempt.current=null;
+      await call("open",{meetingId},discard?"Unfinished upload discarded.":"Recording uploaded to secure meeting storage.");
+    }catch(e){setError(e instanceof Error?e.message:"Unable to complete the private upload.");}
+    finally{await loadPendingUploads(meetingId);setBusy(false);}
+  }
   async function uploadRecording(){
     if(!meeting || !audio) return;
+    const meetingId=meeting.id;
     setBusy(true);setError("");setMessage("");
     try{
       const blob=await fetch(audio.url).then(r=>r.blob());
       const file = new File([blob], audio.name || "meeting-audio.webm", { type: blob.type || "audio/webm" });
-      const form=new FormData();
-      form.append("meetingId",meeting.id);
-      form.append("audio",file);
-      const r=await fetch("/api/vision/meetings/recordings",{method:"POST",body:form});
-      const d=await r.json();
-      if(!r.ok) throw Error(d.error||"Could not upload recording.");
-      await call("open",{meetingId:meeting.id},"Recording uploaded to secure meeting storage.");
-    }catch(e){setError(e instanceof Error?e.message:"Could not upload recording.");}
-    finally{setBusy(false);}
+      if(!validRecording(file))throw Error("Choose a supported audio file of up to 100 MiB.");
+      if(file.size<=MAX_INLINE_RECORDING_BYTES){
+        const form=new FormData();
+        form.append("meetingId",meetingId);
+        form.append("audio",file);
+        const r=await fetch("/api/vision/meetings/recordings",{method:"POST",body:form});
+        const d=await r.json().catch(()=>null);
+        if(!r.ok) throw Error(d?.error||"Could not upload recording.");
+      }else{
+        const contentType=file.type.split(";")[0]!.trim().toLowerCase();
+        let attempt=uploadAttempt.current;
+        if(!attempt||attempt.meetingId!==meetingId||attempt.audioUrl!==audio.url){
+          const previous=pendingUploads[0];
+          if(previous){
+            if(previous.fileName!==file.name || previous.contentType!==contentType || previous.byteLength!==file.size ||
+              !window.confirm("Retry the unfinished upload with this original recording?"))throw Error("Finish or discard the unfinished upload before starting a different recording.");
+            attempt={meetingId,audioUrl:audio.url,id:previous.id};
+          }else attempt={meetingId,audioUrl:audio.url,id:crypto.randomUUID()};
+          uploadAttempt.current=attempt;
+        }
+        const started=await directUploadRequest(meetingId,attempt.id,"start-upload",{fileName:file.name,contentType,byteLength:file.size});
+        if(!started.completed){
+          if(!started.uploaded){
+            if(typeof started.clientToken!=="string"||typeof started.pathname!=="string")throw Error("Private upload authorization was unavailable.");
+            const {put}=await import("@vercel/blob/client");
+            try{
+              await put(started.pathname,file,{access:"private",token:started.clientToken,contentType,multipart:true,
+                onUploadProgress:({percentage})=>setMessage("Uploading privately: "+Math.round(percentage)+"%")});
+            }catch{throw Error("The private upload was interrupted. Keep the original recording and retry it; no incomplete recording was submitted.");}
+          }
+          await directUploadRequest(meetingId,attempt.id,"complete-upload");
+        }
+        uploadAttempt.current=null;
+      }
+      await call("open",{meetingId},"Recording uploaded to secure meeting storage.");
+    }catch(e){setError(e instanceof Error?e.message:"Could not upload recording.");setMessage("");}
+    finally{await loadPendingUploads(meetingId);setBusy(false);}
   }
   async function importMeetingContent(){
     if(!meeting) return;
@@ -257,10 +322,11 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
         <button className={btn} disabled={busy||!dirty} onClick={()=>void call("save-notes",{minutes,transcript},"Private notes saved.")}>Save notes</button>
         <button className={btn} disabled={busy||!transcript.trim()} onClick={()=>void call("generate-minutes-draft",{transcript},"Rule-based draft minutes generated for review.")}>Generate rule-based draft</button>
         <button className={btn} disabled={busy||!capabilities.storageReady||!consent||!audio||!meeting} onClick={()=>void uploadRecording()}>Upload recording securely</button>
-        <button className={btn} disabled={busy||!capabilities.aiReady||!consent||meeting.recordings.length===0} onClick={()=>void call("request-transcription",{allRecordings:true},"AI transcription + draft minutes generated for review.")}>Run AI transcription</button>
+        <button className={btn} disabled={busy||!capabilities.aiReady||!consent||pendingUploads.length>0||meeting.recordings.length===0} onClick={()=>void call("request-transcription",{allRecordings:true},"AI transcription + draft minutes generated for review.")}>Run AI transcription</button>
         {isOwner && <button className={btn} disabled={busy||!minutes.trim()||Boolean(meeting.approvedAt)} onClick={()=>{if(window.confirm("Approve these minutes for release workflow?"))void call("approve-minutes",{},"Meeting minutes approved.");}}>{meeting.approvedAt ? "Minutes approved" : "Approve minutes"}</button>}
       </div>
       <p className="text-xs opacity-70">Recording: {meeting.recordingStatus} · Transcript: {meeting.transcriptStatus} · Minutes: {meeting.minutesStatus}</p>
+      {pendingUploads.length>0 && <div className="space-y-2 rounded-lg border border-current/20 p-3"><p className="text-sm font-semibold">Unfinished private upload</p>{pendingUploads.map(item=><div key={item.id} className="space-y-2"><p className="break-words text-sm">{item.fileName} · {(item.byteLength/1024/1024).toFixed(1)} MB</p><p className="text-xs opacity-75">Retry with the original file, finish an already uploaded recording, or discard after its upload authorization expires.</p><div className="flex flex-wrap gap-2"><button className={btn} disabled={busy||!consent} onClick={()=>void recoverUpload(item,false)}>Finish upload</button><button className={btn} disabled={busy||!consent} onClick={()=>void recoverUpload(item,true)}>Discard unfinished upload</button></div></div>)}</div>}
       {meeting.recordings.length>0 && <details><summary className="cursor-pointer text-sm">Secure recordings ({meeting.recordings.length})</summary><ul className="space-y-1 pt-2">{meeting.recordings.map(recording=><li key={recording.id} className="text-xs opacity-80">{new Date(recording.createdAt).toLocaleString()} · {recording.fileName} · {(recording.byteLength/1024/1024).toFixed(1)} MB</li>)}</ul></details>}
       {meeting.transcriptDrafts.length>0 && <details><summary className="cursor-pointer text-sm">AI draft extraction ({meeting.transcriptDrafts.length})</summary>{meeting.transcriptDrafts.map(draft=><article key={draft.id} className="pt-2 text-xs space-y-1"><p className="opacity-80">{new Date(draft.createdAt).toLocaleString()} · {draft.provider} · {draft.model}</p>{draft.extractedJson?.executiveSummary? <p><strong>Executive summary:</strong> {draft.extractedJson.executiveSummary}</p>:null}{draft.extractedJson?.ministrySummaries?.length? <p><strong>Ministry summaries:</strong> {draft.extractedJson.ministrySummaries.slice(0,3).map(item=>`${item.ministryKey}: ${item.summary}`).join(" | ")}</p>:null}{draft.extractedJson?.decisions?.length? <p><strong>Decisions:</strong> {draft.extractedJson.decisions.slice(0,3).join(" | ")}</p>:null}{draft.extractedJson?.recommendations?.length? <p><strong>Recommendations:</strong> {draft.extractedJson.recommendations.slice(0,3).join(" | ")}</p>:null}{draft.extractedJson?.outstandingQuestions?.length? <p><strong>Outstanding questions:</strong> {draft.extractedJson.outstandingQuestions.slice(0,3).join(" | ")}</p>:null}{draft.extractedJson?.followUpItems?.length? <p><strong>Follow-up:</strong> {draft.extractedJson.followUpItems.slice(0,3).join(" | ")}</p>:null}{draft.extractedJson?.actionItems?.length? <p><strong>Suggested actions:</strong> {draft.extractedJson.actionItems.slice(0,3).map(item=>item.title).join(" | ")}</p>:null}</article>)}</details>}
       {dirty&&<p className="text-sm">Unsaved changes</p>}

@@ -1,3 +1,4 @@
+import { DIRECT_RECORDING_PENDING } from "@/lib/vision-meeting-policy";
 import { prisma } from "@/lib/db";
 import {
   deletePrivateVisionMeetingRecording,
@@ -69,7 +70,7 @@ export async function applyVisionMeetingRecordingRetention(options: RetentionOpt
       });
       if (!deleted.count) return "missing" as const;
       const remaining = await tx.visionMeetingRecording.count({
-        where: { meetingId: candidate.meetingId },
+        where: { meetingId: candidate.meetingId, source: { not: DIRECT_RECORDING_PENDING } },
       });
       await tx.visionLeadershipMeeting.update({
         where: { id: candidate.meetingId },

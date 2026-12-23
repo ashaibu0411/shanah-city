@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getVisionActor, safeVisionString } from "@/lib/vision-center-access-server";
-import { validMeetingDay, canAssignMeetingAction, meetingActionPeriod, participantHasUser, canAccessMeeting } from "@/lib/vision-meeting-policy";
+import { DIRECT_RECORDING_PENDING, validMeetingDay, canAssignMeetingAction, meetingActionPeriod, participantHasUser, canAccessMeeting } from "@/lib/vision-meeting-policy";
 import { canManageVisionPlan, visionAccessibleMinistries } from "@/lib/vision-workspace-access";
 import { generateMinutesDraft } from "@/lib/vision-meeting-assistant";
 import {
@@ -38,6 +38,7 @@ function requestedRecordingIds(input: unknown) {
 const meetingInclude = {
   actions: { orderBy: { createdAt: "asc" as const } },
   recordings: {
+    where: { source: { not: DIRECT_RECORDING_PENDING } },
     orderBy: { createdAt: "desc" as const },
     select: {
       id: true,
@@ -651,25 +652,27 @@ export async function POST(request: Request) {
       if (meetingProcessingLocked(lockedMeeting)) {
         return { error: "Another transcription or recording workflow is already processing for this meeting." as const };
       }
+      const pending = await tx.visionMeetingRecording.findFirst({ where: { meetingId: id, source: DIRECT_RECORDING_PENDING }, select: { id: true } });
+      if (pending) return { error: "A recording upload is unfinished. Complete or discard it before transcription; no audio was omitted." as const };
       const recordings = allRecordings
         ? await tx.visionMeetingRecording.findMany({
-            where: { meetingId: id },
+            where: { meetingId: id, source: { not: DIRECT_RECORDING_PENDING } },
             orderBy: [{ createdAt: "asc" }, { id: "asc" }],
             take: 13,
           })
         : requestedIds.length
         ? await tx.visionMeetingRecording.findMany({
-            where: { meetingId: id, id: { in: requestedIds } },
+            where: { meetingId: id, id: { in: requestedIds }, source: { not: DIRECT_RECORDING_PENDING } },
             orderBy: { createdAt: "asc" },
           })
         : requestedRecordingId
           ? await tx.visionMeetingRecording.findMany({
-              where: { meetingId: id, id: requestedRecordingId },
+              where: { meetingId: id, id: requestedRecordingId, source: { not: DIRECT_RECORDING_PENDING } },
               orderBy: { createdAt: "asc" },
               take: 1,
             })
           : await tx.visionMeetingRecording.findMany({
-              where: { meetingId: id },
+              where: { meetingId: id, source: { not: DIRECT_RECORDING_PENDING } },
               orderBy: { createdAt: "desc" },
               take: 1,
             });

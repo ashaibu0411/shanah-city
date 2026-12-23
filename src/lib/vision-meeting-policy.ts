@@ -1,4 +1,8 @@
 export const MAX_RECORDING_BYTES = 100 * 1024 * 1024;
+// Keep the function request safely below Vercel's 4.5 MB payload limit.
+export const MAX_INLINE_RECORDING_BYTES = 3_500_000;
+export const DIRECT_RECORDING_PENDING = "direct-pending";
+export const DIRECT_RECORDING_TOKEN_MS = 30 * 60 * 1000;
 // Decimal bytes; reserve 5 MB below the provider's documented 25 MB file cap.
 export const MAX_TRANSCRIPTION_BYTES = 20_000_000;
 export const MAX_MEETING_TRANSCRIPT_CHARS = 130_000;
