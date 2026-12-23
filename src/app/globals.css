@@ -8281,50 +8281,50 @@ html.dark body[data-couples-hub="true"] .app-main:has(.couples-hub-page) {
 }
 
 
-/* Shanah brand yellow — app homepage only (mobile and desktop).
- * The pale reference yellow is a fill, not a foreground on cream.
- * Dark ochre is reserved for readable text/icons on light surfaces.
+/* Champagne Gold — app homepage only (mobile and desktop).
+ * Use Champagne Gold for fills and dark-surface accents, not text on cream.
+ * Deep bronze is reserved for readable text/icons on light surfaces.
  * Keep global clay tokens and semantic danger/urgent alerts unchanged.
  */
 html body:has(.shanah-porcelain-home),
 html body .shanah-app-home-desktop {
-  --sc-home-yellow: #ffe58f;
-  --sc-home-yellow-ink: #2d2418;
-  --sc-warm-action: var(--sc-home-yellow);
-  --sc-warm-accent: #755611;
-  --sc-warm-soft: #fff1be;
+  --sc-home-champagne: #C5A46D;
+  --sc-home-champagne-ink: #2d2418;
+  --sc-warm-action: var(--sc-home-champagne);
+  --sc-warm-accent: #72552e;
+  --sc-warm-soft: #eee5d6;
 }
 html.dark body:has(.shanah-porcelain-home),
 html.dark body .shanah-app-home-desktop {
-  --sc-warm-accent: var(--sc-home-yellow);
-  --sc-warm-soft: #4b3e20;
+  --sc-warm-accent: var(--sc-home-champagne);
+  --sc-warm-soft: #3d3328;
 }
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__greeting {
   /* The hero always has a dark scrim, including in light mode. */
-  color: var(--sc-home-yellow) !important;
+  color: var(--sc-home-champagne) !important;
 }
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-hero--v3 .ph4-hero__service {
-  background: var(--sc-home-yellow) !important;
-  color: var(--sc-home-yellow-ink) !important;
+  background: var(--sc-home-champagne) !important;
+  color: var(--sc-home-champagne-ink) !important;
 }
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-give {
-  background: var(--sc-home-yellow) !important;
-  border-color: var(--sc-home-yellow) !important;
-  color: var(--sc-home-yellow-ink) !important;
+  background: var(--sc-home-champagne) !important;
+  border-color: var(--sc-home-champagne) !important;
+  color: var(--sc-home-champagne-ink) !important;
 }
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-give :is(.ph4-give__title,.ph4-give__copy,.ph4-give__icon,.ph4-give__arrow,svg) {
-  color: var(--sc-home-yellow-ink) !important;
+  color: var(--sc-home-champagne-ink) !important;
 }
 html body .shanah-porcelain-home a.home-fasting-banner,
 html body .shanah-app-home-desktop a[href="/fasting-prayer-2027"] {
-  background: var(--sc-home-yellow) !important;
+  background: var(--sc-home-champagne) !important;
   background-image: none !important;
-  color: var(--sc-home-yellow-ink) !important;
+  color: var(--sc-home-champagne-ink) !important;
   border-color: var(--sc-warm-accent) !important;
 }
 html body .shanah-porcelain-home a.home-fasting-banner :is(.home-fasting-banner__kicker,.home-fasting-banner__title),
 html body .shanah-app-home-desktop a[href="/fasting-prayer-2027"] :is(span,h2,p) {
-  color: var(--sc-home-yellow-ink) !important;
+  color: var(--sc-home-champagne-ink) !important;
 }
 html body.premium-home-v3-active .shanah-porcelain-home :is(
   a[href="/about"] span[class*="bg-"],
@@ -8333,13 +8333,13 @@ html body.premium-home-v3-active .shanah-porcelain-home :is(
   .service-attendance-card__action,
   .ph4-tile__unread
 ) {
-  background: var(--sc-home-yellow) !important;
-  color: var(--sc-home-yellow-ink) !important;
+  background: var(--sc-home-champagne) !important;
+  color: var(--sc-home-champagne-ink) !important;
 }
 html body[data-shell] .shanah-porcelain-home.shanah-porcelain-home section[aria-label="Discover Shanah City"] a[href="/about"] > span,
 html body[data-shell] .shanah-porcelain-home.shanah-porcelain-home section[aria-labelledby="ph4-sermon-heading"] .ph4-sermon > div.flex > button:first-child,
 html body[data-shell] .shanah-porcelain-home.shanah-porcelain-home .premium-stories .community-portrait-story-card .community-portrait-story-card__create-icon {
-  color: var(--sc-home-yellow-ink) !important;
+  color: var(--sc-home-champagne-ink) !important;
 }
 html body[data-shell] .shanah-porcelain-home.shanah-porcelain-home section[aria-labelledby="ph4-sermon-heading"] .ph4-sermon > div.flex > button:nth-child(2),
 html body[data-shell] .shanah-porcelain-home.shanah-porcelain-home .premium-stories .community-portrait-story-card .community-portrait-story-card__reel-icon {
@@ -8347,10 +8347,10 @@ html body[data-shell] .shanah-porcelain-home.shanah-porcelain-home .premium-stor
   border-color: var(--sc-warm-accent) !important;
 }
 html body:has(.shanah-porcelain-home) nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active {
-  background: var(--sc-home-yellow) !important;
+  background: var(--sc-home-champagne) !important;
 }
 html body:has(.shanah-porcelain-home) nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock .mobile-nav-link.is-active :is(svg,.mobile-nav-icon,.mobile-nav-icon-shell,.mobile-nav-label) {
-  color: var(--sc-home-yellow-ink) !important;
+  color: var(--sc-home-champagne-ink) !important;
 }
 html body :is(.shanah-porcelain-home,.shanah-app-home-desktop) .community-home-stories-link {
   color: var(--sc-warm-accent);
@@ -8376,15 +8376,15 @@ html body .shanah-app-home-desktop .premium-icon-well--events {
   color: var(--sc-warm-accent) !important;
 }
 html body.premium-home-v3-active .shanah-porcelain-home .ph4-sermon__play {
-  color: var(--sc-home-yellow-ink) !important;
+  color: var(--sc-home-champagne-ink) !important;
 }
 
-/* Desktop landing page shared cards: avoid white on pale yellow and clay CTA fills. */
+/* Desktop landing page shared cards: keep dark ink on champagne CTA fills. */
 html body[data-shell] .shanah-app-home-desktop section[aria-label="Discover Shanah City"] a[href="/about"] > span,
 html body[data-shell] .shanah-app-home-desktop .premium-home-v3__balance-lower > a.mobile-card[href="/check-in"] > span:last-child,
 html body[data-shell] .shanah-app-home-desktop .service-attendance-card__action {
-  background: var(--sc-home-yellow) !important;
-  color: var(--sc-home-yellow-ink) !important;
+  background: var(--sc-home-champagne) !important;
+  color: var(--sc-home-champagne-ink) !important;
 }
 html body .shanah-app-home-desktop .ph4-section__link {
   color: var(--sc-warm-accent) !important;
