@@ -14,6 +14,7 @@ const CATEGORIES = [
   { id: "conflict", label: "Conflict and repair" },
   { id: "volunteers", label: "Volunteer care" },
   { id: "general", label: "General" },
+  { id: "app-guide", label: "App guide" },
 ] as const;
 
 export async function GET(

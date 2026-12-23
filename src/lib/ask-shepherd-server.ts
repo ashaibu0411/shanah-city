@@ -11,6 +11,8 @@ import {
   isAskShepherdAiConfigured,
   type ChatMessage,
 } from "@/lib/ask-shepherd-ai-server";
+import { isAppGuideRequest } from "@/lib/ask-shepherd-app-guide";
+import { getAppGuideAnswer } from "@/lib/ask-shepherd-app-guide-server";
 import { buildAskShepherdSystemPrompt } from "@/lib/ask-shepherd-prompt";
 import { assessSafeguardingSignals, type SafeguardingLevel } from "@/lib/ask-shepherd-safeguarding";
 import { criticalSafeguardingResponseWithoutAi } from "@/lib/ask-shepherd-safeguarding-static";
@@ -347,7 +349,8 @@ export async function runAskShepherdChatTurn(input: ChatTurnInput): Promise<Chat
   }
   messages.push({ role: "user", content: userMsg });
 
-  if (!isAskShepherdAiConfigured()) {
+  const appGuide = sgLevel === "none" && isAppGuideRequest(userMsg, input.category);
+  if (!appGuide && !isAskShepherdAiConfigured()) {
     await appendAskShepherdAudit({
       departmentKey: input.department.key,
       actorUserId: input.user.id,
@@ -376,9 +379,12 @@ export async function runAskShepherdChatTurn(input: ChatTurnInput): Promise<Chat
   }
 
   // Sensitive guidance retains its existing buffered response and safeguarding notice.
-  const ai = input.onDelta && sgLevel !== "caution" && !memberHighlights
-    ? await streamAskShepherdChat(messages, input.onDelta, input.signal)
-    : await callAskShepherdChat(messages);
+  // App instructions come from the reviewed catalog, not the provider or private records.
+  const ai = appGuide
+    ? { ok: true as const, text: await getAppGuideAnswer(input.user, userMsg), model: "shanah-app-guide" }
+    : input.onDelta && sgLevel !== "caution" && !memberHighlights
+      ? await streamAskShepherdChat(messages, input.onDelta, input.signal)
+      : await callAskShepherdChat(messages);
   if (!ai.ok) {
     await appendAskShepherdAudit({
       departmentKey: input.department.key,
@@ -450,7 +456,7 @@ export async function runAskShepherdChatTurn(input: ChatTurnInput): Promise<Chat
     conversationId: savedConv?.id ?? null,
     assistantMessage: assistantText,
     safeguarding: sgLevel,
-    aiConfigured: true,
+    aiConfigured: isAskShepherdAiConfigured(),
     ...(ephemeralTurn ? { ephemeralUsedTeamContext: thisTurnUsedTeamContext } : {}),
   };
 }

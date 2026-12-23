@@ -368,7 +368,7 @@ export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: 
       </div>
       {!session.aiConfigured && (
         <div role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-          AI guidance is temporarily unavailable. You can still review ministry resources and receive immediate safeguarding guidance for critical concerns.
+          AI guidance is temporarily unavailable. App guide instructions, ministry resources and immediate safeguarding guidance are still available.
         </div>
       )}
       <div className={`grid min-w-0 gap-5 ${readingMode ? "" : "xl:grid-cols-[minmax(0,1fr)_280px]"}`}>
@@ -434,7 +434,7 @@ export function AskShepherdClient({ departmentKey = "worship", welcomeHeader }: 
               <label htmlFor="shepherd-message" className="sr-only">Your question</label>
               <textarea id="shepherd-message" ref={composerRef}
                 className={`${readingMode ? "min-h-[56px]" : "min-h-[88px]"} w-full resize-y bg-white text-[16px] leading-relaxed text-night-900 placeholder:text-night-600 outline-none`}
-                placeholder={readingMode ? "Ask a follow-up question…" : "Ask anything about leading your ministry…"}
+                placeholder={readingMode ? "Ask a follow-up question…" : "Ask about leading your ministry or using the Shanah City app…"}
                 value={input} onChange={e => setInput(e.target.value)} disabled={busy} />
               <div className="flex flex-col items-stretch gap-2 border-t border-night-200 pt-2 sm:flex-row sm:items-end sm:justify-between">
                 <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-night-700">

@@ -1614,3 +1614,59 @@ test("Covenant shared roster keeps pending commitments private and renders in bo
     } finally { await context.close(); }
   }
 });
+
+
+test("Ask Shepherd app guide answers real synthetic requests without an AI provider and respects workspace access", async ({ browser }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Isolated synthetic Ask Shepherd only");
+  test.setTimeout(180_000);
+  const api = "/api/leadership/ask-shepherd/leadership/chat";
+  const unsigned = await browser.newContext();
+  try {
+    expect((await unsigned.request.post(api, { data: { message: "How do I edit My Shortcuts?", category: "app-guide" } })).status()).toBe(401);
+  } finally { await unsigned.close(); }
+  const ordinary = await browser.newContext();
+  try {
+    const user = E2E_USERS.partnerB;
+    expect((await ordinary.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } })).ok()).toBeTruthy();
+    const response = await ordinary.request.post(api, { data: { message: "How do I enroll someone as a Covenant Partner?", category: "app-guide", ephemeralHistory: [] } });
+    expect(response.status()).toBe(200);
+    const { assistantMessage } = await response.json();
+    expect(assistantMessage).toContain("additional workspace permission");
+    expect(assistantMessage).not.toContain("Confirm commitment");
+    expect(assistantMessage).not.toContain("/finance/");
+  } finally { await ordinary.close(); }
+
+  const artifacts = path.join(ARTIFACTS, "ask-shepherd-app-guide");
+  mkdirSync(artifacts, { recursive: true });
+  for (const view of [
+    { name: "phone-light", width: 390, height: 844, theme: "light" },
+    { name: "phone-dark", width: 390, height: 844, theme: "dark" },
+    { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+    { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    try {
+      await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+      const user = E2E_USERS.partnerB;
+      expect((await context.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } })).ok()).toBeTruthy();
+      const page = await context.newPage();
+      await page.goto("/leadership/ask-shepherd", { waitUntil: "domcontentloaded" });
+      await expect(page.getByLabel("Topic")).toBeVisible();
+      await page.getByLabel("Topic").selectOption("app-guide");
+      await page.getByRole("textbox", { name: "Your question" }).fill("How do I edit My Shortcuts?");
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      const answer = page.getByTestId("shepherd-latest-answer");
+      await expect(answer).toContainText("Personalize My Shortcuts", { timeout: 30000 });
+      await expect(answer).toContainText("Edit shortcuts");
+      await expect(answer.getByRole("list").getByRole("listitem")).toHaveCount(4);
+      await expect(answer.getByRole("link", { name: "Open Member app" })).toHaveAttribute("href", "/");
+      if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+      else await expect(page.locator("html")).not.toHaveClass(/dark/);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await page.evaluate(() => document.fonts.ready);
+      await answer.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(artifacts, view.name + ".png"), fullPage: true });
+      await answer.screenshot({ path: path.join(artifacts, view.name + "-answer.png") });
+    } finally { await context.close(); }
+  }
+});

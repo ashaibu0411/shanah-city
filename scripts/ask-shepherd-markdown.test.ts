@@ -41,3 +41,16 @@ assert.doesNotMatch(safeHtml, /\shref=/i);
 assert.match(safeHtml, /&lt;script&gt;/i);
 
 console.log("ask-shepherd-markdown.test.ts OK");
+
+// Only exact reviewed internal paths are actionable. No arbitrary routes, external links,
+// encoded traversal, external redirects or model-generated member IDs.
+const guideLinks = renderToStaticMarkup(createElement(AskShepherdMarkdown, { content: [
+  "[Open Finance](/finance/covenant?tab=partners)",
+  "[Open hidden](/finance/covenant?tab=partners&member=123)",
+  "[Open outside](https://example.com)",
+  "[Open protocol](//example.com)",
+  "[Open bad](javascript:alert)",
+  "[Open API](/api/finance/covenant)",
+].join("\n\n") }));
+assert.match(guideLinks, /href="\/finance\/covenant\?tab=partners"/);
+assert.equal((guideLinks.match(/\shref=/g) ?? []).length, 1);
