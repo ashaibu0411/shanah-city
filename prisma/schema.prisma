@@ -4943,6 +4943,7 @@ model VisionLeadershipMeeting {
   actions VisionMeetingActionDraft[]
   recordings VisionMeetingRecording[]
   transcriptDrafts VisionMeetingTranscriptDraft[]
+  transcriptionJob VisionMeetingTranscriptionJob?
   @@index([createdById, meetingOn])
   @@index([ministryKey, meetingOn])
 }
@@ -5079,4 +5080,22 @@ model MemberHomeShortcut {
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, path])
+}
+
+// Private, unpublished intermediate transcription state. Never returned in meeting APIs.
+model VisionMeetingTranscriptionJob {
+  id String @id @default(cuid())
+  meetingId String @unique
+  meeting VisionLeadershipMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  requestedById String
+  checkpoint Json
+  completedRecordings Int @default(0)
+  totalRecordings Int
+  completedParts Int @default(0)
+  readyForAnalysis Boolean @default(false)
+  leaseToken String?
+  leaseAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([updatedAt])
 }

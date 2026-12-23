@@ -1,4 +1,5 @@
 import { DIRECT_RECORDING_CLEANUP, DIRECT_RECORDING_UNPUBLISHED, PENDING_UPLOAD_CLEANUP_MS, pendingUploadCleanupAction } from "@/lib/vision-meeting-policy";
+import { activeTranscriptionLease } from "@/lib/vision-meeting-transcription-checkpoint";
 import { validatedDirectRecordingPath } from "@/lib/vision-meeting-upload-policy";
 import { isAskShepherdMeetingIntelligenceEnabled, isAskShepherdMeetingIntelligenceVerified } from "@/lib/ask-shepherd-feature";
 import { prisma } from "@/lib/db";
@@ -169,5 +170,53 @@ export async function cleanupExpiredPendingMeetingUploads(options: RetentionOpti
     } catch { report.failed++; }
   }
   // Only counts; no private paths, member identifiers, transcripts or credentials.
+  return report;
+}
+
+/** Intermediate, unpublished transcripts must not indefinitely block the
+ * recording retention policy. Keep up to seven days of inactive progress,
+ * never longer than the configured recording retention window. No provider calls. */
+export async function cleanupExpiredTranscriptionJobs(options: RetentionOptions = {}) {
+  const dryRun = options.dryRun !== false;
+  const report = { dryRun, scanned: 0, expired: 0, retained: 0, failed: 0 };
+  const now = Date.now();
+  const retentionMs = Math.min(7, visionMeetingRecordingRetentionDays()) * 24 * 60 * 60 * 1000;
+  const cutoff = new Date(now - retentionMs);
+  const candidates = await prisma.visionMeetingTranscriptionJob.findMany({
+    where: { updatedAt: { lte: cutoff } },
+    select: { id: true, meetingId: true },
+    orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
+    take: Math.min(Math.max(Math.trunc(options.batchSize ?? 20), 1), 20),
+  });
+  for (const candidate of candidates) {
+    report.scanned++;
+    try {
+      const expired = await prisma.$transaction(async tx => {
+        await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${candidate.meetingId} FOR UPDATE`;
+        const job = await tx.visionMeetingTranscriptionJob.findUnique({
+          where: { id: candidate.id }, select: { updatedAt: true, leaseAt: true },
+        });
+        if (!job || job.updatedAt > cutoff || activeTranscriptionLease(job.leaseAt, now)) return false;
+        const meeting = await tx.visionLeadershipMeeting.findUnique({
+          where: { id: candidate.meetingId }, select: { transcriptStatus: true, recordingStatus: true, approvedAt: true },
+        });
+        if (!meeting) return false;
+        if (!dryRun) {
+          await tx.visionMeetingTranscriptionJob.delete({ where: { id: candidate.id } });
+          // Only clear this workflow's processing lock, never a published draft.
+          if (meeting.transcriptStatus === "processing" && meeting.recordingStatus === "processing") {
+            const remaining = await tx.visionMeetingRecording.count({ where: { meetingId: candidate.meetingId, source: { notIn: DIRECT_RECORDING_UNPUBLISHED } } });
+            await tx.visionLeadershipMeeting.update({
+              where: { id: candidate.meetingId },
+              data: { transcriptStatus: meeting.approvedAt ? "reviewed" : "draft", recordingStatus: remaining ? "uploaded" : "not_recorded" },
+            });
+          }
+        }
+        return true;
+      });
+      if (expired) report.expired++;
+      else report.retained++;
+    } catch { report.failed++; }
+  }
   return report;
 }

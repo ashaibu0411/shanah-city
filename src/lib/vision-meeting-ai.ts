@@ -1,4 +1,4 @@
-import { MAX_MEETING_TRANSCRIPT_CHARS } from "@/lib/vision-meeting-policy";
+import { MAX_MEETING_TRANSCRIPT_CHARS, MAX_TRANSCRIPTION_BYTES } from "@/lib/vision-meeting-policy";
 import { visionMeetingTranscriptionParts } from "@/lib/vision-meeting-audio-segments";
 import { safeVisionString } from "@/lib/vision-center-access-server";
 import {
@@ -109,6 +109,25 @@ export function visionMeetingAISyntheticConfigHint() {
   return "Synthetic verification mode is configured.";
 }
 
+/** One provider request; used by resumable workers as well as the isolated synthetic verifier. */
+export async function transcribeVisionMeetingPart(input: {
+  bytes: Buffer;
+  fileName: string;
+  contentType: string;
+}, partNumber = 1) {
+  if (!aiFeatureEnabled()) throw new Error("Ask Shepherd Meeting Intelligence is disabled until ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=1 is set.");
+  if (!input.bytes.length || input.bytes.length > MAX_TRANSCRIPTION_BYTES) {
+    throw new Error("Audio part is empty or exceeds the supported provider upload limit.");
+  }
+  const model = transcriptionModel();
+  const result = await callAskShepherdTranscription({ ...input, model });
+  if (!result.ok) {
+    if (result.code === "not_configured") throw new Error("ASK_SHEPHERD_AI_API_KEY or OPENAI_API_KEY is required for transcription.");
+    throw new Error(`Ask Shepherd transcription failed on audio part ${partNumber} (${result.logHint}${result.httpStatus ? `, ${result.httpStatus}` : ""}). No partial transcript was saved.`);
+  }
+  return { transcript: result.text, provider: "ask-shepherd", model };
+}
+
 export async function transcribeVisionMeetingAudio(input: {
   bytes: Buffer;
   fileName: string;
@@ -119,16 +138,12 @@ export async function transcribeVisionMeetingAudio(input: {
   const transcripts: string[] = [];
   let totalLength = 0;
   for (const part of visionMeetingTranscriptionParts(input)) {
-    const result = await callAskShepherdTranscription({ ...part, model });
-    if (!result.ok) {
-      if (result.code === "not_configured") throw new Error("ASK_SHEPHERD_AI_API_KEY or OPENAI_API_KEY is required for transcription.");
-      throw new Error(`Ask Shepherd transcription failed on audio part ${transcripts.length + 1} (${result.logHint}${result.httpStatus ? `, ${result.httpStatus}` : ""}). No partial transcript was saved.`);
-    }
-    totalLength += result.text.length + (transcripts.length ? 2 : 0);
+    const result = await transcribeVisionMeetingPart(part, transcripts.length + 1);
+    totalLength += result.transcript.length + (transcripts.length ? 2 : 0);
     if (totalLength > MAX_MEETING_TRANSCRIPT_CHARS) {
       throw new Error("The full transcript exceeds the current analysis capacity. Review separate meeting recordings; no partial transcript was saved.");
     }
-    transcripts.push(result.text);
+    transcripts.push(result.transcript);
   }
   return { transcript: transcripts.join("\n\n"), provider: "ask-shepherd", model };
 }

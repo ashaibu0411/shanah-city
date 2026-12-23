@@ -1,12 +1,13 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { MAX_RECORDING_BYTES, MAX_INLINE_RECORDING_BYTES, CAPTURE_TARGET_BITS_PER_SECOND, DIRECT_RECORDING_CLEANUP, captureChunk, validRecording, isMeetingProcessing, recordingNeedsTranscriptionPreparation } from "@/lib/vision-meeting-policy";
+import { MAX_RECORDING_BYTES, MAX_INLINE_RECORDING_BYTES, MEETING_PROCESSING_RECOVERY_MS, CAPTURE_TARGET_BITS_PER_SECOND, DIRECT_RECORDING_CLEANUP, captureChunk, validRecording, isMeetingProcessing, recordingNeedsTranscriptionPreparation } from "@/lib/vision-meeting-policy";
 type Plan = {id:string;title:string;ministryKey:string;status:string;leaders:{id:string;name:string}[]};
 type Action = {id:string;planId:string;assigneeId:string;title:string;description:string;dueOn:string;sourceRef:string;priority:string;status:string;milestoneId:string|null};
 type MeetingRecording = {id:string;fileName:string;contentType:string;byteLength:number;source:string;createdAt:string};
 type PendingUpload = Pick<MeetingRecording, "id" | "source" | "fileName" | "contentType" | "byteLength" | "createdAt">;
 type TranscriptDraft = {id:string;provider:string;model:string;status:string;createdAt:string;extractedJson?:{executiveSummary?:string;ministrySummaries?:Array<{ministryKey:string;summary:string}>;ministries?:string[];decisions?:string[];recommendations?:string[];outstandingQuestions?:string[];followUpItems?:string[];actionItems?:Array<{title:string;detail:string;suggestedOwnerName:string;suggestedDueDate:string;ministryKey:string;priority:string}>;sourceRecordingIds?:string[]}};
-type Meeting = {id:string;title:string;meetingOn:string;ministryKey:string;sourcePlatform?:string;sourceFormat?:string;sourceLabel?:string;minutes:string;transcript:string;approvedAt:string|null;recordingStatus:string;transcriptStatus:string;minutesStatus:string;actions:Action[];recordings:MeetingRecording[];transcriptDrafts:TranscriptDraft[]};
+type TranscriptionJob = {id:string;completedRecordings:number;totalRecordings:number;completedParts:number;readyForAnalysis:boolean;leaseAt:string|null};
+type Meeting = {transcriptionJob?:TranscriptionJob|null;id:string;title:string;meetingOn:string;ministryKey:string;sourcePlatform?:string;sourceFormat?:string;sourceLabel?:string;minutes:string;transcript:string;approvedAt:string|null;recordingStatus:string;transcriptStatus:string;minutesStatus:string;actions:Action[];recordings:MeetingRecording[];transcriptDrafts:TranscriptDraft[]};
 type MeetingListItem = Pick<Meeting,"id"|"title"|"meetingOn"|"ministryKey"> & {sourcePlatform?:string;sourceFormat?:string;approvedAt?:string|null;minutesStatus?:string; transcriptStatus?:string; actionSummary?:{total:number;open:number;overdue:number;released:number}};
 type Continuity = {decisions:string[]; outstanding:Array<{title:string;dueOn:string;status:string}>};
 type AssistantCapabilities = {
@@ -125,6 +126,48 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
       if(action==="draft-action")setDraft(blank);
       setMessage(d.approvalInvalidated ? `${success} Prior approval was invalidated and must be re-approved before releasing more action steps.` : success);
     }catch(e){setError(e instanceof Error?e.message:"Unable to save.");}finally{setBusy(false);}
+  }
+  async function runTranscription(resume:boolean){
+    if(!meeting || busy || dirty || !capabilities.aiReady || !consent)return;
+    const meetingId=meeting.id;
+    let current=meeting;
+    setBusy(true);setError("");setMessage("");
+    try{
+      async function step(action:string,payload:object){
+        const r=await fetch("/api/vision/meetings",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({action,meetingId,...payload}),
+        });
+        const d=await r.json().catch(()=>null);
+        if(!r.ok||!d?.meeting)throw Error(d?.error||"Unable to continue transcription. Re-open the meeting to check saved progress.");
+        current=d.meeting as Meeting;
+        if(alive.current){
+          setMeeting(current);if(d.capabilities)setCapabilities(d.capabilities);
+          if(current.transcriptionJob){
+            setMessage(`Saved ${current.transcriptionJob.completedParts} audio parts; ${current.transcriptionJob.completedRecordings} of ${current.transcriptionJob.totalRecordings} recordings complete.`);
+          }else{
+            setMinutes(current.minutes);setTranscript(current.transcript);
+            setMessage("AI transcription and draft minutes generated for review."+(d.approvalInvalidated?" Prior approval was invalidated; re-approve before releasing more actions.":""));
+          }
+        }
+      }
+      if(!resume)await step("request-transcription",{allRecordings:true});
+      // No background operation. If this page is left, stop sending more requests.
+      // The current bounded request may finish; its private progress can be resumed.
+      while(alive.current && current.transcriptionJob){
+        await step("advance-transcription",{jobId:current.transcriptionJob.id});
+      }
+    }catch(e){
+      if(alive.current){
+        setError(e instanceof Error?e.message:"Transcription interrupted. Re-open the meeting and resume saved progress.");
+        // A network timeout can occur after the server committed the part. Refresh
+        // from the server, never assume the last submitted request was lost.
+        try{
+          const r=await fetch("/api/vision/meetings?meetingId="+encodeURIComponent(meetingId),{cache:"no-store"});
+          if(r.ok&&alive.current){const d=await r.json();if(alive.current&&d.meeting){setMeeting(d.meeting);setMinutes(d.meeting.minutes);setTranscript(d.meeting.transcript);}}
+        }catch{ /* Keep local approved notes; re-open manually if unavailable. */ }
+      }
+    }finally{if(alive.current)setBusy(false);}
   }
   async function directUploadRequest(meetingId:string, uploadId:string, action:string, payload:object={}){
     const response=await fetch("/api/vision/meetings/recordings",{
@@ -275,7 +318,7 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
       <label className="block text-sm">Open meeting<select className={field} value={meeting?.id||""} disabled={busy||recording!=="idle"} onChange={e=>{if(!dirty||window.confirm("Discard unsaved notes?"))void call("open",{meetingId:e.target.value},"Meeting opened.");}}><option value="" disabled>Select meeting</option>{filteredMeetings.map(m=><option key={m.id} value={m.id}>{dateLabel(m.meetingOn)} — {m.title} ({m.ministryKey}) · {(m.sourcePlatform||"native")} · {m.actionSummary ? `${m.actionSummary.released}/${m.actionSummary.total} actions released` : "no actions"}</option>)}</select></label>
       <div className="max-h-72 space-y-2 overflow-auto rounded-lg border border-current/20 p-2">
         {filteredMeetings.length === 0 && <p className="text-sm opacity-70">No meetings match the selected filters.</p>}
-        {filteredMeetings.map((item) => <button key={item.id} type="button" className="w-full rounded-lg border border-current/20 p-3 text-left hover:bg-black/5 dark:hover:bg-white/5" onClick={()=>{if(!dirty||window.confirm("Discard unsaved notes?"))void call("open",{meetingId:item.id},"Meeting opened.");}}>
+        {filteredMeetings.map((item) => <button key={item.id} type="button" className="w-full rounded-lg border border-current/20 p-3 text-left hover:bg-black/5 dark:hover:bg-white/5" disabled={busy||recording!=="idle"} onClick={()=>{if(!dirty||window.confirm("Discard unsaved notes?"))void call("open",{meetingId:item.id},"Meeting opened.");}}>
           <p className="text-sm font-semibold">{item.title}</p>
           <p className="text-xs opacity-75">{dateLabel(item.meetingOn)} · {item.ministryKey} · {(item.sourcePlatform || "native")} / {(item.sourceFormat || "manual")}</p>
           <p className="text-xs opacity-75">{item.actionSummary ? `${item.actionSummary.overdue} overdue · ${item.actionSummary.open} open · ${item.actionSummary.released} released` : "No action summary"}</p>
@@ -332,18 +375,19 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
         {continuity.decisions.length>0 && <div className="pt-2"><p className="text-sm font-semibold">Previous decisions</p><ul className="list-disc pl-5 text-sm">{continuity.decisions.map((item,idx)=><li key={idx}>{item}</li>)}</ul></div>}
         {continuity.outstanding.length>0 && <div className="pt-2"><p className="text-sm font-semibold">Outstanding actions</p><ul className="list-disc pl-5 text-sm">{continuity.outstanding.map((item,idx)=><li key={idx}>{item.title} · due {dateLabel(item.dueOn)} · {item.status}</li>)}</ul></div>}
       </details>}
-      <label className="block text-sm">Meeting minutes<textarea className={field} rows={6} value={minutes} maxLength={60000} onChange={e=>setMinutes(e.target.value)}/></label>
-      <details><summary className="cursor-pointer">Transcript (paste optional text)</summary><textarea aria-label="Transcript" className={field} rows={6} value={transcript} maxLength={150000} onChange={e=>setTranscript(e.target.value)}/></details>
+      <label className="block text-sm">Meeting minutes<textarea className={field} rows={6} value={minutes} maxLength={60000} readOnly={busy||isMeetingProcessing(meeting)} onChange={e=>setMinutes(e.target.value)}/></label>
+      <details><summary className="cursor-pointer">Transcript (paste optional text)</summary><textarea aria-label="Transcript" className={field} rows={6} value={transcript} maxLength={150000} readOnly={busy||isMeetingProcessing(meeting)} onChange={e=>setTranscript(e.target.value)}/></details>
       <p className="text-xs opacity-70">Rule-based draft is deterministic only. Ask Shepherd analysis is a separate draft workflow and always requires pastoral review before release.</p>
       <div className="flex flex-wrap gap-2">
         <button className={btn} disabled={busy||!dirty} onClick={()=>void call("save-notes",{minutes,transcript},"Private notes saved.")}>Save notes</button>
         <button className={btn} disabled={busy||!transcript.trim()} onClick={()=>void call("generate-minutes-draft",{transcript},"Rule-based draft minutes generated for review.")}>Generate rule-based draft</button>
         <button className={btn} disabled={busy||dirty||!capabilities.storageReady||!consent||!audio||!validRecording(audio)||!meeting||isMeetingProcessing(meeting)||(uploadedAudio?.meetingId===meeting.id&&uploadedAudio.audioUrl===audio.url)} onClick={()=>void uploadRecording()}>Upload recording securely</button>
-        <button className={btn} disabled={busy||dirty||!capabilities.aiReady||!consent||pendingUploads.length>0||meeting.recordings.length===0||isMeetingProcessing(meeting)} onClick={()=>void call("request-transcription",{allRecordings:true},"AI transcription + draft minutes generated for review.")}>Run AI transcription</button>
+        <button className={btn} disabled={busy||dirty||!capabilities.aiReady||!consent||pendingUploads.length>0||meeting.recordings.length===0||isMeetingProcessing(meeting)} onClick={()=>void runTranscription(false)}>Run AI transcription</button>
         {isOwner && <button className={btn} disabled={busy||!minutes.trim()||Boolean(meeting.approvedAt)} onClick={()=>{if(window.confirm("Approve these minutes for release workflow?"))void call("approve-minutes",{},"Meeting minutes approved.");}}>{meeting.approvedAt ? "Minutes approved" : "Approve minutes"}</button>}
       </div>
       <p className="text-xs opacity-70">Recording: {meeting.recordingStatus} · Transcript: {meeting.transcriptStatus} · Minutes: {meeting.minutesStatus}</p>
-      {isMeetingProcessing(meeting) && <div className="space-y-2"><p className="text-sm">Processing in progress. Re-open the meeting to refresh. If a previous run was interrupted, recovery is available after 15 minutes; recordings and reviewed notes are retained.</p><button className={btn} disabled={busy||dirty} onClick={()=>{if(window.confirm("Recover an interrupted meeting processing run? Existing recordings, notes and approvals will not be removed."))void call("recover-processing",{},"Interrupted processing recovered. Retry the complete recording when ready.");}}>Recover interrupted processing</button></div>}
+      {meeting.transcriptionJob && <div className="space-y-2 rounded-lg border border-current/20 p-3"><p className="text-sm font-semibold">Transcription progress</p><p className="text-sm" role="status">{meeting.transcriptionJob.completedRecordings} of {meeting.transcriptionJob.totalRecordings} recordings complete · {meeting.transcriptionJob.completedParts} audio parts saved{meeting.transcriptionJob.readyForAnalysis?" · Ready to generate draft minutes":""}.</p><p className="text-xs opacity-75">Progress is private and unpublished. You can leave this page and resume later; prior minutes and approvals remain until the complete draft is ready.</p><div className="flex flex-wrap gap-2"><button className={btn} disabled={busy||dirty||!consent||!capabilities.aiReady||Boolean(meeting.transcriptionJob.leaseAt&&Date.now()-Date.parse(meeting.transcriptionJob.leaseAt)<MEETING_PROCESSING_RECOVERY_MS)} onClick={()=>void runTranscription(true)}>Resume transcription</button><button className={btn} disabled={busy||dirty||Boolean(meeting.transcriptionJob.leaseAt&&Date.now()-Date.parse(meeting.transcriptionJob.leaseAt)<MEETING_PROCESSING_RECOVERY_MS)} onClick={()=>{if(window.confirm("Discard unpublished transcription progress? Existing recordings, notes and approvals are kept."))void call("discard-transcription",{jobId:meeting.transcriptionJob?.id,confirm:true},"Transcription progress discarded. Existing recordings and notes retained.");}}>Discard progress</button><button className={btn} disabled={busy||dirty} onClick={()=>void call("open",{meetingId:meeting.id},"Meeting refreshed.")}>Refresh progress</button></div></div>}
+      {isMeetingProcessing(meeting) && !meeting.transcriptionJob && <div className="space-y-2"><p className="text-sm">Processing in progress. Re-open the meeting to refresh. If a previous run was interrupted, recovery is available after 15 minutes; recordings and reviewed notes are retained.</p><button className={btn} disabled={busy||dirty} onClick={()=>{if(window.confirm("Recover an interrupted meeting processing run? Existing recordings, notes and approvals will not be removed."))void call("recover-processing",{},"Interrupted processing recovered. Retry the complete recording when ready.");}}>Recover interrupted processing</button></div>}
       {pendingUploads.length>0 && <div className="space-y-2 rounded-lg border border-current/20 p-3"><p className="text-sm font-semibold">Unfinished private upload</p>{pendingUploads.map(item=><div key={item.id} className="space-y-2"><p className="break-words text-sm">{item.fileName} · {(item.byteLength/1024/1024).toFixed(1)} MB</p><p className="text-xs opacity-75">{item.source===DIRECT_RECORDING_CLEANUP?"Private cleanup is pending. Retry discard; it cannot be submitted for transcription.":"Retry with the original file, finish an already uploaded recording, or discard after its upload authorization expires."}</p><div className="flex flex-wrap gap-2">{item.source!==DIRECT_RECORDING_CLEANUP&&<button className={btn} disabled={busy||dirty||!consent} onClick={()=>void recoverUpload(item,false)}>Finish upload</button>}<button className={btn} disabled={busy||!consent} onClick={()=>void recoverUpload(item,true)}>Discard unfinished upload</button></div></div>)}</div>}
       {meeting.recordings.length>0 && <details><summary className="cursor-pointer text-sm">Secure recordings ({meeting.recordings.length})</summary><ul className="space-y-1 pt-2">{meeting.recordings.map(recording=><li key={recording.id} className="text-xs opacity-80">{new Date(recording.createdAt).toLocaleString()} · {recording.fileName} · {(recording.byteLength/1024/1024).toFixed(1)} MB</li>)}</ul></details>}
       {meeting.transcriptDrafts.length>0 && <details><summary className="cursor-pointer text-sm">AI draft extraction ({meeting.transcriptDrafts.length})</summary>{meeting.transcriptDrafts.map(draft=><article key={draft.id} className="pt-2 text-xs space-y-1"><p className="opacity-80">{new Date(draft.createdAt).toLocaleString()} · {draft.provider} · {draft.model}</p>{draft.extractedJson?.executiveSummary? <p><strong>Executive summary:</strong> {draft.extractedJson.executiveSummary}</p>:null}{draft.extractedJson?.ministrySummaries?.length? <p><strong>Ministry summaries:</strong> {draft.extractedJson.ministrySummaries.slice(0,3).map(item=>`${item.ministryKey}: ${item.summary}`).join(" | ")}</p>:null}{draft.extractedJson?.decisions?.length? <p><strong>Decisions:</strong> {draft.extractedJson.decisions.slice(0,3).join(" | ")}</p>:null}{draft.extractedJson?.recommendations?.length? <p><strong>Recommendations:</strong> {draft.extractedJson.recommendations.slice(0,3).join(" | ")}</p>:null}{draft.extractedJson?.outstandingQuestions?.length? <p><strong>Outstanding questions:</strong> {draft.extractedJson.outstandingQuestions.slice(0,3).join(" | ")}</p>:null}{draft.extractedJson?.followUpItems?.length? <p><strong>Follow-up:</strong> {draft.extractedJson.followUpItems.slice(0,3).join(" | ")}</p>:null}{draft.extractedJson?.actionItems?.length? <p><strong>Suggested actions:</strong> {draft.extractedJson.actionItems.slice(0,3).map(item=>item.title).join(" | ")}</p>:null}</article>)}</details>}
