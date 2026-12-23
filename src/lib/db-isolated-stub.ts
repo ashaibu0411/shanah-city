@@ -104,21 +104,24 @@ function isolatedModel(model: string) {
             return leadershipMeetings.filter(row => meetingWhere.meetingId?.in?.includes(row.id)).flatMap(row => row.actions.filter(action => action.milestoneId !== null));
           }
           if (model === "visionMilestone" && args?.where?.id?.in) return args.where.id.in.map(id => ({ id, status: "pending" }));
-          if (model === "visionAssignment" && meetingWhere?.plan?.year === 2027) return (meetingWhere.userId === participantId || meetingWhere.userId === "theme-qa-workspace-leader") ? [{ plan: { ministryKey: "young-adults" } }] : [];
+          if (model === "visionAssignment" && meetingWhere?.plan?.year === 2027) return meetingWhere.userId === "theme-qa-workspace-leader" ? [{ plan: { ministryKey: "young-adults" } }, { plan: { ministryKey: "men" } }] : meetingWhere.userId === participantId ? [{ plan: { ministryKey: "young-adults" } }] : [];
           // Workspace-specific projection: synthetic assignments and milestones only.
           const workspaceSelect = args?.select?.milestones as { where?: { assigneeId?: string } } | undefined;
           if (model === "visionPlan" && args?.where?.year === 2027 && workspaceSelect?.where) {
             const assignedUser = (args?.where as { assignments?: { some?: { userId?: string } } } | undefined)?.assignments?.some?.userId;
             return meetingPlans.map(plan => {
-              const assignments = [...plan.assignments, ...(plan.id === "theme-qa-vision-a" ? [{userId: "marriage-e2e-partner-a"}, {userId: "theme-qa-workspace-leader"}] : [])];
+              const assignments = [...plan.assignments, ...(plan.id === "theme-qa-vision-a" ? [{userId: "marriage-e2e-partner-a"}, {userId: "theme-qa-workspace-leader"}] : plan.id === "theme-qa-vision-b" ? [{userId: "theme-qa-workspace-leader"}] : [])];
               const tasks = plan.id === "theme-qa-vision-a" ? [
                 {id:"theme-qa-workspace-a",assigneeId:"marriage-e2e-partner-a",title:"Synthetic welcome team task",status:"pending",dueOn:"2027-01-10"},
                 {id:"theme-qa-workspace-b",assigneeId:"theme-qa-reviewer-a",title:"Synthetic other leader task",status:"complete",dueOn:"2027-01-05"},
+              ] : plan.id === "theme-qa-vision-b" ? [
+                {id:"theme-qa-workspace-men",assigneeId:"theme-qa-workspace-leader",title:"Synthetic monthly men's prayer",status:"pending",dueOn:"2027-01-10"},
+                {id:"theme-qa-workspace-men-private",assigneeId:"theme-qa-reviewer-a",title:"Synthetic other leader men's task",status:"pending",dueOn:"2027-01-10"},
               ] : [];
               return {id:plan.id,title:plan.title,ministryKey:plan.ministryKey,status:plan.id === "theme-qa-vision-a" ? "approved" : plan.status,
                  assignments: assignments.filter(row => !assignedUser || row.userId === assignedUser),
                  milestones: tasks.filter(task => !workspaceSelect.where?.assigneeId || task.assigneeId === workspaceSelect.where.assigneeId)};
-            }).filter(plan => !assignedUser || plan.assignments.length);
+            }).filter(plan => (!assignedUser || plan.assignments.length) && (typeof meetingWhere?.ministryKey !== "string" || plan.ministryKey === meetingWhere.ministryKey));
           }
           if (model === "visionPlan" && args?.where?.year === 2027 && args?.select?.ministryKey && !args?.select?.milestones) {
             return meetingPlans.map(plan => ({ ...plan, assignments: [...plan.assignments, ...(plan.id === "theme-qa-vision-a" ? [{ userId: participantId }] : [])] }));
