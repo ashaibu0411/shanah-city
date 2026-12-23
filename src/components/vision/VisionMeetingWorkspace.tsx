@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { MAX_RECORDING_BYTES, MAX_INLINE_RECORDING_BYTES, CAPTURE_TARGET_BITS_PER_SECOND, DIRECT_RECORDING_CLEANUP, captureChunk, validRecording, isMeetingProcessing } from "@/lib/vision-meeting-policy";
+import { MAX_RECORDING_BYTES, MAX_INLINE_RECORDING_BYTES, CAPTURE_TARGET_BITS_PER_SECOND, DIRECT_RECORDING_CLEANUP, captureChunk, validRecording, isMeetingProcessing, recordingNeedsTranscriptionPreparation } from "@/lib/vision-meeting-policy";
 type Plan = {id:string;title:string;ministryKey:string;status:string;leaders:{id:string;name:string}[]};
 type Action = {id:string;planId:string;assigneeId:string;title:string;description:string;dueOn:string;sourceRef:string;priority:string;status:string;milestoneId:string|null};
 type MeetingRecording = {id:string;fileName:string;contentType:string;byteLength:number;source:string;createdAt:string};
@@ -302,7 +302,7 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
       {["recording","paused"].includes(recording)&&<button className={btn} onClick={()=>{setRecording("stopping");recorder.current?.stop();}}>Stop</button>}</div>
       {recording!=="idle"&&<p role="status" className="font-semibold">{recording==="recording"?"● Recording — keep this screen open":recording==="paused"?"Paused":"Preparing audio…"}</p>}
       <label className="block text-sm">Open audio file (up to 100 MB per segment)<input className={field} type="file" accept="audio/*" disabled={!consent||recording!=="idle"} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(!file)return;if(!validRecording(file)){setError("Choose a supported audio file up to 100 MB.");return;}if(audio&&!window.confirm("Replace local audio?"))return;preview(file,file.name);}}/></label>
-      {audio&&<div className="space-y-2"><audio controls className="w-full" src={audio.url}/><div className="flex gap-2 flex-wrap"><a className={btn} href={audio.url} download={audio.name}>Download audio</a><button className={btn} disabled={recording!=="idle"} onClick={()=>{if(url.current)URL.revokeObjectURL(url.current);url.current=null;setAudio(null);}}>Remove audio</button></div></div>}
+      {audio&&<div className="space-y-2">{recordingNeedsTranscriptionPreparation(audio)&&<p className="text-sm">This compressed file exceeds the current AI transcription size limit. Keep the original and split or convert it to supported WAV segments before requesting AI transcription; it can still be stored privately if within 100 MiB.</p>}<audio controls className="w-full" src={audio.url}/><div className="flex gap-2 flex-wrap"><a className={btn} href={audio.url} download={audio.name}>Download audio</a><button className={btn} disabled={recording!=="idle"} onClick={()=>{if(url.current)URL.revokeObjectURL(url.current);url.current=null;setAudio(null);}}>Remove audio</button></div></div>}
       <p className="text-xs opacity-70">For long meetings, keep a local copy and upload sequential audio segments in order. Recording stops before the storage limit when possible; no captured chunk is discarded.</p>
     </section>
     {meeting && <section className={panel}><h2 className="text-lg font-semibold">Unified meeting import</h2>

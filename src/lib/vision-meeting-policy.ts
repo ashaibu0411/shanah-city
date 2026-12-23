@@ -7,7 +7,7 @@ export const DIRECT_RECORDING_UNPUBLISHED = [DIRECT_RECORDING_PENDING, DIRECT_RE
 export const DIRECT_RECORDING_TOKEN_MS = 30 * 60 * 1000;
 // A recording may emit a final chunk after stop(); leave headroom and always retain it.
 export const CAPTURE_SOFT_LIMIT_BYTES = 95 * 1024 * 1024;
-export const CAPTURE_TARGET_BITS_PER_SECOND = 24_000;
+export const CAPTURE_TARGET_BITS_PER_SECOND = 20_000;
 // More than the explicit 300s route budget: a stale worker cannot publish after recovery.
 export const MEETING_PROCESSING_RECOVERY_MS = 15 * 60 * 1000;
 export const PENDING_UPLOAD_CLEANUP_MS = 24 * 60 * 60 * 1000;
@@ -40,6 +40,9 @@ export function pendingUploadCleanupAction(input: {
 }
 // Decimal bytes; reserve 5 MB below the provider's documented 25 MB file cap.
 export const MAX_TRANSCRIPTION_BYTES = 20_000_000;
+export function recordingNeedsTranscriptionPreparation(file: { size: number; type: string }) {
+  return file.size > MAX_TRANSCRIPTION_BYTES && !/^audio\/(wav|x-wav)(;.*)?$/i.test(file.type);
+}
 export const MAX_MEETING_TRANSCRIPT_CHARS = 130_000;
 export function validMeetingDay(value: unknown): value is string {
   if (typeof value !== "string" || !/^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value)) return false;

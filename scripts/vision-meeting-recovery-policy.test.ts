@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  CAPTURE_SOFT_LIMIT_BYTES, MAX_RECORDING_BYTES, CAPTURE_TARGET_BITS_PER_SECOND,
+  CAPTURE_SOFT_LIMIT_BYTES, MAX_RECORDING_BYTES, CAPTURE_TARGET_BITS_PER_SECOND, MAX_TRANSCRIPTION_BYTES, recordingNeedsTranscriptionPreparation,
   DIRECT_RECORDING_PENDING, DIRECT_RECORDING_CLEANUP, DIRECT_RECORDING_UNPUBLISHED,
   MEETING_PROCESSING_RECOVERY_MS, PENDING_UPLOAD_CLEANUP_MS,
   captureChunk, canRecoverMeetingProcessing, ownsMeetingProcessing, pendingUploadCleanupAction,
@@ -21,7 +21,10 @@ assert.deepEqual(chunks,[before,boundary,final]);
 assert.equal(captureChunk(chunks,result.total,{size:0,label:"empty"}).total,result.total);
 assert.equal(chunks.length,3);
 // Target bitrate permits two hours below the provider cap if honored by the browser.
-assert(CAPTURE_TARGET_BITS_PER_SECOND*2*60*60/8 < 25_000_000);
+assert(CAPTURE_TARGET_BITS_PER_SECOND*2*60*60/8*1.1 < MAX_TRANSCRIPTION_BYTES);
+assert(recordingNeedsTranscriptionPreparation({size:MAX_TRANSCRIPTION_BYTES+1,type:"audio/webm;codecs=opus"}));
+assert(!recordingNeedsTranscriptionPreparation({size:MAX_TRANSCRIPTION_BYTES,type:"audio/webm"}));
+assert(!recordingNeedsTranscriptionPreparation({size:MAX_TRANSCRIPTION_BYTES+1,type:"audio/wav"}));
 assert(DIRECT_RECORDING_UNPUBLISHED.includes(DIRECT_RECORDING_PENDING));
 assert(DIRECT_RECORDING_UNPUBLISHED.includes(DIRECT_RECORDING_CLEANUP));
 
