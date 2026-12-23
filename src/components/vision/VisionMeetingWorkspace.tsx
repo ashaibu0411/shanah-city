@@ -1,10 +1,10 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { MAX_RECORDING_BYTES, MAX_INLINE_RECORDING_BYTES, validRecording } from "@/lib/vision-meeting-policy";
+import { MAX_RECORDING_BYTES, MAX_INLINE_RECORDING_BYTES, CAPTURE_TARGET_BITS_PER_SECOND, DIRECT_RECORDING_CLEANUP, captureChunk, validRecording, isMeetingProcessing } from "@/lib/vision-meeting-policy";
 type Plan = {id:string;title:string;ministryKey:string;status:string;leaders:{id:string;name:string}[]};
 type Action = {id:string;planId:string;assigneeId:string;title:string;description:string;dueOn:string;sourceRef:string;priority:string;status:string;milestoneId:string|null};
 type MeetingRecording = {id:string;fileName:string;contentType:string;byteLength:number;source:string;createdAt:string};
-type PendingUpload = Pick<MeetingRecording, "id" | "fileName" | "contentType" | "byteLength" | "createdAt">;
+type PendingUpload = Pick<MeetingRecording, "id" | "source" | "fileName" | "contentType" | "byteLength" | "createdAt">;
 type TranscriptDraft = {id:string;provider:string;model:string;status:string;createdAt:string;extractedJson?:{executiveSummary?:string;ministrySummaries?:Array<{ministryKey:string;summary:string}>;ministries?:string[];decisions?:string[];recommendations?:string[];outstandingQuestions?:string[];followUpItems?:string[];actionItems?:Array<{title:string;detail:string;suggestedOwnerName:string;suggestedDueDate:string;ministryKey:string;priority:string}>;sourceRecordingIds?:string[]}};
 type Meeting = {id:string;title:string;meetingOn:string;ministryKey:string;sourcePlatform?:string;sourceFormat?:string;sourceLabel?:string;minutes:string;transcript:string;approvedAt:string|null;recordingStatus:string;transcriptStatus:string;minutesStatus:string;actions:Action[];recordings:MeetingRecording[];transcriptDrafts:TranscriptDraft[]};
 type MeetingListItem = Pick<Meeting,"id"|"title"|"meetingOn"|"ministryKey"> & {sourcePlatform?:string;sourceFormat?:string;approvedAt?:string|null;minutesStatus?:string; transcriptStatus?:string; actionSummary?:{total:number;open:number;overdue:number;released:number}};
@@ -41,10 +41,11 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
   const [importText,setImportText] = useState("");
   const [importFile,setImportFile] = useState<File|null>(null);
   const [importedActions,setImportedActions] = useState<Array<{title:string;detail:string;suggestedOwnerName:string;suggestedDueDate:string;ministryKey:string;priority:string}>>([]);
-  const [recording,setRecording] = useState("idle"); const [audio,setAudio] = useState<{url:string;name:string}|null>(null);
+  const [recording,setRecording] = useState("idle"); const [audio,setAudio] = useState<{url:string;name:string;size:number;type:string}|null>(null);
   const recorder = useRef<MediaRecorder|null>(null), stream = useRef<MediaStream|null>(null), url = useRef<string|null>(null), alive = useRef(true);
   const [pending,setPending] = useState<{meetingId:string;uploads:PendingUpload[]}>({meetingId:"",uploads:[]});
   const uploadAttempt = useRef<{meetingId:string;audioUrl:string;id:string}|null>(null);
+  const [uploadedAudio,setUploadedAudio] = useState<{meetingId:string;audioUrl:string}|null>(null);
   const pendingUploads = pending.meetingId === meeting?.id ? pending.uploads : [];
   async function loadPendingUploads(meetingId:string, signal?:AbortSignal){
     try {
@@ -74,7 +75,7 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
     const prevent=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue="";};
     window.addEventListener("beforeunload",prevent); return()=>window.removeEventListener("beforeunload",prevent);
   },[audio,recording,dirty]);
-  function preview(blob:Blob,name:string){if(url.current)URL.revokeObjectURL(url.current);url.current=URL.createObjectURL(blob);setAudio({url:url.current,name});}
+  function preview(blob:Blob,name:string){if(url.current)URL.revokeObjectURL(url.current);url.current=URL.createObjectURL(blob);setAudio({url:url.current,name,size:blob.size,type:blob.type});}
   async function start(){
     if(!consent || recording!=="idle")return;
     if(audio && !window.confirm("Replace local audio? Download it first to keep it."))return;
@@ -85,11 +86,25 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
       if(!alive.current){mic.getTracks().forEach(t=>t.stop());return;}
       stream.current=mic;
       const format=["audio/webm;codecs=opus","audio/mp4","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t));
-      const r=new MediaRecorder(mic,format?{mimeType:format}:undefined);recorder.current=r;
-      let total=0,limited=false;const chunks:Blob[]=[];
-      r.ondataavailable=e=>{if(!e.data.size)return;if(total+e.data.size>MAX_RECORDING_BYTES){limited=true;if(r.state!=="inactive")r.stop();return;}chunks.push(e.data);total+=e.data.size;};
-      r.onerror=()=>{if(alive.current)setError("Recording interrupted; download available audio.");if(r.state!=="inactive")r.stop();};
-      r.onstop=()=>{mic.getTracks().forEach(t=>t.stop());stream.current=null;recorder.current=null;if(!alive.current)return;setRecording("idle");const type=r.mimeType||chunks[0]?.type||"";if(total)preview(new Blob(chunks,{type}),"shanah-meeting-"+Date.now()+(type.includes("mp4")?".m4a":type.includes("ogg")?".ogg":".webm"));if(limited)setError("Recording reached the 100 MB limit. Download the available portion.");else if(!total)setError("No audio captured.");};
+      const r=new MediaRecorder(mic,{...(format?{mimeType:format}:{}),audioBitsPerSecond:CAPTURE_TARGET_BITS_PER_SECOND});recorder.current=r;
+      let total=0,limited=false,interrupted=false;const chunks:Blob[]=[];
+      r.ondataavailable=e=>{
+        // Never discard the last chunk, even when the browser overshoots the size target.
+        const next=captureChunk(chunks,total,e.data);total=next.total;
+        if(next.shouldStop&&r.state!=="inactive"){limited=true;if(alive.current)setRecording("stopping");r.stop();}
+      };
+      r.onerror=()=>{interrupted=true;if(alive.current)setError("Recording interrupted; download the captured audio before continuing.");if(r.state!=="inactive")r.stop();};
+      r.onstop=()=>{
+        mic.getTracks().forEach(t=>t.stop());stream.current=null;recorder.current=null;
+        if(!alive.current)return;
+        setRecording("idle");
+        const type=r.mimeType||chunks[0]?.type||"";
+        if(total)preview(new Blob(chunks,{type}),"shanah-meeting-"+Date.now()+(type.includes("mp4")?".m4a":type.includes("ogg")?".ogg":".webm"));
+        if(!total)setError("No audio captured.");
+        else if(total>MAX_RECORDING_BYTES)setError("The browser produced more than 100 MiB. All captured audio is available for download; split or convert the original before upload.");
+        else if(interrupted)setError("Recording was interrupted. Review and download captured audio before continuing.");
+        else if(limited)setMessage("Recording stopped at the size safety limit. Download or upload this complete captured segment, then start the next segment.");
+      };
       r.start(1000);setRecording("recording");
     }catch(e){stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;recorder.current=null;if(alive.current){setRecording("idle");setError(e instanceof Error?e.message:"Microphone unavailable.");}}
   }
@@ -105,7 +120,7 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
       else if(action==="open"||action==="create") setContinuity({decisions:[],outstanding:[]});
       const m:Meeting=d.meeting;setMeeting(m);
       if(["open","create","save-notes"].includes(action)){setMinutes(m.minutes);setTranscript(m.transcript);}
-      if(["generate-minutes-draft","approve-minutes"].includes(action)){setMinutes(m.minutes);setTranscript(m.transcript);}
+      if(["generate-minutes-draft","approve-minutes","request-transcription","analyze-transcript","recover-processing"].includes(action)){setMinutes(m.minutes);setTranscript(m.transcript);}
       if(action==="create"){setList(prev=>[{id:m.id,title:m.title,meetingOn:m.meetingOn,ministryKey:m.ministryKey},...prev]);setTitle("");}
       if(action==="draft-action")setDraft(blank);
       setMessage(d.approvalInvalidated ? `${success} Prior approval was invalidated and must be re-approved before releasing more action steps.` : success);
@@ -127,13 +142,13 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
     setBusy(true);setError("");setMessage("");
     try {
       await directUploadRequest(meetingId,item.id,discard?"discard-upload":"complete-upload");
-      if(uploadAttempt.current?.id===item.id)uploadAttempt.current=null;
+      if(uploadAttempt.current?.id===item.id){if(!discard&&audio&&uploadAttempt.current.audioUrl===audio.url)setUploadedAudio({meetingId,audioUrl:audio.url});uploadAttempt.current=null;}
       await call("open",{meetingId},discard?"Unfinished upload discarded.":"Recording uploaded to secure meeting storage.");
     }catch(e){setError(e instanceof Error?e.message:"Unable to complete the private upload.");}
     finally{await loadPendingUploads(meetingId);setBusy(false);}
   }
   async function uploadRecording(){
-    if(!meeting || !audio) return;
+    if(!meeting || !audio || (uploadedAudio?.meetingId===meeting.id && uploadedAudio.audioUrl===audio.url)) return;
     const meetingId=meeting.id;
     setBusy(true);setError("");setMessage("");
     try{
@@ -153,6 +168,7 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
         if(!attempt||attempt.meetingId!==meetingId||attempt.audioUrl!==audio.url){
           const previous=pendingUploads[0];
           if(previous){
+            if(previous.source===DIRECT_RECORDING_CLEANUP)throw Error("Finish discarding the unfinished upload before starting another.");
             if(previous.fileName!==file.name || previous.contentType!==contentType || previous.byteLength!==file.size ||
               !window.confirm("Retry the unfinished upload with this original recording?"))throw Error("Finish or discard the unfinished upload before starting a different recording.");
             attempt={meetingId,audioUrl:audio.url,id:previous.id};
@@ -173,6 +189,7 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
         }
         uploadAttempt.current=null;
       }
+      setUploadedAudio({meetingId,audioUrl:audio.url});
       await call("open",{meetingId},"Recording uploaded to secure meeting storage.");
     }catch(e){setError(e instanceof Error?e.message:"Could not upload recording.");setMessage("");}
     finally{await loadPendingUploads(meetingId);setBusy(false);}
@@ -286,7 +303,7 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
       {recording!=="idle"&&<p role="status" className="font-semibold">{recording==="recording"?"● Recording — keep this screen open":recording==="paused"?"Paused":"Preparing audio…"}</p>}
       <label className="block text-sm">Open audio file (up to 100 MB per segment)<input className={field} type="file" accept="audio/*" disabled={!consent||recording!=="idle"} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(!file)return;if(!validRecording(file)){setError("Choose a supported audio file up to 100 MB.");return;}if(audio&&!window.confirm("Replace local audio?"))return;preview(file,file.name);}}/></label>
       {audio&&<div className="space-y-2"><audio controls className="w-full" src={audio.url}/><div className="flex gap-2 flex-wrap"><a className={btn} href={audio.url} download={audio.name}>Download audio</a><button className={btn} disabled={recording!=="idle"} onClick={()=>{if(url.current)URL.revokeObjectURL(url.current);url.current=null;setAudio(null);}}>Remove audio</button></div></div>}
-      <p className="text-xs opacity-70">For long meetings, upload multiple sequential audio segments. The AI transcription run combines selected meeting segments in order.</p>
+      <p className="text-xs opacity-70">For long meetings, keep a local copy and upload sequential audio segments in order. Recording stops before the storage limit when possible; no captured chunk is discarded.</p>
     </section>
     {meeting && <section className={panel}><h2 className="text-lg font-semibold">Unified meeting import</h2>
       <p className="text-sm opacity-75">Import Microsoft Teams or Zoom exports, TXT/VTT/SRT/DOCX/PDF files, or pasted transcript/action summaries without requiring audio processing.</p>
@@ -298,7 +315,7 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
       <label className="block text-sm">{importMode==="actions"?"Paste action export":"Paste transcript or summary"}<textarea className={field} rows={5} value={importText} maxLength={180000} onChange={e=>setImportText(e.target.value)} placeholder={importMode==="actions"?"- Action: ... Owner: ... Due: YYYY-MM-DD":"Paste transcript text if you are not uploading a file."}/></label>
       <div className="flex flex-wrap gap-2">
         <button className={btn} disabled={busy||(!importText.trim()&&!importFile)} onClick={()=>void importMeetingContent()}>{importMode==="actions"?"Import actions":"Import transcript"}</button>
-        {importMode==="transcript" && <button className={btn} disabled={busy||!capabilities.aiReady||!(meeting.transcript||importText.trim())} onClick={()=>void call("analyze-transcript",{transcript: importText.trim() || meeting.transcript},"AI draft analysis generated.")}>Analyze imported transcript with Ask Shepherd</button>}
+        {importMode==="transcript" && <button className={btn} disabled={busy||dirty||!capabilities.aiReady||!(meeting.transcript||importText.trim())||isMeetingProcessing(meeting)} onClick={()=>void call("analyze-transcript",{transcript: importText.trim() || meeting.transcript},"AI draft analysis generated.")}>Analyze imported transcript with Ask Shepherd</button>}
       </div>
       {importedActions.length>0 && <div className="space-y-2">
         <p className="text-sm font-semibold">Imported action suggestions ({importedActions.length})</p>
@@ -321,12 +338,13 @@ export function VisionMeetingWorkspace({plans}:{plans:Plan[]}) {
       <div className="flex flex-wrap gap-2">
         <button className={btn} disabled={busy||!dirty} onClick={()=>void call("save-notes",{minutes,transcript},"Private notes saved.")}>Save notes</button>
         <button className={btn} disabled={busy||!transcript.trim()} onClick={()=>void call("generate-minutes-draft",{transcript},"Rule-based draft minutes generated for review.")}>Generate rule-based draft</button>
-        <button className={btn} disabled={busy||!capabilities.storageReady||!consent||!audio||!meeting} onClick={()=>void uploadRecording()}>Upload recording securely</button>
-        <button className={btn} disabled={busy||!capabilities.aiReady||!consent||pendingUploads.length>0||meeting.recordings.length===0} onClick={()=>void call("request-transcription",{allRecordings:true},"AI transcription + draft minutes generated for review.")}>Run AI transcription</button>
+        <button className={btn} disabled={busy||dirty||!capabilities.storageReady||!consent||!audio||!validRecording(audio)||!meeting||isMeetingProcessing(meeting)||(uploadedAudio?.meetingId===meeting.id&&uploadedAudio.audioUrl===audio.url)} onClick={()=>void uploadRecording()}>Upload recording securely</button>
+        <button className={btn} disabled={busy||dirty||!capabilities.aiReady||!consent||pendingUploads.length>0||meeting.recordings.length===0||isMeetingProcessing(meeting)} onClick={()=>void call("request-transcription",{allRecordings:true},"AI transcription + draft minutes generated for review.")}>Run AI transcription</button>
         {isOwner && <button className={btn} disabled={busy||!minutes.trim()||Boolean(meeting.approvedAt)} onClick={()=>{if(window.confirm("Approve these minutes for release workflow?"))void call("approve-minutes",{},"Meeting minutes approved.");}}>{meeting.approvedAt ? "Minutes approved" : "Approve minutes"}</button>}
       </div>
       <p className="text-xs opacity-70">Recording: {meeting.recordingStatus} · Transcript: {meeting.transcriptStatus} · Minutes: {meeting.minutesStatus}</p>
-      {pendingUploads.length>0 && <div className="space-y-2 rounded-lg border border-current/20 p-3"><p className="text-sm font-semibold">Unfinished private upload</p>{pendingUploads.map(item=><div key={item.id} className="space-y-2"><p className="break-words text-sm">{item.fileName} · {(item.byteLength/1024/1024).toFixed(1)} MB</p><p className="text-xs opacity-75">Retry with the original file, finish an already uploaded recording, or discard after its upload authorization expires.</p><div className="flex flex-wrap gap-2"><button className={btn} disabled={busy||!consent} onClick={()=>void recoverUpload(item,false)}>Finish upload</button><button className={btn} disabled={busy||!consent} onClick={()=>void recoverUpload(item,true)}>Discard unfinished upload</button></div></div>)}</div>}
+      {isMeetingProcessing(meeting) && <div className="space-y-2"><p className="text-sm">Processing in progress. Re-open the meeting to refresh. If a previous run was interrupted, recovery is available after 15 minutes; recordings and reviewed notes are retained.</p><button className={btn} disabled={busy||dirty} onClick={()=>{if(window.confirm("Recover an interrupted meeting processing run? Existing recordings, notes and approvals will not be removed."))void call("recover-processing",{},"Interrupted processing recovered. Retry the complete recording when ready.");}}>Recover interrupted processing</button></div>}
+      {pendingUploads.length>0 && <div className="space-y-2 rounded-lg border border-current/20 p-3"><p className="text-sm font-semibold">Unfinished private upload</p>{pendingUploads.map(item=><div key={item.id} className="space-y-2"><p className="break-words text-sm">{item.fileName} · {(item.byteLength/1024/1024).toFixed(1)} MB</p><p className="text-xs opacity-75">{item.source===DIRECT_RECORDING_CLEANUP?"Private cleanup is pending. Retry discard; it cannot be submitted for transcription.":"Retry with the original file, finish an already uploaded recording, or discard after its upload authorization expires."}</p><div className="flex flex-wrap gap-2">{item.source!==DIRECT_RECORDING_CLEANUP&&<button className={btn} disabled={busy||dirty||!consent} onClick={()=>void recoverUpload(item,false)}>Finish upload</button>}<button className={btn} disabled={busy||!consent} onClick={()=>void recoverUpload(item,true)}>Discard unfinished upload</button></div></div>)}</div>}
       {meeting.recordings.length>0 && <details><summary className="cursor-pointer text-sm">Secure recordings ({meeting.recordings.length})</summary><ul className="space-y-1 pt-2">{meeting.recordings.map(recording=><li key={recording.id} className="text-xs opacity-80">{new Date(recording.createdAt).toLocaleString()} · {recording.fileName} · {(recording.byteLength/1024/1024).toFixed(1)} MB</li>)}</ul></details>}
       {meeting.transcriptDrafts.length>0 && <details><summary className="cursor-pointer text-sm">AI draft extraction ({meeting.transcriptDrafts.length})</summary>{meeting.transcriptDrafts.map(draft=><article key={draft.id} className="pt-2 text-xs space-y-1"><p className="opacity-80">{new Date(draft.createdAt).toLocaleString()} · {draft.provider} · {draft.model}</p>{draft.extractedJson?.executiveSummary? <p><strong>Executive summary:</strong> {draft.extractedJson.executiveSummary}</p>:null}{draft.extractedJson?.ministrySummaries?.length? <p><strong>Ministry summaries:</strong> {draft.extractedJson.ministrySummaries.slice(0,3).map(item=>`${item.ministryKey}: ${item.summary}`).join(" | ")}</p>:null}{draft.extractedJson?.decisions?.length? <p><strong>Decisions:</strong> {draft.extractedJson.decisions.slice(0,3).join(" | ")}</p>:null}{draft.extractedJson?.recommendations?.length? <p><strong>Recommendations:</strong> {draft.extractedJson.recommendations.slice(0,3).join(" | ")}</p>:null}{draft.extractedJson?.outstandingQuestions?.length? <p><strong>Outstanding questions:</strong> {draft.extractedJson.outstandingQuestions.slice(0,3).join(" | ")}</p>:null}{draft.extractedJson?.followUpItems?.length? <p><strong>Follow-up:</strong> {draft.extractedJson.followUpItems.slice(0,3).join(" | ")}</p>:null}{draft.extractedJson?.actionItems?.length? <p><strong>Suggested actions:</strong> {draft.extractedJson.actionItems.slice(0,3).map(item=>item.title).join(" | ")}</p>:null}</article>)}</details>}
       {dirty&&<p className="text-sm">Unsaved changes</p>}

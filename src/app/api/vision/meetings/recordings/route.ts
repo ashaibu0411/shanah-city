@@ -1,9 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getVisionActor, safeVisionString } from "@/lib/vision-center-access-server";
 import { visionAccessibleMinistries } from "@/lib/vision-workspace-access";
-import { DIRECT_RECORDING_PENDING, DIRECT_RECORDING_TOKEN_MS, MAX_INLINE_RECORDING_BYTES } from "@/lib/vision-meeting-policy";
-import { directRecordingId, directRecordingRef, matchingUploadMetadata, recordingUploadMetadata, meetingUploadDenial } from "@/lib/vision-meeting-upload-policy";
+import { DIRECT_RECORDING_PENDING, DIRECT_RECORDING_CLEANUP, DIRECT_RECORDING_UNPUBLISHED, DIRECT_RECORDING_TOKEN_MS, MAX_INLINE_RECORDING_BYTES } from "@/lib/vision-meeting-policy";
+import { directRecordingId, directRecordingRef, validatedDirectRecordingPath, matchingUploadMetadata, recordingUploadMetadata, meetingUploadDenial } from "@/lib/vision-meeting-upload-policy";
 import {
   deletePrivateVisionMeetingRecording,
   savePrivateVisionMeetingRecording,
@@ -56,7 +57,7 @@ export async function GET(request: Request) {
   if (!meeting) return fail("Meeting not found.", 404);
   if (!canReadMeeting(meeting, user.id, isOwner)) return fail("Not authorized.", 403);
   const recordings = await prisma.visionMeetingRecording.findMany({
-    where: { meetingId, source: { not: DIRECT_RECORDING_PENDING } },
+    where: { meetingId, source: { notIn: DIRECT_RECORDING_UNPUBLISHED } },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
@@ -70,8 +71,8 @@ export async function GET(request: Request) {
     },
   });
   const pendingUploads = await prisma.visionMeetingRecording.findMany({
-    where: { meetingId, uploadedById: user.id, source: DIRECT_RECORDING_PENDING },
-    select: { id: true, fileName: true, contentType: true, byteLength: true, createdAt: true },
+    where: { meetingId, uploadedById: user.id, source: { in: DIRECT_RECORDING_UNPUBLISHED } },
+    select: { id: true, source: true, fileName: true, contentType: true, byteLength: true, createdAt: true },
     orderBy: { createdAt: "asc" },
   });
   return ok({ recordings, pendingUploads });
@@ -112,7 +113,6 @@ export async function POST(request: Request) {
     if (data.action === "start-upload") {
       const metadata = recordingUploadMetadata(data);
       if (!metadata) return fail("Choose a complete supported audio file of up to 100 MiB.");
-      const targetRef = directRecordingRef(id, metadata.contentType);
       const reserved = await prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${meetingId} FOR UPDATE`;
         const locked = await tx.visionLeadershipMeeting.findUnique({ where: { id: meetingId }, select: uploadMeetingSelect });
@@ -120,18 +120,18 @@ export async function POST(request: Request) {
         if (denied || !locked?.consentConfirmedAt) return denied || { error: "Consent is required.", status: 409 };
         const prior = await tx.visionMeetingRecording.findUnique({ where: { id } });
         if (prior) {
-          if (prior.meetingId !== meetingId || prior.uploadedById !== user.id || prior.storageRef !== targetRef ||
+          if (prior.meetingId !== meetingId || prior.uploadedById !== user.id || !validatedDirectRecordingPath(prior) ||
               !matchingUploadMetadata(prior, metadata) || ![DIRECT_RECORDING_PENDING, "upload"].includes(prior.source)) {
             return { error: "Invalid upload reservation.", status: 409 };
           }
           return { recording: prior };
         }
-        const pending = await tx.visionMeetingRecording.findFirst({ where: { meetingId, uploadedById: user.id, source: DIRECT_RECORDING_PENDING }, select: { id: true } });
+        const pending = await tx.visionMeetingRecording.findFirst({ where: { meetingId, uploadedById: user.id, source: { in: DIRECT_RECORDING_UNPUBLISHED } }, select: { id: true } });
         if (pending) return { error: "A previous large upload is unfinished. Retry the original upload before starting another.", status: 409 };
         const recording = await tx.visionMeetingRecording.create({
           data: {
             id, meetingId, uploadedById: user.id, source: DIRECT_RECORDING_PENDING,
-            ...metadata, storageRef: targetRef, consentConfirmedAt: locked.consentConfirmedAt,
+            ...metadata, storageRef: directRecordingRef(id, metadata.contentType, randomUUID()), consentConfirmedAt: locked.consentConfirmedAt,
           },
         });
         return { recording };
@@ -145,13 +145,13 @@ export async function POST(request: Request) {
         if (state === "ready") return ok({ uploaded: true });
         const validUntil = recording.createdAt.getTime() + DIRECT_RECORDING_TOKEN_MS;
         if (validUntil <= Date.now()) return fail("The upload reservation expired. The local recording has not been changed.", 409);
-        return ok(await createDirectVisionMeetingUploadToken({ ...metadata, id, validUntil }));
+        return ok(await createDirectVisionMeetingUploadToken({ ...metadata, id, storageRef: recording.storageRef, validUntil }));
       } catch { return fail("Unable to prepare the private upload. Retry with the same file.", 503); }
     }
     if (data.action === "complete-upload") {
       const recording = await prisma.visionMeetingRecording.findFirst({ where: { id, meetingId, uploadedById: user.id } });
       if (!recording || ![DIRECT_RECORDING_PENDING, "upload"].includes(recording.source) ||
-          recording.storageRef !== directRecordingRef(id, recording.contentType)) return fail("Upload reservation not found.", 404);
+          !validatedDirectRecordingPath(recording)) return fail("Upload reservation not found.", 404);
       if (recording.source === "upload") return ok({ recording: publicRecording(recording) });
       try {
         if (await inspectDirectVisionMeetingUpload(recording) !== "ready") return fail("The complete private recording has not been verified.", 409);
@@ -175,24 +175,26 @@ export async function POST(request: Request) {
       return ok({ recording: publicRecording(completed.recording) }, 201);
     }
     if (data.action === "discard-upload") {
-      // An issued upload token cannot be revoked individually. Wait until it
-      // expires (plus a safety margin) so no client can recreate a discarded blob.
+      // An issued upload token cannot be revoked individually. Wait for expiry
+      // plus a margin. Tombstone first: a timed-out storage operation can never
+      // delete a recording that was concurrently finalized.
       try {
-        const discarded = await prisma.$transaction(async (tx) => {
+        const reserved = await prisma.$transaction(async (tx) => {
           await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${meetingId} FOR UPDATE`;
           const locked = await tx.visionLeadershipMeeting.findUnique({ where: { id: meetingId }, select: uploadMeetingSelect });
           const denied = meetingUploadDenial(locked, user.id, isOwner, ministries);
           if (denied) return denied;
-          const pending = await tx.visionMeetingRecording.findFirst({ where: { id, meetingId, uploadedById: user.id, source: DIRECT_RECORDING_PENDING } });
-          if (!pending || pending.storageRef !== directRecordingRef(id, pending.contentType)) return { error: "Upload reservation not found.", status: 404 };
+          const pending = await tx.visionMeetingRecording.findFirst({ where: { id, meetingId, uploadedById: user.id, source: { in: DIRECT_RECORDING_UNPUBLISHED } } });
+          if (!pending || !validatedDirectRecordingPath(pending)) return { error: "Upload reservation not found.", status: 404 };
           if (Date.now() < pending.createdAt.getTime() + DIRECT_RECORDING_TOKEN_MS + 60_000) return { error: "Wait for the private upload authorization to expire before discarding.", status: 409 };
-          await deleteExpiredDirectVisionMeetingUpload(pending);
-          await tx.visionMeetingRecording.delete({ where: { id } });
-          return { discarded: true };
-        }, { timeout: 20_000 });
-        if ("error" in discarded) return fail(discarded.error ?? "Unable to discard upload.", discarded.status ?? 409);
-        return ok(discarded);
-      } catch { return fail("Unable to discard the unfinished upload safely. Retry later.", 503); }
+          if (pending.source !== DIRECT_RECORDING_CLEANUP) await tx.visionMeetingRecording.update({ where: { id }, data: { source: DIRECT_RECORDING_CLEANUP } });
+          return { pending };
+        });
+        if ("error" in reserved) return fail(reserved.error ?? "Unable to discard upload.", reserved.status ?? 409);
+        await deleteExpiredDirectVisionMeetingUpload(reserved.pending);
+        await prisma.visionMeetingRecording.deleteMany({ where: { id, meetingId, uploadedById: user.id, source: DIRECT_RECORDING_CLEANUP, storageRef: reserved.pending.storageRef } });
+        return ok({ discarded: true });
+      } catch { return fail("Unable to discard the unfinished upload safely. Cleanup is tracked; retry later.", 503); }
     }
     return fail("Invalid upload action.");
   }
@@ -276,7 +278,7 @@ export async function DELETE(request: Request) {
     return fail("Recording cannot be deleted while transcription is processing.", 409);
   }
   const target = await prisma.visionMeetingRecording.findFirst({
-    where: { id: recordingId, meetingId, source: { not: DIRECT_RECORDING_PENDING } },
+    where: { id: recordingId, meetingId, source: { notIn: DIRECT_RECORDING_UNPUBLISHED } },
     select: { id: true, storageRef: true },
   });
   if (!target) return fail("Recording not found.", 404);
@@ -299,7 +301,7 @@ export async function DELETE(request: Request) {
       return { error: "Delete linked transcript drafts before removing this recording." as const };
     }
     await tx.visionMeetingRecording.delete({ where: { id: recordingId } });
-    const remaining = await tx.visionMeetingRecording.count({ where: { meetingId } });
+    const remaining = await tx.visionMeetingRecording.count({ where: { meetingId, source: { notIn: DIRECT_RECORDING_UNPUBLISHED } } });
     await tx.visionLeadershipMeeting.update({
       where: { id: meetingId },
       data: { recordingStatus: remaining > 0 ? "uploaded" : "not_recorded" },

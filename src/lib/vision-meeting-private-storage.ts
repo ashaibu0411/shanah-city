@@ -3,7 +3,7 @@ import { mkdir, readFile, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { BlobNotFoundError, del, get, head, put } from "@vercel/blob";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
-import { directRecordingPath, matchingPrivateBlob } from "@/lib/vision-meeting-upload-policy";
+import { validatedDirectRecordingPath, matchingPrivateBlob } from "@/lib/vision-meeting-upload-policy";
 
 const PRIVATE_BLOB_REF_PREFIX = "private://vision-meetings/";
 const PRIVATE_LOCAL_REF_PREFIX = "private://vision-local/";
@@ -181,11 +181,12 @@ function directBlobOptions() {
 export function isDirectVisionMeetingUploadConfigured() { return Boolean(directBlobOptions()); }
 
 export async function createDirectVisionMeetingUploadToken(input: {
-  id: string; contentType: string; byteLength: number; validUntil: number;
+  id: string; contentType: string; storageRef: string; byteLength: number; validUntil: number;
 }) {
   const options = directBlobOptions();
   if (!options) throw new Error("Dedicated private meeting recording storage is not configured.");
-  const pathname = directRecordingPath(input.id, input.contentType);
+  const pathname = validatedDirectRecordingPath(input);
+  if (!pathname) throw new Error("Invalid private upload target.");
   const clientToken = await generateClientTokenFromReadWriteToken({
     token: options.token, pathname, allowedContentTypes: [input.contentType],
     maximumSizeInBytes: input.byteLength, validUntil: input.validUntil,
@@ -195,11 +196,12 @@ export async function createDirectVisionMeetingUploadToken(input: {
 }
 
 export async function inspectDirectVisionMeetingUpload(input: {
-  id: string; contentType: string; byteLength: number;
+  id: string; contentType: string; storageRef: string; byteLength: number;
 }): Promise<"ready" | "missing" | "mismatch"> {
   const options = directBlobOptions();
   if (!options) throw new Error("Dedicated private meeting recording storage is not configured.");
-  const path = directRecordingPath(input.id, input.contentType);
+  const path = validatedDirectRecordingPath(input);
+  if (!path) throw new Error("Invalid private upload target.");
   try {
     const blob = await head(path, { token: options.token, storeId: options.storeId });
     return matchingPrivateBlob(blob, { path, storeId: options.storeId, byteLength: input.byteLength, contentType: input.contentType }) ? "ready" : "mismatch";
@@ -209,10 +211,11 @@ export async function inspectDirectVisionMeetingUpload(input: {
   }
 }
 
-export async function deleteExpiredDirectVisionMeetingUpload(input: { id: string; contentType: string }) {
+export async function deleteExpiredDirectVisionMeetingUpload(input: { id: string; contentType: string; storageRef: string }) {
   const options = directBlobOptions();
   if (!options) throw new Error("Dedicated private meeting recording storage is not configured.");
-  const pathname = directRecordingPath(input.id, input.contentType);
+  const pathname = validatedDirectRecordingPath(input);
+  if (!pathname) throw new Error("Invalid private upload target.");
   // Strict deletion: keep the tracked reservation if storage is unavailable.
   try {
     await del(pathname, { token: options.token, storeId: options.storeId });

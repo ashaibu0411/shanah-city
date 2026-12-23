@@ -20,13 +20,24 @@ export function recordingUploadMetadata(input: { fileName?: unknown; contentType
   return { fileName: fileName.trim(), contentType: normalized, byteLength };
 }
 
-export function directRecordingPath(id: string, contentType: string) {
-  if (!directRecordingId(id) || !Object.hasOwn(EXTENSIONS, contentType)) throw new Error("Invalid recording upload target.");
-  return "vision/private/meetings/direct/" + id + "." + EXTENSIONS[contentType];
+export function directRecordingPath(id: string, contentType: string, nonce: string) {
+  if (!directRecordingId(id) || !directRecordingId(nonce) || !Object.hasOwn(EXTENSIONS, contentType)) throw new Error("Invalid recording upload target.");
+  return "vision/private/meetings/direct/" + id + "-" + nonce + "." + EXTENSIONS[contentType];
 }
 
-export function directRecordingRef(id: string, contentType: string) {
-  return "private://vision-meetings/" + directRecordingPath(id, contentType);
+export function directRecordingRef(id: string, contentType: string, nonce: string) {
+  return "private://vision-meetings/" + directRecordingPath(id, contentType, nonce);
+}
+
+/** The suffix is generated on the server for each new reservation. A retry of
+ * a discarded client ID can never reuse a path an older cleanup worker targets. */
+export function validatedDirectRecordingPath(input: { id: string; contentType: string; storageRef: string }): string | null {
+  const prefix = "private://vision-meetings/vision/private/meetings/direct/" + input.id + "-";
+  if (!directRecordingId(input.id) || !Object.hasOwn(EXTENSIONS, input.contentType) || !input.storageRef.startsWith(prefix)) return null;
+  const nonce = input.storageRef.slice(prefix.length).split(".")[0]!;
+  if (!directRecordingId(nonce)) return null;
+  if (input.storageRef !== directRecordingRef(input.id, input.contentType, nonce)) return null;
+  return directRecordingPath(input.id, input.contentType, nonce);
 }
 
 export function matchingUploadMetadata(expected: { fileName: string; contentType: string; byteLength: number }, actual: typeof expected) {

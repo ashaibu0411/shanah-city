@@ -127,6 +127,10 @@
     {
       "path": "/api/cron/vision-meeting-retention?dryRun=1&batch=200",
       "schedule": "10 16 * * *"
+    },
+    {
+      "path": "/api/cron/vision-meeting-retention?pendingOnly=1&dryRun=0&batch=20",
+      "schedule": "40 16 * * *"
     }
   ],
   "headers": [

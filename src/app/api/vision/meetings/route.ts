@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getVisionActor, safeVisionString } from "@/lib/vision-center-access-server";
-import { DIRECT_RECORDING_PENDING, validMeetingDay, canAssignMeetingAction, meetingActionPeriod, participantHasUser, canAccessMeeting } from "@/lib/vision-meeting-policy";
+import { DIRECT_RECORDING_UNPUBLISHED, ownsMeetingProcessing, canRecoverMeetingProcessing, validMeetingDay, canAssignMeetingAction, meetingActionPeriod, participantHasUser, canAccessMeeting } from "@/lib/vision-meeting-policy";
 import { canManageVisionPlan, visionAccessibleMinistries } from "@/lib/vision-workspace-access";
 import { generateMinutesDraft } from "@/lib/vision-meeting-assistant";
 import {
@@ -19,6 +19,7 @@ import {
 } from "@/lib/vision-meeting-private-storage";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 const response = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 const fail = (error: string, status = 400) => response({ error }, status);
@@ -38,7 +39,7 @@ function requestedRecordingIds(input: unknown) {
 const meetingInclude = {
   actions: { orderBy: { createdAt: "asc" as const } },
   recordings: {
-    where: { source: { not: DIRECT_RECORDING_PENDING } },
+    where: { source: { notIn: DIRECT_RECORDING_UNPUBLISHED } },
     orderBy: { createdAt: "desc" as const },
     select: {
       id: true,
@@ -259,6 +260,32 @@ export async function POST(request: Request) {
 
   if (action === "open") return response({ meeting, capabilities });
 
+  if (action === "recover-processing") {
+    if (!canEditMeeting || (!isOwner && !ministries.has(meeting.ministryKey))) return fail("Only authorized meeting editors can recover processing.", 403);
+    const recovered = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
+      const locked = await tx.visionLeadershipMeeting.findUnique({
+        where: { id },
+        select: { createdById: true, participants: true, ministryKey: true, transcriptStatus: true, recordingStatus: true, updatedAt: true, approvedAt: true },
+      });
+      if (!locked) return { error: "Meeting not found.", status: 404 };
+      if (!canAccessMeeting(locked, user.id, isOwner) || (!isOwner && !ministries.has(locked.ministryKey))) return { error: "Not authorized.", status: 403 };
+      if (!canRecoverMeetingProcessing(locked)) return { error: "Recovery is available only after processing has been interrupted for at least 15 minutes. Re-open the meeting to check its current state.", status: 409 };
+      const remaining = await tx.visionMeetingRecording.count({ where: { meetingId: id, source: { notIn: DIRECT_RECORDING_UNPUBLISHED } } });
+      const updated = await tx.visionLeadershipMeeting.update({
+        where: { id },
+        data: {
+          transcriptStatus: locked.approvedAt ? "reviewed" : "draft",
+          recordingStatus: remaining > 0 ? "uploaded" : "not_recorded",
+        },
+        include: meetingInclude,
+      });
+      return { meeting: updated };
+    });
+    if ("error" in recovered) return fail(recovered.error ?? "Unable to recover processing.", recovered.status ?? 409);
+    return response({ meeting: recovered.meeting, capabilities });
+  }
+
   if (action === "save-notes") {
     if (!canEditMeeting) return fail("Only meeting owners can edit notes.", 403);
     const minutes = safeVisionString(data.minutes, 60000);
@@ -390,7 +417,7 @@ export async function POST(request: Request) {
   }
 
   if (action === "analyze-transcript") {
-    if (!canEditMeeting) return fail("Only authorized meeting editors can run transcript analysis.", 403);
+    if (!canEditMeeting || (!isOwner && !ministries.has(meeting.ministryKey))) return fail("Only authorized meeting editors can run transcript analysis.", 403);
     if (!isVisionMeetingAIConfigured()) return fail(visionMeetingAIConfigHint(), 503);
     const transcriptInput = safeVisionString(data.transcript, 150000) || meeting.transcript;
     if (!transcriptInput) return fail("Import or enter transcript text before AI analysis.");
@@ -402,33 +429,35 @@ export async function POST(request: Request) {
           id: true,
           title: true,
           meetingOn: true,
+          createdById: true, participants: true, ministryKey: true, consentConfirmedAt: true,
           transcriptStatus: true,
           recordingStatus: true,
         },
       });
       if (!lockedMeeting) return { error: "Meeting not found." as const };
+      if (!canAccessMeeting(lockedMeeting, user.id, isOwner) || (!isOwner && !ministries.has(lockedMeeting.ministryKey))) return { error: "Not authorized." as const };
+      if (!lockedMeeting.consentConfirmedAt) return { error: "Documented participant consent is required." as const };
       if (meetingProcessingLocked(lockedMeeting)) {
         return { error: "Another transcription or recording workflow is already processing for this meeting." as const };
       }
-      await tx.visionLeadershipMeeting.update({
+      const lease = await tx.visionLeadershipMeeting.update({
         where: { id },
         data: { transcriptStatus: "processing" },
+        select: { updatedAt: true },
       });
       return {
+        lease: lease.updatedAt,
         meetingTitle: lockedMeeting.title,
         meetingOn: lockedMeeting.meetingOn,
       };
     });
     if ("error" in start) {
       const message = start.error || "Unable to start transcript analysis.";
-      return fail(message, message === "Meeting not found." ? 404 : 409);
+      return fail(message, message === "Meeting not found." ? 404 : message === "Not authorized." ? 403 : 409);
     }
-    const knownMinistries = await prisma.visionPlan.findMany({
-      where: { year: 2027 },
-      select: { ministryKey: true },
-    });
     let aiDraft: Awaited<ReturnType<typeof generateVisionMeetingDraft>>;
     try {
+      const knownMinistries = await prisma.visionPlan.findMany({ where: { year: 2027 }, select: { ministryKey: true } });
       aiDraft = await generateVisionMeetingDraft({
         transcript: transcriptInput,
         meetingTitle: start.meetingTitle,
@@ -440,12 +469,12 @@ export async function POST(request: Request) {
         await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
         const locked = await tx.visionLeadershipMeeting.findUnique({
           where: { id },
-          select: { transcriptStatus: true },
+          select: { transcriptStatus: true, recordingStatus: true, updatedAt: true, approvedAt: true },
         });
-        if (!locked || locked.transcriptStatus !== "processing") return;
+        if (!locked || !ownsMeetingProcessing(locked, start.lease)) return;
         await tx.visionLeadershipMeeting.update({
           where: { id },
-          data: { transcriptStatus: "draft" },
+          data: { transcriptStatus: locked.approvedAt ? "reviewed" : "draft" },
         });
       });
       const message = error instanceof Error ? error.message : "AI analysis failed.";
@@ -458,10 +487,10 @@ export async function POST(request: Request) {
       await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
       const locked = await tx.visionLeadershipMeeting.findUnique({
         where: { id },
-        select: { approvedAt: true, transcriptStatus: true, recordingStatus: true },
+        select: { approvedAt: true, transcriptStatus: true, recordingStatus: true, updatedAt: true, createdById: true, participants: true, ministryKey: true, consentConfirmedAt: true },
       });
       if (!locked) throw new Error("Meeting not found.");
-      if (locked.transcriptStatus !== "processing") throw new Error("Meeting analysis state changed. Re-open the meeting and retry.");
+      if (!ownsMeetingProcessing(locked, start.lease) || !locked.consentConfirmedAt || !canAccessMeeting(locked, user.id, isOwner) || (!isOwner && !ministries.has(locked.ministryKey))) throw new Error("Meeting analysis state changed. Re-open the meeting and retry.");
       approvalInvalidated = Boolean(locked.approvedAt);
       await tx.visionMeetingTranscriptDraft.create({
         data: {
@@ -509,12 +538,12 @@ export async function POST(request: Request) {
         await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
         const locked = await tx.visionLeadershipMeeting.findUnique({
           where: { id },
-          select: { transcriptStatus: true },
+          select: { transcriptStatus: true, recordingStatus: true, updatedAt: true, approvedAt: true },
         });
-        if (!locked || locked.transcriptStatus !== "processing") return;
+        if (!locked || !ownsMeetingProcessing(locked, start.lease)) return;
         await tx.visionLeadershipMeeting.update({
           where: { id },
-          data: { transcriptStatus: "draft" },
+          data: { transcriptStatus: locked.approvedAt ? "reviewed" : "draft" },
         });
       });
       const message = error instanceof Error ? error.message : "Unable to save AI analysis.";
@@ -622,7 +651,7 @@ export async function POST(request: Request) {
   }
 
   if (action === "request-transcription") {
-    if (!canEditMeeting) return fail("Only authorized meeting editors can request transcription.", 403);
+    if (!canEditMeeting || (!isOwner && !ministries.has(meeting.ministryKey))) return fail("Only authorized meeting editors can request transcription.", 403);
     if (!isVisionMeetingAIConfigured()) {
       return fail(visionMeetingAIConfigHint(), 503);
     }
@@ -640,39 +669,40 @@ export async function POST(request: Request) {
           id: true,
           title: true,
           meetingOn: true,
-          consentConfirmedAt: true,
+          consentConfirmedAt: true, createdById: true, participants: true, ministryKey: true,
           transcriptStatus: true,
           recordingStatus: true,
         },
       });
       if (!lockedMeeting) return { error: "Meeting not found." as const };
+      if (!canAccessMeeting(lockedMeeting, user.id, isOwner) || (!isOwner && !ministries.has(lockedMeeting.ministryKey))) return { error: "Not authorized." as const };
       if (!lockedMeeting.consentConfirmedAt) {
         return { error: "Recording and transcription require documented participant consent." as const };
       }
       if (meetingProcessingLocked(lockedMeeting)) {
         return { error: "Another transcription or recording workflow is already processing for this meeting." as const };
       }
-      const pending = await tx.visionMeetingRecording.findFirst({ where: { meetingId: id, source: DIRECT_RECORDING_PENDING }, select: { id: true } });
+      const pending = await tx.visionMeetingRecording.findFirst({ where: { meetingId: id, source: { in: DIRECT_RECORDING_UNPUBLISHED } }, select: { id: true } });
       if (pending) return { error: "A recording upload is unfinished. Complete or discard it before transcription; no audio was omitted." as const };
       const recordings = allRecordings
         ? await tx.visionMeetingRecording.findMany({
-            where: { meetingId: id, source: { not: DIRECT_RECORDING_PENDING } },
+            where: { meetingId: id, source: { notIn: DIRECT_RECORDING_UNPUBLISHED } },
             orderBy: [{ createdAt: "asc" }, { id: "asc" }],
             take: 13,
           })
         : requestedIds.length
         ? await tx.visionMeetingRecording.findMany({
-            where: { meetingId: id, id: { in: requestedIds }, source: { not: DIRECT_RECORDING_PENDING } },
+            where: { meetingId: id, id: { in: requestedIds }, source: { notIn: DIRECT_RECORDING_UNPUBLISHED } },
             orderBy: { createdAt: "asc" },
           })
         : requestedRecordingId
           ? await tx.visionMeetingRecording.findMany({
-              where: { meetingId: id, id: requestedRecordingId, source: { not: DIRECT_RECORDING_PENDING } },
+              where: { meetingId: id, id: requestedRecordingId, source: { notIn: DIRECT_RECORDING_UNPUBLISHED } },
               orderBy: { createdAt: "asc" },
               take: 1,
             })
           : await tx.visionMeetingRecording.findMany({
-              where: { meetingId: id, source: { not: DIRECT_RECORDING_PENDING } },
+              where: { meetingId: id, source: { notIn: DIRECT_RECORDING_UNPUBLISHED } },
               orderBy: { createdAt: "desc" },
               take: 1,
             });
@@ -683,11 +713,13 @@ export async function POST(request: Request) {
         return { error: "One or more selected recording segments were not found." as const };
       }
       if (!recordings.length) return { error: "Upload a recording before requesting transcription." as const };
-      await tx.visionLeadershipMeeting.update({
+      const lease = await tx.visionLeadershipMeeting.update({
         where: { id },
         data: { transcriptStatus: "processing", recordingStatus: "processing" },
+        select: { updatedAt: true },
       });
       return {
+        lease: lease.updatedAt,
         meetingTitle: lockedMeeting.title,
         meetingOn: lockedMeeting.meetingOn,
         recordings: recordings.map((recording) => ({
@@ -700,7 +732,7 @@ export async function POST(request: Request) {
     });
     if ("error" in start) {
       const message = start.error || "Unable to start transcription.";
-      return fail(message, message === "Meeting not found." ? 404 : 409);
+      return fail(message, message === "Meeting not found." ? 404 : message === "Not authorized." ? 403 : 409);
     }
     const transcriptParts: string[] = [];
     const transcriptionModels: string[] = [];
@@ -738,10 +770,10 @@ export async function POST(request: Request) {
         await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
         const locked = await tx.visionLeadershipMeeting.findUnique({
           where: { id },
-          select: { approvedAt: true, transcriptStatus: true, recordingStatus: true },
+          select: { approvedAt: true, transcriptStatus: true, recordingStatus: true, updatedAt: true, createdById: true, participants: true, ministryKey: true, consentConfirmedAt: true },
         });
         if (!locked) throw new Error("Meeting not found.");
-        if (!meetingProcessingLocked(locked)) throw new Error("Meeting is no longer in transcription processing state.");
+        if (!ownsMeetingProcessing(locked, start.lease) || !locked.consentConfirmedAt || !canAccessMeeting(locked, user.id, isOwner) || (!isOwner && !ministries.has(locked.ministryKey))) throw new Error("Meeting is no longer in transcription processing state.");
         approvalInvalidated = Boolean(locked.approvedAt);
         const sourceRecordingId = start.recordings.length === 1 ? start.recordings[0]?.id : null;
         const sourceRecordingIds = start.recordings.map((recording) => recording.id);
@@ -839,13 +871,12 @@ export async function POST(request: Request) {
         await tx.$queryRaw`SELECT "id" FROM "VisionLeadershipMeeting" WHERE "id" = ${id} FOR UPDATE`;
         const locked = await tx.visionLeadershipMeeting.findUnique({
           where: { id },
-          select: { transcriptStatus: true, recordingStatus: true },
+          select: { transcriptStatus: true, recordingStatus: true, updatedAt: true, approvedAt: true },
         });
-        if (!locked) return;
-        if (!meetingProcessingLocked(locked)) return;
+        if (!locked || !ownsMeetingProcessing(locked, start.lease)) return;
         await tx.visionLeadershipMeeting.update({
           where: { id },
-          data: { transcriptStatus: "draft", recordingStatus: "uploaded" },
+          data: { transcriptStatus: locked.approvedAt ? "reviewed" : "draft", recordingStatus: "uploaded" },
         });
       });
       const message =

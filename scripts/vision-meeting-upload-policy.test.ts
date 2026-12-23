@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { getPayloadFromClientToken } from "@vercel/blob/client";
 import { MAX_INLINE_RECORDING_BYTES, MAX_RECORDING_BYTES } from "../src/lib/vision-meeting-policy";
 import {
-  directRecordingId, directRecordingPath, directRecordingRef, matchingPrivateBlob,
+  directRecordingId, directRecordingPath, directRecordingRef, validatedDirectRecordingPath, matchingPrivateBlob,
   matchingUploadMetadata, recordingUploadMetadata, meetingUploadDenial,
 } from "../src/lib/vision-meeting-upload-policy";
 import { createDirectVisionMeetingUploadToken, isDirectVisionMeetingUploadConfigured } from "../src/lib/vision-meeting-private-storage";
@@ -23,9 +23,16 @@ async function main() {
   assert(MAX_INLINE_RECORDING_BYTES < 4_500_000);
   assert(matchingUploadMetadata(metadata,{...metadata}));
   assert(!matchingUploadMetadata(metadata,{...metadata,byteLength:metadata.byteLength-1}));
-  const path=directRecordingPath(id, metadata.contentType);
-  assert.equal(path,"vision/private/meetings/direct/"+id+".webm");
-  assert.equal(directRecordingRef(id,metadata.contentType),"private://vision-meetings/"+path);
+  const nonce="8d8f4567-e89b-42d3-a456-426614174001";
+  const otherNonce="8d8f4567-e89b-42d3-a456-426614174002";
+  const path=directRecordingPath(id, metadata.contentType, nonce);
+  const storageRef=directRecordingRef(id,metadata.contentType,nonce);
+  assert.equal(path,"vision/private/meetings/direct/"+id+"-"+nonce+".webm");
+  assert.equal(storageRef,"private://vision-meetings/"+path);
+  assert.equal(validatedDirectRecordingPath({id,contentType:metadata.contentType,storageRef}),path);
+  assert.equal(validatedDirectRecordingPath({id,contentType:metadata.contentType,storageRef:storageRef+"/other"}),null);
+  assert.equal(validatedDirectRecordingPath({id,contentType:"audio/mpeg",storageRef}),null);
+  assert.notEqual(directRecordingPath(id,metadata.contentType,otherNonce),path);
   const expected={path,storeId:"syntheticstore",contentType:metadata.contentType,byteLength:metadata.byteLength};
   const blob={pathname:path,size:metadata.byteLength,contentType:metadata.contentType,url:"https://syntheticstore.private.blob.vercel-storage.com/"+path};
   assert(matchingPrivateBlob(blob,expected));
@@ -57,11 +64,11 @@ async function main() {
     process.env.VISION_MEETING_BLOB_READ_WRITE_TOKEN="vercel_blob_rw_syntheticstore_testonly";
     process.env.VISION_MEETING_BLOB_STORE_ID="store_otherstore";
     assert(!isDirectVisionMeetingUploadConfigured());
-    await assert.rejects(createDirectVisionMeetingUploadToken({id,...metadata,validUntil:Date.now()+60_000}),/Dedicated private/);
+    await assert.rejects(createDirectVisionMeetingUploadToken({id,...metadata,storageRef,validUntil:Date.now()+60_000}),/Dedicated private/);
     process.env.VISION_MEETING_BLOB_STORE_ID="store_syntheticstore";
     assert(isDirectVisionMeetingUploadConfigured());
     const validUntil=Date.now()+60_000;
-    const result=await createDirectVisionMeetingUploadToken({id,...metadata,validUntil});
+    const result=await createDirectVisionMeetingUploadToken({id,...metadata,storageRef,validUntil});
     assert.equal(result.pathname,path);
     const decoded=getPayloadFromClientToken(result.clientToken);
     assert.equal(decoded.pathname,path);
