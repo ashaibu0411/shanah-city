@@ -1,5 +1,5 @@
 import { MAX_MEETING_TRANSCRIPT_CHARS, MAX_TRANSCRIPTION_BYTES } from "@/lib/vision-meeting-policy";
-import { visionMeetingTranscriptionParts } from "@/lib/vision-meeting-audio-segments";
+import { createTranscriptionCheckpoint, prepareBoundedTranscriptionPart, appendTranscriptionPart, completeTranscription, nextTranscriptionRecording } from "@/lib/vision-meeting-transcription-checkpoint";
 import { safeVisionString } from "@/lib/vision-center-access-server";
 import {
   callAskShepherdStructuredJson,
@@ -134,18 +134,15 @@ export async function transcribeVisionMeetingAudio(input: {
   contentType: string;
 }) {
   if (!aiFeatureEnabled()) throw new Error("Ask Shepherd Meeting Intelligence is disabled until ASK_SHEPHERD_MEETING_INTELLIGENCE_ENABLED=1 is set.");
-  const model = transcriptionModel();
-  const transcripts: string[] = [];
-  let totalLength = 0;
-  for (const part of visionMeetingTranscriptionParts(input)) {
-    const result = await transcribeVisionMeetingPart(part, transcripts.length + 1);
-    totalLength += result.transcript.length + (transcripts.length ? 2 : 0);
-    if (totalLength > MAX_MEETING_TRANSCRIPT_CHARS) {
-      throw new Error("The full transcript exceeds the current analysis capacity. Review separate meeting recordings; no partial transcript was saved.");
-    }
-    transcripts.push(result.transcript);
+  const source = { id: "isolated-audio", storageRef: "isolated-audio", fileName: input.fileName, contentType: input.contentType, byteLength: input.bytes.length };
+  let checkpoint = createTranscriptionCheckpoint([source]);
+  while (nextTranscriptionRecording(checkpoint)) {
+    const part = await prepareBoundedTranscriptionPart(checkpoint, source, input.bytes);
+    const result = await transcribeVisionMeetingPart(part.audio, part.identity.index + 1);
+    checkpoint = appendTranscriptionPart(checkpoint, { ...part.identity, transcript: result.transcript, model: result.model });
   }
-  return { transcript: transcripts.join("\n\n"), provider: "ask-shepherd", model };
+  const completed = completeTranscription(checkpoint);
+  return { transcript: completed.transcript, provider: "ask-shepherd", model: completed.models.join("+") };
 }
 
 export async function generateVisionMeetingDraft(input: {

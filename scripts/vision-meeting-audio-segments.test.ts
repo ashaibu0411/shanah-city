@@ -84,7 +84,7 @@ async function main() {
   assert.throws(() => [...visionMeetingTranscriptionParts(asWave(broken))], /complete supported PCM WAV/);
   const compressed = { bytes: Buffer.alloc(MAX_TRANSCRIPTION_BYTES + 1), fileName: "fixture.webm", contentType: "audio/webm" };
   setAskShepherdAiFetchForTests(async () => { throw new Error("Unexpected provider call"); });
-  await assert.rejects(transcribeVisionMeetingAudio(compressed), /too large for safe transcription/);
+  await assert.rejects(transcribeVisionMeetingAudio(compressed), /could not be decoded safely/);
   const oversized = await callAskShepherdTranscription(compressed);
   assert.equal(oversized.ok, false);
   if (!oversized.ok) assert.equal(oversized.logHint, "transcription_file_size_out_of_bounds");

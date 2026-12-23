@@ -89,12 +89,16 @@ function chooseBoundary(pcm: Pcm, start: number, end: number): number {
  * Byte slicing an MP3/WebM/MP4 container is not valid segmentation. Reject
  * unsupported oversized containers until a verified codec path is available.
  */
+export function isVisionMeetingWave(input: AudioPart) {
+  return /^audio\/(?:x-)?wav(?:;|$)/i.test(input.contentType) ||
+    /\.wav$/i.test(input.fileName) || input.bytes.toString("ascii", 0, 4) === "RIFF";
+}
+
 export function* visionMeetingTranscriptionParts(input: AudioPart): Generator<AudioPart> {
   if (!input.bytes.length || input.bytes.length > MAX_RECORDING_BYTES) {
     throw new Error("Recording segment is empty or exceeds the 100 MiB storage limit.");
   }
-  const isWave = /^audio\/(?:x-)?wav(?:;|$)/i.test(input.contentType) ||
-    /\.wav$/i.test(input.fileName) || input.bytes.toString("ascii", 0, 4) === "RIFF";
+  const isWave = isVisionMeetingWave(input);
   if (!isWave) {
     if (input.bytes.length > MAX_TRANSCRIPTION_BYTES) {
       throw new Error("This audio format is too large for safe transcription. Export as complete audio files under 20 MB, or use PCM WAV. The original recording is unchanged.");

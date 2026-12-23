@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "test:vision:meetings": "tsx scripts/vision-meeting-policy.test.ts && tsx scripts/vision-meeting-import.test.ts && tsx scripts/vision-meeting-ai-config.test.ts && tsx scripts/vision-meeting-audio-segments.test.ts && tsx scripts/vision-meeting-transcription-checkpoint.test.ts && tsx scripts/vision-meeting-upload-policy.test.ts && tsx scripts/vision-meeting-recovery-policy.test.ts",
+    "test:vision:meetings": "tsx scripts/vision-meeting-policy.test.ts && tsx scripts/vision-meeting-import.test.ts && tsx scripts/vision-meeting-ai-config.test.ts && tsx scripts/vision-meeting-audio-segments.test.ts && tsx scripts/vision-meeting-transcription-checkpoint.test.ts && tsx scripts/vision-meeting-compressed-audio.test.ts && tsx scripts/vision-meeting-upload-policy.test.ts && tsx scripts/vision-meeting-recovery-policy.test.ts",
     "test:vision:ai:synthetic": "tsx scripts/vision-meeting-ai-synthetic-verification.ts",
     "test:vision:audio:synthetic:generate": "tsx scripts/generate-synthetic-meeting-audio.ts",
     "test:home:watch-video-contrast": "tsx scripts/home-watch-video-contrast.test.ts",
@@ -183,6 +183,7 @@
     "@pdf-lib/fontkit": "^1.1.1",
     "@prisma/adapter-pg": "^7.9.1",
     "@prisma/client": "^7.9.1",
+    "@seydx/node-av-ffmpeg-lgpl": "7.1.0",
     "@vercel/blob": "^2.8.0",
     "bcryptjs": "^3.0.3",
     "firebase-admin": "^14.3.0",
@@ -216,4 +217,3 @@
     "typescript": "^5.7.2"
   }
 }
-

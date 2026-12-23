@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { MAX_MEETING_TRANSCRIPT_CHARS, MAX_RECORDING_BYTES, MAX_TRANSCRIPTION_BYTES, MEETING_PROCESSING_RECOVERY_MS, validRecording } from "@/lib/vision-meeting-policy";
-import { visionMeetingTranscriptionParts } from "@/lib/vision-meeting-audio-segments";
+import { decodeVisionMeetingCompressedPart } from "@/lib/vision-meeting-compressed-audio";
+import { visionMeetingTranscriptionParts, isVisionMeetingWave } from "@/lib/vision-meeting-audio-segments";
 
 export type TranscriptionRecording = {
   id: string;
@@ -138,7 +139,7 @@ export function sameTranscriptionRecording(expected: TranscriptionRecording, cur
 
 /** A worker handles one bounded part. After a restart it derives the same next
  * part from the same immutable bytes; a changed/missing object fails closed. */
-export function prepareTranscriptionPart(checkpoint: TranscriptionCheckpoint, current: TranscriptionRecording, bytes: Buffer) {
+function validateSourcePosition(checkpoint: TranscriptionCheckpoint, current: TranscriptionRecording, bytes: Buffer) {
   const position = nextPosition(checkpoint);
   const expected = checkpoint.recordings[position.recordingIndex];
   if (!expected || !sameTranscriptionRecording(expected, current) || bytes.length !== expected.byteLength) {
@@ -148,6 +149,11 @@ export function prepareTranscriptionPart(checkpoint: TranscriptionCheckpoint, cu
   if (position.recordingHash && position.recordingHash !== recordingHash) {
     throw new Error("The selected recording has changed since transcription started. No partial draft was published.");
   }
+  return { position, recordingHash };
+}
+
+export function prepareTranscriptionPart(checkpoint: TranscriptionCheckpoint, current: TranscriptionRecording, bytes: Buffer) {
+  const { position, recordingHash } = validateSourcePosition(checkpoint, current, bytes);
   const parts = visionMeetingTranscriptionParts({ bytes, fileName: current.fileName, contentType: current.contentType });
   try {
     let part = parts.next();
@@ -158,6 +164,16 @@ export function prepareTranscriptionPart(checkpoint: TranscriptionCheckpoint, cu
   } finally {
     parts.return(undefined);
   }
+}
+
+/** Use the same bounded source path in production and isolated provider verification. */
+export async function prepareBoundedTranscriptionPart(checkpoint: TranscriptionCheckpoint, current: TranscriptionRecording, bytes: Buffer) {
+  if (isVisionMeetingWave({ bytes, fileName: current.fileName, contentType: current.contentType })) {
+    return prepareTranscriptionPart(checkpoint, current, bytes);
+  }
+  const { position, recordingHash } = validateSourcePosition(checkpoint, current, bytes);
+  const result = await decodeVisionMeetingCompressedPart({ bytes, fileName: current.fileName, contentType: current.contentType }, position.partIndex);
+  return { audio: result.audio, identity: { recordingId: current.id, index: position.partIndex, recordingHash, last: result.last } };
 }
 
 export function appendTranscriptionPart(checkpoint: TranscriptionCheckpoint, part: CompletedPart): TranscriptionCheckpoint {

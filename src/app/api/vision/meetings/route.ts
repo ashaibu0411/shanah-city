@@ -12,7 +12,7 @@ import {
   transcribeVisionMeetingPart,
 } from "@/lib/vision-meeting-ai";
 import { createTranscriptionCheckpoint, parseTranscriptionCheckpoint, nextTranscriptionRecording,
-  prepareTranscriptionPart, appendTranscriptionPart, transcriptionProgress, completeTranscription, ownsTranscriptionJob, activeTranscriptionLease } from "@/lib/vision-meeting-transcription-checkpoint";
+  prepareBoundedTranscriptionPart, appendTranscriptionPart, transcriptionProgress, completeTranscription, ownsTranscriptionJob, activeTranscriptionLease } from "@/lib/vision-meeting-transcription-checkpoint";
 import { extractActionItemsFromImportedText, type MeetingImportFormat, type MeetingImportPlatform } from "@/lib/vision-meeting-import";
 import { getAskShepherdAiCapabilities } from "@/lib/ask-shepherd-ai-server";
 import {
@@ -790,7 +790,7 @@ export async function POST(request: Request) {
         if (!recording) throw new Error("The selected recording is unavailable. No partial draft was published.");
         const bytes = await readPrivateVisionMeetingRecording(recording.storageRef);
         if (!bytes) throw new Error("The selected private recording could not be read. Saved progress was retained.");
-        const part = prepareTranscriptionPart(start.checkpoint, recording, bytes);
+        const part = await prepareBoundedTranscriptionPart(start.checkpoint, recording, bytes);
         const result = await transcribeVisionMeetingPart(part.audio, part.identity.index + 1);
         const checkpoint = appendTranscriptionPart(start.checkpoint, { ...part.identity, transcript: result.transcript, model: result.model });
         await confirmScope();
