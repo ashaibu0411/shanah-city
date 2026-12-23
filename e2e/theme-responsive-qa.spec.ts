@@ -138,9 +138,9 @@ for (const view of [
   { name: "desktop-light", width: 1280, height: 900, theme: "light" },
   { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
 ]) {
-  test("app homepage Shanah yellow is readable and scoped to home: " + view.name, async ({ browser }) => {
+  test("app homepage Champagne Gold is readable and scoped to home: " + view.name, async ({ browser }) => {
     test.setTimeout(90_000);
-    const artifacts = path.join(ARTIFACTS, "app-home-shanah-yellow");
+    const artifacts = path.join(ARTIFACTS, "app-home-champagne-gold");
     mkdirSync(artifacts, { recursive: true });
     const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
     try {
@@ -155,23 +155,26 @@ for (const view of [
       await expect(greeting).toContainText(/Theme|Good morning|Good afternoon|Good evening/i, { timeout: 30_000 });
       if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
       else await expect(page.locator("html")).not.toHaveClass(/dark/);
-      await expect.poll(() => home.evaluate(el => getComputedStyle(el).getPropertyValue("--sc-home-yellow").trim())).toBe("#ffe58f");
-      const accent = view.theme === "dark" ? "rgb(255, 229, 143)" : "rgb(117, 86, 17)";
+      await expect.poll(() => home.evaluate(el => getComputedStyle(el).getPropertyValue("--sc-home-champagne").trim().toLowerCase())).toBe("#c5a46d");
+      const accent = view.theme === "dark" ? "rgb(197, 164, 109)" : "rgb(114, 85, 46)";
       await expect(home.locator(".home-quick-access__icon").first()).toHaveCSS("color", accent);
+      const date = home.locator(".home-event-card__date").first();
+      await expect(date).toHaveCSS("background-color", view.theme === "dark" ? "rgb(61, 51, 40)" : "rgb(238, 229, 214)");
+      await expect(date).toHaveCSS("color", accent);
       if (view.width < 600) {
         const give = home.locator(".ph4-give");
-        await expect(give).toHaveCSS("background-color", "rgb(255, 229, 143)");
+        await expect(give).toHaveCSS("background-color", "rgb(197, 164, 109)");
         await expect(give.locator(".ph4-give__title")).toHaveCSS("color", "rgb(45, 36, 24)");
         await expect(give.locator(".ph4-give__copy")).toHaveCSS("color", "rgb(45, 36, 24)");
         await expect(give).toHaveAttribute("href", "/give");
-        await expect(home.locator(".ph4-hero__service")).toHaveCSS("background-color", "rgb(255, 229, 143)");
-        await expect(greeting).toHaveCSS("color", "rgb(255, 229, 143)");
+        await expect(home.locator(".ph4-hero__service")).toHaveCSS("background-color", "rgb(197, 164, 109)");
+        await expect(greeting).toHaveCSS("color", "rgb(197, 164, 109)");
       } else {
         const about = home.locator('section[aria-label="Discover Shanah City"] a[href="/about"] > span');
-        await expect(about).toHaveCSS("background-color", "rgb(255, 229, 143)");
+        await expect(about).toHaveCSS("background-color", "rgb(197, 164, 109)");
         await expect(about).toHaveCSS("color", "rgb(45, 36, 24)");
         const checkIn = home.locator('.premium-home-v3__balance-lower > a.mobile-card[href="/check-in"] > span:last-child');
-        await expect(checkIn).toHaveCSS("background-color", "rgb(255, 229, 143)");
+        await expect(checkIn).toHaveCSS("background-color", "rgb(197, 164, 109)");
         await expect(checkIn).toHaveCSS("color", "rgb(45, 36, 24)");
         await expect(home.locator('.ph4-section__link.ph4-events__all')).toHaveCSS("color", accent);
       }
@@ -192,7 +195,7 @@ for (const view of [
       }
       await expect(page).toHaveURL(/\/calendar(?:[?#]|$)/, { timeout: 30_000 });
       await expect(home).toHaveCount(0);
-      await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).getPropertyValue("--sc-home-yellow").trim())).toBe("");
+      await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).getPropertyValue("--sc-home-champagne").trim())).toBe("");
     } finally {
       await context.close();
     }
@@ -1393,7 +1396,12 @@ test("Choir Schedule renders published set lists for a signed-in member with no 
         const monthly = page.getByRole("region", { name: "Monthly schedule" });
         await expect(monthly.getByText("No upcoming set lists for this period.", { exact: true })).toBeVisible({ timeout: 30_000 });
         await expect(monthly.getByText("Synthetic song", { exact: true })).toHaveCount(0);
-        await page.getByRole("button", { name: "Show past set lists", exact: true }).click();
+        // The server-rendered button can be visible before React hydration; wait for the actual toggle state.
+        const historyToggle = page.getByRole("button", { name: /^(Show|Hide) past set lists$/ });
+        await expect(async () => {
+          if (await historyToggle.getAttribute("aria-pressed") === "false") await historyToggle.click();
+          await expect(historyToggle).toHaveAttribute("aria-pressed", "true", { timeout: 1500 });
+        }).toPass({ timeout: 15_000 });
         await expect(monthly.getByText("Synthetic song", { exact: true })).toBeVisible();
       }
     } finally {
@@ -1451,6 +1459,9 @@ test("My Shortcuts pin on mobile, persist in another session, and enforce member
     const columns = () => grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
     expect(await columns()).toBe(1); // narrow phones preserve complete readable shortcut labels
     await page.evaluate(() => document.fonts.ready);
+    const pinnedTilePhoneLight = shortcuts.locator('a[href="' + schedule + '"]');
+    await expect(pinnedTilePhoneLight.locator(":scope > span").first()).toHaveCSS("background-color", "rgb(197, 164, 109)");
+    await expect(pinnedTilePhoneLight.locator('[aria-label="Pinned"]')).toHaveCSS("color", "rgb(114, 85, 46)");
     await shortcuts.screenshot({ path: path.join(artifacts, "phone-light.png") });
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(columns).toBe(2);
@@ -1461,6 +1472,9 @@ test("My Shortcuts pin on mobile, persist in another session, and enforce member
     await expect(page.getByRole("region", { name: "Quick access" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
     await page.evaluate(() => document.fonts.ready);
+    const pinnedTilePhoneDark = shortcuts.locator('a[href="' + schedule + '"]');
+    await expect(pinnedTilePhoneDark.locator(":scope > span").first()).toHaveCSS("background-color", "rgb(197, 164, 109)");
+    await expect(pinnedTilePhoneDark.locator('[aria-label="Pinned"]')).toHaveCSS("color", "rgb(197, 164, 109)");
     await shortcuts.screenshot({ path: path.join(artifacts, "phone-dark.png") });
     await page.screenshot({ path: path.join(artifacts, "phone-dark-home.png"), fullPage: true });
     await link.click();
@@ -1484,6 +1498,9 @@ test("My Shortcuts pin on mobile, persist in another session, and enforce member
     await expect(shortcuts.locator('a[href="' + schedule + '"]')).toBeVisible({ timeout: 30_000 });
     await expect(page.locator("html")).toHaveClass(/dark/);
     await page.evaluate(() => document.fonts.ready);
+    const pinnedTileDesktopDark = shortcuts.locator('a[href="' + schedule + '"]');
+    await expect(pinnedTileDesktopDark.locator(":scope > span").first()).toHaveCSS("background-color", "rgb(197, 164, 109)");
+    await expect(pinnedTileDesktopDark.locator('[aria-label="Pinned"]')).toHaveCSS("color", "rgb(197, 164, 109)");
     await shortcuts.screenshot({ path: path.join(artifacts, "desktop-dark.png") });
     await page.screenshot({ path: path.join(artifacts, "desktop-dark-home.png"), fullPage: true });
     await page.evaluate(() => localStorage.setItem("shanah-app-theme", "light"));
@@ -1493,6 +1510,9 @@ test("My Shortcuts pin on mobile, persist in another session, and enforce member
     await expect(page.getByRole("region", { name: "Quick access" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
     await page.evaluate(() => document.fonts.ready);
+    const pinnedTileDesktopLight = shortcuts.locator('a[href="' + schedule + '"]');
+    await expect(pinnedTileDesktopLight.locator(":scope > span").first()).toHaveCSS("background-color", "rgb(197, 164, 109)");
+    await expect(pinnedTileDesktopLight.locator('[aria-label="Pinned"]')).toHaveCSS("color", "rgb(114, 85, 46)");
     await shortcuts.screenshot({ path: path.join(artifacts, "desktop-light.png") });
     await page.screenshot({ path: path.join(artifacts, "desktop-light-home.png"), fullPage: true });
     await shortcuts.getByRole("button", { name: "Edit shortcuts" }).click();
