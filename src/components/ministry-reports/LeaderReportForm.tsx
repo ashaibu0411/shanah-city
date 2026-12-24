@@ -222,7 +222,8 @@ export function LeaderReportForm({
 } = {}) {
   const { permissions } = useAuth();
   const [leaderGroups, setLeaderGroups] = useState<LeaderGroup[]>([]);
-  const [reportMonth, setReportMonth] = useState(officialReportDefaultMonth);
+  const [reportMonth, setReportMonth] = useState(FIRST_OFFICIAL_REPORT_MONTH);
+  const [calendarReady, setCalendarReady] = useState(false);
   const [groupId, setGroupId] = useState(fixedGroupId ?? "");
   const [template, setTemplate] = useState<MinistryReportTemplate | null>(null);
   const [responses, setResponses] = useState<MinistryReportResponses>({});
@@ -233,6 +234,11 @@ export function LeaderReportForm({
   const [message, setMessage] = useState<string | null>(null);
 
   const canAccess = embedded ? Boolean(fixedGroupId) : permissions.canSubmitMinistryReports;
+  useEffect(() => {
+    setReportMonth(officialReportDefaultMonth());
+    setCalendarReady(true);
+  }, []);
+  const reportingStarted = calendarReady && currentReportMonth() >= FIRST_OFFICIAL_REPORT_MONTH;
 
   const readOnly = useMemo(() => {
     if (!report) return false;
@@ -292,15 +298,15 @@ export function LeaderReportForm({
   }, [fixedGroupId]);
 
   useEffect(() => {
-    if (!canAccess) return;
+    if (!canAccess || !reportingStarted) return;
     if (embedded && fixedGroupId) return;
     void loadMeta();
-  }, [canAccess, embedded, fixedGroupId]);
+  }, [canAccess, embedded, fixedGroupId, reportingStarted]);
 
   useEffect(() => {
-    if (!groupId || !canAccess) return;
+    if (!groupId || !canAccess || !reportingStarted) return;
     void loadReport(groupId, reportMonth);
-  }, [groupId, reportMonth, canAccess]);
+  }, [groupId, reportMonth, canAccess, reportingStarted]);
 
   async function save(action: "save" | "submit") {
     if (!groupId) return;
@@ -346,7 +352,9 @@ export function LeaderReportForm({
     );
   }
 
-  if (currentReportMonth() < FIRST_OFFICIAL_REPORT_MONTH) return <Card className="p-6 text-sm text-night-700">{FIRST_REPORT_NOTICE}</Card>;
+  if (!calendarReady) return <Card className="p-6 text-sm text-night-700"><p role="status">Loading monthly report…</p></Card>;
+
+  if (!reportingStarted) return <Card className="p-6 text-sm text-night-700">{FIRST_REPORT_NOTICE}</Card>;
 
   if (loading && !template && !embedded) {
     return <Card className="p-6 text-night-600">Loading…</Card>;

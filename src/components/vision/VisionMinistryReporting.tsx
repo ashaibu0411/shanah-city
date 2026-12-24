@@ -69,8 +69,13 @@ async function getJson(url: string): Promise<ReportsResponse> {
 }
 
 export function VisionMinistryReporting({ owner, ministryKey }: { owner: boolean; ministryKey?: string }) {
-  const [month, setMonth] = useState(currentMonth);
-  const reportingStarted = officialReportingHasBegun();
+  const [month, setMonth] = useState(FIRST_OFFICIAL_REPORT_MONTH);
+  const [calendarReady, setCalendarReady] = useState(false);
+  useEffect(() => {
+    setMonth(currentMonth());
+    setCalendarReady(true);
+  }, []);
+  const reportingStarted = calendarReady && officialReportingHasBegun();
   const [reports, setReports] = useState<Report[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [canReview, setCanReview] = useState(false);
@@ -151,6 +156,8 @@ export function VisionMinistryReporting({ owner, ministryKey }: { owner: boolean
   }
 
   const heading = ministryKey ? "Ministry monthly reporting" : owner ? "2027 monthly reports" : "My ministry monthly reports";
+
+  if (!calendarReady) return <section aria-label="Ministry monthly reporting" className="vision-report-panel min-w-0 space-y-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 p-4 sm:p-6"><h2 className="text-xl font-bold text-slate-950">{heading}</h2><p role="status" className="text-base leading-relaxed text-slate-700">Loading ministry reports…</p></section>;
 
   if (!reportingStarted) return <section aria-label="Ministry monthly reporting" className="vision-report-panel min-w-0 space-y-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 p-4 sm:p-6"><h2 className="text-xl font-bold text-slate-950">{heading}</h2><p className="text-base leading-relaxed text-slate-700">{FIRST_REPORT_NOTICE}</p></section>;
 

@@ -49,7 +49,8 @@ function statusText(status: MinistryLeaderReport["status"] | "missing") {
 
 export function AdminMinistryReportsPanel({ embedded = false }: { embedded?: boolean }) {
   const { permissions } = useAuth();
-  const [reportMonth, setReportMonth] = useState(officialReportDefaultMonth);
+  const [reportMonth, setReportMonth] = useState(FIRST_OFFICIAL_REPORT_MONTH);
+  const [calendarReady, setCalendarReady] = useState(false);
   const [summary, setSummary] = useState<MinistryReportSummary | null>(null);
   const [reports, setReports] = useState<MinistryLeaderReport[]>([]);
   const [selectedGroupId, setSelectedGroupId] = useState("");
@@ -66,7 +67,13 @@ export function AdminMinistryReportsPanel({ embedded = false }: { embedded?: boo
     [summary, selectedGroupId],
   );
 
-  const reportingStarted = officialReportingHasBegun();
+  // Resolve the browser's Denver reporting calendar after hydration. The
+  // server and the client may straddle the opening date at midnight.
+  useEffect(() => {
+    setReportMonth(officialReportDefaultMonth());
+    setCalendarReady(true);
+  }, []);
+  const reportingStarted = calendarReady && officialReportingHasBegun();
 
   async function loadOverview() {
     setLoading(true);
@@ -159,6 +166,8 @@ export function AdminMinistryReportsPanel({ embedded = false }: { embedded?: boo
       </Card>
     );
   }
+
+  if (!calendarReady) return <Card className="p-6 text-sm text-night-700"><p role="status">Loading ministry reports…</p></Card>;
 
   if (!reportingStarted) return <Card className="p-6"><h2 className="text-lg font-semibold text-night-900">January 2027 reporting</h2><p className="mt-2 text-sm text-night-700">{FIRST_REPORT_NOTICE}</p></Card>;
 
