@@ -54,9 +54,9 @@ const currentMonth = () => {
   return month < FIRST_OFFICIAL_REPORT_MONTH ? FIRST_OFFICIAL_REPORT_MONTH : month;
 };
 const statusClass: Record<string, string> = {
-  missing: "bg-rose-50 text-rose-900",
+  missing: "bg-rose-50 text-rose-900 dark:text-rose-200",
   draft: "bg-slate-100 text-slate-800",
-  submitted: "bg-amber-100 text-amber-950",
+  submitted: "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-200",
   returned: "bg-orange-100 text-orange-950",
   reviewed: "bg-emerald-100 text-emerald-950",
 };
@@ -166,7 +166,7 @@ export function VisionMinistryReporting({ owner, ministryKey }: { owner: boolean
         </select>
       </label>
     </div>
-    {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-base font-semibold text-rose-900">{error}</p>}
+    {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-base font-semibold text-rose-900 dark:text-rose-200">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-base font-semibold text-emerald-900">{notice}</p>}
     {loading && <p role="status" className="text-base text-slate-700">Loading ministry reports…</p>}
     {!loading && accessDenied && <p className="rounded-xl bg-slate-50 p-4 text-base leading-relaxed text-slate-700">Monthly report details are available to authorized ministry leaders and pastoral reviewers. You can still review this ministry's vision and submit suggestions using the sections below.</p>}

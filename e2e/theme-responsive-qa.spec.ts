@@ -124,7 +124,21 @@ test("Leader reports exclude Covenant Partners and ZNCF and archive the 2026 tri
       expect((await archived.json()).report.groupId).toBe(g.id);
     }
     const page=await pastor.newPage();
+    const leaderPage=await leader.newPage();
     const artifacts=path.join(ARTIFACTS,"leader-report-exclusions");
+    // Measure the actual rendered badge pair, including app-wide dark overrides.
+    async function assertStatusContrast(target: ReturnType<Page["locator"]>) {
+      await expect(target).toBeVisible();
+      const ratio=await target.evaluate(element=>{
+        const styles=getComputedStyle(element);
+        const rgb=(value:string)=>value.match(/[\d.]+/g)?.slice(0,3).map(Number)??[];
+        const luminance=(channels:number[])=>channels.map(c=>c/255).map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[0.2126,0.7152,0.0722][i],0);
+        const foreground=luminance(rgb(styles.color));
+        const background=luminance(rgb(styles.backgroundColor));
+        return (Math.max(foreground,background)+0.05)/(Math.min(foreground,background)+0.05);
+      });
+      expect(ratio,"Report status text must meet WCAG AA contrast").toBeGreaterThanOrEqual(4.5);
+    }
     mkdirSync(artifacts,{recursive:true});
     await page.clock.setFixedTime(new Date("2026-12-23T19:00:00Z"));
     await page.goto("/admin/reports?section=leaders",{waitUntil:"domcontentloaded"});
@@ -155,7 +169,55 @@ test("Leader reports exclude Covenant Partners and ZNCF and archive the 2026 tri
       if(view.theme==="dark")await expect(page.locator("html")).toHaveClass(/dark/);
       else await expect(page.locator("html")).not.toHaveClass(/dark/);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBeTruthy();
+      await assertStatusContrast(page.getByText("Not submitted",{exact:true}).first());
+      await assertStatusContrast(page.getByText("Awaiting review",{exact:true}).first());
       await page.screenshot({path:path.join(artifacts,view.name+".png"),fullPage:true});
+
+      // Exercise the real embedded leader form, not just the admin/API contract.
+      await leaderPage.setViewportSize({width:view.width,height:view.height});
+      await leaderPage.clock.setFixedTime(new Date("2026-12-23T19:00:00Z"));
+      await leaderPage.goto("/groups/group-men-legacy?report=1",{waitUntil:"domcontentloaded"});
+      await leaderPage.evaluate(theme=>localStorage.setItem("shanah-app-theme",theme),view.theme);
+      await leaderPage.reload({waitUntil:"domcontentloaded"});
+      await expect(leaderPage.getByText(/The first report is due January 31, 2027/)).toBeVisible({timeout:30000});
+      await expect(leaderPage.getByLabel("Report month")).toHaveCount(0);
+      await leaderPage.getByText(/The first report is due January 31, 2027/).scrollIntoViewIfNeeded();
+      await leaderPage.screenshot({path:path.join(artifacts,"leader-upcoming-"+view.name+".png")});
+      await leaderPage.clock.setFixedTime(new Date("2027-01-01T19:00:00Z"));
+      await leaderPage.goto("/groups/group-teens?report=1",{waitUntil:"domcontentloaded"});
+      const reportMonth=leaderPage.getByLabel("Report month");
+      await expect(reportMonth).toHaveValue(month,{timeout:30000});
+      await expect(reportMonth).toHaveAttribute("min",month);
+      await expect(reportMonth).toHaveAttribute("max",month);
+      await expect(leaderPage.getByRole("button",{name:"Save draft"})).toBeEnabled({timeout:30000});
+      await expect(leaderPage.getByText(/First deadline: January 31, 2027/)).toBeVisible();
+      if(view.theme==="dark")await expect(leaderPage.locator("html")).toHaveClass(/dark/);
+      else await expect(leaderPage.locator("html")).not.toHaveClass(/dark/);
+      expect(await leaderPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBeTruthy();
+      await reportMonth.scrollIntoViewIfNeeded();
+      await leaderPage.screenshot({path:path.join(artifacts,"leader-"+view.name+".png")});
+    }
+    // Check the Vision Center's ordinary reporting view with the same synthetic reviewer.
+    for(const view of [{name:"phone-light",width:390,height:844,theme:"light"},{name:"phone-dark",width:390,height:844,theme:"dark"},{name:"desktop-light",width:1280,height:900,theme:"light"},{name:"desktop-dark",width:1280,height:900,theme:"dark"}]){
+      await page.setViewportSize({width:view.width,height:view.height});
+      await page.evaluate(theme=>localStorage.setItem("shanah-app-theme",theme),view.theme);
+      await page.clock.setFixedTime(new Date("2026-12-23T19:00:00Z"));
+      await page.goto("/leadership/vision?view=reports",{waitUntil:"domcontentloaded"});
+      const panel=page.getByRole("region",{name:"Ministry monthly reporting"});
+      await expect(panel.getByText(/The first report is due January 31, 2027/)).toBeVisible({timeout:30000});
+      await expect(panel.getByLabel("Report month")).toHaveCount(0);
+      await panel.screenshot({path:path.join(artifacts,"vision-upcoming-"+view.name+".png")});
+      await page.clock.setFixedTime(new Date("2027-01-31T19:00:00Z"));
+      await page.reload({waitUntil:"domcontentloaded"});
+      await expect(panel.getByLabel("Report month")).toHaveValue(month,{timeout:30000});
+      await expect(panel.getByLabel("Report month").locator("option")).toHaveCount(1);
+      await expect(panel.getByRole("heading",{name:"Men of Legacy",exact:true})).toBeVisible({timeout:30000});
+      await expect(panel.getByRole("heading",{name:/Covenant Partners|ZNCF/i})).toHaveCount(0);
+      await assertStatusContrast(panel.getByText("submitted",{exact:true}).first());
+      if(view.theme==="dark")await expect(page.locator("html")).toHaveClass(/dark/);
+      else await expect(page.locator("html")).not.toHaveClass(/dark/);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBeTruthy();
+      await panel.screenshot({path:path.join(artifacts,"vision-"+view.name+".png")});
     }
     expect(readFileSync(reportsPath).equals(before)).toBe(true);
   }finally{

@@ -44,9 +44,9 @@ function statusClass(status: MinistryLeaderReport["status"]) {
     case "reviewed":
       return "bg-emerald-100 text-emerald-800";
     case "returned":
-      return "bg-amber-100 text-amber-800";
+      return "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200";
     default:
-      return "bg-night-100 text-night-700";
+      return "bg-night-100 text-night-700 dark:bg-[var(--color-bg-muted)] dark:text-[var(--color-ink-muted)]";
   }
 }
 
