@@ -21,6 +21,10 @@ const nextConfig: NextConfig = {
     ],
   },
   serverExternalPackages: ["firebase-admin"],
+  // Only the meeting worker needs the pinned LGPL decoder and its notices.
+  outputFileTracingIncludes: {
+    "/api/vision/meetings": ["./node_modules/@seydx/node-av-ffmpeg-lgpl-*/**"],
+  },
   webpack: (config, { dev }) => {
     config.resolve.alias = {
       ...(config.resolve.alias ?? {}),

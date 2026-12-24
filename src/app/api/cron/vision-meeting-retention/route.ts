@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { applyVisionMeetingRecordingRetention } from "@/lib/vision-meeting-retention";
+import { applyVisionMeetingRecordingRetention, cleanupExpiredPendingMeetingUploads, cleanupExpiredTranscriptionJobs } from "@/lib/vision-meeting-retention";
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET?.trim();
@@ -14,7 +14,9 @@ export async function GET(request: Request) {
   const dryRun = url.searchParams.get("dryRun") !== "0";
   const batchSizeRaw = Number(url.searchParams.get("batch") || 100);
   const batchSize = Number.isFinite(batchSizeRaw) ? batchSizeRaw : 100;
-  const report = await applyVisionMeetingRecordingRetention({ dryRun, batchSize });
+  const report = url.searchParams.get("pendingOnly") === "1"
+    ? { ...await cleanupExpiredPendingMeetingUploads({ dryRun, batchSize }), transcriptionJobs: await cleanupExpiredTranscriptionJobs({ dryRun, batchSize }) }
+    : await applyVisionMeetingRecordingRetention({ dryRun, batchSize });
   return NextResponse.json(report, {
     headers: { "Cache-Control": "private, no-store" },
   });

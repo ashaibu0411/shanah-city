@@ -1,0 +1,56 @@
+name: Vision meeting workflow QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'prisma/**'
+      - 'scripts/vision-meeting*'
+      - 'e2e/vision-meeting-browser-qa.spec.ts'
+      - 'playwright.vision-meeting-qa.config.ts'
+      - 'package*.json'
+      - '.github/workflows/vision-meeting-browser-qa.yml'
+concurrency:
+  group: vision-meeting-workflow-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  isolated-workflow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: vision_qa
+          POSTGRES_PASSWORD: isolated-fixture-only
+          POSTGRES_DB: vision_qa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vision_qa -d vision_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://vision_qa:isolated-fixture-only@127.0.0.1:5432/vision_qa
+      DIRECT_URL: postgresql://vision_qa:isolated-fixture-only@127.0.0.1:5432/vision_qa
+      DIRECT_DATABASE_URL: postgresql://vision_qa:isolated-fixture-only@127.0.0.1:5432/vision_qa
+      VISION_MEETING_LOCAL_QA: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: node scripts/vision-meeting-browser-qa-guard.cjs
+      - run: npx prisma migrate deploy
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test -c playwright.vision-meeting-qa.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vision-meeting-browser-qa
+          path: test-results/vision-meeting-intelligence
+          if-no-files-found: error
