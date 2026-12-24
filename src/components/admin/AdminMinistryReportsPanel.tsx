@@ -8,6 +8,7 @@ import {
   formatReportMonth,
   currentReportMonth,
   previousReportMonth,
+  isCovenantOrZncfReportGroup,
   type MinistryLeaderReport,
   type MinistryReportSummary,
   type MinistryReportTemplate,
@@ -78,7 +79,7 @@ export function AdminMinistryReportsPanel({ embedded = false }: { embedded?: boo
     }
 
     setSummary(summaryData.summary ?? null);
-    setReports(reportsData.reports ?? []);
+    setReports((reportsData.reports ?? []).filter((report: MinistryLeaderReport) => !isCovenantOrZncfReportGroup({ id: report.groupId, name: report.groupName })));
     setMessage(null);
 
     if (!selectedGroupId && summaryData.summary?.groups?.[0]) {

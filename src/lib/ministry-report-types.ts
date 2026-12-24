@@ -81,6 +81,7 @@ export const MINISTRY_REPORT_EXCLUDED_GROUP_IDS = new Set([
   ASSOCIATE_PASTOR_GROUP_ID,
   "group-pastors",
   TEAM_ZNCF_GROUP_ID,
+  "group-covenant-partners",
   "group-leaders",
   "group-team-lead",
 ]);
@@ -993,12 +994,19 @@ export function formatReportMonth(reportMonth: string) {
   });
 }
 
+/** Reporting exemptions only. Do not change membership, giving, or historic reports. */
+export function isCovenantOrZncfReportGroup(group: { id: string; name: string }) {
+  const name = group.name.trim().toLowerCase().replace(/\s+/g, " ");
+  return group.id === "group-covenant-partners" || group.id === TEAM_ZNCF_GROUP_ID ||
+    name === "covenant partners" || name === "zncf" || name === "team zncf";
+}
+
 export function isReportableMinistryGroup(group: {
   id: string;
   name: string;
   category: GroupCategory;
 }) {
-  if (MINISTRY_REPORT_EXCLUDED_GROUP_IDS.has(group.id)) {
+  if (isCovenantOrZncfReportGroup(group) || MINISTRY_REPORT_EXCLUDED_GROUP_IDS.has(group.id)) {
     return false;
   }
   if (MINISTRY_REPORT_SKIPPED_GROUP_IDS.has(group.id)) {

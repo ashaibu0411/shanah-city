@@ -1,5 +1,5 @@
 import { isPublicChurchDiscoveryEvent } from "../src/lib/public-church-events";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { auditThemeRoute, probesFor, writeRouteAudit } from "./theme-route-audit";
@@ -47,6 +47,81 @@ for (const [suite, routes] of bySuite) {
     }
   });
 }
+
+test("Leader reports exclude Covenant Partners and ZNCF without deleting historical reports", async ({ browser }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Isolated synthetic leader reporting fixtures only");
+  test.setTimeout(180_000);
+  const groupsPath=path.join(E2E_DATA,"groups.json");
+  const reportsPath=path.join(E2E_DATA,"ministry-leader-reports.json");
+  const originalGroups=readFileSync(groupsPath);
+  const originalReports=existsSync(reportsPath)?readFileSync(reportsPath):null;
+  const groups=JSON.parse(originalGroups.toString("utf8")) as Array<{id:string;name:string;memberIds:string[];adminIds:string[]}>;
+  const men=groups.find(g=>g.id==="group-men-legacy");
+  if(!men)throw new Error("Missing synthetic Men of Legacy group");
+  const lead=THEME_QA_WORKSPACE_LEADER;
+  const exclusions=[{id:"group-covenant-partners",name:"Covenant Partners"},{id:"group-team-zncf",name:"Team ZNCF"},{id:"synthetic-report-zncf",name:"ZNCF"}];
+  for(const {id,name} of exclusions){
+    let group=groups.find(g=>g.id===id);
+    if(!group){group={...men,id,name,memberIds:[],adminIds:[]};groups.push(group);}
+    group.memberIds=[...new Set([...group.memberIds,lead.id])];
+    group.adminIds=[...new Set([...group.adminIds,lead.id])];
+  }
+  const month="2026-11", now="2026-12-01T12:00:00.000Z";
+  const reports=[...exclusions,{id:men.id,name:men.name}].map(g=>({id:"synthetic-report-"+g.id,reportMonth:month,groupId:g.id,groupName:g.name,templateKey:"default",responses:{},status:"submitted",createdBy:lead.id,createdByName:"Synthetic Leader",submittedAt:now,createdAt:now,updatedAt:now}));
+  const leader=await browser.newContext(), pastor=await browser.newContext({viewport:{width:390,height:844}});
+  const headers={"x-forwarded-for":"192.0.2."+String(90+test.info().retry)};
+  try{
+    writeFileSync(groupsPath,JSON.stringify(groups,null,2));
+    writeFileSync(reportsPath,JSON.stringify(reports,null,2));
+    const before=readFileSync(reportsPath);
+    expect((await leader.request.post("/api/auth",{headers,data:{action:"signin",email:lead.email,password:lead.password}})).ok()).toBeTruthy();
+    const visible=await leader.request.get("/api/ministry-reports?reportMonth="+month);
+    expect(visible.ok()).toBeTruthy();
+    const data=await visible.json();
+    expect(data.leaderGroups.some((g:{id:string})=>g.id===men.id)).toBeTruthy();
+    for(const g of exclusions){
+      expect(data.leaderGroups.some((row:{id:string})=>row.id===g.id)).toBe(false);
+      expect(data.primaryLeaderGroups.some((row:{id:string})=>row.id===g.id)).toBe(false);
+      expect(data.reports.some((row:{groupId:string})=>row.groupId===g.id)).toBe(false);
+      const denied=await leader.request.post("/api/ministry-reports",{data:{action:"save",reportMonth:month,groupId:g.id,responses:{}}});
+      expect(denied.status()).toBe(400);
+    }
+    expect((await pastor.request.post("/api/auth",{headers,data:{action:"signin",email:THEME_QA_LEADER.email,password:THEME_QA_LEADER.password}})).ok()).toBeTruthy();
+    const summaryResponse=await pastor.request.get("/api/ministry-reports?summaryMonth="+month);
+    expect(summaryResponse.ok()).toBeTruthy();
+    const {summary}=await summaryResponse.json();
+    expect(summary.groups.some((row:{groupId:string;status:string})=>row.groupId===men.id&&row.status==="submitted")).toBeTruthy();
+    for(const g of exclusions){
+      expect(summary.groups.some((row:{groupId:string})=>row.groupId===g.id)).toBe(false);
+      const archived=await pastor.request.get("/api/ministry-reports?reportMonth="+month+"&groupId="+g.id);
+      expect(archived.ok()).toBeTruthy();
+      expect((await archived.json()).report.groupId).toBe(g.id);
+    }
+    const page=await pastor.newPage();
+    const artifacts=path.join(ARTIFACTS,"leader-report-exclusions");
+    mkdirSync(artifacts,{recursive:true});
+    await page.goto("/admin/reports?section=leaders",{waitUntil:"domcontentloaded"});
+    for(const view of [{name:"phone-light",width:390,height:844,theme:"light"},{name:"phone-dark",width:390,height:844,theme:"dark"},{name:"desktop-light",width:1280,height:900,theme:"light"},{name:"desktop-dark",width:1280,height:900,theme:"dark"}]){
+      await page.setViewportSize({width:view.width,height:view.height});
+      await page.evaluate(theme=>localStorage.setItem("shanah-app-theme",theme),view.theme);
+      await page.reload({waitUntil:"domcontentloaded"});
+      await expect(page.getByRole("heading",{name:"Ministry teams"})).toBeVisible({timeout:30000});
+      await page.getByLabel("Report month").fill(month);
+      await expect(page.getByRole("heading",{name:"Recent reports"})).toBeVisible({timeout:30000});
+      await expect(page.getByRole("button",{name:/Men of Legacy/}).first()).toBeVisible();
+      await expect(page.getByRole("button",{name:/Covenant Partners|ZNCF/i})).toHaveCount(0);
+      if(view.theme==="dark")await expect(page.locator("html")).toHaveClass(/dark/);
+      else await expect(page.locator("html")).not.toHaveClass(/dark/);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBeTruthy();
+      await page.screenshot({path:path.join(artifacts,view.name+".png"),fullPage:true});
+    }
+    expect(readFileSync(reportsPath).equals(before)).toBe(true);
+  }finally{
+    await leader.close();await pastor.close();
+    writeFileSync(groupsPath,originalGroups);
+    if(originalReports)writeFileSync(reportsPath,originalReports);else rmSync(reportsPath,{force:true});
+  }
+});
 
 test("public ministry directory keeps artwork, accessible navigation and selected ministry inquiries", async ({ browser }) => {
   test.setTimeout(150_000);
