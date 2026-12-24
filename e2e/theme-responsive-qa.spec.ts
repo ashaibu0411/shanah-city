@@ -1985,3 +1985,122 @@ test("My Workspaces is read-only and limited to current leader assignments and d
     } finally { await context.close(); }
   }
 });
+
+
+test("Men of Legacy performance targets, monthly reporting, and Senior Pastor oversight", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const artifacts = path.join(ARTIFACTS, "ministry-performance");
+  mkdirSync(artifacts,{recursive:true});
+  const api="/api/vision/performance", target="/leadership/vision/performance";
+  const owner=await browser.newContext({viewport:{width:390,height:844}});
+  const leader=await browser.newContext({viewport:{width:390,height:844}});
+  const denied=await browser.newContext();
+  try {
+    const anonymous=await denied.request.get(api);
+    expect(anonymous.status()).toBe(401);
+    expect(anonymous.headers()["cache-control"]).toContain("no-store");
+    const stranger=E2E_USERS.stranger;
+    expect((await denied.request.post("/api/auth",{data:{action:"signin",email:stranger.email,password:stranger.password}})).ok()).toBeTruthy();
+    expect((await denied.request.get(api)).status()).toBe(403);
+    expect((await denied.request.post(api,{data:{action:"set-targets",revision:0,values:{prayerMeetings:12}}})).status()).toBe(403);
+    const ownerPage=await owner.newPage();
+    await signIn(ownerPage);
+    const home=await owner.request.get("/api/home/workspaces");
+    expect(home.ok()).toBeTruthy();
+    expect((await home.json()).workspaces.some((row:{label:string;path:string})=>row.label==="Senior Pastor Workspace" && row.path==="/leadership/vision/workspaces")).toBeTruthy();
+    await ownerPage.goto("/leadership/vision/workspaces",{waitUntil:"domcontentloaded"});
+    const executive=ownerPage.getByRole("region",{name:"Executive performance"});
+    await expect(executive).toBeVisible();
+    await executive.getByRole("link",{name:/Men of Legacy performance & targets/}).click();
+    await expect(ownerPage).toHaveURL(/\/leadership\/vision\/performance$/,{timeout:30000});
+    const pastoral=ownerPage.getByRole("region",{name:"Pastoral targets"});
+    await expect(pastoral).toBeVisible({timeout:30000});
+    const before=await (await owner.request.get(api)).json();
+    expect(before.isOwner).toBe(true);
+    const month=["2027-03","2027-02","2027-01"].find(m=>!before.reports.some((r:{month:string})=>r.month===m));
+    if(!month) throw new Error("No unused synthetic reporting month");
+    await pastoral.getByLabel("Prayer meetings (annual)").fill("12");
+    await pastoral.getByLabel("Breakfast gatherings (annual)").fill("6");
+    await pastoral.getByLabel("Average men per Sunday service (monthly)").fill("25");
+    await pastoral.getByRole("button",{name:"Save pastoral targets"}).click();
+    await expect(ownerPage.getByRole("status").filter({hasText:"Pastoral targets saved."})).toBeVisible({timeout:30000});
+    const set=await (await owner.request.get(api)).json();
+    expect(set.targets.values).toMatchObject({prayerMeetings:12,breakfastMeetings:6,sundayAverage:25});
+    expect(set.targets.revision).toBe(before.targets.revision+1);
+    expect((await owner.request.post(api,{data:{action:"set-targets",revision:before.targets.revision,values:{prayerMeetings:1}}})).status()).toBe(409);
+    expect((await owner.request.post(api,{headers:{Origin:"https://untrusted.example"},data:{action:"set-targets",revision:set.targets.revision,values:{prayerMeetings:1}}})).status()).toBe(403);
+
+    const lead=THEME_QA_WORKSPACE_LEADER;
+    expect((await leader.request.post("/api/auth",{data:{action:"signin",email:lead.email,password:lead.password}})).ok()).toBeTruthy();
+    const leaderData=await (await leader.request.get(api)).json();
+    expect(leaderData.isOwner).toBe(false);
+    expect(leaderData.canReport).toBe(true);
+    expect((await leader.request.post(api,{data:{action:"set-targets",revision:set.targets.revision,values:{prayerMeetings:1}}})).status()).toBe(403);
+    expect((await leader.request.post(api,{data:{action:"submit",month:"2027-12",revision:0,values:{engagedMen:10},summary:"Synthetic future",blockers:"",nextSteps:""}})).status()).toBe(409);
+    const leaderPage=await leader.newPage();
+    await leaderPage.goto("/leadership/vision/workspaces?group=group-men-legacy",{waitUntil:"domcontentloaded"});
+    await leaderPage.getByRole("link",{name:/Open performance tracker/}).click();
+    await expect(leaderPage).toHaveURL(/\/leadership\/vision\/performance$/,{timeout:30000});
+    const report=leaderPage.getByRole("region",{name:"Monthly performance report"});
+    await expect(report).toBeVisible({timeout:30000});
+    await expect(leaderPage.getByRole("region",{name:"Pastoral targets"})).toHaveCount(0);
+    await report.getByLabel("Reporting month").selectOption(month);
+    await report.locator('input[name="prayerMeetings"]').fill("1");
+    await report.locator('input[name="prayerAttendance"]').fill("14");
+    await report.locator('input[name="breakfastMeetings"]').fill("0");
+    await report.locator('input[name="breakfastAttendance"]').fill("0");
+    await report.locator('input[name="sundayServices"]').fill("4");
+    await report.locator('input[name="sundayAttendance"]').fill("80");
+    await report.getByLabel("Monthly summary").fill("Synthetic report for isolated QA.");
+    await report.getByLabel("Next steps").fill("Synthetic planning.");
+    await report.getByRole("button",{name:"Save draft"}).click();
+    await expect(leaderPage.getByRole("status").filter({hasText:"Draft saved."})).toBeVisible({timeout:30000});
+    const saved=(await (await leader.request.get(api)).json()).reports.find((r:{month:string})=>r.month===month);
+    expect(saved.status).toBe("draft");
+    expect(saved.values).toMatchObject({prayerMeetings:1,breakfastMeetings:0,sundayServices:4,sundayAttendance:80});
+    expect(saved.values.engagedMen).toBeUndefined();
+    expect(saved.updatedById).toBeUndefined();
+    for(const view of [
+      {name:"phone-light",width:390,height:844,theme:"light"},
+      {name:"phone-dark",width:390,height:844,theme:"dark"},
+      {name:"desktop-light",width:1280,height:900,theme:"light"},
+      {name:"desktop-dark",width:1280,height:900,theme:"dark"},
+    ]){
+      for(const [name,p] of [["leader",leaderPage],["pastor",ownerPage]] as const){
+        await p.setViewportSize({width:view.width,height:view.height});
+        await p.evaluate(theme=>localStorage.setItem("shanah-app-theme",theme),view.theme);
+        await p.reload({waitUntil:"domcontentloaded"});
+        const r=p.getByRole("region",{name:"Monthly performance report"});
+        await expect(r).toBeVisible({timeout:30000});
+        await r.getByLabel("Reporting month").selectOption(month);
+        if(view.theme==="dark") await expect(p.locator("html")).toHaveClass(/dark/);
+        else await expect(p.locator("html")).not.toHaveClass(/dark/);
+        await p.evaluate(()=>document.fonts.ready);
+        expect(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy();
+        await p.screenshot({path:path.join(artifacts,name+"-"+view.name+".png"),fullPage:true});
+        await r.screenshot({path:path.join(artifacts,name+"-report-"+view.name+".png")});
+      }
+    }
+    await expect(report.locator('input[name="prayerMeetings"]')).toHaveValue("1");
+    await expect(report.locator('input[name="breakfastMeetings"]')).toHaveValue("0");
+    leaderPage.once("dialog",dialog=>dialog.accept());
+    await report.getByRole("button",{name:"Submit monthly report"}).click();
+    await expect(leaderPage.getByRole("status").filter({hasText:"Monthly report submitted"})).toBeVisible({timeout:30000});
+    const sent=(await (await leader.request.get(api)).json()).reports.find((r:{month:string})=>r.month===month);
+    expect(sent.status).toBe("submitted");
+    expect((await leader.request.post(api,{data:{action:"review",month,revision:sent.revision}})).status()).toBe(403);
+    expect((await leader.request.post(api,{data:{action:"save-draft",month,revision:sent.revision,values:{prayerMeetings:0},summary:"",blockers:"",nextSteps:""}})).status()).toBe(403);
+    await ownerPage.reload({waitUntil:"domcontentloaded"});
+    const ownerReport=ownerPage.getByRole("region",{name:"Monthly performance report"});
+    await expect(ownerReport).toBeVisible({timeout:30000});
+    await ownerReport.getByLabel("Reporting month").selectOption(month);
+    await expect(ownerReport.getByText("Submitted · awaiting review")).toBeVisible();
+    await expect(ownerReport.getByText("20",{exact:true})).toBeVisible();
+    await ownerReport.getByRole("button",{name:"Mark reviewed"}).click();
+    await expect(ownerPage.getByRole("status").filter({hasText:"Monthly report reviewed."})).toBeVisible({timeout:30000});
+    expect((await (await leader.request.get(api)).json()).reports.find((r:{month:string})=>r.month===month).status).toBe("reviewed");
+    await ownerPage.goto("/leadership/vision/workspaces",{waitUntil:"domcontentloaded"});
+    await expect(ownerPage.getByRole("region",{name:"Executive performance"})).toContainText((before.reports.filter((r:{status:string})=>r.status==="submitted"||r.status==="reviewed").length+1)+" / 12");
+    await ownerPage.screenshot({path:path.join(artifacts,"executive-reviewed.png"),fullPage:true});
+  } finally {await denied.close();await leader.close();await owner.close();}
+});
