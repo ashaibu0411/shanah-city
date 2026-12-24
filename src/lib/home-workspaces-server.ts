@@ -88,7 +88,7 @@ export async function getHomeWorkspaces(user: PublicMember): Promise<HomeWorkspa
   const departmentItems = visible.slice();
   if (finance) visible.push({ path: "/finance", label: "Finance Workspace", description: "Your authorized Finance Team tasks", iconPath: "/give" });
   const hasVision = owner || (await visionAccessibleMinistries(user.id, false).catch(() => new Set<string>())).size > 0;
-  if (hasVision) visible.push({ path: "/leadership/vision/workspaces", label: "My Ministry Vision", description: "2027 goals, assignments and progress", iconPath: "/calendar" });
+  if (hasVision) visible.push({ path: "/leadership/vision/workspaces", label: owner ? "Senior Pastor Workspace" : "My Ministry Vision", description: owner ? "Churchwide departmental oversight and performance" : "2027 goals, assignments and progress", iconPath: "/calendar" });
   if (owner || finance || assignments.length > 0 || isApprovedMinistryLeader(user.id, groups) || hasVision) {
     if (await canOpenWorkspaceAppGuide(user)) {
       visible.push({ path: "/leadership/ask-shepherd", label: "Ask Shepherd", description: "Step-by-step help with your workspace", iconPath: "/devotions" });

@@ -201,6 +201,7 @@ const CRITICAL_PATHS = new Set([
   "/follow-up",
   "/marriage",
   "/leadership/vision",
+  "/leadership/vision/performance",
   "/bible",
   "/devotions",
 ]);
