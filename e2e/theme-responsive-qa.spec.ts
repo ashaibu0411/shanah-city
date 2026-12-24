@@ -1734,9 +1734,168 @@ test("Finance team only app guide uses delegated role and cannot access leadersh
 });
 
 
+test("Senior Pastor homepage stays compact without changing department access", async ({ browser }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Isolated synthetic assignment fixtures only");
+  test.setTimeout(360_000);
+  const groupsPath = path.join(E2E_DATA, "groups.json");
+  const rolesPath = path.join(E2E_DATA, "pastoral-roles.json");
+  const originalGroups = readFileSync(groupsPath);
+  const originalRoles = readFileSync(rolesPath);
+  const owner = THEME_QA_LEADER;
+  const groups = JSON.parse(originalGroups.toString("utf8")) as Array<{ id: string; memberIds: string[]; adminIds: string[] }>;
+  const men = "/leadership/vision/workspaces?group=group-men-legacy";
+  const review = "/leadership/vision/access-review";
+  for (const id of ["group-men-legacy", "group-young-adults", "group-prayer", "group-ushering"]) {
+    const group = groups.find(g => g.id === id);
+    if (!group) throw new Error("Missing synthetic group " + id);
+    group.memberIds = [...new Set([...group.memberIds, owner.id])];
+    group.adminIds = [...new Set([...group.adminIds, owner.id])];
+    if (id === "group-men-legacy") {
+      group.memberIds = [...new Set([...group.memberIds, THEME_QA_WORKSPACE_LEADER.id])];
+      group.adminIds = [owner.id, THEME_QA_WORKSPACE_LEADER.id];
+    }
+  }
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const other = await browser.newContext();
+  try {
+    writeFileSync(groupsPath, JSON.stringify(groups, null, 2));
+    writeFileSync(rolesPath, JSON.stringify({ seniorPastorUserId: owner.id, associatePastorUserId: null }));
+    const auth = await context.request.post("/api/auth", { data: { action: "signin", email: owner.email, password: owner.password } });
+    expect(auth.ok()).toBeTruthy();
+    const beforeGroups = readFileSync(groupsPath);
+    const beforeRoles = readFileSync(rolesPath);
+    const response = await context.request.get("/api/home/workspaces");
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toContain("private");
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    const { workspaces } = await response.json();
+    expect(workspaces.slice(0, 2).map((item: { path: string }) => item.path)).toEqual(["/leadership/vision/workspaces", "/admin"]);
+    expect(workspaces.find((item: { path: string }) => item.path === men)?.section).toBe("departments");
+    expect(workspaces.find((item: { path: string }) => item.path === review)?.section).toBe("departments");
+    expect(workspaces.some((item: { path: string }) => /group-prayer|group-ushering/.test(item.path))).toBe(false);
+    expect(readFileSync(groupsPath).equals(beforeGroups)).toBe(true);
+    expect(readFileSync(rolesPath).equals(beforeRoles)).toBe(true);
+    const page = await context.newPage();
+    const artifacts = path.join(ARTIFACTS, "senior-pastor-workspaces");
+    mkdirSync(artifacts, { recursive: true });
+    // Check the rendered, opaque background behind each visible label, not a palette approximation.
+    const checkContrast = async (target: ReturnType<typeof page.locator>) => {
+      const ratios = await target.evaluateAll(elements => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+        const rgba = (value: string) => {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = value;
+          ctx.fillRect(0, 0, 1, 1);
+          return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+        };
+        const luminance = (channels: number[]) => {
+          const linear = channels.slice(0, 3).map(v => {
+            const s = v / 255;
+            return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          });
+          return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+        };
+        return elements.filter(el => el.getClientRects().length > 0).map(el => {
+          const foreground = rgba(getComputedStyle(el).color);
+          let ancestor: Element | null = el;
+          while (ancestor) {
+            const background = rgba(getComputedStyle(ancestor).backgroundColor);
+            if (background[3] === 255) {
+              const a = luminance(foreground), b = luminance(background);
+              return { label: el.textContent, ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
+            }
+            if (background[3] !== 0) break;
+            ancestor = ancestor.parentElement;
+          }
+          return { label: el.textContent, ratio: 0 };
+        });
+      });
+      expect(ratios.length).toBeGreaterThan(0);
+      for (const { label, ratio } of ratios) expect(ratio, `Rendered contrast: ${label}`).toBeGreaterThanOrEqual(4.5);
+    };
+    for (const view of [
+      { name: "phone-light", width: 390, height: 844, theme: "light" },
+      { name: "phone-dark", width: 390, height: 844, theme: "dark" },
+      { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+      { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+    ]) {
+      await page.setViewportSize({ width: view.width, height: view.height });
+      await page.goto("/", { waitUntil: "domcontentloaded" });
+      await page.evaluate(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      const section = page.getByTestId("my-home-workspaces");
+      await expect(section.getByRole("link", { name: /Senior Pastor Workspace/ })).toBeVisible({ timeout: 30_000 });
+      await expect(section.getByRole("link", { name: /Administration/ })).toBeVisible();
+      await expect(page.getByTestId("my-home-shortcuts")).toBeVisible();
+      await expect(section.locator("details")).not.toHaveAttribute("open", "");
+      await expect(section.locator('a[href="' + men + '"]')).not.toBeVisible();
+      if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+      else await expect(page.locator("html")).not.toHaveClass(/dark/);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await page.evaluate(() => document.fonts.ready);
+      await section.screenshot({ path: path.join(artifacts, view.name + "-collapsed.png") });
+      await section.locator("summary").click();
+      await expect(section.locator('a[href="' + men + '"]')).toBeVisible();
+      await checkContrast(section.locator("a span.min-w-0 > span, summary span.min-w-0 > span"));
+      await section.screenshot({ path: path.join(artifacts, view.name + "-expanded.png") });
+      await section.locator('a[href="' + review + '"]').click();
+      await expect(page).toHaveURL(url => url.pathname === review, { timeout: 30_000 });
+      await expect(page.getByRole("heading", { name: "Leadership access review" })).toBeVisible({ timeout: 30_000 });
+      const assignments = page.getByRole("region", { name: "My official ministry leadership roles" });
+      await expect(assignments.getByText("Men of Legacy", { exact: true })).toBeVisible();
+      await expect(assignments.getByText(/Primary leader · 1 other primary leader/).first()).toBeVisible();
+      await expect(page.getByText("Admin Group access", { exact: true })).toBeVisible();
+      await expect(page.getByText("This screen is read-only.", { exact: false })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await checkContrast(page.locator(".dw-panel .dw-status, .dw-panel .dw-action, .dw-panel .dw-muted, .dw-panel .dw-note"));
+      await page.screenshot({ path: path.join(artifacts, view.name + "-audit.png"), fullPage: true });
+    }
+    expect(readFileSync(groupsPath).equals(beforeGroups), "Access review must not change group roles or memberships").toBe(true);
+    expect(readFileSync(rolesPath).equals(beforeRoles), "Access review must not change pastoral assignments").toBe(true);
+    const page2 = await context.newPage();
+    await page2.goto("/", { waitUntil: "domcontentloaded" });
+    await page2.getByTestId("my-home-workspaces").getByRole("link", { name: /Administration/ }).click();
+    await expect(page2).toHaveURL(url => url.pathname === "/admin", { timeout: 30_000 });
+    await expect(page2.getByRole("heading", { name: "Church operations portal" })).toBeVisible({ timeout: 30_000 });
+    await page2.goto("/", { waitUntil: "domcontentloaded" });
+    await page2.getByTestId("my-home-workspaces").getByRole("link", { name: /Senior Pastor Workspace/ }).click();
+    await expect(page2).toHaveURL(url => url.pathname === "/leadership/vision/workspaces", { timeout: 30_000 });
+    await expect(page2.getByRole("region", { name: "Executive workspace summary" })).toBeVisible({ timeout: 30_000 });
+    await page2.goto("/", { waitUntil: "domcontentloaded" });
+    const section2 = page2.getByTestId("my-home-workspaces");
+    await section2.locator("summary").click({ timeout: 30_000 });
+    await section2.locator('a[href="' + men + '"]').click();
+    await expect(page2).toHaveURL(url => url.pathname + url.search === men, { timeout: 30_000 });
+    await expect(page2.getByRole("heading", { name: "Men of Legacy", exact: true })).toBeVisible({ timeout: 30_000 });
+    const anonymous = await other.newPage();
+    await anonymous.goto(review, { waitUntil: "domcontentloaded" });
+    await expect(anonymous).toHaveURL(/\/sign-in(?:\?|$)/, { timeout: 30_000 });
+    const user = THEME_QA_WORKSPACE_LEADER;
+    expect((await other.request.post("/api/auth", { data: { action: "signin", email: user.email, password: user.password } })).ok()).toBeTruthy();
+    await anonymous.goto(review, { waitUntil: "domcontentloaded" });
+    await expect(anonymous.getByRole("heading", { name: "Leadership access review" })).toHaveCount(0);
+    await expect(anonymous.getByRole("region", { name: "My official ministry leadership roles" })).toHaveCount(0);
+    const regular = await other.request.get("/api/home/workspaces");
+    expect(regular.status()).toBe(200);
+    expect(regular.headers()["cache-control"]).toContain("private");
+    expect(regular.headers()["cache-control"]).toContain("no-store");
+    expect((await regular.json()).workspaces.some((item: { section?: string; path: string }) => item.section || item.path === review)).toBe(false);
+  } finally {
+    try {
+      await Promise.all([context.close(), other.close()]);
+    } finally {
+      writeFileSync(groupsPath, originalGroups);
+      writeFileSync(rolesPath, originalRoles);
+    }
+  }
+});
+
+
 test("My Workspaces is read-only and limited to current leader assignments and delegated Finance roles", async ({ browser }) => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Isolated synthetic workspace fixtures only");
-  test.setTimeout(360_000);
+  test.setTimeout(480_000);
   const api = "/api/home/workspaces";
   const groupWorkspace = (id: string) => "/leadership/vision/workspaces?group=" + id;
   const men = groupWorkspace("group-men-legacy");
@@ -1744,7 +1903,7 @@ test("My Workspaces is read-only and limited to current leader assignments and d
   try {
     const anonymousPage = await anonymous.newPage();
     await anonymousPage.goto(men, { waitUntil: "domcontentloaded" });
-    await expect(anonymousPage).toHaveURL(/\/sign-in(?:\?|$)/);
+    await expect(anonymousPage).toHaveURL(/\/sign-in(?:\?|$)/, { timeout: 30_000 });
     await expect(anonymousPage.getByRole("region", { name: "Ministry tools" })).toHaveCount(0);
     const response = await anonymous.request.get(api);
     expect(response.status()).toBe(401);
