@@ -1,4 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 /**
  * Synthetic stand-in used only when MARRIAGE_E2E_ISOLATED=1.
@@ -82,6 +84,11 @@ const leadershipMeetings = [
 // Synthetic performance records are kept only inside this isolated adapter.
 // No database connection or production targets are used.
 const performancePlanId = "theme-qa-vision-b";
+// Only the isolated browser fixture can vary this synthetic plan status.
+function syntheticPerformancePlanStatus() {
+  try { return readFileSync(join(process.cwd(), ".e2e-isolated", "data", "vision-performance-plan-status.txt"), "utf8") === "draft" ? "draft" : "approved"; }
+  catch { return "approved"; }
+}
 type IsolatedPerformanceRecord = Record<string, unknown> & { planId: string; revision: number };
 let syntheticPerformanceTarget: IsolatedPerformanceRecord | null = null;
 const syntheticPerformanceReports = new Map<string, IsolatedPerformanceRecord>();
@@ -194,7 +201,7 @@ function isolatedModel(model: string) {
             const performanceQuery = args as { where?: { year_ministryKey?: { year: number; ministryKey: string } }; select?: { assignments?: { where?: {userId?: string} } } } | undefined;
             if (model === "visionPlan" && performanceQuery?.where?.year_ministryKey?.year === 2027 && performanceQuery.where.year_ministryKey.ministryKey === "men") {
               const userId = performanceQuery.select?.assignments?.where?.userId;
-              return { id: performancePlanId, status: "approved", assignments: userId === "theme-qa-workspace-leader" ? [{userId}] : [] };
+              return { id: performancePlanId, status: syntheticPerformancePlanStatus(), assignments: userId === "theme-qa-workspace-leader" ? [{userId}] : [] };
             }
             const id = fixtureId(args);
             const rosterQuery = args as { where?: { id?: string }; select?: { memberIds?: boolean } } | undefined;
