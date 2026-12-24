@@ -15,6 +15,8 @@ import { visionAccessibleMinistries } from "@/lib/vision-workspace-access";
 
 export type HomeWorkspace = { path: string; label: string; description: string; iconPath: string };
 
+// Prayer and Ushering retain their normal groups, not leadership workspaces.
+const excludedWorkspaceIds = new Set(["group-prayer", "group-ushering"]);
 const officialIds = new Set(CHURCH_MINISTRY_GROUPS.filter(group =>
   ["ministry", "choir", "youth"].includes(group.category) &&
   ![LEADERS_GROUP_ID, PASTORS_GROUP_ID].includes(group.id),
@@ -26,7 +28,7 @@ export function ministryWorkspacePath(groupId: string) {
 
 function isAssignedMinistryLeader(group: Group, userId: string) {
   const configuredIds = [getConfiguredWorshipGroupId(), getConfiguredKidsGroupId(), getConfiguredFrontLinersGroupId(), getConfiguredFollowUpGroupId()];
-  return /^[A-Za-z0-9_-]{1,100}$/.test(group.id) &&
+  return !excludedWorkspaceIds.has(group.id) && /^[A-Za-z0-9_-]{1,100}$/.test(group.id) &&
     (group.isSystem && officialIds.has(group.id) || configuredIds.includes(group.id)) &&
     isGroupMember(group, userId) && isGroupLeaderOrAssistant(group, userId);
 }
@@ -36,7 +38,7 @@ export function visionKeyForMinistryGroup(groupId: string): string | undefined {
   const keys = new Map([
     ["group-men-legacy", "men"], ["group-shanah-ladies", "women"],
     ["group-shanah-power-couples", "power-couples"], ["group-young-adults", "young-adults"],
-    ["group-choir", "worship"], ["group-kids", "kids"], ["group-teens", "kids"],
+    ["group-choir", "worship"], ["group-kids", "kids"], ["group-teens", "teens"],
   ]);
   return keys.get(groupId);
 }
@@ -67,19 +69,19 @@ export async function getHomeWorkspaces(user: PublicMember): Promise<HomeWorkspa
   const owner = pastoral?.seniorPastorUserId === user.id;
   const configured = [
     { id: getConfiguredWorshipGroupId(), path: "/worship", label: "Worship Workspace", description: "Setlists, rehearsals and team schedules", iconPath: "/groups", allowed: async () => { const p = await getWorshipPermissions(user); return p.canAccessWorshipPlanner && p.canManageWorshipPlan; } },
-    { id: getConfiguredKidsGroupId(), path: "/kids-ministry", label: "Kids Ministry Workspace", description: "Lessons, classrooms and team management", iconPath: "/groups", allowed: async () => { const p = await getKidsMinistryPermissions(user); return p.canAccessKidsMinistry && p.canManageKidsMinistry; } },
+    { id: getConfiguredKidsGroupId(), path: "/kids-ministry", label: "Shanah Kids Workspace", description: "Lessons, classrooms and team management", iconPath: "/groups", allowed: async () => { const p = await getKidsMinistryPermissions(user); return p.canAccessKidsMinistry && p.canManageKidsMinistry; } },
     { id: getConfiguredFrontLinersGroupId(), path: "/frontliners", label: "FrontLiners", description: "Service teams and scheduling", iconPath: "/groups", allowed: async () => { const p = await getFrontLinersPermissions(user); return p.canAccessFrontLiners && p.canManageFrontLiners; } },
     { id: getConfiguredFollowUpGroupId(), path: "/follow-up/guests", label: "Follow-Up Workspace", description: "Guest follow-up and assignments", iconPath: "/groups", allowed: async () => { const p = await getFollowUpPermissions(user); return p.canAccessFollowUp && p.canManageFollowUp; } },
   ];
   const assignments = groups.filter(group => isAssignedMinistryLeader(group, user.id));
   const visible = (await Promise.all(assignments.map(async group => {
     if (await isMemberTrainingRequired(user.id, group).catch(() => true)) return null;
-    const dedicated = configured.find(item => item.id === group.id);
+    const dedicated = group.id === "group-teens" ? undefined : configured.find(item => item.id === group.id);
     if (dedicated && await dedicated.allowed().catch(() => false)) {
       const { path, label, description, iconPath } = dedicated;
       return { path, label, description, iconPath };
     }
-    return { path: ministryWorkspacePath(group.id), label: group.name, description: "Leadership dashboard, goals and ministry tools", iconPath: "/groups" };
+    return { path: ministryWorkspacePath(group.id), label: group.id === "group-teens" ? "Shanah Teens" : group.name, description: "Leadership dashboard, goals and ministry tools", iconPath: "/groups" };
   }))).filter((item): item is HomeWorkspace => item !== null)
     .sort((a, b) => a.label.localeCompare(b.label));
   if (finance) visible.push({ path: "/finance", label: "Finance Workspace", description: "Your authorized Finance Team tasks", iconPath: "/give" });

@@ -26,6 +26,7 @@ export const VISION_MINISTRIES = [
   { key: "worship", title: "2027 Shanah Worship Ministry Vision & Leadership Plan" },
   { key: "young-adults", title: "2027 Young Adults Ministry Vision & Leadership Plan" },
   { key: "kids", title: "2027 Shanah Kids Ministry Vision & Leadership Plan" },
+  { key: "teens", title: "2027 Shanah Teens Ministry Vision & Leadership Plan" },
   { key: "men", title: "2027 Men of Legacy Ministry Vision & Leadership Plan" },
   { key: "women", title: "2027 Transformed Women Ministry Vision & Leadership Plan" },
   { key: "power-couples", title: "2027 Power Couples Ministry Vision & Leadership Plan" },

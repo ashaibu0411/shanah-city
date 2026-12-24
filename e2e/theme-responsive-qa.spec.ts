@@ -1736,7 +1736,7 @@ test("Finance team only app guide uses delegated role and cannot access leadersh
 
 test("My Workspaces is read-only and limited to current leader assignments and delegated Finance roles", async ({ browser }) => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Isolated synthetic workspace fixtures only");
-  test.setTimeout(300_000);
+  test.setTimeout(360_000);
   const api = "/api/home/workspaces";
   const groupWorkspace = (id: string) => "/leadership/vision/workspaces?group=" + id;
   const men = groupWorkspace("group-men-legacy");
@@ -1812,7 +1812,7 @@ test("My Workspaces is read-only and limited to current leader assignments and d
   const artifacts = path.join(ARTIFACTS, "my-home-workspaces");
   mkdirSync(artifacts, { recursive: true });
   for (const fixture of [
-    { name: "leader", user: THEME_QA_WORKSPACE_LEADER, paths: ["/worship", groupWorkspace("group-young-adults"), men, groupWorkspace("group-prayer"), "/leadership/vision/workspaces", "/leadership/ask-shepherd"] },
+    { name: "leader", user: THEME_QA_WORKSPACE_LEADER, paths: ["/worship", groupWorkspace("group-young-adults"), men, groupWorkspace("group-teens"), "/leadership/vision/workspaces", "/leadership/ask-shepherd"] },
     { name: "finance", user: THEME_QA_FINANCE_GUIDE_COUNTER, paths: ["/finance", "/leadership/ask-shepherd"] },
   ]) {
     // One isolated sign-in per actor, not one per screenshot. Avoid exhausting auth rate limits.
@@ -1854,7 +1854,7 @@ test("My Workspaces is read-only and limited to current leader assignments and d
         await page.screenshot({ path: path.join(artifacts, fixture.name + "-" + view.name + "-home.png"), fullPage: true });
         if (fixture.name === "leader") {
           await section.locator('a[href="' + men + '"]').click();
-          await expect(page).toHaveURL(url => url.pathname + url.search === men);
+          await expect(page).toHaveURL(url => url.pathname + url.search === men, { timeout: 30_000 });
           await expect(page.getByRole("heading", { name: "Men of Legacy", exact: true })).toBeVisible();
           await expect(page.getByRole("heading", { name: "Ministry vision & annual goals" })).toBeVisible();
           await expect(page.getByText("Synthetic monthly men's prayer", { exact: true })).toBeVisible();
@@ -1872,13 +1872,13 @@ test("My Workspaces is read-only and limited to current leader assignments and d
           expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
           await page.evaluate(() => document.fonts.ready);
           await page.screenshot({ path: path.join(departmentArtifacts, "men-" + view.name + ".png"), fullPage: true });
-          await page.goto(groupWorkspace("group-prayer"), { waitUntil: "domcontentloaded" });
-          await expect(page.getByRole("heading", { name: "Prayer Ministry", exact: true })).toBeVisible();
+          await page.goto(groupWorkspace("group-teens"), { waitUntil: "domcontentloaded" });
+          await expect(page.getByRole("heading", { name: "Shanah Teens", exact: true })).toBeVisible();
           await expect(page.getByText(/A 2027 ministry vision is not available to your account/)).toBeVisible();
           await expect(page.getByRole("region", { name: "Task summary" })).toHaveCount(0);
           await expect(page.getByRole("link", { name: /Open vision document/ })).toHaveCount(0);
           await expect(page.getByRole("region", { name: "Ministry tools" })).toBeVisible();
-          await page.screenshot({ path: path.join(departmentArtifacts, "prayer-" + view.name + ".png"), fullPage: true });
+          await page.screenshot({ path: path.join(departmentArtifacts, "teens-" + view.name + ".png"), fullPage: true });
           await page.goto("/", { waitUntil: "domcontentloaded" });
         }
       }
@@ -1893,8 +1893,11 @@ test("My Workspaces is read-only and limited to current leader assignments and d
           await expect(page.getByRole("link", { name: /Transformed Women/ })).toHaveCount(0);
         }
         if (href === men) {
-          await page.getByRole("region", { name: "Ministry tools" }).getByRole("link", { name: /Ministry group/ }).click();
-          await expect(page).toHaveURL(url => url.pathname === "/groups/group-men-legacy");
+          await page.waitForLoadState("load");
+          const groupLink = page.getByRole("region", { name: "Ministry tools" }).getByRole("link", { name: /Ministry group/ });
+          await expect(groupLink).toHaveAttribute("href", "/groups/group-men-legacy");
+          await groupLink.click();
+          await expect(page).toHaveURL(url => url.pathname === "/groups/group-men-legacy", { timeout: 30_000 });
           await expect(page.getByText("Men of Legacy", { exact: true }).first()).toBeVisible();
         }
         if (href === groupWorkspace("group-young-adults")) {
@@ -1903,14 +1906,80 @@ test("My Workspaces is read-only and limited to current leader assignments and d
         }
         await page.goto("/", { waitUntil: "domcontentloaded" });
       }
-      for (const id of fixture.name === "leader" ? ["group-shanah-ladies", "group-kids", "group-admin"] : ["group-men-legacy"]) {
+      for (const id of fixture.name === "leader" ? ["group-shanah-ladies", "group-kids", "group-prayer", "group-ushering", "group-admin"] : ["group-men-legacy"]) {
         await page.goto(groupWorkspace(id), { waitUntil: "domcontentloaded" });
         await expect(page.getByRole("region", { name: "Ministry tools" })).toHaveCount(0);
         await expect(page.getByRole("link", { name: /Open vision document/ })).toHaveCount(0);
       }
+      if (fixture.name === "leader") {
+        // Prayer and Ushering remain ordinary group pages. No workspace even for assigned leaders.
+        for (const [id, name] of [["group-prayer", "Prayer Ministry"], ["group-ushering", "Ushering Ministry"]]) {
+          await page.goto("/groups/" + id, { waitUntil: "domcontentloaded" });
+          await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+        }
+        // The initial assertions prove the Kids training gate. Simulate completed
+        // training for the exact synthetic fixture only, then restore the file.
+        const readinessPath = path.join(E2E_DATA, "ministry-readiness-completions.json");
+        const readinessBefore = readFileSync(readinessPath);
+        const readinessRows = JSON.parse(readinessBefore.toString("utf8")) as Array<{ id: string }>;
+        try {
+          writeFileSync(readinessPath, JSON.stringify(readinessRows.filter(row => row.id !== "theme-qa-workspace-training-required"), null, 2));
+          const ready = await context.request.get(api);
+          expect(ready.status()).toBe(200);
+          const readyPaths = (await ready.json()).workspaces.map((entry: { path: string }) => entry.path);
+          expect(readyPaths.sort()).toEqual([...fixture.paths, "/kids-ministry"].sort());
+          for (const view of [
+            { name: "phone-light", width: 390, height: 844, theme: "light" },
+            { name: "phone-dark", width: 390, height: 844, theme: "dark" },
+            { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+            { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+          ]) {
+            await page.setViewportSize({ width: view.width, height: view.height });
+            // The authenticated client loads workspaces asynchronously. Set the
+            // theme on the preceding same-origin page, then navigate only once
+            // and verify the browser's actual fresh response before inspecting UI.
+            await page.evaluate(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+            const freshWorkspaces = page.waitForResponse(response =>
+              new URL(response.url()).pathname === api && response.request().method() === "GET",
+              { timeout: 45_000 },
+            );
+            await page.goto("/", { waitUntil: "domcontentloaded" });
+            const browserResponse = await freshWorkspaces;
+            expect(browserResponse.status(), "Browser workspace API status").toBe(200);
+            const browserPaths = (await browserResponse.json()).workspaces.map((entry: { path: string }) => entry.path);
+            expect(browserPaths.sort()).toEqual([...readyPaths].sort());
+            await expect(section.locator("a")).toHaveCount(readyPaths.length, { timeout: 30_000 });
+            for (const href of readyPaths) await expect(section.locator('a[href="' + href + '"]')).toBeVisible();
+            await expect(section.getByRole("link", { name: /Shanah Kids Workspace/ })).toBeVisible();
+            await expect(section.getByRole("link", { name: /Shanah Teens/ })).toBeVisible();
+            await expect(section.getByRole("link", { name: /Prayer Ministry|Ushering Ministry/ })).toHaveCount(0);
+            if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+            else await expect(page.locator("html")).not.toHaveClass(/dark/);
+            await page.evaluate(() => document.fonts.ready);
+            await section.screenshot({ path: path.join(artifacts, "kids-teens-" + view.name + ".png") });
+            // The isolated dev server may compile a route on first navigation.
+            // Keep the real click and exact target assertion; allow compilation time.
+            await page.waitForLoadState("load");
+            const kidsLink = section.getByRole("link", { name: /Shanah Kids Workspace/ });
+            await expect(kidsLink).toHaveAttribute("href", "/kids-ministry");
+            await kidsLink.click();
+            await expect(page).toHaveURL(url => url.pathname === "/kids-ministry", { timeout: 30_000 });
+            await expect(page.getByRole("heading", { name: "Shanah Kids", exact: true })).toBeVisible({ timeout: 30_000 });
+            if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+            else await expect(page.locator("html")).not.toHaveClass(/dark/);
+            await page.evaluate(() => document.fonts.ready);
+            await page.screenshot({ path: path.join(ARTIFACTS, "department-home-workspaces", "kids-" + view.name + ".png"), fullPage: true });
+            await page.goto(groupWorkspace("group-kids"), { waitUntil: "domcontentloaded" });
+            await expect(page.getByRole("link", { name: /Open vision document/ })).toHaveAttribute("href", "/leadership/vision/theme-qa-vision-kids");
+            await page.goto(groupWorkspace("group-teens"), { waitUntil: "domcontentloaded" });
+            await expect(page.getByRole("heading", { name: "Shanah Teens", exact: true })).toBeVisible();
+            await expect(page.getByRole("link", { name: /Open vision document/ })).toHaveCount(0);
+          }
+        } finally { writeFileSync(readinessPath, readinessBefore); }
+      }
       await page.goto("/", { waitUntil: "domcontentloaded" });
       await section.getByRole("link", { name: /Ask Shepherd/ }).click();
-      await expect(page).toHaveURL(/\/leadership\/ask-shepherd$/);
+      await expect(page).toHaveURL(/\/leadership\/ask-shepherd$/, { timeout: 30_000 });
       await expect(page.getByLabel("Topic")).toBeVisible({ timeout: 30_000 });
       if (fixture.name === "finance") await expect(page.getByText("Private help for your Finance Team role")).toBeVisible();
     } finally { await context.close(); }
