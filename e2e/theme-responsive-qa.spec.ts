@@ -1935,9 +1935,21 @@ test("My Workspaces is read-only and limited to current leader assignments and d
             { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
           ]) {
             await page.setViewportSize({ width: view.width, height: view.height });
-            await page.goto("/", { waitUntil: "domcontentloaded" });
+            // The authenticated client loads workspaces asynchronously. Set the
+            // theme on the preceding same-origin page, then navigate only once
+            // and verify the browser's actual fresh response before inspecting UI.
             await page.evaluate(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
-            await page.reload({ waitUntil: "domcontentloaded" });
+            const freshWorkspaces = page.waitForResponse(response =>
+              new URL(response.url()).pathname === api && response.request().method() === "GET",
+              { timeout: 45_000 },
+            );
+            await page.goto("/", { waitUntil: "domcontentloaded" });
+            const browserResponse = await freshWorkspaces;
+            expect(browserResponse.status(), "Browser workspace API status").toBe(200);
+            const browserPaths = (await browserResponse.json()).workspaces.map((entry: { path: string }) => entry.path);
+            expect(browserPaths.sort()).toEqual([...readyPaths].sort());
+            await expect(section.locator("a")).toHaveCount(readyPaths.length, { timeout: 30_000 });
+            for (const href of readyPaths) await expect(section.locator('a[href="' + href + '"]')).toBeVisible();
             await expect(section.getByRole("link", { name: /Shanah Kids Workspace/ })).toBeVisible();
             await expect(section.getByRole("link", { name: /Shanah Teens/ })).toBeVisible();
             await expect(section.getByRole("link", { name: /Prayer Ministry|Ushering Ministry/ })).toHaveCount(0);
