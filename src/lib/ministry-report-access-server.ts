@@ -5,6 +5,7 @@ import { getMinistryManagementPermissions } from "@/lib/ministry-management-acce
 import {
   getReportTemplateForGroup,
   isReportableMinistryGroup,
+  officialReportingHasBegun,
   type MinistryLeaderReport,
 } from "@/lib/ministry-report-types";
 
@@ -43,7 +44,7 @@ export async function getPrimaryLeaderMinistryGroups(userId: string) {
 }
 
 export async function canShowLeaderReportHomeBanner(user: Pick<PublicMember, "id"> | null) {
-  if (!user) return false;
+  if (!user || !officialReportingHasBegun()) return false;
   const groups = await getPrimaryLeaderMinistryGroups(user.id);
   return groups.length > 0;
 }
@@ -82,7 +83,7 @@ export async function getMinistryReportPermissions(user: Pick<PublicMember, "id"
 
   return {
     canSubmitMinistryReports: leaderGroups.length > 0,
-    canShowLeaderReportHomeBanner: primaryLeaderGroups.length > 0,
+    canShowLeaderReportHomeBanner: officialReportingHasBegun() && primaryLeaderGroups.length > 0,
     canManageMinistry: management.canManageMinistry,
     canReviewMinistryReports: management.canReviewMinistryReports,
     leaderMinistryGroups: leaderGroups.map((group) => ({

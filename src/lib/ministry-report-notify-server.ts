@@ -15,7 +15,8 @@ import {
 import {
   formatReportMonth,
   isReportableMinistryGroup,
-  previousReportMonth,
+  dueOfficialReportMonth,
+  FIRST_OFFICIAL_REPORT_MONTH,
 } from "@/lib/ministry-report-types";
 import { notifyNewMessage, sendPushToUsers } from "@/lib/push-server";
 
@@ -102,7 +103,7 @@ function buildLeaderReminderMessage(input: {
   const firstName = leaderFirstName(input.recipientName);
   const base = appBaseUrl();
 
-  let message = `Hi ${firstName},\n\nThis is your monthly reminder to submit your ${monthLabel} ministry report. Please submit by the 5th.\n\n`;
+  let message = `Hi ${firstName},\n\nThis is your monthly reminder to submit your ${monthLabel} ministry report. ${input.reportMonth === FIRST_OFFICIAL_REPORT_MONTH ? "The first official deadline is January 31, 2027." : "Please submit by the 5th."}\n\n`;
 
   if (input.groups.length === 1) {
     const group = input.groups[0];
@@ -144,16 +145,18 @@ export async function processLeaderReportReminders(reference = new Date()) {
   const denver = getZonedDateParts(reference);
   const day = Number(denver.day);
 
-  if (day !== 1) {
+  // January already receives its first deadline reminder on January 31.
+  if ((day !== 1 && denver.dateKey !== "2027-01-31") || denver.dateKey === "2027-02-01") {
     return {
       sent: 0,
       skipped: true,
-      reason: "not_first_of_month",
+      reason: "outside_leader_reminder_window",
       denverDate: denver.dateKey,
     };
   }
 
-  const reportMonth = previousReportMonth(reference);
+  const reportMonth = dueOfficialReportMonth(reference);
+  if (!reportMonth) return { sent: 0, skipped: true, reason: "before_official_reporting", denverDate: denver.dateKey };
   const targets = await getReportableMinistryLeaderTargets();
   if (targets.length === 0) {
     return {
@@ -238,7 +241,8 @@ export async function processPastoralReportDigest(reference = new Date()) {
     };
   }
 
-  const reportMonth = previousReportMonth(reference);
+  const reportMonth = dueOfficialReportMonth(reference);
+  if (!reportMonth) return { sent: 0, skipped: true, reason: "before_official_reporting", denverDate: denver.dateKey };
   const summary = await summarizeMinistryReports(reportMonth);
   const awaitingReview = summary.groups.filter((group) => group.status === "submitted").length;
   const missing = summary.missing;

@@ -1,5 +1,5 @@
 import { isPublicChurchDiscoveryEvent } from "../src/lib/public-church-events";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { auditThemeRoute, probesFor, writeRouteAudit } from "./theme-route-audit";
@@ -47,6 +47,211 @@ for (const [suite, routes] of bySuite) {
     }
   });
 }
+
+test("Leader reports exclude Covenant Partners and ZNCF and archive the 2026 trial", async ({ browser }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Isolated synthetic leader reporting fixtures only");
+  test.setTimeout(300_000);
+  const groupsPath=path.join(E2E_DATA,"groups.json");
+  const reportsPath=path.join(E2E_DATA,"ministry-leader-reports.json");
+  const originalGroups=readFileSync(groupsPath);
+  const originalReports=existsSync(reportsPath)?readFileSync(reportsPath):null;
+  const groups=JSON.parse(originalGroups.toString("utf8")) as Array<{id:string;name:string;memberIds:string[];adminIds:string[]}>;
+  const men=groups.find(g=>g.id==="group-men-legacy");
+  if(!men)throw new Error("Missing synthetic Men of Legacy group");
+  const lead=THEME_QA_WORKSPACE_LEADER;
+  const exclusions=[{id:"group-covenant-partners",name:"Covenant Partners"},{id:"group-team-zncf",name:"Team ZNCF"},{id:"synthetic-report-zncf",name:"ZNCF"}];
+  for(const {id,name} of exclusions){
+    let group=groups.find(g=>g.id===id);
+    if(!group){group={...men,id,name,memberIds:[],adminIds:[]};groups.push(group);}
+    group.memberIds=[...new Set([...group.memberIds,lead.id])];
+    group.adminIds=[...new Set([...group.adminIds,lead.id])];
+  }
+  const month="2027-01", archiveMonth="2026-11", now="2027-01-31T19:00:00.000Z";
+  const reports=[...exclusions,{id:men.id,name:men.name}].flatMap(g=>[month,archiveMonth].map(reportMonth=>({id:"synthetic-report-"+reportMonth+"-"+g.id,reportMonth,groupId:g.id,groupName:g.name,templateKey:"default",responses:{},status:"submitted",createdBy:lead.id,createdByName:"Synthetic Leader",submittedAt:now,createdAt:now,updatedAt:now})));
+  const leader=await browser.newContext(), pastor=await browser.newContext({viewport:{width:390,height:844}});
+  const headers={"x-forwarded-for":"192.0.2."+String(90+test.info().retry)};
+  try{
+    writeFileSync(groupsPath,JSON.stringify(groups,null,2));
+    writeFileSync(reportsPath,JSON.stringify(reports,null,2));
+    const before=readFileSync(reportsPath);
+    expect((await leader.request.get("/api/ministry-reports?reportMonth="+archiveMonth+"&groupId="+men.id+"&archive=1")).status()).toBe(401);
+    expect((await leader.request.post("/api/auth",{headers,data:{action:"signin",email:lead.email,password:lead.password}})).ok()).toBeTruthy();
+    const historical=await leader.request.get("/api/ministry-reports?reportMonth="+archiveMonth);
+    expect(historical.ok()).toBeTruthy();
+    expect((await historical.json()).reports).toEqual([]);
+    const archiveDenied=await leader.request.get("/api/ministry-reports?reportMonth="+archiveMonth+"&groupId="+men.id+"&archive=1");
+    expect(archiveDenied.ok()).toBeTruthy();
+    expect((await archiveDenied.json()).report).toBeNull();
+    for(const action of ["save","submit"]){
+      const blocked=await leader.request.post("/api/ministry-reports",{data:{action,reportMonth:archiveMonth,groupId:men.id,responses:{}}});
+      expect(blocked.status()).toBe(400);
+      expect((await blocked.json()).error).toContain("archived");
+    }
+    const visible=await leader.request.get("/api/ministry-reports?reportMonth="+month);
+    expect(visible.ok()).toBeTruthy();
+    const data=await visible.json();
+    expect(data.leaderGroups.some((g:{id:string})=>g.id===men.id)).toBeTruthy();
+    for(const g of exclusions){
+      expect(data.leaderGroups.some((row:{id:string})=>row.id===g.id)).toBe(false);
+      expect(data.primaryLeaderGroups.some((row:{id:string})=>row.id===g.id)).toBe(false);
+      expect(data.reports.some((row:{groupId:string})=>row.groupId===g.id)).toBe(false);
+      const denied=await leader.request.post("/api/ministry-reports",{data:{action:"save",reportMonth:month,groupId:g.id,responses:{}}});
+      expect(denied.status()).toBe(400);
+      expect((await denied.json()).error).toContain("Only ministry leaders can submit reports for their team.");
+    }
+    expect((await pastor.request.post("/api/auth",{headers,data:{action:"signin",email:THEME_QA_LEADER.email,password:THEME_QA_LEADER.password}})).ok()).toBeTruthy();
+    const oldSummary=await pastor.request.get("/api/ministry-reports?summaryMonth="+archiveMonth);
+    expect(oldSummary.ok()).toBeTruthy();
+    expect((await oldSummary.json()).summary).toEqual({reportMonth:archiveMonth,total:0,submitted:0,reviewed:0,missing:0,groups:[]});
+    const all=await pastor.request.get("/api/ministry-reports");
+    expect(all.ok()).toBeTruthy();
+    expect((await all.json()).reports.every((r:{reportMonth:string})=>r.reportMonth>="2027-01")).toBeTruthy();
+    const hidden=await pastor.request.get("/api/ministry-reports?reportMonth="+archiveMonth+"&groupId="+men.id);
+    expect((await hidden.json()).report).toBeNull();
+    const preserved=await pastor.request.get("/api/ministry-reports?reportMonth="+archiveMonth+"&groupId="+men.id+"&archive=1");
+    expect((await preserved.json()).report.reportMonth).toBe(archiveMonth);
+    const blockedReview=await pastor.request.post("/api/ministry-reports",{data:{action:"review",reportMonth:archiveMonth,groupId:men.id,responses:{}}});
+    expect(blockedReview.status()).toBe(400);
+    expect((await blockedReview.json()).error).toContain("archived");
+    const summaryResponse=await pastor.request.get("/api/ministry-reports?summaryMonth="+month);
+    expect(summaryResponse.ok()).toBeTruthy();
+    const {summary}=await summaryResponse.json();
+    expect(summary.groups.some((row:{groupId:string;status:string})=>row.groupId===men.id&&row.status==="submitted")).toBeTruthy();
+    for(const g of exclusions){
+      expect(summary.groups.some((row:{groupId:string})=>row.groupId===g.id)).toBe(false);
+      const archived=await pastor.request.get("/api/ministry-reports?reportMonth="+month+"&groupId="+g.id);
+      expect(archived.ok()).toBeTruthy();
+      expect((await archived.json()).report.groupId).toBe(g.id);
+    }
+    const page=await pastor.newPage();
+    const leaderPage=await leader.newPage();
+    // Fixed browser dates intentionally differ from the dev server. Record
+    // hydration diagnostics without printing any fixture data or page contents.
+    for(const [label,browserPage] of [["pastoral",page],["leader",leaderPage]] as const){
+      browserPage.on("pageerror",error=>{
+        const hydration=/hydration|server rendered HTML|did not match/i.test(error.message);
+        const reportComponent=/AdminMinistryReportsPanel|LeaderReportForm|VisionMinistryReporting/.test(error.message);
+        console.log(`[leader-report QA] ${label} page error: hydration=${hydration} reportComponent=${reportComponent}`);
+      });
+    }
+    const artifacts=path.join(ARTIFACTS,"leader-report-exclusions");
+    // Measure the actual rendered badge pair, including app-wide dark overrides.
+    async function assertStatusContrast(target: ReturnType<Page["locator"]>) {
+      await expect(target).toBeVisible();
+      const ratio=await target.evaluate(element=>{
+        const canvas=document.createElement("canvas");
+        canvas.width=canvas.height=1;
+        const ctx=canvas.getContext("2d",{willReadFrequently:true})!;
+        const luminance=(channels:number[])=>channels.slice(0,3).map(c=>c/255).map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[0.2126,0.7152,0.0722][i],0);
+        // Composite actual ancestor backgrounds so a transparent dark badge is
+        // measured against its visible panel rather than an assumed black fill.
+        const ancestors:Element[]=[];
+        for(let node:Element|null=element;node;node=node.parentElement)ancestors.unshift(node);
+        ctx.fillStyle="#fff";ctx.fillRect(0,0,1,1);
+        for(const node of ancestors){
+          ctx.fillStyle="transparent";
+          ctx.fillStyle=getComputedStyle(node).backgroundColor;
+          ctx.fillRect(0,0,1,1);
+        }
+        const background=luminance(Array.from(ctx.getImageData(0,0,1,1).data));
+        ctx.fillStyle=getComputedStyle(element).color;
+        ctx.fillRect(0,0,1,1);
+        const foreground=luminance(Array.from(ctx.getImageData(0,0,1,1).data));
+        return (Math.max(foreground,background)+0.05)/(Math.min(foreground,background)+0.05);
+      });
+      expect(ratio,"Report status text must meet WCAG AA contrast").toBeGreaterThanOrEqual(4.5);
+    }
+    mkdirSync(artifacts,{recursive:true});
+    await page.clock.setFixedTime(new Date("2026-12-23T19:00:00Z"));
+    await page.goto("/admin/reports?section=leaders",{waitUntil:"domcontentloaded"});
+    await expect(page.getByRole("heading",{name:"January 2027 reporting"})).toBeVisible({timeout:30000});
+    await expect(page.getByText(/The first report is due January 31, 2027/)).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Recent reports"})).toHaveCount(0);
+    await page.screenshot({path:path.join(artifacts,"upcoming-phone-light.png"),fullPage:true});
+    await page.clock.setFixedTime(new Date("2027-01-31T19:00:00Z"));
+    for(const view of [{name:"phone-light",width:390,height:844,theme:"light"},{name:"phone-dark",width:390,height:844,theme:"dark"},{name:"desktop-light",width:1280,height:900,theme:"light"},{name:"desktop-dark",width:1280,height:900,theme:"dark"}]){
+      await page.setViewportSize({width:view.width,height:view.height});
+      await page.evaluate(theme=>localStorage.setItem("shanah-app-theme",theme),view.theme);
+      await page.clock.setFixedTime(new Date("2026-12-23T19:00:00Z"));
+      await page.reload({waitUntil:"domcontentloaded"});
+      await expect(page.getByRole("heading",{name:"January 2027 reporting"})).toBeVisible({timeout:30000});
+      await expect(page.getByRole("heading",{name:"Recent reports"})).toHaveCount(0);
+      if(view.theme==="dark")await expect(page.locator("html")).toHaveClass(/dark/);
+      else await expect(page.locator("html")).not.toHaveClass(/dark/);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBeTruthy();
+      await page.screenshot({path:path.join(artifacts,"upcoming-"+view.name+".png"),fullPage:true});
+      await page.clock.setFixedTime(new Date("2027-01-31T19:00:00Z"));
+      await page.reload({waitUntil:"domcontentloaded"});
+      await expect(page.getByRole("heading",{name:"Ministry teams"})).toBeVisible({timeout:30000});
+      await expect(page.getByLabel("Report month")).toHaveValue(month);
+      await expect(page.getByLabel("Report month")).toHaveAttribute("min",month);
+      await expect(page.getByRole("heading",{name:"Recent reports"})).toBeVisible({timeout:30000});
+      await expect(page.getByRole("button",{name:/Men of Legacy/}).first()).toBeVisible();
+      await expect(page.getByRole("button",{name:/Covenant Partners|ZNCF/i})).toHaveCount(0);
+      if(view.theme==="dark")await expect(page.locator("html")).toHaveClass(/dark/);
+      else await expect(page.locator("html")).not.toHaveClass(/dark/);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBeTruthy();
+      await assertStatusContrast(page.getByText("Not submitted",{exact:true}).first());
+      await assertStatusContrast(page.getByText("Awaiting review",{exact:true}).first());
+      await page.screenshot({path:path.join(artifacts,view.name+".png"),fullPage:true});
+
+      // Exercise the real embedded leader form, not just the admin/API contract.
+      await leaderPage.setViewportSize({width:view.width,height:view.height});
+      await leaderPage.clock.setFixedTime(new Date("2026-12-23T19:00:00Z"));
+      await leaderPage.goto("/groups/group-men-legacy?report=1",{waitUntil:"domcontentloaded"});
+      await leaderPage.evaluate(theme=>localStorage.setItem("shanah-app-theme",theme),view.theme);
+      await leaderPage.reload({waitUntil:"domcontentloaded"});
+      await expect(leaderPage.getByText(/The first report is due January 31, 2027/)).toBeVisible({timeout:30000});
+      await expect(leaderPage.getByLabel("Report month")).toHaveCount(0);
+      await leaderPage.getByText(/The first report is due January 31, 2027/).scrollIntoViewIfNeeded();
+      await leaderPage.screenshot({path:path.join(artifacts,"leader-upcoming-"+view.name+".png")});
+      await leaderPage.clock.setFixedTime(new Date("2027-01-01T19:00:00Z"));
+      await leaderPage.goto("/groups/group-teens?report=1",{waitUntil:"domcontentloaded"});
+      const reportMonth=leaderPage.getByLabel("Report month");
+      await expect(reportMonth).toHaveValue(month,{timeout:30000});
+      await expect(reportMonth).toHaveAttribute("min",month);
+      await expect(reportMonth).toHaveAttribute("max",month);
+      await expect(leaderPage.getByRole("button",{name:"Save draft"})).toBeEnabled({timeout:30000});
+      await expect(leaderPage.getByText(/First deadline: January 31, 2027/)).toBeVisible();
+      if(view.theme==="dark")await expect(leaderPage.locator("html")).toHaveClass(/dark/);
+      else await expect(leaderPage.locator("html")).not.toHaveClass(/dark/);
+      expect(await leaderPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBeTruthy();
+      await reportMonth.scrollIntoViewIfNeeded();
+      await leaderPage.screenshot({path:path.join(artifacts,"leader-"+view.name+".png")});
+    }
+    // Check the Vision Center's ordinary reporting view with the same synthetic reviewer.
+    for(const view of [{name:"phone-light",width:390,height:844,theme:"light"},{name:"phone-dark",width:390,height:844,theme:"dark"},{name:"desktop-light",width:1280,height:900,theme:"light"},{name:"desktop-dark",width:1280,height:900,theme:"dark"}]){
+      await page.setViewportSize({width:view.width,height:view.height});
+      await page.evaluate(theme=>localStorage.setItem("shanah-app-theme",theme),view.theme);
+      await page.clock.setFixedTime(new Date("2026-12-23T19:00:00Z"));
+      await page.goto("/leadership/vision?view=reports",{waitUntil:"domcontentloaded"});
+      const panel=page.getByRole("region",{name:"Ministry monthly reporting"});
+      await expect(panel.getByText(/The first report is due January 31, 2027/)).toBeVisible({timeout:30000});
+      await expect(panel.getByLabel("Report month")).toHaveCount(0);
+      await panel.screenshot({path:path.join(artifacts,"vision-upcoming-"+view.name+".png")});
+      await page.clock.setFixedTime(new Date("2027-01-31T19:00:00Z"));
+      await page.reload({waitUntil:"domcontentloaded"});
+      await expect(panel.getByLabel("Report month")).toHaveValue(month,{timeout:30000});
+      await expect(panel.getByLabel("Report month").locator("option")).toHaveCount(1);
+      await expect(panel.getByRole("heading",{name:"Men of Legacy",exact:true})).toBeVisible({timeout:30000});
+      await expect(panel.getByRole("heading",{name:/Covenant Partners|ZNCF/i})).toHaveCount(0);
+      await assertStatusContrast(panel.getByText("submitted",{exact:true}).first());
+      await assertStatusContrast(panel.getByText("missing",{exact:true}).first());
+      for(const status of ["Awaiting review","Reviewed","Returned"]) await assertStatusContrast(panel.getByText(status,{exact:true}).first());
+      if(view.theme==="dark")await expect(page.locator("html")).toHaveClass(/dark/);
+      else await expect(page.locator("html")).not.toHaveClass(/dark/);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBeTruthy();
+      await panel.screenshot({path:path.join(artifacts,"vision-"+view.name+".png")});
+    }
+    expect(readFileSync(reportsPath).equals(before)).toBe(true);
+  }finally{
+    try { await Promise.all([leader.close(),pastor.close()]); }
+    finally {
+      writeFileSync(groupsPath,originalGroups);
+      if(originalReports)writeFileSync(reportsPath,originalReports);else rmSync(reportsPath,{force:true});
+    }
+  }
+});
 
 test("public ministry directory keeps artwork, accessible navigation and selected ministry inquiries", async ({ browser }) => {
   test.setTimeout(150_000);
