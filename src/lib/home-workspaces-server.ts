@@ -13,7 +13,8 @@ import { getAskShepherdDefaultDepartment, isApprovedMinistryLeader, resolveAskSh
 import { getPastoralRoleAssignments } from "@/lib/pastoral-roles-server";
 import { visionAccessibleMinistries } from "@/lib/vision-workspace-access";
 
-export type HomeWorkspace = { path: string; label: string; description: string; iconPath: string };
+import { seniorPastorHomeWorkspaces, type HomeWorkspace } from "@/lib/senior-pastor-workspaces";
+export type { HomeWorkspace } from "@/lib/senior-pastor-workspaces";
 
 // Prayer and Ushering retain their normal groups, not leadership workspaces.
 const excludedWorkspaceIds = new Set(["group-prayer", "group-ushering"]);
@@ -84,6 +85,7 @@ export async function getHomeWorkspaces(user: PublicMember): Promise<HomeWorkspa
     return { path: ministryWorkspacePath(group.id), label: group.id === "group-teens" ? "Shanah Teens" : group.name, description: "Leadership dashboard, goals and ministry tools", iconPath: "/groups" };
   }))).filter((item): item is HomeWorkspace => item !== null)
     .sort((a, b) => a.label.localeCompare(b.label));
+  const departmentItems = visible.slice();
   if (finance) visible.push({ path: "/finance", label: "Finance Workspace", description: "Your authorized Finance Team tasks", iconPath: "/give" });
   const hasVision = owner || (await visionAccessibleMinistries(user.id, false).catch(() => new Set<string>())).size > 0;
   if (hasVision) visible.push({ path: "/leadership/vision/workspaces", label: "My Ministry Vision", description: "2027 goals, assignments and progress", iconPath: "/calendar" });
@@ -92,5 +94,6 @@ export async function getHomeWorkspaces(user: PublicMember): Promise<HomeWorkspa
       visible.push({ path: "/leadership/ask-shepherd", label: "Ask Shepherd", description: "Step-by-step help with your workspace", iconPath: "/devotions" });
     }
   }
+  if (owner) return seniorPastorHomeWorkspaces(departmentItems, visible);
   return [...new Map(visible.map(item => [item.path, item])).values()];
 }
