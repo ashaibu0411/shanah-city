@@ -48,9 +48,9 @@ for (const [suite, routes] of bySuite) {
   });
 }
 
-test("Leader reports exclude Covenant Partners and ZNCF without deleting historical reports", async ({ browser }) => {
+test("Leader reports exclude Covenant Partners and ZNCF and archive the 2026 trial", async ({ browser }) => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Isolated synthetic leader reporting fixtures only");
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const groupsPath=path.join(E2E_DATA,"groups.json");
   const reportsPath=path.join(E2E_DATA,"ministry-leader-reports.json");
   const originalGroups=readFileSync(groupsPath);
@@ -66,15 +66,27 @@ test("Leader reports exclude Covenant Partners and ZNCF without deleting histori
     group.memberIds=[...new Set([...group.memberIds,lead.id])];
     group.adminIds=[...new Set([...group.adminIds,lead.id])];
   }
-  const month="2026-11", now="2026-12-01T12:00:00.000Z";
-  const reports=[...exclusions,{id:men.id,name:men.name}].map(g=>({id:"synthetic-report-"+g.id,reportMonth:month,groupId:g.id,groupName:g.name,templateKey:"default",responses:{},status:"submitted",createdBy:lead.id,createdByName:"Synthetic Leader",submittedAt:now,createdAt:now,updatedAt:now}));
+  const month="2027-01", archiveMonth="2026-11", now="2027-01-31T19:00:00.000Z";
+  const reports=[...exclusions,{id:men.id,name:men.name}].flatMap(g=>[month,archiveMonth].map(reportMonth=>({id:"synthetic-report-"+reportMonth+"-"+g.id,reportMonth,groupId:g.id,groupName:g.name,templateKey:"default",responses:{},status:"submitted",createdBy:lead.id,createdByName:"Synthetic Leader",submittedAt:now,createdAt:now,updatedAt:now})));
   const leader=await browser.newContext(), pastor=await browser.newContext({viewport:{width:390,height:844}});
   const headers={"x-forwarded-for":"192.0.2."+String(90+test.info().retry)};
   try{
     writeFileSync(groupsPath,JSON.stringify(groups,null,2));
     writeFileSync(reportsPath,JSON.stringify(reports,null,2));
     const before=readFileSync(reportsPath);
+    expect((await leader.request.get("/api/ministry-reports?reportMonth="+archiveMonth+"&groupId="+men.id+"&archive=1")).status()).toBe(401);
     expect((await leader.request.post("/api/auth",{headers,data:{action:"signin",email:lead.email,password:lead.password}})).ok()).toBeTruthy();
+    const historical=await leader.request.get("/api/ministry-reports?reportMonth="+archiveMonth);
+    expect(historical.ok()).toBeTruthy();
+    expect((await historical.json()).reports).toEqual([]);
+    const archiveDenied=await leader.request.get("/api/ministry-reports?reportMonth="+archiveMonth+"&groupId="+men.id+"&archive=1");
+    expect(archiveDenied.ok()).toBeTruthy();
+    expect((await archiveDenied.json()).report).toBeNull();
+    for(const action of ["save","submit"]){
+      const blocked=await leader.request.post("/api/ministry-reports",{data:{action,reportMonth:archiveMonth,groupId:men.id,responses:{}}});
+      expect(blocked.status()).toBe(400);
+      expect((await blocked.json()).error).toContain("archived");
+    }
     const visible=await leader.request.get("/api/ministry-reports?reportMonth="+month);
     expect(visible.ok()).toBeTruthy();
     const data=await visible.json();
@@ -85,8 +97,22 @@ test("Leader reports exclude Covenant Partners and ZNCF without deleting histori
       expect(data.reports.some((row:{groupId:string})=>row.groupId===g.id)).toBe(false);
       const denied=await leader.request.post("/api/ministry-reports",{data:{action:"save",reportMonth:month,groupId:g.id,responses:{}}});
       expect(denied.status()).toBe(400);
+      expect((await denied.json()).error).toContain("Only ministry leaders can submit reports for their team.");
     }
     expect((await pastor.request.post("/api/auth",{headers,data:{action:"signin",email:THEME_QA_LEADER.email,password:THEME_QA_LEADER.password}})).ok()).toBeTruthy();
+    const oldSummary=await pastor.request.get("/api/ministry-reports?summaryMonth="+archiveMonth);
+    expect(oldSummary.ok()).toBeTruthy();
+    expect((await oldSummary.json()).summary).toEqual({reportMonth:archiveMonth,total:0,submitted:0,reviewed:0,missing:0,groups:[]});
+    const all=await pastor.request.get("/api/ministry-reports");
+    expect(all.ok()).toBeTruthy();
+    expect((await all.json()).reports.every((r:{reportMonth:string})=>r.reportMonth>="2027-01")).toBeTruthy();
+    const hidden=await pastor.request.get("/api/ministry-reports?reportMonth="+archiveMonth+"&groupId="+men.id);
+    expect((await hidden.json()).report).toBeNull();
+    const preserved=await pastor.request.get("/api/ministry-reports?reportMonth="+archiveMonth+"&groupId="+men.id+"&archive=1");
+    expect((await preserved.json()).report.reportMonth).toBe(archiveMonth);
+    const blockedReview=await pastor.request.post("/api/ministry-reports",{data:{action:"review",reportMonth:archiveMonth,groupId:men.id,responses:{}}});
+    expect(blockedReview.status()).toBe(400);
+    expect((await blockedReview.json()).error).toContain("archived");
     const summaryResponse=await pastor.request.get("/api/ministry-reports?summaryMonth="+month);
     expect(summaryResponse.ok()).toBeTruthy();
     const {summary}=await summaryResponse.json();
@@ -100,13 +126,29 @@ test("Leader reports exclude Covenant Partners and ZNCF without deleting histori
     const page=await pastor.newPage();
     const artifacts=path.join(ARTIFACTS,"leader-report-exclusions");
     mkdirSync(artifacts,{recursive:true});
+    await page.clock.setFixedTime(new Date("2026-12-23T19:00:00Z"));
     await page.goto("/admin/reports?section=leaders",{waitUntil:"domcontentloaded"});
+    await expect(page.getByRole("heading",{name:"January 2027 reporting"})).toBeVisible({timeout:30000});
+    await expect(page.getByText(/The first report is due January 31, 2027/)).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Recent reports"})).toHaveCount(0);
+    await page.screenshot({path:path.join(artifacts,"upcoming-phone-light.png"),fullPage:true});
+    await page.clock.setFixedTime(new Date("2027-01-31T19:00:00Z"));
     for(const view of [{name:"phone-light",width:390,height:844,theme:"light"},{name:"phone-dark",width:390,height:844,theme:"dark"},{name:"desktop-light",width:1280,height:900,theme:"light"},{name:"desktop-dark",width:1280,height:900,theme:"dark"}]){
       await page.setViewportSize({width:view.width,height:view.height});
       await page.evaluate(theme=>localStorage.setItem("shanah-app-theme",theme),view.theme);
+      await page.clock.setFixedTime(new Date("2026-12-23T19:00:00Z"));
+      await page.reload({waitUntil:"domcontentloaded"});
+      await expect(page.getByRole("heading",{name:"January 2027 reporting"})).toBeVisible({timeout:30000});
+      await expect(page.getByRole("heading",{name:"Recent reports"})).toHaveCount(0);
+      if(view.theme==="dark")await expect(page.locator("html")).toHaveClass(/dark/);
+      else await expect(page.locator("html")).not.toHaveClass(/dark/);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBeTruthy();
+      await page.screenshot({path:path.join(artifacts,"upcoming-"+view.name+".png"),fullPage:true});
+      await page.clock.setFixedTime(new Date("2027-01-31T19:00:00Z"));
       await page.reload({waitUntil:"domcontentloaded"});
       await expect(page.getByRole("heading",{name:"Ministry teams"})).toBeVisible({timeout:30000});
-      await page.getByLabel("Report month").fill(month);
+      await expect(page.getByLabel("Report month")).toHaveValue(month);
+      await expect(page.getByLabel("Report month")).toHaveAttribute("min",month);
       await expect(page.getByRole("heading",{name:"Recent reports"})).toBeVisible({timeout:30000});
       await expect(page.getByRole("button",{name:/Men of Legacy/}).first()).toBeVisible();
       await expect(page.getByRole("button",{name:/Covenant Partners|ZNCF/i})).toHaveCount(0);

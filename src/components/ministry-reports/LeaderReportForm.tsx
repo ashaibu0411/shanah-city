@@ -7,7 +7,9 @@ import { FormInput, FormTextarea } from "@/components/ui/form-fields";
 import {
   currentReportMonth,
   formatReportMonth,
-  previousReportMonth,
+  officialReportDefaultMonth,
+  FIRST_OFFICIAL_REPORT_MONTH,
+  FIRST_REPORT_NOTICE,
   type MinistryLeaderReport,
   type MinistryReportQuestion,
   type MinistryReportResponses,
@@ -220,7 +222,7 @@ export function LeaderReportForm({
 } = {}) {
   const { permissions } = useAuth();
   const [leaderGroups, setLeaderGroups] = useState<LeaderGroup[]>([]);
-  const [reportMonth, setReportMonth] = useState(previousReportMonth());
+  const [reportMonth, setReportMonth] = useState(officialReportDefaultMonth);
   const [groupId, setGroupId] = useState(fixedGroupId ?? "");
   const [template, setTemplate] = useState<MinistryReportTemplate | null>(null);
   const [responses, setResponses] = useState<MinistryReportResponses>({});
@@ -344,6 +346,8 @@ export function LeaderReportForm({
     );
   }
 
+  if (currentReportMonth() < FIRST_OFFICIAL_REPORT_MONTH) return <Card className="p-6 text-sm text-night-700">{FIRST_REPORT_NOTICE}</Card>;
+
   if (loading && !template && !embedded) {
     return <Card className="p-6 text-night-600">Loading…</Card>;
   }
@@ -383,12 +387,13 @@ export function LeaderReportForm({
             <input
               type="month"
               value={reportMonth}
+              min={FIRST_OFFICIAL_REPORT_MONTH}
               max={currentReportMonth()}
-              onChange={(event) => setReportMonth(event.target.value)}
+              onChange={(event) => { if (event.target.value >= FIRST_OFFICIAL_REPORT_MONTH && event.target.value <= currentReportMonth()) setReportMonth(event.target.value); }}
               className="mt-1 w-full rounded-xl border border-night-900/10 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-night-900/10"
             />
             <span className="mt-1 block text-xs text-night-500">
-              Reporting for {formatReportMonth(reportMonth)}. Submit by the 5th for the prior month.
+              Reporting for {formatReportMonth(reportMonth)}. {reportMonth === FIRST_OFFICIAL_REPORT_MONTH ? "First deadline: January 31, 2027." : "Submit by the 5th of the following month."}
             </span>
           </label>
         </div>

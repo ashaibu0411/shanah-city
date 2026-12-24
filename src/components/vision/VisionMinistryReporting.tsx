@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FIRST_REPORT_NOTICE, FIRST_OFFICIAL_REPORT_MONTH, currentReportMonth, officialReportingHasBegun } from "@/lib/ministry-report-types";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 type ReportStatus = "draft" | "submitted" | "reviewed" | "returned";
@@ -39,18 +40,18 @@ const planGroups: Record<string, string> = {
   "young-adults": "group-young-adults",
 };
 const inputClass = "w-full min-w-0 rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-950 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100";
-const months = Array.from({ length: 14 }, (_, i) => {
-  const year = i < 2 ? 2026 : 2027;
-  const month = i < 2 ? i + 11 : i - 1;
-  const value = year + "-" + String(month).padStart(2, "0");
-  return { value, label: new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, 1))) };
-});
+function officialMonths() {
+  const today = currentReportMonth();
+  const [year, month] = today.split("-").map(Number);
+  const count = Math.max(1, (year - 2027) * 12 + month);
+  return Array.from({ length: count }, (_, i) => {
+    const date = new Date(Date.UTC(2027, i, 1));
+    return { value: date.toISOString().slice(0, 7), label: new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(date) };
+  });
+}
 const currentMonth = () => {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", year: "numeric", month: "2-digit" }).formatToParts(new Date());
-  const year = parts.find(p => p.type === "year")?.value ?? "2027";
-  const month = parts.find(p => p.type === "month")?.value ?? "01";
-  const value = year + "-" + month;
-  return year === "2027" && months.some(m => m.value === value) ? value : "2027-01";
+  const month = currentReportMonth();
+  return month < FIRST_OFFICIAL_REPORT_MONTH ? FIRST_OFFICIAL_REPORT_MONTH : month;
 };
 const statusClass: Record<string, string> = {
   missing: "bg-rose-50 text-rose-900",
@@ -69,6 +70,7 @@ async function getJson(url: string): Promise<ReportsResponse> {
 
 export function VisionMinistryReporting({ owner, ministryKey }: { owner: boolean; ministryKey?: string }) {
   const [month, setMonth] = useState(currentMonth);
+  const reportingStarted = officialReportingHasBegun();
   const [reports, setReports] = useState<Report[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [canReview, setCanReview] = useState(false);
@@ -108,7 +110,7 @@ export function VisionMinistryReporting({ owner, ministryKey }: { owner: boolean
     } finally { setLoading(false); }
   }, [month, owner]);
 
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => { if (reportingStarted) void reload(); }, [reload, reportingStarted]);
   useEffect(() => { setSelected(null); setTemplate(null); setNotice(""); }, [month, ministryKey]);
 
   const scoped = useMemo(() => reports.filter(r => !scopeGroupId || r.groupId === scopeGroupId), [reports, scopeGroupId]);
@@ -150,6 +152,8 @@ export function VisionMinistryReporting({ owner, ministryKey }: { owner: boolean
 
   const heading = ministryKey ? "Ministry monthly reporting" : owner ? "2027 monthly reports" : "My ministry monthly reports";
 
+  if (!reportingStarted) return <section aria-label="Ministry monthly reporting" className="vision-report-panel min-w-0 space-y-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 p-4 sm:p-6"><h2 className="text-xl font-bold text-slate-950">{heading}</h2><p className="text-base leading-relaxed text-slate-700">{FIRST_REPORT_NOTICE}</p></section>;
+
   return <section aria-label="Ministry monthly reporting" className="vision-report-panel min-w-0 scroll-mt-24 space-y-4 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 p-4 sm:p-6">
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0 space-y-2">
@@ -158,7 +162,7 @@ export function VisionMinistryReporting({ owner, ministryKey }: { owner: boolean
       </div>
       <label className="min-w-0 text-sm font-bold text-slate-800 sm:w-52">Report month
         <select className={inputClass + " mt-2"} value={month} onChange={e => setMonth(e.target.value)}>
-          {months.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+          {officialMonths().map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
         </select>
       </label>
     </div>

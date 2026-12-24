@@ -1,3 +1,4 @@
+import { getZonedDateParts } from "@/lib/denver-time";
 import {
   ADMIN_GROUP_ID,
   ASSOCIATE_PASTOR_GROUP_ID,
@@ -420,7 +421,7 @@ const FINANCE_CLOSING = closingQuestions(
 );
 
 const COMMON_EXPECTATIONS = [
-  "Submit by the 5th of each month for the prior month.",
+  "First official report: January 31, 2027. Subsequent monthly reports are due by the 5th of the following month.",
   "Know your people — track attendance, concerns, and celebrations.",
   "Follow up with absent members within a week and report what you did.",
   "Summarize meeting participation and your plan to grow attendance each month.",
@@ -974,15 +975,49 @@ const GROUP_TEMPLATE_MAP: Record<string, keyof typeof MINISTRY_REPORT_TEMPLATES>
   "group-finance": "finance",
 };
 
+export const FIRST_OFFICIAL_REPORT_MONTH = "2027-01";
+export const FIRST_OFFICIAL_REPORT_DEADLINE = "2027-01-31";
+export const FIRST_REPORT_NOTICE = "Official reporting begins with January 2027. The first report is due January 31, 2027. Earlier test reports are archived and excluded from statistics.";
+
+export function isOfficialReportMonth(month: string) {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month >= FIRST_OFFICIAL_REPORT_MONTH;
+}
+
 export function currentReportMonth(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+  return getZonedDateParts(date).dateKey.slice(0, 7);
 }
 
 export function previousReportMonth(date = new Date()) {
-  const copy = new Date(date);
-  copy.setDate(1);
-  copy.setMonth(copy.getMonth() - 1);
-  return currentReportMonth(copy);
+  const [year, month] = currentReportMonth(date).split("-").map(Number);
+  const copy = new Date(Date.UTC(year, month - 2, 1));
+  return copy.toISOString().slice(0, 7);
+}
+
+export function officialReportDefaultMonth(date = new Date()) {
+  const previous = previousReportMonth(date);
+  return isOfficialReportMonth(previous) ? previous : FIRST_OFFICIAL_REPORT_MONTH;
+}
+
+export function officialReportingHasBegun(date = new Date()) {
+  return getZonedDateParts(date).dateKey >= FIRST_OFFICIAL_REPORT_DEADLINE;
+}
+
+/** No reminders or overdue counts for the 2026 trial. January's first deadline is Jan 31. */
+export function dueOfficialReportMonth(date = new Date()): string | null {
+  const day = getZonedDateParts(date).dateKey;
+  if (day < FIRST_OFFICIAL_REPORT_DEADLINE) return null;
+  if (day === FIRST_OFFICIAL_REPORT_DEADLINE) return FIRST_OFFICIAL_REPORT_MONTH;
+  const previous = previousReportMonth(date);
+  return isOfficialReportMonth(previous) ? previous : null;
+}
+
+export function isEditableOfficialReportMonth(month: string, date = new Date()) {
+  return isOfficialReportMonth(month) && month <= currentReportMonth(date);
+}
+
+export function assertEditableOfficialReportMonth(month: string, date = new Date()) {
+  if (!isOfficialReportMonth(month)) throw new Error("Earlier test reports are archived. Official reporting starts January 2027.");
+  if (!isEditableOfficialReportMonth(month, date)) throw new Error("This reporting month has not started yet.");
 }
 
 export function formatReportMonth(reportMonth: string) {
