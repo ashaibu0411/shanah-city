@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import QRCode from "qrcode";
 
-const APPLE_URL = "https://apps.apple.com/us/app/shana-city/id6802737530";
+const APPLE_URL = "https://apps.apple.com/app/id6802737530";
 const ANDROID_URL = "https://play.google.com/store/apps/details?id=org.shanahcity.app";
 const HUB_URL = "https://shanahcity.org/app";
 
@@ -45,6 +45,9 @@ export default async function ChurchDownloadAppPage() {
             </a>
             <a href={ANDROID_URL} target="_blank" rel="noopener noreferrer" className="church-button church-button-outline">
               Get it on Google Play
+            </a>
+            <a href="/sign-in" className="church-button church-button-outline">
+              Open the church app
             </a>
           </div>
           <p className="mt-5 text-sm text-white/90">Available for iPhone and Android. No cost to download.</p>
