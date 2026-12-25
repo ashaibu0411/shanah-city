@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shanah City homepage proposal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=League+Spartan:wght@500;600;700&display=swap">
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f8f7f4; color: #161616; font-family: Figtree, sans-serif; font-size: 17px; line-height: 1.7; }
+    a { color: inherit; }
+    .bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 22px; background: #fff; border-bottom: 1px solid #e6e2d8; }
+    .mark { font-family: "League Spartan", sans-serif; font-weight: 700; letter-spacing: 0; color: #10264a; text-decoration: none; }
+    .links { display: flex; gap: 18px; font-family: "League Spartan", sans-serif; font-size: 15px; font-weight: 600; }
+    .links a { text-decoration: none; }
+    .give { background: #10264a; color: #fff; text-decoration: none; border-radius: 25px; padding: 12px 18px; font-family: "League Spartan", sans-serif; font-weight: 600; }
+    .hero { min-height: 78vh; display: grid; align-items: end; background: #10264a; color: #fff; position: relative; }
+    .photo { position: absolute; inset: 0; display: grid; place-items: center; color: #c9a66b; font-family: "League Spartan", sans-serif; background: #10264a; }
+    .hero-copy { position: relative; padding: 48px 22px 56px; max-width: 920px; }
+    .kicker { margin: 0 0 8px; font-family: "League Spartan", sans-serif; font-weight: 500; color: #c9a66b; }
+    h1 { margin: 0; font-family: "League Spartan", sans-serif; font-weight: 700; font-size: clamp(23px, 5vw, 80px); line-height: 1; letter-spacing: 0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+    .actions a { text-decoration: none; border-radius: 25px; padding: 12px 18px; font-family: "League Spartan", sans-serif; font-weight: 600; }
+    .solid { background: #fff; color: #10264a; }
+    .ghost { border: 1px solid #fff; }
+    section { padding: 64px 22px; }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    h2 { margin: 0 0 12px; font-family: "League Spartan", sans-serif; font-weight: 600; font-size: clamp(28px, 4vw, 44px); line-height: 1.05; letter-spacing: 0; }
+    .split { display: grid; gap: 28px; }
+    .well { min-height: 240px; background: #e7e1d4; display: grid; place-items: center; color: #10264a; font-family: "League Spartan", sans-serif; }
+    .dark { background: #161616; color: #fff; }
+    .note { font-size: 14px; color: #5c584f; }
+    @media (min-width: 800px) { .split { grid-template-columns: 1.1fr 0.9fr; align-items: center; } .links { display: flex; } }
+    @media (max-width: 799px) { .links { display: none; } }
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <a class="mark" href="#top">Shanah City</a>
+    <nav class="links" aria-label="Proposed">
+      <a href="#worship">Worship</a>
+      <a href="#visit">Visit</a>
+      <a href="#events">Events</a>
+    </nav>
+    <a class="give" href="#give">Give</a>
+  </header>
+  <main id="top">
+    <section class="hero">
+      <div class="photo">Church photograph</div>
+      <div class="hero-copy">
+        <p class="kicker">Welcome to Shanah City Church</p>
+        <h1>Changing lives to higher levels in God.</h1>
+        <div class="actions">
+          <a class="solid" href="#visit">Plan your visit</a>
+          <a class="ghost" href="#watch">Watch</a>
+          <a class="ghost" href="#give">Give</a>
+        </div>
+      </div>
+    </section>
+    <section id="worship">
+      <div class="wrap split">
+        <div class="well">Sunday gathering photograph</div>
+        <div>
+          <p class="kicker">Aurora</p>
+          <h2>Worship with us</h2>
+          <p>Sunday at 10:00 AM. One congregation, one address, and room for a guest.</p>
+          <p class="note">Service time and address come from the live site when this is built. This preview does not invent a second campus.</p>
+        </div>
+      </div>
+    </section>
+    <section id="events" class="dark">
+      <div class="wrap">
+        <p class="kicker">Calendar</p>
+        <h2>What is ahead</h2>
+        <p>Upcoming gatherings stay in the existing event list. This band is a photograph, a title, and a time. It is not a new events product.</p>
+      </div>
+    </section>
+    <section id="visit">
+      <div class="wrap">
+        <h2>Come as you are</h2>
+        <p>Plan a visit, watch the service, or speak with the church. The member app, giving records, and admin tools stay behind sign-in.</p>
+        <p class="note">Proposal only. Not the production homepage. Navy button replaces the borrowed blue if this direction is approved.</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
