@@ -20,5 +20,8 @@ export default async function FollowUpGuestsPage() {
 
   const canAdd = await canManageFollowUp(user);
 
-  return <>{link}{anchor}</>;
+  return <>
+    <MinistryPerformanceLink ministry="follow-up" />
+    <GuestDirectory canAddGuest={canAdd} />
+  </>;
 }
