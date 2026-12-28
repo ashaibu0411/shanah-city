@@ -897,11 +897,12 @@ test("Private ministry workspace scopes assigned tasks and responsive views", as
       await signIn(page);
       await page.goto(url,{waitUntil:"domcontentloaded"});
       await expect(page.getByRole("heading",{name:"Ministry workspaces"})).toBeVisible({timeout:20000});
-      await expect(page.getByRole("link",{name:/Young Adults/})).toBeVisible();
+      const departmentLink=page.getByRole("link",{name:/Young Adults/}).and(page.locator('a[href="/leadership/vision/workspaces?department=young-adults"]'));
+      await expect(departmentLink).toBeVisible();
       if(view.theme==="dark") await expect(page.locator("html")).toHaveClass(/dark/);
       else await expect(page.locator("html")).not.toHaveClass(/dark/);
       await page.screenshot({path:path.join(artifacts,view.name+"-directory.png")});
-      await page.getByRole("link",{name:/Young Adults/}).click();
+      await departmentLink.click();
       await expect(page.getByRole("heading",{name:"Young Adults",exact:true})).toBeVisible({timeout:20000});
       await expect(page.getByText("Synthetic welcome team task")).toBeVisible();
       await expect(page.getByText("Synthetic other leader task")).toBeVisible();

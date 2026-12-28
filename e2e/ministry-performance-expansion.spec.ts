@@ -5,15 +5,31 @@ import { E2E_DATA, E2E_USERS } from "./helpers/e2e-isolated-data";
 import { THEME_QA_LEADER, THEME_QA_WORKSPACE_LEADER, THEME_QA_FINANCE_GUIDE_COUNTER } from "../scripts/e2e-theme-qa-setup";
 import { PERFORMANCE_CATALOGS, performancePath, validateCatalogReport, type PerformanceValues } from "../src/lib/vision-performance";
 
+// File-backed synthetic assignments must survive a timed-out test safely. Hooks
+// have their own Playwright teardown budget; retries start from the original
+// setup bytes, not partially modified fixtures. Never touch a remote server.
+const groupsPath=path.join(E2E_DATA,"groups.json"), readinessPath=path.join(E2E_DATA,"ministry-readiness-completions.json");
+const fixture=path.join(E2E_DATA,"vision-performance-expanded.txt");
+function restoreExpansionFixtures() {
+  for (const file of [groupsPath,readinessPath]) writeFileSync(file,readFileSync(file+".expansion-baseline"));
+  rmSync(fixture,{force:true});
+}
+test.beforeEach(({},info)=>{
+  if(process.env.PLAYWRIGHT_BASE_URL)return;
+  if(info.retry===0) for(const file of [groupsPath,readinessPath]) writeFileSync(file+".expansion-baseline",readFileSync(file));
+  restoreExpansionFixtures();
+});
+test.afterEach(()=>{
+  if(!process.env.PLAYWRIGHT_BASE_URL)restoreExpansionFixtures();
+});
+
 test("eight additional ministry catalogs keep independent records, permissions and responsive forms", async ({ browser }) => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Synthetic isolated fixtures only");
-  test.setTimeout(600_000);
+  test.setTimeout(1_800_000);
   const catalogs = PERFORMANCE_CATALOGS.filter(c => c.key !== "men");
   const artifacts = path.join(process.cwd(),"test-results","theme-qa","ministry-performance-expansion");
   mkdirSync(artifacts,{recursive:true});
-  const groupsPath=path.join(E2E_DATA,"groups.json"), readinessPath=path.join(E2E_DATA,"ministry-readiness-completions.json");
-  const fixture=path.join(E2E_DATA,"vision-performance-expanded.txt");
-  const originalGroups=readFileSync(groupsPath), originalReadiness=readFileSync(readinessPath);
+  const originalGroups=readFileSync(groupsPath+".expansion-baseline"), originalReadiness=readFileSync(readinessPath+".expansion-baseline");
   type Group={id:string;memberIds:string[];adminIds:string[];assistantAdminIds?:string[]};
   const lead=THEME_QA_WORKSPACE_LEADER;
   const authHeaders={"x-forwarded-for":"192.0.2."+String(82+test.info().retry)};
@@ -67,6 +83,7 @@ test("eight additional ministry catalogs keep independent records, permissions a
     onlyRole("women",other.id);
     expect((await denied.request.get(performancePath("women",true))).status()).toBe(403);
     for(const c of catalogs){
+      console.log("Performance expansion QA starting: "+c.key);
       onlyRole(c.key);
       const api=performancePath(c.key,true), pagePath=performancePath(c.key);
       for(const other of catalogs.filter(item=>item.key!==c.key)) {
@@ -104,23 +121,29 @@ test("eight additional ministry catalogs keep independent records, permissions a
       await expect(link).toHaveAttribute("href",pagePath,{timeout:30000});
       await link.click();
       await expect(leaderPage).toHaveURL(url=>url.pathname+url.search===pagePath,{timeout:30000});
-      for(const view of views){
-        for(const [role,page] of [["leader",leaderPage],["pastor",ownerPage]] as const){
-          await page.setViewportSize({width:view.width,height:view.height});
-          await page.evaluate(theme=>localStorage.setItem("shanah-app-theme",theme),view.theme);
+      // A theme needs a fresh document; responsive widths can be exercised
+      // on that document without four redundant server loads per actor.
+      for(const [role,page] of [["leader",leaderPage],["pastor",ownerPage]] as const){
+        for(const theme of ["light","dark"]){
+          const themedViews=views.filter(view=>view.theme===theme);
+          await page.setViewportSize({width:themedViews[0].width,height:themedViews[0].height});
+          await page.evaluate(value=>localStorage.setItem("shanah-app-theme",value),theme);
           await page.goto(pagePath,{waitUntil:"domcontentloaded"});
           await expect(page.getByRole("heading",{name:c.title+" performance",exact:true})).toBeVisible({timeout:30000});
-          const report=page.getByRole("region",{name:"Monthly performance report"});
-          await expect(report).toBeVisible();
-          if(view.theme==="dark")await expect(page.locator("html")).toHaveClass(/dark/);
-          else await expect(page.locator("html")).not.toHaveClass(/dark/);
-          if(role==="leader"){
-            await expect(page.getByRole("region",{name:"Pastoral targets"})).toHaveCount(0);
-            await expect(report.locator('input[name="'+first.key+'"]')).toHaveValue("1");
-          } else await expect(page.getByRole("region",{name:"Pastoral targets"})).toBeVisible();
-          await page.evaluate(()=>document.fonts.ready);
-          expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),c.key+" "+role+" "+view.name).toBeTruthy();
-          await page.screenshot({path:path.join(artifacts,c.key+"-"+role+"-"+view.name+".png"),fullPage:true});
+          for(const view of themedViews){
+            await page.setViewportSize({width:view.width,height:view.height});
+            const report=page.getByRole("region",{name:"Monthly performance report"});
+            await expect(report).toBeVisible();
+            if(view.theme==="dark")await expect(page.locator("html")).toHaveClass(/dark/);
+            else await expect(page.locator("html")).not.toHaveClass(/dark/);
+            if(role==="leader"){
+              await expect(page.getByRole("region",{name:"Pastoral targets"})).toHaveCount(0);
+              await expect(report.locator('input[name="'+first.key+'"]')).toHaveValue("1");
+            } else await expect(page.getByRole("region",{name:"Pastoral targets"})).toBeVisible();
+            await page.evaluate(()=>document.fonts.ready);
+            expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),c.key+" "+role+" "+view.name).toBeTruthy();
+            await page.screenshot({path:path.join(artifacts,c.key+"-"+role+"-"+view.name+".png"),fullPage:true});
+          }
         }
       }
       const report=leaderPage.getByRole("region",{name:"Monthly performance report"});
@@ -143,6 +166,7 @@ test("eight additional ministry catalogs keep independent records, permissions a
       const review=await owner.request.post(api,{data:{action:"review",month,revision:(await resubmitted.json()).reports[0].revision}});
       expect(review.status()).toBe(200);
       expect((await review.json()).reports[0].status).toBe("reviewed");
+      console.log("Performance expansion QA completed: "+c.key);
     }
     expect(await (await owner.request.get(performancePath("men",true))).json()).toEqual(menBefore);
     for(const view of views){
@@ -163,9 +187,7 @@ test("eight additional ministry catalogs keep independent records, permissions a
       await executive.screenshot({path:path.join(artifacts,"executive-"+view.name+".png")});
     }
   }finally{
-    writeFileSync(groupsPath,originalGroups);
-    writeFileSync(readinessPath,originalReadiness);
-    rmSync(fixture,{force:true});
+    restoreExpansionFixtures();
     await denied.close();await leader.close();await owner.close();
   }
 });

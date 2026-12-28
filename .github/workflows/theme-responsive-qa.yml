@@ -21,9 +21,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  critical:
+  critical-browser:
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'critical')
-    name: critical theme checks
+    name: critical theme browser suite
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -34,7 +34,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:theme:qa:browser
+      - run: npm run test:theme:qa:browser -- theme-responsive-qa.spec.ts public-visitor-qa.spec.ts vision-document-format.spec.ts
         env:
           THEME_QA_SCOPE: critical
       - uses: actions/upload-artifact@v4
@@ -43,6 +43,42 @@ jobs:
           name: theme-qa-critical
           path: test-results/theme-qa
           if-no-files-found: ignore
+
+  expansion:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'critical')
+    name: ministry performance browser suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:theme:qa:browser -- ministry-performance-expansion.spec.ts
+        env:
+          THEME_QA_SCOPE: critical
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: theme-qa-ministry-performance-expansion
+          path: test-results/theme-qa
+          if-no-files-found: error
+
+  # Preserve the existing required check name and require BOTH isolated jobs.
+  critical:
+    if: always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'critical'))
+    name: critical theme checks
+    runs-on: ubuntu-latest
+    needs: [critical-browser, expansion]
+    steps:
+      - name: Require both browser suites
+        env:
+          BROWSER_RESULT: ${{ needs.critical-browser.result }}
+          EXPANSION_RESULT: ${{ needs.expansion.result }}
+        run: test "$BROWSER_RESULT" = success && test "$EXPANSION_RESULT" = success
 
   full:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.scope != 'critical')
