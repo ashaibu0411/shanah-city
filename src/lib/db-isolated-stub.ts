@@ -89,38 +89,55 @@ function syntheticPerformancePlanStatus() {
   try { return readFileSync(join(process.cwd(), ".e2e-isolated", "data", "vision-performance-plan-status.txt"), "utf8") === "draft" ? "draft" : "approved"; }
   catch { return "approved"; }
 }
+// Each expanded test uses a new synthetic plan namespace; never reuse another ministry's records.
+const expansionKeys = ["women","young-adults","worship","kids","teens","power-couples","follow-up","frontliners"];
+function expandedPerformanceId(key: string) {
+  if (!expansionKeys.includes(key)) return null;
+  try {
+    const run = readFileSync(join(process.cwd(), ".e2e-isolated", "data", "vision-performance-expanded.txt"), "utf8").trim();
+    return /^\d{1,20}$/.test(run) ? "theme-qa-performance-" + run + "-" + key : null;
+  } catch { return null; }
+}
 type IsolatedPerformanceRecord = Record<string, unknown> & { planId: string; revision: number };
-let syntheticPerformanceTarget: IsolatedPerformanceRecord | null = null;
+const syntheticPerformanceTargets = new Map<string, IsolatedPerformanceRecord>();
 const syntheticPerformanceReports = new Map<string, IsolatedPerformanceRecord>();
+function syntheticPerformanceRows(planId: string) {
+  return [...syntheticPerformanceReports.values()].filter(row => row.planId === planId).sort((a,b)=>String(a.month).localeCompare(String(b.month)));
+}
+function isSyntheticPerformancePlan(planId: unknown): planId is string {
+  return typeof planId === "string" && (planId === performancePlanId || expansionKeys.some(key => expandedPerformanceId(key) === planId));
+}
 function isolatedPerformanceModel(model: string) {
   const target = model === "visionPerformanceTarget";
   type Args = { where?: {planId?: string; planId_month?: {planId: string; month: string}; month?: string; revision?: number; status?: string}; data?: Record<string, unknown> };
   function get(args?: Args) {
     const key = args?.where?.planId_month;
-    if (target) return args?.where?.planId === performancePlanId ? syntheticPerformanceTarget : null;
-    if (key?.planId === performancePlanId) return syntheticPerformanceReports.get(key.month) ?? null;
+    if (target) return args?.where?.planId && isSyntheticPerformancePlan(args.where.planId) ? syntheticPerformanceTargets.get(args.where.planId) ?? null : null;
+    if (key && isSyntheticPerformancePlan(key.planId)) return syntheticPerformanceReports.get(key.planId + ":" + key.month) ?? null;
     return null;
   }
   return {
     findUnique: async (args: Args) => get(args),
-    findMany: async (args: Args) => args.where?.planId === performancePlanId ? [...syntheticPerformanceReports.values()].sort((a,b)=>String(a.month).localeCompare(String(b.month))) : [],
+    findMany: async (args: Args) => isSyntheticPerformancePlan(args.where?.planId) ? syntheticPerformanceRows(args.where!.planId!) : [],
     create: async (args: Args) => {
       const data = args.data ?? {};
-      if (data.planId !== performancePlanId) throw new Error("Unexpected synthetic performance plan");
-      const key = String(data.month);
-      if (target ? syntheticPerformanceTarget : syntheticPerformanceReports.has(key)) throw Object.assign(new Error("Synthetic duplicate"), {code:"P2002"});
-      const row: IsolatedPerformanceRecord = {...data, id: "theme-qa-performance-" + (target ? "target" : key), planId: performancePlanId, revision: 1};
-      if (target) syntheticPerformanceTarget = row; else syntheticPerformanceReports.set(key,row);
+      const planId = data.planId;
+      if (!isSyntheticPerformancePlan(planId)) throw new Error("Unexpected synthetic performance plan");
+      const key = planId + ":" + String(data.month);
+      if (target ? syntheticPerformanceTargets.has(planId) : syntheticPerformanceReports.has(key)) throw Object.assign(new Error("Synthetic duplicate"), {code:"P2002"});
+      const row: IsolatedPerformanceRecord = {...data, id: "theme-qa-performance-" + (target ? planId : key), planId, revision: 1};
+      if (target) syntheticPerformanceTargets.set(planId,row); else syntheticPerformanceReports.set(key,row);
       return row;
     },
     updateMany: async (args: Args) => {
       const where = args.where;
-      if (where?.planId !== performancePlanId) return {count:0};
-      const key = String(where.month);
-      const row = target ? syntheticPerformanceTarget : syntheticPerformanceReports.get(key);
+      if (!where || !isSyntheticPerformancePlan(where.planId)) return {count:0};
+      const planId = where.planId;
+      const key = planId + ":" + String(where.month);
+      const row = target ? syntheticPerformanceTargets.get(planId) : syntheticPerformanceReports.get(key);
       if (!row || row.revision !== where.revision || (where.status && row.status !== where.status)) return {count:0};
       const updated: IsolatedPerformanceRecord = {...row,...args.data,revision:row.revision+1};
-      if(target) syntheticPerformanceTarget=updated; else syntheticPerformanceReports.set(key,updated);
+      if(target) syntheticPerformanceTargets.set(planId,updated); else syntheticPerformanceReports.set(key,updated);
       return {count:1};
     },
   };
@@ -154,13 +171,27 @@ function isolatedModel(model: string) {
           }
           if (model === "visionMilestone" && args?.where?.id?.in) return args.where.id.in.map(id => ({ id, status: "pending" }));
           if (model === "visionAssignment" && meetingWhere?.plan?.year === 2027) return meetingWhere.userId === "theme-qa-workspace-leader" ? [{ plan: { ministryKey: "young-adults" } }, { plan: { ministryKey: "men" } }] : meetingWhere.userId === participantId ? [{ plan: { ministryKey: "young-adults" } }] : [];
+          if (model === "visionPlan" && args?.where?.year === 2027 && args?.select?.performanceReports) {
+            return ["men", ...expansionKeys].flatMap(ministryKey => {
+              const id = ministryKey === "men" ? performancePlanId : expandedPerformanceId(ministryKey);
+              if (!id) return [];
+              return [{ ministryKey, status: ministryKey === "men" ? syntheticPerformancePlanStatus() : "approved",
+                performanceTarget: syntheticPerformanceTargets.get(id) ?? null,
+                performanceReports: syntheticPerformanceRows(id).filter(row => row.status === "submitted" || row.status === "reviewed") }];
+            });
+          }
           // Workspace-specific projection: synthetic assignments and milestones only.
           const workspaceSelect = args?.select?.milestones as { where?: { assigneeId?: string } } | undefined;
           if (model === "visionPlan" && args?.where?.year === 2027 && workspaceSelect?.where) {
             const assignedUser = (args?.where as { assignments?: { some?: { userId?: string } } } | undefined)?.assignments?.some?.userId;
             // A separate synthetic Kids vision, explicitly assigned to this actor. Teens must never resolve it.
-            if (assignedUser === "theme-qa-workspace-leader" && meetingWhere?.ministryKey === "kids") {
+            if (!expandedPerformanceId("kids") && assignedUser === "theme-qa-workspace-leader" && meetingWhere?.ministryKey === "kids") {
               return [{ id: "theme-qa-vision-kids", ministryKey: "kids", title: "Synthetic Kids vision", status: "draft", assignments: [{ userId: assignedUser }], milestones: [] }];
+            }
+            if (typeof meetingWhere?.ministryKey === "string" && expandedPerformanceId(meetingWhere.ministryKey)) {
+              const id = expandedPerformanceId(meetingWhere.ministryKey)!;
+              if (assignedUser && assignedUser !== "theme-qa-workspace-leader") return [];
+              return [{ id, ministryKey: meetingWhere.ministryKey, title: "Synthetic ministry vision", status: "approved", assignments: [{ userId: "theme-qa-workspace-leader" }], milestones: [] }];
             }
             return meetingPlans.map(plan => {
               const assignments = [...plan.assignments, ...(plan.id === "theme-qa-vision-a" ? [{userId: "marriage-e2e-partner-a"}, {userId: "theme-qa-workspace-leader"}] : plan.id === "theme-qa-vision-b" ? [{userId: "theme-qa-workspace-leader"}] : [])];
@@ -202,6 +233,11 @@ function isolatedModel(model: string) {
             if (model === "visionPlan" && performanceQuery?.where?.year_ministryKey?.year === 2027 && performanceQuery.where.year_ministryKey.ministryKey === "men") {
               const userId = performanceQuery.select?.assignments?.where?.userId;
               return { id: performancePlanId, status: syntheticPerformancePlanStatus(), assignments: userId === "theme-qa-workspace-leader" ? [{userId}] : [] };
+            }
+            if (model === "visionPlan" && performanceQuery?.where?.year_ministryKey?.year === 2027) {
+              const id = expandedPerformanceId(performanceQuery.where.year_ministryKey.ministryKey);
+              const userId = performanceQuery.select?.assignments?.where?.userId;
+              if (id) return { id, status: "approved", assignments: userId === "theme-qa-workspace-leader" ? [{userId}] : [] };
             }
             const id = fixtureId(args);
             const rosterQuery = args as { where?: { id?: string }; select?: { memberIds?: boolean } } | undefined;

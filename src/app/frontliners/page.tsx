@@ -1,3 +1,4 @@
+import { MinistryPerformanceLink } from "@/components/vision/MinistryPerformanceLink";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { FrontLinersHub } from "@/components/frontliners/FrontLinersHub";
@@ -32,6 +33,7 @@ export default async function FrontLinersPage({
         sectionIndex={0}
         accentWord="teams"
       />
+      <MinistryPerformanceLink ministry="frontliners" />
       <FrontLinersHub initialDate={params.date} initialTime={params.time} />
     </>
   );

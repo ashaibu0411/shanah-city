@@ -1,3 +1,4 @@
+import { MinistryPerformanceLink } from "@/components/vision/MinistryPerformanceLink";
 import { curriculumSharePath, curriculumShareRoom } from "@/lib/kids-curriculum-share";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
@@ -27,6 +28,7 @@ export default async function KidsMinistryPage({
 
   return (
     <>
+      <MinistryPerformanceLink ministry="kids" />
       <MarkFeedRead feed="kids" />
       <KidsMinistryPanel initialWeek={params.week} initialService={params.service} initialTab={params.tab} initialCurriculumRoom={room ?? undefined} />
     </>
