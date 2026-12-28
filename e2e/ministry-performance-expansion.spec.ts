@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { E2E_DATA, E2E_USERS } from "./helpers/e2e-isolated-data";
@@ -10,8 +10,14 @@ import { PERFORMANCE_CATALOGS, performancePath, validateCatalogReport, type Perf
 // setup bytes, not partially modified fixtures. Never touch a remote server.
 const groupsPath=path.join(E2E_DATA,"groups.json"), readinessPath=path.join(E2E_DATA,"ministry-readiness-completions.json");
 const fixture=path.join(E2E_DATA,"vision-performance-expanded.txt");
+function replaceFixture(file:string, bytes:string|Buffer) {
+  // Never expose partially written synthetic authorization JSON to the server.
+  const temp=file+".expansion-tmp";
+  writeFileSync(temp,bytes);
+  renameSync(temp,file);
+}
 function restoreExpansionFixtures() {
-  for (const file of [groupsPath,readinessPath]) writeFileSync(file,readFileSync(file+".expansion-baseline"));
+  for (const file of [groupsPath,readinessPath]) replaceFixture(file,readFileSync(file+".expansion-baseline"));
   rmSync(fixture,{force:true});
 }
 test.beforeEach(({},info)=>{
@@ -38,7 +44,6 @@ test("eight additional ministry catalogs keep independent records, permissions a
     context.setDefaultTimeout(30_000);
     context.setDefaultNavigationTimeout(45_000);
   }
-  const ownerPage=await owner.newPage(), leaderPage=await leader.newPage();
   const month="2027-03";
   function onlyRole(key:string, user=lead.id) {
     const groups=JSON.parse(originalGroups.toString("utf8")) as Group[];
@@ -52,7 +57,7 @@ test("eight additional ministry catalogs keep independent records, permissions a
         g.adminIds=[...new Set([...g.adminIds,user])];
       }
     }
-    writeFileSync(groupsPath,JSON.stringify(groups,null,2));
+    replaceFixture(groupsPath,JSON.stringify(groups,null,2));
   }
   const views = [
     {name:"phone-light",width:390,height:844,theme:"light"},
@@ -60,14 +65,37 @@ test("eight additional ministry catalogs keep independent records, permissions a
     {name:"desktop-light",width:1280,height:900,theme:"light"},
     {name:"desktop-dark",width:1280,height:900,theme:"dark"},
   ];
+  // Isolate document loads from pending client navigation or Fast Refresh in
+  // previous ministry pages. Retry only one interrupted transport-level GET;
+  // exact destination, status, heading, permissions and UI actions still pass.
+  async function openPage(context:typeof owner, route:string, view:typeof views[number], label:string) {
+    for(let attempt=0;attempt<2;attempt++){
+      const page=await context.newPage();
+      await page.setViewportSize({width:view.width,height:view.height});
+      await page.addInitScript(theme=>localStorage.setItem("shanah-app-theme",theme),view.theme);
+      try {
+        const response=await page.goto(route,{waitUntil:"domcontentloaded",timeout:45000});
+        expect(response?.status(),label+" document status").toBe(200);
+        await expect(page,label+" document destination").toHaveURL(url=>url.pathname+url.search===route,{timeout:15000});
+        return page;
+      } catch(error) {
+        console.log("Performance expansion QA document load: "+label+" destination="+page.url()+" attempt="+(attempt+1));
+        if(attempt!==0||!(error instanceof Error)||!error.message.includes("net::ERR_ABORTED"))throw error;
+        await page.close();
+      }
+    }
+    throw new Error("Document navigation did not complete: "+label);
+  }
   async function signIn(context:typeof owner,user:{email:string;password:string}) {
     expect((await context.request.post("/api/auth",{headers:authHeaders,data:{action:"signin",email:user.email,password:user.password}})).ok()).toBeTruthy();
   }
   try {
-    writeFileSync(fixture,String(Date.now()));
+    replaceFixture(fixture,String(Date.now()));
     const menBefore=await (async()=>{await signIn(owner,THEME_QA_LEADER);return (await owner.request.get(performancePath("men",true))).json();})();
     await signIn(leader,lead);
-    await ownerPage.goto("/leadership/vision/workspaces",{waitUntil:"domcontentloaded"});
+    const warmup=await openPage(owner,"/leadership/vision/workspaces",views[0],"owner workspace warm-up");
+    await expect(warmup.getByRole("heading",{name:"Ministry workspaces"})).toBeVisible({timeout:30000});
+    await warmup.close();
     expect((await denied.request.get(performancePath("women",true))).status()).toBe(401);
     await signIn(denied,E2E_USERS.stranger);
     for(const c of catalogs) expect((await denied.request.get(performancePath(c.key,true))).status()).toBe(403);
@@ -80,7 +108,7 @@ test("eight additional ministry catalogs keep independent records, permissions a
     // Explicit existing training gate remains even with synthetic plan assignment.
     onlyRole("kids");
     expect((await leader.request.get(performancePath("kids",true))).status()).toBe(403);
-    writeFileSync(readinessPath,JSON.stringify(JSON.parse(originalReadiness.toString("utf8")).filter((r:{id:string})=>r.id!=="theme-qa-workspace-training-required"),null,2));
+    replaceFixture(readinessPath,JSON.stringify(JSON.parse(originalReadiness.toString("utf8")).filter((r:{id:string})=>r.id!=="theme-qa-workspace-training-required"),null,2));
     // Group leadership without Vision assignment must not grant performance access.
     const other=E2E_USERS.partnerA;
     await signIn(denied,other);
@@ -123,38 +151,40 @@ test("eight additional ministry catalogs keep independent records, permissions a
       // Real workspace entry for every department, without replacing specialized tools.
       const workspace=c.workspacePath??("/leadership/vision/workspaces?group="+c.groupId);
       await test.step(c.key+" workspace navigation",async()=>{
-        await leaderPage.goto(workspace,{waitUntil:"domcontentloaded",timeout:45000});
-        const link=leaderPage.getByRole("link",{name:c.workspacePath?/Ministry performance & monthly reporting/:/Open performance tracker/});
-        await expect(link).toHaveAttribute("href",pagePath,{timeout:30000});
-        if(c.key==="kids"){
-          // The Kids fixed shell must contain the real, actionable link. A link
-          // outside that shell is hidden behind it even if its href is correct.
-          for(const view of views){
-            await leaderPage.setViewportSize({width:view.width,height:view.height});
-            await leaderPage.evaluate(theme=>localStorage.setItem("shanah-app-theme",theme),view.theme);
-            await leaderPage.goto(workspace,{waitUntil:"domcontentloaded",timeout:45000});
-            await expect(leaderPage.getByRole("heading",{name:"Shanah Kids",exact:true})).toBeVisible({timeout:30000});
-            await expect(leaderPage.locator(".kids-shell .kids-scroll").getByRole("link",{name:/Ministry performance & monthly reporting/})).toHaveAttribute("href",pagePath);
-            if(view.theme==="dark")await expect(leaderPage.locator("html")).toHaveClass(/dark/);
-            else await expect(leaderPage.locator("html")).not.toHaveClass(/dark/);
+        const entryViews=c.key==="kids"?views:[views[0]];
+        for(const [index,view] of entryViews.entries()){
+          const page=await openPage(leader,workspace,view,c.key+" entry "+view.name);
+          const link=page.getByRole("link",{name:c.workspacePath?/Ministry performance & monthly reporting/:/Open performance tracker/});
+          await expect(link).toHaveAttribute("href",pagePath,{timeout:30000});
+          if(c.key==="kids"){
+            // The fixed Kids shell must contain the real actionable link.
+            await expect(page.getByRole("heading",{name:"Shanah Kids",exact:true})).toBeVisible({timeout:30000});
+            await expect(page.locator(".kids-shell .kids-scroll").getByRole("link",{name:/Ministry performance & monthly reporting/})).toHaveAttribute("href",pagePath);
+            if(view.theme==="dark")await expect(page.locator("html")).toHaveClass(/dark/);
+            else await expect(page.locator("html")).not.toHaveClass(/dark/);
             await link.scrollIntoViewIfNeeded({timeout:15000});
             await link.click({trial:true,timeout:15000});
             await expect(link).toBeInViewport();
-            await leaderPage.screenshot({path:path.join(artifacts,"kids-entry-"+view.name+".png"),timeout:30000});
+            await page.screenshot({path:path.join(artifacts,"kids-entry-"+view.name+".png"),timeout:30000});
           }
+          if(index===entryViews.length-1){
+            await link.click({timeout:20000});
+            await expect(page).toHaveURL(url=>url.pathname+url.search===pagePath,{timeout:30000});
+            await expect(page.getByRole("heading",{name:c.title+" performance",exact:true})).toBeVisible({timeout:30000});
+            await expect(page.getByRole("region",{name:"Monthly performance report"})).toBeVisible();
+          }
+          await page.close();
         }
-        await link.click({timeout:20000});
-        await expect(leaderPage).toHaveURL(url=>url.pathname+url.search===pagePath,{timeout:30000});
       });
       console.log("Performance expansion QA navigation passed: "+c.key);
-      // A theme needs a fresh document; responsive widths can be exercised
-      // on that document without four redundant server loads per actor.
-      for(const [role,page] of [["leader",leaderPage],["pastor",ownerPage]] as const){
+      // Each role/theme has a fresh document; responsive widths are exercised
+      // on that page. Only the final leader page stays open for actual submit.
+      let submitPage:Awaited<ReturnType<typeof openPage>>|undefined;
+      for(const [role,context] of [["leader",leader],["pastor",owner]] as const){
         for(const theme of ["light","dark"]){
           const themedViews=views.filter(view=>view.theme===theme);
-          await page.setViewportSize({width:themedViews[0].width,height:themedViews[0].height});
-          await page.evaluate(value=>localStorage.setItem("shanah-app-theme",value),theme);
-          await page.goto(pagePath,{waitUntil:"domcontentloaded"});
+          const page=await openPage(context,pagePath,themedViews[0],c.key+" "+role+" "+theme);
+          console.log("Performance expansion QA checking: "+c.key+" "+role+" "+theme);
           await expect(page.getByRole("heading",{name:c.title+" performance",exact:true})).toBeVisible({timeout:30000});
           for(const view of themedViews){
             await page.setViewportSize({width:view.width,height:view.height});
@@ -170,8 +200,12 @@ test("eight additional ministry catalogs keep independent records, permissions a
             expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),c.key+" "+role+" "+view.name).toBeTruthy();
             await page.screenshot({path:path.join(artifacts,c.key+"-"+role+"-"+view.name+".png"),fullPage:true,timeout:30000});
           }
+          if(role==="leader"&&theme==="dark")submitPage=page;
+          else await page.close();
         }
       }
+      if(!submitPage)throw new Error("Missing actual leader submit page for "+c.key);
+      const leaderPage=submitPage;
       console.log("Performance expansion QA screenshots saved: "+c.key);
       const report=leaderPage.getByRole("region",{name:"Monthly performance report"});
       const submit=report.getByRole("button",{name:"Submit monthly report"});
@@ -193,13 +227,12 @@ test("eight additional ministry catalogs keep independent records, permissions a
       const review=await owner.request.post(api,{data:{action:"review",month,revision:(await resubmitted.json()).reports[0].revision}});
       expect(review.status()).toBe(200);
       expect((await review.json()).reports[0].status).toBe("reviewed");
+      await leaderPage.close();
       console.log("Performance expansion QA completed: "+c.key);
     }
     expect(await (await owner.request.get(performancePath("men",true))).json()).toEqual(menBefore);
     for(const view of views){
-      await ownerPage.setViewportSize({width:view.width,height:view.height});
-      await ownerPage.evaluate(theme=>localStorage.setItem("shanah-app-theme",theme),view.theme);
-      await ownerPage.goto("/leadership/vision/workspaces",{waitUntil:"domcontentloaded"});
+      const ownerPage=await openPage(owner,"/leadership/vision/workspaces",view,"executive "+view.name);
       const executive=ownerPage.getByRole("region",{name:"Executive performance"});
       await expect(executive).toBeVisible({timeout:30000});
       if(view.theme==="dark")await expect(ownerPage.locator("html")).toHaveClass(/dark/);
@@ -211,10 +244,12 @@ test("eight additional ministry catalogs keep independent records, permissions a
       }
       expect(await ownerPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy();
       await ownerPage.evaluate(()=>document.fonts.ready);
-      await executive.screenshot({path:path.join(artifacts,"executive-"+view.name+".png")});
+      await executive.screenshot({path:path.join(artifacts,"executive-"+view.name+".png"),timeout:30000});
+      await ownerPage.close();
     }
   }finally{
-    restoreExpansionFixtures();
+    // Stop all browser requests before restoring role fixtures.
     await Promise.allSettled([denied.close(),leader.close(),owner.close()]);
+    restoreExpansionFixtures();
   }
 });

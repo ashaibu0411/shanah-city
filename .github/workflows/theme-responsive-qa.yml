@@ -66,6 +66,12 @@ jobs:
           name: theme-qa-ministry-performance-expansion
           path: test-results/theme-qa
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: theme-qa-ministry-performance-diagnostics
+          path: test-results/playwright-theme-qa
+          if-no-files-found: warn
 
   # Preserve the existing required check name and require BOTH isolated jobs.
   critical:
