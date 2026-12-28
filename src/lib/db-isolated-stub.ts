@@ -1,4 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 /**
  * Synthetic stand-in used only when MARRIAGE_E2E_ISOLATED=1.
@@ -78,7 +80,54 @@ const leadershipMeetings = [
   syntheticLeadershipMeeting("care", "2026-12-05", "cares", participantId, [participantId]),
 ];
 
+
+// Synthetic performance records are kept only inside this isolated adapter.
+// No database connection or production targets are used.
+const performancePlanId = "theme-qa-vision-b";
+// Only the isolated browser fixture can vary this synthetic plan status.
+function syntheticPerformancePlanStatus() {
+  try { return readFileSync(join(process.cwd(), ".e2e-isolated", "data", "vision-performance-plan-status.txt"), "utf8") === "draft" ? "draft" : "approved"; }
+  catch { return "approved"; }
+}
+type IsolatedPerformanceRecord = Record<string, unknown> & { planId: string; revision: number };
+let syntheticPerformanceTarget: IsolatedPerformanceRecord | null = null;
+const syntheticPerformanceReports = new Map<string, IsolatedPerformanceRecord>();
+function isolatedPerformanceModel(model: string) {
+  const target = model === "visionPerformanceTarget";
+  type Args = { where?: {planId?: string; planId_month?: {planId: string; month: string}; month?: string; revision?: number; status?: string}; data?: Record<string, unknown> };
+  function get(args?: Args) {
+    const key = args?.where?.planId_month;
+    if (target) return args?.where?.planId === performancePlanId ? syntheticPerformanceTarget : null;
+    if (key?.planId === performancePlanId) return syntheticPerformanceReports.get(key.month) ?? null;
+    return null;
+  }
+  return {
+    findUnique: async (args: Args) => get(args),
+    findMany: async (args: Args) => args.where?.planId === performancePlanId ? [...syntheticPerformanceReports.values()].sort((a,b)=>String(a.month).localeCompare(String(b.month))) : [],
+    create: async (args: Args) => {
+      const data = args.data ?? {};
+      if (data.planId !== performancePlanId) throw new Error("Unexpected synthetic performance plan");
+      const key = String(data.month);
+      if (target ? syntheticPerformanceTarget : syntheticPerformanceReports.has(key)) throw Object.assign(new Error("Synthetic duplicate"), {code:"P2002"});
+      const row: IsolatedPerformanceRecord = {...data, id: "theme-qa-performance-" + (target ? "target" : key), planId: performancePlanId, revision: 1};
+      if (target) syntheticPerformanceTarget = row; else syntheticPerformanceReports.set(key,row);
+      return row;
+    },
+    updateMany: async (args: Args) => {
+      const where = args.where;
+      if (where?.planId !== performancePlanId) return {count:0};
+      const key = String(where.month);
+      const row = target ? syntheticPerformanceTarget : syntheticPerformanceReports.get(key);
+      if (!row || row.revision !== where.revision || (where.status && row.status !== where.status)) return {count:0};
+      const updated: IsolatedPerformanceRecord = {...row,...args.data,revision:row.revision+1};
+      if(target) syntheticPerformanceTarget=updated; else syntheticPerformanceReports.set(key,updated);
+      return {count:1};
+    },
+  };
+}
+
 function isolatedModel(model: string) {
+  if (model === "visionPerformanceTarget" || model === "visionPerformanceReport") return isolatedPerformanceModel(model);
   return new Proxy(
     {},
     {
@@ -149,6 +198,11 @@ function isolatedModel(model: string) {
         if (name === "groupBy") return async () => [];
         if (name === "findFirst" || name === "findUnique") {
           return async (args?: unknown) => {
+            const performanceQuery = args as { where?: { year_ministryKey?: { year: number; ministryKey: string } }; select?: { assignments?: { where?: {userId?: string} } } } | undefined;
+            if (model === "visionPlan" && performanceQuery?.where?.year_ministryKey?.year === 2027 && performanceQuery.where.year_ministryKey.ministryKey === "men") {
+              const userId = performanceQuery.select?.assignments?.where?.userId;
+              return { id: performancePlanId, status: syntheticPerformancePlanStatus(), assignments: userId === "theme-qa-workspace-leader" ? [{userId}] : [] };
+            }
             const id = fixtureId(args);
             const rosterQuery = args as { where?: { id?: string }; select?: { memberIds?: boolean } } | undefined;
             if (model === "group" && rosterQuery?.where?.id === "group-covenant-partners" && rosterQuery.select?.memberIds) return { memberIds: ["marriage-e2e-partner-a", "marriage-e2e-counselor", "marriage-e2e-counselor"] };
