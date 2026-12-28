@@ -28,9 +28,9 @@ export default async function KidsMinistryPage({
 
   return (
     <>
-      <MinistryPerformanceLink ministry="kids" />
       <MarkFeedRead feed="kids" />
-      <KidsMinistryPanel initialWeek={params.week} initialService={params.service} initialTab={params.tab} initialCurriculumRoom={room ?? undefined} />
+      <KidsMinistryPanel initialWeek={params.week} initialService={params.service} initialTab={params.tab} initialCurriculumRoom={room ?? undefined}
+        performanceLink={<MinistryPerformanceLink ministry="kids" variant="kids" />} />
     </>
   );
 }

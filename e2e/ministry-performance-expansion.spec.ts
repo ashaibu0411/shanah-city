@@ -25,7 +25,7 @@ test.afterEach(()=>{
 
 test("eight additional ministry catalogs keep independent records, permissions and responsive forms", async ({ browser }) => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Synthetic isolated fixtures only");
-  test.setTimeout(1_800_000);
+  test.setTimeout(480_000);
   const catalogs = PERFORMANCE_CATALOGS.filter(c => c.key !== "men");
   const artifacts = path.join(process.cwd(),"test-results","theme-qa","ministry-performance-expansion");
   mkdirSync(artifacts,{recursive:true});
@@ -34,6 +34,10 @@ test("eight additional ministry catalogs keep independent records, permissions a
   const lead=THEME_QA_WORKSPACE_LEADER;
   const authHeaders={"x-forwarded-for":"192.0.2."+String(82+test.info().retry)};
   const owner=await browser.newContext({viewport:{width:390,height:844}}), leader=await browser.newContext({viewport:{width:390,height:844}}), denied=await browser.newContext();
+  for(const context of [owner,leader,denied]) {
+    context.setDefaultTimeout(30_000);
+    context.setDefaultNavigationTimeout(45_000);
+  }
   const ownerPage=await owner.newPage(), leaderPage=await leader.newPage();
   const month="2027-03";
   function onlyRole(key:string, user=lead.id) {
@@ -115,12 +119,34 @@ test("eight additional ministry catalogs keep independent records, permissions a
       expect(saved.status).toBe("draft");
       expect(saved.updatedById).toBeUndefined();
       expect((await leader.request.post(api,{data:{...payload,action:"save-draft",revision:0}})).status()).toBe(409);
+      console.log("Performance expansion QA API checks passed: "+c.key);
       // Real workspace entry for every department, without replacing specialized tools.
-      await leaderPage.goto(c.workspacePath??("/leadership/vision/workspaces?group="+c.groupId),{waitUntil:"domcontentloaded"});
-      const link=leaderPage.getByRole("link",{name:c.workspacePath?/Ministry performance & monthly reporting/:/Open performance tracker/});
-      await expect(link).toHaveAttribute("href",pagePath,{timeout:30000});
-      await link.click();
-      await expect(leaderPage).toHaveURL(url=>url.pathname+url.search===pagePath,{timeout:30000});
+      const workspace=c.workspacePath??("/leadership/vision/workspaces?group="+c.groupId);
+      await test.step(c.key+" workspace navigation",async()=>{
+        await leaderPage.goto(workspace,{waitUntil:"domcontentloaded",timeout:45000});
+        const link=leaderPage.getByRole("link",{name:c.workspacePath?/Ministry performance & monthly reporting/:/Open performance tracker/});
+        await expect(link).toHaveAttribute("href",pagePath,{timeout:30000});
+        if(c.key==="kids"){
+          // The Kids fixed shell must contain the real, actionable link. A link
+          // outside that shell is hidden behind it even if its href is correct.
+          for(const view of views){
+            await leaderPage.setViewportSize({width:view.width,height:view.height});
+            await leaderPage.evaluate(theme=>localStorage.setItem("shanah-app-theme",theme),view.theme);
+            await leaderPage.goto(workspace,{waitUntil:"domcontentloaded",timeout:45000});
+            await expect(leaderPage.getByRole("heading",{name:"Shanah Kids",exact:true})).toBeVisible({timeout:30000});
+            await expect(leaderPage.locator(".kids-shell .kids-scroll").getByRole("link",{name:/Ministry performance & monthly reporting/})).toHaveAttribute("href",pagePath);
+            if(view.theme==="dark")await expect(leaderPage.locator("html")).toHaveClass(/dark/);
+            else await expect(leaderPage.locator("html")).not.toHaveClass(/dark/);
+            await link.scrollIntoViewIfNeeded({timeout:15000});
+            await link.click({trial:true,timeout:15000});
+            await expect(link).toBeInViewport();
+            await leaderPage.screenshot({path:path.join(artifacts,"kids-entry-"+view.name+".png"),timeout:30000});
+          }
+        }
+        await link.click({timeout:20000});
+        await expect(leaderPage).toHaveURL(url=>url.pathname+url.search===pagePath,{timeout:30000});
+      });
+      console.log("Performance expansion QA navigation passed: "+c.key);
       // A theme needs a fresh document; responsive widths can be exercised
       // on that document without four redundant server loads per actor.
       for(const [role,page] of [["leader",leaderPage],["pastor",ownerPage]] as const){
@@ -142,10 +168,11 @@ test("eight additional ministry catalogs keep independent records, permissions a
             } else await expect(page.getByRole("region",{name:"Pastoral targets"})).toBeVisible();
             await page.evaluate(()=>document.fonts.ready);
             expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),c.key+" "+role+" "+view.name).toBeTruthy();
-            await page.screenshot({path:path.join(artifacts,c.key+"-"+role+"-"+view.name+".png"),fullPage:true});
+            await page.screenshot({path:path.join(artifacts,c.key+"-"+role+"-"+view.name+".png"),fullPage:true,timeout:30000});
           }
         }
       }
+      console.log("Performance expansion QA screenshots saved: "+c.key);
       const report=leaderPage.getByRole("region",{name:"Monthly performance report"});
       const submit=report.getByRole("button",{name:"Submit monthly report"});
       await expect(submit).toBeEnabled({timeout:30000});
@@ -188,6 +215,6 @@ test("eight additional ministry catalogs keep independent records, permissions a
     }
   }finally{
     restoreExpansionFixtures();
-    await denied.close();await leader.close();await owner.close();
+    await Promise.allSettled([denied.close(),leader.close(),owner.close()]);
   }
 });
