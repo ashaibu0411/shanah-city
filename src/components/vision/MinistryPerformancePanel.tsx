@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MEN_FIELDS, MEN_TARGETS, annualActual, monthlyActual, monthLabel, submittedReports, targetComparison, type MinistryPerformance, type PerformanceValues } from "@/lib/vision-performance";
 
 const months = Array.from({length: 12}, (_, i) => "2027-" + String(i+1).padStart(2,"0"));
@@ -10,6 +10,9 @@ const toInputs = (values: PerformanceValues) => Object.fromEntries(Object.entrie
 const toNumbers = (values: Record<string,string>) => Object.fromEntries(Object.entries(values).filter(([,value]) => value !== "").map(([key,value]) => [key, Number(value)]));
 
 export function MinistryPerformancePanel({ initial }: { initial: MinistryPerformance }) {
+  // SSR can render actionable controls before their React handlers are attached.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => { setHydrated(true); }, []);
   const [data, setData] = useState(initial);
   const [month, setMonth] = useState(months.includes(initial.currentMonth) ? initial.currentMonth : initial.currentMonth < months[0] ? months[0] : months[11]);
   const current = data.reports.find(r => r.month === month);
@@ -68,7 +71,7 @@ export function MinistryPerformancePanel({ initial }: { initial: MinistryPerform
   }
   return <>
     <section className="dw-panel vp-panel" aria-label="Performance overview">
-      <div className="dw-heading-row"><h2>2027 performance</h2><button className="vp-secondary" type="button" onClick={refresh} disabled={busy}>Refresh</button></div>
+      <div className="dw-heading-row"><h2>2027 performance</h2><button className="vp-secondary" type="button" onClick={refresh} disabled={!hydrated || busy}>Refresh</button></div>
       <p className="dw-muted">Manual aggregate counts from submitted and reviewed monthly reports. Missing results are not zero; targets are not a ministry growth score.</p>
       <div className="vp-summary">
         <div><span>Months reported</span><strong>{submitted.length} / 12</strong><small>{eligible.length} reporting months elapsed or underway</small></div>
@@ -95,15 +98,15 @@ export function MinistryPerformancePanel({ initial }: { initial: MinistryPerform
         <div className="vp-input-grid">
           {MEN_TARGETS.map(metric => <label key={metric.key} className="vp-field">
             <span>{metric.label} ({metric.period})</span>
-            <input name={"target-"+metric.key} type="number" inputMode="numeric" min="1" max={metric.max} step="1" placeholder={metric.suggestion ? "Suggested: "+metric.suggestion : "Not set"} value={targets[metric.key] ?? ""} onChange={e => {setTargets({...targets,[metric.key]:e.target.value});setTargetDirty(true);}} disabled={busy}/>
+            <input name={"target-"+metric.key} type="number" inputMode="numeric" min="1" max={metric.max} step="1" placeholder={metric.suggestion ? "Suggested: "+metric.suggestion : "Not set"} value={targets[metric.key] ?? ""} onChange={e => {setTargets({...targets,[metric.key]:e.target.value});setTargetDirty(true);}} disabled={!hydrated || busy}/>
           </label>)}
         </div>
-        <button className="vp-primary" type="submit" disabled={busy || !targetDirty}>Save pastoral targets</button>
+        <button className="vp-primary" type="submit" disabled={!hydrated || busy || !targetDirty}>Save pastoral targets</button>
       </form>}
     </section>}
     <section className="dw-panel vp-panel" aria-label="Monthly performance report">
       <div className="dw-heading-row"><h2>Monthly report</h2><span className="dw-status">{statusLabel(current?.status)}</span></div>
-      <label className="vp-field vp-month"><span>Reporting month</span><select value={month} disabled={busy} onChange={e => {if (!dirty || window.confirm("Discard unsaved changes to this report?")) {setError("");setMessage("");loadMonth(e.target.value);}}}>{months.map(m => <option key={m} value={m}>{monthLabel(m)}{data.reports.some(r=>r.month===m&&r.status==="reviewed")?" — reviewed":data.reports.some(r=>r.month===m&&r.status==="submitted")?" — submitted":""}</option>)}</select></label>
+      <label className="vp-field vp-month"><span>Reporting month</span><select value={month} disabled={!hydrated || busy} onChange={e => {if (!dirty || window.confirm("Discard unsaved changes to this report?")) {setError("");setMessage("");loadMonth(e.target.value);}}}>{months.map(m => <option key={m} value={m}>{monthLabel(m)}{data.reports.some(r=>r.month===m&&r.status==="reviewed")?" — reviewed":data.reports.some(r=>r.month===m&&r.status==="submitted")?" — submitted":""}</option>)}</select></label>
       {month > data.currentMonth && <p className="dw-note">This reporting month has not started. Actuals cannot be recorded yet.</p>}
       {data.planStatus !== "approved" && <p className="dw-note">The ministry vision must be approved before actual results can be recorded.</p>}
       <h3>Monthly targets and actuals</h3>
@@ -118,22 +121,22 @@ export function MinistryPerformancePanel({ initial }: { initial: MinistryPerform
         <h3>Record actual results</h3>
         <p className="dw-muted">Leave unknown results blank. Enter zero only for a measured zero. Enter only aggregate counts and operational notes, never member names or private pastoral details.</p>
         <div className="vp-input-grid">
-          {MEN_FIELDS.map(field=><label key={field.key} className="vp-field"><span>{field.label}</span><small>{field.description}</small><input name={field.key} type="number" inputMode="numeric" min="0" max={field.max} step="1" placeholder="Unknown" value={values[field.key]??""} disabled={busy} onChange={e=>{setValues({...values,[field.key]:e.target.value});setDirty(true);}}/></label>)}
+          {MEN_FIELDS.map(field=><label key={field.key} className="vp-field"><span>{field.label}</span><small>{field.description}</small><input name={field.key} type="number" inputMode="numeric" min="0" max={field.max} step="1" placeholder="Unknown" value={values[field.key]??""} disabled={!hydrated || busy} onChange={e=>{setValues({...values,[field.key]:e.target.value});setDirty(true);}}/></label>)}
         </div>
-        <label className="vp-field"><span>Monthly summary</span><textarea maxLength={1500} value={summary} onChange={e=>{setSummary(e.target.value);setDirty(true);}} disabled={busy}/></label>
-        <label className="vp-field"><span>Challenges and support needed</span><textarea maxLength={1500} value={blockers} onChange={e=>{setBlockers(e.target.value);setDirty(true);}} disabled={busy}/></label>
-        <label className="vp-field"><span>Next steps</span><textarea maxLength={1500} value={nextSteps} onChange={e=>{setNextSteps(e.target.value);setDirty(true);}} disabled={busy}/></label>
-        <div className="vp-actions"><button className="vp-secondary" type="submit" disabled={busy || !dirty}>Save draft</button><button className="vp-primary" type="button" disabled={busy || !summary.trim() || !Object.values(values).some(v=>v!=="")} onClick={()=>{if(window.confirm("Submit this month's results for pastoral review?"))void save("submit");}}>Submit monthly report</button></div>
+        <label className="vp-field"><span>Monthly summary</span><textarea maxLength={1500} value={summary} onChange={e=>{setSummary(e.target.value);setDirty(true);}} disabled={!hydrated || busy}/></label>
+        <label className="vp-field"><span>Challenges and support needed</span><textarea maxLength={1500} value={blockers} onChange={e=>{setBlockers(e.target.value);setDirty(true);}} disabled={!hydrated || busy}/></label>
+        <label className="vp-field"><span>Next steps</span><textarea maxLength={1500} value={nextSteps} onChange={e=>{setNextSteps(e.target.value);setDirty(true);}} disabled={!hydrated || busy}/></label>
+        <div className="vp-actions"><button className="vp-secondary" type="submit" disabled={!hydrated || busy || !dirty}>Save draft</button><button className="vp-primary" type="button" disabled={!hydrated || busy || !summary.trim() || !Object.values(values).some(v=>v!=="")} onClick={()=>{if(window.confirm("Submit this month's results for pastoral review?"))void save("submit");}}>Submit monthly report</button></div>
       </form> : current ? <>
         <h3>Recorded figures</h3>
         <ul className="vp-list">{MEN_FIELDS.map(field=><li key={field.key}><span>{field.label}</span><strong>{showNumber(current.values[field.key]??null)}</strong></li>)}</ul>
         <dl className="vp-notes"><dt>Monthly summary</dt><dd>{current.summary||"Not provided"}</dd><dt>Challenges and support needed</dt><dd>{current.blockers||"Not provided"}</dd><dt>Next steps</dt><dd>{current.nextSteps||"Not provided"}</dd></dl>
-        {canReview && <div className="vp-actions"><button className="vp-primary" disabled={busy} type="button" onClick={()=>void save("review")}>Mark reviewed</button><button className="vp-secondary" disabled={busy} type="button" onClick={()=>{if(window.confirm("Return this report to the ministry leader for revision?"))void save("return");}}>Return for revision</button></div>}
+        {canReview && <div className="vp-actions"><button className="vp-primary" disabled={!hydrated || busy} type="button" onClick={()=>void save("review")}>Mark reviewed</button><button className="vp-secondary" disabled={!hydrated || busy} type="button" onClick={()=>{if(window.confirm("Return this report to the ministry leader for revision?"))void save("return");}}>Return for revision</button></div>}
       </> : <p className="dw-empty">No report for this month.</p>}
     </section>
     <section className="dw-panel vp-panel" aria-label="Reporting history">
       <h2>Reporting history</h2>
-      <ul className="vp-list">{months.map(m=><li key={m}><button className="vp-month-link" type="button" disabled={busy} onClick={()=>{if(!dirty||window.confirm("Discard unsaved changes to this report?")){loadMonth(m);document.querySelector('[aria-label="Monthly performance report"]')?.scrollIntoView({block:"start"});}}}>{monthLabel(m)}</button><span className="dw-muted">{m>data.currentMonth?"Upcoming":statusLabel(data.reports.find(r=>r.month===m)?.status)}</span></li>)}</ul>
+      <ul className="vp-list">{months.map(m=><li key={m}><button className="vp-month-link" type="button" disabled={!hydrated || busy} onClick={()=>{if(!dirty||window.confirm("Discard unsaved changes to this report?")){loadMonth(m);document.querySelector('[aria-label="Monthly performance report"]')?.scrollIntoView({block:"start"});}}}>{monthLabel(m)}</button><span className="dw-muted">{m>data.currentMonth?"Upcoming":statusLabel(data.reports.find(r=>r.month===m)?.status)}</span></li>)}</ul>
     </section>
     {error && <p role="alert" className="vp-feedback vp-error">{error}</p>}
     {message && <p role="status" className="vp-feedback">{message}</p>}

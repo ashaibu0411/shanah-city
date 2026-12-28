@@ -2309,8 +2309,13 @@ test("Men of Legacy performance targets, monthly reporting, and Senior Pastor ov
     await expect(ownerReport.getByText("20",{exact:true})).toBeVisible();
     // Return through the real UI, verify that the report is editable again
     // and no longer contributes to the executive aggregate, then resubmit.
+    const returnButton=ownerReport.getByRole("button",{name:"Return for revision"});
+    await expect(returnButton).toBeEnabled({timeout:30000});
+    const returnResponse=ownerPage.waitForResponse(r=>r.url().endsWith(api)&&r.request().method()==="POST"&&r.request().postDataJSON()?.action==="return",{timeout:30000});
     ownerPage.once("dialog",dialog=>dialog.accept());
-    await ownerReport.getByRole("button",{name:"Return for revision"}).click();
+    await returnButton.click();
+    const returnedResponse=await returnResponse;
+    expect(returnedResponse.status(), "Pastoral return API response").toBe(200);
     await expect(ownerPage.getByRole("status").filter({hasText:"Report returned to draft."})).toBeVisible({timeout:30000});
     const returned=(await (await leader.request.get(api)).json()).reports.find((r:{month:string})=>r.month===month);
     expect(returned.status).toBe("draft");
@@ -2328,7 +2333,11 @@ test("Men of Legacy performance targets, monthly reporting, and Senior Pastor ov
     await expect(ownerReport).toBeVisible({timeout:30000});
     await ownerReport.getByLabel("Reporting month").selectOption(month);
     await expect(ownerReport.getByText("Synthetic report revised after pastoral return.")).toBeVisible();
-    await ownerReport.getByRole("button",{name:"Mark reviewed"}).click();
+    const reviewButton=ownerReport.getByRole("button",{name:"Mark reviewed"});
+    await expect(reviewButton).toBeEnabled({timeout:30000});
+    const reviewResponse=ownerPage.waitForResponse(r=>r.url().endsWith(api)&&r.request().method()==="POST"&&r.request().postDataJSON()?.action==="review",{timeout:30000});
+    await reviewButton.click();
+    expect((await reviewResponse).status(), "Pastoral review API response").toBe(200);
     await expect(ownerPage.getByRole("status").filter({hasText:"Monthly report reviewed."})).toBeVisible({timeout:30000});
     expect((await (await leader.request.get(api)).json()).reports.find((r:{month:string})=>r.month===month).status).toBe("reviewed");
     await ownerPage.goto("/leadership/vision/workspaces",{waitUntil:"domcontentloaded"});
