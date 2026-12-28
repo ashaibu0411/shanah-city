@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { MEN_FIELDS, MEN_TARGETS, parsePerformanceValues, validateMenReport, performanceMonth, churchCurrentMonth, annualActual, monthlyActual, targetComparison, reportActionAllowed, type PerformanceReport } from "../src/lib/vision-performance.ts";
+import { MEN_FIELDS, MEN_TARGETS, PERFORMANCE_CATALOGS, performanceCatalog, performancePath, requestedPerformanceMinistry, validateCatalogReport, parsePerformanceValues, validateMenReport, performanceMonth, churchCurrentMonth, annualActual, monthlyActual, targetComparison, reportActionAllowed, type PerformanceReport } from "../src/lib/vision-performance.ts";
 
 assert.equal(performanceMonth("2027-01"), true);
 assert.equal(performanceMonth("2027-13"), false);
@@ -46,3 +46,46 @@ assert.equal(reportActionAllowed("submitted","return",true),true);
 assert.equal(reportActionAllowed("reviewed","return",true),false);
 assert.equal(reportActionAllowed("draft","submit",true),false);
 console.log("Ministry performance numeric validation, missing-result semantics, annual aggregation, timezone, and report state policy passed");
+
+assert.equal(PERFORMANCE_CATALOGS.length,9);
+assert.equal(new Set(PERFORMANCE_CATALOGS.map(c=>c.groupId)).size,9);
+assert.equal(new Set(PERFORMANCE_CATALOGS.map(c=>c.key)).size,9);
+assert.equal(performanceCatalog("prayer"),undefined);
+assert.equal(performanceCatalog("ushering"),undefined);
+assert.equal(performanceCatalog("__proto__"),undefined);
+assert.equal(performanceCatalog(["kids"]),undefined);
+assert.equal(performancePath("men"),"/leadership/vision/performance");
+assert.equal(performancePath("teens",true),"/api/vision/performance?ministry=teens");
+assert.equal(requestedPerformanceMinistry(new URLSearchParams()),"men");
+assert.equal(requestedPerformanceMinistry(new URLSearchParams("ministry=kids&ministry=teens")),null);
+for(const catalog of PERFORMANCE_CATALOGS) {
+  const fields = new Set(catalog.fields.map(f=>f.key));
+  assert.equal(fields.size,catalog.fields.length,catalog.key);
+  assert.equal(new Set(catalog.targets.map(t=>t.key)).size,catalog.targets.length,catalog.key);
+  assert.equal(parsePerformanceValues({unknownField:1},catalog.fields),null);
+  assert.deepEqual(parsePerformanceValues({},catalog.fields),{});
+  for(const metric of catalog.targets) {
+    assert.ok(fields.has(metric.key)||catalog.ratios.some(r=>r.key===metric.key),catalog.key+":"+metric.key);
+    if(metric.period==="annual") assert.ok(fields.has(metric.key));
+    if(metric.suggestion!==null) assert.ok(metric.suggestion>0&&metric.suggestion<=metric.max);
+  }
+  for(const [denominator,numerator] of catalog.pairs) {
+    assert.ok(fields.has(denominator)&&fields.has(numerator));
+    assert.ok(validateCatalogReport(catalog,{[denominator]:1}));
+    assert.ok(validateCatalogReport(catalog,{[denominator]:0,[numerator]:1}));
+  }
+  for(const ratio of catalog.ratios) {
+    assert.equal(monthlyActual({[ratio.denominator]:4,[ratio.numerator]:3},ratio.key,catalog),.75*(ratio.multiplier??1));
+    assert.equal(monthlyActual({[ratio.denominator]:0,[ratio.numerator]:0},ratio.key,catalog),null);
+    assert.equal(monthlyActual({},ratio.key,catalog),null);
+  }
+}
+assert.equal(parsePerformanceValues({childAttendances:2},performanceCatalog("teens")!.fields),null);
+assert.equal(parsePerformanceValues({teenAttendances:2},performanceCatalog("kids")!.fields),null);
+assert.ok(validateCatalogReport(performanceCatalog("follow-up")!,{eligibleGuests:2,timelyFollowUps:3}));
+assert.equal(validateCatalogReport(performanceCatalog("follow-up")!,{eligibleGuests:2,timelyFollowUps:1}),null);
+assert.ok(validateCatalogReport(performanceCatalog("frontliners")!,{slotsScheduled:5,slotsCovered:4,slotsOnTime:5}));
+assert.equal(validateCatalogReport(performanceCatalog("frontliners")!,{slotsScheduled:5,slotsCovered:4,slotsOnTime:3}),null);
+assert.ok(validateCatalogReport(performanceCatalog("kids")!,{classSessionsPlanned:4,classSessionsReady:5}));
+assert.equal(monthlyActual({classSessionsPlanned:4,classSessionsReady:3},"classReadiness",performanceCatalog("kids")!),75);
+console.log("Nine independent ministry catalogs, ratios, bounds, scope and canonical keys passed");

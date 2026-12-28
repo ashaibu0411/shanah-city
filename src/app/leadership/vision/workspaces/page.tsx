@@ -8,8 +8,8 @@ import { canOpenWorkspaceAppGuide, getAssignedMinistryWorkspace, ministryWorkspa
 import { withReadOnlyNavigation } from "@/lib/read-only-navigation";
 import { groupHasEmbeddedCalendar, SHANAH_POWER_COUPLES_GROUP_ID } from "@/lib/church-groups";
 import { isReportableMinistryGroup } from "@/lib/ministry-report-types";
-import { performanceActor, readPerformance } from "@/lib/vision-performance-server";
-import { annualActual, submittedReports, MEN_GROUP } from "@/lib/vision-performance";
+import { readExecutivePerformance } from "@/lib/vision-performance-server";
+import { annualActual, submittedReports, PERFORMANCE_CATALOGS, performanceCatalog, performancePath } from "@/lib/vision-performance";
 import "./department-workspace.css";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 const names: Record<string, string> = {
   churchwide: "Churchwide", worship: "Shanah Worship", "young-adults": "Young Adults",
   kids: "Shanah Kids", teens: "Shanah Teens", men: "Men of Legacy", women: "Transformed Women",
-  "power-couples": "Power Couples", shift: "SHIFT Conference", "hail-the-king": "Hail the King",
+  "power-couples": "Power Couples", "follow-up": "Follow-Up Ministry", frontliners: "FrontLiners", shift: "SHIFT Conference", "hail-the-king": "Hail the King",
   cares: "Shanah Cares", operations: "Operations & Creative",
 };
 const root = "/leadership/vision/workspaces";
@@ -128,9 +128,9 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
   const absent = isOwner
     ? VISION_MINISTRIES.filter(ministry => !entries.some(plan => plan.ministryKey === ministry.key))
     : [];
-  const performanceAccess = selected?.ministryKey === "men" ? (isOwner || Boolean(group?.id === MEN_GROUP || await withReadOnlyNavigation(() => getAssignedMinistryWorkspace(user, MEN_GROUP)))) : false;
-  const executivePerformance = isOwner && !group && !selected ? await performanceActor().then(readPerformance).catch(() => null) : null;
-  const submitted = executivePerformance ? submittedReports(executivePerformance.reports) : [];
+  const catalog = performanceCatalog(selected?.ministryKey);
+  const performanceAccess = catalog ? (isOwner || Boolean(group?.id === catalog.groupId || await withReadOnlyNavigation(() => getAssignedMinistryWorkspace(user, catalog.groupId)))) : false;
+  const executivePerformance = isOwner && !group && !selected ? await readExecutivePerformance().catch(() => null) : null;
   const planHref = selected ? "/leadership/vision/" + encodeURIComponent(selected.id) : "";
   return (
     <main className={"directory-page dw-page pb-24" + (group ? " dw-ministry-home" : "")}>
@@ -173,20 +173,32 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
       </section>}
       {isOwner && !group && !selected && <section className="dw-panel dw-ministry-vision" aria-label="Executive performance">
         <div className="dw-heading-row"><h2>Executive performance</h2><span className="dw-muted">2027</span></div>
-        <p className="dw-muted">Ministry results are tracked separately from assigned tasks. Only Men of Legacy performance measures are configured in this first phase.</p>
-        {executivePerformance ? <>
-          <div className="dw-metrics" aria-label="Men of Legacy reporting summary">
-            <div><span>Months reported (Men)</span><strong>{submitted.length} / 12</strong></div>
-            <div><span>Awaiting review</span><strong>{submitted.filter(report => report.status === "submitted").length}</strong></div>
-            <div><span>Reviewed reports</span><strong>{submitted.filter(report => report.status === "reviewed").length}</strong></div>
-          </div>
-          <p className="dw-muted">Prayer meetings: {annualActual(executivePerformance.reports, "prayerMeetings").actual ?? "Not reported"}{executivePerformance.targets.values.prayerMeetings !== undefined ? " / " + executivePerformance.targets.values.prayerMeetings : " (no target set)"}. Breakfasts: {annualActual(executivePerformance.reports, "breakfastMeetings").actual ?? "Not reported"}{executivePerformance.targets.values.breakfastMeetings !== undefined ? " / " + executivePerformance.targets.values.breakfastMeetings : " (no target set)"}.</p>
-        </> : <p className="dw-note">Performance records unavailable. No results have been assumed.</p>}
-        <Link className="dw-action" href="/leadership/vision/performance">Men of Legacy performance & targets <span aria-hidden="true">→</span></Link>
+        <p className="dw-muted">Nine ministry-specific trackers. Reports and annual activity are distinct from task completion. Targets are set by the Senior Pastor; missing results are not counted as zero.</p>
+        {!executivePerformance && <p className="dw-note">Performance records unavailable. No results have been assumed.</p>}
+        <ul className="dw-list dw-departments">
+          {PERFORMANCE_CATALOGS.map(item => {
+            const record = executivePerformance?.find(row => row.ministryKey === item.key);
+            const submitted = record ? submittedReports(record.reports) : [];
+            const annual = item.targets.find(metric => metric.period === "annual");
+            const actual = record && annual ? annualActual(record.reports, annual.key).actual : null;
+            const goal = record && annual ? record.targets[annual.key] : undefined;
+            return <li key={item.key}>
+              <Link href={performancePath(item.key)}>
+                <div><strong>{item.title} performance &amp; targets</strong>
+                  {!record ? <p className="dw-muted">Records unavailable</p> : !record.planStatus ? <p className="dw-muted">Vision plan not created</p> : <>
+                    <p className="dw-muted">{record.planStatus === "approved" ? "Reporting enabled" : "Vision approval required"} · {submitted.length} / 12 months reported</p>
+                    <p className="dw-muted">{submitted.filter(report => report.status === "submitted").length} awaiting review · {submitted.filter(report => report.status === "reviewed").length} reviewed</p>
+                    {annual && <p className="dw-muted">{annual.label}: {actual ?? "Not reported"}{goal !== undefined ? " / " + goal : " (no target set)"}</p>}
+                  </>}
+                </div><span aria-hidden="true">→</span>
+              </Link>
+            </li>;
+          })}
+        </ul>
       </section>}
-      {performanceAccess && <section className="dw-panel dw-ministry-vision" aria-label="Ministry performance">
-        <h2>Ministry performance</h2><p className="dw-muted">Track prayer meetings, breakfasts, Sunday attendance, Father's Day and men's engagement against pastoral targets.</p>
-        <Link className="dw-action" href="/leadership/vision/performance">Open performance tracker <span aria-hidden="true">→</span></Link>
+      {performanceAccess && catalog && <section className="dw-panel dw-ministry-vision" aria-label="Ministry performance">
+        <h2>Ministry performance</h2><p className="dw-muted">{catalog.description}</p>
+        <Link className="dw-action" href={performancePath(catalog.key)}>Open performance tracker <span aria-hidden="true">→</span></Link>
       </section>}
       {group && <section className="dw-panel" aria-label="Ministry tools">
         <div className="dw-heading-row"><h2>Ministry tools</h2><span className="dw-muted">{group.memberIds.length} {group.memberIds.length === 1 ? "member" : "members"}</span></div>
@@ -273,7 +285,7 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
           {entries.length === 0 && <p className="dw-empty">No ministry visions assigned yet.</p>}
           <ul className="dw-list dw-departments">{entries.map(plan => <li key={plan.id}>
             <Link href={root + "?department=" + encodeURIComponent(plan.ministryKey)}>
-              <div><strong>{nameFor(plan.ministryKey, plan.title)}</strong><p className="dw-muted">{titleStatus(plan.status)} · {plan.stats.open} open{plan.stats.overdue ? " · " + plan.stats.overdue + " overdue" : ""}</p>{isOwner && <p className="dw-muted">{plan.ministryKey === "men" ? "Performance tracking configured" : "Performance measures not configured"}</p>}</div>
+              <div><strong>{nameFor(plan.ministryKey, plan.title)}</strong><p className="dw-muted">{titleStatus(plan.status)} · {plan.stats.open} open{plan.stats.overdue ? " · " + plan.stats.overdue + " overdue" : ""}</p>{isOwner && <p className="dw-muted">{performanceCatalog(plan.ministryKey) ? "Performance tracking configured" : "Performance measures not configured"}</p>}</div>
               <span className="dw-metric">{plan.stats.percent === null ? "—" : plan.stats.percent + "%"} <span aria-hidden="true">→</span></span>
             </Link>
           </li>)}</ul>

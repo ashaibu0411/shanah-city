@@ -40,6 +40,7 @@ export function visionKeyForMinistryGroup(groupId: string): string | undefined {
     ["group-men-legacy", "men"], ["group-shanah-ladies", "women"],
     ["group-shanah-power-couples", "power-couples"], ["group-young-adults", "young-adults"],
     ["group-choir", "worship"], ["group-kids", "kids"], ["group-teens", "teens"],
+    ["group-follow-up", "follow-up"], ["group-frontliners", "frontliners"],
   ]);
   return keys.get(groupId);
 }

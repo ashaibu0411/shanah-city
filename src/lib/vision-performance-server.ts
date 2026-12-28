@@ -2,30 +2,34 @@ import { prisma } from "@/lib/db";
 import { getVisionActor } from "@/lib/vision-center-access-server";
 import { getAssignedMinistryWorkspace } from "@/lib/home-workspaces-server";
 import { withReadOnlyNavigation } from "@/lib/read-only-navigation";
-import { MEN_GROUP, PERFORMANCE_YEAR, MEN_FIELDS, MEN_TARGETS, parsePerformanceValues, churchCurrentMonth, type MinistryPerformance, type PerformanceReport } from "@/lib/vision-performance";
+import { PERFORMANCE_CATALOGS, performanceCatalog, PERFORMANCE_YEAR, parsePerformanceValues, churchCurrentMonth, performanceMonth, type MinistryPerformance, type PerformanceReport, type PerformanceValues } from "@/lib/vision-performance";
 
-/** Group leadership alone never confers access to another person's Vision plan.
- * Ordinary admin status alone does not confer pastoral oversight. */
-export async function performanceActor() {
+/** Current canonical group leadership, separate Vision assignment and completed
+ * training are all required. Ordinary admin status cannot confer oversight. */
+export async function performanceActor(ministryKey: unknown = "men") {
   return withReadOnlyNavigation(async () => {
     const { user, isOwner } = await getVisionActor();
-    if (!user) return { user: null, isOwner: false, plan: null, allowed: false };
-    if (!isOwner && !await getAssignedMinistryWorkspace(user, MEN_GROUP)) return { user, isOwner, plan: null, allowed: false };
+    const catalog = performanceCatalog(ministryKey);
+    const denied = { user, isOwner, catalog, plan: null, allowed: false };
+    if (!user || !catalog) return denied;
+    if (!isOwner && !await getAssignedMinistryWorkspace(user, catalog.groupId)) return denied;
     const plan = await prisma.visionPlan.findUnique({
-      where: { year_ministryKey: { year: PERFORMANCE_YEAR, ministryKey: "men" } },
+      where: { year_ministryKey: { year: PERFORMANCE_YEAR, ministryKey: catalog.key } },
       select: { id: true, status: true, assignments: { where: { userId: user.id }, select: { userId: true } } },
     });
     const allowed = isOwner || Boolean(plan?.assignments.some(row => row.userId === user.id));
-    return { user, isOwner, plan, allowed };
+    return { user, isOwner, catalog, plan, allowed };
   });
 }
-/** The isolated database adapter is synthetic only, so use a fixed reporting
- * month there to exercise the complete 2027 workflow without touching live data. */
 export function performanceCurrentMonth() {
   return process.env.MARRIAGE_E2E_ISOLATED === "1" ? "2027-03" : churchCurrentMonth();
 }
+function reportStatus(value: string): value is PerformanceReport["status"] {
+  return value === "draft" || value === "submitted" || value === "reviewed";
+}
 export async function readPerformance(actor: Awaited<ReturnType<typeof performanceActor>>): Promise<MinistryPerformance> {
-  if (!actor.allowed) throw new Error("Unauthorized performance read");
+  if (!actor.allowed || !actor.catalog) throw new Error("Unauthorized performance read");
+  const catalog = actor.catalog;
   const planId = actor.plan?.id;
   const [target, reports] = planId ? await Promise.all([
     prisma.visionPerformanceTarget.findUnique({ where: { planId }, select: { values: true, revision: true } }),
@@ -35,13 +39,42 @@ export async function readPerformance(actor: Awaited<ReturnType<typeof performan
     }),
   ]) : [null, []] as const;
   return {
-    ministryKey: "men", planStatus: actor.plan?.status ?? null,
+    ministryKey: catalog.key, planStatus: actor.plan?.status ?? null,
     canReport: !actor.isOwner && actor.plan?.status === "approved", isOwner: actor.isOwner,
-    targets: { values: parsePerformanceValues(target?.values ?? {}, MEN_TARGETS) ?? {}, revision: target?.revision ?? 0 },
+    targets: { values: parsePerformanceValues(target?.values ?? {}, catalog.targets) ?? {}, revision: target?.revision ?? 0 },
     reports: reports.flatMap(row => {
-      if (!["draft","submitted","reviewed"].includes(row.status) || !/^2027-(0[1-9]|1[0-2])$/.test(row.month)) return [];
-      return [{ month: row.month, summary: row.summary, blockers: row.blockers, nextSteps: row.nextSteps, revision: row.revision, status: row.status as PerformanceReport["status"], values: parsePerformanceValues(row.values, MEN_FIELDS) ?? {} }];
+      if (!reportStatus(row.status) || !performanceMonth(row.month)) return [];
+      return [{ month: row.month, summary: row.summary, blockers: row.blockers, nextSteps: row.nextSteps, revision: row.revision, status: row.status, values: parsePerformanceValues(row.values, catalog.fields) ?? {} }];
     }),
     currentMonth: performanceCurrentMonth(),
   };
+}
+
+export type ExecutivePerformanceEntry = {
+  ministryKey: string; planStatus: string | null;
+  targets: PerformanceValues; reports: Pick<PerformanceReport, "month" | "status" | "values">[];
+};
+/** One owner-only bounded projection; do not load private notes or member data
+ * to render the executive summary. Catalogs without plans remain unconfigured. */
+export async function readExecutivePerformance(): Promise<ExecutivePerformanceEntry[]> {
+  return withReadOnlyNavigation(async () => {
+    const { user, isOwner } = await getVisionActor();
+    if (!user || !isOwner) throw new Error("Unauthorized executive performance read");
+    const plans = await prisma.visionPlan.findMany({
+      where: { year: PERFORMANCE_YEAR, ministryKey: { in: PERFORMANCE_CATALOGS.map(item => item.key) } },
+      select: { ministryKey: true, status: true, performanceTarget: { select: { values: true } },
+        performanceReports: { where: { status: { in: ["submitted","reviewed"] } }, select: { month: true, status: true, values: true } } },
+    });
+    return PERFORMANCE_CATALOGS.map(catalog => {
+      const plan = plans.find(row => row.ministryKey === catalog.key);
+      return {
+        ministryKey: catalog.key, planStatus: plan?.status ?? null,
+        targets: parsePerformanceValues(plan?.performanceTarget?.values ?? {}, catalog.targets) ?? {},
+        reports: (plan?.performanceReports ?? []).flatMap(row => {
+          if (!reportStatus(row.status) || row.status === "draft" || !performanceMonth(row.month)) return [];
+          return [{month:row.month,status:row.status,values:parsePerformanceValues(row.values,catalog.fields) ?? {}}];
+        }),
+      };
+    });
+  });
 }

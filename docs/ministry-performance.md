@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The existing Vision Center remains the source of approved ministry direction, objectives, action steps, leadership assignments, reports, and support requests. The performance pilot supplements these with measured results, not a task-completion percentage or a ranking of ministries. In My Workspaces, the assigned Senior Pastor now has an explicit Senior Pastor Workspace link. The existing department directory shows which ministries have configured outcome tracking and summarizes Men of Legacy monthly report coverage and annual activity totals.
+The existing Vision Center remains the source of approved ministry direction, objectives, action steps, leadership assignments, reports, and support requests. The performance pilot supplements these with measured results, not a task-completion percentage or a ranking of ministries. In My Workspaces, the assigned Senior Pastor now has an explicit Senior Pastor Workspace link. The department directory now lists the independent performance trackers and their report coverage and annual activity totals.
 
 The Men of Legacy group workspace links to its performance tracker only for a leader/assistant with a current authorized official group membership and a separate assignment to the 2027 Men of Legacy vision. Training requirements and the existing Vision authorization are retained. The Senior Pastor can set targets and review reports. Generic administrators, other ministry leaders, and Finance roles do not gain access.
 
@@ -18,10 +18,25 @@ No targets are seeded. Suggested frequencies are placeholders only; attendance t
 
 The API uses revision checks and audited transactions to avoid stale overwrites. It accepts only configured numeric fields and bounded operational notes; do not enter names or confidential pastoral/member details. No notification is sent. All reports in this pilot are explicitly entered aggregate counts; no attendance system is treated as authoritative or connected automatically.
 
-## Expansion
+## Ministry-specific expansion
 
-The additive schema stores independent target and monthly report records per Vision plan. A future rollout can add separate ministry-specific catalogs, tailored units, and authorized aggregate sources after the Senior Pastor approves each department's measures. It must not reuse the men's indicators blindly or expose confidential cases. Existing groups, finance, curriculum, pastoral drafts and permissions are unchanged. Prayer and Ushering remain regular groups without dedicated workspaces.
+The same schema and secure workflow support nine independent 2027 catalogs. Only the assigned Senior Pastor can save targets and review results. Every non-pastoral reporter needs current canonical group membership and leadership, cleared existing training, and a separately assigned approved plan. No new targets or plans are seeded. Existing Men of Legacy field keys are unchanged.
+
+| Ministry | Measures |
+| --- | --- |
+| Transformed Women | Prayer/discipleship touchpoints, Bible & Brunch, annual conference, outreach, mentoring, new women, Sunday attendance and follow-up |
+| Young Adults | Bible study, prayer, fasting cycles, outreach, Flamed Up, annual weekend, mentoring, Sunday attendance and follow-up |
+| Shanah Worship | Services, advance setlists, rehearsals, team slot coverage, training, Worship at the Well, new volunteers |
+| Shanah Kids | Aggregate children served, classroom readiness, curriculum and volunteer checkpoints, VBS, Kids Sunday, family connections |
+| Shanah Teens | Independent teen discipleship, aggregate attendance, prayer, outreach, leadership training and mentoring |
+| Power Couples | Prayer, enrichment gatherings, retreat, distinct couples and follow-up; no counseling data |
+| Follow-Up Ministry | Consent-eligible same-cohort 48-hour completion rate, aggregate completed contacts, return visits, approved next steps |
+| FrontLiners | Services supported, scheduled and covered slots, on-time covered slots, Dream Team trainings and onboarding |
+
+Follow-Up and FrontLiners have new selectable vision keys, with no automatically created content, assignment or approval. The owner must create their 2027 plans explicitly if absent. Kids and Teens are unrelated plans. Prayer and Ushering remain regular groups without their own trackers. Finance, covenant partners, ZNCF and confidential care are excluded. Dedicated Worship/Kids/FrontLiners/Follow-Up pages retain their existing functionality with an authorized performance link.
+
+Targets are proposed measures only; suggestions from existing vision direction are not commitments. All report values are manually supplied, aggregate, and private. Averages require the count and total; rates use the corresponding cohort or slots (numerator may not exceed denominator); zero denominators show Not reported. Annual sums apply to activity counts, never distinct people across months. No automated data import, calendar publication, provider calls, notifications, or new migration. Never enter names, guest contact details, child or family data, safeguarding details or private counseling records in notes.
 
 ## Release gates
 
-Apply the additive Prisma migration through the usual pipeline only after review. Validate numeric and status policies, isolated synthetic target save/draft/submit/approval and denied cross-role access. Review screenshots for Pastor and leader at mobile and desktop light/dark. No actual reports, real members, live notifications, or production data are used during verification.
+The initial additive Prisma migration is already deployed. The expansion uses it unchanged. Validate numeric and status policies, isolated synthetic target save/draft/submit/approval and denied cross-role access. Review screenshots for Pastor and leader at mobile and desktop light/dark. No actual reports, real members, live notifications, or production data are used during verification.

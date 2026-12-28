@@ -1,3 +1,4 @@
+import { MinistryPerformanceLink } from "@/components/vision/MinistryPerformanceLink";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { GuestDirectory } from "@/components/follow-up/GuestDirectory";
@@ -19,5 +20,8 @@ export default async function FollowUpGuestsPage() {
 
   const canAdd = await canManageFollowUp(user);
 
-  return <GuestDirectory canAddGuest={canAdd} />;
+  return <>
+    <MinistryPerformanceLink ministry="follow-up" />
+    <GuestDirectory canAddGuest={canAdd} />
+  </>;
 }

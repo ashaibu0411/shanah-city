@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type {
   KidsIncident,
@@ -81,11 +81,13 @@ export function KidsMinistryPanel({
   initialService,
   initialTab,
   initialCurriculumRoom,
+  performanceLink,
 }: {
   initialWeek?: string;
   initialService?: string;
   initialTab?: string;
   initialCurriculumRoom?: string;
+  performanceLink?: ReactNode;
 }) {
   const { user } = useAuth();
   const [tab, setTab] = useState<TabId>(initialTab === "curriculum" ? "curriculum" : initialTab === "lessons" ? "lessons" : "home");
@@ -1078,6 +1080,7 @@ export function KidsMinistryPanel({
           )}
         </>
       )}
+      {tab === "home" && performanceLink}
       </div>
       {moreOpen ? (
         <>
