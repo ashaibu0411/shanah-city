@@ -911,3 +911,62 @@ a.church-flyer-open { display: block; color: inherit; text-decoration: none; }
   }
   .church-website:has(.church-home-v4) .church-footer-main nav { gap: 16px; }
 }
+
+
+/* Homepage refinements: real dates for events without flyers, and intentional
+ * mobile headline breaks. Public home only; no member app or interior styles. */
+.church-home-v4 .church-event-date-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 144px;
+  padding: 20px;
+  background: #0c1d38;
+  color: #fff;
+  line-height: 1.1;
+  text-align: center;
+}
+.church-home-v4 .church-event-date-month,
+.church-home-v4 .church-event-date-weekday {
+  font-family: var(--church-body), sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.church-home-v4 .church-event-date-day {
+  font: 800 3.5rem/.95 var(--church-display), sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 767px) {
+  .church-website .church-home-v4 .church-section :is(.church-home-story-title, #building-feature-title) {
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -.015em;
+    text-wrap: balance;
+  }
+  .church-website .church-home-v4 .church-section .church-home-story-title {
+    font-size: clamp(2.35rem, 10.75vw, 2.85rem);
+  }
+  .church-website .church-home-v4 .church-section #building-feature-title {
+    font-size: clamp(2.05rem, 9.3vw, 2.5rem);
+  }
+  .church-home-v4 :is(.church-home-story-title, #building-feature-title) > span {
+    display: block;
+    text-wrap: balance;
+  }
+}
+
+
+/* Public homepage campaign share action, separate from donation actions. */
+.church-website .church-home-v4 .church-building-challenge .church-actions .church-building-whatsapp {
+  flex: 1 0 100%;
+  background: #08783f;
+  border-color: #08783f;
+  color: #fff;
+}
+.church-website .church-home-v4 .church-building-challenge .church-actions .church-building-whatsapp:hover {
+  background: #075e35;
+  border-color: #075e35;
+  color: #fff;
+}

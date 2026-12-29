@@ -1,6 +1,14 @@
 import Image from "next/image";
 import { buildingCampaign, buildingGiftUrl } from "@/lib/building-campaign";
 
+// Homepage-only, recipient-free WhatsApp share link. Reuse the campaign's canonical URL.
+const homepageBuildingShareUrl = "https://wa.me/?text=" + encodeURIComponent([
+  "Help us build a permanent home for Shanah City Church in Aurora, Colorado!",
+  "We are believing God for $1 million to create a space for worship, families, children and future generations. Together, 10,000 gifts of $100 can make this vision possible.",
+  "Give, pray or share our vision.",
+  buildingCampaign.canonical,
+].join("\n\n"));
+
 /** Leadership-provided concept artwork, not a claim of property ownership. */
 export function BuildingCampaignFeature() {
   return (
@@ -8,7 +16,7 @@ export function BuildingCampaignFeature() {
       <div className="church-width church-split">
         <div>
           <p className="church-building-kicker">{buildingCampaign.theme}</p>
-          <h2 id="building-feature-title">A permanent home. A future for generations.</h2>
+          <h2 id="building-feature-title"><span>A permanent home.</span>{" "}<span>A future for generations.</span></h2>
           <p>Help Shanah City pursue a permanent church home on East Alameda Parkway in Aurora. Together we can make room for worship, children, families and our community.</p>
           <p className="church-building-goal">{buildingCampaign.goalLabel}<span>Fundraising goal</span></p>
           <div className="church-building-challenge" aria-labelledby="building-challenge-title">
@@ -20,6 +28,7 @@ export function BuildingCampaignFeature() {
             <div className="church-actions">
               <a className="church-button" href={buildingGiftUrl(100)}>Give $100</a>
               <a className="church-button church-button-outline" href={buildingGiftUrl()}>Give another amount</a>
+              <a className="church-button church-building-whatsapp" href={homepageBuildingShareUrl} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
             </div>
           </div>
           <div className="church-actions">
