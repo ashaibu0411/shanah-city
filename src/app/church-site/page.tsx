@@ -52,7 +52,7 @@ export default async function ChurchSitePage() {
 
   const prayerChainOpen = resolveUpperRoom(new Date()).phase !== "archived";
 
-  return <main>
+  return <main className="church-home-v4">
     {prayerChainOpen ? <div className="church-width" style={{ padding: "16px var(--church-gutter) 0" }}><UpperRoomHomeCard /></div> : null}
     {alerts.length > 0 && <aside className="church-announcement" aria-label="Church announcements">
       {alerts.map(alert => <p key={alert.id}>
@@ -78,6 +78,7 @@ export default async function ChurchSitePage() {
 
     <div className="church-service-summary" aria-label="Service times and location">
       <div>
+        <h2 className="church-home-v4-services-title">Worship with us</h2>
         <div className="church-service-summary-times">
           {site.serviceTimes.map(service => <p key={service.day}><strong>{service.day}:</strong> {service.time}</p>)}
         </div>

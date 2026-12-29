@@ -45,7 +45,7 @@ export function middleware(request: NextRequest) {
   }
   const publicHost = host === "shanahcity.org" || host === "www.shanahcity.org";
   const websitePreview = process.env.VERCEL_ENV === "preview"
-    && process.env.VERCEL_GIT_COMMIT_REF === "feature/public-website-reference-v3"
+    && ["feature/public-website-reference-v3", "codex/public-homepage-v4-mobile"].includes(process.env.VERCEL_GIT_COMMIT_REF ?? "")
     && [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].includes(host);
   if (
     (publicHost || websitePreview) &&

@@ -629,7 +629,20 @@ test("public website typography, service information and navigation", async ({ b
       });
       expect(typography.bodyMatches).toBe(true);
       expect(typography.headingMatches).toBe(true);
-      expect(typography.headingSize).toBeGreaterThanOrEqual(view.width < 768 ? 32 : 40);
+      expect(typography.headingSize).toBeGreaterThanOrEqual(40);
+      if (view.width < 768) {
+        await expect(page.locator(".church-home-v4-services-title")).toBeVisible();
+        await expect(hero.locator(".church-home-hero-description")).toHaveCSS("font-size", "20px");
+        await expect(hero).toHaveCSS("border-radius", "0px");
+        await expect(hero.getByRole("link", { name: "Plan Your Visit" })).toHaveCSS("min-height", "56px");
+        await expect(hero.getByRole("link", { name: "Plan Your Visit" })).toHaveCSS("background-color", "rgb(197, 164, 109)");
+        await expect(page.locator(".church-header .church-logo-light")).toHaveCSS("width", "88px");
+        await expect(page.locator(".church-miracle-slot")).toHaveCSS("background-color", "rgb(12, 29, 56)");
+        await page.screenshot({ path: path.join(artifacts, view.name + "-v4-viewport.png") });
+      } else {
+        await expect(page.locator(".church-home-v4-services-title")).toBeHidden();
+        await expect(page.locator(".church-header .church-logo-light")).toHaveCSS("width", "92px");
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
       await expect.poll(() => hero.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
       await hero.screenshot({ path: path.join(artifacts, view.name + "-hero.png"), style: ".church-header, .church-skip { visibility: hidden !important; }" });
