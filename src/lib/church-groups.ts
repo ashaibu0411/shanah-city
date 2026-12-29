@@ -1,5 +1,4 @@
 import type { GroupCategory, GroupVisibility } from "@/lib/group-types";
-import { CARES_GROUP_ID } from "./cares-workspace";
 
 export const ADMIN_GROUP_ID = "group-admin";
 /** @deprecated Legacy group ids kept for migration only — not real groups. */
@@ -19,6 +18,7 @@ export const PASTORS_GROUP_ID = "group-pastors";
 export const LEADERS_GROUP_ID = "group-leaders";
 export const SHANAH_POWER_COUPLES_GROUP_ID = "group-shanah-power-couples";
 export const FOLLOW_UP_GROUP_ID = "group-follow-up";
+export const CARES_GROUP_ID = "group-shanah-cares";
 export const YOUNG_ADULTS_GROUP_ID = "group-young-adults";
 
 export const CALENDAR_GROUP_TABS = {
