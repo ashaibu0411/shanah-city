@@ -4,9 +4,10 @@ import { buildClassroomResourcePack } from "../src/lib/kids-curriculum-resource-
 
 async function main() {
   const uniqueExternal = new Map<string, string>();
-  for (const lesson of Q1_2027_LESSONS) {
+  for (const [week, lesson] of Q1_2027_LESSONS.entries()) {
     uniqueExternal.set(lesson.gallery, `gallery:${lesson.date}`);
     uniqueExternal.set(lesson.video, `video:${lesson.date}`);
+    for (const item of buildClassroomResourcePack(week, 3).media) uniqueExternal.set(item.url, `teens-video:${lesson.date}`);
   }
 
   const failures: string[] = [];
@@ -56,4 +57,5 @@ main().catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });
+
 

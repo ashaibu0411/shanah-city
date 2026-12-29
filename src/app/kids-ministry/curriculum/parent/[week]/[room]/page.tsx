@@ -1,3 +1,4 @@
+import { CurriculumPrintActions } from "@/components/kids/CurriculumPrintActions";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth-server";
@@ -37,16 +38,18 @@ export default async function KidsCurriculumParentTakeHomePage({ params }: Paren
   const pack = buildClassroomResourcePack(weekInfo.weekIndex, roomIndex);
 
   return (
-    <main className="mx-auto max-w-3xl p-6 print:p-4">
+    <div className="curriculum-print-page">
+      <CurriculumPrintActions backHref={`/kids-ministry?tab=curriculum&room=${room.toLowerCase()}&lesson=${week.toLowerCase()}&section=family`} />
+      <article className="curriculum-paper">
       <header className="border-b pb-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-night-600">Shanah Kids Family Resource · {SHANAH_2027_THEME} 2027</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-night-600">{pack.teenStudy ? "Shanah Teens" : "Shanah Kids"} Family Resource · {SHANAH_2027_THEME} 2027</p>
         <h1 className="mt-2 text-2xl font-bold text-night-900">{pack.parentTakeHome.title}</h1>
         <p className="mt-1 text-sm text-night-700">{pack.roomLabel} · {pack.passage}</p>
       </header>
 
       <section className="mt-4 space-y-4 text-sm">
         <p>{pack.parentTakeHome.summary}</p>
-        <div className="rounded bg-sand-100 p-3">
+        <div className="rounded border p-3">
           <p className="font-semibold">Memory verse</p>
           <p>{pack.verse}</p>
           <p className="mt-1 text-night-700">{pack.verseIdea}</p>
@@ -63,18 +66,10 @@ export default async function KidsCurriculumParentTakeHomePage({ params }: Paren
           <p className="font-semibold">Family discipleship action</p>
           <p>{pack.parentTakeHome.familyAction}</p>
         </div>
-        {pack.teenDifferentiation && (
-          <div>
-            <p className="font-semibold">Age-specific discipleship at home</p>
-            <ul className="list-disc space-y-2 pl-5">
-              {pack.teenDifferentiation.applications.map((band) => <li key={band.ages}><strong>Ages {band.ages}:</strong> {band.takeHome}</li>)}
-            </ul>
-          </div>
-        )}
         <div>
           <p className="font-semibold">Talk together this week</p>
           <ul className="list-disc space-y-1 pl-5">
-            <li>What did you learn about God from this story?</li>
+            <li>{pack.teenStudy ? pack.question : "What did you learn about God from this story?"}</li>
             <li>How can we live this lesson at home this week?</li>
             <li>Who can we pray for as a family?</li>
           </ul>
@@ -82,9 +77,10 @@ export default async function KidsCurriculumParentTakeHomePage({ params }: Paren
       </section>
 
       <footer className="mt-8 border-t pt-3 text-xs text-night-600">
-        Shared by Shanah Kids to support parent discipleship at home. No automated parent communication is sent by opening this page.
+        Shared by {pack.teenStudy ? "Shanah Teens" : "Shanah Kids"} to support parent discipleship at home. No automated parent communication is sent by opening this page.
       </footer>
-    </main>
+    </article>
+    </div>
   );
 }
 
