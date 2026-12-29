@@ -24,12 +24,6 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-const eventPhotos = [
-  churchPhotos.congregation.src,
-  churchPhotos.worship.src,
-  churchPhotos.connect.src,
-];
-
 const resources = [
   { title: "Ministries", href: "/ministries", description: "Meet the people who make Shanah City home." },
   { title: "Give", href: "/giving", description: "Support the work of ministry in Aurora and beyond." },
@@ -131,12 +125,13 @@ export default async function ChurchSitePage() {
       <div className="church-width">
         <div className="church-section-lead"><h2>Upcoming events</h2><a className="church-button" href="/events">All Events</a></div>
         {upcoming.length ? <div className="church-event-grid">
-          {upcoming.map(({ event, occurrenceDate }, index) => {
+          {upcoming.map(({ event, occurrenceDate }) => {
             const artwork = event.artworkWideUrl || event.artworkBannerUrl || event.artworkSquareUrl;
             const portrait = isPortraitEventArtwork(artwork);
+            const { day, meta } = formatHomeEventMeta(event, occurrenceDate);
             return <article className="church-event-card" key={event.id}>
-              <div className={artwork ? `church-card-photo church-card-photo-flyer${portrait ? " church-card-photo-flyer--portrait" : ""}` : "church-card-photo"}>
-                {artwork ? <>
+              {artwork ? <div className={`church-card-photo church-card-photo-flyer${portrait ? " church-card-photo-flyer--portrait" : ""}`}>
+                <>
                 {/* Calendar artwork can use dynamically configured storage hosts. */}
                 {portrait ? <a className="church-flyer-open" href={artwork} target="_blank" rel="noopener noreferrer" aria-label={`View the full ${event.title} flyer`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -145,10 +140,14 @@ export default async function ChurchSitePage() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={artwork} alt="" width={1024} height={576} loading="lazy" decoding="async" />
                 </>}
-                </> : <Image src={eventPhotos[index]} alt="" fill sizes="(max-width: 767px) 100vw, (max-width: 1024px) 50vw, 34vw" />}
-              </div>
+                </>
+              </div> : day && <time className="church-event-date-tile" dateTime={occurrenceDate} aria-hidden="true">
+                <span className="church-event-date-month">{day.toLocaleDateString("en-US", { month: "long" })}</span>
+                <span className="church-event-date-day">{day.getDate()}</span>
+                <span className="church-event-date-weekday">{day.toLocaleDateString("en-US", { weekday: "long" })}</span>
+              </time>}
               <div className="church-event-card-copy">
-                <p>{formatHomeEventMeta(event, occurrenceDate).meta}</p>
+                <p>{meta}</p>
                 <h3><a href={`/calendar?event=${encodeURIComponent(event.id)}`}>{event.title}</a></h3>
                 {!event.rsvpEnabled && event.rsvpInstructions ? <p>{event.date}</p> : null}
                 {event.location && <p>{event.location}</p>}
@@ -163,7 +162,7 @@ export default async function ChurchSitePage() {
     <section className="church-section">
       <div className="church-width church-split">
         <div>
-          <h2>Our church, our story</h2>
+          <h2 className="church-home-story-title"><span>Our church,</span>{" "}<span>our story</span></h2>
           <p>{site.description}</p>
           <div className="church-actions"><a className="church-button" href="/about">About Shanah City</a></div>
         </div>

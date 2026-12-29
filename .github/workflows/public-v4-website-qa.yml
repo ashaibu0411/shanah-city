@@ -31,10 +31,23 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Seed homepage event fixtures (ephemeral CI checkout only)
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const date = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+          const common = { date, startsOn: date, published: true, time: '7:00 PM – 8:00 PM', location: 'Shanah City' };
+          fs.mkdirSync('data', { recursive: true });
+          fs.writeFileSync('data/events.json', JSON.stringify([
+            { ...common, id: 'qa-home-date', title: 'QA date-only gathering', sortOrder: 0 },
+            { ...common, id: 'qa-home-flyer', title: 'QA gathering with flyer', sortOrder: 1, artworkWideUrl: '/home/home-gallery-36.jpg' },
+          ]));
+          NODE
       - name: Verify public website and capture review screenshots
         env:
           THEME_QA_SCOPE: critical
           PUBLIC_V4_QA: "1"
+          PUBLIC_V4_HOME_FIXTURE: "1"
           QA_VIEW: ${{ matrix.view }}
           MIRACLE_WALL_ENABLED: "1"
           NEXT_PUBLIC_MIRACLE_WALL_ENABLED: "1"

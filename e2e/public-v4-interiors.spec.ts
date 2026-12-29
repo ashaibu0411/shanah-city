@@ -76,6 +76,49 @@ for (const view of views) {
           cards: next ? [] : [{ id: "qa-card", eventId: null, title: "Sample announcement", body: "Website contrast test only.", flyerUrl: "", flyerOverride: false, pinned: true, status: "published" }],
         } });
       });
+      await test.step("homepage date cards and headline formatting", async () => {
+        const response = await page.goto("/church-site", { waitUntil: "domcontentloaded", timeout: 45_000 });
+        expect(response?.ok()).toBeTruthy();
+        const home = page.locator(".church-home-v4");
+        await expect(home).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+        const story = home.getByRole("heading", { name: "Our church, our story", exact: true });
+        const campaign = home.getByRole("heading", { name: "A permanent home. A future for generations.", exact: true });
+        for (const [name, title] of [["story", story], ["expansion", campaign]] as const) {
+          await expectReadable(title);
+          if (mobile) {
+            await expect(title).toHaveCSS("font-weight", "800");
+            for (const part of await title.locator("span").all()) {
+              await expect(part).toHaveCSS("display", "block");
+              expect(await part.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+            }
+          }
+          await title.scrollIntoViewIfNeeded();
+          await title.screenshot({ path: path.join(folder, "home-" + name + "-heading.png"), style: ".church-header { visibility: hidden !important; }" });
+        }
+        for (const tile of await home.locator(".church-event-date-tile").all()) {
+          await expect(tile).toHaveCSS("background-color", "rgb(12, 29, 56)");
+          await expect(tile.locator("img")).toHaveCount(0);
+          const date = new Date((await tile.getAttribute("datetime")) + "T12:00:00Z");
+          await expect(tile.locator(".church-event-date-day")).toHaveText(String(date.getUTCDate()));
+          await expect(tile.locator(".church-event-date-month")).toHaveText(date.toLocaleDateString("en-US", { month: "long", timeZone: "UTC" }));
+          await expect(tile.locator(".church-event-date-weekday")).toHaveText(date.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" }));
+          await expectReadable(tile.locator(".church-event-date-day"));
+        }
+        if (process.env.PUBLIC_V4_HOME_FIXTURE === "1") {
+          const dateCard = home.locator(".church-event-card").filter({ hasText: "QA date-only gathering" });
+          await expect(dateCard.locator(".church-event-date-tile")).toHaveCount(1);
+          await expect(dateCard.getByRole("link", { name: "QA date-only gathering" })).toHaveAttribute("href", "/calendar?event=qa-home-date");
+          await expect(dateCard.locator("img")).toHaveCount(0);
+          await dateCard.scrollIntoViewIfNeeded();
+          await dateCard.screenshot({ path: path.join(folder, "home-date-card.png"), style: ".church-header { visibility: hidden !important; }" });
+          const flyerCard = home.locator(".church-event-card").filter({ hasText: "QA gathering with flyer" });
+          await expect(flyerCard.locator(".church-card-photo-flyer img")).toHaveCount(1);
+          await expect(flyerCard.locator(".church-event-date-tile")).toHaveCount(0);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      });
       for (const item of pages) {
         await test.step(item.route, async () => {
           const response = await page.goto("/church-site/" + item.route, { waitUntil: "domcontentloaded", timeout: 45_000 });
