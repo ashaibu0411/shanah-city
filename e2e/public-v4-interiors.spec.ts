@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
 const pages = [
   { route: "about", heading: /Our Story. Our Faith. Our Purpose./, cta: 'a[href="/visit"]', section: "#mission-vision", copy: ".about-identity-body" },
@@ -24,6 +24,33 @@ const views = [
   { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
 ];
 
+// Check actual rendered color against the nearest opaque surface. These selected
+// elements are on solid paper/hero surfaces, not on photographic backgrounds.
+async function expectReadable(locator: Locator) {
+  await expect(locator).toBeVisible();
+  const ratio = await locator.evaluate(el => {
+    const rgb = (color: string) => (color.match(/[0-9.]+/g) ?? []).map(Number);
+    const style = getComputedStyle(el);
+    const foreground = rgb(style.color);
+    let background: number[] = [];
+    for (let node: Element | null = el; node; node = node.parentElement) {
+      const candidate = rgb(getComputedStyle(node).backgroundColor);
+      if (candidate.length === 3 || candidate[3] === 1) {
+        background = candidate;
+        break;
+      }
+    }
+    if (foreground.length < 3 || background.length < 3) return 0;
+    const luminance = (color: number[]) => color.slice(0, 3).reduce((sum, channel, index) => {
+      const v = channel / 255;
+      return sum + [0.2126, 0.7152, 0.0722][index] * (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    }, 0);
+    const [a, b] = [luminance(foreground), luminance(background)].sort((x, y) => y - x);
+    return (a + 0.05) / (b + 0.05);
+  });
+  expect(ratio, "Rendered text contrast (minimum 4.5:1)").toBeGreaterThanOrEqual(4.5);
+}
+
 for (const view of views) {
   test("V4 public interiors — " + view.name, async ({ browser }) => {
     test.setTimeout(420_000);
@@ -36,6 +63,19 @@ for (const view of views) {
       const page = await context.newPage();
       // The public route has its own layout; do not bypass authentication for any member route.
       await page.setExtraHTTPHeaders({ "x-shanah-public-home": "1" });
+      // Read-only synthetic bulletin data: test populated and empty states even
+      // when CI has no production database, without creating real announcements.
+      await page.route("**/api/weekly-announcements?offset=*", async route => {
+        const next = new URL(route.request().url()).searchParams.get("offset") === "1";
+        await route.fulfill({ json: {
+          weekStart: next ? "2027-01-04" : "2026-12-28",
+          weekEnd: next ? "2027-01-10" : "2027-01-03",
+          canManage: false,
+          bulletin: next ? null : { title: "Sample weekly bulletin", body: "[Service;2027-01-03;10:00 AM] Family service: All ages worship together.", published: true },
+          events: next ? [] : [{ id: "qa-sample", title: "Sample service", date: "2027-01-03", time: "10:00 AM", location: "Shanah City" }],
+          cards: next ? [] : [{ id: "qa-card", eventId: null, title: "Sample announcement", body: "Website contrast test only.", flyerUrl: "", flyerOverride: false, pinned: true, status: "published" }],
+        } });
+      });
       for (const item of pages) {
         await test.step(item.route, async () => {
           const response = await page.goto("/church-site/" + item.route, { waitUntil: "domcontentloaded", timeout: 45_000 });
@@ -43,6 +83,8 @@ for (const view of views) {
           const website = page.locator(".church-website");
           await expect(website).toHaveCount(1);
           await expect(website.locator(".church-home-v4")).toHaveCount(0);
+          if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+          else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
           const title = website.locator("#church-content h1").first();
           await expect(title).toBeVisible({ timeout: 30_000 });
           await expect(title).toHaveText(item.heading);
@@ -78,6 +120,34 @@ for (const view of views) {
           await page.screenshot({ path: path.join(folder, item.route + "-top.png") });
           const section = website.locator(item.section).first();
           await expect(section).toBeVisible({ timeout: 20_000 });
+          if (item.route === "events") {
+            const bulletin = website.locator("#weekly-announcements");
+            for (const label of ["Church bulletin", "Coming up this week", "Sample weekly bulletin", "Sample service", "Sample announcement", "Website contrast test only."]) {
+              await expectReadable(bulletin.getByText(label, { exact: true }));
+            }
+            await expectReadable(bulletin.getByText(/^Service · .*Jan 3.*10:00 AM$/));
+            await expectReadable(bulletin.getByRole("link", { name: /View full calendar/ }));
+            await bulletin.getByRole("button", { name: "Next week" }).click();
+            await expectReadable(bulletin.getByText(/No additional events are listed/));
+            await expectReadable(bulletin.getByText(/No weekly bulletin has been published/));
+            await bulletin.getByRole("button", { name: "This week" }).click();
+            await expect(bulletin.getByText("Sample service", { exact: true })).toBeVisible();
+          }
+          if (item.route === "app") {
+            await expectReadable(website.getByRole("heading", { name: "Church goes beyond Sunday." }));
+            await expectReadable(website.getByText("Scan to download", { exact: true }));
+          }
+          if (item.route === "miracle-wall") {
+            const firstName = website.locator("#share-request .miracle-field input").first();
+            const prayer = website.locator("#share-request .miracle-field textarea").first();
+            for (const field of [firstName, prayer]) {
+              await expect(field).toBeEditable();
+              await expect(field).toHaveCSS("background-color", "rgb(255, 255, 255)");
+              await field.fill("Contrast test");
+              await expectReadable(field);
+              await field.clear();
+            }
+          }
           await section.scrollIntoViewIfNeeded();
           await page.screenshot({ path: path.join(folder, item.route + "-content.png"), style: ".church-header, .church-skip { visibility: hidden !important; }" });
           // Verify real public actions and fields without creating records or sending messages.

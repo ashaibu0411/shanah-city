@@ -1,8 +1,40 @@
 /* Public interior V4 mobile refinement.
  * Loaded exclusively by the church-site layout. The approved home and desktop
- * layouts are deliberately excluded. Shared member components are only styled
+ * layouts are excluded from the mobile typography changes. Shared components are only styled
  * when rendered INSIDE the public website, never on member-app routes.
  */
+/* The public site deliberately uses its own light paper and dark hero palette,
+ * regardless of the member app's saved theme. Repair only affected website
+ * surfaces at all viewport sizes; leave the app theme and homepage untouched. */
+html.dark .church-website:not(:has(.church-home-v4)) #church-content .church-events-bulletin {
+  --color-ink: #161616;
+  --color-ink-muted: #45484f;
+  --color-surface: #fff;
+  --color-bg-soft: #f1eee8;
+  --color-border: #ded9d0;
+}
+html.dark .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements p[class*="dark:text-sky"] {
+  color: #1344bf;
+}
+html.dark .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements p[class*="dark:text-[#e7c99a]"] {
+  color: #765c35;
+}
+html.dark .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements a[class*="dark:text-sky"] {
+  color: #075882;
+  border-color: #0b719e;
+}
+html.dark .church-website:not(:has(.church-home-v4)) #church-content :is(.church-app-download-hero, .church-app-download-features) {
+  --color-surface: #fff;
+}
+html.dark .church-website:not(:has(.church-home-v4)) .miracle-wall-public .miracle-field :is(input, textarea) {
+  background-color: #fff;
+  color: #10264a;
+  color-scheme: light;
+}
+html.dark .church-website:not(:has(.church-home-v4)) .miracle-wall-public .miracle-field :is(input, textarea)::placeholder {
+  color: #5e646d;
+}
+
 @media (max-width: 767px) {
   .church-website:not(:has(.church-home-v4)) {
     --v4-navy: #0c1d38;
@@ -273,12 +305,13 @@
     --color-ink: #161616;
     --color-ink-muted: #45484f;
     --color-surface: #fff;
+    --color-bg-soft: #f1eee8;
     --color-border: #ded9d0;
   }
-  .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements { border-radius: 5px; box-shadow: none; }
-  .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements > div:first-child { background: var(--v4-navy); }
   .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements p[class*="dark:text-sky"] { color: #1344bf; }
   .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements p[class*="dark:text-[#e7c99a]"] { color: #765c35; }
+  .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements { border-radius: 5px; box-shadow: none; }
+  .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements > div:first-child { background: var(--v4-navy); }
   .church-website:not(:has(.church-home-v4)) #church-content .church-events-bulletin p[class*="text-sm"] { font-size: 1rem; line-height: 1.5; }
   .church-website:not(:has(.church-home-v4)) #church-content .church-events-bulletin button { min-height: 44px; font-size: 1rem; }
 
