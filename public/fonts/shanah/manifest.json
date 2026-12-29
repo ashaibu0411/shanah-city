@@ -287,5 +287,105 @@
       ]
     ],
     "copyright": "Copyright 2020 The League Spartan Project Authors (https://github.com/theleagueof/league-spartan)"
+  },
+  {
+    "filename": "great-vibes-dad5af6a451969b9.woff2",
+    "original_path": "/_next/static/media/dad5af6a451969b9-s.woff2",
+    "sha256": "bad8bd8b77395c78e79cf5dd883b07c180632828b1e712088f19d771df994283",
+    "bytes": 1940,
+    "family": "Great Vibes",
+    "version": "Version 1.103; ttfautohint (v1.8.4.7-5d5b)",
+    "axis": [],
+    "copyright": "Copyright 2010 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)"
+  },
+  {
+    "filename": "great-vibes-f751862dd005bbab.woff2",
+    "original_path": "/_next/static/media/f751862dd005bbab-s.woff2",
+    "sha256": "7d8e55f33a5a625f5a6b8e39def8de8b7c1e3427931edd5cecf037aaea04aa9f",
+    "bytes": 28504,
+    "family": "Great Vibes",
+    "version": "Version 1.103; ttfautohint (v1.8.4.7-5d5b)",
+    "axis": [],
+    "copyright": "Copyright 2010 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)"
+  },
+  {
+    "filename": "great-vibes-162bae04ee86dd69.woff2",
+    "original_path": "/_next/static/media/162bae04ee86dd69-s.woff2",
+    "sha256": "258135d94cae32ef5544db62669f0ca21fd86cc696ba846a2cfa6c292e143c68",
+    "bytes": 1116,
+    "family": "Great Vibes",
+    "version": "Version 1.103; ttfautohint (v1.8.4.7-5d5b)",
+    "axis": [],
+    "copyright": "Copyright 2010 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)"
+  },
+  {
+    "filename": "great-vibes-67d172d8d0152ee1.woff2",
+    "original_path": "/_next/static/media/67d172d8d0152ee1-s.woff2",
+    "sha256": "93e47792ff812a0776ac0b3c4dd88b608d96524342706e40b074a9368179e8b3",
+    "bytes": 7652,
+    "family": "Great Vibes",
+    "version": "Version 1.103; ttfautohint (v1.8.4.7-5d5b)",
+    "axis": [],
+    "copyright": "Copyright 2010 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)"
+  },
+  {
+    "filename": "great-vibes-536d9d896eaf4f3f.woff2",
+    "original_path": "/_next/static/media/536d9d896eaf4f3f-s.woff2",
+    "sha256": "9db6e80f3c2cda14250c3ee41e5bf1b68280b95c00a54d994a42e845fb0da7ba",
+    "bytes": 46188,
+    "family": "Great Vibes",
+    "version": "Version 1.103; ttfautohint (v1.8.4.7-5d5b)",
+    "axis": [],
+    "copyright": "Copyright 2010 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)"
+  },
+  {
+    "filename": "great-vibes-latin.woff2",
+    "original_path": "/_next/static/media/87069f06a4f1ee13-s.p.woff2",
+    "sha256": "0237c8316409c1e4c267156adcc6b17a1d5573320efa45b707fe39989ac3874b",
+    "bytes": 29596,
+    "family": "Great Vibes",
+    "version": "Version 1.103; ttfautohint (v1.8.4.7-5d5b)",
+    "axis": [],
+    "copyright": "Copyright 2010 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)"
+  },
+  {
+    "filename": "bodoni-moda-5e3682c042514af9.woff2",
+    "original_path": "/_next/static/media/5e3682c042514af9-s.woff2",
+    "sha256": "bb3d517c6d0aa18d62fb6c76c5dc3ba2df8d148646fa54cdc54199e7a71396e4",
+    "bytes": 12260,
+    "family": "Bodoni Moda 11pt Black",
+    "version": "Version 2.005",
+    "axis": [],
+    "copyright": "Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)"
+  },
+  {
+    "filename": "bodoni-moda-1d785e63fa9f7dd7.woff2",
+    "original_path": "/_next/static/media/1d785e63fa9f7dd7-s.woff2",
+    "sha256": "97c20706f1bddd63a5df46ffbddf6b16d99fcb08cc5f20d92e17e1ffdc03d10c",
+    "bytes": 7968,
+    "family": "Bodoni Moda 11pt Black",
+    "version": "Version 2.005",
+    "axis": [],
+    "copyright": "Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)"
+  },
+  {
+    "filename": "bodoni-moda-07b1b2f8f3d10624.woff2",
+    "original_path": "/_next/static/media/07b1b2f8f3d10624-s.woff2",
+    "sha256": "0e66af200c02a9ac055d84ffa2e1356f46b3aebb40d3a97661d3e74c8333e149",
+    "bytes": 8340,
+    "family": "Bodoni Moda 11pt Black",
+    "version": "Version 2.005",
+    "axis": [],
+    "copyright": "Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)"
+  },
+  {
+    "filename": "bodoni-moda-latin.woff2",
+    "original_path": "/_next/static/media/72816dcde6df287c-s.p.woff2",
+    "sha256": "96abfe7fcb641da8fcea7b4cea747688ef6f6ecbcd33a01c3ecdf7bf62202d89",
+    "bytes": 14580,
+    "family": "Bodoni Moda 11pt Black",
+    "version": "Version 2.005",
+    "axis": [],
+    "copyright": "Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)"
   }
 ]

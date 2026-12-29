@@ -45,9 +45,12 @@ export default defineConfig({
           ASK_SHEPHERD_ISOLATED_QA: "1",
           ASK_SHEPHERD_ENABLED: "1",
           NEXT_PUBLIC_ASK_SHEPHERD: "1",
+          MIRACLE_WALL_ENABLED: "1",
+          NEXT_PUBLIC_MIRACLE_WALL_ENABLED: "1",
           ASK_SHEPHERD_PRIVACY_SECRET: "synthetic-local-ask-shepherd-qa-only",
           ASK_SHEPHERD_AI_API_KEY: "",
           OPENAI_API_KEY: "",
         },
       },
 });
+
