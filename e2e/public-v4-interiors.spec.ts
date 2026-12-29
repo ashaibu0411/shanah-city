@@ -97,6 +97,31 @@ for (const view of views) {
           await title.scrollIntoViewIfNeeded();
           await title.screenshot({ path: path.join(folder, "home-" + name + "-heading.png"), style: ".church-header { visibility: hidden !important; }" });
         }
+        // Exercise the public WhatsApp share handoff without contacting WhatsApp or sending a message.
+        const challenge = home.locator(".church-building-challenge");
+        const share = challenge.getByRole("link", { name: "Share on WhatsApp", exact: true });
+        await expect(share).toHaveCount(1);
+        await expectReadable(share);
+        await expect(share).toHaveCSS("background-color", "rgb(8, 120, 63)");
+        expect((await share.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(mobile ? 56 : 48);
+        await expect(challenge.getByRole("link", { name: "Give $100", exact: true })).toHaveAttribute("href", "/give?category=building&amount=100");
+        await expect(challenge.getByRole("link", { name: "Give another amount", exact: true })).toHaveAttribute("href", "/give?category=building");
+        await expect(share).toHaveAttribute("target", "_blank");
+        await expect(share).toHaveAttribute("rel", "noopener noreferrer");
+        const shareUrl = new URL((await share.getAttribute("href"))!);
+        expect(shareUrl.origin).toBe("https://wa.me");
+        expect(shareUrl.pathname).toBe("/");
+        expect([...shareUrl.searchParams.keys()]).toEqual(["text"]);
+        expect(shareUrl.searchParams.get("text")).toBe("Help us build a permanent home for Shanah City Church in Aurora, Colorado!\n\nWe are believing God for $1 million to create a space for worship, families, children and future generations. Together, 10,000 gifts of $100 can make this vision possible.\n\nGive, pray or share our vision.\n\nhttps://shanahcity.org/building-fund");
+        await challenge.locator(".church-actions").scrollIntoViewIfNeeded();
+        await challenge.locator(".church-actions").screenshot({ path: path.join(folder, "home-building-share.png"), style: ".church-header { visibility: hidden !important; }" });
+        await context.route("https://wa.me/**", route => route.fulfill({ contentType: "text/html", body: "<html><body>Isolated share handoff test</body></html>" }));
+        const [shareTab] = await Promise.all([context.waitForEvent("page"), share.click()]);
+        await shareTab.waitForURL(shareUrl.href);
+        await expect(shareTab.getByText("Isolated share handoff test")).toBeVisible();
+        await shareTab.close();
+        await context.unroute("https://wa.me/**");
+        await expect(home).toBeVisible();
         for (const tile of await home.locator(".church-event-date-tile").all()) {
           await expect(tile).toHaveCSS("background-color", "rgb(12, 29, 56)");
           await expect(tile.locator("img")).toHaveCount(0);

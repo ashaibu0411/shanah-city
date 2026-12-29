@@ -956,3 +956,17 @@ a.church-flyer-open { display: block; color: inherit; text-decoration: none; }
     text-wrap: balance;
   }
 }
+
+
+/* Public homepage campaign share action, separate from donation actions. */
+.church-website .church-home-v4 .church-building-challenge .church-actions .church-building-whatsapp {
+  flex: 1 0 100%;
+  background: #08783f;
+  border-color: #08783f;
+  color: #fff;
+}
+.church-website .church-home-v4 .church-building-challenge .church-actions .church-building-whatsapp:hover {
+  background: #075e35;
+  border-color: #075e35;
+  color: #fff;
+}
