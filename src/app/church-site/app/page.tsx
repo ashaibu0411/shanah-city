@@ -33,7 +33,7 @@ export default async function ChurchDownloadAppPage() {
   });
 
   return <main className="church-interior">
-    <section className="overflow-hidden bg-[#161616] px-6 py-16 text-white sm:px-10 lg:py-24">
+    <section className="church-app-download-hero overflow-hidden bg-[#161616] px-6 py-16 text-white sm:px-10 lg:py-24">
       <div className="mx-auto grid max-w-[1210px] items-center gap-12 lg:grid-cols-[1.05fr_.95fr]">
         <div>
           <p className="text-xs font-extrabold uppercase tracking-[.23em] text-[#f6cc86]">Our church. Your everyday.</p>
@@ -65,7 +65,7 @@ export default async function ChurchDownloadAppPage() {
       </div>
     </section>
 
-    <section className="bg-white px-6 py-20 sm:px-10">
+    <section className="church-app-download-features bg-white px-6 py-20 sm:px-10">
       <div className="mx-auto max-w-[1210px]">
         <p className="text-xs font-extrabold uppercase tracking-[.2em] text-[#086c9e]">Everything you need to stay connected</p>
         <h2 className="mt-3 font-display text-[clamp(2.5rem,5vw,4.2rem)] font-semibold tracking-[-.045em]">Church goes beyond Sunday.</h2>
