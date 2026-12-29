@@ -345,8 +345,14 @@ test("Kids teacher overview and curriculum library are easy to reach", async ({ 
     await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(612);
     await page.locator(".kids-coloring-card").scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-coloring-library.png") });
-    await page.getByRole("link", { name: "Preview & print coloring page" }).click();
-    await expect(page.getByRole("article", { name: "Printable coloring page" })).toBeVisible();
+    const coloringLink = page.getByRole("link", { name: "Preview & print coloring page" });
+    const coloringPath = "/kids-ministry/curriculum/print/week-13/preschool?resource=coloring";
+    await expect(coloringLink).toHaveAttribute("href", coloringPath);
+    await Promise.all([
+      page.waitForURL(url => url.pathname + url.search === coloringPath, { timeout: 30_000, waitUntil: "domcontentloaded" }),
+      coloringLink.click(),
+    ]);
+    await expect(page.getByRole("article", { name: "Printable coloring page" })).toBeVisible({ timeout: 30_000 });
     const fullPreview = page.locator(".curriculum-coloring-preview");
     await expect.poll(() => fullPreview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(612);
     const downloadLink = page.getByRole("link", { name: "Download PDF", exact: true });
@@ -400,8 +406,14 @@ test("Kids teacher overview and curriculum library are easy to reach", async ({ 
     expect(overflow).toBeLessThanOrEqual(2);
     await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-lesson.png") });
     await page.getByRole("button", {name:"Printables", exact:true}).click();
-    await page.locator(".kids-printable-card").filter({has:page.getByRole("heading",{name:"Teen Bible study worksheet",exact:true})}).getByRole("link",{name:"Open printable"}).click();
-    await expect(page.getByRole("heading",{name:"Teen Scripture study worksheet · Ages 12–19"})).toBeVisible();
+    const teenWorksheet = page.locator(".kids-printable-card").filter({has:page.getByRole("heading",{name:"Teen Bible study worksheet",exact:true})}).getByRole("link",{name:"Open printable"});
+    const teenPath = "/kids-ministry/curriculum/print/week-13/youth?resource=worksheet";
+    await expect(teenWorksheet).toHaveAttribute("href", teenPath);
+    await Promise.all([
+      page.waitForURL(url => url.pathname + url.search === teenPath, { timeout: 30_000, waitUntil: "domcontentloaded" }),
+      teenWorksheet.click(),
+    ]);
+    await expect(page.getByRole("heading",{name:"Teen Scripture study worksheet · Ages 12–19"})).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("Keep personal reflections private.", { exact: false })).toBeVisible();
     await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-teen-worksheet.png") });
     await page.getByRole("link", { name: "Back to lesson" }).click();
@@ -2158,8 +2170,13 @@ test("My Workspaces is read-only and limited to current leader assignments and d
         }
       }
       for (const href of fixture.paths.filter(href => href !== "/leadership/ask-shepherd")) {
-        await section.locator('a[href="' + href + '"]').click();
-        await expect(page).toHaveURL(url => url.pathname + url.search === href, { timeout: 30_000 });
+        const workspaceLink = section.locator('a[href="' + href + '"]');
+        await expect(workspaceLink, `Workspace link for ${href}`).toBeVisible({ timeout: 30_000 });
+        await Promise.all([
+          page.waitForURL(url => url.pathname + url.search === href, { timeout: 30_000, waitUntil: "domcontentloaded" }),
+          workspaceLink.click(),
+        ]);
+        await expect(page, `Workspace destination for ${href}`).toHaveURL(url => url.pathname + url.search === href);
         if (href === "/worship") await expect(page.getByRole("heading", { name: "Worship planner" })).toBeVisible();
         if (href === "/leadership/vision/workspaces") {
           await expect(page.getByRole("heading", { name: "Ministry workspaces" })).toBeVisible();
