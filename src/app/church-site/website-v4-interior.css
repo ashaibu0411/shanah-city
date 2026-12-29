@@ -1,0 +1,376 @@
+/* Public interior V4 mobile refinement.
+ * Loaded exclusively by the church-site layout. The approved home and desktop
+ * layouts are deliberately excluded. Shared member components are only styled
+ * when rendered INSIDE the public website, never on member-app routes.
+ */
+@media (max-width: 767px) {
+  .church-website:not(:has(.church-home-v4)) {
+    --v4-navy: #0c1d38;
+    --v4-gold: #c5a46d;
+    --v4-warm: #f8f7f4;
+    --v4-gutter: clamp(20px, 5.65vw, 32px);
+    --v4-title: clamp(2.5rem, 11.8vw, 3rem);
+    --v4-section-title: clamp(2.1rem, 9.6vw, 2.5rem);
+    --v4-subtitle: clamp(1.65rem, 7vw, 2rem);
+    --v4-body: 1.25rem;
+    --v4-button-bg: var(--v4-navy);
+    --v4-button-ink: #fff;
+    --v4-outline: var(--v4-navy);
+    font-size: var(--v4-body);
+    line-height: 1.65;
+  }
+
+  /* Same mobile header and footer rhythm as the approved homepage. */
+  .church-website:not(:has(.church-home-v4)) .church-header {
+    box-shadow: none;
+    border-bottom: 1px solid #e8e5df;
+  }
+  .church-website:not(:has(.church-home-v4)) .church-header--dark {
+    background: var(--v4-navy);
+    border-color: #ffffff26;
+  }
+  .church-website:not(:has(.church-home-v4)) .church-header-inner {
+    min-height: 86px;
+    padding-inline: var(--v4-gutter);
+    gap: 8px;
+  }
+  .church-website:not(:has(.church-home-v4)) .church-header .church-logo img {
+    width: 88px;
+    height: 70px;
+  }
+  .church-website:not(:has(.church-home-v4)) .church-header-end { gap: 6px; }
+  .church-website:not(:has(.church-home-v4)) .church-header-give {
+    background: var(--v4-navy);
+    border-color: var(--v4-navy);
+    border-radius: 5px;
+    color: #fff;
+    font: 700 1.05rem/1.2 var(--church-display), sans-serif;
+    min-height: 48px;
+    padding-inline: 15px;
+    letter-spacing: .035em;
+  }
+  .church-website:not(:has(.church-home-v4)) .church-header--dark .church-header-give {
+    background: var(--v4-gold);
+    border-color: var(--v4-gold);
+    color: var(--v4-navy);
+  }
+  .church-website:not(:has(.church-home-v4)) .church-menu-toggle { min-width: 50px; min-height: 50px; }
+  .church-website:not(:has(.church-home-v4)) .church-menu-toggle > span:first-child {
+    width: 28px;
+    height: 2.5px;
+    box-shadow: 0 8px currentColor, 0 -8px currentColor;
+  }
+  .church-website:not(:has(.church-home-v4)) .church-mobile-nav { font-size: 1.4rem; line-height: 1.25; }
+  .church-website:not(:has(.church-home-v4)) .church-mobile-nav .church-submenu { font-size: 1.13rem; }
+  .church-website:not(:has(.church-home-v4)) .church-mobile-nav :is(a, summary) { padding-block: 16px; }
+  .church-website:not(:has(.church-home-v4)) .church-mobile-give {
+    border-radius: 5px;
+    background: var(--v4-navy);
+    color: #fff;
+  }
+  .church-website:not(:has(.church-home-v4)) .church-footer { padding: 42px var(--v4-gutter) 28px; }
+  .church-website:not(:has(.church-home-v4)) .church-footer-main { font-size: 1.0625rem; line-height: 1.6; }
+  .church-website:not(:has(.church-home-v4)) .church-footer-main nav { gap: 16px; }
+  .church-website:not(:has(.church-home-v4)) .church-footer-bottom { font-size: .9375rem; }
+
+  /* Strong editorial typography; avoid overriding small dynamic form labels,
+     scripture popovers, figures, or intentionally compact metadata globally. */
+  .church-website:not(:has(.church-home-v4)) #church-content main {
+    font-family: var(--church-body), sans-serif;
+    font-size: var(--v4-body);
+    line-height: 1.65;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content main h1 {
+    font-family: var(--church-display), sans-serif;
+    font-size: var(--v4-title);
+    line-height: 1.02;
+    font-weight: 800;
+    letter-spacing: -.025em;
+    text-wrap: balance;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content main h2:not(.about-identity-kicker),
+  .church-website:not(:has(.church-home-v4)) #church-content .about-identity-headline {
+    font-family: var(--church-display), sans-serif;
+    font-size: var(--v4-section-title);
+    line-height: 1.06;
+    font-weight: 800;
+    letter-spacing: -.025em;
+    text-wrap: balance;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content main h3:not(.about-flip-back h3) {
+    font-family: var(--church-display), sans-serif;
+    font-size: var(--v4-subtitle);
+    font-weight: 750;
+    line-height: 1.13;
+    overflow-wrap: break-word;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-section { padding: 56px var(--v4-gutter); }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-section-heading { margin-bottom: 22px; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-section-heading > p:first-child {
+    color: #45484f;
+    font-size: 1.0625rem;
+    font-weight: 650;
+    line-height: 1.4;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-section-heading > p:last-child, .church-section > .church-width > p) {
+    font-size: var(--v4-body);
+    line-height: 1.6;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-split { gap: 30px; }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-split-photo, .church-ministry-artwork, .church-sermon-art, .church-building-video) { border-radius: 4px; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-soft { background: var(--v4-warm); }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-dark, .church-events-invite, .church-preaching-hero, .church-app-download-hero) {
+    --v4-button-bg: var(--v4-gold);
+    --v4-button-ink: var(--v4-navy);
+    --v4-outline: #fff;
+    background-color: var(--v4-navy);
+  }
+
+  /* Full-width editorial image heroes with dark reading surface, not a copy of
+     the homepage's special crop; respect each component's approved image position. */
+  .church-website:not(:has(.church-home-v4)) #church-content .church-page-intro {
+    margin: 0;
+    border-radius: 0;
+    min-height: 0;
+    background: var(--v4-navy);
+    align-items: end;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-page-intro > img {
+    height: clamp(240px, 73vw, 330px) !important;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-page-intro::after {
+    background: linear-gradient(to bottom, transparent 0, rgba(12,29,56,.05) 70px,
+      rgba(12,29,56,.9) clamp(195px,60vw,275px), #0c1d38 clamp(240px,73vw,330px));
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-page-intro .church-photo-copy {
+    padding: clamp(185px, 52vw, 245px) var(--v4-gutter) 35px;
+    width: 100%;
+    min-width: 0;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-page-intro .church-photo-copy > p:first-child {
+    font: 600 1.0625rem/1.4 var(--church-body), sans-serif;
+    color: #f3e3c6;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-page-intro h1 {
+    max-width: none;
+    margin: 16px 0 18px;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-intro-description {
+    font-size: var(--v4-body);
+    line-height: 1.5;
+    color: #fff;
+  }
+
+  /* Public calls to action are full width, without touching payment or app routes. */
+  .church-website:not(:has(.church-home-v4)) #church-content .church-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    gap: 12px;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-button, .church-preaching-link, .church-cta-v4) {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    min-height: 56px;
+    padding: 13px 16px;
+    border: 1px solid var(--v4-button-bg);
+    border-radius: 5px;
+    background: var(--v4-button-bg);
+    color: var(--v4-button-ink);
+    font: 700 1.125rem/1.25 var(--church-body), sans-serif;
+    text-align: center;
+    white-space: normal;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-button-outline {
+    background: transparent;
+    color: var(--v4-outline);
+    border-color: var(--v4-outline);
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-button, .church-preaching-link, .church-cta-v4):hover {
+    background: var(--v4-warm);
+    color: var(--v4-navy);
+    border-color: var(--v4-navy);
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content a:focus-visible { outline-offset: 3px; }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-section, .church-about section, #contact-form, #building-video) { scroll-margin-top: 108px; }
+
+  /* About uses canonical shared content; only this website wrapper is restyled. */
+  .church-website:not(:has(.church-home-v4)) .church-about > main { padding: 0 var(--v4-gutter) 56px; }
+  .church-website:not(:has(.church-home-v4)) .church-about > main > header { padding-top: 0; }
+  .church-website:not(:has(.church-home-v4)) .church-about > main > header > div:first-child {
+    margin-inline: calc(-1 * var(--v4-gutter));
+    width: calc(100% + 2 * var(--v4-gutter));
+    border-radius: 0;
+    aspect-ratio: 4 / 3;
+  }
+  .church-website:not(:has(.church-home-v4)) .church-about > main > header > div:nth-child(2) { padding-top: 8px; }
+  .church-website:not(:has(.church-home-v4)) .church-about > main > section { padding-block: 42px; }
+  .church-website:not(:has(.church-home-v4)) .church-about :is(header, section) p:not(.about-identity-kicker, .about-identity-headline, .about-pillar-refs, [lang], .about-flip p) {
+    font-size: var(--v4-body);
+    line-height: 1.6;
+  }
+  .church-website:not(:has(.church-home-v4)) .church-about :is(header, section) p[class*="uppercase"]:not(.about-flip p),
+  .church-website:not(:has(.church-home-v4)) .church-about .about-identity-kicker {
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: .065em;
+  }
+  .church-website:not(:has(.church-home-v4)) .church-about .about-identity-quote blockquote { font-size: 1.125rem; }
+  .church-website:not(:has(.church-home-v4)) .church-about .about-pillar-refs { font-size: 1rem; }
+  .church-website:not(:has(.church-home-v4)) .church-about nav[aria-label="Explore About Shanah City"] a {
+    min-height: 48px;
+    font-size: 1.0625rem;
+    line-height: 1.25;
+    padding: 10px 12px;
+  }
+  .church-website:not(:has(.church-home-v4)) .church-about .about-flip { min-height: 17rem; }
+  .church-website:not(:has(.church-home-v4)) .church-about .about-flip-front button > span:nth-child(2),
+  .church-website:not(:has(.church-home-v4)) .church-about .about-flip-back h3 { font-size: 1.125rem; line-height: 1.2; }
+  .church-website:not(:has(.church-home-v4)) .church-about .about-flip-back :is(p, div[class*="leading-5"]) { font-size: 1rem; line-height: 1.45; }
+  .church-website:not(:has(.church-home-v4)) .church-about .about-flip-back button { font-size: .9375rem; }
+  .church-website:not(:has(.church-home-v4)) .church-about .about-flip-front button > span:last-child { font-size: .875rem; }
+  .church-website:not(:has(.church-home-v4)) .church-about > main > section:last-child :is(a[href="/visit"], a[href="/ministries"], a[href="/community"]) {
+    min-height: 56px;
+    font-size: 1.125rem;
+    border-radius: 5px;
+    white-space: normal;
+  }
+
+  /* Page-specific structure and typography maintain distinct visitor journeys. */
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-visit-service, .church-live-schedule, .church-sermon-feature, .church-media-empty) {
+    border-radius: 5px;
+    background: var(--v4-warm);
+    padding: 22px;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-visit-schedule dd, .church-live-schedule dd) { color: var(--v4-navy); font-size: 1.25rem; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-visit-expectations { gap: 24px; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-ministry-intro p,
+  .church-website:not(:has(.church-home-v4)) #church-content .church-ministry-copy p:not(.church-ministry-subtitle) {
+    font-size: var(--v4-body);
+    line-height: 1.6;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-ministry-copy .church-ministry-subtitle {
+    font-size: 1.0625rem;
+    color: #45484f;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-ministry-nav a { font-size: 1.0625rem; min-height: 48px; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-ministry-connect .church-width { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-public-event-grid { gap: 28px; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-public-event-card { border-radius: 5px; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-public-event-copy { padding: 22px; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-public-event-copy > p { font-size: 1.125rem; line-height: 1.5; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-public-event-copy > p:first-child {
+    color: #45484f; font-size: 1rem; letter-spacing: .035em; font-weight: 650;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-events-bulletin {
+    padding-bottom: 0;
+    --color-ink: #161616;
+    --color-ink-muted: #45484f;
+    --color-surface: #fff;
+    --color-border: #ded9d0;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements { border-radius: 5px; box-shadow: none; }
+  .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements > div:first-child { background: var(--v4-navy); }
+  .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements p[class*="dark:text-sky"] { color: #1344bf; }
+  .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements p[class*="dark:text-[#e7c99a]"] { color: #765c35; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-events-bulletin p[class*="text-sm"] { font-size: 1rem; line-height: 1.5; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-events-bulletin button { min-height: 44px; font-size: 1rem; }
+
+  .church-website:not(:has(.church-home-v4)) #church-content .church-preaching-hero { margin: 0; border-radius: 0; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-preaching-copy { padding: 32px var(--v4-gutter) 40px; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-preaching-copy > p:first-child { color: #f3e3c6; font-size: 1.0625rem; letter-spacing: .05em; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-preaching-copy > p:last-of-type { font-size: var(--v4-body); line-height: 1.5; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-sermon-search input { min-height: 54px; font-size: 1.125rem; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-sermon-kicker,
+  .church-website:not(:has(.church-home-v4)) #church-content .church-media-page time { font-size: 1rem; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-live-links a { min-height: 44px; font-size: 1.125rem; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-app-download-hero { padding: 48px var(--v4-gutter); }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-app-download-hero > div > div:first-child > p:nth-of-type(2) { font-size: var(--v4-body); line-height: 1.6; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-app-download-features { padding: 56px var(--v4-gutter); }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-app-download-features article { padding: 22px; border-radius: 5px; background: var(--v4-warm); }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-app-download-features article h3 { margin-top: 0; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-app-download-features article p,
+  .church-website:not(:has(.church-home-v4)) #church-content .church-giving-body p:not(.church-giving-note) { font-size: var(--v4-body); line-height: 1.6; }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-contact-body, .church-giving-body) { padding: 56px var(--v4-gutter); }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-contact-location, .church-giving-card) { border-radius: 5px; padding: 22px; background: var(--v4-warm); }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-contact-details, .church-contact-location p) { font-size: var(--v4-body); line-height: 1.6; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-giving-note { font-size: 1rem; line-height: 1.5; }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-contact-details, .church-contact-location) a { overflow-wrap: anywhere; }
+
+  .church-website:not(:has(.church-home-v4)) #church-content .church-building-hero { background: var(--v4-warm); }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-building-campaign .church-building-kicker { color: #45484f; font-size: 1.0625rem; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-building-campaign .church-building-goal { color: var(--v4-navy); font-size: clamp(2.5rem, 11vw, 3.15rem); }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-building-campaign .church-building-lead { font-size: var(--v4-body); line-height: 1.6; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-building-campaign .church-building-impact article { border-radius: 5px; padding: 22px; }
+  .church-website:not(:has(.church-home-v4)) #church-content .church-building-campaign :is(.church-building-small, .church-building-target small, figcaption) { font-size: 1rem; line-height: 1.5; }
+
+  /* Website-only guest and contact forms: larger legible labels and fields.
+     No changes to field names, consent options, validation or submission. */
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-visit-form, #contact-form form) {
+    border-radius: 5px;
+    padding: 20px;
+    color-scheme: light;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-visit-form, #contact-form) fieldset { min-width: 0; max-width: 100%; }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-visit-form, #contact-form) :is(label, legend) {
+    font-size: 1.0625rem;
+    line-height: 1.5;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-visit-form, #contact-form) :is(input:not([type="checkbox"],[type="radio"],[type="hidden"]), select, textarea) {
+    font-family: var(--church-body), sans-serif;
+    font-size: 1.0625rem;
+    line-height: 1.4;
+    min-height: 50px;
+    max-width: 100%;
+    min-width: 0;
+    border-radius: 5px;
+  }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-visit-form, #contact-form) p[class*="text-xs"] { font-size: .9375rem; line-height: 1.55; }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-visit-form, #contact-form) button[type="submit"] {
+    min-height: 56px;
+    width: 100%;
+    border-radius: 5px;
+    background: var(--v4-navy);
+    color: #fff;
+    font-size: 1.125rem;
+    line-height: 1.25;
+  }
+
+  /* Preserve the Miracle Wall's original display lettering and illustrations.
+     Apply V4 reading sizes and targets only to its public instance. */
+  .church-website:not(:has(.church-home-v4)) .miracle-wall-public {
+    --font-sans: var(--church-body), Arial, sans-serif;
+    font-family: var(--church-body), sans-serif;
+  }
+  .church-website:not(:has(.church-home-v4)) .miracle-wall-public .miracle-hero { padding: 40px var(--v4-gutter); }
+  .church-website:not(:has(.church-home-v4)) .miracle-wall-public .miracle-hero-script { font-size: clamp(2.85rem, 12vw, 4.4rem); }
+  .church-website:not(:has(.church-home-v4)) .miracle-wall-public .miracle-hero-word { font-size: clamp(2.2rem, 11.7vw, 4.1rem); }
+  .church-website:not(:has(.church-home-v4)) .miracle-wall-public :is(.miracle-hero-copy, .miracle-share-lede, .miracle-board-lede, .miracle-card p) { font-size: var(--v4-body); line-height: 1.55; }
+  .church-website:not(:has(.church-home-v4)) .miracle-wall-public :is(.miracle-hero-verse, .miracle-privacy-note, .miracle-signed-note, .miracle-board-note) { font-size: 1.0625rem; line-height: 1.5; }
+  .church-website:not(:has(.church-home-v4)) .miracle-wall-public :is(.miracle-hero-actions, .miracle-name-row) { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .church-website:not(:has(.church-home-v4)) .miracle-wall-public :is(.miracle-hero-share, .miracle-hero-read, .miracle-send) {
+    min-height: 56px;
+    width: 100%;
+    font-size: 1.125rem;
+    letter-spacing: .025em;
+    line-height: 1.25;
+    border-radius: 5px;
+    padding: 13px 16px;
+    text-align: center;
+  }
+  .church-website:not(:has(.church-home-v4)) .miracle-wall-public :is(.miracle-field span, .miracle-privacy legend, .miracle-privacy label, .miracle-consent) { font-size: 1.0625rem; line-height: 1.5; }
+  .church-website:not(:has(.church-home-v4)) .miracle-wall-public :is(.miracle-field input, .miracle-field textarea) { min-height: 50px; font-size: 1.0625rem; }
+  .church-website:not(:has(.church-home-v4)) .miracle-wall-public .miracle-field textarea { min-height: 9rem; }
+  .church-website:not(:has(.church-home-v4)) .miracle-wall-public :is(.miracle-react, .miracle-more, .miracle-load) { min-height: 44px; font-size: 1rem; }
+  .church-website:not(:has(.church-home-v4)) .miracle-wall-public .miracle-card-name { font-size: .9375rem; }
+}
+@media (max-width: 360px) {
+  .church-website:not(:has(.church-home-v4)) .church-about :is(#core-values, #beliefs) > ul { grid-template-columns: minmax(0, 1fr); }
+  .church-website:not(:has(.church-home-v4)) #church-content :is(.church-visit-form, #contact-form form) { padding: 15px; }
+}

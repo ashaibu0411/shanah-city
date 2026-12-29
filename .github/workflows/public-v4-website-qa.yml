@@ -1,0 +1,53 @@
+name: Public website V4 visual QA
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/app/church-site/**'
+      - 'e2e/public-v4-interiors.spec.ts'
+      - 'playwright.theme-qa.config.ts'
+      - '.github/workflows/public-v4-website-qa.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: public-v4-website-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  public-v4:
+    name: Public V4 - ${{ matrix.view }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        view: [compact-mobile, mobile-light, mobile-dark, desktop-light, desktop-dark]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Verify public website and capture review screenshots
+        env:
+          THEME_QA_SCOPE: critical
+          PUBLIC_V4_QA: "1"
+          QA_VIEW: ${{ matrix.view }}
+          MIRACLE_WALL_ENABLED: "1"
+          NEXT_PUBLIC_MIRACLE_WALL_ENABLED: "1"
+        run: npm run test:theme:qa:browser -- public-v4-interiors.spec.ts --grep "V4 public interiors — $QA_VIEW$"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-v4-interiors-${{ matrix.view }}
+          path: test-results/theme-qa/public-v4-interiors
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: public-v4-interiors-${{ matrix.view }}-diagnostics
+          path: test-results/playwright-theme-qa
+          if-no-files-found: warn
