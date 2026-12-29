@@ -34,7 +34,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:theme:qa:browser -- theme-responsive-qa.spec.ts public-visitor-qa.spec.ts vision-document-format.spec.ts
+      - run: >-
+          npm run test:theme:qa:browser -- theme-responsive-qa.spec.ts public-visitor-qa.spec.ts vision-document-format.spec.ts
+          --grep-invert '(Kids teacher overview and curriculum library are easy to reach|My Workspaces is read-only and limited to current leader assignments and delegated Finance roles)$'
         env:
           THEME_QA_SCOPE: critical
       - uses: actions/upload-artifact@v4
@@ -43,6 +45,47 @@ jobs:
           name: theme-qa-critical
           path: test-results/theme-qa
           if-no-files-found: ignore
+
+  # Keep these two long client-navigation checks on fresh workers and servers.
+  # The original combined suite restarted the Next dev server at its memory threshold.
+  critical-navigation:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'critical')
+    name: critical navigation - ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: kids-printables
+            test: 'Kids teacher overview and curriculum library are easy to reach$'
+          - name: my-workspaces
+            test: 'My Workspaces is read-only and limited to current leader assignments and delegated Finance roles$'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run isolated navigation test
+        env:
+          THEME_QA_SCOPE: critical
+          QA_TEST_PATTERN: ${{ matrix.test }}
+        run: npm run test:theme:qa:browser -- theme-responsive-qa.spec.ts --grep "$QA_TEST_PATTERN"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: theme-qa-critical-${{ matrix.name }}
+          path: test-results/theme-qa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: theme-qa-critical-${{ matrix.name }}-diagnostics
+          path: test-results/playwright-theme-qa
+          if-no-files-found: warn
 
   expansion:
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'critical')
@@ -73,18 +116,19 @@ jobs:
           path: test-results/playwright-theme-qa
           if-no-files-found: warn
 
-  # Preserve the existing required check name and require BOTH isolated jobs.
+  # Preserve the existing required check name and require all isolated browser jobs.
   critical:
     if: always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'critical'))
     name: critical theme checks
     runs-on: ubuntu-latest
-    needs: [critical-browser, expansion]
+    needs: [critical-browser, critical-navigation, expansion]
     steps:
-      - name: Require both browser suites
+      - name: Require every browser suite
         env:
           BROWSER_RESULT: ${{ needs.critical-browser.result }}
+          NAVIGATION_RESULT: ${{ needs.critical-navigation.result }}
           EXPANSION_RESULT: ${{ needs.expansion.result }}
-        run: test "$BROWSER_RESULT" = success && test "$EXPANSION_RESULT" = success
+        run: test "$BROWSER_RESULT" = success && test "$NAVIGATION_RESULT" = success && test "$EXPANSION_RESULT" = success
 
   full:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.scope != 'critical')
