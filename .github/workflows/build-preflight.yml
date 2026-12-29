@@ -25,6 +25,7 @@ jobs:
           node-version: "20"
           cache: npm
       - run: npm ci
+      - run: node scripts/local-font-assets.test.cjs
       - run: npm run test:vercel:cron
       - run: npm run test:fasting:guide
       - run: npm run test:theme:qa
