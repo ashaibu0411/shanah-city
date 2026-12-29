@@ -6,6 +6,7 @@ import {
   SENIOR_PASTOR_GROUP_ID,
   TEAM_ZNCF_GROUP_ID,
 } from "@/lib/church-groups";
+import { CARES_GROUP_ID } from "@/lib/cares-workspace";
 import { isMediaGroup } from "@/lib/media-group";
 import type { GroupCategory } from "@/lib/group-types";
 
@@ -91,6 +92,7 @@ const REPORTABLE_CATEGORY: GroupCategory[] = ["ministry", "choir", "youth", "sma
 
 /** Groups that skip monthly leader reports (scheduling-only or not ready yet). */
 export const MINISTRY_REPORT_SKIPPED_GROUP_IDS = new Set([
+  CARES_GROUP_ID, // Outreach impact uses the separate numeric-only performance tracker.
   "group-frontliners",
   "group-finance",
   "group-prayer",

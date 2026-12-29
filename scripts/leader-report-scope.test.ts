@@ -15,7 +15,7 @@ for (const [id,name] of [["group-men-legacy","Men of Legacy"],["group-teens","Sh
   assert.equal(isCovenantOrZncfReportGroup({id,name}),false);
   assert.equal(isReportableMinistryGroup({id,name,category:"ministry"}),true);
 }
-for (const id of ["group-prayer","group-frontliners","group-finance"]) assert.equal(isReportableMinistryGroup({id,name:id,category:"ministry"}),false);
+for (const id of ["group-prayer","group-frontliners","group-finance","group-shanah-cares"]) assert.equal(isReportableMinistryGroup({id,name:id,category:"ministry"}),false);
 console.log("Leader reporting exclusions and unaffected ministries passed");
 
 const at = (day: string) => new Date(day);

@@ -26,14 +26,14 @@ export default async function ContactWebsite({ searchParams }: { searchParams: P
         image={churchPhotos.congregation.src}
         imagePosition={churchPhotos.congregation.position}
       />
-      <section className="mx-auto grid max-w-[1210px] gap-12 px-6 py-20 lg:grid-cols-2">
+      <section className="church-contact-body mx-auto grid max-w-[1210px] gap-12 px-6 py-20 lg:grid-cols-2">
         <div>
           <ChurchSectionHeading
             eyebrow="Get in touch"
             title="We'd love to hear from you."
             description="Use the form for administration, finance, partnerships, and general questions. First-time Sunday visitors can also share details on Plan Your Visit."
           />
-          <div className="mt-9 space-y-7 text-base">
+          <div className="church-contact-details mt-9 space-y-7 text-base">
             <div>
               <h3 className="font-extrabold">Email</h3>
               <a className="mt-1 block text-[#076c9e] underline underline-offset-4" href={`mailto:${site.email}`}>
@@ -58,7 +58,7 @@ export default async function ContactWebsite({ searchParams }: { searchParams: P
         </div>
       </section>
       <section className="mx-auto max-w-[1210px] px-6 pb-20">
-        <div className="rounded-[28px] bg-[#ebebeb] p-8 sm:p-10">
+        <div className="church-contact-location rounded-[28px] bg-[#ebebeb] p-8 sm:p-10">
           <h2 className="font-display text-3xl font-bold">Come worship with us.</h2>
           <p className="mt-5 leading-7 text-slate-700">{site.address}</p>
           {site.serviceTimes.map((s) => (
@@ -71,7 +71,7 @@ export default async function ContactWebsite({ searchParams }: { searchParams: P
             href={site.mapsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-7 inline-flex rounded-full bg-[#076797] px-6 py-3.5 text-sm font-extrabold text-white"
+            className="church-cta-v4 mt-7 inline-flex rounded-full bg-[#076797] px-6 py-3.5 text-sm font-extrabold text-white"
           >
             Open Directions
           </a>

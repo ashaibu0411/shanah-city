@@ -12,6 +12,7 @@ import { userCanOpenFinanceWorkspace } from "@/lib/finance-team/access-server";
 import { getAskShepherdDefaultDepartment, isApprovedMinistryLeader, resolveAskShepherdAccess, canUseLeadershipAppGuide } from "@/lib/ask-shepherd-access-server";
 import { getPastoralRoleAssignments } from "@/lib/pastoral-roles-server";
 import { visionAccessibleMinistries } from "@/lib/vision-workspace-access";
+import { CARES_GROUP_ID, isPrivateCaresGroup } from "@/lib/cares-workspace";
 
 import { seniorPastorHomeWorkspaces, type HomeWorkspace } from "@/lib/senior-pastor-workspaces";
 export type { HomeWorkspace } from "@/lib/senior-pastor-workspaces";
@@ -28,6 +29,8 @@ export function ministryWorkspacePath(groupId: string) {
 }
 
 function isAssignedMinistryLeader(group: Group, userId: string) {
+  if (group.id === CARES_GROUP_ID) return isPrivateCaresGroup(group) &&
+    isGroupMember(group, userId) && isGroupLeaderOrAssistant(group, userId);
   const configuredIds = [getConfiguredWorshipGroupId(), getConfiguredKidsGroupId(), getConfiguredFrontLinersGroupId(), getConfiguredFollowUpGroupId()];
   return !excludedWorkspaceIds.has(group.id) && /^[A-Za-z0-9_-]{1,100}$/.test(group.id) &&
     (group.isSystem && officialIds.has(group.id) || configuredIds.includes(group.id)) &&
@@ -40,6 +43,7 @@ export function visionKeyForMinistryGroup(groupId: string): string | undefined {
     ["group-men-legacy", "men"], ["group-shanah-ladies", "women"],
     ["group-shanah-power-couples", "power-couples"], ["group-young-adults", "young-adults"],
     ["group-choir", "worship"], ["group-kids", "kids"], ["group-teens", "teens"],
+    ["group-follow-up", "follow-up"], ["group-frontliners", "frontliners"],
   ]);
   return keys.get(groupId);
 }
@@ -77,6 +81,9 @@ export async function getHomeWorkspaces(user: PublicMember): Promise<HomeWorkspa
   const assignments = groups.filter(group => isAssignedMinistryLeader(group, user.id));
   const visible = (await Promise.all(assignments.map(async group => {
     if (await isMemberTrainingRequired(user.id, group).catch(() => true)) return null;
+    if (isPrivateCaresGroup(group)) {
+      return { path: ministryWorkspacePath(group.id), label: "Shanah Cares", description: "Community outreach and anonymous impact", iconPath: "/groups" };
+    }
     const dedicated = group.id === "group-teens" ? undefined : configured.find(item => item.id === group.id);
     if (dedicated && await dedicated.allowed().catch(() => false)) {
       const { path, label, description, iconPath } = dedicated;

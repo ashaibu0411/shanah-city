@@ -491,7 +491,7 @@ test("dock keeps navy, cream, and gold", async ({ page }) => {
 
 
 test("Kids teacher overview and curriculum library are easy to reach", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   await signIn(page);
   mkdirSync(path.join(ARTIFACTS, "kids-curriculum"), { recursive: true });
   for (const view of [
@@ -516,26 +516,114 @@ test("Kids teacher overview and curriculum library are easy to reach", async ({ 
     expect(box && box.y + box.height).toBeLessThan(view.height);
     await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-overview.png") });
     await launch.click();
+    await page.getByRole("button", { name: "Shanah Kids", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Growing in God" })).toBeVisible();
+    const sunday = page.getByLabel("Sunday lesson");
+    await expect(page.getByText("Jan 3 — Family service (joint worship). No separate Kids or Teens classes.", { exact: true })).toBeVisible();
+    await expect(sunday).toHaveValue("1");
+    await expect(sunday.locator("option")).toHaveCount(4);
+    await expect(page.getByRole("heading", { name: "Faith that obeys", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "← Previous" })).toBeDisabled();
+    await page.getByText("View full Q1 schedule", { exact: true }).click();
+    await expect(page.getByText("Jan 3 · Family service", { exact: true })).toBeVisible();
+    await expect(page.locator(".kids-quarter-list button")).toHaveCount(12);
+    await page.getByText("View full Q1 schedule", { exact: true }).click();
+    await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-start-schedule.png") });
     await page.getByRole("button", { name: "Teens (12–19)", exact: true }).click();
+    await expect(sunday).toHaveValue("1");
+    await expect(page.getByRole("heading", { name: "Faith that asks wise questions", exact: true })).toBeVisible();
+    await expect(page.getByText("Lesson 1 of 12", { exact: true })).toBeVisible();
+    await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-teens-start-schedule.png") });
+    await page.getByRole("button", { name: "Shanah Kids", exact: true }).click();
+    // The Kids track retains age-specific stories and videos.
+    await page.getByRole("button", { name: "Preschool (3-5)", exact: true }).click();
     await page.getByRole("button", { name: "March", exact: true }).click();
     await page.getByLabel("Sunday lesson").selectOption("12");
     await expect(page.getByRole("heading", { name: "Jesus is alive!" })).toBeVisible();
     await page.getByRole("button", { name: "Story & video", exact: true }).click();
-    await expect(page.getByRole("link", { name: "Watch Bible story video" })).toBeVisible();
+    const kidsVideo = await page.getByRole("link", { name: "Watch Bible story video" }).getAttribute("href");
+    expect(kidsVideo).toContain("youtube.com");
     await expect(page.locator(".kids-story-figure img")).toBeVisible();
+    await page.getByRole("button", { name: "Printables", exact: true }).click();
+    const preview = page.locator(".kids-coloring-card img");
+    await expect(preview).toBeVisible();
+    await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(612);
+    await page.locator(".kids-coloring-card").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-coloring-library.png") });
+    const coloringLink = page.getByRole("link", { name: "Preview & print coloring page" });
+    const coloringPath = "/kids-ministry/curriculum/print/week-13/preschool?resource=coloring";
+    await expect(coloringLink).toHaveAttribute("href", coloringPath);
+    await Promise.all([
+      page.waitForURL(url => url.pathname + url.search === coloringPath, { timeout: 30_000, waitUntil: "domcontentloaded" }),
+      coloringLink.click(),
+    ]);
+    await expect(page.getByRole("article", { name: "Printable coloring page" })).toBeVisible({ timeout: 30_000 });
+    const fullPreview = page.locator(".curriculum-coloring-preview");
+    await expect.poll(() => fullPreview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(612);
+    const downloadLink = page.getByRole("link", { name: "Download PDF", exact: true });
+    const href = await downloadLink.getAttribute("href");
+    expect(href).toContain("/week-13/preschool/coloring");
+    const download = await page.request.get(href!);
+    expect(download.status()).toBe(200);
+    expect(download.headers()["content-type"]).toContain("application/pdf");
+    expect(download.headers()["content-disposition"]).toContain("attachment");
+    expect(download.headers()["cache-control"]).toContain("no-store");
+    expect((await download.body()).subarray(0,4).toString()).toBe("%PDF");
+    if (view.name === "desktop-light") {
+      const [saved] = await Promise.all([page.waitForEvent("download"), downloadLink.click()]);
+      expect(saved.suggestedFilename()).toBe("shanah-kids-week-13-coloring.pdf");
+      expect(await saved.failure()).toBeNull();
+    }
+    await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-coloring-preview.png") });
+    await page.evaluate(() => { window.print = () => { document.body.dataset.testPrinted = "true"; }; });
+    await page.getByRole("button", { name: "Print / save as PDF", exact: true }).click();
+    await expect(page.locator("body")).toHaveAttribute("data-test-printed", "true");
+    await page.emulateMedia({media: "print"});
+    await expect(page.getByRole("navigation", { name: "Printable resource actions" })).toBeHidden();
+    await expect(fullPreview).toBeVisible();
+    await page.emulateMedia({media: "screen"});
+    await page.getByRole("link", { name: "Back to lesson" }).click();
+    await expect(page.getByLabel("Sunday lesson")).toHaveValue("12");
+    await expect(page.getByRole("button", { name: "Preschool (3-5)", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Printables", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+    // Teens is a separate unified 12–19 study; no reused kids content or videos.
+    await page.getByRole("button", { name: "Teens (12–19)", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Rooted in Christ" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Resurrection hope and honest questions" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Classroom", exact: true })).toHaveCount(0);
+    await expect(page.locator(".kids-coloring-card")).toHaveCount(0);
+    await page.getByRole("button", { name: "Study & video", exact: true }).click();
+    const teenVideo = page.getByRole("link", { name: "Watch Teens study video" });
+    await expect(teenVideo).toHaveAttribute("href", "https://bibleproject.com/videos/john-13-21/");
+    expect(await teenVideo.getAttribute("href")).not.toBe(kidsVideo);
+    await expect(page.locator(".kids-story-figure img")).toHaveCount(0);
+    await page.locator(".kids-lesson-banner").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-teen-study.png") });
     await page.getByRole("button", { name: "Preparation", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Materials to prepare" })).toBeVisible();
     await page.getByRole("button", { name: "Teaching plan", exact: true }).click();
-    const teenTeaching = page.getByRole("region", { name: "Teens age-specific teaching" });
+    const teenTeaching = page.getByRole("region", { name: "Unified Teens Bible study" });
     await expect(teenTeaching).toBeVisible();
-    for (const ages of ["12–14", "15–17", "18–19"]) {
-      await expect(teenTeaching.getByRole("heading", { name: "Ages " + ages, exact: true })).toBeVisible();
-    }
-    await expect(teenTeaching.getByText("Shared core truth", { exact: true })).toBeVisible();
+    await expect(teenTeaching.getByRole("heading", { name: "One lesson · Ages 12–19" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ages 12–14", exact: true })).toHaveCount(0);
     const overflow = await page.locator(".kids-scroll").evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(overflow).toBeLessThanOrEqual(2);
     await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-lesson.png") });
+    await page.getByRole("button", {name:"Printables", exact:true}).click();
+    const teenWorksheet = page.locator(".kids-printable-card").filter({has:page.getByRole("heading",{name:"Teen Bible study worksheet",exact:true})}).getByRole("link",{name:"Open printable"});
+    const teenPath = "/kids-ministry/curriculum/print/week-13/youth?resource=worksheet";
+    await expect(teenWorksheet).toHaveAttribute("href", teenPath);
+    await Promise.all([
+      page.waitForURL(url => url.pathname + url.search === teenPath, { timeout: 30_000, waitUntil: "domcontentloaded" }),
+      teenWorksheet.click(),
+    ]);
+    await expect(page.getByRole("heading",{name:"Teen Scripture study worksheet · Ages 12–19"})).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Keep personal reflections private.", { exact: false })).toBeVisible();
+    await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-teen-worksheet.png") });
+    await page.getByRole("link", { name: "Back to lesson" }).click();
+    await expect(page.getByRole("button", { name: "Teens (12–19)", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByLabel("Sunday lesson")).toHaveValue("12");
     await page.getByRole("button", { name: "Open weekly lessons", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Weekly lessons", exact: true })).toBeVisible();
     if (await page.locator(".kids-lesson-editor").count()) await expect(page.locator(".kids-lesson-editor")).toHaveJSProperty("open", false);
@@ -568,9 +656,35 @@ test("Kids teacher overview and curriculum library are easy to reach", async ({ 
   await page.getByRole("button", { name: "Retry loading" }).click();
   await expect(page.locator(".kids-curriculum-launch")).toBeVisible();
   await page.goto("/kids-ministry?tab=curriculum", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Shanah Kids", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Growing in God" })).toBeVisible({ timeout: 30_000 });
 });
 
+
+test("Kids coloring files stay private and Teens cannot load Kids coloring sheets", async ({ browser, page }) => {
+  const anonymous = await browser.newContext();
+  try {
+    const denied = await anonymous.request.get("/kids-ministry/curriculum/print/week-01/nursery/coloring");
+    expect(denied.status()).toBe(401);
+    expect(denied.headers()["cache-control"]).toContain("no-store");
+    const ordinary = E2E_USERS.stranger;
+    const login = await anonymous.request.post("/api/auth", { data: { action: "signin", email: ordinary.email, password: ordinary.password } });
+    expect(login.ok()).toBeTruthy();
+    const memberDenied = await anonymous.request.get("/kids-ministry/curriculum/print/week-01/nursery/coloring");
+    expect(memberDenied.status()).toBe(403);
+  } finally { await anonymous.close(); }
+  await signIn(page);
+  const teen = await page.request.get("/kids-ministry/curriculum/print/week-01/youth/coloring");
+  expect(teen.status()).toBe(404);
+  const invalid = await page.request.get("/kids-ministry/curriculum/print/week-99/nursery/coloring");
+  expect(invalid.status()).toBe(404);
+  for (const room of ["nursery","preschool","elementary"]) {
+    const response = await page.request.get("/kids-ministry/curriculum/print/week-01/" + room + "/coloring?format=png");
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toBe("image/png");
+    expect(response.headers()["cache-control"]).toContain("no-store");
+  }
+});
 
 test("Kids curriculum share lands on the selected classroom", async ({ page }) => {
   test.setTimeout(90000);
@@ -732,7 +846,20 @@ test("public website typography, service information and navigation", async ({ b
       });
       expect(typography.bodyMatches).toBe(true);
       expect(typography.headingMatches).toBe(true);
-      expect(typography.headingSize).toBeGreaterThanOrEqual(view.width < 768 ? 32 : 40);
+      expect(typography.headingSize).toBeGreaterThanOrEqual(40);
+      if (view.width < 768) {
+        await expect(page.locator(".church-home-v4-services-title")).toBeVisible();
+        await expect(hero.locator(".church-home-hero-description")).toHaveCSS("font-size", "20px");
+        await expect(hero).toHaveCSS("border-radius", "0px");
+        await expect(hero.getByRole("link", { name: "Plan Your Visit" })).toHaveCSS("min-height", "56px");
+        await expect(hero.getByRole("link", { name: "Plan Your Visit" })).toHaveCSS("background-color", "rgb(197, 164, 109)");
+        await expect(page.locator(".church-header .church-logo-light")).toHaveCSS("width", "88px");
+        await expect(page.locator(".church-miracle-slot")).toHaveCSS("background-color", "rgb(12, 29, 56)");
+        await page.screenshot({ path: path.join(artifacts, view.name + "-v4-viewport.png") });
+      } else {
+        await expect(page.locator(".church-home-v4-services-title")).toBeHidden();
+        await expect(page.locator(".church-header .church-logo-light")).toHaveCSS("width", "92px");
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
       await expect.poll(() => hero.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
       await hero.screenshot({ path: path.join(artifacts, view.name + "-hero.png"), style: ".church-header, .church-skip { visibility: hidden !important; }" });
@@ -1102,11 +1229,12 @@ test("Private ministry workspace scopes assigned tasks and responsive views", as
       await signIn(page);
       await page.goto(url,{waitUntil:"domcontentloaded"});
       await expect(page.getByRole("heading",{name:"Ministry workspaces"})).toBeVisible({timeout:20000});
-      await expect(page.getByRole("link",{name:/Young Adults/})).toBeVisible();
+      const departmentLink=page.getByRole("link",{name:/Young Adults/}).and(page.locator('a[href="/leadership/vision/workspaces?department=young-adults"]'));
+      await expect(departmentLink).toBeVisible();
       if(view.theme==="dark") await expect(page.locator("html")).toHaveClass(/dark/);
       else await expect(page.locator("html")).not.toHaveClass(/dark/);
       await page.screenshot({path:path.join(artifacts,view.name+"-directory.png")});
-      await page.getByRole("link",{name:/Young Adults/}).click();
+      await departmentLink.click();
       await expect(page.getByRole("heading",{name:"Young Adults",exact:true})).toBeVisible({timeout:20000});
       await expect(page.getByText("Synthetic welcome team task")).toBeVisible();
       await expect(page.getByText("Synthetic other leader task")).toBeVisible();
@@ -2247,8 +2375,13 @@ test("My Workspaces is read-only and limited to current leader assignments and d
         }
       }
       for (const href of fixture.paths.filter(href => href !== "/leadership/ask-shepherd")) {
-        await section.locator('a[href="' + href + '"]').click();
-        await expect(page).toHaveURL(url => url.pathname + url.search === href, { timeout: 30_000 });
+        const workspaceLink = section.locator('a[href="' + href + '"]');
+        await expect(workspaceLink, `Workspace link for ${href}`).toBeVisible({ timeout: 30_000 });
+        await Promise.all([
+          page.waitForURL(url => url.pathname + url.search === href, { timeout: 30_000, waitUntil: "domcontentloaded" }),
+          workspaceLink.click(),
+        ]);
+        await expect(page, `Workspace destination for ${href}`).toHaveURL(url => url.pathname + url.search === href);
         if (href === "/worship") await expect(page.getByRole("heading", { name: "Worship planner" })).toBeVisible();
         if (href === "/leadership/vision/workspaces") {
           await expect(page.getByRole("heading", { name: "Ministry workspaces" })).toBeVisible();
@@ -2348,4 +2481,205 @@ test("My Workspaces is read-only and limited to current leader assignments and d
       if (fixture.name === "finance") await expect(page.getByText("Private help for your Finance Team role")).toBeVisible();
     } finally { await context.close(); }
   }
+});
+
+
+test("Men of Legacy performance targets, monthly reporting, and Senior Pastor oversight", async ({ browser }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Isolated synthetic performance fixtures only");
+  test.setTimeout(300_000);
+  const artifacts = path.join(ARTIFACTS, "ministry-performance");
+  mkdirSync(artifacts,{recursive:true});
+  const api="/api/vision/performance";
+  // Use a separate reserved synthetic client address in the isolated suite,
+  // preserving real rate limiting without sharing other tests’ login bucket.
+  const authHeaders={"x-forwarded-for":"192.0.2."+String(70+test.info().retry)};
+  const owner=await browser.newContext({viewport:{width:390,height:844}});
+  const leader=await browser.newContext({viewport:{width:390,height:844}});
+  const denied=await browser.newContext();
+  try {
+    const anonymous=await denied.request.get(api);
+    expect(anonymous.status()).toBe(401);
+    expect(anonymous.headers()["cache-control"]).toContain("no-store");
+    const stranger=E2E_USERS.stranger;
+    expect((await denied.request.post("/api/auth",{headers:authHeaders,data:{action:"signin",email:stranger.email,password:stranger.password}})).ok()).toBeTruthy();
+    expect((await denied.request.get(api)).status()).toBe(403);
+    expect((await denied.request.post(api,{data:{action:"set-targets",revision:0,values:{prayerMeetings:12}}})).status()).toBe(403);
+    for (const user of [THEME_QA_FINANCE_GUIDE_COUNTER, THEME_QA_FINANCE_ADMIN]) {
+      expect((await denied.request.post("/api/auth", {headers:authHeaders,data:{action:"signin",email:user.email,password:user.password}})).ok()).toBeTruthy();
+      expect((await denied.request.get(api)).status()).toBe(403);
+      expect((await denied.request.post(api,{data:{action:"review",month:"2027-03",revision:0}})).status()).toBe(403);
+    }
+    // A synthetic Young Adults plan assignee with a current Young Adults role,
+    // then even a synthetic Men's primary leader without a Men's plan assignment.
+    const otherUser = E2E_USERS.partnerA;
+    expect((await denied.request.post("/api/auth",{headers:authHeaders,data:{action:"signin",email:otherUser.email,password:otherUser.password}})).ok()).toBeTruthy();
+    const groupsPath = path.join(E2E_DATA,"groups.json");
+    const originalGroups=readFileSync(groupsPath);
+    const groups=JSON.parse(originalGroups.toString("utf8")) as Array<{id:string;memberIds:string[];adminIds:string[];assistantAdminIds?:string[]}>;
+    const young=groups.find(g=>g.id==="group-young-adults"), men=groups.find(g=>g.id==="group-men-legacy");
+    if(!young||!men) throw new Error("Missing isolated ministry groups");
+    const giveRole=(g:(typeof groups)[number],userId:string)=>{
+      g.memberIds=[...new Set([...g.memberIds,userId])];
+      g.adminIds=[...new Set([...g.adminIds,userId])];
+    };
+    try {
+      giveRole(young,otherUser.id);
+      writeFileSync(groupsPath,JSON.stringify(groups,null,2));
+      expect((await denied.request.get(api)).status()).toBe(403);
+      giveRole(men,otherUser.id);
+      writeFileSync(groupsPath,JSON.stringify(groups,null,2));
+      expect((await denied.request.get(api)).status()).toBe(403);
+    } finally {writeFileSync(groupsPath,originalGroups);}
+    const ownerPage=await owner.newPage();
+    expect((await ownerPage.request.post('/api/auth',{headers:authHeaders,data:{action:'signin',email:THEME_QA_LEADER.email,password:THEME_QA_LEADER.password}})).ok()).toBeTruthy();
+    const home=await owner.request.get("/api/home/workspaces");
+    expect(home.ok()).toBeTruthy();
+    expect((await home.json()).workspaces.some((row:{label:string;path:string})=>row.label==="Senior Pastor Workspace" && row.path==="/leadership/vision/workspaces")).toBeTruthy();
+    await ownerPage.goto("/leadership/vision/workspaces",{waitUntil:"domcontentloaded"});
+    const executive=ownerPage.getByRole("region",{name:"Executive performance"});
+    await expect(executive).toBeVisible();
+    await executive.getByRole("link",{name:/Men of Legacy performance & targets/}).click();
+    await expect(ownerPage).toHaveURL(/\/leadership\/vision\/performance$/,{timeout:30000});
+    const pastoral=ownerPage.getByRole("region",{name:"Pastoral targets"});
+    await expect(pastoral).toBeVisible({timeout:30000});
+    const before=await (await owner.request.get(api)).json();
+    expect(before.isOwner).toBe(true);
+    const month=["2027-03","2027-02","2027-01"].find(m=>!before.reports.some((r:{month:string})=>r.month===m));
+    if(!month) throw new Error("No unused synthetic reporting month");
+    await pastoral.getByLabel("Prayer meetings (annual)").fill("12");
+    await pastoral.getByLabel("Breakfast gatherings (annual)").fill("6");
+    await pastoral.getByLabel("Father\'s Day celebration weekend (annual)").fill("1");
+    await pastoral.getByLabel("Average men per Sunday service (monthly)").fill("25");
+    await pastoral.getByRole("button",{name:"Save pastoral targets"}).click();
+    await expect(ownerPage.getByRole("status").filter({hasText:"Pastoral targets saved."})).toBeVisible({timeout:30000});
+    const set=await (await owner.request.get(api)).json();
+    expect(set.targets.values).toMatchObject({prayerMeetings:12,breakfastMeetings:6,fathersDayEvents:1,sundayAverage:25});
+    expect(set.targets.revision).toBe(before.targets.revision+1);
+    const fatherGoal=ownerPage.getByRole("region",{name:"Performance overview"}).getByRole("listitem").filter({hasText:"Father\'s Day celebration weekend"});
+    await expect(fatherGoal).toContainText("Not reported / 1");
+    expect((await owner.request.post(api,{data:{action:"set-targets",revision:before.targets.revision,values:{prayerMeetings:1}}})).status()).toBe(409);
+    expect((await owner.request.post(api,{headers:{Origin:"https://untrusted.example"},data:{action:"set-targets",revision:set.targets.revision,values:{prayerMeetings:1}}})).status()).toBe(403);
+
+    const lead=THEME_QA_WORKSPACE_LEADER;
+    expect((await leader.request.post("/api/auth",{headers:authHeaders,data:{action:"signin",email:lead.email,password:lead.password}})).ok()).toBeTruthy();
+    const leaderData=await (await leader.request.get(api)).json();
+    expect(leaderData.isOwner).toBe(false);
+    expect(leaderData.canReport).toBe(true);
+    // A separately assigned plan never replaces current group leadership.
+    const leaderGroups=JSON.parse(originalGroups.toString("utf8")) as typeof groups;
+    const leaderMen=leaderGroups.find(g=>g.id==="group-men-legacy")!;
+    try {
+      leaderMen.adminIds=leaderMen.adminIds.filter(id=>id!==lead.id);
+      leaderMen.assistantAdminIds=(leaderMen.assistantAdminIds??[]).filter(id=>id!==lead.id);
+      writeFileSync(groupsPath,JSON.stringify(leaderGroups,null,2));
+      expect((await leader.request.get(api)).status()).toBe(403);
+    } finally {writeFileSync(groupsPath,originalGroups);}
+    // Override only the isolated Prisma adapter's synthetic plan fixture.
+    const planStatusFile=path.join(E2E_DATA,"vision-performance-plan-status.txt");
+    try {
+      writeFileSync(planStatusFile,"draft");
+      const draftPlan=await (await leader.request.get(api)).json();
+      expect(draftPlan.planStatus).toBe("draft");
+      expect(draftPlan.canReport).toBe(false);
+      expect((await leader.request.post(api,{data:{action:"save-draft",month,revision:0,values:{engagedMen:1},summary:"Synthetic unapproved",blockers:"",nextSteps:""}})).status()).toBe(409);
+    } finally {rmSync(planStatusFile,{force:true});}
+    expect((await leader.request.post(api,{data:{action:"set-targets",revision:set.targets.revision,values:{prayerMeetings:1}}})).status()).toBe(403);
+    expect((await leader.request.post(api,{data:{action:"submit",month:"2027-12",revision:0,values:{engagedMen:10},summary:"Synthetic future",blockers:"",nextSteps:""}})).status()).toBe(409);
+    const leaderPage=await leader.newPage();
+    await leaderPage.goto("/leadership/vision/workspaces?group=group-men-legacy",{waitUntil:"domcontentloaded"});
+    await leaderPage.getByRole("link",{name:/Open performance tracker/}).click();
+    await expect(leaderPage).toHaveURL(/\/leadership\/vision\/performance$/,{timeout:30000});
+    const report=leaderPage.getByRole("region",{name:"Monthly performance report"});
+    await expect(report).toBeVisible({timeout:30000});
+    await expect(leaderPage.getByRole("region",{name:"Pastoral targets"})).toHaveCount(0);
+    await report.getByLabel("Reporting month").selectOption(month);
+    await report.locator('input[name="prayerMeetings"]').fill("1");
+    await report.locator('input[name="prayerAttendance"]').fill("14");
+    await report.locator('input[name="breakfastMeetings"]').fill("0");
+    await report.locator('input[name="breakfastAttendance"]').fill("0");
+    await report.locator('input[name="sundayServices"]').fill("4");
+    await report.locator('input[name="sundayAttendance"]').fill("80");
+    await report.getByLabel("Monthly summary").fill("Synthetic report for isolated QA.");
+    await report.getByLabel("Next steps").fill("Synthetic planning.");
+    await report.getByRole("button",{name:"Save draft"}).click();
+    await expect(leaderPage.getByRole("status").filter({hasText:"Draft saved."})).toBeVisible({timeout:30000});
+    const saved=(await (await leader.request.get(api)).json()).reports.find((r:{month:string})=>r.month===month);
+    expect(saved.status).toBe("draft");
+    expect(saved.values).toMatchObject({prayerMeetings:1,breakfastMeetings:0,sundayServices:4,sundayAttendance:80});
+    expect(saved.values.engagedMen).toBeUndefined();
+    expect(saved.updatedById).toBeUndefined();
+    expect((await leader.request.post(api,{data:{action:"save-draft",month,revision:0,values:{engagedMen:1},summary:"Synthetic stale write",blockers:"",nextSteps:""}})).status()).toBe(409);
+    for(const view of [
+      {name:"phone-light",width:390,height:844,theme:"light"},
+      {name:"phone-dark",width:390,height:844,theme:"dark"},
+      {name:"desktop-light",width:1280,height:900,theme:"light"},
+      {name:"desktop-dark",width:1280,height:900,theme:"dark"},
+    ]){
+      for(const [name,p] of [["leader",leaderPage],["pastor",ownerPage]] as const){
+        await p.setViewportSize({width:view.width,height:view.height});
+        await p.evaluate(theme=>localStorage.setItem("shanah-app-theme",theme),view.theme);
+        await p.reload({waitUntil:"domcontentloaded"});
+        const r=p.getByRole("region",{name:"Monthly performance report"});
+        await expect(r).toBeVisible({timeout:30000});
+        await r.getByLabel("Reporting month").selectOption(month);
+        if(view.theme==="dark") await expect(p.locator("html")).toHaveClass(/dark/);
+        else await expect(p.locator("html")).not.toHaveClass(/dark/);
+        await p.evaluate(()=>document.fonts.ready);
+        expect(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy();
+        await p.screenshot({path:path.join(artifacts,name+"-"+view.name+".png"),fullPage:true});
+        await r.screenshot({path:path.join(artifacts,name+"-report-"+view.name+".png")});
+      }
+    }
+    await expect(report.locator('input[name="prayerMeetings"]')).toHaveValue("1");
+    await expect(report.locator('input[name="breakfastMeetings"]')).toHaveValue("0");
+    leaderPage.once("dialog",dialog=>dialog.accept());
+    await report.getByRole("button",{name:"Submit monthly report"}).click();
+    await expect(leaderPage.getByRole("status").filter({hasText:"Monthly report submitted"})).toBeVisible({timeout:30000});
+    const sent=(await (await leader.request.get(api)).json()).reports.find((r:{month:string})=>r.month===month);
+    expect(sent.status).toBe("submitted");
+    expect((await leader.request.post(api,{data:{action:"review",month,revision:sent.revision}})).status()).toBe(403);
+    expect((await leader.request.post(api,{data:{action:"save-draft",month,revision:sent.revision,values:{prayerMeetings:0},summary:"",blockers:"",nextSteps:""}})).status()).toBe(403);
+    await ownerPage.reload({waitUntil:"domcontentloaded"});
+    const ownerReport=ownerPage.getByRole("region",{name:"Monthly performance report"});
+    await expect(ownerReport).toBeVisible({timeout:30000});
+    await ownerReport.getByLabel("Reporting month").selectOption(month);
+    await expect(ownerReport.getByText("Submitted · awaiting review")).toBeVisible();
+    await expect(ownerReport.getByText("20",{exact:true})).toBeVisible();
+    // Return through the real UI, verify that the report is editable again
+    // and no longer contributes to the executive aggregate, then resubmit.
+    const returnButton=ownerReport.getByRole("button",{name:"Return for revision"});
+    await expect(returnButton).toBeEnabled({timeout:30000});
+    const returnResponse=ownerPage.waitForResponse(r=>r.url().endsWith(api)&&r.request().method()==="POST"&&r.request().postDataJSON()?.action==="return",{timeout:30000});
+    ownerPage.once("dialog",dialog=>dialog.accept());
+    await returnButton.click();
+    const returnedResponse=await returnResponse;
+    expect(returnedResponse.status(), "Pastoral return API response").toBe(200);
+    await expect(ownerPage.getByRole("status").filter({hasText:"Report returned to draft."})).toBeVisible({timeout:30000});
+    const returned=(await (await leader.request.get(api)).json()).reports.find((r:{month:string})=>r.month===month);
+    expect(returned.status).toBe("draft");
+    expect(returned.revision).toBe(sent.revision+1);
+    await expect(ownerPage.getByRole("region",{name:"Performance overview"})).toContainText(before.reports.filter((r:{status:string})=>r.status==="submitted"||r.status==="reviewed").length+" / 12");
+    await leaderPage.reload({waitUntil:"domcontentloaded"});
+    await expect(report).toBeVisible({timeout:30000});
+    await report.getByLabel("Reporting month").selectOption(month);
+    await expect(report.locator('input[name="prayerMeetings"]')).toHaveValue("1");
+    await report.getByLabel("Monthly summary").fill("Synthetic report revised after pastoral return.");
+    leaderPage.once("dialog",dialog=>dialog.accept());
+    await report.getByRole("button",{name:"Submit monthly report"}).click();
+    await expect(leaderPage.getByRole("status").filter({hasText:"Monthly report submitted"})).toBeVisible({timeout:30000});
+    await ownerPage.reload({waitUntil:"domcontentloaded"});
+    await expect(ownerReport).toBeVisible({timeout:30000});
+    await ownerReport.getByLabel("Reporting month").selectOption(month);
+    await expect(ownerReport.getByText("Synthetic report revised after pastoral return.")).toBeVisible();
+    const reviewButton=ownerReport.getByRole("button",{name:"Mark reviewed"});
+    await expect(reviewButton).toBeEnabled({timeout:30000});
+    const reviewResponse=ownerPage.waitForResponse(r=>r.url().endsWith(api)&&r.request().method()==="POST"&&r.request().postDataJSON()?.action==="review",{timeout:30000});
+    await reviewButton.click();
+    expect((await reviewResponse).status(), "Pastoral review API response").toBe(200);
+    await expect(ownerPage.getByRole("status").filter({hasText:"Monthly report reviewed."})).toBeVisible({timeout:30000});
+    expect((await (await leader.request.get(api)).json()).reports.find((r:{month:string})=>r.month===month).status).toBe("reviewed");
+    await ownerPage.goto("/leadership/vision/workspaces",{waitUntil:"domcontentloaded"});
+    await expect(ownerPage.getByRole("region",{name:"Executive performance"})).toContainText((before.reports.filter((r:{status:string})=>r.status==="submitted"||r.status==="reviewed").length+1)+" / 12");
+    await ownerPage.screenshot({path:path.join(artifacts,"executive-reviewed.png"),fullPage:true});
+  } finally {await denied.close();await leader.close();await owner.close();}
 });

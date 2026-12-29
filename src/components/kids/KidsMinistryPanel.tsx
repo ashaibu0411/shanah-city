@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type {
   KidsIncident,
@@ -81,11 +81,17 @@ export function KidsMinistryPanel({
   initialService,
   initialTab,
   initialCurriculumRoom,
+  initialCurriculumWeek,
+  initialCurriculumSection,
+  performanceLink,
 }: {
   initialWeek?: string;
   initialService?: string;
   initialTab?: string;
   initialCurriculumRoom?: string;
+  initialCurriculumWeek?: string;
+  initialCurriculumSection?: string;
+  performanceLink?: ReactNode;
 }) {
   const { user } = useAuth();
   const [tab, setTab] = useState<TabId>(initialTab === "curriculum" ? "curriculum" : initialTab === "lessons" ? "lessons" : "home");
@@ -825,8 +831,10 @@ export function KidsMinistryPanel({
           {tab === "curriculum" && (
             <div className="kids-curriculum-wrap">
               <KidsCurriculumReview
-                key={initialCurriculumRoom ?? "default"}
+                key={JSON.stringify([initialCurriculumRoom, initialCurriculumWeek, initialCurriculumSection])}
                 initialRoomSlug={initialCurriculumRoom}
+                initialWeekSlug={initialCurriculumWeek}
+                initialSection={initialCurriculumSection}
                 initialRoom={data.attendance?.assignmentValid ? data.todayAssignment?.ageGroup : undefined}
                 canManage={data.canManageKidsMinistry}
               />
@@ -1078,6 +1086,7 @@ export function KidsMinistryPanel({
           )}
         </>
       )}
+      {tab === "home" && performanceLink}
       </div>
       {moreOpen ? (
         <>

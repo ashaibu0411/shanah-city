@@ -1,4 +1,5 @@
 import type { Group } from "@/lib/group-types";
+import { isPrivateCaresGroup } from "@/lib/cares-workspace";
 import {
   isGroupAdmin,
   isGroupAssistantLeader,
@@ -26,6 +27,14 @@ function canViewOpenOrMemberGroup(group: Group, userId?: string) {
 }
 
 export async function canUserViewGroup(group: Group, userId?: string) {
+  // The canonical private outreach group needs to be discoverable by existing
+  // Admin Group managers so they can establish its roster. This grants no
+  // membership, chat, Vision assignment, training exemption or performance role.
+  if (isPrivateCaresGroup(group)) {
+    if (canViewOpenOrMemberGroup(group, userId)) return true;
+    return Boolean(userId && await isAdminGroupMember(userId));
+  }
+
   if (isAdminManagedOnlyGroup(group.id)) {
     if (!userId) {
       return false;

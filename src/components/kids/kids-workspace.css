@@ -674,3 +674,19 @@ html.dark .kids-shell .kids-scroll .kids-team-action.is-danger.is-primary { colo
 .kids-shell .kids-assist [class~="bg-[#C2410C]"] { background-color: var(--kids-primary); }
 .kids-shell .kids-assist [class~="text-slate-900"] { color: var(--kids-ink); background-color: var(--kids-card); }
 .kids-shell .kids-assist [class~="text-slate-600"] { color: var(--kids-muted); }
+
+/* Curriculum-only navigation and printable resource cards. */
+.kids-curriculum .kids-track-selector { grid-template-columns: repeat(2,minmax(0,1fr)) !important; margin-bottom: 10px; }
+.kids-curriculum .kids-track-selector .kids-choice { font-size: 15px; min-height: 48px; }
+.kids-curriculum .kids-classroom-selector { grid-template-columns: repeat(3,minmax(0,1fr)) !important; }
+.kids-quarter-overview, .kids-resource-details { margin-top: 12px; border-top: 1px solid var(--kids-line); padding-top: 8px; }
+.kids-quarter-overview summary, .kids-resource-details summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 700; }
+.kids-quarter-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.kids-quarter-list button { width: 100%; text-align: start; padding-inline: 12px; }
+.kids-coloring-card { border: 1px solid var(--kids-line); border-radius: 12px; padding: 12px; background: var(--kids-bg); display: grid; grid-template-columns: minmax(95px, 35%) minmax(0, 1fr); align-items: start; gap: 12px; }
+.kids-coloring-card img { width: 100%; height: auto; border: 1px solid var(--kids-control-line); border-radius: 6px; background: white; }
+.kids-download-link { display: block; text-decoration: none; }
+.kids-printable-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); }
+.kids-printable-card { min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--kids-line); border-radius: 12px; padding: 12px; }
+.kids-printable-card p { flex: 1; font-size: 14px; color: var(--kids-muted); }
+@media (max-width: 360px) { .kids-coloring-card { grid-template-columns: 1fr; } .kids-coloring-card img { max-width: 170px; } }

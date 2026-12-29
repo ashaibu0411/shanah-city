@@ -1,3 +1,4 @@
+import { MinistryPerformanceLink } from "@/components/vision/MinistryPerformanceLink";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
@@ -47,6 +48,7 @@ export default async function WorshipPlannerPage({
         sectionIndex={0}
         accentWord="planner"
       />
+      <MinistryPerformanceLink ministry="worship" />
       <MarkFeedRead feed="worship" />
       <Suspense fallback={<p className="text-sm text-night-500">Loading worship planner…</p>}>
         <WorshipPlannerPanel

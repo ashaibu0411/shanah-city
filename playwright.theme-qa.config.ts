@@ -22,7 +22,7 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testMatch: ["theme-responsive-qa.spec.ts", "public-visitor-qa.spec.ts", "vision-document-format.spec.ts"],
+      testMatch: ["theme-responsive-qa.spec.ts", "public-visitor-qa.spec.ts", ...(process.env.PUBLIC_V4_QA === "1" ? ["public-v4-interiors.spec.ts"] : []), "vision-document-format.spec.ts", "ministry-performance-expansion.spec.ts"],
       use: { ...devices["Desktop Chrome"] },
     },
     {

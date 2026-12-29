@@ -3907,6 +3907,8 @@ model VisionPlan {
   objectives   VisionWorkspaceObjective[]
   quarterReports VisionWorkspaceQuarterReport[]
   supportRequests VisionWorkspaceSupportRequest[]
+  performanceTarget VisionPerformanceTarget?
+  performanceReports VisionPerformanceReport[]
 
   @@unique([year, ministryKey])
   @@index([status, year])
@@ -5079,4 +5081,38 @@ model MemberHomeShortcut {
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, path])
+}
+
+// Explicit pastoral targets and monthly aggregate outcomes; independent of task completion.
+model VisionPerformanceTarget {
+  id String @id @default(cuid())
+  planId String @unique
+  plan VisionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  values Json
+  revision Int @default(1)
+  updatedById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model VisionPerformanceReport {
+  id String @id @default(cuid())
+  planId String
+  plan VisionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  month String
+  values Json
+  summary String @default("")
+  blockers String @default("")
+  nextSteps String @default("")
+  status String @default("draft")
+  revision Int @default(1)
+  updatedById String
+  submittedAt DateTime?
+  reviewedAt DateTime?
+  reviewedById String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([planId, month])
+  @@index([planId, status])
 }

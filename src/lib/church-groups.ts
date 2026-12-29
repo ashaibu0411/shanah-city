@@ -18,6 +18,7 @@ export const PASTORS_GROUP_ID = "group-pastors";
 export const LEADERS_GROUP_ID = "group-leaders";
 export const SHANAH_POWER_COUPLES_GROUP_ID = "group-shanah-power-couples";
 export const FOLLOW_UP_GROUP_ID = "group-follow-up";
+export const CARES_GROUP_ID = "group-shanah-cares";
 export const YOUNG_ADULTS_GROUP_ID = "group-young-adults";
 
 export const CALENDAR_GROUP_TABS = {
@@ -127,6 +128,16 @@ export const CHURCH_MINISTRY_GROUPS: ChurchGroupSeed[] = [
     visibility: "public",
     requiresApproval: true,
     signupVisible: true,
+    isSystem: true,
+  },
+  {
+    id: CARES_GROUP_ID,
+    name: "Shanah Cares",
+    description: "Private outreach volunteer team for community compassion, practical support and anonymous impact reporting.",
+    category: "ministry",
+    visibility: "private",
+    requiresApproval: true,
+    signupVisible: false,
     isSystem: true,
   },
   {
