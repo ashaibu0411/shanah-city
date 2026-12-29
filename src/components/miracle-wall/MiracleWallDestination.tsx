@@ -53,8 +53,8 @@ export function MiracleWallDestination({
       <MiracleWallPage
         signedIn={signedIn}
         canModerate={canModerate}
-        scriptClass={miracleScript.className}
-        editorialClass={miracleEditorial.className}
+        scriptClass="shanah-miracle-script-font"
+        editorialClass="shanah-miracle-editorial-font"
         defaultName={defaultName}
         defaultEmail={defaultEmail}
       />
