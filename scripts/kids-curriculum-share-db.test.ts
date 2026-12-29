@@ -200,9 +200,17 @@ async function main() {
           await page.getByRole("checkbox", { name: "Synthetic teacher · Teacher" }).waitFor({ timeout: 60000 });
           assert.equal(await page.getByRole("checkbox", { name: /Allow selected recipients to share/ }).count(), name === "manager" ? 1 : 0);
           if (name === "forwarder") {
-            await page.getByRole("button", { name: /^Nursery \(0[-–]2\)$/ }).click();
+            // The new curriculum library separates the Kids and Teens tracks.
+            const kidsTrack = page.getByRole("button", { name: "Shanah Kids", exact: true });
+            await kidsTrack.click();
+            assert.equal(await kidsTrack.getAttribute("aria-pressed"), "true");
+            const nursery = page.getByRole("button", { name: /^Nursery \(0[-–]2\)$/ });
+            await nursery.click();
+            assert.equal(await nursery.getAttribute("aria-pressed"), "true");
             assert.equal(await button.count(), 0);
             await teens.click();
+            assert.equal(await teens.getAttribute("aria-pressed"), "true");
+            await button.waitFor({ timeout: 60000 });
           }
         } else {
           assert.equal(await button.count(), 0);
