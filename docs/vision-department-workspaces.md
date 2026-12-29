@@ -7,3 +7,5 @@ Restrained stone/ivory/charcoal and muted gold, inherited application typography
 
 ## QA before release
 Run the workspace helper test (npx tsx scripts/vision-department-workspace.test.ts), build, required CI, and authenticated browser checks in isolated staging for Pastor, assigned leader, and unrelated member. Verify exact plan and discussion links, approved milestone link, missing-plan denial, no other assignee data, no case details, phone/desktop light/dark screenshots, and real counts. Merge main after preceding Vision releases before final verification. No production data mutations for testing.
+
+The dedicated Shanah Cares group route uses a separate aggregate-only community-impact workspace. Existing Cares Vision workspace records remain Senior Pastor-only; the new route neither reads nor changes those records. Refer to ministry-performance.md for authorization and reporting scope.

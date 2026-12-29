@@ -1,4 +1,5 @@
 import type { GroupCategory, GroupVisibility } from "@/lib/group-types";
+import { CARES_GROUP_ID } from "./cares-workspace";
 
 export const ADMIN_GROUP_ID = "group-admin";
 /** @deprecated Legacy group ids kept for migration only — not real groups. */
@@ -127,6 +128,16 @@ export const CHURCH_MINISTRY_GROUPS: ChurchGroupSeed[] = [
     visibility: "public",
     requiresApproval: true,
     signupVisible: true,
+    isSystem: true,
+  },
+  {
+    id: CARES_GROUP_ID,
+    name: "Shanah Cares",
+    description: "Private outreach volunteer team for community compassion, practical support and anonymous impact reporting.",
+    category: "ministry",
+    visibility: "private",
+    requiresApproval: true,
+    signupVisible: false,
     isSystem: true,
   },
   {

@@ -44,7 +44,7 @@ export async function readPerformance(actor: Awaited<ReturnType<typeof performan
     targets: { values: parsePerformanceValues(target?.values ?? {}, catalog.targets) ?? {}, revision: target?.revision ?? 0 },
     reports: reports.flatMap(row => {
       if (!reportStatus(row.status) || !performanceMonth(row.month)) return [];
-      return [{ month: row.month, summary: row.summary, blockers: row.blockers, nextSteps: row.nextSteps, revision: row.revision, status: row.status, values: parsePerformanceValues(row.values, catalog.fields) ?? {} }];
+      return [{ month: row.month, summary: catalog.aggregateOnly ? "" : row.summary, blockers: catalog.aggregateOnly ? "" : row.blockers, nextSteps: catalog.aggregateOnly ? "" : row.nextSteps, revision: row.revision, status: row.status, values: parsePerformanceValues(row.values, catalog.fields) ?? {} }];
     }),
     currentMonth: performanceCurrentMonth(),
   };

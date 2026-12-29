@@ -49,7 +49,7 @@ export function MinistryPerformancePanel({ initial }: { initial: MinistryPerform
       const res = await fetch(api, {
         method:"POST", headers:{"Content-Type":"application/json"},
         body: JSON.stringify(isTarget ? { action, values:toNumbers(targets), revision:data.targets.revision } :
-          { action, month, revision:current?.revision ?? 0, values:toNumbers(values), summary, blockers, nextSteps })
+          { action, month, revision:current?.revision ?? 0, values:toNumbers(values), summary:catalog.aggregateOnly?"":summary, blockers:catalog.aggregateOnly?"":blockers, nextSteps:catalog.aggregateOnly?"":nextSteps })
       });
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || "Unable to save.");
@@ -121,18 +121,20 @@ export function MinistryPerformancePanel({ initial }: { initial: MinistryPerform
       </ul>
       {editing ? <form onSubmit={e=>{e.preventDefault();void save("save-draft");}}>
         <h3>Record actual results</h3>
-        <p className="dw-muted">Leave unknown results blank. Enter zero only for a measured zero. Enter only aggregate counts and operational notes, never names, contact details, child or family information, counseling, or safeguarding details.</p>
+        <p className="dw-muted">Leave unknown results blank. Enter zero only for a measured zero. {catalog.aggregateOnly ? "Anonymous numeric totals only. Never enter names, contact details, care case or family information. Finance approvals and actual expenses remain in Finance." : "Enter only aggregate counts and operational notes, never names, contact details, child or family information, counseling, or safeguarding details."}</p>
         <div className="vp-input-grid">
           {catalog.fields.map(field=><label key={field.key} className="vp-field"><span>{field.label}</span><small>{field.description}</small><input name={field.key} type="number" inputMode="numeric" min="0" max={field.max} step="1" placeholder="Unknown" value={values[field.key]??""} disabled={!hydrated || busy} onChange={e=>{setValues({...values,[field.key]:e.target.value});setDirty(true);}}/></label>)}
         </div>
+        {!catalog.aggregateOnly && <>
         <label className="vp-field"><span>Monthly summary</span><textarea maxLength={1500} value={summary} onChange={e=>{setSummary(e.target.value);setDirty(true);}} disabled={!hydrated || busy}/></label>
         <label className="vp-field"><span>Challenges and support needed</span><textarea maxLength={1500} value={blockers} onChange={e=>{setBlockers(e.target.value);setDirty(true);}} disabled={!hydrated || busy}/></label>
         <label className="vp-field"><span>Next steps</span><textarea maxLength={1500} value={nextSteps} onChange={e=>{setNextSteps(e.target.value);setDirty(true);}} disabled={!hydrated || busy}/></label>
-        <div className="vp-actions"><button className="vp-secondary" type="submit" disabled={!hydrated || busy || !dirty}>Save draft</button><button className="vp-primary" type="button" disabled={!hydrated || busy || !summary.trim() || !Object.values(values).some(v=>v!=="")} onClick={()=>{if(window.confirm("Submit this month's results for pastoral review?"))void save("submit");}}>Submit monthly report</button></div>
+        </>}
+        <div className="vp-actions"><button className="vp-secondary" type="submit" disabled={!hydrated || busy || !dirty}>Save draft</button><button className="vp-primary" type="button" disabled={!hydrated || busy || (!catalog.aggregateOnly && !summary.trim()) || !Object.values(values).some(v=>v!=="")} onClick={()=>{if(window.confirm("Submit this month's results for pastoral review?"))void save("submit");}}>Submit monthly report</button></div>
       </form> : current ? <>
         <h3>Recorded figures</h3>
         <ul className="vp-list">{catalog.fields.map(field=><li key={field.key}><span>{field.label}</span><strong>{showNumber(current.values[field.key]??null)}</strong></li>)}</ul>
-        <dl className="vp-notes"><dt>Monthly summary</dt><dd>{current.summary||"Not provided"}</dd><dt>Challenges and support needed</dt><dd>{current.blockers||"Not provided"}</dd><dt>Next steps</dt><dd>{current.nextSteps||"Not provided"}</dd></dl>
+        {!catalog.aggregateOnly && <dl className="vp-notes"><dt>Monthly summary</dt><dd>{current.summary||"Not provided"}</dd><dt>Challenges and support needed</dt><dd>{current.blockers||"Not provided"}</dd><dt>Next steps</dt><dd>{current.nextSteps||"Not provided"}</dd></dl>}
         {canReview && <div className="vp-actions"><button className="vp-primary" disabled={!hydrated || busy} type="button" onClick={()=>void save("review")}>Mark reviewed</button><button className="vp-secondary" disabled={!hydrated || busy} type="button" onClick={()=>{if(window.confirm("Return this report to the ministry leader for revision?"))void save("return");}}>Return for revision</button></div>}
       </> : <p className="dw-empty">No report for this month.</p>}
     </section>

@@ -90,7 +90,7 @@ function syntheticPerformancePlanStatus() {
   catch { return "approved"; }
 }
 // Each expanded test uses a new synthetic plan namespace; never reuse another ministry's records.
-const expansionKeys = ["women","young-adults","worship","kids","teens","power-couples","follow-up","frontliners"];
+const expansionKeys = ["women","young-adults","worship","kids","teens","power-couples","follow-up","frontliners","cares"];
 function expandedPerformanceId(key: string) {
   if (!expansionKeys.includes(key)) return null;
   try {

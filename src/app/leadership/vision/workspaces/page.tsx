@@ -8,7 +8,8 @@ import { canOpenWorkspaceAppGuide, getAssignedMinistryWorkspace, ministryWorkspa
 import { withReadOnlyNavigation } from "@/lib/read-only-navigation";
 import { groupHasEmbeddedCalendar, SHANAH_POWER_COUPLES_GROUP_ID } from "@/lib/church-groups";
 import { isReportableMinistryGroup } from "@/lib/ministry-report-types";
-import { readExecutivePerformance } from "@/lib/vision-performance-server";
+import { isPrivateCaresGroup } from "@/lib/cares-workspace";
+import { performanceActor, readExecutivePerformance } from "@/lib/vision-performance-server";
 import { annualActual, submittedReports, PERFORMANCE_CATALOGS, performanceCatalog, performancePath } from "@/lib/vision-performance";
 import "./department-workspace.css";
 
@@ -32,6 +33,42 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
   if (!user) redirect("/sign-in?next=" + encodeURIComponent(groupId ? ministryWorkspacePath(groupId) : root + (department ? "?department=" + encodeURIComponent(department) : "")));
   const group = groupId ? await withReadOnlyNavigation(() => getAssignedMinistryWorkspace(user, groupId)) : null;
   if (groupMode && !group) notFound();
+  // Do not read or expose existing private care objectives, support records,
+  // milestones or quarter reports to the new outreach leadership team.
+  if (group && isPrivateCaresGroup(group)) {
+    const actor = await performanceActor("cares");
+    const groupHref = "/groups/" + encodeURIComponent(group.id);
+    return <main className="directory-page dw-page dw-ministry-home pb-24">
+      <Link className="dw-back" href="/">← My Workspaces</Link>
+      <header className="dw-header"><p className="dw-muted">Leadership workspace</p><h1>Shanah Cares</h1><p>2027 · Year of Expansion</p></header>
+      <section className="dw-panel dw-ministry-vision" aria-label="Ministry performance">
+        <h2>Community outreach &amp; impact</h2>
+        <p className="dw-muted">Report anonymous service totals, volunteer hours, initiatives and supplies. No beneficiary records, private care notes or financial transactions belong here.</p>
+        {!actor.allowed || !actor.plan ? <p className="dw-note">Ask the Senior Pastor for a separate Shanah Cares vision assignment.</p> : <>
+          {actor.plan.status !== "approved" && <p className="dw-note">Vision approval is required before reporting actual results.</p>}
+          <Link className="dw-action" href={performancePath("cares")}>Open performance tracker <span aria-hidden="true">→</span></Link>
+        </>}
+      </section>
+      <section className="dw-panel" aria-label="Proposed outreach initiatives">
+        <h2>Proposed 2027 initiatives</h2>
+        <p className="dw-muted">Dates and impact targets require pastoral approval.</p>
+        <ul className="dw-list">
+          <li><div><strong>March — Community Compassion Day</strong><p className="dw-muted">Groceries and hygiene supplies for 30–50 households.</p></div></li>
+          <li><div><strong>July — Community Family Fun Day</strong><p className="dw-muted">Free activities and resources for 150–250 participants.</p></div></li>
+          <li><div><strong>August — Back-to-School Blessing</strong><p className="dw-muted">Supplies for 50–100 children.</p></div></li>
+          <li><div><strong>December — Christmas of Hope</strong><p className="dw-muted">Practical assistance for 25–40 families.</p></div></li>
+        </ul>
+      </section>
+      <section className="dw-panel" aria-label="Ministry tools">
+        <h2>Ministry tools</h2>
+        <div className="dw-links dw-ministry-links">
+          <Link href={groupHref+"?manage=1"}><div><strong>Membership &amp; team</strong><p className="dw-muted">Authorized volunteer team management</p></div><span aria-hidden="true">→</span></Link>
+          <Link href={groupHref+"?calendar=1"}><div><strong>Ministry calendar</strong><p className="dw-muted">Plan approved outreach activities</p></div><span aria-hidden="true">→</span></Link>
+          <Link href={groupHref}><div><strong>Ministry group</strong><p className="dw-muted">Team coordination</p></div><span aria-hidden="true">→</span></Link>
+        </div>
+      </section>
+    </main>;
+  }
   const visionKey = group ? visionKeyForMinistryGroup(group.id) : undefined;
   const groupHref = group ? "/groups/" + encodeURIComponent(group.id) : "";
   const appGuide = group ? await withReadOnlyNavigation(() => canOpenWorkspaceAppGuide(user)) : false;
@@ -173,7 +210,7 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
       </section>}
       {isOwner && !group && !selected && <section className="dw-panel dw-ministry-vision" aria-label="Executive performance">
         <div className="dw-heading-row"><h2>Executive performance</h2><span className="dw-muted">2027</span></div>
-        <p className="dw-muted">Nine ministry-specific trackers. Reports and annual activity are distinct from task completion. Targets are set by the Senior Pastor; missing results are not counted as zero.</p>
+        <p className="dw-muted">{PERFORMANCE_CATALOGS.length} ministry-specific trackers. Reports and annual activity are distinct from task completion. Targets are set by the Senior Pastor; missing results are not counted as zero.</p>
         {!executivePerformance && <p className="dw-note">Performance records unavailable. No results have been assumed.</p>}
         <ul className="dw-list dw-departments">
           {PERFORMANCE_CATALOGS.map(item => {
