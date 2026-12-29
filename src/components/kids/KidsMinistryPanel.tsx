@@ -81,12 +81,16 @@ export function KidsMinistryPanel({
   initialService,
   initialTab,
   initialCurriculumRoom,
+  initialCurriculumWeek,
+  initialCurriculumSection,
   performanceLink,
 }: {
   initialWeek?: string;
   initialService?: string;
   initialTab?: string;
   initialCurriculumRoom?: string;
+  initialCurriculumWeek?: string;
+  initialCurriculumSection?: string;
   performanceLink?: ReactNode;
 }) {
   const { user } = useAuth();
@@ -827,8 +831,10 @@ export function KidsMinistryPanel({
           {tab === "curriculum" && (
             <div className="kids-curriculum-wrap">
               <KidsCurriculumReview
-                key={initialCurriculumRoom ?? "default"}
+                key={JSON.stringify([initialCurriculumRoom, initialCurriculumWeek, initialCurriculumSection])}
                 initialRoomSlug={initialCurriculumRoom}
+                initialWeekSlug={initialCurriculumWeek}
+                initialSection={initialCurriculumSection}
                 initialRoom={data.attendance?.assignmentValid ? data.todayAssignment?.ageGroup : undefined}
                 canManage={data.canManageKidsMinistry}
               />

@@ -1,6 +1,6 @@
 import { Q1_2027_LESSONS, Q1_2027_ROOMS, Q1_2027_TIMINGS } from "@/lib/kids-curriculum-2027-q1";
 
-import { buildTeenDifferentiation, TEENS_CURRICULUM_LABEL, type TeenDifferentiation } from "@/lib/kids-teen-differentiation";
+import { teenStudyForDate, TEENS_CURRICULUM_LABEL } from "@/lib/kids-teen-differentiation";
 
 export const SHANAH_2027_THEME = "Expansion";
 
@@ -58,7 +58,11 @@ export type ClassroomResourcePack = {
   printableResources: CurriculumPrintResource[];
   parentTakeHome: CurriculumTakeHomeResource;
   youthFormationFocus?: string[];
-  teenDifferentiation?: TeenDifferentiation;
+  teenStudy?: ReturnType<typeof teenStudyForDate>;
+  coloring?: { preview: string; download: string; href: string };
+  materials: string;
+  question: string;
+  prayer: string;
 };
 
 export type CurriculumWeekSummary = {
@@ -108,15 +112,18 @@ function parentBaseHref(weekIndex: number, roomIndex: number) {
   return `/kids-ministry/curriculum/parent/${slugWeek(weekIndex)}/${ROOM_SLUGS[roomIndex]}`;
 }
 
-export function curriculumQuarterSummary(): CurriculumWeekSummary[] {
-  return Q1_2027_LESSONS.map((lesson, weekIndex) => ({
-    weekIndex,
-    date: lesson.date,
-    title: lesson.title,
-    passage: lesson.passage,
-    verse: lesson.verse,
-    theme: weekTheme(weekIndex),
-  }));
+export function curriculumQuarterSummary(roomIndex = 0): CurriculumWeekSummary[] {
+  return Q1_2027_LESSONS.map((lesson, weekIndex) => {
+    const content = roomIndex === 3 ? teenStudyForDate(lesson.date) : lesson;
+    return {
+      weekIndex,
+      date: lesson.date,
+      title: content.title,
+      passage: content.passage,
+      verse: content.verse,
+      theme: weekTheme(weekIndex),
+    };
+  });
 }
 
 export function curriculumWeekBySlug(weekSlug: string) {
@@ -136,9 +143,9 @@ export function buildClassroomResourcePack(weekIndex: number, roomIndex: number)
   const lesson = Q1_2027_LESSONS[weekIndex];
   if (!lesson) throw new Error("Unknown curriculum week");
   if (!Q1_2027_ROOMS[roomIndex]) throw new Error("Unknown curriculum room");
+  if (roomIndex === 3) return buildTeenPack(weekIndex, lesson.date);
   const classPlan = lesson.classes[roomIndex];
-  const roomLabel = roomIndex === 3 ? TEENS_CURRICULUM_LABEL : Q1_2027_ROOMS[roomIndex];
-  const teenDifferentiation = roomIndex === 3 ? buildTeenDifferentiation(lesson.date) : undefined;
+  const roomLabel = Q1_2027_ROOMS[roomIndex];
   const printableHref = printableBaseHref(weekIndex, roomIndex);
   const takeHomeHref = parentBaseHref(weekIndex, roomIndex);
   const scripturePrompt =
@@ -174,16 +181,6 @@ export function buildClassroomResourcePack(weekIndex: number, roomIndex: number)
     },
   ];
 
-  if (teenDifferentiation) {
-    const minutes = [5, 10, 15, 10, 5];
-    script.forEach((segment, index) => { segment.minutes = minutes[index]; });
-    script[0].guidance += " Invite questions without requiring anyone to reveal personal experiences.";
-    script[1].guidance += " Shared core truth: " + teenDifferentiation.coreTruth;
-    script[2].guidance += " Use the three age-band discussions and activities below, in parallel within the same supervised classroom.";
-    script[3].guidance += " Let each participant choose their age-band weekly challenge and write it privately.";
-    script[4].guidance += " Invite voluntary reflection; close together without assigning older participants supervisory roles.";
-  }
-
   const prepChecklist = [
     `Read ${lesson.passage} slowly and note the discipleship objective for ${roomLabel}.`,
     `Preview the story media and verify age appropriateness before class start.`,
@@ -191,7 +188,6 @@ export function buildClassroomResourcePack(weekIndex: number, roomIndex: number)
     "Set up the classroom for inclusion: visual cues, movement space, and sensory support.",
     `Prepare memory activity focused on ${lesson.verse}.`,
     "Pray for each child by name and for family discipleship follow-up.",
-    ...(teenDifferentiation ? ["Prepare the three age-band prompts and review supervision arrangements; teaching bands do not authorize adult participation or volunteer access."] : []),
   ];
 
   const activities = [
@@ -199,9 +195,7 @@ export function buildClassroomResourcePack(weekIndex: number, roomIndex: number)
     roomIndex <= 1
       ? "Use a guided drawing/trace page tied to the Bible story scene."
       : "Run a discussion + scenario worksheet for practical Christian living choices.",
-    roomIndex === 3
-      ? "Youth apologetics mini-lab: answer one worldview question with Scripture and respectful dialogue."
-      : "Pair-share one action step to practice this week at home or school.",
+    "Pair-share one action step to practice this week at home or school.",
   ];
 
   const memoryExercises = [
@@ -209,9 +203,7 @@ export function buildClassroomResourcePack(weekIndex: number, roomIndex: number)
     roomIndex <= 1
       ? "Call-and-response: teacher says half a phrase, class repeats."
       : "Context check: identify who is speaking, to whom, and why the verse matters.",
-    roomIndex === 3
-      ? "Identity reflection: write how this verse shapes identity, purpose, and witness this week."
-      : "Family repeat: practice verse with a parent/guardian before bedtime.",
+    "Family repeat: practice verse with a parent/guardian before bedtime.",
   ];
 
   const media: CurriculumMediaGuide[] = [
@@ -228,14 +220,13 @@ export function buildClassroomResourcePack(weekIndex: number, roomIndex: number)
       label: "Age-appropriate Bible video",
       url: lesson.video,
       source: lesson.videoSource,
-      recommendedUse:
-        roomIndex === 3
-          ? "Optional short story refresher; preview first. Ages 12–14: retell the main idea; ages 15–17: compare the clip with the passage; ages 18–19: examine its interpretation and discuss a respectful objection. Use the full passage as the primary teaching resource."
-          : "Play selected segment and pause to connect with memory verse and response activity.",
+      recommendedUse: "Play selected segment and pause to connect with memory verse and response activity.",
     },
   ];
 
+  const coloring = { href: `${printableHref}?resource=coloring`, preview: `${printableHref}/coloring?format=png`, download: `${printableHref}/coloring` };
   const printableResources: CurriculumPrintResource[] = [
+    { title: "Bible story coloring page", description: "Original black-and-white, one-page US Letter coloring sheet. Preview, print or download a PDF.", href: coloring.href },
     {
       title: "Teacher script + class flow",
       description: "Step-by-step teaching script with time blocks, prompts, and transitions.",
@@ -263,10 +254,7 @@ export function buildClassroomResourcePack(weekIndex: number, roomIndex: number)
     summary: `This week in Shanah Kids (${roomLabel}), we studied ${lesson.passage} and explored "${lesson.verseIdea}".`,
     prayerPrompt: lesson.prayer,
     memoryPractice: `Practice ${lesson.verse} as a family and ask each child to explain what it means in their own words.`,
-    familyAction:
-      roomIndex === 3
-        ? "Discuss one real-life decision this week where following Jesus requires courage, wisdom, and public witness."
-        : "Choose one simple action this week that shows faith through love at home, school, or church.",
+    familyAction: "Choose one simple action this week that shows faith through love at home, school, or church.",
     href: takeHomeHref,
   };
 
@@ -293,8 +281,56 @@ export function buildClassroomResourcePack(weekIndex: number, roomIndex: number)
     scriptureMemoryExercises: memoryExercises,
     printableResources,
     parentTakeHome,
-    youthFormationFocus: roomIndex === 3 ? youthFormationFocus(lesson.title) : undefined,
-    ...(teenDifferentiation ? { teenDifferentiation } : {}),
+    coloring, materials: classPlan.materials, question: classPlan.question, prayer: roomIndex === 0 ? "Thank You, Jesus. Amen." : lesson.prayer,
   };
 }
 
+
+function buildTeenPack(weekIndex: number, date: string): ClassroomResourcePack {
+  const study = teenStudyForDate(date);
+  const base = printableBaseHref(weekIndex, 3);
+  const materials = "Bibles, pens, reflection paper and shared study sheets. No personal disclosures required.";
+  const teacherScript: CurriculumScriptSegment[] = [
+    { title: "Welcome and check in", minutes: 5, guidance: "Welcome learners and invite optional reflection. Introduce " + study.title + "." },
+    { title: "Read and examine Scripture", minutes: 10, guidance: study.context + " Read " + study.passage + " together. " + study.story },
+    { title: "Case workshop", minutes: 15, guidance: study.caseStudy + " Lead one shared group activity: " + study.activity + " Keep all learners supervised." },
+    { title: "Reflect and apply", minutes: 10, guidance: study.question + " Invite voluntary private reflection. Weekly challenge: " + study.weeklyChallenge },
+    { title: "Prayer and next steps", minutes: 5, guidance: study.prayer + " Invite voluntary reflection; do not assign older students supervisory roles." },
+  ];
+  return {
+    weekIndex, roomIndex: 3, roomLabel: TEENS_CURRICULUM_LABEL, date,
+    title: study.title, passage: study.passage, verse: study.verse, verseIdea: study.coreTruth,
+    weeklyTheme: weekTheme(weekIndex), ministryTheme: SHANAH_2027_THEME, timingGuide: Q1_2027_TIMINGS[3],
+    teacherAim: study.coreTruth, discipleshipOutcome: "Learners explain the passage in context and apply its truth to a realistic decision: " + study.question,
+    openingScript: "Welcome, Shanah Teens. Today we will examine " + study.passage + " and apply it to real decisions.",
+    storySummary: study.story, media: [{ label: study.videoLabel, url: study.video, source: "BibleProject", recommendedUse: "Teacher preview first; use as study context or a short opening segment, then read the actual passage together." }], teacherScript, materials, question: study.question, prayer: study.prayer,
+    prepChecklist: [
+      "Read " + study.passage + " in context and prepare to welcome questions.",
+      "Review the historical context and distinguish the text from our application.",
+      "Print the study worksheet or prepare pens and reflection paper.",
+      "Prepare the fictional case and one shared discussion activity.",
+      "Review existing safeguarding and escalation procedures; use supervised discussion.",
+      "Pray for the learners and prepare an optional weekly challenge.",
+    ],
+    activityPlan: [study.caseStudy, study.question, study.activity],
+    scriptureMemoryExercises: [
+      "Read " + study.verse + " in context and summarize it in your own words.",
+      "Explain how it connects to " + study.title + " without quoting a verse out of context.",
+      "Write one practical implication and an explanation you could share respectfully.",
+    ],
+    printableResources: [
+      { title: "Teacher study & facilitation guide", description: "45-minute lesson with context, case discussion and one shared activity.", href: base + "?resource=script" },
+      { title: "Teen Bible study worksheet", description: "Original Scripture reflection, realistic case and a weekly challenge.", href: base + "?resource=worksheet" },
+      { title: "Scripture reflection card", description: "Read in context, explain the core truth and plan a practical response.", href: base + "?resource=memory" },
+      { title: "Case study & discussion guide", description: "Lesson-specific fictional scenario and a shared group activity.", href: base + "?resource=activity" },
+    ],
+    parentTakeHome: {
+      title: study.title + " — Teens family discussion",
+      summary: "This week in Shanah Teens, we study " + study.passage + ". " + study.coreTruth,
+      prayerPrompt: study.prayer, memoryPractice: "Read " + study.verse + " together and discuss its context.",
+      familyAction: study.takeHome + " Invite voluntary discussion; respect privacy.",
+      href: parentBaseHref(weekIndex, 3),
+    },
+    youthFormationFocus: youthFormationFocus(study.title), teenStudy: study,
+  };
+}

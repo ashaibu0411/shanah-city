@@ -286,7 +286,7 @@ test("dock keeps navy, cream, and gold", async ({ page }) => {
 
 
 test("Kids teacher overview and curriculum library are easy to reach", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   await signIn(page);
   mkdirSync(path.join(ARTIFACTS, "kids-curriculum"), { recursive: true });
   for (const view of [
@@ -311,26 +311,85 @@ test("Kids teacher overview and curriculum library are easy to reach", async ({ 
     expect(box && box.y + box.height).toBeLessThan(view.height);
     await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-overview.png") });
     await launch.click();
+    await page.getByRole("button", { name: "Shanah Kids", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Growing in God" })).toBeVisible();
-    await page.getByRole("button", { name: "Teens (12–19)", exact: true }).click();
+    // The Kids track retains age-specific stories and videos.
+    await page.getByRole("button", { name: "Preschool (3-5)", exact: true }).click();
     await page.getByRole("button", { name: "March", exact: true }).click();
     await page.getByLabel("Sunday lesson").selectOption("12");
     await expect(page.getByRole("heading", { name: "Jesus is alive!" })).toBeVisible();
     await page.getByRole("button", { name: "Story & video", exact: true }).click();
-    await expect(page.getByRole("link", { name: "Watch Bible story video" })).toBeVisible();
+    const kidsVideo = await page.getByRole("link", { name: "Watch Bible story video" }).getAttribute("href");
+    expect(kidsVideo).toContain("youtube.com");
     await expect(page.locator(".kids-story-figure img")).toBeVisible();
+    await page.getByRole("button", { name: "Printables", exact: true }).click();
+    const preview = page.locator(".kids-coloring-card img");
+    await expect(preview).toBeVisible();
+    await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(612);
+    await page.locator(".kids-coloring-card").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-coloring-library.png") });
+    await page.getByRole("link", { name: "Preview & print coloring page" }).click();
+    await expect(page.getByRole("article", { name: "Printable coloring page" })).toBeVisible();
+    const fullPreview = page.locator(".curriculum-coloring-preview");
+    await expect.poll(() => fullPreview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(612);
+    const downloadLink = page.getByRole("link", { name: "Download PDF", exact: true });
+    const href = await downloadLink.getAttribute("href");
+    expect(href).toContain("/week-13/preschool/coloring");
+    const download = await page.request.get(href!);
+    expect(download.status()).toBe(200);
+    expect(download.headers()["content-type"]).toContain("application/pdf");
+    expect(download.headers()["content-disposition"]).toContain("attachment");
+    expect(download.headers()["cache-control"]).toContain("no-store");
+    expect((await download.body()).subarray(0,4).toString()).toBe("%PDF");
+    if (view.name === "desktop-light") {
+      const [saved] = await Promise.all([page.waitForEvent("download"), downloadLink.click()]);
+      expect(saved.suggestedFilename()).toBe("shanah-kids-week-13-coloring.pdf");
+      expect(await saved.failure()).toBeNull();
+    }
+    await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-coloring-preview.png") });
+    await page.evaluate(() => { window.print = () => { document.body.dataset.testPrinted = "true"; }; });
+    await page.getByRole("button", { name: "Print / save as PDF", exact: true }).click();
+    await expect(page.locator("body")).toHaveAttribute("data-test-printed", "true");
+    await page.emulateMedia({media: "print"});
+    await expect(page.getByRole("navigation", { name: "Printable resource actions" })).toBeHidden();
+    await expect(fullPreview).toBeVisible();
+    await page.emulateMedia({media: "screen"});
+    await page.getByRole("link", { name: "Back to lesson" }).click();
+    await expect(page.getByLabel("Sunday lesson")).toHaveValue("12");
+    await expect(page.getByRole("button", { name: "Preschool (3-5)", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Printables", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+    // Teens is a separate unified 12–19 study; no reused kids content or videos.
+    await page.getByRole("button", { name: "Teens (12–19)", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Rooted in Christ" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Resurrection hope and honest questions" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Classroom", exact: true })).toHaveCount(0);
+    await expect(page.locator(".kids-coloring-card")).toHaveCount(0);
+    await page.getByRole("button", { name: "Study & video", exact: true }).click();
+    const teenVideo = page.getByRole("link", { name: "Watch Teens study video" });
+    await expect(teenVideo).toHaveAttribute("href", "https://bibleproject.com/videos/john-13-21/");
+    expect(await teenVideo.getAttribute("href")).not.toBe(kidsVideo);
+    await expect(page.locator(".kids-story-figure img")).toHaveCount(0);
+    await page.locator(".kids-lesson-banner").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-teen-study.png") });
     await page.getByRole("button", { name: "Preparation", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Materials to prepare" })).toBeVisible();
     await page.getByRole("button", { name: "Teaching plan", exact: true }).click();
-    const teenTeaching = page.getByRole("region", { name: "Teens age-specific teaching" });
+    const teenTeaching = page.getByRole("region", { name: "Unified Teens Bible study" });
     await expect(teenTeaching).toBeVisible();
-    for (const ages of ["12–14", "15–17", "18–19"]) {
-      await expect(teenTeaching.getByRole("heading", { name: "Ages " + ages, exact: true })).toBeVisible();
-    }
-    await expect(teenTeaching.getByText("Shared core truth", { exact: true })).toBeVisible();
+    await expect(teenTeaching.getByRole("heading", { name: "One lesson · Ages 12–19" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ages 12–14", exact: true })).toHaveCount(0);
     const overflow = await page.locator(".kids-scroll").evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(overflow).toBeLessThanOrEqual(2);
     await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-lesson.png") });
+    await page.getByRole("button", {name:"Printables", exact:true}).click();
+    await page.locator(".kids-printable-card").filter({has:page.getByRole("heading",{name:"Teen Bible study worksheet",exact:true})}).getByRole("link",{name:"Open printable"}).click();
+    await expect(page.getByRole("heading",{name:"Teen Scripture study worksheet · Ages 12–19"})).toBeVisible();
+    await expect(page.getByText("Keep personal reflections private.", { exact: false })).toBeVisible();
+    await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-teen-worksheet.png") });
+    await page.getByRole("link", { name: "Back to lesson" }).click();
+    await expect(page.getByRole("button", { name: "Teens (12–19)", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByLabel("Sunday lesson")).toHaveValue("12");
     await page.getByRole("button", { name: "Open weekly lessons", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Weekly lessons", exact: true })).toBeVisible();
     if (await page.locator(".kids-lesson-editor").count()) await expect(page.locator(".kids-lesson-editor")).toHaveJSProperty("open", false);
@@ -363,9 +422,35 @@ test("Kids teacher overview and curriculum library are easy to reach", async ({ 
   await page.getByRole("button", { name: "Retry loading" }).click();
   await expect(page.locator(".kids-curriculum-launch")).toBeVisible();
   await page.goto("/kids-ministry?tab=curriculum", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Shanah Kids", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Growing in God" })).toBeVisible({ timeout: 30_000 });
 });
 
+
+test("Kids coloring files stay private and Teens cannot load Kids coloring sheets", async ({ browser, page }) => {
+  const anonymous = await browser.newContext();
+  try {
+    const denied = await anonymous.request.get("/kids-ministry/curriculum/print/week-01/nursery/coloring");
+    expect(denied.status()).toBe(401);
+    expect(denied.headers()["cache-control"]).toContain("no-store");
+    const ordinary = E2E_USERS.stranger;
+    const login = await anonymous.request.post("/api/auth", { data: { action: "signin", email: ordinary.email, password: ordinary.password } });
+    expect(login.ok()).toBeTruthy();
+    const memberDenied = await anonymous.request.get("/kids-ministry/curriculum/print/week-01/nursery/coloring");
+    expect(memberDenied.status()).toBe(403);
+  } finally { await anonymous.close(); }
+  await signIn(page);
+  const teen = await page.request.get("/kids-ministry/curriculum/print/week-01/youth/coloring");
+  expect(teen.status()).toBe(404);
+  const invalid = await page.request.get("/kids-ministry/curriculum/print/week-99/nursery/coloring");
+  expect(invalid.status()).toBe(404);
+  for (const room of ["nursery","preschool","elementary"]) {
+    const response = await page.request.get("/kids-ministry/curriculum/print/week-01/" + room + "/coloring?format=png");
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toBe("image/png");
+    expect(response.headers()["cache-control"]).toContain("no-store");
+  }
+});
 
 test("Kids curriculum share lands on the selected classroom", async ({ page }) => {
   test.setTimeout(90000);

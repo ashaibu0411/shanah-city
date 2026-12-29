@@ -1,0 +1,21 @@
+.curriculum-print-page { max-width: 820px; width: 100%; margin-inline: auto; padding: 12px; min-width: 0; color: var(--color-ink); }
+.curriculum-print-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.curriculum-print-actions > p { flex: 1 0 100%; font-size: 13px; color: var(--color-ink-muted); margin: 0; }
+.curriculum-pdf-download { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-ink); border-radius: 8px; padding: 8px 14px; font-weight: 650; }
+.curriculum-paper { background: #fff !important; color: #171717 !important; color-scheme: light; padding: clamp(16px, 4vw, 40px); border: 1px solid #d6d6d6; border-radius: 8px; line-height: 1.5; overflow-wrap: anywhere; }
+.curriculum-paper :is(p,h1,h2,h3,strong,li,span) { color: #171717 !important; -webkit-text-fill-color: #171717 !important; }
+.curriculum-paper .curriculum-write-line { min-height: 28px; border-bottom: 1px solid #737373; }
+.curriculum-paper .curriculum-drawing-space { min-height: 180px; margin-top: 12px; border: 1px dashed #737373; border-radius: 5px; }
+.curriculum-paper .curriculum-coloring-preview { width: 100%; height: auto; display: block; }
+.curriculum-paper.curriculum-coloring-paper { padding: 0; overflow: hidden; }
+@media print {
+  body:has(.curriculum-print-page) { display: block !important; background: white !important; color: black !important; height: auto !important; overflow: visible !important; }
+  html:has(.curriculum-print-page) { overflow: visible !important; height: auto !important; background: white !important; }
+  body:has(.curriculum-print-page) :is(.app-desktop-topbar,.app-mobile-header,.mobile-app-header,.app-desktop-sidebar,.app-sidebar-premium,.app-topbar-premium,.app-mobile-bottom-nav,.mobile-bottom-nav,.app-page-back-nav,.app-pull-refresh-indicator,.curriculum-print-actions) { display: none !important; }
+  body:has(.curriculum-print-page) :is(.app-shell-layout,main.app-main) { display: block !important; width: 100% !important; max-width: none !important; min-height: 0 !important; height: auto !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; background: white !important; }
+  .curriculum-print-page { width: 100%; max-width: none; padding: 0; margin: 0; }
+  .curriculum-paper { padding: 12mm; border: 0; border-radius: 0; box-shadow: none; }
+  .curriculum-paper.curriculum-coloring-paper { padding: 0; break-inside: avoid; }
+  .curriculum-coloring-preview { width: 100%; max-height: 245mm; object-fit: contain; }
+  .curriculum-paper :is(h1,h2,h3) { break-after: avoid; }
+}
