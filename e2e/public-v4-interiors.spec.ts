@@ -83,19 +83,44 @@ for (const view of views) {
         await expect(home).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
         if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-        const story = home.getByRole("heading", { name: "Our church, our story", exact: true });
-        const campaign = home.getByRole("heading", { name: "A permanent home. A future for generations.", exact: true });
-        for (const [name, title] of [["story", story], ["expansion", campaign]] as const) {
-          await expectReadable(title);
-          if (mobile) {
-            await expect(title).toHaveCSS("font-weight", "800");
+        const story = home.locator("h2.church-home-story-title");
+        const campaign = home.locator("h2#building-feature-title");
+        await expect(story).toHaveText("Our church, our story");
+        await expect(campaign).toHaveText("A permanent home. A future for generations.");
+        const titles = [
+          { name: "story", title: story, parts: ["Our church,", "our story"] },
+          { name: "expansion", title: campaign, parts: ["A permanent home.", "A future for", "generations."] },
+        ] as const;
+        async function verifyEditorialHeadings(suffix = "") {
+          for (const { name, title, parts } of titles) {
+            await expectReadable(title);
+            await expect(title).toHaveCSS("font-weight", "850");
+            await expect(title).toHaveCSS("text-transform", "uppercase");
+            expect(await title.evaluate(el => getComputedStyle(el).fontFamily)).toBe(await home.evaluate(el => getComputedStyle(el).fontFamily));
+            await expect(title.locator("span")).toHaveText([...parts]);
             for (const part of await title.locator("span").all()) {
               await expect(part).toHaveCSS("display", "block");
-              expect(await part.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+              const measurements = await part.evaluate(el => {
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                const rects = [...range.getClientRects()].filter(rect => rect.width > 0);
+                return { lines: new Set(rects.map(rect => Math.round(rect.top))).size, overflow: el.scrollWidth - el.clientWidth };
+              });
+              expect(measurements.lines, name + " must keep each phrase on a single line").toBe(1);
+              expect(measurements.overflow, name + " text must fit").toBeLessThanOrEqual(1);
             }
+            await title.scrollIntoViewIfNeeded();
+            await title.screenshot({ path: path.join(folder, "home-" + name + "-heading" + suffix + ".png"), style: ".church-header { visibility: hidden !important; }" });
           }
-          await title.scrollIntoViewIfNeeded();
-          await title.screenshot({ path: path.join(folder, "home-" + name + "-heading.png"), style: ".church-header { visibility: hidden !important; }" });
+        }
+        await verifyEditorialHeadings();
+        if (view.name === "mobile-light") {
+          for (const width of [375, 430]) {
+            await page.setViewportSize({ width, height: view.height });
+            await verifyEditorialHeadings("-" + width);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+          }
+          await page.setViewportSize({ width: view.width, height: view.height });
         }
         // Exercise the public WhatsApp share handoff without contacting WhatsApp or sending a message.
         const challenge = home.locator(".church-building-challenge");

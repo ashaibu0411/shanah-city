@@ -938,22 +938,34 @@ a.church-flyer-open { display: block; color: inherit; text-decoration: none; }
   font: 800 3.5rem/.95 var(--church-display), sans-serif;
   font-variant-numeric: tabular-nums;
 }
+/* Two editorial homepage headings: the existing Figtree website font, bold
+ * uppercase lettering, and phrase-sized lines rather than automatic balancing.
+ * The semantic heading copy is unchanged. */
+.church-website .church-home-v4 .church-section :is(.church-home-story-title, #building-feature-title) {
+  font-family: var(--church-body), sans-serif;
+  font-weight: 850;
+  line-height: 1.12;
+  letter-spacing: -.025em;
+  text-transform: uppercase;
+  text-wrap: wrap;
+  margin-bottom: 24px;
+}
+.church-website .church-home-v4 .church-section .church-home-story-title {
+  font-size: clamp(2.5rem, 4vw, 3.25rem);
+}
+.church-website .church-home-v4 .church-section #building-feature-title {
+  font-size: clamp(1.85rem, 3.65vw, 3rem);
+}
+.church-home-v4 :is(.church-home-story-title, #building-feature-title) > span {
+  display: block;
+  text-wrap: wrap;
+}
 @media (max-width: 767px) {
-  .church-website .church-home-v4 .church-section :is(.church-home-story-title, #building-feature-title) {
-    font-weight: 800;
-    line-height: 1.08;
-    letter-spacing: -.015em;
-    text-wrap: balance;
-  }
   .church-website .church-home-v4 .church-section .church-home-story-title {
-    font-size: clamp(2.35rem, 10.75vw, 2.85rem);
+    font-size: clamp(2rem, 10.75vw, 3rem);
   }
   .church-website .church-home-v4 .church-section #building-feature-title {
-    font-size: clamp(2.05rem, 9.3vw, 2.5rem);
-  }
-  .church-home-v4 :is(.church-home-story-title, #building-feature-title) > span {
-    display: block;
-    text-wrap: balance;
+    font-size: clamp(1.6rem, 8.25vw, 2.5rem);
   }
 }
 

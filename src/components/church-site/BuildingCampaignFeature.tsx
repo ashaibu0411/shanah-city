@@ -16,7 +16,7 @@ export function BuildingCampaignFeature() {
       <div className="church-width church-split">
         <div>
           <p className="church-building-kicker">{buildingCampaign.theme}</p>
-          <h2 id="building-feature-title"><span>A permanent home.</span>{" "}<span>A future for generations.</span></h2>
+          <h2 id="building-feature-title"><span>A permanent home.</span>{" "}<span>A future for</span>{" "}<span>generations.</span></h2>
           <p>Help Shanah City pursue a permanent church home on East Alameda Parkway in Aurora. Together we can make room for worship, children, families and our community.</p>
           <p className="church-building-goal">{buildingCampaign.goalLabel}<span>Fundraising goal</span></p>
           <div className="church-building-challenge" aria-labelledby="building-challenge-title">
