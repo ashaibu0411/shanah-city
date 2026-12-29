@@ -13,10 +13,10 @@ html.dark .church-website:not(:has(.church-home-v4)) #church-content .church-eve
   --color-bg-soft: #f1eee8;
   --color-border: #ded9d0;
 }
-html.dark .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements p[class*="dark:text-sky"] {
+.church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements p[class*="dark:text-sky"] {
   color: #1344bf;
 }
-html.dark .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements p[class*="dark:text-[#e7c99a]"] {
+.church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements p[class*="dark:text-[#e7c99a]"] {
   color: #765c35;
 }
 html.dark .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements a[class*="dark:text-sky"] {
@@ -308,8 +308,6 @@ html.dark .church-website:not(:has(.church-home-v4)) .miracle-wall-public .mirac
     --color-bg-soft: #f1eee8;
     --color-border: #ded9d0;
   }
-  .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements p[class*="dark:text-sky"] { color: #1344bf; }
-  .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements p[class*="dark:text-[#e7c99a]"] { color: #765c35; }
   .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements { border-radius: 5px; box-shadow: none; }
   .church-website:not(:has(.church-home-v4)) #church-content #weekly-announcements > div:first-child { background: var(--v4-navy); }
   .church-website:not(:has(.church-home-v4)) #church-content .church-events-bulletin p[class*="text-sm"] { font-size: 1rem; line-height: 1.5; }
