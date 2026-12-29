@@ -7,7 +7,11 @@ import { FormTextarea } from "@/components/ui/form-fields";
 import {
   formatReportMonth,
   currentReportMonth,
-  previousReportMonth,
+  officialReportDefaultMonth,
+  FIRST_OFFICIAL_REPORT_MONTH,
+  FIRST_REPORT_NOTICE,
+  officialReportingHasBegun,
+  isCovenantOrZncfReportGroup,
   type MinistryLeaderReport,
   type MinistryReportSummary,
   type MinistryReportTemplate,
@@ -20,11 +24,11 @@ function statusBadge(status: MinistryLeaderReport["status"] | "missing") {
     case "reviewed":
       return "bg-emerald-100 text-emerald-800";
     case "returned":
-      return "bg-amber-100 text-amber-800";
+      return "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200";
     case "missing":
-      return "bg-red-100 text-red-800";
+      return "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200";
     default:
-      return "bg-night-100 text-night-700";
+      return "bg-night-100 text-night-700 dark:bg-[var(--color-bg-muted)] dark:text-[var(--color-ink-muted)]";
   }
 }
 
@@ -45,7 +49,8 @@ function statusText(status: MinistryLeaderReport["status"] | "missing") {
 
 export function AdminMinistryReportsPanel({ embedded = false }: { embedded?: boolean }) {
   const { permissions } = useAuth();
-  const [reportMonth, setReportMonth] = useState(previousReportMonth());
+  const [reportMonth, setReportMonth] = useState(FIRST_OFFICIAL_REPORT_MONTH);
+  const [calendarReady, setCalendarReady] = useState(false);
   const [summary, setSummary] = useState<MinistryReportSummary | null>(null);
   const [reports, setReports] = useState<MinistryLeaderReport[]>([]);
   const [selectedGroupId, setSelectedGroupId] = useState("");
@@ -61,6 +66,14 @@ export function AdminMinistryReportsPanel({ embedded = false }: { embedded?: boo
     () => summary?.groups.find((group) => group.groupId === selectedGroupId),
     [summary, selectedGroupId],
   );
+
+  // Resolve the browser's Denver reporting calendar after hydration. The
+  // server and the client may straddle the opening date at midnight.
+  useEffect(() => {
+    setReportMonth(officialReportDefaultMonth());
+    setCalendarReady(true);
+  }, []);
+  const reportingStarted = calendarReady && officialReportingHasBegun();
 
   async function loadOverview() {
     setLoading(true);
@@ -78,7 +91,7 @@ export function AdminMinistryReportsPanel({ embedded = false }: { embedded?: boo
     }
 
     setSummary(summaryData.summary ?? null);
-    setReports(reportsData.reports ?? []);
+    setReports((reportsData.reports ?? []).filter((report: MinistryLeaderReport) => !isCovenantOrZncfReportGroup({ id: report.groupId, name: report.groupName })));
     setMessage(null);
 
     if (!selectedGroupId && summaryData.summary?.groups?.[0]) {
@@ -106,14 +119,14 @@ export function AdminMinistryReportsPanel({ embedded = false }: { embedded?: boo
   }
 
   useEffect(() => {
-    if (!permissions.canReviewMinistryReports) return;
+    if (!permissions.canReviewMinistryReports || !reportingStarted) return;
     void loadOverview();
-  }, [permissions.canReviewMinistryReports, reportMonth]);
+  }, [permissions.canReviewMinistryReports, reportMonth, reportingStarted]);
 
   useEffect(() => {
-    if (!selectedGroupId || !permissions.canReviewMinistryReports) return;
+    if (!selectedGroupId || !permissions.canReviewMinistryReports || !reportingStarted) return;
     void loadReport(selectedGroupId);
-  }, [selectedGroupId, reportMonth, permissions.canReviewMinistryReports]);
+  }, [selectedGroupId, reportMonth, permissions.canReviewMinistryReports, reportingStarted]);
 
   async function review(action: "review" | "return") {
     if (!selectedGroupId) return;
@@ -154,13 +167,17 @@ export function AdminMinistryReportsPanel({ embedded = false }: { embedded?: boo
     );
   }
 
+  if (!calendarReady) return <Card className="p-6 text-sm text-night-700"><p role="status">Loading ministry reports…</p></Card>;
+
+  if (!reportingStarted) return <Card className="p-6"><h2 className="text-lg font-semibold text-night-900">January 2027 reporting</h2><p className="mt-2 text-sm text-night-700">{FIRST_REPORT_NOTICE}</p></Card>;
+
   return (
     <div className="space-y-6">
       {!embedded ? (
         <Card className="p-6">
           <p className="text-sm text-night-700">
             Leader reports appear here after they click <strong>Submit report</strong> (not Save draft).
-            Match the report month the leader chose (usually the prior calendar month; due by the 5th).
+            January 2027 is the first official reporting month; subsequent reports are due by the 5th of the following month.
           </p>
         </Card>
       ) : null}
@@ -177,14 +194,16 @@ export function AdminMinistryReportsPanel({ embedded = false }: { embedded?: boo
             <input
               type="month"
               value={reportMonth}
-              onChange={(event) => setReportMonth(event.target.value)}
+              min={FIRST_OFFICIAL_REPORT_MONTH}
+              max={currentReportMonth()}
+              onChange={(event) => { if (event.target.value >= FIRST_OFFICIAL_REPORT_MONTH && event.target.value <= currentReportMonth()) setReportMonth(event.target.value); }}
               className="mt-1 block rounded-xl border border-night-900/10 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-night-900/10"
             />
           </label>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => setReportMonth(previousReportMonth())}
+              onClick={() => setReportMonth(officialReportDefaultMonth())}
               className="rounded-full bg-sand-100 px-3 py-1.5 text-xs font-semibold text-night-700 hover:bg-sand-200"
             >
               Prior month

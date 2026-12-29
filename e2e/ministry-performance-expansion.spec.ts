@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { E2E_DATA, E2E_USERS } from "./helpers/e2e-isolated-data";
-import { THEME_QA_LEADER, THEME_QA_WORKSPACE_LEADER, THEME_QA_FINANCE_GUIDE_COUNTER } from "../scripts/e2e-theme-qa-setup";
+import { THEME_QA_LEADER, THEME_QA_WORKSPACE_LEADER, THEME_QA_FINANCE_GUIDE_COUNTER, THEME_QA_FINANCE_ADMIN } from "../scripts/e2e-theme-qa-setup";
 import { PERFORMANCE_CATALOGS, performancePath, validateCatalogReport, type PerformanceValues } from "../src/lib/vision-performance";
 
 // File-backed synthetic assignments must survive a timed-out test safely. Hooks
@@ -98,8 +98,34 @@ test("nine additional ministry catalogs keep independent records, permissions an
     await warmup.close();
     expect((await denied.request.get(performancePath("women",true))).status()).toBe(401);
     expect((await denied.request.get(performancePath("cares",true))).status()).toBe(401);
+    // A private, initially empty Cares group must be manageable by an existing
+    // Admin Group member without enrolling that administrator or unlocking chat.
+    const caresGroupId="group-shanah-cares";
+    const caresDetail="/api/groups?id="+caresGroupId;
+    const caresChat="/api/groups/chat?groupId="+caresGroupId+"&markRead=0";
+    expect((await denied.request.get(caresDetail)).status()).toBe(404);
     await signIn(denied,E2E_USERS.stranger);
+    expect((await denied.request.get(caresDetail)).status()).toBe(404);
+    expect((await (await denied.request.get("/api/groups")).json()).groups.some((g:{id:string})=>g.id===caresGroupId)).toBe(false);
     for(const c of catalogs) expect((await denied.request.get(performancePath(c.key,true))).status()).toBe(403);
+    await signIn(denied,THEME_QA_FINANCE_ADMIN);
+    const adminDetail=await denied.request.get(caresDetail);
+    expect(adminDetail.status()).toBe(200);
+    expect((await adminDetail.json()).group).toMatchObject({id:caresGroupId,visibility:"private",requiresApproval:true,signupVisible:false,isSystem:true,isMember:false,isAdmin:false});
+    expect((await (await denied.request.get("/api/groups")).json()).groups.some((g:{id:string})=>g.id===caresGroupId)).toBe(true);
+    expect((await (await denied.request.get("/api/groups?mine=1")).json()).groups.some((g:{id:string})=>g.id===caresGroupId)).toBe(false);
+    expect((await denied.request.get(caresChat)).status()).toBe(403);
+    expect((await denied.request.get(performancePath("cares",true))).status()).toBe(403);
+    for(const view of views){
+      const adminPage=await openPage(denied,"/groups/"+caresGroupId+"?manage=1",view,"Cares admin roster "+view.name);
+      await expect(adminPage.locator("#group-member-add")).toBeVisible({timeout:30000});
+      if(view.theme==="dark") await expect(adminPage.locator("html")).toHaveClass(/dark/);
+      else await expect(adminPage.locator("html")).not.toHaveClass(/dark/);
+      expect(await adminPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBeTruthy();
+      await adminPage.evaluate(()=>document.fonts.ready);
+      await adminPage.screenshot({path:path.join(artifacts,"cares-admin-"+view.name+".png"),fullPage:true});
+      await adminPage.close();
+    }
     await signIn(denied,THEME_QA_FINANCE_GUIDE_COUNTER);
     for(const c of catalogs) expect((await denied.request.get(performancePath(c.key,true))).status()).toBe(403);
     for(const wrong of ["prayer","ushering","covenant-partners","__proto__",""]) {
@@ -121,6 +147,9 @@ test("nine additional ministry catalogs keep independent records, permissions an
     onlyRole("women");
     expect((await leader.request.get(performancePath("cares",true))).status()).toBe(403);
     onlyRole("cares");
+    const leaderDetail=await leader.request.get(caresDetail);
+    expect(leaderDetail.status()).toBe(200);
+    expect((await leaderDetail.json()).group).toMatchObject({id:caresGroupId,isMember:true,isAdmin:true,visibility:"private"});
     const memberOnly=JSON.parse(readFileSync(groupsPath,"utf8")) as Group[];
     const careGroup=memberOnly.find(g=>g.id==="group-shanah-cares")!;
     careGroup.adminIds=careGroup.adminIds.filter(id=>id!==lead.id);

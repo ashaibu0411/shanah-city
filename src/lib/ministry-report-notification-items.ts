@@ -2,7 +2,7 @@ import { getPrimaryLeaderMinistryGroups } from "@/lib/ministry-report-access-ser
 import { listMinistryReports } from "@/lib/ministry-report-server";
 import {
   formatReportMonth,
-  previousReportMonth,
+  dueOfficialReportMonth,
   type MinistryReportStatus,
 } from "@/lib/ministry-report-types";
 import type { AppNotificationItem } from "@/lib/notification-types";
@@ -17,7 +17,8 @@ export async function getMinistryReportNotificationItems(
   const leaderGroups = await getPrimaryLeaderMinistryGroups(userId);
   if (leaderGroups.length === 0) return [];
 
-  const reportMonth = previousReportMonth();
+  const reportMonth = dueOfficialReportMonth();
+  if (!reportMonth) return [];
   const monthLabel = formatReportMonth(reportMonth);
   const reports = await listMinistryReports({ reportMonth });
   const items: AppNotificationItem[] = [];

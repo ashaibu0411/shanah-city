@@ -17,6 +17,9 @@ import {
 } from "@/lib/ministry-report-server";
 import {
   currentReportMonth,
+  officialReportDefaultMonth,
+  isOfficialReportMonth,
+  assertEditableOfficialReportMonth,
   getReportTemplateForGroup,
   type MinistryReportResponses,
 } from "@/lib/ministry-report-types";
@@ -86,6 +89,11 @@ export async function GET(request: Request) {
   }
 
   if (reportMonth && groupId) {
+    // Historical test reports are preserved, but only existing pastoral reviewers may
+    // explicitly retrieve them. Normal reporting views never read them.
+    if (!isOfficialReportMonth(reportMonth) && !(canReview && searchParams.get("archive") === "1")) {
+      return NextResponse.json({ report: null, template: null, canSubmit, canReview, leaderGroups });
+    }
     const report = await getMinistryReport(reportMonth, groupId);
     if (report) {
       const isLeader = leaderGroups.some((group) => group.id === groupId);
@@ -121,7 +129,7 @@ export async function GET(request: Request) {
     canReview,
     leaderGroups,
     primaryLeaderGroups,
-    defaultMonth: currentReportMonth(),
+    defaultMonth: officialReportDefaultMonth(),
   });
 }
 
@@ -136,7 +144,7 @@ export async function POST(request: Request) {
   const leaderNotes = body.leaderNotes ? String(body.leaderNotes) : undefined;
   const responses = parseResponses(body);
 
-  if (!/^\d{4}-\d{2}$/.test(reportMonth)) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(reportMonth)) {
     return NextResponse.json({ error: "Report month must be YYYY-MM." }, { status: 400 });
   }
 
@@ -150,6 +158,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Pastoral review access required." }, { status: 403 });
       }
 
+      assertEditableOfficialReportMonth(reportMonth);
       const report = await reviewMinistryReport({
         reportMonth,
         groupId,
@@ -167,6 +176,7 @@ export async function POST(request: Request) {
     }
 
     const leaderGroup = await assertCanSubmitForGroup(auth.user!.id, groupId);
+    assertEditableOfficialReportMonth(reportMonth);
     const status = action === "submit" ? "submitted" : "draft";
 
     const report = await saveMinistryReport({
