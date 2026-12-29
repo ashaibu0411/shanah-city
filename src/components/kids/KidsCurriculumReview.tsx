@@ -8,7 +8,9 @@ import { Button } from "@/components/ui";
 import { Q1_2027_LESSONS, Q1_2027_ROOMS } from "@/lib/kids-curriculum-2027-q1";
 import {
   buildClassroomResourcePack,
-  curriculumQuarterSummary,
+  curriculumClassroomSummary,
+  curriculumInitialClassroomWeek,
+  Q1_2027_FAMILY_SERVICE_DATE,
 } from "@/lib/kids-curriculum-resource-pack";
 import { TEENS_CURRICULUM_LABEL } from "@/lib/kids-teen-differentiation";
 import type { KidsCurriculumFeedback, KidsCurriculumReviewState } from "@/lib/kids-workspace-types";
@@ -38,10 +40,7 @@ export function KidsCurriculumReview({
   canManage?: boolean;
 }) {
   const [shareRooms, setShareRooms] = useState<CurriculumShareRoom[]>([]);
-  const [week, setWeek] = useState(() => {
-    const match = /^week-(0[1-9]|1[0-3])$/.exec(initialWeekSlug ?? "");
-    return match ? Number(match[1]) - 1 : 0;
-  });
+  const [week, setWeek] = useState(() => curriculumInitialClassroomWeek(initialWeekSlug));
   const [room, setRoom] = useState(() => {
     const slug = curriculumShareRoom(initialRoomSlug);
     return slug ? ROOM_SLUGS.indexOf(slug) : initialRoom === TEENS_CURRICULUM_LABEL ? 3 : Math.max(0, Q1_2027_ROOMS.findIndex((name) => name === initialRoom));
@@ -54,7 +53,8 @@ export function KidsCurriculumReview({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const lesson = Q1_2027_LESSONS[week];
   const resource = buildClassroomResourcePack(week, room);
-  const quarter = curriculumQuarterSummary(room);
+  const quarter = curriculumClassroomSummary(room);
+  const classPosition = quarter.findIndex(item => item.weekIndex === week);
   const isTeen = room === 3;
   const theme = months.find((month) => lesson.date.startsWith(month.prefix))!;
   const imageSrc = `/kids-curriculum/2027-q1/week-${String(week + 1).padStart(2, "0")}.webp`;
@@ -133,7 +133,8 @@ export function KidsCurriculumReview({
       <header className="kids-curriculum-heading">
         <p>Curriculum · January–March 2027</p>
         <h2>{isTeen ? "Rooted in Christ" : "Growing in God"}</h2>
-        <span>{isTeen ? "Shanah Teens · 13 Sundays · Ages 12–19" : "Shanah Kids · 13 Sundays · 3 classrooms"}</span>
+        <span>{isTeen ? "Shanah Teens" : "Shanah Kids"} · {quarter.length} classroom Sundays · {isTeen ? "Ages 12–19" : "3 classrooms"}</span>
+        <p className="kids-curriculum-review-note"><strong>{dateLabel(Q1_2027_FAMILY_SERVICE_DATE)} — Family service (joint worship). No separate Kids or Teens classes.</strong> Classes begin {dateLabel(quarter[0].date)}.</p>
         <p className="kids-curriculum-review-note">Revised Q1 materials · Review with your ministry leader before classroom use.</p>
       </header>
       <section className="kids-curriculum-picker" aria-label="Choose a curriculum lesson">
@@ -153,7 +154,7 @@ export function KidsCurriculumReview({
         <h3>Choose a Sunday</h3>
         <div className="kids-choice-grid kids-months" role="group" aria-label="Month">
           {months.map((month) => (
-            <button key={month.prefix} className="kids-choice" type="button" aria-pressed={theme.prefix === month.prefix} onClick={() => setWeek(Q1_2027_LESSONS.findIndex((item) => item.date.startsWith(month.prefix)))}>{month.name}</button>
+            <button key={month.prefix} className="kids-choice" type="button" aria-pressed={theme.prefix === month.prefix} onClick={() => setWeek(quarter.find(item => item.date.startsWith(month.prefix))?.weekIndex ?? quarter[0].weekIndex)}>{month.name}</button>
           ))}
         </div>
         <p className="kids-muted-copy">{theme.theme}</p>
@@ -164,13 +165,14 @@ export function KidsCurriculumReview({
           </select>
         </label>
         <div className="kids-week-controls">
-          <button type="button" className="kids-choice" disabled={week === 0} onClick={() => setWeek((n) => Math.max(0, n - 1))}>← Previous</button>
-          <span>Week {week + 1} of {Q1_2027_LESSONS.length}</span>
-          <button type="button" className="kids-choice" disabled={week === Q1_2027_LESSONS.length - 1} onClick={() => setWeek((n) => Math.min(Q1_2027_LESSONS.length - 1, n + 1))}>Next →</button>
+          <button type="button" className="kids-choice" disabled={classPosition === 0} onClick={() => setWeek(quarter[Math.max(0, classPosition - 1)].weekIndex)}>← Previous</button>
+          <span>Lesson {classPosition + 1} of {quarter.length}</span>
+          <button type="button" className="kids-choice" disabled={classPosition === quarter.length - 1} onClick={() => setWeek(quarter[Math.min(quarter.length - 1, classPosition + 1)].weekIndex)}>Next →</button>
         </div>
         <details className="kids-quarter-overview">
-          <summary>View all 13 Sundays</summary>
+          <summary>View full Q1 schedule</summary>
           <ol className="kids-quarter-list">
+            <li className="kids-memory"><strong>{dateLabel(Q1_2027_FAMILY_SERVICE_DATE)} · Family service</strong><p className="kids-muted-copy">Joint worship with families; no separate classes.</p></li>
             {quarter.map(item => <li key={item.date}><button className="kids-choice" type="button" aria-pressed={week === item.weekIndex} onClick={() => setWeek(item.weekIndex)}>{dateLabel(item.date)} · {item.title}</button></li>)}
           </ol>
         </details>

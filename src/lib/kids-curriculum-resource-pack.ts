@@ -3,6 +3,8 @@ import { Q1_2027_LESSONS, Q1_2027_ROOMS, Q1_2027_TIMINGS } from "@/lib/kids-curr
 import { teenStudyForDate, TEENS_CURRICULUM_LABEL } from "@/lib/kids-teen-differentiation";
 
 export const SHANAH_2027_THEME = "Expansion";
+// Keep the original dated resource IDs and review history; January 3 is a joint service.
+export const Q1_2027_FAMILY_SERVICE_DATE = "2027-01-03";
 
 export type CurriculumWorkflowStatus = "draft" | "in_review" | "approved" | "published";
 
@@ -132,6 +134,20 @@ export function curriculumWeekBySlug(weekSlug: string) {
   const weekIndex = Number(match[1]) - 1;
   if (!Number.isInteger(weekIndex) || weekIndex < 0 || weekIndex >= Q1_2027_LESSONS.length) return null;
   return { weekIndex, lesson: Q1_2027_LESSONS[weekIndex] };
+}
+
+/** Scheduled class sessions, excluding the joint family service. Original week IDs are stable. */
+export function curriculumClassroomSummary(roomIndex = 0): CurriculumWeekSummary[] {
+  return curriculumQuarterSummary(roomIndex).filter(item => item.date !== Q1_2027_FAMILY_SERVICE_DATE);
+}
+
+/** Old January 3 classroom bookmarks open the first scheduled class instead. */
+export function curriculumInitialClassroomWeek(weekSlug?: string) {
+  const requested = weekSlug ? curriculumWeekBySlug(weekSlug) : null;
+  const classes = curriculumClassroomSummary();
+  return requested && classes.some(item => item.weekIndex === requested.weekIndex)
+    ? requested.weekIndex
+    : classes[0].weekIndex;
 }
 
 export function curriculumRoomIndexBySlug(roomSlug: string) {

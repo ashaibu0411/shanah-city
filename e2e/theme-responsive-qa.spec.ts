@@ -313,6 +313,23 @@ test("Kids teacher overview and curriculum library are easy to reach", async ({ 
     await launch.click();
     await page.getByRole("button", { name: "Shanah Kids", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Growing in God" })).toBeVisible();
+    const sunday = page.getByLabel("Sunday lesson");
+    await expect(page.getByText("Jan 3 — Family service (joint worship). No separate Kids or Teens classes.", { exact: true })).toBeVisible();
+    await expect(sunday).toHaveValue("1");
+    await expect(sunday.locator("option")).toHaveCount(4);
+    await expect(page.getByRole("heading", { name: "Faith that obeys", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "← Previous" })).toBeDisabled();
+    await page.getByText("View full Q1 schedule", { exact: true }).click();
+    await expect(page.getByText("Jan 3 · Family service", { exact: true })).toBeVisible();
+    await expect(page.locator(".kids-quarter-list button")).toHaveCount(12);
+    await page.getByText("View full Q1 schedule", { exact: true }).click();
+    await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-start-schedule.png") });
+    await page.getByRole("button", { name: "Teens (12–19)", exact: true }).click();
+    await expect(sunday).toHaveValue("1");
+    await expect(page.getByRole("heading", { name: "Faith that asks wise questions", exact: true })).toBeVisible();
+    await expect(page.getByText("Lesson 1 of 12", { exact: true })).toBeVisible();
+    await page.screenshot({ path: path.join(ARTIFACTS, "kids-curriculum", view.name + "-teens-start-schedule.png") });
+    await page.getByRole("button", { name: "Shanah Kids", exact: true }).click();
     // The Kids track retains age-specific stories and videos.
     await page.getByRole("button", { name: "Preschool (3-5)", exact: true }).click();
     await page.getByRole("button", { name: "March", exact: true }).click();
