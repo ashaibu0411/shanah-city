@@ -4,6 +4,9 @@ import { createHash } from "node:crypto";
 import {
   buildClassroomResourcePack,
   curriculumQuarterSummary,
+  curriculumClassroomSummary,
+  curriculumInitialClassroomWeek,
+  Q1_2027_FAMILY_SERVICE_DATE,
   SHANAH_2027_THEME,
 } from "../src/lib/kids-curriculum-resource-pack";
 import { Q1_2027_LESSONS, Q1_2027_ROOMS } from "../src/lib/kids-curriculum-2027-q1";
@@ -15,6 +18,20 @@ assert.equal(Q1_2027_ROOMS.length, 4, "Q1 must preserve 4 classrooms.");
 const quarter = curriculumQuarterSummary();
 assert.equal(quarter.length, 13, "Quarter summary should include every week.");
 assert.equal(Q1_2027_LESSONS.length * Q1_2027_ROOMS.length, 52, "Q1 must preserve 52 lesson plans.");
+assert.equal(Q1_2027_FAMILY_SERVICE_DATE, "2027-01-03");
+for (let room = 0; room < 4; room++) {
+  const scheduled = curriculumClassroomSummary(room);
+  assert.equal(scheduled.length, 12);
+  assert.equal(scheduled[0].date, "2027-01-10");
+  assert.equal(scheduled[0].weekIndex, 1, "Do not renumber stored review or resource keys");
+  assert.equal(scheduled.at(-1)?.date, "2027-03-28");
+  assert.deepEqual(scheduled, curriculumQuarterSummary(room).slice(1));
+}
+assert.equal(curriculumInitialClassroomWeek(), 1);
+assert.equal(curriculumInitialClassroomWeek("week-01"), 1);
+assert.equal(curriculumInitialClassroomWeek("week-02"), 1);
+assert.equal(curriculumInitialClassroomWeek("week-13"), 12);
+assert.equal(curriculumInitialClassroomWeek("week-99"), 1);
 
 for (let week = 0; week < Q1_2027_LESSONS.length; week += 1) {
   for (let room = 0; room < Q1_2027_ROOMS.length; room += 1) {
