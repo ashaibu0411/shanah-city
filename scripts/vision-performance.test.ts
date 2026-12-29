@@ -1,4 +1,19 @@
 import assert from "node:assert/strict";
+import { CARES_GROUP_ID, isPrivateCaresGroup } from "../src/lib/cares-workspace.ts";
+import { CHURCH_MINISTRY_GROUPS, getSignupMinistryGroups } from "../src/lib/church-groups.ts";
+const team = {id:CARES_GROUP_ID,category:"ministry",visibility:"private",requiresApproval:true,signupVisible:false,isSystem:true};
+assert.equal(isPrivateCaresGroup(team),true);
+const caresSeeds = CHURCH_MINISTRY_GROUPS.filter(group => group.id === CARES_GROUP_ID);
+assert.equal(caresSeeds.length,1);
+assert.equal(isPrivateCaresGroup(caresSeeds[0]),true);
+assert.equal(getSignupMinistryGroups().some(group=>group.id===CARES_GROUP_ID),false);
+assert.equal(isPrivateCaresGroup({...team,visibility:"public"}),false);
+assert.equal(isPrivateCaresGroup({...team,signupVisible:true}),false);
+assert.equal(isPrivateCaresGroup({...team,requiresApproval:false}),false);
+assert.equal(isPrivateCaresGroup({...team,category:"other"}),false);
+assert.equal(isPrivateCaresGroup({...team,isSystem:false}),false);
+assert.equal(isPrivateCaresGroup({...team,id:"group-duplicate"}),false);
+
 import { MEN_FIELDS, MEN_TARGETS, PERFORMANCE_CATALOGS, performanceCatalog, performancePath, requestedPerformanceMinistry, validateCatalogReport, parsePerformanceValues, validateMenReport, performanceMonth, churchCurrentMonth, annualActual, monthlyActual, targetComparison, reportActionAllowed, type PerformanceReport } from "../src/lib/vision-performance.ts";
 
 assert.equal(performanceMonth("2027-01"), true);
@@ -47,9 +62,9 @@ assert.equal(reportActionAllowed("reviewed","return",true),false);
 assert.equal(reportActionAllowed("draft","submit",true),false);
 console.log("Ministry performance numeric validation, missing-result semantics, annual aggregation, timezone, and report state policy passed");
 
-assert.equal(PERFORMANCE_CATALOGS.length,9);
-assert.equal(new Set(PERFORMANCE_CATALOGS.map(c=>c.groupId)).size,9);
-assert.equal(new Set(PERFORMANCE_CATALOGS.map(c=>c.key)).size,9);
+assert.equal(PERFORMANCE_CATALOGS.length,10);
+assert.equal(new Set(PERFORMANCE_CATALOGS.map(c=>c.groupId)).size,10);
+assert.equal(new Set(PERFORMANCE_CATALOGS.map(c=>c.key)).size,10);
 assert.equal(performanceCatalog("prayer"),undefined);
 assert.equal(performanceCatalog("ushering"),undefined);
 assert.equal(performanceCatalog("__proto__"),undefined);
@@ -88,4 +103,11 @@ assert.ok(validateCatalogReport(performanceCatalog("frontliners")!,{slotsSchedul
 assert.equal(validateCatalogReport(performanceCatalog("frontliners")!,{slotsScheduled:5,slotsCovered:4,slotsOnTime:3}),null);
 assert.ok(validateCatalogReport(performanceCatalog("kids")!,{classSessionsPlanned:4,classSessionsReady:5}));
 assert.equal(monthlyActual({classSessionsPlanned:4,classSessionsReady:3},"classReadiness",performanceCatalog("kids")!),75);
-console.log("Nine independent ministry catalogs, ratios, bounds, scope and canonical keys passed");
+const cares = performanceCatalog("cares")!;
+assert.equal(cares.aggregateOnly,true);
+assert.equal(validateCatalogReport(cares,{outreachProjects:1,compassionDays:1,compassionHouseholds:30}),null);
+assert.ok(validateCatalogReport(cares,{outreachProjects:1,compassionDays:1,compassionHouseholds:20,familyFunDays:1,familyFunAttendance:20}));
+assert.ok(validateCatalogReport(cares,{outreachProjects:0,schoolBlessings:1,schoolChildrenServed:50}));
+assert.equal(parsePerformanceValues({beneficiaryName:1},cares.fields),null);
+assert.ok(cares.targets.filter(t=>t.period==="annual").every(t=>!["householdsServed","peopleServed","activeVolunteers","partnerCollaborations"].includes(t.key)));
+console.log("Ten independent ministry catalogs, ratios, bounds, scope and canonical keys passed");

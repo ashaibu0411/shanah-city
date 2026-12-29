@@ -29,7 +29,7 @@ test.afterEach(()=>{
   if(!process.env.PLAYWRIGHT_BASE_URL)restoreExpansionFixtures();
 });
 
-test("eight additional ministry catalogs keep independent records, permissions and responsive forms", async ({ browser }) => {
+test("nine additional ministry catalogs keep independent records, permissions and responsive forms", async ({ browser }) => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Synthetic isolated fixtures only");
   test.setTimeout(480_000);
   const catalogs = PERFORMANCE_CATALOGS.filter(c => c.key !== "men");
@@ -97,11 +97,12 @@ test("eight additional ministry catalogs keep independent records, permissions a
     await expect(warmup.getByRole("heading",{name:"Ministry workspaces"})).toBeVisible({timeout:30000});
     await warmup.close();
     expect((await denied.request.get(performancePath("women",true))).status()).toBe(401);
+    expect((await denied.request.get(performancePath("cares",true))).status()).toBe(401);
     await signIn(denied,E2E_USERS.stranger);
     for(const c of catalogs) expect((await denied.request.get(performancePath(c.key,true))).status()).toBe(403);
     await signIn(denied,THEME_QA_FINANCE_GUIDE_COUNTER);
     for(const c of catalogs) expect((await denied.request.get(performancePath(c.key,true))).status()).toBe(403);
-    for(const wrong of ["prayer","ushering","cares","covenant-partners","__proto__",""]) {
+    for(const wrong of ["prayer","ushering","covenant-partners","__proto__",""]) {
       expect((await owner.request.get(performancePath(wrong,true))).status()).toBe(403);
     }
     expect((await owner.request.get("/api/vision/performance?ministry=kids&ministry=teens")).status()).toBe(403);
@@ -114,6 +115,17 @@ test("eight additional ministry catalogs keep independent records, permissions a
     await signIn(denied,other);
     onlyRole("women",other.id);
     expect((await denied.request.get(performancePath("women",true))).status()).toBe(403);
+    onlyRole("cares",other.id);
+    expect((await denied.request.get(performancePath("cares",true))).status()).toBe(403);
+    // Assigned Vision alone must not grant access without current group leadership.
+    onlyRole("women");
+    expect((await leader.request.get(performancePath("cares",true))).status()).toBe(403);
+    onlyRole("cares");
+    const memberOnly=JSON.parse(readFileSync(groupsPath,"utf8")) as Group[];
+    const careGroup=memberOnly.find(g=>g.id==="group-shanah-cares")!;
+    careGroup.adminIds=careGroup.adminIds.filter(id=>id!==lead.id);
+    replaceFixture(groupsPath,JSON.stringify(memberOnly,null,2));
+    expect((await leader.request.get(performancePath("cares",true))).status()).toBe(403);
     for(const c of catalogs){
       console.log("Performance expansion QA starting: "+c.key);
       onlyRole(c.key);
@@ -137,7 +149,15 @@ test("eight additional ministry catalogs keep independent records, permissions a
       // All linked totals provided together, including chains of slot counts.
       for(const [a,b] of c.pairs) if(values[a]!==undefined||values[b]!==undefined){values[a]??=1;values[b]??=1;}
       expect(validateCatalogReport(c,values)).toBeNull();
-      const payload={month,values,summary:"Synthetic aggregate report",blockers:"",nextSteps:"Synthetic improvement"};
+      const payload={month,values,summary:c.aggregateOnly?"":"Synthetic aggregate report",blockers:"",nextSteps:c.aggregateOnly?"":"Synthetic improvement"};
+      if(c.aggregateOnly) {
+        expect((await leader.request.post(api,{data:{...payload,action:"save-draft",revision:0,summary:"Synthetic forbidden free text"}})).status()).toBe(400);
+        const home=await (await leader.request.get("/api/home/workspaces")).json();
+        expect(home.workspaces).toEqual(expect.arrayContaining([expect.objectContaining({label:"Shanah Cares",path:"/leadership/vision/workspaces?group="+c.groupId})]));
+        const legacy=await leader.request.get("/api/vision/workspaces?ministry=cares");
+        expect(legacy.ok()).toBeTruthy();
+        expect((await legacy.json()).plans).toEqual([]);
+      }
       expect((await leader.request.post(api,{data:{...payload,action:"save-draft",revision:0,values:{unexpectedPersonalField:1}}})).status()).toBe(400);
       expect((await leader.request.post(api,{data:{...payload,action:"save-draft",month:"2027-12",revision:0}})).status()).toBe(409);
       const draft=await leader.request.post(api,{data:{...payload,action:"save-draft",revision:0}});
@@ -145,15 +165,27 @@ test("eight additional ministry catalogs keep independent records, permissions a
       const saved=(await draft.json()).reports[0];
       expect(saved.values).toEqual(values);
       expect(saved.status).toBe("draft");
+      if(c.aggregateOnly) expect([saved.summary,saved.blockers,saved.nextSteps]).toEqual(["","",""]);
       expect(saved.updatedById).toBeUndefined();
       expect((await leader.request.post(api,{data:{...payload,action:"save-draft",revision:0}})).status()).toBe(409);
       console.log("Performance expansion QA API checks passed: "+c.key);
       // Real workspace entry for every department, without replacing specialized tools.
       const workspace=c.workspacePath??("/leadership/vision/workspaces?group="+c.groupId);
       await test.step(c.key+" workspace navigation",async()=>{
-        const entryViews=c.key==="kids"?views:[views[0]];
+        const entryViews=c.key==="kids"||c.aggregateOnly?views:[views[0]];
         for(const [index,view] of entryViews.entries()){
           const page=await openPage(leader,workspace,view,c.key+" entry "+view.name);
+          if(c.aggregateOnly){
+            await expect(page.getByRole("heading",{name:"Shanah Cares",exact:true})).toBeVisible();
+            await expect(page.getByRole("region",{name:"Proposed outreach initiatives"})).toBeVisible();
+            await expect(page.getByRole("region",{name:"Task summary"})).toHaveCount(0);
+            await expect(page.getByText("Open vision document",{exact:false})).toHaveCount(0);
+            if(view.theme==="dark")await expect(page.locator("html")).toHaveClass(/dark/);
+            else await expect(page.locator("html")).not.toHaveClass(/dark/);
+            expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy();
+            await page.evaluate(()=>document.fonts.ready);
+            await page.screenshot({path:path.join(artifacts,"cares-entry-"+view.name+".png"),fullPage:true});
+          }
           const link=page.getByRole("link",{name:c.workspacePath?/Ministry performance & monthly reporting/:/Open performance tracker/});
           await expect(link).toHaveAttribute("href",pagePath,{timeout:30000});
           if(c.key==="kids"){
@@ -192,6 +224,7 @@ test("eight additional ministry catalogs keep independent records, permissions a
             await expect(report).toBeVisible();
             if(view.theme==="dark")await expect(page.locator("html")).toHaveClass(/dark/);
             else await expect(page.locator("html")).not.toHaveClass(/dark/);
+            if(c.aggregateOnly) await expect(report.locator("textarea")).toHaveCount(0);
             if(role==="leader"){
               await expect(page.getByRole("region",{name:"Pastoral targets"})).toHaveCount(0);
               await expect(report.locator('input[name="'+first.key+'"]')).toHaveValue("1");

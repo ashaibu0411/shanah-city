@@ -20,7 +20,7 @@ The API uses revision checks and audited transactions to avoid stale overwrites.
 
 ## Ministry-specific expansion
 
-The same schema and secure workflow support nine independent 2027 catalogs. Only the assigned Senior Pastor can save targets and review results. Every non-pastoral reporter needs current canonical group membership and leadership, cleared existing training, and a separately assigned approved plan. No new targets or plans are seeded. Existing Men of Legacy field keys are unchanged.
+The same schema and secure workflow support ten independent 2027 catalogs. Only the assigned Senior Pastor can save targets and review results. Every non-pastoral reporter needs current canonical group membership and leadership, cleared existing training, and a separately assigned approved plan. No new targets or plans are seeded. Existing Men of Legacy field keys are unchanged.
 
 | Ministry | Measures |
 | --- | --- |
@@ -40,3 +40,11 @@ Targets are proposed measures only; suggestions from existing vision direction a
 ## Release gates
 
 The initial additive Prisma migration is already deployed. The expansion uses it unchanged. Validate numeric and status policies, isolated synthetic target save/draft/submit/approval and denied cross-role access. Review screenshots for Pastor and leader at mobile and desktop light/dark. No actual reports, real members, live notifications, or production data are used during verification.
+
+## Shanah Cares — privacy-first tenth tracker
+
+A new canonical private official group (`group-shanah-cares`) is registered through existing group provisioning, hidden from signup and requiring approval. No member or leader is automatically enrolled. Authorized current group leaders/assistants must have a separate 2027 Cares Vision assignment and satisfy any existing training gate. The Senior Pastor still sets targets, approves the plan and reviews reports. The existing care Vision draft is unchanged; no plan, event, target, or report is seeded.
+
+The four proposed projects (March Compassion Day, July Family Fun Day, August Back-to-School Blessing and December Christmas of Hope) have separate event and impact counts. Track whole volunteer hours, supply packages, anonymous distinct monthly household/person/volunteer/partner counts, and consent-based contacts. Only additive activity totals are aggregated annually. Proposed dates and target ranges in the existing draft are not activated. Financial approvals and expenditure remain in Finance; the tracker does not ingest payment, donor or beneficiary records.
+
+The Cares leadership homepage links to its numeric-only performance tracker and ordinary volunteer-team/calendar tools. It deliberately returns before querying existing confidential Vision objectives, requests, quarterly reports or tasks, which remain under their existing authorization. Cares performance accepts only configured numeric counts: free-text reports are rejected and any note fields suppressed from responses/UI. The ordinary free-text leader report template is not used for the new group. No confidential case management, counselor access, new role grants, or notifications are introduced. Real rollout requires the Senior Pastor to assign the team leader and separate Vision assignment.

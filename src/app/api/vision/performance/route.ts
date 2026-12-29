@@ -78,11 +78,18 @@ export async function POST(request: Request) {
       });
     } else {
       const values = parsePerformanceValues(body.values, catalog.fields);
-      const summary = note(body.summary), blockers = note(body.blockers), nextSteps = note(body.nextSteps);
+      if (catalog.aggregateOnly && [body.summary, body.blockers, body.nextSteps].some(value => value !== undefined && value !== "")) {
+        return fail("Shanah Cares reports accept anonymous numeric results only, not free-text notes.");
+      }
+      const summary = catalog.aggregateOnly ? "" : note(body.summary);
+      const blockers = catalog.aggregateOnly ? "" : note(body.blockers);
+      const nextSteps = catalog.aggregateOnly ? "" : note(body.nextSteps);
       if (!values || summary === null || blockers === null || nextSteps === null) return fail("Invalid counts or notes.");
       const issue = validateCatalogReport(catalog, values);
       if (issue) return fail(issue);
-      if (action === "submit" && (!Object.keys(values).length || !summary)) return fail("Enter at least one measured result and a monthly summary.");
+      if (action === "submit" && (!Object.keys(values).length || (!catalog.aggregateOnly && !summary))) {
+        return fail(catalog.aggregateOnly ? "Enter at least one measured result." : "Enter at least one measured result and a monthly summary.");
+      }
       const status = action === "submit" ? "submitted" : "draft";
       const data = { values, summary, blockers, nextSteps, status, updatedById: userId, submittedAt: status === "submitted" ? new Date() : null };
       await prisma.$transaction(async tx => {

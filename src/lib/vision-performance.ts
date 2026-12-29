@@ -1,6 +1,8 @@
 /** A code-defined catalog of ministry measures. No database rows or targets are
  * seeded; the pastor chooses targets explicitly. To onboard another ministry,
  * add its approved catalog, not a generic score or another department's data. */
+import { CARES_GROUP_ID } from "./cares-workspace";
+
 export const PERFORMANCE_YEAR = 2027;
 export const MEN_GROUP = "group-men-legacy";
 export const MEN_FIELDS = [
@@ -35,6 +37,7 @@ type Pair = readonly [string, string];
 type Ratio = { key: string; denominator: string; numerator: string; multiplier?: number };
 export type PerformanceCatalog = {
   key: string; title: string; groupId: string; workspacePath?: string; description: string;
+  aggregateOnly?: boolean;
   fields: readonly PerformanceField[]; targets: readonly PerformanceMetric[];
   pairs: readonly Pair[]; ratios: readonly Ratio[]; atMost?: readonly Pair[];
 };
@@ -101,6 +104,46 @@ export const PERFORMANCE_CATALOGS: readonly PerformanceCatalog[] = [
     pairs: [["slotsScheduled","slotsCovered"],["slotsCovered","slotsOnTime"],["discipleshipTrainings","trainingAttendance"]],
     ratios: [{key:"coverageRate",denominator:"slotsScheduled",numerator:"slotsCovered",multiplier:100},{key:"punctualityRate",denominator:"slotsCovered",numerator:"slotsOnTime",multiplier:100},{key:"trainingAverage",denominator:"discipleshipTrainings",numerator:"trainingAttendance"}],
     atMost: [["slotsCovered","slotsScheduled"],["slotsOnTime","slotsCovered"]] },
+  { key: "cares", title: "Shanah Cares", groupId: CARES_GROUP_ID, aggregateOnly: true,
+    description: "Track community outreach and anonymous impact. Four proposed initiatives: March Community Compassion Day, July Family Fun Day, August Back-to-School Blessing and December Christmas of Hope. Dates and targets require pastoral approval; no religious participation is required to receive aid.",
+    fields: [
+      event("outreachProjects","Community outreach projects completed"),
+      event("compassionDays","Community Compassion Day events held",1),
+      count("compassionHouseholds","Compassion Day household service count","Households served at the event; no names or addresses."),
+      event("familyFunDays","Community Family Fun Day events held",1),
+      attendance("familyFunAttendance","Family Fun Day attendance"),
+      event("schoolBlessings","Back-to-School Blessing events held",1),
+      count("schoolChildrenServed","Back-to-School child service count","Aggregate children receiving supplies; no identities, school records or ages."),
+      event("christmasHopeEvents","Christmas of Hope events held",1),
+      count("christmasFamiliesServed","Christmas of Hope family service count","Aggregate families served; no personal information."),
+      count("householdsServed","Distinct households served this month","Count each household once within the month; never sum into unique annual households."),
+      count("peopleServed","Distinct people served this month","Count each person once within the month; leave blank if unknown."),
+      count("activeVolunteers","Distinct active volunteers this month","Count distinct volunteers; no names."),
+      count("volunteerHours","Whole volunteer hours contributed","Total whole volunteer hours across projects this month."),
+      count("partnerCollaborations","Active community partner organizations","Distinct active organization partnerships this month."),
+      count("supplyPackages","Supply packages distributed","Count completed packages distributed; use consistent units."),
+      count("consentFollowUps","Consent-based follow-up contacts completed","Only completed contacts with permission; no contact details.")
+    ],
+    targets: [
+      annual("outreachProjects","Community outreach projects",4),
+      annual("compassionDays","Community Compassion Day",1,1),
+      annual("familyFunDays","Community Family Fun Day",1,1),
+      annual("schoolBlessings","Back-to-School Blessing",1,1),
+      annual("christmasHopeEvents","Christmas of Hope",1,1),
+      annual("volunteerHours","Total volunteer hours",null,1200000),
+      annual("supplyPackages","Supply packages distributed",null,1200000),
+      annual("compassionHouseholds","Compassion Day household service count",null,100000),
+      annual("familyFunAttendance","Family Fun Day attendance",null,100000),
+      annual("schoolChildrenServed","Back-to-School child service count",null,100000),
+      annual("christmasFamiliesServed","Christmas of Hope family service count",null,100000),
+      monthly("householdsServed","Distinct households served"),
+      monthly("peopleServed","Distinct people served"),
+      monthly("activeVolunteers","Distinct active volunteers"),
+      monthly("partnerCollaborations","Active community partners"),
+      monthly("consentFollowUps","Consent-based follow-up contacts")
+    ],
+    pairs: [["compassionDays","compassionHouseholds"],["familyFunDays","familyFunAttendance"],["schoolBlessings","schoolChildrenServed"],["christmasHopeEvents","christmasFamiliesServed"]],
+    ratios: [], atMost: [["compassionDays","outreachProjects"],["familyFunDays","outreachProjects"],["schoolBlessings","outreachProjects"],["christmasHopeEvents","outreachProjects"]] },
 ];
 export function performanceCatalog(key: unknown): PerformanceCatalog | undefined {
   return typeof key === "string" ? PERFORMANCE_CATALOGS.find(catalog => catalog.key === key) : undefined;
@@ -120,6 +163,10 @@ export function validateCatalogReport(catalog: PerformanceCatalog, values: Perfo
   }
   for (const [subset, total] of catalog.atMost ?? []) {
     if (values[subset] !== undefined && (values[total] === undefined || values[subset] > values[total])) return "A subset cannot exceed its corresponding total.";
+  }
+  if (catalog.key === "cares") {
+    const named = ["compassionDays","familyFunDays","schoolBlessings","christmasHopeEvents"].reduce((sum,key)=>sum+(values[key]??0),0);
+    if (named > (values.outreachProjects??0)) return "Named initiatives cannot exceed the number of outreach projects completed.";
   }
   return null;
 }
