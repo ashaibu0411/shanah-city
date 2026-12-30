@@ -23,7 +23,17 @@ type TemplateRow = {
   preview: string;
 };
 
-export function TemplateCenter({ canEdit, preview = false }: { canEdit: boolean; preview?: boolean }) {
+type ControlledTestState = {
+  approved: boolean;
+  preview: string | null;
+  recipients: { last4: string; phone: string; label: string }[];
+  spendAllowed: boolean;
+  spendReason: string | null;
+  testStatus: string;
+  latestTest: { status: string; createdAt: string; recipient: string } | null;
+};
+
+export function TemplateCenter({ canEdit, canRunControlledTest = false, preview = false }: { canEdit: boolean; canRunControlledTest?: boolean; preview?: boolean }) {
   const [rows, setRows] = useState<TemplateRow[]>([]);
   const [selected, setSelected] = useState("");
   const [title, setTitle] = useState("");
@@ -32,6 +42,13 @@ export function TemplateCenter({ canEdit, preview = false }: { canEdit: boolean;
   const [loading, setLoading] = useState(true);
   const [reading, setReading] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [testOpen, setTestOpen] = useState(false);
+  const [testState, setTestState] = useState<ControlledTestState | null>(null);
+  const [testPhone, setTestPhone] = useState("");
+  const [confirmRecipient, setConfirmRecipient] = useState(false);
+  const [confirmSend, setConfirmSend] = useState(false);
+  const [confirmResend, setConfirmResend] = useState(false);
+  const [sendingTest, setSendingTest] = useState(false);
   const detailRef = useRef<HTMLDivElement>(null);
 
   async function load() {
@@ -52,7 +69,7 @@ export function TemplateCenter({ canEdit, preview = false }: { canEdit: boolean;
         workflowEnabled: false,
         lastSyncedAt: seed.key === "finance_contribution_ack" ? "2026-12-12T16:55:28.828Z" : null,
         syncError: seed.key === "kids_request_parent" ? "Twilio did not return an approval status." : null,
-        status: seed.key === "visitor_welcome" ? "rejected" : seed.key === "finance_contribution_ack" || seed.key === "kids_request_parent" ? "pending" : "draft",
+        status: seed.key === "visitor_welcome" ? "rejected" : seed.key === "finance_contribution_ack" ? "approved" : seed.key === "kids_request_parent" ? "pending" : "draft",
         rejectionReason: seed.key === "visitor_welcome" ? "Sample rejection. Nothing was submitted." : null,
         testStatus: seed.key === "leadership_notice" ? "passed" : "not_tested",
         providerEvidence: null,
@@ -78,7 +95,82 @@ export function TemplateCenter({ canEdit, preview = false }: { canEdit: boolean;
     if (!current) return;
     setTitle(current.title);
     setBody(current.body);
+    setTestOpen(false);
+    setTestState(null);
+    setTestPhone("");
+    setConfirmRecipient(false);
+    setConfirmSend(false);
+    setConfirmResend(false);
   }, [current?.key, current?.body, current?.title]);
+
+  async function openControlledTest() {
+    if (!current) return;
+    setNotice("");
+    setTestOpen(true);
+    if (preview) {
+      setTestState({
+        approved: current.status === "approved",
+        preview: current.preview,
+        recipients: [{ last4: "0100", phone: "+15555550100", label: "Sample recipient ending 0100" }],
+        spendAllowed: true,
+        spendReason: null,
+        testStatus: current.testStatus,
+        latestTest: null,
+      });
+      setTestPhone("+15555550100");
+      return;
+    }
+    const response = await fetch(`/api/admin/communications?view=whatsapp-controlled-test&key=${encodeURIComponent(current.key)}`, { cache: "no-store" });
+    const payload = await response.json();
+    if (!response.ok) {
+      setNotice(String(payload.error || "The controlled test could not be prepared."));
+      setTestOpen(false);
+      return;
+    }
+    const recipients = Array.isArray(payload.recipients) ? payload.recipients as ControlledTestState["recipients"] : [];
+    setTestState({
+      approved: payload.approved === true,
+      preview: typeof payload.preview === "string" ? payload.preview : current.preview,
+      recipients,
+      spendAllowed: payload.spendAllowed !== false,
+      spendReason: typeof payload.spendReason === "string" ? payload.spendReason : null,
+      testStatus: String(payload.testStatus || current.testStatus),
+      latestTest: payload.latestTest ?? null,
+    });
+    setTestPhone(recipients.length === 1 ? recipients[0].phone : "");
+  }
+
+  async function sendControlledTest() {
+    if (!current || preview) {
+      setNotice("Sample only. Nothing was sent.");
+      return;
+    }
+    setSendingTest(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/admin/communications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "whatsapp-template-test",
+          key: current.key,
+          phone: testPhone,
+          idempotencyKey: crypto.randomUUID(),
+          confirmRecipient,
+          confirmSend,
+          confirmResend,
+        }),
+      });
+      const payload = await response.json();
+      setNotice(String(payload.message || payload.error || "The controlled test was not sent."));
+      await load();
+      if (response.ok) await openControlledTest();
+    } catch {
+      setNotice("The controlled test could not be submitted.");
+    } finally {
+      setSendingTest(false);
+    }
+  }
 
   async function post(action: string, extra: Record<string, unknown> = {}) {
     if (preview) {
@@ -215,10 +307,43 @@ export function TemplateCenter({ canEdit, preview = false }: { canEdit: boolean;
                 <button className="comm-button secondary" type="button" disabled={Boolean(current.submissionHeld)} onClick={() => void post("whatsapp-template-submit")}>{current.submissionHeld ? "Not submitted" : "Submit for approval"}</button>
                 <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-sync")}>Sync status</button>
                 <button className="comm-button secondary" type="button" disabled={current.testStatus !== "passed"} onClick={() => void post("whatsapp-template-workflow", { enabled: !current.workflowEnabled })}>{current.workflowEnabled ? "Pause workflow" : "Workflow stays off"}</button>
-                <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-test")}>Controlled test</button>
+                {canRunControlledTest ? (
+                  <button className="comm-button secondary" type="button" onClick={() => void openControlledTest()}>Controlled test</button>
+                ) : (
+                  <p className="comm-muted">Only the Senior Pastor can authorize a controlled WhatsApp test.</p>
+                )}
               </div>
             ) : <p className="comm-muted">An administrator edits templates.</p>}
-            <p className="comm-muted">If Twilio asks you to finish this in the console, open the <a href={TWILIO_CONTENT_CONSOLE}>Content Template Builder</a>. Sending stays off.</p>
+            {canRunControlledTest && testOpen && testState ? (
+              <section className="tmpl-test" aria-label="Controlled WhatsApp test">
+                <h3>Controlled test</h3>
+                <p className="comm-muted">This sends one approved template to one consented recipient. Automated workflows stay off.</p>
+                <p className="comm-preview">{testState.preview || "The sample preview is not available."}</p>
+                {!testState.approved ? <p className="comm-alert" role="status">Only a provider-approved template can be tested.</p> : null}
+                {testState.recipients.length === 0 ? <p className="comm-alert" role="status">No consented WhatsApp recipient is available. SMS consent does not authorize this test.</p> : null}
+                {testState.recipients.length > 0 ? (
+                  <label className="comm-field">Authorized test recipient
+                    <select value={testPhone} onChange={(event) => setTestPhone(event.target.value)}>
+                      <option value="">Choose the consented recipient</option>
+                      {testState.recipients.map((recipient) => (
+                        <option key={recipient.phone || recipient.last4} value={recipient.phone}>{recipient.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                <label className="tmpl-check"><input type="checkbox" checked={confirmRecipient} onChange={(event) => setConfirmRecipient(event.target.checked)} /> I authorize this one consented recipient for the controlled test.</label>
+                <label className="tmpl-check"><input type="checkbox" checked={confirmSend} onChange={(event) => setConfirmSend(event.target.checked)} /> Send this one controlled test now.</label>
+                {testState.latestTest ? (
+                  <label className="tmpl-check"><input type="checkbox" checked={confirmResend} onChange={(event) => setConfirmResend(event.target.checked)} /> This template was already tested. I confirm an intentional resend.</label>
+                ) : null}
+                {!testState.spendAllowed ? <p className="comm-alert" role="status">{testState.spendReason || "This test would exceed the monthly WhatsApp limit."}</p> : null}
+                {testState.latestTest ? <p className="comm-muted">Latest test: {testState.latestTest.status} to {testState.latestTest.recipient}.</p> : null}
+                <button className="comm-button" type="button" disabled={sendingTest || !testState.approved || !testPhone || !confirmRecipient || !confirmSend || !testState.spendAllowed || Boolean(testState.latestTest && !confirmResend)} onClick={() => void sendControlledTest()}>
+                  {sendingTest ? "Submitting" : "Send controlled test"}
+                </button>
+              </section>
+            ) : null}
+            <p className="comm-muted">If Twilio asks you to finish this in the console, open the <a href={TWILIO_CONTENT_CONSOLE}>Content Template Builder</a>. Automated workflows stay off.</p>
           </div>
         ) : null}
       </div>

@@ -4254,6 +4254,26 @@ model WhatsAppContentTemplate {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   rejectionEvidence WhatsAppTemplateRejectionEvidence[]
+  controlledTests WhatsAppControlledTest[]
+}
+
+/** One Senior Pastor controlled WhatsApp template test. Workflows stay off. */
+model WhatsAppControlledTest {
+  id              String   @id @default(cuid())
+  idempotencyKey  String   @unique
+  templateKey     String
+  phone           String
+  actorUserId     String
+  preview         String
+  status          String
+  messageSid      String?
+  errorCode       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  template        WhatsAppContentTemplate @relation(fields: [templateKey], references: [key], onDelete: Cascade)
+
+  @@index([templateKey, createdAt])
+  @@index([messageSid])
 }
 
 /** Immutable copies of provider rejection payloads. Rows are inserted, never updated. */

@@ -613,7 +613,13 @@ html.dark .tmpl-failed { color: #e7c98a; }
 .tmpl-detail .comm-field,
 .tmpl-detail .comm-preview,
 .tmpl-detail .comm-muted,
-.tmpl-detail .wa-tools { margin-left: 16px; margin-right: 16px; }
+.tmpl-detail .wa-tools,
+.tmpl-detail .tmpl-test { margin-left: 16px; margin-right: 16px; }
+.tmpl-test { display: grid; gap: 10px; margin-top: 16px; margin-bottom: 12px; }
+.tmpl-test h3 { margin: 0; font-size: 1rem; }
+.tmpl-check { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; color: var(--comm-ink); }
+.tmpl-check input { margin-top: 4px; }
+.tmpl-test .comm-button { min-height: 44px; }
 @media (max-width: 1023px) {
   .tmpl-split:not(.is-reading) .tmpl-detail { display: none; }
   .tmpl-split.is-reading .tmpl-index { display: none; }
