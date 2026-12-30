@@ -28,7 +28,8 @@ export function GroupMemberAddForm({
   const [searchLoading, setSearchLoading] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const minimumSearchLength = groupId === CARES_GROUP_ID ? 1 : 2;
+  const isCares = groupId === CARES_GROUP_ID;
+  const minimumSearchLength = isCares ? 1 : 2;
 
   useEffect(() => {
     if (memberSearch.trim().length < minimumSearchLength) {
@@ -139,13 +140,13 @@ export function GroupMemberAddForm({
                   type="button"
                   disabled={disabled || busy}
                   onClick={() => addMember({ userId: member.id, label: member.name })}
-                  className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left hover:bg-sand-50"
+                  className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left hover:bg-sand-50 ${isCares ? "min-h-11" : ""}`}
                 >
-                  <span>
+                  <span className={isCares ? "min-w-0 break-words" : undefined}>
                     <span className="block text-sm font-medium text-night-900">{member.name}</span>
                     <span className="block text-xs text-night-500">{member.email}</span>
                   </span>
-                  <span className="text-xs font-semibold text-night-700">Add</span>
+                  <span className={`text-xs font-semibold text-night-700 ${isCares ? "shrink-0" : ""}`}>Add</span>
                 </button>
               </li>
             ))}

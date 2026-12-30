@@ -132,6 +132,22 @@ test("Shanah Cares oversight persists after joining and protects private member 
     const workspaces = await (await pastor.request.get("/api/home/workspaces")).json() as { workspaces: Array<{ path: string; label: string }> };
     expect(workspaces.workspaces.some(item => item.path === "/leadership/vision/workspaces?group=" + caresId)).toBe(true);
     const pastorPage = await pastor.newPage();
+    const browserDiagnostics: string[] = [];
+    let collectingVisualDiagnostics = false;
+    pastorPage.on("console", message => {
+      if (collectingVisualDiagnostics && ["error", "warning"].includes(message.type())) {
+        const entry = `${message.type()}: ${message.text()} ${JSON.stringify(message.location())}`;
+        browserDiagnostics.push(entry);
+        console.log("[Cares visual diagnostics]", entry);
+      }
+    });
+    pastorPage.on("pageerror", error => {
+      if (collectingVisualDiagnostics) {
+        const entry = `pageerror: ${error.stack ?? error.message}`;
+        browserDiagnostics.push(entry);
+        console.log("[Cares visual diagnostics]", entry);
+      }
+    });
     await pastorPage.goto("/leadership/vision/workspaces?group=" + caresId, { waitUntil: "domcontentloaded" });
     await expect(pastorPage.getByRole("heading", { name: "Shanah Cares", exact: true })).toBeVisible();
     await expect(pastorPage.getByRole("heading", { name: "Onboarding still needed" })).toBeVisible();
@@ -179,6 +195,7 @@ test("Shanah Cares oversight persists after joining and protects private member 
     // Capture joined-Pastor controls in both themes and viewport widths.
     const screenshotDir = path.join(process.cwd(), "test-results", "theme-qa", "cares-roster-management");
     mkdirSync(screenshotDir, { recursive: true });
+    collectingVisualDiagnostics = true;
     for (const [width, height, viewportName] of [[390, 844, "mobile"], [1280, 900, "desktop"]] as const) {
       for (const theme of ["light", "dark"] as const) {
         await pastorPage.setViewportSize({ width, height });
@@ -188,9 +205,34 @@ test("Shanah Cares oversight persists after joining and protects private member 
         await expect(pastorPage.getByText("Members (4)", { exact: true })).toBeVisible();
         await expect(pastorPage.getByPlaceholder("Search by name or email")).toBeVisible();
         await expect(pastorPage.getByRole("button", { name: "Make leader", exact: true }).first()).toBeVisible();
-        await pastorPage.screenshot({ path: path.join(screenshotDir, viewportName + "-" + theme + ".png"), fullPage: true });
+        await expect.poll(() => pastorPage.locator("html").evaluate(el => el.classList.contains("dark"))).toBe(theme === "dark");
+        const prefix = path.join(screenshotDir, viewportName + "-" + theme);
+        const searchField = pastorPage.getByPlaceholder("Search by name or email");
+        const lastAction = pastorPage.getByRole("button", { name: "Remove", exact: true }).last();
+        await pastorPage.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+        await pastorPage.screenshot({ path: prefix + "-top.png" });
+        await searchField.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+        await expect(searchField).toBeInViewport({ ratio: 1 });
+        await searchField.click({ trial: true });
+        await pastorPage.screenshot({ path: prefix + "-members.png" });
+        await lastAction.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+        await expect(lastAction).toBeInViewport({ ratio: 1 });
+        await lastAction.click({ trial: true });
+        if (viewportName === "mobile") {
+          const nav = pastorPage.getByRole("navigation", { name: "Primary", exact: true });
+          await expect(nav).toBeVisible();
+          const navBox = await nav.boundingBox();
+          const actionBox = await lastAction.boundingBox();
+          expect(actionBox!.height).toBeGreaterThanOrEqual(44);
+          expect(actionBox!.y + actionBox!.height).toBeLessThan(navBox!.y);
+        }
+        expect(await pastorPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        await pastorPage.screenshot({ path: prefix + "-roster.png" });
       }
     }
+    collectingVisualDiagnostics = false;
+    writeFileSync(path.join(screenshotDir, "browser-diagnostics.json"), JSON.stringify(browserDiagnostics, null, 2));
+    expect(browserDiagnostics.filter(entry => entry.startsWith("pageerror:") || (entry.startsWith("error:") && !entry.includes("Failed to load resource"))), "Unresolved browser errors during Cares visual QA").toEqual([]);
     const added = await admin.request.post("/api/groups", { data: { action: "add-member", groupId: caresId, userId: E2E_USERS.partnerB.id } });
     expect(added.status(), await added.text()).toBe(200);
     await pastorPage.reload({ waitUntil: "domcontentloaded" });
