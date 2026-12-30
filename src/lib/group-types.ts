@@ -79,6 +79,8 @@ export type GroupDetail = GroupSummary & {
   trainingPending?: boolean;
   /** True when the viewer may add members or assign leaders without being on the roster. */
   canAdminister?: boolean;
+  /** Canonical private Cares oversight from Admin Group or Senior Pastor, independent of roster membership. */
+  canOverseeCares?: boolean;
 };
 
 export type GroupChatMessage = {

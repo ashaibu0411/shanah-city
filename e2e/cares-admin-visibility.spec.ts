@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { E2E_DATA, E2E_USERS } from "./helpers/e2e-isolated-data";
@@ -9,9 +9,9 @@ const privateRegressionId = "group-private-regression";
 const groupsPath = path.join(E2E_DATA, "groups.json");
 const rolesPath = path.join(E2E_DATA, "pastoral-roles.json");
 
-test("empty Shanah Cares is visible only to Senior Pastor and Admin Group", async ({ browser }) => {
+test("Shanah Cares oversight persists after joining and protects private member management", async ({ browser }) => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Isolated synthetic fixtures only");
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
 
   const originalGroups = readFileSync(groupsPath);
   const originalRoles = readFileSync(rolesPath);
@@ -75,6 +75,7 @@ test("empty Shanah Cares is visible only to Senior Pastor and Admin Group", asyn
 
   try {
     expect((await guest.request.get("/api/groups?id=" + caresId)).status()).toBe(404);
+    expect((await guest.request.get("/api/groups?id=" + caresId + "&memberSearch=1&q=E")).status()).toBe(401);
     const guestPage = await guest.newPage();
     await guestPage.goto("/groups/" + caresId, { waitUntil: "domcontentloaded" });
     await expect(guestPage.getByRole("button", { name: "Open Manage" })).toHaveCount(0);
@@ -93,6 +94,7 @@ test("empty Shanah Cares is visible only to Senior Pastor and Admin Group", asyn
 
     await signIn(leader, THEME_QA_WORKSPACE_LEADER);
     expect((await leader.request.get("/api/groups?id=" + caresId)).status()).toBe(404);
+    expect((await leader.request.get("/api/groups?id=" + caresId + "&memberSearch=1&q=E")).status()).toBeGreaterThanOrEqual(400);
     const leaderPage = await leader.newPage();
     await leaderPage.goto("/groups/" + caresId, { waitUntil: "domcontentloaded" });
     await expect(leaderPage.getByText("404")).toBeVisible();
@@ -135,14 +137,82 @@ test("empty Shanah Cares is visible only to Senior Pastor and Admin Group", asyn
     await expect(pastorPage.getByRole("heading", { name: "Onboarding still needed" })).toBeVisible();
     await expect(pastorPage.getByText("No Shanah Cares leader is assigned yet.")).toBeVisible();
 
-    const added = await admin.request.post("/api/groups", { data: { action: "add-member", groupId: caresId, userId: E2E_USERS.stranger.id } });
+    // Reproduce the exact production report: the Senior Pastor starts off-roster,
+    // adds himself via the UI, and must keep the Manage tab and member search.
+    await pastorPage.goto("/groups/" + caresId, { waitUntil: "domcontentloaded" });
+    await pastorPage.getByRole("button", { name: "Open Manage" }).first().click();
+    await pastorPage.getByPlaceholder("Add by email address").fill(THEME_QA_LEADER.email);
+    await pastorPage.getByRole("button", { name: "Add by email", exact: true }).click();
+    await expect(pastorPage.getByText("Members (1)", { exact: true })).toBeVisible();
+    await expect(pastorPage.getByRole("tab", { name: "Manage" })).toBeVisible();
+    const joinedPastor = (await (await pastor.request.get("/api/groups?id=" + caresId)).json()).group;
+    expect(joinedPastor).toMatchObject({ isMember: true, isAdmin: false, canOverseeCares: true });
+    const search = pastorPage.getByPlaceholder("Search by name or email");
+    await search.fill("E");
+    await expect(pastorPage.getByRole("button", { name: /E2E Stranger/ })).toBeVisible();
+    await pastorPage.getByRole("button", { name: /E2E Stranger/ }).click();
+    await expect(pastorPage.getByText("Members (2)", { exact: true })).toBeVisible();
+    const alreadyAdded = (await (await pastor.request.get("/api/groups?id=" + caresId + "&memberSearch=1&q=E2E%20Stranger")).json()).members;
+    expect(alreadyAdded).toEqual([]);
+    await expect(pastorPage.getByRole("tab", { name: "Manage" })).toBeVisible();
+
+    // In-roster ordinary members may see Cares but cannot search, add or promote.
+    const ordinary = (await (await member.request.get("/api/groups?id=" + caresId)).json()).group;
+    expect(ordinary).toMatchObject({ isMember: true, canOverseeCares: false });
+    await memberPage.goto("/groups/" + caresId, { waitUntil: "domcontentloaded" });
+    await expect(memberPage.getByRole("tab", { name: "Manage" })).toHaveCount(0);
+    expect((await member.request.get("/api/groups?id=" + caresId + "&memberSearch=1&q=E")).status()).toBeGreaterThanOrEqual(400);
+    expect((await member.request.post("/api/groups", { data: { action: "add-member", groupId: caresId, userId: E2E_USERS.partnerA.id } })).status()).toBeGreaterThanOrEqual(400);
+
+    // Admin Group authority must likewise survive adding oneself to the roster.
+    await adminPage.goto("/groups/" + caresId, { waitUntil: "domcontentloaded" });
+    await adminPage.getByRole("button", { name: "Open Manage" }).first().click();
+    await adminPage.getByPlaceholder("Add by email address").fill(THEME_QA_FINANCE_ADMIN.email);
+    await adminPage.getByRole("button", { name: "Add by email", exact: true }).click();
+    await expect(adminPage.getByText("Members (3)", { exact: true })).toBeVisible();
+    await expect(adminPage.getByRole("tab", { name: "Manage" })).toBeVisible();
+    expect((await (await admin.request.get("/api/groups?id=" + caresId)).json()).group).toMatchObject({ isMember: true, canOverseeCares: true });
+    await adminPage.getByPlaceholder("Search by name or email").fill("E2E Partner A");
+    await adminPage.getByRole("button", { name: /E2E Partner A/ }).click();
+    await expect(adminPage.getByText("Members (4)", { exact: true })).toBeVisible();
+
+    // Capture joined-Pastor controls in both themes and viewport widths.
+    const screenshotDir = path.join(process.cwd(), "test-results", "theme-qa", "cares-roster-management");
+    mkdirSync(screenshotDir, { recursive: true });
+    for (const [width, height, viewportName] of [[390, 844, "mobile"], [1280, 900, "desktop"]] as const) {
+      for (const theme of ["light", "dark"] as const) {
+        await pastorPage.setViewportSize({ width, height });
+        await pastorPage.evaluate(value => localStorage.setItem("shanah-app-theme", value), theme);
+        await pastorPage.reload({ waitUntil: "domcontentloaded" });
+        await pastorPage.getByRole("tab", { name: "Manage" }).click();
+        await expect(pastorPage.getByText("Members (4)", { exact: true })).toBeVisible();
+        await expect(pastorPage.getByPlaceholder("Search by name or email")).toBeVisible();
+        await expect(pastorPage.getByRole("button", { name: "Make leader", exact: true }).first()).toBeVisible();
+        await pastorPage.screenshot({ path: path.join(screenshotDir, viewportName + "-" + theme + ".png"), fullPage: true });
+      }
+    }
+    const added = await admin.request.post("/api/groups", { data: { action: "add-member", groupId: caresId, userId: E2E_USERS.partnerB.id } });
     expect(added.status(), await added.text()).toBe(200);
-    const assistant = await admin.request.post("/api/groups", { data: { action: "promote-assistant", groupId: caresId, memberId: E2E_USERS.stranger.id } });
-    expect(assistant.status(), await assistant.text()).toBe(200);
+    await pastorPage.reload({ waitUntil: "domcontentloaded" });
+    await pastorPage.getByRole("tab", { name: "Manage" }).click();
+    const strangerRow = pastorPage.getByText(E2E_USERS.stranger.name, { exact: true }).locator("xpath=../..");
+    await strangerRow.getByRole("button", { name: "Make assistant", exact: true }).click();
+    await expect(strangerRow.getByText(/Assistant leader/)).toBeVisible();
+    await adminPage.reload({ waitUntil: "domcontentloaded" });
+    await adminPage.getByRole("tab", { name: "Manage" }).click();
+    const partnerRow = adminPage.getByText(E2E_USERS.partnerA.name, { exact: true }).locator("xpath=../..");
+    await partnerRow.getByRole("button", { name: "Make leader", exact: true }).click();
+    await expect(partnerRow.getByRole("button", { name: "Make leader", exact: true })).toHaveCount(0);
+    // An ordinary assistant keeps member-management authority but cannot assign leaders.
+    await memberPage.reload({ waitUntil: "domcontentloaded" });
+    await memberPage.getByRole("tab", { name: "Manage" }).click();
+    await expect(memberPage.getByPlaceholder("Search by name or email")).toBeVisible();
+    await expect(memberPage.getByRole("button", { name: "Make leader", exact: true })).toHaveCount(0);
+    expect((await member.request.post("/api/groups", { data: { action: "promote-admin", groupId: caresId, memberId: E2E_USERS.partnerA.id } })).status()).toBeGreaterThanOrEqual(400);
     const promoted = await pastor.request.post("/api/groups", { data: { action: "promote-admin", groupId: caresId, memberId: E2E_USERS.stranger.id } });
     expect(promoted.status(), await promoted.text()).toBe(200);
     expect(((await promoted.json()).group as { members: Array<{ id: string; isAdmin: boolean }> }).members.some(entry => entry.id === E2E_USERS.stranger.id && entry.isAdmin)).toBe(true);
-    const unauthorizedDenied = await leader.request.post("/api/groups", { data: { action: "add-member", groupId: caresId, userId: THEME_QA_FINANCE_ADMIN.id } });
+    const unauthorizedDenied = await leader.request.post("/api/groups", { data: { action: "add-member", groupId: caresId, userId: E2E_USERS.counselor.id } });
     expect(unauthorizedDenied.status()).toBeGreaterThanOrEqual(400);
   } finally {
     writeFileSync(groupsPath, originalGroups);

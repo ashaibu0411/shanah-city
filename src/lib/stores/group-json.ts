@@ -236,12 +236,13 @@ export async function getGroupDetail(groupId: string, userId?: string) {
 
   const summary = toSummary(group, userId);
   const members = await getMemberPreviews(group);
-  const { groupViewerCanAdminister } = await import("@/lib/cares-admin-access-server");
+  const { groupViewerCanAdminister, groupViewerCanOverseeCares } = await import("@/lib/cares-admin-access-server");
 
   return {
     ...summary,
     members,
     canAdminister: await groupViewerCanAdminister(group, userId),
+    canOverseeCares: await groupViewerCanOverseeCares(group, userId),
   } satisfies GroupDetail;
 }
 
@@ -591,7 +592,8 @@ export async function searchGroupMemberCandidates(
   await assertCanManageGroupMembersForGroup(group, actorId, Boolean(options?.actorIsSiteAdmin));
 
   const q = query.trim().toLowerCase();
-  if (q.length < 2) {
+  const { isPrivateCaresGroup } = await import("@/lib/cares-workspace");
+  if (q.length < (isPrivateCaresGroup(group) ? 1 : 2)) {
     return [];
   }
 

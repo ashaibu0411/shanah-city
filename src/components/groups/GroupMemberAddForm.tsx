@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui";
+import { CARES_GROUP_ID } from "@/lib/church-groups";
 
 type MemberCandidate = {
   id: string;
@@ -27,8 +28,10 @@ export function GroupMemberAddForm({
   const [searchLoading, setSearchLoading] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const minimumSearchLength = groupId === CARES_GROUP_ID ? 1 : 2;
+
   useEffect(() => {
-    if (memberSearch.trim().length < 2) {
+    if (memberSearch.trim().length < minimumSearchLength) {
       setCandidates([]);
       return;
     }
@@ -52,9 +55,9 @@ export function GroupMemberAddForm({
     }, 250);
 
     return () => window.clearTimeout(timer);
-  }, [groupId, memberSearch]);
+  }, [groupId, memberSearch, minimumSearchLength]);
 
-  const showResults = memberSearch.trim().length >= 2;
+  const showResults = memberSearch.trim().length >= minimumSearchLength;
 
   const filteredCandidates = useMemo(() => candidates.slice(0, 8), [candidates]);
 

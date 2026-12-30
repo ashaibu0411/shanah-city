@@ -14,6 +14,14 @@ export async function canOverseePrivateCaresGroup(userId: string) {
   return isSeniorPastor({ id: userId });
 }
 
+export async function groupViewerCanOverseeCares(
+  group: Pick<Group, "id" | "category" | "visibility" | "requiresApproval" | "signupVisible" | "isSystem">,
+  userId?: string,
+) {
+  if (!isPrivateCaresGroup(group)) return undefined;
+  return Boolean(userId && await canOverseePrivateCaresGroup(userId));
+}
+
 export async function groupViewerCanAdminister(
   group: Pick<Group, "id" | "category" | "visibility" | "requiresApproval" | "signupVisible" | "isSystem" | "adminIds" | "assistantAdminIds">,
   userId?: string,
