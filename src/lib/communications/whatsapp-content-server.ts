@@ -70,7 +70,7 @@ export async function listWhatsAppContentTemplates(userId: string) {
       sending: false,
     };
   });
-  return { templates, workflows, canEdit: access.canManageTemplates };
+  return { templates, workflows, canEdit: access.canManageTemplates, canRunControlledTest: access.role === "senior_pastor" };
 }
 
 async function requireEditor(userId: string) {

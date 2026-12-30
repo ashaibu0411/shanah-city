@@ -57,6 +57,10 @@ export async function GET(request: Request) {
       const { listWhatsAppContentTemplates } = await import("@/lib/communications/whatsapp-content-server");
       return NextResponse.json(await listWhatsAppContentTemplates(current.user.id));
     }
+    if (view === "whatsapp-controlled-test") {
+      const { prepareWhatsAppControlledTest } = await import("@/lib/communications/whatsapp-controlled-test-server");
+      return NextResponse.json(await prepareWhatsAppControlledTest(current.user.id, url.searchParams.get("key") ?? ""));
+    }
     if (view === "preferences") {
       const { preferenceSummary } = await import("@/lib/communications/whatsapp-content-server");
       return NextResponse.json(await preferenceSummary(current.user.id));
@@ -144,7 +148,15 @@ export async function POST(request: Request) {
       if (body.action === "whatsapp-template-sync") return NextResponse.json(await content.syncWhatsAppContentDraft(current.user.id, String(body.key ?? "")));
       if (body.action === "whatsapp-template-sync-all") return NextResponse.json(await content.syncAllWhatsAppContent(current.user.id));
       if (body.action === "whatsapp-template-workflow") return NextResponse.json(await content.setWhatsAppWorkflow(current.user.id, String(body.key ?? ""), body.enabled === true));
-      return NextResponse.json({ willSend: false, message: "A controlled test needs a separate Senior Pastor authorization. Nothing was sent." });
+      const { sendWhatsAppControlledTest } = await import("@/lib/communications/whatsapp-controlled-test-server");
+      return NextResponse.json(await sendWhatsAppControlledTest(current.user.id, {
+        key: String(body.key ?? ""),
+        phone: String(body.phone ?? ""),
+        idempotencyKey: String(body.idempotencyKey ?? ""),
+        confirmRecipient: body.confirmRecipient === true,
+        confirmSend: body.confirmSend === true,
+        confirmResend: body.confirmResend === true,
+      }));
     }
     if (body.action === "settings") return NextResponse.json({ setting: await saveCommunicationSettings(current.user.id, Number(body.spendLimitCents)) });
     return NextResponse.json({ error: "That action is not available." }, { status: 400 });

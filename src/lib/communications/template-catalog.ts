@@ -65,6 +65,7 @@ export function templateCategoryLabel(category: string) {
 export function templateTestLabel(status: string) {
   if (status === "passed") return "Tested";
   if (status === "failed") return "Test failed";
+  if (status === "pending") return "Test pending";
   return "Not tested";
 }
 

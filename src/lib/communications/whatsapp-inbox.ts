@@ -125,6 +125,12 @@ export async function recordWhatsAppStatus(input: { messageSid: string; status: 
     where: { providerMessageSid: input.messageSid },
     data: { status: kidsStatus },
   }).catch(() => null);
+  const { recordWhatsAppControlledTestStatus } = await import("@/lib/communications/whatsapp-controlled-test-server");
+  await recordWhatsAppControlledTestStatus({
+    messageSid: input.messageSid,
+    status,
+    errorCode: input.errorCode,
+  }).catch(() => null);
 }
 
 export async function communicationWhatsAppInbox(userId: string, access: CommunicationsAccess, query: string, selectedPhone = "") {

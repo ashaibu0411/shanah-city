@@ -247,7 +247,7 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
           ) : null}
           {current === "schedule" ? <><Campaigns data={data} loading={loading} canApprove={canApprove} onAction={campaignAction} onEdit={editCampaign} /><ScheduleHistory /></> : null}
           {current === "audience" ? <Audience data={data} loading={loading} audienceKey={audienceKey} onChange={setAudienceKey} /> : null}
-          {current === "templates" ? <><TemplateCenter canEdit={canManageTemplates} preview={sample} /><Templates data={data} loading={loading} canEdit={canManageTemplates} onError={setError} /></> : null}
+          {current === "templates" ? <><TemplateCenter canEdit={canManageTemplates} canRunControlledTest={role === "senior_pastor"} preview={sample} /><Templates data={data} loading={loading} canEdit={canManageTemplates} onError={setError} /></> : null}
           {current === "workflows" ? <WorkflowBoard preview={sample} /> : null}
           {current === "preferences" ? <PreferenceOversight preview={sample} /> : null}
           {current === "history" || current === "delivery" ? <History data={data} loading={loading} canApprove={canApprove} onAction={campaignAction} onEdit={editCampaign} delivery={current === "delivery"} filter={filter} /> : null}
