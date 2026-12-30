@@ -470,9 +470,14 @@ export function GroupDetailView({
   const standardGroupPageClass = showChoirHome ? "min-w-0" : [
     groupsPremium.page,
     "overflow-hidden",
-    isMobileApp
-      ? "-mx-4 -mt-4"
-      : "rounded-[1.5rem] border border-night-900/8 shadow-[0_8px_32px_rgba(15,23,42,0.06)]",
+    // Cares keeps a bounded, consistent group card on both SSR and mobile.
+    // The mobile shell's initial client value may differ from the server;
+    // negative margins also exceed the phone shell's 14px horizontal inset.
+    isCaresGroup
+      ? "max-w-full rounded-[1.5rem] border border-night-900/8 shadow-[0_8px_32px_rgba(15,23,42,0.06)]"
+      : isMobileApp
+        ? "-mx-4 -mt-4"
+        : "rounded-[1.5rem] border border-night-900/8 shadow-[0_8px_32px_rgba(15,23,42,0.06)]",
   ]
     .filter(Boolean)
     .join(" ");

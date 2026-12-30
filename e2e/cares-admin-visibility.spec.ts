@@ -226,8 +226,16 @@ test("Shanah Cares oversight persists after joining and protects private member 
           expect(actionBox!.height).toBeGreaterThanOrEqual(44);
           expect(actionBox!.y + actionBox!.height).toBeLessThan(navBox!.y);
         }
-        expect(await pastorPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
         await pastorPage.screenshot({ path: prefix + "-roster.png" });
+        const layout = await pastorPage.evaluate(() => ({
+          viewport: window.innerWidth,
+          document: document.documentElement.scrollWidth,
+          overflowing: Array.from(document.querySelectorAll("main *")).filter(el => {
+            const rect = el.getBoundingClientRect();
+            return rect.width > 0 && (rect.left < -1 || rect.right > window.innerWidth + 1);
+          }).slice(0, 12).map(el => ({ tag: el.tagName, className: el.getAttribute("class"), width: el.getBoundingClientRect().width })),
+        }));
+        expect(layout.document, JSON.stringify(layout)).toBeLessThanOrEqual(layout.viewport);
       }
     }
     collectingVisualDiagnostics = false;
