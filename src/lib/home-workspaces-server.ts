@@ -13,6 +13,7 @@ import { getAskShepherdDefaultDepartment, isApprovedMinistryLeader, resolveAskSh
 import { getPastoralRoleAssignments } from "@/lib/pastoral-roles-server";
 import { visionAccessibleMinistries } from "@/lib/vision-workspace-access";
 import { CARES_GROUP_ID, isPrivateCaresGroup } from "@/lib/cares-workspace";
+import { isSeniorPastor } from "@/lib/marriage-counselor-assignment-authority";
 
 import { seniorPastorHomeWorkspaces, type HomeWorkspace } from "@/lib/senior-pastor-workspaces";
 export type { HomeWorkspace } from "@/lib/senior-pastor-workspaces";
@@ -51,7 +52,10 @@ export function visionKeyForMinistryGroup(groupId: string): string | undefined {
 export async function getAssignedMinistryWorkspace(user: PublicMember, groupId: string) {
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(groupId)) return null;
   const group = (await getGroups().catch(() => [])).find(item => item.id === groupId);
-  if (!group || !isAssignedMinistryLeader(group, user.id)) return null;
+  if (!group) return null;
+  // Pastoral oversight can open the private Cares workspace before a leader is assigned.
+  if (isPrivateCaresGroup(group) && await isSeniorPastor(user).catch(() => false)) return group;
+  if (!isAssignedMinistryLeader(group, user.id)) return null;
   if (await isMemberTrainingRequired(user.id, group).catch(() => true)) return null;
   return group;
 }
@@ -78,9 +82,12 @@ export async function getHomeWorkspaces(user: PublicMember): Promise<HomeWorkspa
     { id: getConfiguredFrontLinersGroupId(), path: "/frontliners", label: "FrontLiners", description: "Service teams and scheduling", iconPath: "/groups", allowed: async () => { const p = await getFrontLinersPermissions(user); return p.canAccessFrontLiners && p.canManageFrontLiners; } },
     { id: getConfiguredFollowUpGroupId(), path: "/follow-up/guests", label: "Follow-Up Workspace", description: "Guest follow-up and assignments", iconPath: "/groups", allowed: async () => { const p = await getFollowUpPermissions(user); return p.canAccessFollowUp && p.canManageFollowUp; } },
   ];
-  const assignments = groups.filter(group => isAssignedMinistryLeader(group, user.id));
+  const assignments = groups.filter(group =>
+    isAssignedMinistryLeader(group, user.id) || (owner && isPrivateCaresGroup(group)),
+  );
   const visible = (await Promise.all(assignments.map(async group => {
-    if (await isMemberTrainingRequired(user.id, group).catch(() => true)) return null;
+    const caresOversight = owner && isPrivateCaresGroup(group) && !isAssignedMinistryLeader(group, user.id);
+    if (!caresOversight && await isMemberTrainingRequired(user.id, group).catch(() => true)) return null;
     if (isPrivateCaresGroup(group)) {
       return { path: ministryWorkspacePath(group.id), label: "Shanah Cares", description: "Community outreach and anonymous impact", iconPath: "/groups" };
     }

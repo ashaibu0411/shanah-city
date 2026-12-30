@@ -38,9 +38,37 @@ export default async function DepartmentWorkspaces({ searchParams }: { searchPar
   if (group && isPrivateCaresGroup(group)) {
     const actor = await performanceActor("cares");
     const groupHref = "/groups/" + encodeURIComponent(group.id);
+    const hasLeader = group.adminIds.length > 0;
+    const hasMembers = group.memberIds.length > 0;
+    const assignmentCount = actor.plan
+      ? await prisma.visionAssignment.count({ where: { planId: actor.plan.id } }).catch(() => 0)
+      : 0;
+    const target = actor.plan
+      ? await prisma.visionPerformanceTarget.findUnique({ where: { planId: actor.plan.id }, select: { values: true } }).catch(() => null)
+      : null;
+    const targetValues = target?.values && typeof target.values === "object" && !Array.isArray(target.values)
+      ? Object.keys(target.values as Record<string, unknown>)
+      : [];
+    const missingOnboarding = [
+      !hasMembers ? "No members have been added yet." : null,
+      !hasLeader ? "No Shanah Cares leader is assigned yet." : null,
+      !actor.plan ? "The 2027 Shanah Cares vision plan is not available yet." : null,
+      actor.plan && assignmentCount === 0 ? "No Shanah Cares vision assignment has been made yet." : null,
+      actor.plan && targetValues.length === 0 ? "Community impact targets have not been set yet." : null,
+    ].filter((item): item is string => Boolean(item));
     return <main className="directory-page dw-page dw-ministry-home pb-24">
       <Link className="dw-back" href="/">← My Workspaces</Link>
       <header className="dw-header"><p className="dw-muted">Leadership workspace</p><h1>Shanah Cares</h1><p>2027 · Year of Expansion</p></header>
+      {isOwner && missingOnboarding.length > 0 ? <section className="dw-panel" aria-label="Shanah Cares onboarding">
+        <h2>Onboarding still needed</h2>
+        <p className="dw-muted">Assign leadership through the existing group and vision tools. Nothing is assigned automatically.</p>
+        <ul className="dw-list">{missingOnboarding.map(item => <li key={item}><div><strong>{item}</strong></div></li>)}</ul>
+        <div className="dw-links dw-ministry-links">
+          <Link href={groupHref+"?manage=1"}><div><strong>Assign members and leaders</strong><p className="dw-muted">Open the private group Manage tab</p></div><span aria-hidden="true">→</span></Link>
+          {actor.plan ? <Link href={"/leadership/vision/"+encodeURIComponent(actor.plan.id)}><div><strong>Vision assignment</strong><p className="dw-muted">Use the existing Shanah Cares vision workflow</p></div><span aria-hidden="true">→</span></Link> : null}
+          <Link href={performancePath("cares")}><div><strong>Community impact targets</strong><p className="dw-muted">Set numeric outreach targets after assignment</p></div><span aria-hidden="true">→</span></Link>
+        </div>
+      </section> : null}
       <section className="dw-panel dw-ministry-vision" aria-label="Ministry performance">
         <h2>Community outreach &amp; impact</h2>
         <p className="dw-muted">Report anonymous service totals, volunteer hours, initiatives and supplies. No beneficiary records, private care notes or financial transactions belong here.</p>

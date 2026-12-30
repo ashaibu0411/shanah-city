@@ -31,6 +31,7 @@ import { GroupResourcesPanel } from "@/components/groups/GroupResourcesPanel";
 import { Button, Card } from "@/components/ui";
 import {
   groupHasEmbeddedCalendar,
+  CARES_GROUP_ID,
   FOLLOW_UP_GROUP_ID,
   SHANAH_POWER_COUPLES_GROUP_ID,
   unavailabilityCalendarGroupForId,
@@ -208,12 +209,14 @@ export function GroupDetailView({
   );
   const leaderNames = groupLeaders.map((leader) => leader.name);
 
-  const siteAdminGroupOverride = permissions.canManageAdmin && !detail.isMember;
+  const isCaresGroup = detail.id === CARES_GROUP_ID;
+  const siteAdminGroupOverride = (permissions.canManageAdmin || Boolean(detail.canAdminister)) && !detail.isMember;
   const canManageMembers =
     Boolean(user) &&
     (detail.isAdmin || detail.isAssistantLeader || siteAdminGroupOverride);
   const canManageLeadership =
     Boolean(user) && (detail.isAdmin || siteAdminGroupOverride);
+  const caresNeedsOnboarding = isCaresGroup && (detail.members.length === 0 || !detail.members.some((member) => member.isAdmin));
   const isSiteAdminManaging = siteAdminGroupOverride;
   const showManageTab =
     (canManageMembers || isSiteAdminManaging) && !detail.trainingPending;
@@ -410,9 +413,18 @@ export function GroupDetailView({
       <div className="space-y-3">
         {isFollowUpGroup && <Button href="/follow-up" className="w-full">Open Follow-Up Ministry</Button>}
         {isPowerCouplesGroup ? null : (
-          <p className="rounded-xl bg-sand-100 px-3 py-2 text-sm text-night-800">
-            Open Manage to add members and assign a group leader.
-          </p>
+          <div className="space-y-2">
+            <p className="rounded-xl bg-sand-100 px-3 py-2 text-sm text-night-800 dark:bg-[var(--color-bg-muted)] dark:text-sand-200">
+              {caresNeedsOnboarding
+                ? "No leadership or membership has been assigned. Open Manage to add the first member, then assign a leader. Shanah Cares stays private and hidden from signup."
+                : "Open Manage to add members and assign a group leader."}
+            </p>
+            {isCaresGroup ? (
+              <Button className="w-full" onClick={() => openManageSection("members")}>
+                Open Manage
+              </Button>
+            ) : null}
+          </div>
         )}
       </div>
     ) : (
@@ -547,6 +559,20 @@ export function GroupDetailView({
             ← Back to Couples Hub home
           </button>
         ) : null}
+        {isCaresGroup && isSiteAdminManaging && !hasMemberAccess && user && detailSection === "overview" ? (
+          <GroupPremiumStackCard>
+            <GroupPremiumSectionLabel>Shanah Cares onboarding</GroupPremiumSectionLabel>
+            <p className="mt-3 text-sm leading-relaxed text-night-700 dark:text-sand-200">
+              {caresNeedsOnboarding
+                ? "This private outreach team has no assigned leadership yet. Add the first member, then promote a leader or assistant. Do not add beneficiary records here."
+                : "You can administer this private group without joining it. Membership stays hidden from signup."}
+            </p>
+            <Button className="mt-4 w-full" onClick={() => openManageSection("members")}>
+              Open Manage
+            </Button>
+          </GroupPremiumStackCard>
+        ) : null}
+
         {detail.trainingPending && user && !showReadinessFlow ? (
           <GroupPremiumStackCard>
             <GroupPremiumSectionLabel>Before you serve</GroupPremiumSectionLabel>

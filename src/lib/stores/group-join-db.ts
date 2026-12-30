@@ -1,9 +1,10 @@
 import { prisma } from "@/lib/db";
 import { getUserById } from "@/lib/auth-server";
 import { isAdminGroupMember } from "@/lib/admin-access-server";
-import { isAdminManagedOnlyGroup, isSignupGroupOption, isStaffManagedMinistryGroup } from "@/lib/church-groups";
+import { CARES_GROUP_ID, isAdminManagedOnlyGroup, isSignupGroupOption, isStaffManagedMinistryGroup } from "@/lib/church-groups";
 import { canManageStaffOnlyGroups } from "@/lib/group-staff-access-server";
-import { assertStaffManagedGroupNotSelfServe } from "@/lib/group-visibility-server";
+import { assertStaffManagedGroupNotSelfServe, canUserViewGroup } from "@/lib/group-visibility-server";
+import { isSeniorPastor } from "@/lib/marriage-counselor-assignment-authority";
 import { isGroupAdmin, isGroupMember } from "@/lib/group-admin-utils";
 import { getReadinessJoinPolicy } from "@/lib/ministry-readiness-server";
 import { getPublicDisplayName } from "@/lib/member-display-name";
@@ -46,6 +47,9 @@ async function canReviewJoinRequest(reviewerId: string, groupId: string) {
     return canManageStaffOnlyGroups(reviewerId);
   }
   if (await isAdminGroupMember(reviewerId)) {
+    return true;
+  }
+  if (groupId === CARES_GROUP_ID && await isSeniorPastor({ id: reviewerId })) {
     return true;
   }
   const groups = await getGroups();
@@ -100,6 +104,10 @@ export async function requestGroupJoin(
   }
 
   assertStaffManagedGroupNotSelfServe(group);
+
+  if (group.id === CARES_GROUP_ID && !(await canUserViewGroup(group, user.id))) {
+    throw new Error("Group not found.");
+  }
 
   if (isGroupMember(group, user.id)) {
     return { status: "member" as const, groupName: group.name };

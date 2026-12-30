@@ -77,6 +77,8 @@ export type GroupDetail = GroupSummary & {
   members: GroupMemberPreview[];
   /** True for the signed-in viewer when they must complete training before group access. */
   trainingPending?: boolean;
+  /** True when the viewer may add members or assign leaders without being on the roster. */
+  canAdminister?: boolean;
 };
 
 export type GroupChatMessage = {
