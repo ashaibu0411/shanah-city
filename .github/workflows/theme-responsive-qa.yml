@@ -35,7 +35,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: >-
-          npm run test:theme:qa:browser -- theme-responsive-qa.spec.ts public-visitor-qa.spec.ts vision-document-format.spec.ts
+          npm run test:theme:qa:browser -- theme-responsive-qa.spec.ts public-visitor-qa.spec.ts vision-document-format.spec.ts whatsapp-test-diagnostics.spec.ts
           --grep-invert '(Kids teacher overview and curriculum library are easy to reach|My Workspaces is read-only and limited to current leader assignments and delegated Finance roles)$'
         env:
           THEME_QA_SCOPE: critical

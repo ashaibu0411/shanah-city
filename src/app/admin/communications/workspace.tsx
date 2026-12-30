@@ -7,6 +7,7 @@ import { SaveChurchContact } from "@/components/communications/SaveChurchContact
 import { Composer, type MemberHit, type Review } from "./composer";
 import { sampleWhatsApp, WhatsAppInbox } from "./whatsapp-inbox";
 import { PreferenceOversight, TemplateCenter, WorkflowBoard } from "./template-center";
+import { WhatsAppTestHistory } from "./whatsapp-test-history";
 import "./communications.css";
 
 const SECTIONS = ["", "compose", "schedule", "audience", "templates", "history", "consent", "delivery", "usage", "settings", "sms", "push", "email", "whatsapp", "kids", "finance", "workflows", "preferences"] as const;
@@ -250,7 +251,7 @@ export default function CommunicationsWorkspace({ section, role, canApprove, can
           {current === "templates" ? <><TemplateCenter canEdit={canManageTemplates} canRunControlledTest={role === "senior_pastor"} preview={sample} /><Templates data={data} loading={loading} canEdit={canManageTemplates} onError={setError} /></> : null}
           {current === "workflows" ? <WorkflowBoard preview={sample} /> : null}
           {current === "preferences" ? <PreferenceOversight preview={sample} /> : null}
-          {current === "history" || current === "delivery" ? <History data={data} loading={loading} canApprove={canApprove} onAction={campaignAction} onEdit={editCampaign} delivery={current === "delivery"} filter={filter} /> : null}
+          {current === "history" || current === "delivery" ? <History data={data} loading={loading} canApprove={canApprove} onAction={campaignAction} onEdit={editCampaign} delivery={current === "delivery"} filter={filter} seniorPastor={role === "senior_pastor"} sample={sample} /> : null}
           {current === "consent" ? <Consent data={data} loading={loading} query={query} onQuery={setQuery} filter={filter} /> : null}
           {current === "usage" ? <Usage data={data} loading={loading} /> : null}
           {current === "whatsapp" ? <WhatsAppInbox preview={sample ? sampleWhatsApp : undefined} /> : CHANNEL_COPY[current] ? <ChannelPage id={current} /> : null}
@@ -537,7 +538,10 @@ function Campaigns({ data, loading, canApprove, onAction, onEdit }: { data: Reco
   );
 }
 
-function History({ data, loading, canApprove, onAction, onEdit, delivery, filter }: { data: Record<string, unknown>; loading: boolean; canApprove: boolean; onAction: (action: CampaignAction, id: string) => void; onEdit: (row: CampaignRow) => void; delivery: boolean; filter: string }) {
+function History({ data, loading, canApprove, onAction, onEdit, delivery, filter, seniorPastor, sample }: { data: Record<string, unknown>; loading: boolean; canApprove: boolean; onAction: (action: CampaignAction, id: string) => void; onEdit: (row: CampaignRow) => void; delivery: boolean; filter: string; seniorPastor: boolean; sample: boolean }) {
+  const [channel, setChannel] = useState("all");
+  const showSms = !seniorPastor || channel !== "whatsapp";
+  const showWhatsApp = seniorPastor && channel !== "sms";
   const all = Array.isArray(data.messages) ? data.messages as { id: string; purpose: string; status: string; phone: string; messageSid: string | null; segments: number; errorCode: string | null }[] : [];
   const messages = all.filter((row) => !filter || (filter === "failed" ? row.status === "failed" || row.status === "undelivered" : row.status === filter));
   const title = filter === "delivered" ? "Delivered messages" : filter === "failed" ? "Failed messages" : delivery ? "Delivery reports" : "Message history";
@@ -545,8 +549,12 @@ function History({ data, loading, canApprove, onAction, onEdit, delivery, filter
     <section className="comm-page">
       <h2>{title}</h2>
       <p className="comm-muted">Sent and delivered are separate. A carrier acceptance is not delivery. Permanent failures are not retried.</p>
-      {loading && messages.length === 0 ? <p>Loading messages</p> : null}
-      {([
+      {seniorPastor ? <label className="comm-field">Channel<select value={channel} onChange={(event) => setChannel(event.target.value)}>
+        <option value="all">All channels</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option>
+      </select></label> : null}
+      {showSms && loading && messages.length === 0 ? <p>Loading messages</p> : null}
+      {showWhatsApp ? <WhatsAppTestHistory filter={filter} sample={sample} /> : null}
+      {showSms && ([
         ["sms", "SMS", (purpose: string) => !purpose.startsWith("kids") && !purpose.startsWith("finance") && !purpose.startsWith("whatsapp")],
         ["whatsapp", "WhatsApp", (purpose: string) => purpose.startsWith("whatsapp")],
         ["kids", "Kids Ministry", (purpose: string) => purpose.startsWith("kids")],
@@ -565,8 +573,8 @@ function History({ data, loading, canApprove, onAction, onEdit, delivery, filter
           </li>
         ))}</ul></div>;
       })}
-      {!loading && messages.length === 0 ? <p>No messages match this report.</p> : null}
-      <Campaigns data={data} loading={loading} canApprove={canApprove} onAction={onAction} onEdit={onEdit} />
+      {showSms && !loading && messages.length === 0 ? <p>No SMS messages match this report.</p> : null}
+      {showSms ? <Campaigns data={data} loading={loading} canApprove={canApprove} onAction={onAction} onEdit={onEdit} /> : null}
     </section>
   );
 }

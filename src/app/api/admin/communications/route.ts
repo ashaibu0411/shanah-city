@@ -57,6 +57,14 @@ export async function GET(request: Request) {
       const { listWhatsAppContentTemplates } = await import("@/lib/communications/whatsapp-content-server");
       return NextResponse.json(await listWhatsAppContentTemplates(current.user.id));
     }
+    if (view === "whatsapp-test-history" || view === "whatsapp-test-provider") {
+      if (current.access.role !== "senior_pastor") return NextResponse.json({ error: "Senior Pastor access required." }, { status: 403 });
+      const tests = await import("@/lib/communications/whatsapp-controlled-test-server");
+      const response = view === "whatsapp-test-history"
+        ? { tests: await tests.listWhatsAppControlledTests(current.user.id) }
+        : { provider: await tests.lookupWhatsAppControlledTest(current.user.id, url.searchParams.get("id") ?? "") };
+      return NextResponse.json(response, { headers: { "Cache-Control": "private, no-store" } });
+    }
     if (view === "whatsapp-controlled-test") {
       const { prepareWhatsAppControlledTest } = await import("@/lib/communications/whatsapp-controlled-test-server");
       return NextResponse.json(await prepareWhatsAppControlledTest(current.user.id, url.searchParams.get("key") ?? ""));

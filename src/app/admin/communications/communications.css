@@ -635,3 +635,8 @@ html.dark .tmpl-failed { color: #e7c98a; }
   .tmpl-back { display: none; }
   .tmpl-index { border-right: 1px solid var(--comm-line); }
 }
+
+/* Controlled WhatsApp delivery diagnostics share existing communications tokens. */
+.comm-test-diagnostic { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.comm-test-diagnostic p { margin: 0; }
+.comm-test-diagnostic .comm-button { min-height: 44px; margin: 4px 0; max-width: 100%; white-space: normal; justify-self: start; }
