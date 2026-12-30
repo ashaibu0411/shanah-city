@@ -1,5 +1,6 @@
 import { isAdminGroupMember } from "@/lib/admin-access-server";
-import { isAdminManagedOnlyGroup, isStaffManagedMinistryGroup } from "@/lib/church-groups";
+import { CARES_GROUP_ID, isAdminManagedOnlyGroup, isStaffManagedMinistryGroup } from "@/lib/church-groups";
+import { isSeniorPastor } from "@/lib/marriage-counselor-assignment-authority";
 import {
   assertCanManageGroupLeadership,
   assertCanManageGroupMembers,
@@ -37,6 +38,9 @@ export async function assertCanManageGroupMembersForGroup(
     await assertCanManageStaffOnlyGroup(actorId, group.id);
     return;
   }
+  if (group.id === CARES_GROUP_ID) {
+    if (actorIsSiteAdmin || await isSeniorPastor({ id: actorId })) return;
+  }
   assertCanManageGroupMembers(group, actorId, actorIsSiteAdmin);
 }
 
@@ -48,6 +52,9 @@ export async function assertCanManageGroupLeadershipForGroup(
   if (isStaffManagedMinistryGroup(group.id)) {
     await assertCanManageStaffOnlyGroup(actorId, group.id);
     return;
+  }
+  if (group.id === CARES_GROUP_ID) {
+    if (actorIsSiteAdmin || await isSeniorPastor({ id: actorId })) return;
   }
   assertCanManageGroupLeadership(group, actorId, actorIsSiteAdmin);
 }

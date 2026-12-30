@@ -10,6 +10,8 @@ import {
 } from "@/lib/church-groups";
 import { canManageStaffOnlyGroups } from "@/lib/group-staff-access-server";
 import { isAdminGroupMember } from "@/lib/admin-access-server";
+import { isPrivateCaresGroup } from "@/lib/cares-workspace";
+import { canOverseePrivateCaresGroup } from "@/lib/cares-admin-access-server";
 
 function canViewOpenOrMemberGroup(group: Group, userId?: string) {
   if (group.visibility === "public") {
@@ -26,6 +28,20 @@ function canViewOpenOrMemberGroup(group: Group, userId?: string) {
 }
 
 export async function canUserViewGroup(group: Group, userId?: string) {
+  if (isPrivateCaresGroup(group)) {
+    if (!userId) {
+      return false;
+    }
+    if (
+      isGroupMember(group, userId) ||
+      isGroupAdmin(group, userId) ||
+      isGroupAssistantLeader(group, userId)
+    ) {
+      return true;
+    }
+    return canOverseePrivateCaresGroup(userId);
+  }
+
   if (isAdminManagedOnlyGroup(group.id)) {
     if (!userId) {
       return false;

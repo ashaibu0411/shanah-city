@@ -267,9 +267,11 @@ export async function getGroupDetail(groupId: string, userId?: string) {
 
   const summary = toSummary(group, userId);
   const members = await getMemberPreviews(group);
+  const { groupViewerCanAdminister } = await import("@/lib/cares-admin-access-server");
   return {
     ...summary,
     members,
+    canAdminister: await groupViewerCanAdminister(group, userId),
   } satisfies GroupDetail;
 }
 

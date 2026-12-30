@@ -100,7 +100,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:theme:qa:browser -- ministry-performance-expansion.spec.ts
+      - run: npm run test:theme:qa:browser -- ministry-performance-expansion.spec.ts cares-admin-visibility.spec.ts
         env:
           THEME_QA_SCOPE: critical
       - uses: actions/upload-artifact@v4

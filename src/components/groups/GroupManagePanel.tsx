@@ -15,7 +15,7 @@ import { ExternalLink } from "@/components/ui";
 import { getCampus } from "@/lib/site";
 import { remainingAdminCount } from "@/lib/group-admin-utils";
 import { groupUsesServiceRoster } from "@/lib/group-roster-types";
-import { SHANAH_POWER_COUPLES_GROUP_ID } from "@/lib/church-groups";
+import { CARES_GROUP_ID, SHANAH_POWER_COUPLES_GROUP_ID } from "@/lib/church-groups";
 import { groupRequiresMinistryReadiness } from "@/lib/ministry-readiness-types";
 import type { GroupDetail, GroupMemberPreview } from "@/lib/group-types";
 import { groupCategoryLabels } from "@/lib/group-types";
@@ -251,8 +251,17 @@ export function GroupManagePanel({
           ) : null}
 
           {detail.members.length === 0 ? (
-            <p className="mt-3 text-sm text-night-500">No members to show yet.</p>
-          ) : (
+            <p className="mt-3 text-sm text-night-500">
+              {detail.id === CARES_GROUP_ID
+                ? "No leadership or membership has been assigned. Add the first member, then make that person a leader or assistant. This private group stays hidden from signup."
+                : "No members to show yet."}
+            </p>
+          ) : detail.id === CARES_GROUP_ID && !detail.members.some((member) => member.isAdmin) ? (
+            <p className="mt-3 text-sm text-night-500">
+              No Shanah Cares leader is assigned yet. Promote a current member to leader before the team can open the leadership workspace.
+            </p>
+          ) : null}
+          {detail.members.length === 0 ? null : (
             <div className="mt-3 space-y-2">
               {detail.members.map((member) => {
                 const canManageMember = canManageMembers && member.id !== userId;
