@@ -41,6 +41,7 @@ import { YoungAdultsHubDashboard } from "@/components/groups/YoungAdultsHubDashb
 import { GroupMinistryPrayerPanel } from "@/components/groups/GroupMinistryPrayerPanel";
 import { isReportableMinistryGroup } from "@/lib/ministry-report-types";
 import type { GroupDetail } from "@/lib/group-types";
+import { isPrivateCaresGroup } from "@/lib/cares-workspace";
 import type { GroupDashboardQuickAction } from "@/lib/group-dashboard-types";
 import type { MinistryReadinessPublicPack } from "@/lib/ministry-readiness-types";
 import { MinistryReadinessFlow } from "@/components/groups/MinistryReadinessFlow";
@@ -210,12 +211,19 @@ export function GroupDetailView({
   const leaderNames = groupLeaders.map((leader) => leader.name);
 
   const isCaresGroup = detail.id === CARES_GROUP_ID;
-  const siteAdminGroupOverride = (permissions.canManageAdmin || Boolean(detail.canAdminister)) && !detail.isMember;
+  // Cares oversight is independent of joining the roster. Keep the existing
+  // non-member override for every other group, and do not elevate assistants
+  // to leader-assignment authority merely because they can manage members.
+  const privateCares = isPrivateCaresGroup(detail);
+  const caresOverseerOverride = privateCares && detail.canOverseeCares === true;
+  const siteAdminGroupOverride =
+    !detail.isMember &&
+    (privateCares ? caresOverseerOverride : (permissions.canManageAdmin || Boolean(detail.canAdminister)));
   const canManageMembers =
     Boolean(user) &&
-    (detail.isAdmin || detail.isAssistantLeader || siteAdminGroupOverride);
+    (detail.isAdmin || detail.isAssistantLeader || siteAdminGroupOverride || caresOverseerOverride);
   const canManageLeadership =
-    Boolean(user) && (detail.isAdmin || siteAdminGroupOverride);
+    Boolean(user) && (detail.isAdmin || siteAdminGroupOverride || caresOverseerOverride);
   const caresNeedsOnboarding = isCaresGroup && (detail.members.length === 0 || !detail.members.some((member) => member.isAdmin));
   const isSiteAdminManaging = siteAdminGroupOverride;
   const showManageTab =
@@ -462,9 +470,14 @@ export function GroupDetailView({
   const standardGroupPageClass = showChoirHome ? "min-w-0" : [
     groupsPremium.page,
     "overflow-hidden",
-    isMobileApp
-      ? "-mx-4 -mt-4"
-      : "rounded-[1.5rem] border border-night-900/8 shadow-[0_8px_32px_rgba(15,23,42,0.06)]",
+    // Cares keeps a bounded, consistent group card on both SSR and mobile.
+    // The mobile shell's initial client value may differ from the server;
+    // negative margins also exceed the phone shell's 14px horizontal inset.
+    isCaresGroup
+      ? "max-w-full rounded-[1.5rem] border border-night-900/8 shadow-[0_8px_32px_rgba(15,23,42,0.06)]"
+      : isMobileApp
+        ? "-mx-4 -mt-4"
+        : "rounded-[1.5rem] border border-night-900/8 shadow-[0_8px_32px_rgba(15,23,42,0.06)]",
   ]
     .filter(Boolean)
     .join(" ");

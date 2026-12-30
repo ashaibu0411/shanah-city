@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui";
+import { CARES_GROUP_ID } from "@/lib/church-groups";
 
 type MemberCandidate = {
   id: string;
@@ -27,8 +28,11 @@ export function GroupMemberAddForm({
   const [searchLoading, setSearchLoading] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const isCares = groupId === CARES_GROUP_ID;
+  const minimumSearchLength = isCares ? 1 : 2;
+
   useEffect(() => {
-    if (memberSearch.trim().length < 2) {
+    if (memberSearch.trim().length < minimumSearchLength) {
       setCandidates([]);
       return;
     }
@@ -52,9 +56,9 @@ export function GroupMemberAddForm({
     }, 250);
 
     return () => window.clearTimeout(timer);
-  }, [groupId, memberSearch]);
+  }, [groupId, memberSearch, minimumSearchLength]);
 
-  const showResults = memberSearch.trim().length >= 2;
+  const showResults = memberSearch.trim().length >= minimumSearchLength;
 
   const filteredCandidates = useMemo(() => candidates.slice(0, 8), [candidates]);
 
@@ -136,13 +140,13 @@ export function GroupMemberAddForm({
                   type="button"
                   disabled={disabled || busy}
                   onClick={() => addMember({ userId: member.id, label: member.name })}
-                  className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left hover:bg-sand-50"
+                  className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left hover:bg-sand-50 ${isCares ? "min-h-11" : ""}`}
                 >
-                  <span>
+                  <span className={isCares ? "min-w-0 break-words" : undefined}>
                     <span className="block text-sm font-medium text-night-900">{member.name}</span>
                     <span className="block text-xs text-night-500">{member.email}</span>
                   </span>
-                  <span className="text-xs font-semibold text-night-700">Add</span>
+                  <span className={`text-xs font-semibold text-night-700 ${isCares ? "shrink-0" : ""}`}>Add</span>
                 </button>
               </li>
             ))}

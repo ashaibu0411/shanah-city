@@ -78,6 +78,7 @@ export function GroupManagePanel({
   const [readinessCompletions, setReadinessCompletions] = useState<
     Array<{ userName: string; agreedAt: string; score: number; totalQuestions: number }>
   >([]);
+  const isCares = detail.id === CARES_GROUP_ID;
   const showRosterEditor = groupUsesServiceRoster(detail) && canManageMembers;
   const showReadinessSection = groupRequiresMinistryReadiness(detail);
 
@@ -189,7 +190,9 @@ export function GroupManagePanel({
         <p className="mt-4 rounded-2xl bg-sand-50/80 px-3.5 py-3 text-xs text-night-600 ring-1 ring-night-900/8 dark:bg-[var(--color-bg-muted)] dark:text-sand-300 dark:ring-white/10">
           {showLeaderReport
             ? "Add members below, publish service rosters, and submit the Report tab each month."
-            : "Add members, assign leaders, and publish service rosters from this tab."}
+            : isCares
+              ? "Add members and assign leaders or assistants from this tab."
+              : "Add members, assign leaders, and publish service rosters from this tab."}
         </p>
       </GroupPremiumStackCard>
 
@@ -238,7 +241,7 @@ export function GroupManagePanel({
           </GroupPremiumSectionLabel>
 
           {canManageMembers ? (
-            <div id="group-member-add" className="mt-4">
+            <div id="group-member-add" className={`mt-4 ${isCares ? "scroll-mt-24" : ""}`}>
               <GroupMemberAddForm
                 groupId={detail.id}
                 disabled={busy}
@@ -316,7 +319,7 @@ export function GroupManagePanel({
                         canRequireTraining ||
                         canRemoveRegular ||
                         canRemoveLeader) ? (
-                        <div className="flex flex-wrap gap-2">
+                        <div className={`flex flex-wrap gap-2 ${isCares ? "max-sm:[&_button]:min-h-[44px] max-sm:[&_button]:rounded-lg max-sm:[&_button]:border max-sm:[&_button]:border-night-900/15 max-sm:[&_button]:px-2 max-sm:[&_button]:no-underline" : ""}`}>
                           {canPromoteLeader ? (
                             <button
                               type="button"
