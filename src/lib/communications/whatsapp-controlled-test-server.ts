@@ -66,6 +66,7 @@ export async function prepareWhatsAppControlledTest(userId: string, key: string)
   await requireSeniorPastor(userId);
   const seed = catalogTemplate(key);
   if (!seed) throw new Error("Choose one of the church templates.");
+  if (seed.submissionHeld) throw new Error("This replacement draft is held for review. Nothing was sent.");
   const current = await prisma.whatsAppContentTemplate.findUnique({ where: { key: seed.key } });
   const body = current?.body || seed.body;
   const preview = controlledTestPreview(body, seed.samples);
@@ -112,6 +113,7 @@ export async function sendWhatsAppControlledTest(userId: string, input: {
   await requireSeniorPastor(userId);
   const seed = catalogTemplate(input.key);
   if (!seed) throw new Error("Choose one of the church templates.");
+  if (seed.submissionHeld) throw new Error("This replacement draft is held for review. Nothing was sent.");
   const idempotencyKey = controlledTestIdempotencyKey(input.idempotencyKey);
   if (!idempotencyKey) throw new Error("Preview the controlled test again before sending.");
   const phone = normalizeUsPhone(input.phone);
