@@ -1,4 +1,4 @@
-import { catalogTemplate, interpretProviderApproval, previewTemplate, templateBodyError, TWILIO_CONTENT_CONSOLE, whatsAppSubmissionIssues, type CatalogTemplate } from "@/lib/communications/template-catalog";
+import { catalogTemplate, normalizeProviderCategory, whatsAppCategoryBlockReason, interpretProviderApproval, previewTemplate, templateBodyError, TWILIO_CONTENT_CONSOLE, whatsAppSubmissionIssues, type CatalogTemplate } from "@/lib/communications/template-catalog";
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -120,31 +120,32 @@ export async function requestProviderTemplate(input: {
 }
 
 export const PROVIDER_SYNC_UNAVAILABLE = "Twilio did not return an approval status.";
+export const PROVIDER_CATEGORY_UNAVAILABLE = "Twilio did not return a recognized WhatsApp category.";
 
 /** A failed provider read is not an approval status. Pending is only a status Twilio actually returned. */
 export function providerSyncOutcome(input: { httpOk: boolean; payload: unknown; providerSid: string }) {
-  if (!input.httpOk) {
-    return { status: "draft" as const, reason: null, syncError: PROVIDER_SYNC_UNAVAILABLE };
-  }
-  const interpreted = interpretProviderApproval({
-    ...(input.payload && typeof input.payload === "object" ? input.payload as Record<string, unknown> : {}),
-    sid: input.providerSid,
-  });
-  if (interpreted.status === "approved" || interpreted.status === "pending" || interpreted.status === "rejected") {
-    return { status: interpreted.status, reason: interpreted.reason, syncError: null };
-  }
-  return { status: "draft" as const, reason: null, syncError: PROVIDER_SYNC_UNAVAILABLE };
+  const failure = (syncError: string) => ({ status: "draft" as const, reason: null, providerCategory: null, syncError });
+  if (!input.httpOk || !input.payload || typeof input.payload !== "object") return failure(PROVIDER_SYNC_UNAVAILABLE);
+  const payload = input.payload as Record<string, unknown>;
+  if (typeof payload.sid !== "string" || payload.sid !== input.providerSid) return failure(PROVIDER_SYNC_UNAVAILABLE);
+  const whatsapp = payload.whatsapp && typeof payload.whatsapp === "object" ? payload.whatsapp as Record<string, unknown> : null;
+  const interpreted = interpretProviderApproval(payload);
+  if (interpreted.status !== "approved" && interpreted.status !== "pending" && interpreted.status !== "rejected") return failure(PROVIDER_SYNC_UNAVAILABLE);
+  const providerCategory = normalizeProviderCategory(whatsapp?.category);
+  if (!providerCategory) return failure(PROVIDER_CATEGORY_UNAVAILABLE);
+  return { status: interpreted.status, reason: interpreted.reason, providerCategory, syncError: null };
 }
 
-/** Keep the saved approval, Content SID, and workflow when Twilio cannot be read. */
+/** Preserve previously recorded evidence on a failed provider read; never enable a workflow. */
 export function approvalPatchFromSync(
-  current: { status: string; providerSid: string | null; rejectionReason: string | null; workflowEnabled: boolean },
-  result: { status: string; reason: string | null; syncError: string | null },
+  current: { status: string; providerSid: string | null; rejectionReason: string | null; workflowEnabled: boolean; category?: string; providerCategory?: string | null },
+  result: { status: string; reason: string | null; syncError: string | null; providerCategory?: string | null },
 ) {
   if (result.syncError) {
     return {
       status: current.status,
       providerSid: current.providerSid,
+      providerCategory: current.providerCategory ?? null,
       rejectionReason: current.rejectionReason,
       workflowEnabled: current.workflowEnabled,
       syncError: result.syncError,
@@ -155,8 +156,9 @@ export function approvalPatchFromSync(
   return {
     status: result.status,
     providerSid: current.providerSid,
+    providerCategory: result.providerCategory ?? null,
     rejectionReason: keepOriginalRejection ? current.rejectionReason : result.status === "rejected" ? result.reason || "The provider rejected this template." : null,
-    workflowEnabled: result.status === "approved" ? current.workflowEnabled : false,
+    workflowEnabled: result.status === "approved" && !whatsAppCategoryBlockReason(current.category ?? "", result.providerCategory) ? current.workflowEnabled : false,
     syncError: null,
     recordSync: true,
   };
@@ -164,7 +166,7 @@ export function approvalPatchFromSync(
 
 export async function syncProviderTemplate(input: { providerSid: string; accountSid: string; authToken: string; fetchImpl?: FetchLike }) {
   if (!/^HX[0-9a-f]{32}$/i.test(input.providerSid) || !input.accountSid || !input.authToken) {
-    return { status: "draft" as const, reason: null, syncError: "Sync needs a Twilio content SID. Nothing was marked approved.", consoleUrl: TWILIO_CONTENT_CONSOLE };
+    return { status: "draft" as const, reason: null, providerCategory: null, syncError: "Sync needs a Twilio content SID. Nothing was marked approved.", consoleUrl: TWILIO_CONTENT_CONSOLE };
   }
   const fetchImpl = input.fetchImpl ?? fetch;
   const auth = `Basic ${Buffer.from(`${input.accountSid}:${input.authToken}`).toString("base64")}`;
@@ -172,9 +174,10 @@ export async function syncProviderTemplate(input: { providerSid: string; account
   try {
     response = await fetchImpl(`https://content.twilio.com/v1/Content/${input.providerSid}/ApprovalRequests`, {
       headers: { Authorization: auth },
+      signal: AbortSignal.timeout(10_000),
     });
   } catch {
-    return { status: "draft" as const, reason: null, syncError: PROVIDER_SYNC_UNAVAILABLE, consoleUrl: TWILIO_CONTENT_CONSOLE };
+    return { status: "draft" as const, reason: null, providerCategory: null, syncError: PROVIDER_SYNC_UNAVAILABLE, consoleUrl: TWILIO_CONTENT_CONSOLE };
   }
   const payload = await response.json().catch(() => null);
   const outcome = providerSyncOutcome({ httpOk: response.ok, payload, providerSid: input.providerSid });

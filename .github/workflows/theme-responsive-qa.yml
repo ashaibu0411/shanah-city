@@ -135,10 +135,10 @@ jobs:
         env:
           THEME_QA_SCOPE: critical
         run: npm run test:theme:qa:browser -- whatsapp-test-diagnostics.spec.ts
-      - name: Require all eight visual checkpoints
+      - name: Require all twelve visual checkpoints
         run: |
           for view in mobile-light mobile-dark desktop-light desktop-dark; do
-            for screen in history templates; do
+            for screen in history templates category-mismatch; do
               test -s "test-results/theme-qa/whatsapp-test-diagnostics/$view-$screen.png" || exit 1
             done
           done

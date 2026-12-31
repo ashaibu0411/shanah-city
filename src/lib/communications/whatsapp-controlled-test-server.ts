@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { isSeniorPastorUser } from "@/lib/anedot-pastor";
 import { loadCommunicationsAccess } from "@/lib/communications/server";
-import { catalogTemplate } from "@/lib/communications/template-catalog";
+import { catalogTemplate, whatsAppCategoryBlockReason } from "@/lib/communications/template-catalog";
 import { estimateCampaignCents, SUGGESTED_MONTHLY_LIMIT_CENTS } from "@/lib/communications/spend";
 import { denverLocalToDate, denverParts } from "@/lib/communications/schedule";
 import {
@@ -14,6 +14,7 @@ import {
   whatsAppControlledTestGate,
 } from "@/lib/communications/whatsapp-controlled-test";
 import { canAdvanceTestDelivery, parseProviderDiagnostic, testNeedsReconciliation, type WhatsAppTestDiagnostic } from "@/lib/communications/whatsapp-test-diagnostics";
+import { syncProviderTemplate } from "@/lib/communications/whatsapp-content";
 import { whatsAppSenderPhone } from "@/lib/communications/whatsapp-template-send";
 import { normalizeUsPhone, postTwilioMessage } from "@/lib/sms-server";
 
@@ -81,6 +82,7 @@ export async function prepareWhatsAppControlledTest(userId: string, key: string)
     key: seed.key,
     title: current?.title || seed.title,
     approved,
+    categoryBlockReason: whatsAppCategoryBlockReason(seed.category, current?.providerCategory, current?.syncError),
     preview: preview?.preview ?? null,
     samples: seed.samples,
     recipients: recipients.map((row) => ({ last4: row.last4, phone: row.phone, label: maskWhatsAppPhone(row.phone) })),
@@ -135,6 +137,24 @@ export async function sendWhatsAppControlledTest(userId: string, input: {
     };
   }
 
+  // Before any reservation, verify the actual Meta category again through the
+  // Twilio approval GET endpoint. A stale or unknown classification must not send.
+  if (!input.confirmRecipient || !input.confirmSend) throw new Error("Confirm the recipient and controlled test before sending.");
+  const snapshot = await prisma.whatsAppContentTemplate.findUnique({ where: { key: seed.key } });
+  const blockedCategory = whatsAppCategoryBlockReason(seed.category, snapshot?.providerCategory, snapshot?.syncError);
+  if (blockedCategory || snapshot?.status !== "approved" || !snapshot.providerSid) {
+    return { willSend: false, status: "blocked", messageSid: null, workflowEnabled: false, message: blockedCategory || "The template is not approved." };
+  }
+  const live = await syncProviderTemplate({
+    providerSid: snapshot.providerSid,
+    accountSid: process.env.TWILIO_ACCOUNT_SID?.trim() ?? "",
+    authToken: process.env.TWILIO_AUTH_TOKEN?.trim() ?? "",
+  });
+  const liveCategoryBlock = whatsAppCategoryBlockReason(seed.category, live.providerCategory, live.syncError);
+  if (liveCategoryBlock || live.status !== "approved") {
+    return { willSend: false, status: "blocked", messageSid: null, workflowEnabled: false, message: liveCategoryBlock || "Twilio has not confirmed current approval." };
+  }
+
   // Reserve under Serializable isolation so racing requests cannot both pass the
   // prior-attempt and spend checks. A failed reservation must never call Twilio.
   const reservation = await prisma.$transaction(async (db) => {
@@ -148,6 +168,7 @@ export async function sendWhatsAppControlledTest(userId: string, input: {
       }),
       testSendingPaused(db),
     ]);
+    if (!current || current.providerSid !== snapshot.providerSid || current.updatedAt.getTime() !== snapshot.updatedAt.getTime() || whatsAppCategoryBlockReason(seed.category, current.providerCategory, current.syncError)) return { blocked: "Template classification changed. Synchronize and prepare the test again." } as const;
     if (paused) return { blocked: "WhatsApp transmission is paused." } as const;
     if (prior && testNeedsReconciliation(prior.status)) return { blocked: "The previous test has unconfirmed delivery. Check its Twilio status before retrying." } as const;
     if (prior?.errorCode === "63049") return { blocked: "Meta blocked this Marketing template. Do not resend this test to the same number." } as const;
@@ -293,11 +314,11 @@ export async function listWhatsAppControlledTests(userId: string): Promise<Whats
     select: {
       id: true, templateKey: true, phone: true, status: true, messageSid: true,
       errorCode: true, createdAt: true, updatedAt: true,
-      template: { select: { title: true, category: true } },
+      template: { select: { title: true, category: true, providerCategory: true, syncError: true } },
     },
   });
   return rows.map((row) => ({
-    id: row.id, templateKey: row.templateKey, title: row.template.title, category: row.template.category,
+    id: row.id, templateKey: row.templateKey, title: row.template.title, category: row.template.category, providerCategory: row.template.providerCategory, categorySyncError: row.template.syncError,
     recipient: maskWhatsAppPhone(row.phone), status: row.status, messageSid: row.messageSid,
     errorCode: row.errorCode, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(),
   }));

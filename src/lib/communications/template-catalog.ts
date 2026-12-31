@@ -1,6 +1,21 @@
 import { KIDS_WHATSAPP_TEMPLATE_COPY } from "@/lib/communications/kids-parent-notice";
 
 export type TemplateCategory = "UTILITY" | "MARKETING";
+export type ProviderTemplateCategory = TemplateCategory | "AUTHENTICATION";
+
+export function normalizeProviderCategory(value: unknown): ProviderTemplateCategory | null {
+  const category = typeof value === "string" ? value.trim().toUpperCase() : "";
+  return category === "UTILITY" || category === "MARKETING" || category === "AUTHENTICATION" ? category : null;
+}
+
+/** Current U.S.-only controlled tests must be genuinely Utility, confirmed by the provider. */
+export function whatsAppCategoryBlockReason(intended: string, provider: unknown, syncError?: string | null) {
+  const actual = normalizeProviderCategory(provider);
+  if (syncError || !actual) return "Synchronize the provider category before authorizing a test.";
+  if (actual === "MARKETING" || intended === "MARKETING") return "Marketing templates cannot be delivered to U.S. recipients. Do not send this test.";
+  if (actual !== "UTILITY" || intended !== "UTILITY") return "The provider category does not match the intended Utility use. Do not send this test.";
+  return null;
+}
 export type TemplateMinistry = "finance" | "kids" | "followup" | "leadership";
 
 export type CatalogTemplate = {
@@ -59,7 +74,7 @@ export function templateApprovalLabel(status: string) {
 }
 
 export function templateCategoryLabel(category: string) {
-  return category === "MARKETING" ? "Marketing" : "Utility";
+  return category === "MARKETING" ? "Marketing" : category === "UTILITY" ? "Utility" : category === "AUTHENTICATION" ? "Authentication" : "Unverified";
 }
 
 export function templateTestLabel(status: string) {

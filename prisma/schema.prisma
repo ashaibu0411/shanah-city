@@ -4239,7 +4239,8 @@ model WhatsAppConversation {
 model WhatsAppContentTemplate {
   key             String   @id
   ministry        String
-  category        String
+  category        String   // Catalog/intended category; never silently replaced by the provider.
+  providerCategory String?  // Latest successful Twilio/Meta approval category for this Content SID.
   title           String
   body            String
   samples         Json

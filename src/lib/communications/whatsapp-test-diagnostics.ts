@@ -4,6 +4,8 @@ export type WhatsAppTestDiagnostic = {
   templateKey: string;
   title: string;
   category: string;
+  providerCategory?: string | null;
+  categorySyncError?: string | null;
   recipient: string;
   status: string;
   messageSid: string | null;
@@ -34,7 +36,7 @@ export function testNeedsReconciliation(status: string) {
 }
 
 export function testErrorHint(code: string | null) {
-  if (code === "63049") return "Meta blocked this Marketing template. Do not resend to a U.S. number.";
+  if (code === "63049") return "Meta blocked delivery under Marketing restrictions. Do not resend to a U.S. number; verify the provider category.";
   if (code === "provider_timeout") return "The request outcome is uncertain. Do not retry until delivery is reconciled.";
   if (code === "sender_missing") return "The WhatsApp sender was not configured.";
   return code ? "Review this error in Twilio's messaging logs before authorizing another test." : null;
@@ -59,8 +61,9 @@ export function parseProviderDiagnostic(value: unknown, messageSid: string, phon
   return { status: row.status, errorCode: /^\d{3,10}$/.test(rawCode) ? rawCode : null, checkedAt: now.toISOString() };
 }
 
-export function templateDiagnosticMatches(row: { status: string; testStatus: string }, filter: string) {
+export function templateDiagnosticMatches(row: { status: string; testStatus: string; category?: string; providerCategory?: string | null; providerSid?: string | null; syncError?: string | null }, filter: string) {
   if (filter === "all") return true;
+  if (filter === "category_review") return Boolean((row.providerCategory && row.providerCategory !== row.category) || (row.providerSid && (!row.providerCategory || row.syncError)));
   if (filter === "tested") return row.status === "approved" && row.testStatus === "passed";
   if (filter === "failed") return row.status === "approved" && row.testStatus === "failed";
   if (filter === "untested") return row.status === "approved" && !["passed", "failed"].includes(row.testStatus);

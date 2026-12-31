@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { templateCategoryLabel } from "@/lib/communications/template-catalog";
 import { testDeliveryLabel, testErrorHint, type WhatsAppProviderDiagnostic, type WhatsAppTestDiagnostic } from "@/lib/communications/whatsapp-test-diagnostics";
 
 export function diagnosticDate(value: string) {
@@ -49,8 +50,8 @@ export function TestDeliveryDetails({ test, sample = false }: { test: Pick<Whats
 }
 
 const SAMPLE_TESTS: WhatsAppTestDiagnostic[] = [
-  { id: "example-failed", templateKey: "visitor_welcome", title: "First-time visitor welcome", category: "MARKETING", recipient: "ending 0100", status: "undelivered", messageSid: "SM00000000000000000000000000000000", errorCode: "63049", createdAt: "2026-12-29T18:00:00Z", updatedAt: "2026-12-29T18:01:00Z" },
-  { id: "example-sent", templateKey: "kids_ready_for_pickup_v2", title: "Ready for pickup, version 2", category: "UTILITY", recipient: "ending 0100", status: "sent", messageSid: "SM00000000000000000000000000000001", errorCode: null, createdAt: "2026-12-29T17:00:00Z", updatedAt: "2026-12-29T17:01:00Z" },
+  { id: "example-failed", templateKey: "visitor_welcome", title: "First-time visitor welcome", category: "MARKETING", providerCategory: "MARKETING", recipient: "ending 0100", status: "undelivered", messageSid: "SM00000000000000000000000000000000", errorCode: "63049", createdAt: "2026-12-29T18:00:00Z", updatedAt: "2026-12-29T18:01:00Z" },
+  { id: "example-sent", templateKey: "kids_ready_for_pickup_v2", title: "Ready for pickup, version 2", category: "UTILITY", providerCategory: "UTILITY", recipient: "ending 0100", status: "sent", messageSid: "SM00000000000000000000000000000001", errorCode: null, createdAt: "2026-12-29T17:00:00Z", updatedAt: "2026-12-29T17:01:00Z" },
 ];
 
 export function WhatsAppTestHistory({ filter, sample }: { filter: string; sample: boolean }) {
@@ -82,7 +83,7 @@ export function WhatsAppTestHistory({ filter, sample }: { filter: string; sample
     {!loading && !error && !visible.length ? <p className="comm-muted">No WhatsApp tests match this report.</p> : null}
     <ul className="comm-list">{visible.map((row) => <li key={row.id}>
       <strong>{row.title}</strong>
-      <p>{row.category === "MARKETING" ? "Marketing" : "Utility"} template</p>
+      <p>Intended category: {templateCategoryLabel(row.category)}. Current provider category: {row.providerCategory ? templateCategoryLabel(row.providerCategory) : "Not verified"}{row.categorySyncError ? " (last recorded; sync failed)" : ""}.</p>
       <TestDeliveryDetails test={row} sample={sample} />
     </li>)}</ul>
   </div>;
