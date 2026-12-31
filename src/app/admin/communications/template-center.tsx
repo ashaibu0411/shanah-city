@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { latestSuccessfulSync, previewTemplate, TEMPLATE_GROUPS, templateApprovalLabel, templateCategoryLabel, templateDashboardCounts, templateTestLabel, templateWorkflowLabel, TWILIO_CONTENT_CONSOLE, WHATSAPP_TEMPLATE_CATALOG, WORKFLOW_REGISTRY } from "@/lib/communications/template-catalog";
+import { latestSuccessfulSync, whatsAppCategoryBlockReason, previewTemplate, TEMPLATE_GROUPS, templateApprovalLabel, templateCategoryLabel, templateDashboardCounts, templateTestLabel, templateWorkflowLabel, TWILIO_CONTENT_CONSOLE, WHATSAPP_TEMPLATE_CATALOG, WORKFLOW_REGISTRY } from "@/lib/communications/template-catalog";
 
 import { approvedReplacement, templateDiagnosticMatches, testNeedsReconciliation, type WhatsAppTestDiagnostic } from "@/lib/communications/whatsapp-test-diagnostics";
 import { TestDeliveryDetails } from "./whatsapp-test-history";
@@ -10,6 +10,8 @@ type TemplateRow = {
   key: string;
   ministry: string;
   category: string;
+  providerCategory: string | null;
+  categoryBlockReason: string | null;
   title: string;
   body: string;
   status: string;
@@ -28,6 +30,7 @@ type TemplateRow = {
 
 type ControlledTestState = {
   approved: boolean;
+  categoryBlockReason: string | null;
   preview: string | null;
   recipients: { last4: string; phone: string; label: string }[];
   spendAllowed: boolean;
@@ -73,13 +76,15 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
     if (preview) {
       const templates = WHATSAPP_TEMPLATE_CATALOG.map((seed) => ({
         ...seed,
-        providerSid: null,
+        providerSid: ["finance_contribution_ack", "visitor_welcome", "kids_request_parent", "leadership_notice"].includes(seed.key) ? "HX" + String(WHATSAPP_TEMPLATE_CATALOG.indexOf(seed) + 1).padStart(32, "0") : null,
+        providerCategory: seed.key === "leadership_notice" ? "MARKETING" : ["finance_contribution_ack", "visitor_welcome"].includes(seed.key) ? seed.category : null,
+        categoryBlockReason: whatsAppCategoryBlockReason(seed.category, seed.key === "leadership_notice" ? "MARKETING" : ["finance_contribution_ack", "visitor_welcome"].includes(seed.key) ? seed.category : null),
         workflowEnabled: false,
         lastSyncedAt: seed.key === "finance_contribution_ack" ? "2026-12-12T16:55:28.828Z" : null,
         syncError: seed.key === "kids_request_parent" ? "Twilio did not return an approval status." : null,
-        status: seed.key === "visitor_welcome" ? "rejected" : seed.key === "finance_contribution_ack" ? "approved" : seed.key === "kids_request_parent" ? "pending" : "draft",
+        status: seed.key === "visitor_welcome" ? "rejected" : ["finance_contribution_ack", "leadership_notice"].includes(seed.key) ? "approved" : seed.key === "kids_request_parent" ? "pending" : "draft",
         rejectionReason: seed.key === "visitor_welcome" ? "Sample rejection. Nothing was submitted." : null,
-        testStatus: seed.key === "leadership_notice" ? "passed" : "not_tested",
+        testStatus: seed.key === "leadership_notice" ? "failed" : "not_tested",
         providerEvidence: null,
         preview: previewTemplate(seed.body, seed.samples),
       }));
@@ -126,6 +131,7 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
     if (preview) {
       setTestState({
         approved: current.status === "approved",
+        categoryBlockReason: current.categoryBlockReason,
         preview: current.preview,
         recipients: [{ last4: "0100", phone: "+15555550100", label: "Sample recipient ending 0100" }],
         spendAllowed: true,
@@ -148,6 +154,7 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
     const recipients = Array.isArray(payload.recipients) ? payload.recipients as ControlledTestState["recipients"] : [];
     setTestState({
       approved: payload.approved === true,
+      categoryBlockReason: typeof payload.categoryBlockReason === "string" ? payload.categoryBlockReason : null,
       preview: typeof payload.preview === "string" ? payload.preview : current.preview,
       recipients,
       spendAllowed: payload.spendAllowed !== false,
@@ -242,10 +249,10 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
         body: JSON.stringify({ action: "whatsapp-template-sync-all" }),
       });
       const payload = await response.json();
-      setNotice(String(payload.message || payload.error || "Approval status synchronized. Nothing was sent."));
+      setNotice(String(payload.message || payload.error || "Approval and provider category synchronized. Nothing was sent."));
       await load();
     } catch {
-      setNotice("Twilio could not be reached. Approval statuses were left unchanged.");
+      setNotice("Twilio could not be reached. The last recorded approvals and categories were left unchanged.");
     } finally {
       setSyncing(false);
     }
@@ -267,7 +274,7 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
       <p className="tmpl-sync-time">Last successful synchronization: {syncedAt}</p>
       {syncFailures ? (
         <p className="comm-alert" role="status">
-          {syncFailures === 1 ? "1 template could not be synchronized." : `${syncFailures} templates could not be synchronized.`} Their approval status was left unchanged. A sync failure is not a pending approval.
+          {syncFailures === 1 ? "1 template could not be synchronized." : `${syncFailures} templates could not be synchronized.`} Their approval status was left unchanged. A sync failure is not a pending approval or category confirmation.
         </p>
       ) : null}
       {notice ? <p className="comm-alert" role="status">{notice}</p> : null}
@@ -280,6 +287,7 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
         <div className="comm-stat"><strong>{counts.tested}</strong><span>Tested</span></div>
         <div className="comm-stat"><strong>{counts.activeWorkflows}</strong><span>Active workflows</span></div>
       </div>
+      <p className="comm-muted">{rows.filter(row => row.providerSid).length} linked to Twilio; {rows.filter(row => row.providerSid && row.providerCategory && !row.syncError).length} provider categories confirmed; {rows.filter(row => row.providerCategory && row.providerCategory !== row.category).length} category mismatches. Sync all to reconcile the current approval and category without sending.</p>
       <label className="comm-field">Filter WhatsApp templates
         <select disabled={sendingTest} value={templateFilter} onChange={(event) => {
           const next = event.target.value;
@@ -291,7 +299,7 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
           if (!nextRows.some((row) => row.key === selected)) setSelected(nextRows[0]?.key ?? "");
           setReading(window.innerWidth >= 1024 && nextRows.length > 0);
         }}>
-          {([["all", "All templates"], ["approved", "Approved"], ["tested", "Tested / delivered"], ["failed", "Test failed"], ["untested", "Approved, awaiting delivery"], ["rejected", "Rejected"], ["pending", "Pending approval"], ["draft", "Draft"]] as const).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          {([["all", "All templates"], ["approved", "Approved"], ["tested", "Tested / delivered"], ["failed", "Test failed"], ["untested", "Approved, awaiting delivery"], ["rejected", "Rejected"], ["category_review", "Category review"], ["pending", "Pending approval"], ["draft", "Draft"]] as const).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>
       {!loading && !visibleRows.length ? <p className="comm-muted">No templates match this filter.</p> : null}
@@ -321,7 +329,8 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
                       >
                         <span className="tmpl-name">{row.title}</span>
                         <span className="tmpl-facts">
-                          <span>{templateCategoryLabel(row.category)}</span>
+                          <span>{row.providerCategory ? templateCategoryLabel(row.providerCategory) : `Intended ${templateCategoryLabel(row.category)} (unverified)`}</span>
+                          {row.providerCategory && row.providerCategory !== row.category ? <span className="tmpl-failed">Category mismatch</span> : null}
                           <span>{templateApprovalLabel(row.status)}</span>
                           <span>{templateTestLabel(row.testStatus)}</span>
                           <span>{templateWorkflowLabel(row.workflowEnabled)}</span>
@@ -340,18 +349,20 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
             <button className="tmpl-back" type="button" onClick={() => setReading(false)}>All templates</button>
             <dl className="wa-detail-body">
               <div><dt>Template</dt><dd>{current.title}</dd></div>
-              <div><dt>Category</dt><dd>{templateCategoryLabel(current.category)}. {current.categoryReason}</dd></div>
+              <div><dt>Intended category</dt><dd>{templateCategoryLabel(current.category)}. {current.categoryReason}</dd></div>
+              <div><dt>Provider category</dt><dd>{current.providerCategory ? templateCategoryLabel(current.providerCategory) : "Not yet verified"}{current.syncError && current.providerCategory ? " (last recorded; sync failed)" : ""}</dd></div>
+              {current.providerCategory && current.providerCategory !== current.category ? <div><dt>Category mismatch</dt><dd className="comm-alert" role="status">Meta classifies this template differently from the catalog. Keep this template off and review the actual use with the provider.</dd></div> : null}
               <div><dt>Submission</dt><dd>{current.priority ? "Priority" : "Held"}</dd></div>
               <div><dt>Content SID</dt><dd>{current.providerSid ?? "Not submitted"}</dd></div>
               <div><dt>Approval status</dt><dd>{templateApprovalLabel(current.status)}</dd></div>
-              <div><dt>Synchronization</dt><dd>{current.syncError ? "Sync failed. The approval status was not changed." : current.lastSyncedAt ? new Date(current.lastSyncedAt).toLocaleString("en-US", { timeZone: "America/Denver", dateStyle: "medium", timeStyle: "short" }) : "Not synchronized"}</dd></div>
+              <div><dt>Synchronization</dt><dd>{current.syncError ? "Sync failed. The recorded approval and provider category were not changed." : current.lastSyncedAt ? new Date(current.lastSyncedAt).toLocaleString("en-US", { timeZone: "America/Denver", dateStyle: "medium", timeStyle: "short" }) : "Not synchronized"}</dd></div>
               <div><dt>Rejection reason</dt><dd>{current.status === "rejected" ? current.rejectionReason ?? "Rejected by the provider." : "None"}</dd></div>
               {current.providerEvidence ? <div><dt>Provider record</dt><dd>{current.providerEvidence.rejectionReason || "Twilio did not include a rejection reason."}{current.providerEvidence.codes.length ? ` Codes: ${current.providerEvidence.codes.map((item) => `${item.field} ${item.value}`).join(", ")}.` : " No separate error code was returned."}</dd></div> : null}
               <div><dt>Test status</dt><dd>{templateTestLabel(current.testStatus)}</dd></div>
               <div><dt>Workflow</dt><dd>{current.workflowEnabled ? "Ready, not sending" : "Off"}</dd></div>
             </dl>
             {replacement ? <p className="comm-muted">An approved replacement is available. <button type="button" className="comm-button secondary" onClick={() => { setTemplateFilter("all"); setSelected(replacement); setReading(true); }}>View approved replacement</button> The rejected record is preserved.</p> : null}
-            {current.category === "MARKETING" ? <p className="comm-muted">WhatsApp Marketing templates cannot be delivered to U.S. recipients. Use a separately consented, appropriate channel instead.</p> : null}
+            {(current.category === "MARKETING" || current.providerCategory === "MARKETING") ? <p className="comm-muted">WhatsApp Marketing templates cannot be delivered to U.S. recipients. Use a separately consented, appropriate channel instead.</p> : null}
             <label className="comm-field">Title<input value={title} onChange={(event) => setTitle(event.target.value)} disabled={!canEdit} /></label>
             <label className="comm-field">Message<textarea rows={5} value={body} onChange={(event) => setBody(event.target.value)} disabled={!canEdit} /></label>
             <p className="comm-preview">{current.preview}</p>
@@ -374,6 +385,7 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
                 <p className="comm-muted">This sends one approved template to one consented recipient. Automated workflows stay off.</p>
                 <p className="comm-preview">{testState.preview || "The sample preview is not available."}</p>
                 {!testState.approved ? <p className="comm-alert" role="status">Only a provider-approved template can be tested.</p> : null}
+                {testState.categoryBlockReason ? <p className="comm-alert" role="status">{testState.categoryBlockReason}</p> : null}
                 {testState.recipients.length === 0 ? <p className="comm-alert" role="status">No consented WhatsApp recipient is available. SMS consent does not authorize this test.</p> : null}
                 {testState.recipients.length > 0 ? (
                   <label className="comm-field">Authorized test recipient
@@ -394,7 +406,7 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
                 {testState.paused ? <p className="comm-alert" role="status">WhatsApp transmission is paused.</p> : null}
                 {retryBlocked ? <p className="comm-alert" role="status">Do not retry while the previous outcome is uncertain or blocked by Meta. Review the delivery record first.</p> : null}
                 {testState.latestTest ? <TestDeliveryDetails key={testState.latestTest.id} test={testState.latestTest} sample={preview} /> : null}
-                <button className="comm-button" type="button" disabled={preview || sendingTest || testState.paused || retryBlocked || !testState.approved || !testPhone || !confirmRecipient || !confirmSend || !testState.spendAllowed || Boolean(testState.latestTest && !confirmResend)} onClick={() => void sendControlledTest()}>
+                <button className="comm-button" type="button" disabled={preview || sendingTest || testState.paused || retryBlocked || !testState.approved || Boolean(testState.categoryBlockReason) || !testPhone || !confirmRecipient || !confirmSend || !testState.spendAllowed || Boolean(testState.latestTest && !confirmResend)} onClick={() => void sendControlledTest()}>
                   {sendingTest ? "Submitting" : "Send controlled test"}
                 </button>
               </section>

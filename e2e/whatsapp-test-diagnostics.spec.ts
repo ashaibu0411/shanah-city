@@ -80,6 +80,26 @@ test.describe("WhatsApp test diagnostics", () => {
           await page.screenshot({ path: path.join(artifact, `${view.name}-templates.png`), fullPage: true, timeout: 20_000 });
         });
 
+        await test.step("Provider category mismatch is visible without sending", async () => {
+          await page.goto("/admin/communications?section=templates&sample=1", { waitUntil: "domcontentloaded" });
+          const filter = page.getByLabel(/^Filter WhatsApp templates/);
+          await expect(page.getByRole("button", { name: /First-time visitor welcome/ })).toBeVisible({ timeout: 30_000 });
+          await filter.selectOption("category_review");
+          await expect(filter).toHaveValue("category_review");
+          await expect(page.getByRole("button", { name: /Contribution acknowledgment/ })).toHaveCount(0);
+          await page.getByRole("button", { name: /Important notification reminder/ }).click();
+          await expect(page.getByText("Intended category", { exact: true })).toBeVisible();
+          await expect(page.getByText("Provider category", { exact: true })).toBeVisible();
+          await expect(page.locator(".wa-detail-body").getByText("Marketing", { exact: true })).toBeVisible();
+          await expect(page.getByText(/Meta classifies this template differently/)).toBeVisible();
+          await expect(page.getByText(/WhatsApp Marketing templates cannot be delivered to U.S. recipients/)).toBeVisible();
+          await expect(page.getByRole("button", { name: "Workflow stays off", exact: true })).toBeDisabled();
+          await page.getByRole("button", { name: "Controlled test", exact: true }).click();
+          await expect(page.getByText("Marketing templates cannot be delivered to U.S. recipients. Do not send this test.", { exact: true })).toBeVisible();
+          await expect(page.getByRole("button", { name: "Send controlled test", exact: true })).toBeDisabled();
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+          await page.screenshot({ path: path.join(artifact, `${view.name}-category-mismatch.png`), fullPage: true, timeout: 20_000 });
+        });
         expect(posts).toEqual([]);
       } finally { await context.close(); }
     });
