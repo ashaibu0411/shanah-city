@@ -38,6 +38,25 @@ for (const view of [
       const img = campaign.locator("img");
       await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBeTruthy();
       await page.evaluate(() => document.fonts.ready);
+      // The building fills the poster and is not a tiny decorative thumbnail.
+      const photoBox = await img.boundingBox();
+      expect(photoBox?.width ?? 0).toBeGreaterThanOrEqual(view.width < 768 ? view.width * .8 : 260);
+      expect(photoBox?.height ?? 0).toBeGreaterThanOrEqual(160);
+      await expect(campaign.getByText("Vision rendering of our proposed future home.")).toBeVisible();
+      const posterTitle = campaign.getByRole("heading", { name: /Going home/i });
+      const posterStyle = await posterTitle.evaluate(el => {
+        const parent = el.parentElement!.parentElement!;
+        return { size: parseFloat(getComputedStyle(el).fontSize), ink: getComputedStyle(el).color, background: getComputedStyle(parent).backgroundColor };
+      });
+      expect(posterStyle.size).toBeGreaterThanOrEqual(40);
+      expect(posterStyle.ink).toBe("rgb(248, 247, 244)");
+      expect(posterStyle.background).toBe("rgb(16, 38, 74)");
+      const project = campaign.getByRole("heading", { name: /\$100 giving project/i });
+      const amountStyle = await project.evaluate(el => parseFloat(getComputedStyle(el.querySelector("span")!).fontSize));
+      expect(amountStyle).toBeGreaterThanOrEqual(60);
+      const giftButton = campaign.getByRole("link", { name: "Give $100", exact: false });
+      await expect(giftButton).toHaveCSS("background-color", "rgb(16, 38, 74)");
+      await expect(giftButton).toHaveCSS("color", "rgb(248, 247, 244)");
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
       if (view.width < 768) {
         const nav = page.getByRole("navigation", { name: "Primary", exact: true });
