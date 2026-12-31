@@ -375,6 +375,16 @@ export function catalogTemplate(key: string) {
   return WHATSAPP_TEMPLATE_CATALOG.find((item) => item.key === key) ?? null;
 }
 
+/** Only these two reviewed Utility drafts may be explicitly submitted while the send hold remains. */
+export function isPreparedUtilityReplacement(key: string) {
+  return key === "kids_checkin_confirmation_v3" || key === "leadership_notice_v2";
+}
+
+export function canAuthorizePreparedUtilitySubmission(key: string, role: string, confirmed: boolean) {
+  const seed = catalogTemplate(key);
+  return confirmed === true && role === "senior_pastor" && isPreparedUtilityReplacement(key) && seed?.submissionHeld === true && seed.category === "UTILITY";
+}
+
 export function previewTemplate(body: string, samples: Record<string, string>) {
   return body.replace(/\{\{\s*(\d+)\s*\}\}/g, (_, token: string) => samples[token] ?? `{{${token}}}`);
 }

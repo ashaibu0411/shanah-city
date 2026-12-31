@@ -1,4 +1,4 @@
-import { catalogTemplate, normalizeProviderCategory, whatsAppCategoryBlockReason, interpretProviderApproval, previewTemplate, templateBodyError, TWILIO_CONTENT_CONSOLE, whatsAppSubmissionIssues, type CatalogTemplate } from "@/lib/communications/template-catalog";
+import { catalogTemplate, isPreparedUtilityReplacement, normalizeProviderCategory, whatsAppCategoryBlockReason, interpretProviderApproval, previewTemplate, templateBodyError, TWILIO_CONTENT_CONSOLE, whatsAppSubmissionIssues, type CatalogTemplate } from "@/lib/communications/template-catalog";
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -22,8 +22,15 @@ export async function requestProviderTemplate(input: {
   authToken: string;
   existingSid?: string | null;
   fetchImpl?: FetchLike;
+  authorizePreparedUtilitySubmission?: boolean;
+  onContentCreated?: (sid: string) => Promise<void>;
 }) {
-  if (input.template.submissionHeld) return { submitted: false, status: "draft" as const, providerSid: null, message: "This replacement is held for review. Nothing was submitted or sent.", consoleUrl: TWILIO_CONTENT_CONSOLE };
+  const canonical = catalogTemplate(input.template.key);
+  const authorizedHeld = input.authorizePreparedUtilitySubmission === true && isPreparedUtilityReplacement(input.template.key)
+    && canonical?.submissionHeld === true && canonical.category === "UTILITY"
+    && input.template.category === canonical.category && input.template.body === canonical.body
+    && JSON.stringify(input.template.samples) === JSON.stringify(canonical.samples);
+  if ((input.template.submissionHeld || canonical?.submissionHeld) && !authorizedHeld) return { submitted: false, status: "draft" as const, providerSid: null, message: "This replacement is held for review. Nothing was submitted or sent.", consoleUrl: TWILIO_CONTENT_CONSOLE };
   const error = templateBodyError(input.template.body);
   if (error) return { submitted: false, status: "draft" as const, providerSid: null, message: error, consoleUrl: TWILIO_CONTENT_CONSOLE };
   if (!input.accountSid || !input.authToken) {
@@ -86,6 +93,7 @@ export async function requestProviderTemplate(input: {
     ? (createdPayload as { sid: string }).sid
     : "";
   if (!created.ok || !/^HX[0-9a-f]{32}$/i.test(sid)) {
+    if (authorizedHeld && (created.ok || created.status >= 500)) throw new Error("Uncertain provider content creation.");
     return {
       submitted: false,
       status: "draft" as const,
@@ -94,6 +102,9 @@ export async function requestProviderTemplate(input: {
       consoleUrl: TWILIO_CONTENT_CONSOLE,
     };
   }
+  // For the held replacements persist the Content SID before the approval request.
+  // If the request is interrupted, never create a second Content resource.
+  if (authorizedHeld && input.onContentCreated) await input.onContentCreated(sid);
   const approval = await fetchImpl(`https://content.twilio.com/v1/Content/${sid}/ApprovalRequests/whatsapp`, {
     method: "POST",
     headers: { Authorization: auth, "Content-Type": "application/json" },

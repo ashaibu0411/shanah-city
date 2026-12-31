@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { loadCommunicationsAccess } from "@/lib/communications/server";
-import { WORKFLOW_REGISTRY, catalogTemplate, normalizeProviderCategory, whatsAppCategoryBlockReason, previewTemplate, summarizeRejectionEvidence, templateBodyError, WHATSAPP_TEMPLATE_CATALOG } from "@/lib/communications/template-catalog";
+import { WORKFLOW_REGISTRY, catalogTemplate, canAuthorizePreparedUtilitySubmission, isPreparedUtilityReplacement, normalizeProviderCategory, whatsAppCategoryBlockReason, previewTemplate, summarizeRejectionEvidence, templateBodyError, WHATSAPP_TEMPLATE_CATALOG } from "@/lib/communications/template-catalog";
 import { approvalPatchFromSync, draftFromCatalog, PROVIDER_SYNC_UNAVAILABLE, requestProviderTemplate, syncProviderTemplate, templateResubmitAction } from "@/lib/communications/whatsapp-content";
 
 function missingTable(error: unknown) {
@@ -87,6 +87,7 @@ export async function saveWhatsAppContentDraft(userId: string, input: { key: str
   const seed = catalogTemplate(input.key);
   if (!seed) throw new Error("Choose one of the church templates.");
   const body = input.body.trim();
+  if (isPreparedUtilityReplacement(seed.key)) throw new Error("The reviewed Utility replacement is read-only. Its original approved wording and Content SID are preserved.");
   const error = templateBodyError(body);
   if (error) throw new Error(error);
   const current = await prisma.whatsAppContentTemplate.findUnique({ where: { key: seed.key } });
@@ -120,14 +121,19 @@ export async function saveWhatsAppContentDraft(userId: string, input: { key: str
   });
 }
 
-export async function submitWhatsAppContentDraft(userId: string, key: string) {
-  await requireEditor(userId);
+export async function submitWhatsAppContentDraft(userId: string, key: string, confirmPreparedSubmission = false) {
+  const access = await requireEditor(userId);
   const seed = catalogTemplate(key);
   if (!seed) throw new Error("Choose one of the church templates.");
+  const authorizePreparedUtilitySubmission = canAuthorizePreparedUtilitySubmission(key, access.role, confirmPreparedSubmission);
   if (seed.submissionHeld) {
-    return { submitted: false, status: "draft" as const, providerSid: null, willSend: false, message: "This replacement is prepared and will not be submitted until the Senior Pastor approves it. Nothing was sent." };
+    if (!authorizePreparedUtilitySubmission) return { submitted: false, status: "draft" as const, providerSid: null, willSend: false, message: "This replacement is held until the Senior Pastor explicitly authorizes approval submission. Nothing was sent." };
   }
   const current = await prisma.whatsAppContentTemplate.findUnique({ where: { key } });
+  if (authorizePreparedUtilitySubmission && current?.providerSid) return syncWhatsAppContentDraft(userId, key);
+  if (authorizePreparedUtilitySubmission && current && (current.body !== seed.body || current.title !== seed.title)) {
+    return { submitted: false, status: "draft" as const, providerSid: null, willSend: false, message: "The saved draft differs from the reviewed wording. No submission was made." };
+  }
   const template = draftFromCatalog(key, current?.body);
   if (!template) throw new Error("Choose one of the church templates.");
   const action = templateResubmitAction(current, template.body);
@@ -175,8 +181,17 @@ export async function submitWhatsAppContentDraft(userId: string, key: string) {
       accountSid: process.env.TWILIO_ACCOUNT_SID?.trim() ?? "",
       authToken: process.env.TWILIO_AUTH_TOKEN?.trim() ?? "",
       existingSid: null,
+      authorizePreparedUtilitySubmission,
+      ...(authorizePreparedUtilitySubmission ? { onContentCreated: async (sid: string) => {
+        await prisma.whatsAppContentTemplate.update({ where: { key }, data: { providerSid: sid, workflowEnabled: false, updatedBy: userId } });
+      } } : {}),
     });
   } catch (error) {
+    if (authorizePreparedUtilitySubmission) {
+      // The provider may have created content or received the approval request.
+      // Preserve the claim and any recorded SID until reconciled; never retry a create blindly.
+      return { submitted: false, status: "submitting" as const, providerSid: null, willSend: false, message: "The provider result is uncertain. Check the existing Content record in Twilio before any retry. Nothing was sent." };
+    }
     if (current?.providerSid) {
       await prisma.whatsAppContentTemplate.update({ where: { key }, data: { syncError: PROVIDER_SYNC_UNAVAILABLE, updatedBy: userId } }).catch(() => null);
     } else {
