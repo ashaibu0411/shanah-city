@@ -104,7 +104,9 @@ assert.ok(
   !mobilePrimaryNavTabs.some((tab) => tab.href === "/miracle-wall"),
   "Miracle Wall is not a bottom-nav tab",
 );
-assert.equal(mobilePrimaryNavTabs.length, 3);
+assert.equal(mobilePrimaryNavTabs.length, 4);
+assert.ok(guestItems.some((item) => item.href === "/featured"));
+assert.ok(signedInNoCouples.some((item) => item.href === "/featured"));
 
 delete process.env.NEXT_PUBLIC_MIRACLE_WALL_ENABLED;
 const hidden = buildAppNavItems(null, basePerms);
