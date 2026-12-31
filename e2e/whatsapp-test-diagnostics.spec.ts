@@ -110,7 +110,9 @@ test.describe("WhatsApp test diagnostics", () => {
           await expect(detail.getByRole("button", { name: "Not submitted", exact: true })).toBeDisabled();
           await expect(detail.getByRole("button", { name: "Controlled test", exact: true })).toBeDisabled();
           await expect(detail.getByRole("button", { name: "Workflow stays off", exact: true })).toBeDisabled();
-          await expect(detail.getByLabel("Message", { exact: true })).toHaveValue(/Your requested reminder for leadership notice/);
+          // The label wraps the textarea; use the unique field in this detail pane.
+          await expect(detail.locator("textarea")).toHaveCount(1);
+          await expect(detail.locator("textarea")).toHaveValue(/Your requested reminder for leadership notice/);
           await detail.getByText("Prepared for review only.", { exact: false }).scrollIntoViewIfNeeded();
           expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
           await page.screenshot({ path: path.join(artifact, `${view.name}-leadership-replacement.png`), fullPage: true, timeout: 20_000 });
@@ -123,7 +125,8 @@ test.describe("WhatsApp test diagnostics", () => {
           await page.getByRole("button", { name: "View prepared replacement", exact: true }).click();
           await expect(detail.getByText("Check-in confirmation, version 3", { exact: true })).toBeVisible();
           await expect(detail.getByText("Not yet verified", { exact: true })).toBeVisible();
-          await expect(detail.getByLabel("Message", { exact: true })).toHaveValue(/Your check-in for today's service is confirmed/);
+          await expect(detail.locator("textarea")).toHaveCount(1);
+          await expect(detail.locator("textarea")).toHaveValue(/Your check-in for today's service is confirmed/);
           await expect(detail.getByRole("button", { name: "Not submitted", exact: true })).toBeDisabled();
           await expect(detail.getByRole("button", { name: "Controlled test", exact: true })).toBeDisabled();
           await expect(detail.getByRole("button", { name: "Workflow stays off", exact: true })).toBeDisabled();
