@@ -1,0 +1,77 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { FINANCE_EMAIL_START, FINANCE_INBOX, type PaymentNotice } from "@/lib/finance-team/giving-email";
+import type { ScanResult } from "@/lib/finance-team/giving-email-graph";
+import { formatCents } from "@/lib/finance-team/money";
+import { formatFinanceDay } from "@/lib/finance-team/periods";
+import "./giving-email-reconciliation.css";
+
+export type GivingEmailAvailability = { configured: boolean; scanStarted: boolean; canScan: boolean; month: string };
+const SAMPLE: ScanResult = {
+  month: "2027-01", duplicates: 1, conflicts: 0, review: 1, incomplete: false,
+  candidates: [
+    { method: "cashapp", donorName: "Sample Offering Giver", amountCents: 3000, feeCents: 93, reference: "D-TEST000013", noticeDate: "2027-01-03", suggestedFund: "offering", reportedStatus: "Complete" },
+    { method: "zelle", donorName: "Sample Building Fund Giver", amountCents: 20000, feeCents: null, reference: "0000000014", noticeDate: "2027-01-02", suggestedFund: null, reportedStatus: "Deposited" },
+  ],
+};
+function NoticeRow({ notice }: { notice: PaymentNotice }) {
+  return <li className="fin-email-row">
+    <div className="fin-email-row-header">
+      <div className="fin-email-name"><h3>{notice.donorName}</h3><p className="fin-meta">{notice.method === "cashapp" ? "Cash App" : "Zelle · Bellco"} — {formatFinanceDay(notice.noticeDate)}</p></div>
+      <strong className="fin-email-amount">{formatCents(notice.amountCents)}</strong>
+    </div>
+    <dl className="fin-email-fields">
+      <div><dt>Reported status</dt><dd>{notice.reportedStatus}</dd></div>
+      <div><dt>Suggested fund</dt><dd>{notice.suggestedFund ?? "Needs confirmation"}</dd></div>
+      <div><dt>Reported fee</dt><dd>{notice.feeCents === null ? "Not specified" : formatCents(notice.feeCents)}</dd></div>
+      <div><dt>Payment reference</dt><dd>{notice.reference}</dd></div>
+    </dl>
+    <p className="fin-meta">Needs Finance verification and donor matching. Not a recorded gift.</p>
+  </li>;
+}
+export function GivingEmailReconciliation({ sample = false, availability, statusError }: { sample?: boolean; availability?: GivingEmailAvailability; statusError?: string | null }) {
+  const [month, setMonth] = useState("2027-01");
+  const [result, setResult] = useState<ScanResult | null>(sample ? SAMPLE : null);
+  const [error, setError] = useState("");
+  const [scanning, setScanning] = useState(false);
+  useEffect(() => { if (availability?.month) setMonth(availability.month); }, [availability?.month]);
+  async function scan() {
+    if (!availability?.configured || !availability.scanStarted || !availability.canScan || scanning || sample) return;
+    setScanning(true); setError(""); setResult(null);
+    try {
+      const response = await fetch("/api/finance/giving-reconciliation", {
+        method: "POST", cache: "no-store", headers: { "Content-Type": "application/json", "X-Finance-Email-Scan": "1" }, body: JSON.stringify({ month }),
+      });
+      const body = await response.json();
+      if (!response.ok) { setError(typeof body.error === "string" ? body.error : "Unable to scan Outlook."); return; }
+      setResult(body as ScanResult);
+    } catch { setError("Unable to scan Outlook. No records were created."); }
+    finally { setScanning(false); }
+  }
+  const ready = !sample && Boolean(availability?.configured && availability.scanStarted && availability.canScan);
+  return <div className="fin-page fin-email-reconciliation" data-testid="giving-email-reconciliation">
+    <section className="fin-panel fin-email-config" aria-labelledby="fin-email-connection">
+      <h2 id="fin-email-connection">Outlook payment notices</h2>
+      <p className="fin-email-address">{FINANCE_INBOX}</p>
+      <p className="fin-meta">Bellco Zelle and Cash App receipts from January 1, 2027, Denver time.</p>
+      <p className="fin-email-status" role="status">{sample ? "Synthetic preview — no mailbox access" : !availability ? (statusError ? "Connection status unavailable" : "Checking connection…") : !availability.configured ? "Not connected — Microsoft authorization required" : !availability.scanStarted ? "Configured — scanning starts January 1, 2027" : !availability.canScan ? "Configured — scan permission required" : "Configured — ready for an on-demand scan"}</p>
+      {!sample && <div className="fin-email-controls">
+        <label>Received month <input type="month" min={FINANCE_EMAIL_START.slice(0, 7)} max={availability?.month} value={month} disabled={!ready || scanning} onChange={event => { setMonth(event.target.value); setResult(null); setError(""); }} /></label>
+        <button className="fin-primary" type="button" disabled={!ready || scanning || !month} onClick={() => void scan()}>{scanning ? "Scanning Outlook…" : "Scan Outlook"}</button>
+      </div>}
+      <p>No contributions, member histories, statements, or receipts are created by a scan. Finance must independently verify actual payment records.</p>
+      {(error || statusError) && <p role="alert" className="fin-email-warning">{error || statusError}</p>}
+    </section>
+    <section className="fin-panel" aria-labelledby="fin-email-results">
+      <h2 id="fin-email-results">Payment candidates</h2>
+      {!result ? <p className="fin-meta">{scanning ? "Checking for payment notifications…" : "No scan results yet. Once the mailbox is connected, scan a month to inspect potential gifts."}</p> : <>
+        <div className="fin-email-summary" role="status"><strong>{result.candidates.length} candidates</strong><span>{result.duplicates} repeat notices suppressed</span><span>{result.review + result.conflicts} need manual email review</span></div>
+        {result.incomplete && <p role="alert" className="fin-email-warning">Scan limit reached. This list is incomplete; compare with the mailbox and payment providers.</p>}
+        {result.review + result.conflicts > 0 && <p className="fin-meta">Some notices could not be safely parsed or had conflicting references. Inspect them in Outlook; they are not shown as gifts.</p>}
+        {result.candidates.length ? <ul className="fin-email-list">{result.candidates.map(notice => <NoticeRow key={`${notice.method}:${notice.reference}`} notice={notice} />)}</ul> : <p className="fin-meta">No supported payment notices found for this scan.</p>}
+        <p className="fin-meta">Email dates, amounts, fees and categories are unverified. Duplicate filtering is within this scan only; no ledger matching or posting yet.</p>
+      </>}
+    </section>
+  </div>;
+}
