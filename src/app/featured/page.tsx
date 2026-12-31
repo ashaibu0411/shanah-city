@@ -27,7 +27,7 @@ export default function FeaturedPage() {
               alt={buildingCampaign.image.alt}
               width={buildingCampaign.image.width}
               height={buildingCampaign.image.height}
-              sizes="(min-width: 1024px) 50vw, 100vw"
+              sizes="(min-width: 1024px) 46vw, 100vw"
               priority
             />
             <figcaption>Vision rendering of our proposed future home.</figcaption>
@@ -35,7 +35,7 @@ export default function FeaturedPage() {
         </div>
         <div className={styles.challenge}>
           <div>
-            <h3>The $100 giving project</h3>
+            <h3 className={styles.projectTitle}><span className={styles.projectAmount}>$100</span> <span>giving project</span></h3>
             <p>One gift can help make room for worship, families and the next generation. Together, we can pursue a permanent home for Shanah City.</p>
           </div>
           <div className={styles.equation}>
