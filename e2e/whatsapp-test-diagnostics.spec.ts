@@ -24,7 +24,7 @@ test.describe("WhatsApp test diagnostics", () => {
   for (const view of views) {
     test(`render and filter without sending — ${view.name}`, async ({ browser }) => {
       mkdirSync(artifact, { recursive: true });
-      const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+      const context = await browser.newContext({ viewport: { width: view.width, height: view.height }, colorScheme: view.theme });
       context.setDefaultTimeout(20_000);
       context.setDefaultNavigationTimeout(90_000);
       try {
@@ -42,12 +42,17 @@ test.describe("WhatsApp test diagnostics", () => {
           await page.goto("/admin/communications?section=history&sample=1", { waitUntil: "domcontentloaded" });
           await expect(page.getByRole("heading", { name: "WhatsApp controlled tests" })).toBeVisible({ timeout: 30_000 });
           if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+          else await expect(page.locator("html")).not.toHaveClass(/dark/);
+          // This empty state appears only after the sample loading effect runs.
+          // A server-rendered heading or select alone does not prove hydration.
+          await expect(page.getByText("No prepared messages yet.", { exact: true })).toBeVisible({ timeout: 30_000 });
           // The wrapped label also contains the option text. Match its prefix,
           // not the full concatenated label text returned by Playwright.
           const channel = page.getByLabel(/^Channel/);
           await expect(channel).toHaveCount(1, { timeout: 20_000 });
           await channel.selectOption("whatsapp");
           await expect(channel).toHaveValue("whatsapp");
+          await expect(page.getByRole("heading", { name: "Prepared messages" })).toHaveCount(0);
           await expect(page.getByText("Error code: 63049")).toBeVisible();
           await expect(page.getByText(/Sent, delivery unconfirmed/)).toBeVisible();
           await expect(page.getByRole("button", { name: "Check current Twilio status" }).first()).toBeDisabled();
@@ -56,6 +61,7 @@ test.describe("WhatsApp test diagnostics", () => {
           await channel.selectOption("sms");
           await expect(channel).toHaveValue("sms");
           await expect(page.getByRole("heading", { name: "WhatsApp controlled tests" })).toHaveCount(0);
+          await expect(page.getByText("No prepared messages yet.", { exact: true })).toBeVisible();
         });
 
         await test.step("Template rejection filter and marketing restriction render", async () => {
