@@ -111,6 +111,7 @@
     "test:couples:growing": "tsx scripts/couples-growing-together.test.ts",
     "test:prayer:fasting-archive": "tsx scripts/prayer-fasting-archive.test.ts",
     "test:design:skills": "tsx scripts/verify-design-skills.test.ts",
+    "test:finance:email": "tsx scripts/finance-email-reconciliation.test.ts && tsx scripts/finance-access.test.ts && tsx scripts/finance-navigation.test.ts && tsx scripts/finance-team-workspace.test.ts && tsx scripts/finance-statements.test.ts",
     "test:theme:qa": "tsx scripts/vision-performance.test.ts && tsx scripts/cares-admin-visibility.test.ts && tsx scripts/whatsapp-controlled-test.test.ts && tsx scripts/whatsapp-test-diagnostics.test.ts && tsx scripts/whatsapp-category-reconciliation.test.ts && tsx scripts/theme-qa-inventory.test.ts && tsx scripts/theme-qa-contracts.test.ts && tsx scripts/theme-qa-isolated-db.test.ts && tsx scripts/dark-nav-contrast.test.ts",
     "test:theme:qa:browser": "playwright test -c playwright.theme-qa.config.ts --project=chromium",
     "test:theme:qa:devices": "playwright test -c playwright.theme-qa.config.ts --project=webkit-devices",
