@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { latestSuccessfulSync, whatsAppCategoryBlockReason, previewTemplate, TEMPLATE_GROUPS, templateApprovalLabel, templateCategoryLabel, templateDashboardCounts, templateTestLabel, templateWorkflowLabel, TWILIO_CONTENT_CONSOLE, WHATSAPP_TEMPLATE_CATALOG, WORKFLOW_REGISTRY } from "@/lib/communications/template-catalog";
+import { isPreparedUtilityReplacement, latestSuccessfulSync, whatsAppCategoryBlockReason, previewTemplate, TEMPLATE_GROUPS, templateApprovalLabel, templateCategoryLabel, templateDashboardCounts, templateTestLabel, templateWorkflowLabel, TWILIO_CONTENT_CONSOLE, WHATSAPP_TEMPLATE_CATALOG, WORKFLOW_REGISTRY } from "@/lib/communications/template-catalog";
 
 import { approvedReplacement, preparedUtilityReplacement, templateDiagnosticMatches, testNeedsReconciliation, type WhatsAppTestDiagnostic } from "@/lib/communications/whatsapp-test-diagnostics";
 import { TestDeliveryDetails } from "./whatsapp-test-history";
@@ -58,6 +58,9 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
   const [confirmResend, setConfirmResend] = useState(false);
   const [sendingTest, setSendingTest] = useState(false);
   const [templateFilter, setTemplateFilter] = useState("all");
+  const [confirmPreparedSubmission, setConfirmPreparedSubmission] = useState(false);
+  const [submittingPrepared, setSubmittingPrepared] = useState(false);
+  const preparedSubmissionBusy = useRef(false);
   const submittingTest = useRef(false);
   const testRequest = useRef(0);
   const testIdempotency = useRef("");
@@ -117,6 +120,7 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
     setConfirmRecipient(false);
     setConfirmSend(false);
     setConfirmResend(false);
+    setConfirmPreparedSubmission(false);
   }, [current?.key, current?.body, current?.title]);
 
   async function openControlledTest(clearNotice = true) {
@@ -224,6 +228,25 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
     const payload = await response.json();
     setNotice(String(payload.message || payload.error || "Saved."));
     await load();
+  }
+
+  const preparedUtility = Boolean(current && isPreparedUtilityReplacement(current.key));
+  const canSubmitPrepared = preparedUtility && canEdit && canRunControlledTest && current?.status === "draft" && !current.providerSid;
+
+  async function submitPrepared() {
+    if (!canSubmitPrepared || !confirmPreparedSubmission || preparedSubmissionBusy.current || preview) return;
+    preparedSubmissionBusy.current = true;
+    setSubmittingPrepared(true);
+    try {
+      await post("whatsapp-template-submit", { confirmPreparedSubmission: true });
+    } catch {
+      setNotice("The approval submission outcome is uncertain. Check the recorded Content SID and Twilio before retrying.");
+      await load().catch(() => null);
+    } finally {
+      setConfirmPreparedSubmission(false);
+      setSubmittingPrepared(false);
+      preparedSubmissionBusy.current = false;
+    }
   }
 
   const counts = templateDashboardCounts(rows);
@@ -366,15 +389,16 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
             </dl>
             {replacement ? <p className="comm-muted">An approved replacement is available. <button type="button" className="comm-button secondary" onClick={() => { setTemplateFilter("all"); setSelected(replacement); setReading(true); }}>View approved replacement</button> The rejected record is preserved.</p> : null}
             {preparedReplacement ? <p className="comm-muted">A Utility replacement draft is prepared, not submitted. <button type="button" className="comm-button secondary" onClick={() => { setTemplateFilter("all"); setSelected(preparedReplacement); setReading(true); }}>View prepared replacement</button> The original record is preserved.</p> : null}
-            {current.submissionHeld && current.replacementFor?.length ? <p className="comm-alert" role="status">Prepared for review only. This draft has not been submitted to Twilio or Meta. Its category is unverified; sending and workflow activation remain off.</p> : null}
+            {preparedUtility ? <p className="comm-alert" role="status">{current.providerSid ? "Provider content is recorded. Sync status to verify approval and classification. Sending and workflow activation remain off." : current.status === "submitting" ? "Submission result is uncertain or in progress. Check Twilio before retrying. Sending and workflows stay off." : "Prepared for review only. The Senior Pastor may authorize submission for Utility approval. No messages will be sent and workflows stay off."}</p> : null}
             {(current.category === "MARKETING" || current.providerCategory === "MARKETING") ? <p className="comm-muted">WhatsApp Marketing templates cannot be delivered to U.S. recipients. Use a separately consented, appropriate channel instead.</p> : null}
-            <label className="comm-field">Title<input value={title} onChange={(event) => setTitle(event.target.value)} disabled={!canEdit} /></label>
-            <label className="comm-field">Message<textarea rows={5} value={body} onChange={(event) => setBody(event.target.value)} disabled={!canEdit} /></label>
+            <label className="comm-field">Title<input value={title} onChange={(event) => setTitle(event.target.value)} disabled={!canEdit || preparedUtility} /></label>
+            <label className="comm-field">Message<textarea rows={5} value={body} onChange={(event) => setBody(event.target.value)} disabled={!canEdit || preparedUtility} /></label>
             <p className="comm-preview">{current.preview}</p>
+            {canSubmitPrepared ? <label className="tmpl-check"><input type="checkbox" checked={confirmPreparedSubmission} disabled={submittingPrepared} onChange={(event) => setConfirmPreparedSubmission(event.target.checked)} /> I authorize this exact Utility draft for provider approval only. No messages or workflows.</label> : null}
             {canEdit ? (
               <div className="wa-tools">
-                <button className="comm-button" type="button" disabled={sendingTest} onClick={() => void post("whatsapp-template-save")}>Save draft</button>
-                <button className="comm-button secondary" type="button" disabled={sendingTest || Boolean(current.submissionHeld)} onClick={() => void post("whatsapp-template-submit")}>{current.submissionHeld ? "Not submitted" : "Submit for approval"}</button>
+                <button className="comm-button" type="button" disabled={sendingTest || preparedUtility} onClick={() => void post("whatsapp-template-save")}>Save draft</button>
+                {preparedUtility ? <button className="comm-button secondary" type="button" disabled={!canSubmitPrepared || !confirmPreparedSubmission || submittingPrepared || preview} onClick={() => void submitPrepared()}>{submittingPrepared || current.status === "submitting" ? "Submitting" : current.providerSid ? "Content recorded" : "Submit Utility for approval"}</button> : <button className="comm-button secondary" type="button" disabled={sendingTest || Boolean(current.submissionHeld)} onClick={() => void post("whatsapp-template-submit")}>{current.submissionHeld ? "Not submitted" : "Submit for approval"}</button>}
                 <button className="comm-button secondary" type="button" disabled={sendingTest} onClick={() => void post("whatsapp-template-sync")}>Sync status</button>
                 <button className="comm-button secondary" type="button" disabled={sendingTest || !current.workflowEnabled} onClick={() => void post("whatsapp-template-workflow", { enabled: false })}>{current.workflowEnabled ? "Pause workflow" : "Workflow stays off"}</button>
                 {canRunControlledTest ? (
