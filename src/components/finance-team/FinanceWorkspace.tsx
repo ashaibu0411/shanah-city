@@ -20,6 +20,7 @@ import { FinanceNavHeader, useFinanceNavOffset } from "@/components/finance-team
 import { FinancePdfViewer } from "@/components/finance-team/FinancePdfViewer";
 import { ProcessorReconciliation } from "@/components/finance-team/ProcessorReconciliation";
 import { PayoutBankPanel } from "@/components/finance-team/PayoutBankPanel";
+import { GivingEmailReconciliation, type GivingEmailAvailability } from "@/components/finance-team/GivingEmailReconciliation";
 import { FinancePaymentMethods } from "@/components/finance-team/FinancePaymentMethods";
 import type { FinanceMemberMatch } from "@/lib/finance-team/member-search";
 import { financeHref, financeParent, safeFinanceFrom } from "@/lib/finance-team/navigation";
@@ -159,7 +160,7 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
       : section === "settings" || section === "categories" ? "funds"
       : section === "access" ? "team"
       : section;
-    const requests = [fetch(`/api/finance/team?view=${path}`, { cache: "no-store", signal: controller.signal })];
+    const requests = [fetch(section === "giving-reconciliation" ? "/api/finance/giving-reconciliation" : `/api/finance/team?view=${path}`, { cache: "no-store", signal: controller.signal })];
     if (section === "record") requests.push(fetch("/api/finance/team?view=pending", { cache: "no-store", signal: controller.signal }));
     if (section === "record" || section === "count" || section === "reports" || section === "activity") {
       requests.push(fetch("/api/finance/team?view=funds", { cache: "no-store", signal: controller.signal }));
@@ -861,6 +862,7 @@ export function FinanceWorkspace({ section = "", sample = false, canViewReconcil
       {section === "sheets" ? <SheetList sample={sample} data={data} loading={sectionLoading} error={sectionError} canApprove={sample || data.canApprove === true} onRetry={() => setReloadTick((value) => value + 1)} onApprove={(countId) => void post({ action: "approve-count", countId })} onReopen={(countId) => void post({ action: "reopen-count", countId, reason: "Correction after review" })} onOpenPdf={setPdfDoc} /> : null}
       {section === "pending" ? <PendingList data={data} sample={sample} loading={sectionLoading} onNav={rememberNav} onVerify={(contributionId) => void post({ action: "verify", contributionId })} /> : null}
       {section === "activity" ? <ActivityList sample={sample} data={data} loading={sectionLoading} onOpenPdf={setPdfDoc} /> : null}
+      {section === "giving-reconciliation" && viewReconciliation ? <GivingEmailReconciliation sample={sample} availability={data.givingEmailAvailability as GivingEmailAvailability | undefined} statusError={sectionError} /> : null}
       {section === "payouts" ? (
         sample || canViewReconciliation ? (
           <PayoutBankPanel sample={sample} canPreview={sample || canPreviewReconciliation} canApprove={sample || canApproveReconciliation} canExport={sample || canExportReconciliation} />
@@ -921,6 +923,7 @@ function managementItems(scope: string, canManageAccess: boolean, canViewReconci
   const shared = MORE.filter(([key]) => key !== "sheets");
   return [
     ...(canManageAccess ? [["access", "Finance Team Access"] as const] : []),
+    ...(canViewReconciliation ? [["giving-reconciliation", "Giving Reconciliation"] as const] : []),
     ...(limited ? [] : [
       ["sheets", "Weekly sheets"] as const,
       ...(canViewReconciliation ? [["reconciliation", "Processor Reconciliation"] as const, ["payouts", "Payouts and bank"] as const] : []),
@@ -936,7 +939,7 @@ function FinanceSide({ section, sample, scope, canManageAccess, canViewReconcili
   const links: Array<[string, string]> = [
     ...(full ? [["", "Overview"], ["activity", "Activity"], ["reports", "Reports"], ["sheets", "Service Counts"], ["covenant", "Covenant Partners"]] as Array<[string, string]> : []),
     ...(scope === "counts" ? [["sheets", "Service Counts"] as [string, string]] : []),
-    ...(canViewReconciliation ? [["reconciliation", "Reconciliation"] as [string, string], ["payouts", "Payouts and bank"] as [string, string]] : []),
+    ...(canViewReconciliation ? [["reconciliation", "Reconciliation"] as [string, string], ["payouts", "Payouts and bank"] as [string, string], ["giving-reconciliation", "Giving Reconciliation"] as [string, string]] : []),
     ...(full ? [["settings", "Finance Settings"] as [string, string]] : []),
     ...(canManageAccess ? [["access", "Finance Team Access"] as [string, string]] : []),
   ];
@@ -2191,7 +2194,7 @@ function Icon({ name }: { name: string }) {
   if (name === "overview") return <svg viewBox="0 0 24 24" {...common}><path d="M4 10.5 12 4l8 6.5V20H4z" /><path d="M10 20v-6h4v6" /></svg>;
   if (name === "activity") return <svg viewBox="0 0 24 24" {...common}><path d="M5 7h14M5 12h14M5 17h9" /></svg>;
   if (name === "church") return <svg viewBox="0 0 24 24" {...common}><path d="M4 20V10l8-6 8 6v10" /><path d="M10 20v-5h4v5" /></svg>;
-  if (name === "sheets" || name === "reconcile" || name === "reconciliation" || name === "service-counts/reconciliation") return <svg viewBox="0 0 24 24" {...common}><path d="M6 4h9l3 3v13H6z" /><path d="M9 11h6M9 15h6" /></svg>;
+  if (name === "sheets" || name === "reconcile" || name === "reconciliation" || name === "giving-reconciliation" || name === "service-counts/reconciliation") return <svg viewBox="0 0 24 24" {...common}><path d="M6 4h9l3 3v13H6z" /><path d="M9 11h6M9 15h6" /></svg>;
   if (name === "donors" || name === "access") return <svg viewBox="0 0 24 24" {...common}><circle cx="9" cy="9" r="3" /><path d="M4 19c1-3 3-4 5-4s4 1 5 4M17 11h4M19 9v4" /></svg>;
   if (name === "thanks") return <svg viewBox="0 0 24 24" {...common}><path d="M12 19s-7-4.4-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4.6-7 9-7 9z" /></svg>;
   if (name === "statements" || name === "categories") return <svg viewBox="0 0 24 24" {...common}><path d="M7 3h10v18H7zM9 8h6M9 12h6M9 16h4" /></svg>;
@@ -2220,11 +2223,11 @@ function DonorAvatar({ userId, name }: { userId?: string | null; name: string })
 }
 
 function titleFor(section: string) {
-  return ({ record: "Record a gift", count: "Sunday count", sheets: "Service counts", pending: "Pending review", activity: "Activity", reconcile: "Processor Reconciliation", reconciliation: "Processor Reconciliation", payouts: "Payouts and bank", "service-counts/reconciliation": "Service Count Reconciliation", donors: "Donors", thanks: "Thank-you", reports: "Contribution Reports", statements: "Statements", settings: "Finance settings", categories: "Offering categories", covenant: "Covenant Partners", access: "Finance Team Access" } as Record<string, string>)[section] ?? "Finance";
+  return ({ record: "Record a gift", count: "Sunday count", sheets: "Service counts", pending: "Pending review", activity: "Activity", reconcile: "Processor Reconciliation", reconciliation: "Processor Reconciliation", payouts: "Payouts and bank", "giving-reconciliation": "Giving Reconciliation", "service-counts/reconciliation": "Service Count Reconciliation", donors: "Donors", thanks: "Thank-you", reports: "Contribution Reports", statements: "Statements", settings: "Finance settings", categories: "Offering categories", covenant: "Covenant Partners", access: "Finance Team Access" } as Record<string, string>)[section] ?? "Finance";
 }
 
 function subtitleFor(section: string) {
-  return ({ record: "One gift at a time", count: "Two counters, one fund at a time", activity: "Every gift, one list", reports: "Church-wide contributions for the selected period", reconciliation: "Stripe and Anedot fees, proceeds, and payouts", "service-counts/reconciliation": "Physical offering counts for this period", statements: "Drafts stay here until Finance approves them. Nothing is sent automatically.", donors: "One row for each person", covenant: "Building together. Advancing the vision.", access: "Who can open the Finance Workspace" } as Record<string, string>)[section] ?? "Finance team";
+  return ({ record: "One gift at a time", count: "Two counters, one fund at a time", activity: "Every gift, one list", reports: "Church-wide contributions for the selected period", reconciliation: "Stripe and Anedot fees, proceeds, and payouts", "giving-reconciliation": "Zelle and Cash App email notices", "service-counts/reconciliation": "Physical offering counts for this period", statements: "Drafts stay here until Finance approves them. Nothing is sent automatically.", donors: "One row for each person", covenant: "Building together. Advancing the vision.", access: "Who can open the Finance Workspace" } as Record<string, string>)[section] ?? "Finance team";
 }
 
 type CountChoice = {
