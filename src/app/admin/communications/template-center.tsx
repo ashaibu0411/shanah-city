@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { latestSuccessfulSync, previewTemplate, TEMPLATE_GROUPS, templateApprovalLabel, templateCategoryLabel, templateDashboardCounts, templateTestLabel, templateWorkflowLabel, TWILIO_CONTENT_CONSOLE, WHATSAPP_TEMPLATE_CATALOG, WORKFLOW_REGISTRY } from "@/lib/communications/template-catalog";
 
+import { approvedReplacement, templateDiagnosticMatches, testNeedsReconciliation, type WhatsAppTestDiagnostic } from "@/lib/communications/whatsapp-test-diagnostics";
+import { TestDeliveryDetails } from "./whatsapp-test-history";
+
 type TemplateRow = {
   key: string;
   ministry: string;
@@ -30,7 +33,8 @@ type ControlledTestState = {
   spendAllowed: boolean;
   spendReason: string | null;
   testStatus: string;
-  latestTest: { status: string; createdAt: string; recipient: string } | null;
+  paused: boolean;
+  latestTest: Pick<WhatsAppTestDiagnostic, "id" | "status" | "createdAt" | "updatedAt" | "recipient" | "messageSid" | "errorCode"> | null;
 };
 
 export function TemplateCenter({ canEdit, canRunControlledTest = false, preview = false }: { canEdit: boolean; canRunControlledTest?: boolean; preview?: boolean }) {
@@ -49,6 +53,10 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
   const [confirmSend, setConfirmSend] = useState(false);
   const [confirmResend, setConfirmResend] = useState(false);
   const [sendingTest, setSendingTest] = useState(false);
+  const [templateFilter, setTemplateFilter] = useState("all");
+  const submittingTest = useRef(false);
+  const testRequest = useRef(0);
+  const testIdempotency = useRef("");
   const detailRef = useRef<HTMLDivElement>(null);
 
   async function load() {
@@ -83,7 +91,7 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
     void load().catch(() => setLoading(false));
   }, [preview]);
 
-  const current = rows.find((row) => row.key === selected) ?? rows[0];
+  const current = rows.find((row) => row.key === selected && templateDiagnosticMatches(row, templateFilter)) ?? rows.find((row) => templateDiagnosticMatches(row, templateFilter));
   useEffect(() => {
     if (window.innerWidth >= 1024) setReading(true);
   }, []);
@@ -92,7 +100,9 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
     detailRef.current?.scrollIntoView({ block: "start" });
   }, [reading, current?.key]);
   useEffect(() => {
-    if (!current) return;
+    testRequest.current += 1;
+    if (!current) { setTestOpen(false); setTestState(null); return; }
+    testIdempotency.current = "";
     setTitle(current.title);
     setBody(current.body);
     setTestOpen(false);
@@ -103,9 +113,15 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
     setConfirmResend(false);
   }, [current?.key, current?.body, current?.title]);
 
-  async function openControlledTest() {
+  async function openControlledTest(clearNotice = true) {
     if (!current) return;
-    setNotice("");
+    const request = ++testRequest.current;
+    testIdempotency.current = crypto.randomUUID();
+    setConfirmRecipient(false);
+    setConfirmSend(false);
+    setConfirmResend(false);
+    setTestState(null);
+    if (clearNotice) setNotice("");
     setTestOpen(true);
     if (preview) {
       setTestState({
@@ -115,6 +131,7 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
         spendAllowed: true,
         spendReason: null,
         testStatus: current.testStatus,
+        paused: false,
         latestTest: null,
       });
       setTestPhone("+15555550100");
@@ -122,6 +139,7 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
     }
     const response = await fetch(`/api/admin/communications?view=whatsapp-controlled-test&key=${encodeURIComponent(current.key)}`, { cache: "no-store" });
     const payload = await response.json();
+    if (request !== testRequest.current) return;
     if (!response.ok) {
       setNotice(String(payload.error || "The controlled test could not be prepared."));
       setTestOpen(false);
@@ -135,6 +153,7 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
       spendAllowed: payload.spendAllowed !== false,
       spendReason: typeof payload.spendReason === "string" ? payload.spendReason : null,
       testStatus: String(payload.testStatus || current.testStatus),
+      paused: payload.paused === true,
       latestTest: payload.latestTest ?? null,
     });
     setTestPhone(recipients.length === 1 ? recipients[0].phone : "");
@@ -145,6 +164,8 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
       setNotice("Sample only. Nothing was sent.");
       return;
     }
+    if (submittingTest.current || !testIdempotency.current) return;
+    submittingTest.current = true;
     setSendingTest(true);
     setNotice("");
     try {
@@ -155,7 +176,7 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
           action: "whatsapp-template-test",
           key: current.key,
           phone: testPhone,
-          idempotencyKey: crypto.randomUUID(),
+          idempotencyKey: testIdempotency.current,
           confirmRecipient,
           confirmSend,
           confirmResend,
@@ -164,10 +185,19 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
       const payload = await response.json();
       setNotice(String(payload.message || payload.error || "The controlled test was not sent."));
       await load();
-      if (response.ok) await openControlledTest();
+      setConfirmRecipient(false);
+      setConfirmSend(false);
+      setConfirmResend(false);
+      if (response.ok) await openControlledTest(false);
+      else setTestOpen(false);
     } catch {
-      setNotice("The controlled test could not be submitted.");
+      setNotice("The submission result is uncertain. Check recorded tests or Twilio before attempting another send.");
+      setConfirmRecipient(false);
+      setConfirmSend(false);
+      setConfirmResend(false);
+      setTestOpen(false);
     } finally {
+      submittingTest.current = false;
       setSendingTest(false);
     }
   }
@@ -189,6 +219,9 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
   }
 
   const counts = templateDashboardCounts(rows);
+  const visibleRows = rows.filter((row) => templateDiagnosticMatches(row, templateFilter));
+  const replacement = current?.status === "rejected" ? approvedReplacement(current.key, rows) : null;
+  const retryBlocked = Boolean(testState?.latestTest && (testNeedsReconciliation(testState.latestTest.status) || testState.latestTest.errorCode === "63049"));
   const lastSync = latestSuccessfulSync(rows);
   const syncFailures = rows.filter((row) => row.syncError).length;
   const syncedAt = lastSync
@@ -247,10 +280,25 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
         <div className="comm-stat"><strong>{counts.tested}</strong><span>Tested</span></div>
         <div className="comm-stat"><strong>{counts.activeWorkflows}</strong><span>Active workflows</span></div>
       </div>
+      <label className="comm-field">Filter WhatsApp templates
+        <select disabled={sendingTest} value={templateFilter} onChange={(event) => {
+          const next = event.target.value;
+          testRequest.current += 1;
+          setTestOpen(false);
+          setTestState(null);
+          setTemplateFilter(next);
+          const nextRows = rows.filter((row) => templateDiagnosticMatches(row, next));
+          if (!nextRows.some((row) => row.key === selected)) setSelected(nextRows[0]?.key ?? "");
+          setReading(window.innerWidth >= 1024 && nextRows.length > 0);
+        }}>
+          {([["all", "All templates"], ["approved", "Approved"], ["tested", "Tested / delivered"], ["failed", "Test failed"], ["untested", "Approved, awaiting delivery"], ["rejected", "Rejected"], ["pending", "Pending approval"], ["draft", "Draft"]] as const).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
+      {!loading && !visibleRows.length ? <p className="comm-muted">No templates match this filter.</p> : null}
       <div className={reading ? "tmpl-split is-reading" : "tmpl-split"}>
         <div className="tmpl-index">
           {TEMPLATE_GROUPS.map((group) => {
-            const items = rows.filter((row) => row.ministry === group.ministry);
+            const items = visibleRows.filter((row) => row.ministry === group.ministry);
             if (!items.length) return null;
             return (
               <section key={group.ministry} className="tmpl-group" aria-labelledby={`tmpl-${group.ministry}`}>
@@ -261,8 +309,12 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
                       <button
                         type="button"
                         className={reading && selected === row.key ? "is-on" : ""}
+                        disabled={sendingTest}
                         aria-pressed={reading && selected === row.key}
                         onClick={() => {
+                          testRequest.current += 1;
+                          setTestOpen(false);
+                          setTestState(null);
                           setSelected(row.key);
                           setReading(true);
                         }}
@@ -283,7 +335,7 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
             );
           })}
         </div>
-        {current ? (
+        {current && visibleRows.some((row) => row.key === current.key) ? (
           <div className="tmpl-detail" ref={detailRef}>
             <button className="tmpl-back" type="button" onClick={() => setReading(false)}>All templates</button>
             <dl className="wa-detail-body">
@@ -298,17 +350,19 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
               <div><dt>Test status</dt><dd>{templateTestLabel(current.testStatus)}</dd></div>
               <div><dt>Workflow</dt><dd>{current.workflowEnabled ? "Ready, not sending" : "Off"}</dd></div>
             </dl>
+            {replacement ? <p className="comm-muted">An approved replacement is available. <button type="button" className="comm-button secondary" onClick={() => { setTemplateFilter("all"); setSelected(replacement); setReading(true); }}>View approved replacement</button> The rejected record is preserved.</p> : null}
+            {current.category === "MARKETING" ? <p className="comm-muted">WhatsApp Marketing templates cannot be delivered to U.S. recipients. Use a separately consented, appropriate channel instead.</p> : null}
             <label className="comm-field">Title<input value={title} onChange={(event) => setTitle(event.target.value)} disabled={!canEdit} /></label>
             <label className="comm-field">Message<textarea rows={5} value={body} onChange={(event) => setBody(event.target.value)} disabled={!canEdit} /></label>
             <p className="comm-preview">{current.preview}</p>
             {canEdit ? (
               <div className="wa-tools">
-                <button className="comm-button" type="button" onClick={() => void post("whatsapp-template-save")}>Save draft</button>
-                <button className="comm-button secondary" type="button" disabled={Boolean(current.submissionHeld)} onClick={() => void post("whatsapp-template-submit")}>{current.submissionHeld ? "Not submitted" : "Submit for approval"}</button>
-                <button className="comm-button secondary" type="button" onClick={() => void post("whatsapp-template-sync")}>Sync status</button>
-                <button className="comm-button secondary" type="button" disabled={current.testStatus !== "passed"} onClick={() => void post("whatsapp-template-workflow", { enabled: !current.workflowEnabled })}>{current.workflowEnabled ? "Pause workflow" : "Workflow stays off"}</button>
+                <button className="comm-button" type="button" disabled={sendingTest} onClick={() => void post("whatsapp-template-save")}>Save draft</button>
+                <button className="comm-button secondary" type="button" disabled={sendingTest || Boolean(current.submissionHeld)} onClick={() => void post("whatsapp-template-submit")}>{current.submissionHeld ? "Not submitted" : "Submit for approval"}</button>
+                <button className="comm-button secondary" type="button" disabled={sendingTest} onClick={() => void post("whatsapp-template-sync")}>Sync status</button>
+                <button className="comm-button secondary" type="button" disabled={sendingTest || !current.workflowEnabled} onClick={() => void post("whatsapp-template-workflow", { enabled: false })}>{current.workflowEnabled ? "Pause workflow" : "Workflow stays off"}</button>
                 {canRunControlledTest ? (
-                  <button className="comm-button secondary" type="button" onClick={() => void openControlledTest()}>Controlled test</button>
+                  <button className="comm-button secondary" type="button" disabled={sendingTest} onClick={() => void openControlledTest().catch(() => setNotice("Controlled test details could not be loaded."))}>Controlled test</button>
                 ) : (
                   <p className="comm-muted">Only the Senior Pastor can authorize a controlled WhatsApp test.</p>
                 )}
@@ -323,7 +377,7 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
                 {testState.recipients.length === 0 ? <p className="comm-alert" role="status">No consented WhatsApp recipient is available. SMS consent does not authorize this test.</p> : null}
                 {testState.recipients.length > 0 ? (
                   <label className="comm-field">Authorized test recipient
-                    <select value={testPhone} onChange={(event) => setTestPhone(event.target.value)}>
+                    <select value={testPhone} onChange={(event) => { setTestPhone(event.target.value); setConfirmRecipient(false); setConfirmSend(false); setConfirmResend(false); }}>
                       <option value="">Choose the consented recipient</option>
                       {testState.recipients.map((recipient) => (
                         <option key={recipient.phone || recipient.last4} value={recipient.phone}>{recipient.label}</option>
@@ -337,8 +391,10 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
                   <label className="tmpl-check"><input type="checkbox" checked={confirmResend} onChange={(event) => setConfirmResend(event.target.checked)} /> This template was already tested. I confirm an intentional resend.</label>
                 ) : null}
                 {!testState.spendAllowed ? <p className="comm-alert" role="status">{testState.spendReason || "This test would exceed the monthly WhatsApp limit."}</p> : null}
-                {testState.latestTest ? <p className="comm-muted">Latest test: {testState.latestTest.status} to {testState.latestTest.recipient}.</p> : null}
-                <button className="comm-button" type="button" disabled={sendingTest || !testState.approved || !testPhone || !confirmRecipient || !confirmSend || !testState.spendAllowed || Boolean(testState.latestTest && !confirmResend)} onClick={() => void sendControlledTest()}>
+                {testState.paused ? <p className="comm-alert" role="status">WhatsApp transmission is paused.</p> : null}
+                {retryBlocked ? <p className="comm-alert" role="status">Do not retry while the previous outcome is uncertain or blocked by Meta. Review the delivery record first.</p> : null}
+                {testState.latestTest ? <TestDeliveryDetails key={testState.latestTest.id} test={testState.latestTest} sample={preview} /> : null}
+                <button className="comm-button" type="button" disabled={preview || sendingTest || testState.paused || retryBlocked || !testState.approved || !testPhone || !confirmRecipient || !confirmSend || !testState.spendAllowed || Boolean(testState.latestTest && !confirmResend)} onClick={() => void sendControlledTest()}>
                   {sendingTest ? "Submitting" : "Send controlled test"}
                 </button>
               </section>

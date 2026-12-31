@@ -116,19 +116,59 @@ jobs:
           path: test-results/playwright-theme-qa
           if-no-files-found: warn
 
+  # WhatsApp diagnostics use their own worker/dev server, separate from the long
+  # theme scan. Each theme/viewport has its own browser context and named test.
+  whatsapp-diagnostics:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'critical')
+    name: WhatsApp diagnostics browser suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run isolated WhatsApp diagnostics
+        env:
+          THEME_QA_SCOPE: critical
+        run: npm run test:theme:qa:browser -- whatsapp-test-diagnostics.spec.ts
+      - name: Require all eight visual checkpoints
+        run: |
+          for view in mobile-light mobile-dark desktop-light desktop-dark; do
+            for screen in history templates; do
+              test -s "test-results/theme-qa/whatsapp-test-diagnostics/$view-$screen.png" || exit 1
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: theme-qa-whatsapp-test-diagnostics
+          path: test-results/theme-qa/whatsapp-test-diagnostics
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: theme-qa-whatsapp-test-diagnostics-failure
+          path: test-results/playwright-theme-qa
+          if-no-files-found: warn
+
   # Preserve the existing required check name and require all isolated browser jobs.
   critical:
     if: always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'critical'))
     name: critical theme checks
     runs-on: ubuntu-latest
-    needs: [critical-browser, critical-navigation, expansion]
+    needs: [critical-browser, critical-navigation, expansion, whatsapp-diagnostics]
     steps:
       - name: Require every browser suite
         env:
           BROWSER_RESULT: ${{ needs.critical-browser.result }}
           NAVIGATION_RESULT: ${{ needs.critical-navigation.result }}
           EXPANSION_RESULT: ${{ needs.expansion.result }}
-        run: test "$BROWSER_RESULT" = success && test "$NAVIGATION_RESULT" = success && test "$EXPANSION_RESULT" = success
+          WHATSAPP_RESULT: ${{ needs.whatsapp-diagnostics.result }}
+        run: test "$BROWSER_RESULT" = success && test "$NAVIGATION_RESULT" = success && test "$EXPANSION_RESULT" = success && test "$WHATSAPP_RESULT" = success
 
   full:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.scope != 'critical')
