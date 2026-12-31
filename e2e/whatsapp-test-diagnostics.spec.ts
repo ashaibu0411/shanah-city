@@ -107,12 +107,19 @@ test.describe("WhatsApp test diagnostics", () => {
           await expect(detail.getByText("Leadership notice acknowledgment reminder", { exact: true })).toBeVisible();
           await expect(detail.getByText("Not yet verified", { exact: true })).toBeVisible();
           await expect(detail.getByText("Prepared for review only.", { exact: false })).toBeVisible();
-          await expect(detail.getByRole("button", { name: "Not submitted", exact: true })).toBeDisabled();
+          await expect(detail.getByRole("button", { name: "Submit Utility for approval", exact: true })).toBeDisabled();
+          const authorization = detail.getByRole("checkbox", { name: /I authorize this exact Utility draft/ });
+          await expect(authorization).not.toBeChecked();
+          await authorization.check();
+          // Sample mode can demonstrate confirmation but never submit a provider request.
+          await expect(detail.getByRole("button", { name: "Submit Utility for approval", exact: true })).toBeDisabled();
+          await authorization.uncheck();
           await expect(detail.getByRole("button", { name: "Controlled test", exact: true })).toBeDisabled();
           await expect(detail.getByRole("button", { name: "Workflow stays off", exact: true })).toBeDisabled();
           // The label wraps the textarea; use the unique field in this detail pane.
           await expect(detail.locator("textarea")).toHaveCount(1);
           await expect(detail.locator("textarea")).toHaveValue(/Your requested reminder for leadership notice/);
+          await expect(detail.locator("textarea")).toBeDisabled();
           await detail.getByText("Prepared for review only.", { exact: false }).scrollIntoViewIfNeeded();
           expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
           await page.screenshot({ path: path.join(artifact, `${view.name}-leadership-replacement.png`), fullPage: true, timeout: 20_000 });
@@ -127,7 +134,7 @@ test.describe("WhatsApp test diagnostics", () => {
           await expect(detail.getByText("Not yet verified", { exact: true })).toBeVisible();
           await expect(detail.locator("textarea")).toHaveCount(1);
           await expect(detail.locator("textarea")).toHaveValue(/Your check-in for today's service is confirmed/);
-          await expect(detail.getByRole("button", { name: "Not submitted", exact: true })).toBeDisabled();
+          await expect(detail.getByRole("button", { name: "Submit Utility for approval", exact: true })).toBeDisabled();
           await expect(detail.getByRole("button", { name: "Controlled test", exact: true })).toBeDisabled();
           await expect(detail.getByRole("button", { name: "Workflow stays off", exact: true })).toBeDisabled();
           await detail.getByText("Prepared for review only.", { exact: false }).scrollIntoViewIfNeeded();
