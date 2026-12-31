@@ -152,7 +152,7 @@ export async function POST(request: Request) {
       if (body.action === "whatsapp-template-save") {
         return NextResponse.json({ template: await content.saveWhatsAppContentDraft(current.user.id, { key: String(body.key ?? ""), title: String(body.title ?? ""), body: String(body.body ?? "") }), willSend: false });
       }
-      if (body.action === "whatsapp-template-submit") return NextResponse.json(await content.submitWhatsAppContentDraft(current.user.id, String(body.key ?? "")));
+      if (body.action === "whatsapp-template-submit") return NextResponse.json(await content.submitWhatsAppContentDraft(current.user.id, String(body.key ?? ""), body.confirmPreparedSubmission === true));
       if (body.action === "whatsapp-template-sync") return NextResponse.json(await content.syncWhatsAppContentDraft(current.user.id, String(body.key ?? "")));
       if (body.action === "whatsapp-template-sync-all") return NextResponse.json(await content.syncAllWhatsAppContent(current.user.id));
       if (body.action === "whatsapp-template-workflow") return NextResponse.json(await content.setWhatsAppWorkflow(current.user.id, String(body.key ?? ""), body.enabled === true));
