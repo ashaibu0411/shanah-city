@@ -29,6 +29,7 @@ export type CatalogTemplate = {
   samples: Record<string, string>;
   workflow: string;
   submissionHeld?: boolean;
+  replacementFor?: readonly string[];
 };
 
 export const PRIORITY_TEMPLATE_KEYS = [
@@ -257,6 +258,19 @@ export const WHATSAPP_TEMPLATE_CATALOG: CatalogTemplate[] = [
     samples: { "1": "https://shanahcity.org/kids-pickup/access?t=example" },
   },
   {
+    key: "kids_checkin_confirmation_v3",
+    ministry: "kids",
+    category: "UTILITY",
+    categoryReason: "Only for a completed guardian-initiated check-in for the current service. No child name, pickup credential, link or promotional content. The prior rejected versions remain unchanged.",
+    priority: false,
+    submissionHeld: true,
+    replacementFor: ["kids_checkin_confirmation", "kids_checkin_confirmation_v2"],
+    title: "Check-in confirmation, version 3",
+    workflow: "kids_check_in_v3",
+    body: "Shanah Kids: Your check-in for today's service is confirmed. Sign in to the Shanah City app to view your pickup details.",
+    samples: {},
+  },
+  {
     key: "kids_ready_for_pickup_v2",
     ministry: "kids",
     category: "UTILITY",
@@ -288,6 +302,19 @@ export const WHATSAPP_TEMPLATE_CATALOG: CatalogTemplate[] = [
     workflow: "leadership_notice",
     body: "Shanah City: A leadership notice is waiting in your account. Open the church app to read it. This reminder stops after you acknowledge it.",
     samples: {},
+  },
+  {
+    key: "leadership_notice_v2",
+    ministry: "leadership",
+    category: "UTILITY",
+    categoryReason: "Only when the recipient explicitly requested a reminder for a specific notice already in their leadership account. Use its real non-sensitive reference and date, never the confidential notice text. Not a generic announcement.",
+    priority: false,
+    submissionHeld: true,
+    replacementFor: ["leadership_notice"],
+    title: "Leadership notice acknowledgment reminder",
+    workflow: "leadership_notice_v2",
+    body: "Shanah City: Your requested reminder for leadership notice {{1}}, dated {{2}}: acknowledgment is still pending in your account. Sign in to review and acknowledge it.",
+    samples: { "1": "LN-0001", "2": "January 10, 2027" },
   },
   {
     key: "leadership_assignment",

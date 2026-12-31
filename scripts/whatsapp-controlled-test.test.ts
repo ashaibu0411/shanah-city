@@ -28,8 +28,8 @@ const ready = {
   confirmResend: false,
 };
 
-assert.equal(WHATSAPP_TEMPLATE_CATALOG.length, 18);
-assert.equal(new Set(WHATSAPP_TEMPLATE_CATALOG.map((item) => item.key)).size, 18);
+assert.equal(WHATSAPP_TEMPLATE_CATALOG.length, 20);
+assert.equal(new Set(WHATSAPP_TEMPLATE_CATALOG.map((item) => item.key)).size, 20);
 
 assert.equal(maskWhatsAppPhone("+16625550100"), "ending 0100");
 assert.equal(controlledTestIdempotencyKey("short"), null);

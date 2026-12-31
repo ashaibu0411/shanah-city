@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { latestSuccessfulSync, whatsAppCategoryBlockReason, previewTemplate, TEMPLATE_GROUPS, templateApprovalLabel, templateCategoryLabel, templateDashboardCounts, templateTestLabel, templateWorkflowLabel, TWILIO_CONTENT_CONSOLE, WHATSAPP_TEMPLATE_CATALOG, WORKFLOW_REGISTRY } from "@/lib/communications/template-catalog";
 
-import { approvedReplacement, templateDiagnosticMatches, testNeedsReconciliation, type WhatsAppTestDiagnostic } from "@/lib/communications/whatsapp-test-diagnostics";
+import { approvedReplacement, preparedUtilityReplacement, templateDiagnosticMatches, testNeedsReconciliation, type WhatsAppTestDiagnostic } from "@/lib/communications/whatsapp-test-diagnostics";
 import { TestDeliveryDetails } from "./whatsapp-test-history";
 
 type TemplateRow = {
@@ -25,6 +25,7 @@ type TemplateRow = {
   categoryReason: string;
   priority: boolean;
   submissionHeld?: boolean;
+  replacementFor?: readonly string[];
   preview: string;
 };
 
@@ -76,14 +77,14 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
     if (preview) {
       const templates = WHATSAPP_TEMPLATE_CATALOG.map((seed) => ({
         ...seed,
-        providerSid: ["finance_contribution_ack", "visitor_welcome", "kids_request_parent", "leadership_notice"].includes(seed.key) ? "HX" + String(WHATSAPP_TEMPLATE_CATALOG.indexOf(seed) + 1).padStart(32, "0") : null,
-        providerCategory: seed.key === "leadership_notice" ? "MARKETING" : ["finance_contribution_ack", "visitor_welcome"].includes(seed.key) ? seed.category : null,
-        categoryBlockReason: whatsAppCategoryBlockReason(seed.category, seed.key === "leadership_notice" ? "MARKETING" : ["finance_contribution_ack", "visitor_welcome"].includes(seed.key) ? seed.category : null),
+        providerSid: ["finance_contribution_ack", "visitor_welcome", "kids_request_parent", "leadership_notice", "kids_checkin_confirmation", "kids_checkin_confirmation_v2", "kids_ready_for_pickup", "kids_ready_for_pickup_v2"].includes(seed.key) ? "HX" + String(WHATSAPP_TEMPLATE_CATALOG.indexOf(seed) + 1).padStart(32, "0") : null,
+        providerCategory: seed.key === "leadership_notice" ? "MARKETING" : ["finance_contribution_ack", "visitor_welcome", "kids_checkin_confirmation", "kids_checkin_confirmation_v2", "kids_ready_for_pickup", "kids_ready_for_pickup_v2"].includes(seed.key) ? seed.category : null,
+        categoryBlockReason: whatsAppCategoryBlockReason(seed.category, seed.key === "leadership_notice" ? "MARKETING" : ["finance_contribution_ack", "visitor_welcome", "kids_checkin_confirmation", "kids_checkin_confirmation_v2", "kids_ready_for_pickup", "kids_ready_for_pickup_v2"].includes(seed.key) ? seed.category : null),
         workflowEnabled: false,
         lastSyncedAt: seed.key === "finance_contribution_ack" ? "2026-12-12T16:55:28.828Z" : null,
         syncError: seed.key === "kids_request_parent" ? "Twilio did not return an approval status." : null,
-        status: seed.key === "visitor_welcome" ? "rejected" : ["finance_contribution_ack", "leadership_notice"].includes(seed.key) ? "approved" : seed.key === "kids_request_parent" ? "pending" : "draft",
-        rejectionReason: seed.key === "visitor_welcome" ? "Sample rejection. Nothing was submitted." : null,
+        status: ["visitor_welcome", "kids_checkin_confirmation", "kids_checkin_confirmation_v2", "kids_ready_for_pickup"].includes(seed.key) ? "rejected" : ["finance_contribution_ack", "leadership_notice", "kids_ready_for_pickup_v2"].includes(seed.key) ? "approved" : seed.key === "kids_request_parent" ? "pending" : "draft",
+        rejectionReason: ["visitor_welcome", "kids_checkin_confirmation", "kids_checkin_confirmation_v2", "kids_ready_for_pickup"].includes(seed.key) ? "Sample rejection. Nothing was submitted." : null,
         testStatus: seed.key === "leadership_notice" ? "failed" : "not_tested",
         providerEvidence: null,
         preview: previewTemplate(seed.body, seed.samples),
@@ -228,6 +229,8 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
   const counts = templateDashboardCounts(rows);
   const visibleRows = rows.filter((row) => templateDiagnosticMatches(row, templateFilter));
   const replacement = current?.status === "rejected" ? approvedReplacement(current.key, rows) : null;
+  const preparedReplacement = current && !replacement && (current.status === "rejected" || (current.providerCategory && current.providerCategory !== current.category))
+    ? preparedUtilityReplacement(current.key, rows) : null;
   const retryBlocked = Boolean(testState?.latestTest && (testNeedsReconciliation(testState.latestTest.status) || testState.latestTest.errorCode === "63049"));
   const lastSync = latestSuccessfulSync(rows);
   const syncFailures = rows.filter((row) => row.syncError).length;
@@ -362,6 +365,8 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
               <div><dt>Workflow</dt><dd>{current.workflowEnabled ? "Ready, not sending" : "Off"}</dd></div>
             </dl>
             {replacement ? <p className="comm-muted">An approved replacement is available. <button type="button" className="comm-button secondary" onClick={() => { setTemplateFilter("all"); setSelected(replacement); setReading(true); }}>View approved replacement</button> The rejected record is preserved.</p> : null}
+            {preparedReplacement ? <p className="comm-muted">A Utility replacement draft is prepared, not submitted. <button type="button" className="comm-button secondary" onClick={() => { setTemplateFilter("all"); setSelected(preparedReplacement); setReading(true); }}>View prepared replacement</button> The original record is preserved.</p> : null}
+            {current.submissionHeld && current.replacementFor?.length ? <p className="comm-alert" role="status">Prepared for review only. This draft has not been submitted to Twilio or Meta. Its category is unverified; sending and workflow activation remain off.</p> : null}
             {(current.category === "MARKETING" || current.providerCategory === "MARKETING") ? <p className="comm-muted">WhatsApp Marketing templates cannot be delivered to U.S. recipients. Use a separately consented, appropriate channel instead.</p> : null}
             <label className="comm-field">Title<input value={title} onChange={(event) => setTitle(event.target.value)} disabled={!canEdit} /></label>
             <label className="comm-field">Message<textarea rows={5} value={body} onChange={(event) => setBody(event.target.value)} disabled={!canEdit} /></label>
@@ -373,7 +378,7 @@ export function TemplateCenter({ canEdit, canRunControlledTest = false, preview 
                 <button className="comm-button secondary" type="button" disabled={sendingTest} onClick={() => void post("whatsapp-template-sync")}>Sync status</button>
                 <button className="comm-button secondary" type="button" disabled={sendingTest || !current.workflowEnabled} onClick={() => void post("whatsapp-template-workflow", { enabled: false })}>{current.workflowEnabled ? "Pause workflow" : "Workflow stays off"}</button>
                 {canRunControlledTest ? (
-                  <button className="comm-button secondary" type="button" disabled={sendingTest} onClick={() => void openControlledTest().catch(() => setNotice("Controlled test details could not be loaded."))}>Controlled test</button>
+                  <button className="comm-button secondary" type="button" disabled={sendingTest || Boolean(current.submissionHeld)} onClick={() => void openControlledTest().catch(() => setNotice("Controlled test details could not be loaded."))}>Controlled test</button>
                 ) : (
                   <p className="comm-muted">Only the Senior Pastor can authorize a controlled WhatsApp test.</p>
                 )}

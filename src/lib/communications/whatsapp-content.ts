@@ -23,6 +23,7 @@ export async function requestProviderTemplate(input: {
   existingSid?: string | null;
   fetchImpl?: FetchLike;
 }) {
+  if (input.template.submissionHeld) return { submitted: false, status: "draft" as const, providerSid: null, message: "This replacement is held for review. Nothing was submitted or sent.", consoleUrl: TWILIO_CONTENT_CONSOLE };
   const error = templateBodyError(input.template.body);
   if (error) return { submitted: false, status: "draft" as const, providerSid: null, message: error, consoleUrl: TWILIO_CONTENT_CONSOLE };
   if (!input.accountSid || !input.authToken) {

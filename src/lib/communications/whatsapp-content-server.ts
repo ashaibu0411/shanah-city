@@ -295,7 +295,7 @@ export async function setWhatsAppWorkflow(userId: string, key: string, enabled: 
   await requireEditor(userId);
   const current = await prisma.whatsAppContentTemplate.findUnique({ where: { key } });
   const seed = catalogTemplate(key);
-  if (enabled && (!seed || current?.status !== "approved" || !current.providerSid || current.testStatus !== "passed" || whatsAppCategoryBlockReason(seed.category, current.providerCategory, current.syncError))) {
+  if (enabled && (!seed || seed.submissionHeld || current?.status !== "approved" || !current.providerSid || current.testStatus !== "passed" || whatsAppCategoryBlockReason(seed.category, current.providerCategory, current.syncError))) {
     throw new Error("A workflow stays off until Twilio confirms Utility classification and approval, and a controlled test is completed.");
   }
   await prisma.whatsAppContentTemplate.update({

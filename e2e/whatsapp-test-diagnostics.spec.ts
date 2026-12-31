@@ -100,6 +100,48 @@ test.describe("WhatsApp test diagnostics", () => {
           expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
           await page.screenshot({ path: path.join(artifact, `${view.name}-category-mismatch.png`), fullPage: true, timeout: 20_000 });
         });
+        await test.step("Leadership and Kids replacements are review-only drafts", async () => {
+          // The mismatch screen links to a separate version instead of rewriting the original.
+          await page.getByRole("button", { name: "View prepared replacement", exact: true }).click();
+          const detail = page.locator(".tmpl-detail");
+          await expect(detail.getByText("Leadership notice acknowledgment reminder", { exact: true })).toBeVisible();
+          await expect(detail.getByText("Not yet verified", { exact: true })).toBeVisible();
+          await expect(detail.getByText("Prepared for review only.", { exact: false })).toBeVisible();
+          await expect(detail.getByRole("button", { name: "Not submitted", exact: true })).toBeDisabled();
+          await expect(detail.getByRole("button", { name: "Controlled test", exact: true })).toBeDisabled();
+          await expect(detail.getByRole("button", { name: "Workflow stays off", exact: true })).toBeDisabled();
+          // The label wraps the textarea; use the unique field in this detail pane.
+          await expect(detail.locator("textarea")).toHaveCount(1);
+          await expect(detail.locator("textarea")).toHaveValue(/Your requested reminder for leadership notice/);
+          await detail.getByText("Prepared for review only.", { exact: false }).scrollIntoViewIfNeeded();
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+          await page.screenshot({ path: path.join(artifact, `${view.name}-leadership-replacement.png`), fullPage: true, timeout: 20_000 });
+
+          await page.goto("/admin/communications?section=templates&sample=1", { waitUntil: "domcontentloaded" });
+          const filter = page.getByLabel(/^Filter WhatsApp templates/);
+          await expect(page.getByRole("button", { name: /First-time visitor welcome/ })).toBeVisible({ timeout: 30_000 });
+          await filter.selectOption("rejected");
+          await page.getByRole("button", { name: /^Check-in confirmation Utility Rejected/ }).click();
+          await page.getByRole("button", { name: "View prepared replacement", exact: true }).click();
+          await expect(detail.getByText("Check-in confirmation, version 3", { exact: true })).toBeVisible();
+          await expect(detail.getByText("Not yet verified", { exact: true })).toBeVisible();
+          await expect(detail.locator("textarea")).toHaveCount(1);
+          await expect(detail.locator("textarea")).toHaveValue(/Your check-in for today's service is confirmed/);
+          await expect(detail.getByRole("button", { name: "Not submitted", exact: true })).toBeDisabled();
+          await expect(detail.getByRole("button", { name: "Controlled test", exact: true })).toBeDisabled();
+          await expect(detail.getByRole("button", { name: "Workflow stays off", exact: true })).toBeDisabled();
+          await detail.getByText("Prepared for review only.", { exact: false }).scrollIntoViewIfNeeded();
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+          await page.screenshot({ path: path.join(artifact, `${view.name}-kids-replacement.png`), fullPage: true, timeout: 20_000 });
+
+          await page.goto("/admin/communications?section=templates&sample=1", { waitUntil: "domcontentloaded" });
+          await expect(page.getByRole("button", { name: /First-time visitor welcome/ })).toBeVisible({ timeout: 30_000 });
+          await page.getByLabel(/^Filter WhatsApp templates/).selectOption("rejected");
+          await page.getByRole("button", { name: /^Ready for pickup Utility Rejected/ }).click();
+          await page.getByRole("button", { name: "View approved replacement", exact: true }).click();
+          await expect(detail.getByText("Ready for pickup, version 2", { exact: true })).toBeVisible();
+          await expect(detail.getByRole("button", { name: "Workflow stays off", exact: true })).toBeDisabled();
+        });
         expect(posts).toEqual([]);
       } finally { await context.close(); }
     });

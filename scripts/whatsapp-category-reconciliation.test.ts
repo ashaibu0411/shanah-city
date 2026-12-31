@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { normalizeProviderCategory, whatsAppCategoryBlockReason } from "../src/lib/communications/template-catalog";
-import { approvalPatchFromSync, providerSyncOutcome, syncProviderTemplate } from "../src/lib/communications/whatsapp-content";
-import { templateDiagnosticMatches } from "../src/lib/communications/whatsapp-test-diagnostics";
+import { catalogTemplate, normalizeProviderCategory, whatsAppCategoryBlockReason, whatsAppSubmissionIssues, WHATSAPP_TEMPLATE_CATALOG, WORKFLOW_REGISTRY } from "../src/lib/communications/template-catalog";
+import { approvalPatchFromSync, providerSyncOutcome, requestProviderTemplate, syncProviderTemplate } from "../src/lib/communications/whatsapp-content";
+import { approvedReplacement, preparedUtilityReplacement, templateDiagnosticMatches } from "../src/lib/communications/whatsapp-test-diagnostics";
 
 const sid = "HX00000000000000000000000000000001";
 const payload = { sid, whatsapp: { status: "approved", category: "marketing" } };
@@ -45,7 +45,40 @@ assert.ok(templateDiagnosticMatches({ ...row, providerCategory: "UTILITY", syncE
 assert.equal(templateDiagnosticMatches({ ...row, providerCategory: "UTILITY" }, "category_review"), false);
 assert.equal(templateDiagnosticMatches({ ...row, providerCategory: null, providerSid: null }, "category_review"), false);
 
+const kids = catalogTemplate("kids_checkin_confirmation_v3");
+const leadership = catalogTemplate("leadership_notice_v2");
+assert.ok(kids && leadership);
+assert.equal(WHATSAPP_TEMPLATE_CATALOG.length, 20);
+assert.equal(new Set(WHATSAPP_TEMPLATE_CATALOG.map(t => t.key)).size, 20);
+assert.equal(kids.category, "UTILITY");
+assert.equal(leadership.category, "UTILITY");
+assert.ok(kids.submissionHeld && leadership.submissionHeld);
+assert.equal(whatsAppSubmissionIssues(kids), null);
+assert.equal(whatsAppSubmissionIssues(leadership), null);
+assert.doesNotMatch(kids.body, /https?:|\{\{|pickup code|child name|diagnos|medical/i);
+assert.deepEqual(kids.samples, {});
+assert.match(leadership.body, /Your requested reminder for leadership notice \{\{1\}\}, dated \{\{2\}\}/);
+assert.equal(WORKFLOW_REGISTRY.some(w => [kids.workflow, leadership.workflow].includes(w.key)), false);
+assert.ok(catalogTemplate("kids_checkin_confirmation"));
+assert.ok(catalogTemplate("kids_checkin_confirmation_v2"));
+assert.ok(catalogTemplate("kids_ready_for_pickup"));
+assert.ok(catalogTemplate("kids_ready_for_pickup_v2"));
+const drafts = [kids, leadership].map(seed => ({ ...seed, status: "draft", providerSid: null }));
+assert.equal(preparedUtilityReplacement("kids_checkin_confirmation", drafts), kids.key);
+assert.equal(preparedUtilityReplacement("kids_checkin_confirmation_v2", drafts), kids.key);
+assert.equal(preparedUtilityReplacement("leadership_notice", drafts), leadership.key);
+assert.equal(preparedUtilityReplacement("kids_ready_for_pickup", drafts), null);
+assert.equal(preparedUtilityReplacement("leadership_notice", [{ ...drafts[1], providerSid: sid }]), null);
+assert.equal(preparedUtilityReplacement("leadership_notice", [{ ...drafts[1], submissionHeld: false }]), null);
+assert.equal(approvedReplacement("kids_ready_for_pickup", [{ key: "kids_ready_for_pickup_v2", status: "approved" }]), "kids_ready_for_pickup_v2");
+
 async function run() {
+  for (const template of [kids, leadership]) {
+    const result = await requestProviderTemplate({ template, accountSid: "test-account", authToken: "test-token", fetchImpl: async () => { throw Error("Held replacement must never contact Twilio"); } });
+    assert.equal(result.submitted, false);
+    assert.equal(result.status, "draft");
+    assert.equal(result.providerSid, null);
+  }
   let calls = 0;
   const confirmed = await syncProviderTemplate({ providerSid: sid, accountSid: "test-account", authToken: "test-token", fetchImpl: async (url, init) => {
     calls++;
@@ -63,6 +96,9 @@ async function run() {
   assert.match(sync, /syncProviderTemplate\(/);
   assert.doesNotMatch(sync, /requestProviderTemplate\(|postTwilioMessage\(|workflowEnabled: true|testStatus:/);
   const controlled = readFileSync("src/lib/communications/whatsapp-controlled-test-server.ts", "utf8");
+  assert.match(controlled, /if \(seed.submissionHeld\) throw new Error/);
+  assert.match(server, /if \(seed.submissionHeld\)/);
+  assert.match(server, /if \(enabled && \(!seed \|\| seed.submissionHeld/);
   assert.match(controlled, /const live = await syncProviderTemplate/);
   assert.match(controlled, /liveCategoryBlock \|\| live.status !== "approved"/);
   assert.ok(controlled.indexOf("const live = await syncProviderTemplate") < controlled.indexOf("const reservation = await prisma.\$transaction"));

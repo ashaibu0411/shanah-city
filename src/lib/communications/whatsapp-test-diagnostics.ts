@@ -75,3 +75,10 @@ export function approvedReplacement(key: string, rows: { key: string; status: st
   return rows.filter((row) => row.status === "approved" && row.key.replace(/_v\d+$/, "") === family && row.key !== key)
     .sort((a, b) => Number(b.key.match(/_v(\d+)$/)?.[1] ?? 1) - Number(a.key.match(/_v(\d+)$/)?.[1] ?? 1))[0]?.key ?? null;
 }
+
+
+/** Only explicitly linked, unsubmitted held Utility drafts can be recommended for review. */
+export function preparedUtilityReplacement(key: string, rows: { key: string; status: string; category?: string; providerSid?: string | null; submissionHeld?: boolean; replacementFor?: readonly string[] }[]) {
+  return rows.find((row) => row.key !== key && row.status === "draft" && row.category === "UTILITY"
+    && row.submissionHeld === true && !row.providerSid && row.replacementFor?.includes(key))?.key ?? null;
+}
