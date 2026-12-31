@@ -19,6 +19,7 @@ import {
   miracleWallModerationNavItem,
   type AppNavItem,
 } from "@/lib/site";
+import { featuredNavItem } from "@/lib/mobile-primary-nav-tabs";
 import { miracleWallClientEnabled } from "@/lib/miracle-wall-feature";
 import { canAccessAdminPortal } from "@/lib/admin-portal-links";
 import type { PublicMember } from "@/lib/auth-types";
@@ -59,7 +60,7 @@ export function buildAppNavItems(
   user: PublicMember | null,
   permissions: NavPermissions,
 ): AppNavItem[] {
-  let items: AppNavItem[] = [...site.nav];
+  let items: AppNavItem[] = [site.nav[0], featuredNavItem, ...site.nav.slice(1)];
 
   const afterGroups: AppNavItem[] = [marriageCounselingNavItem];
   if (user && permissions.canAccessCouplesHub) {

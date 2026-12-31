@@ -50,6 +50,7 @@ const APP_DIR = path.join(process.cwd(), "src", "app");
 
 const PUBLIC_EXACT = new Set([
   "/",
+  "/featured",
   "/sign-in",
   "/sign-up",
   "/forgot-password",
@@ -186,6 +187,7 @@ export function suiteFor(route: string): ThemeSuite {
 
 const CRITICAL_PATHS = new Set([
   "/",
+  "/featured",
   "/sign-in",
   "/give",
   "/calendar",

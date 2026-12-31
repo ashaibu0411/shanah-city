@@ -13,6 +13,7 @@ const choirGroupPath = `/groups/${encodeURIComponent(WORSHIP_GROUP_ID)}`;
 /** Top-level routes that already have bottom nav / hub entry — no back chip. */
 const ROOT_PATHS = new Set([
   "/",
+  "/featured",
   "/community",
   "/devotions",
   "/live",

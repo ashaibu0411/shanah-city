@@ -155,12 +155,35 @@ jobs:
           path: test-results/playwright-theme-qa
           if-no-files-found: warn
 
+  featured-campaign:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'critical')
+    name: Featured campaign browser suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:theme:qa:browser -- featured-campaign.spec.ts
+        env:
+          THEME_QA_SCOPE: critical
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: theme-qa-featured-campaign
+          path: test-results/theme-qa/featured
+          if-no-files-found: error
+
   # Preserve the existing required check name and require all isolated browser jobs.
   critical:
     if: always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'critical'))
     name: critical theme checks
     runs-on: ubuntu-latest
-    needs: [critical-browser, critical-navigation, expansion, whatsapp-diagnostics]
+    needs: [critical-browser, critical-navigation, expansion, whatsapp-diagnostics, featured-campaign]
     steps:
       - name: Require every browser suite
         env:
@@ -168,7 +191,8 @@ jobs:
           NAVIGATION_RESULT: ${{ needs.critical-navigation.result }}
           EXPANSION_RESULT: ${{ needs.expansion.result }}
           WHATSAPP_RESULT: ${{ needs.whatsapp-diagnostics.result }}
-        run: test "$BROWSER_RESULT" = success && test "$NAVIGATION_RESULT" = success && test "$EXPANSION_RESULT" = success && test "$WHATSAPP_RESULT" = success
+          FEATURED_RESULT: ${{ needs.featured-campaign.result }}
+        run: test "$BROWSER_RESULT" = success && test "$NAVIGATION_RESULT" = success && test "$EXPANSION_RESULT" = success && test "$WHATSAPP_RESULT" = success && test "$FEATURED_RESULT" = success
 
   full:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.scope != 'critical')
