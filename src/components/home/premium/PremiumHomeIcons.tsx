@@ -92,8 +92,9 @@ export function PremiumQuickActionIcon({
 }
 
 export function AppNavIconGlyph({ href, className = "h-[18px] w-[18px]" }: { href: string; className?: string }) {
-  const map: Record<string, PremiumQuickActionId | "home" | "devotions" | "community" | "messages" | "photos" | "shop" | "campuses" | "profile" | "couples" | "admin"> = {
+  const map: Record<string, PremiumQuickActionId | "featured" | "home" | "devotions" | "community" | "messages" | "photos" | "shop" | "campuses" | "profile" | "couples" | "admin"> = {
     "/": "home",
+    "/featured": "featured",
     "/live": "live",
     "/devotions": "devotions",
     "/meetings": "meetings",
@@ -115,6 +116,9 @@ export function AppNavIconGlyph({ href, className = "h-[18px] w-[18px]" }: { hre
   const key = map[href];
   const props = { ...shared, className, "aria-hidden": true as const };
 
+  if (key === "featured") {
+    return <svg {...props}><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" /></svg>;
+  }
   if (key === "home") {
     return (
       <svg {...props}>
