@@ -8058,7 +8058,7 @@ html body[data-shell] .shanah-porcelain-home.shanah-porcelain-home .premium-stor
 html body[data-shell] .shanah-porcelain-home.shanah-porcelain-home .premium-stories .community-portrait-story-card .community-portrait-story-card__create-label {position:static!important;color:var(--sc-warm-ink)!important;font-size:12px!important;line-height:1.3!important;font-weight:600!important;margin:0!important;padding:0!important;text-align:center!important;}
 
 /* Shared mobile dock. Safe-area padding is included in its fixed height. */
-html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .app-mobile-inner{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;height:100%!important;min-height:0!important;padding:0!important;gap:2px!important;align-items:stretch!important;}
+html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .app-mobile-inner{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;height:100%!important;min-height:0!important;padding:0!important;gap:2px!important;align-items:stretch!important;}
 html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .mobile-nav-icon-shell{position:relative!important;width:24px!important;height:22px!important;min-height:0!important;padding:0!important;display:grid!important;place-items:center!important;}
 html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .mobile-nav-icon-shell svg,html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock svg.mobile-nav-icon{width:22px!important;height:22px!important;}
 html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .mobile-nav-label{font-size:12px!important;font-weight:600!important;line-height:14px!important;margin:0!important;padding:0!important;white-space:nowrap!important;}
@@ -8391,4 +8391,14 @@ html body .shanah-app-home-desktop .ph4-section__link {
 }
 html body .shanah-app-home-desktop .ph4-section__title {
   color: var(--sc-warm-ink) !important;
+}
+
+/* Five primary destinations: preserve full labels and touch targets on compact phones. */
+@media (max-width: 374px) {
+  html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .mobile-nav-link {
+    padding-inline: 0 !important;
+  }
+  html body[data-shell="mobile"] nav.app-mobile-bottom-nav.app-mobile-bottom-nav--dock.app-mobile-bottom-nav--dock .mobile-nav-label {
+    font-size: 11px !important;
+  }
 }
