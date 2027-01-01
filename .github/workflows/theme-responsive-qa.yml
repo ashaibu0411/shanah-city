@@ -178,12 +178,43 @@ jobs:
           path: test-results/theme-qa/featured
           if-no-files-found: error
 
+  giving-email:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'critical')
+    name: Giving email reconciliation and Finance regression suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npm run test:finance:email
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:theme:qa:browser -- giving-email-reconciliation.spec.ts
+        env:
+          THEME_QA_SCOPE: critical
+      - name: Require visual checkpoints
+        run: |
+          test -s test-results/theme-qa/giving-email/disconnected-mobile.png
+          for view in compact-light mobile-light mobile-dark desktop-light desktop-dark; do
+            test -s "test-results/theme-qa/giving-email/$view-top.png" || exit 1
+            test -s "test-results/theme-qa/giving-email/$view-results.png" || exit 1
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: theme-qa-giving-email-reconciliation
+          path: test-results/theme-qa/giving-email
+          if-no-files-found: error
+
   # Preserve the existing required check name and require all isolated browser jobs.
   critical:
     if: always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'critical'))
     name: critical theme checks
     runs-on: ubuntu-latest
-    needs: [critical-browser, critical-navigation, expansion, whatsapp-diagnostics, featured-campaign]
+    needs: [critical-browser, critical-navigation, expansion, whatsapp-diagnostics, featured-campaign, giving-email]
     steps:
       - name: Require every browser suite
         env:
@@ -192,7 +223,8 @@ jobs:
           EXPANSION_RESULT: ${{ needs.expansion.result }}
           WHATSAPP_RESULT: ${{ needs.whatsapp-diagnostics.result }}
           FEATURED_RESULT: ${{ needs.featured-campaign.result }}
-        run: test "$BROWSER_RESULT" = success && test "$NAVIGATION_RESULT" = success && test "$EXPANSION_RESULT" = success && test "$WHATSAPP_RESULT" = success && test "$FEATURED_RESULT" = success
+          GIVING_EMAIL_RESULT: ${{ needs.giving-email.result }}
+        run: test "$BROWSER_RESULT" = success && test "$NAVIGATION_RESULT" = success && test "$EXPANSION_RESULT" = success && test "$WHATSAPP_RESULT" = success && test "$FEATURED_RESULT" = success && test "$GIVING_EMAIL_RESULT" = success
 
   full:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.scope != 'critical')

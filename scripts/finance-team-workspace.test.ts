@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { acknowledgmentBody, chooseAcknowledgment, financeAckDedupeKey, shouldAttemptAcknowledgment, smsThankYouBody } from "../src/lib/finance-team/acknowledgments";
+import { composeOutboundSms } from "../src/lib/communications/sms-compose";
 import { planCorrection } from "../src/lib/finance-team/corrections";
 import { allocationError, classifySubmission, initialEntryStatus, memberReceiptIdentity, reportedIntentError, validateContributionDraft } from "../src/lib/finance-team/entry";
 import { isTitheFund } from "../src/lib/covenant-partners/logic";
@@ -189,8 +190,11 @@ test("acknowledgments pick one channel and never include an amount in text or SM
   assert.equal(chooseAcknowledgment({ donorKind: "non_app", preference: "sms", hasEmail: false, smsAllowed: false }).reason, "sms_not_allowed");
   assert.equal(chooseAcknowledgment({ donorKind: "anonymous", preference: "auto", hasEmail: false, smsAllowed: false }).channel, "none");
   assert.equal(acknowledgmentBody().includes("$"), false);
-  assert.equal(smsThankYouBody().includes("STOP"), true);
-  assert.equal(smsThankYouBody().includes("$"), false);
+  const outbound = composeOutboundSms(smsThankYouBody()).body;
+  assert.equal((outbound.match(/Reply STOP to opt out\./g) ?? []).length, 1);
+  assert.equal(outbound.includes("$"), false);
+  assert.match(readFileSync("src/lib/finance-team/workspace-server.ts", "utf8"), /sendCategorySms\(\{[\s\S]*?body:\s*smsThankYouBody\(receipt\)/);
+  assert.match(readFileSync("src/lib/communications/server.ts", "utf8"), /const composed = composeOutboundSms\(input\.body\)/);
 });
 
 test("corrections reverse instead of deleting and statements stay drafts", () => {
@@ -205,7 +209,7 @@ test("corrections reverse instead of deleting and statements stay drafts", () =>
   });
   assert.equal(statement.totalCents, 15000);
   assert.equal(statement.status, "draft");
-  assert.match(statement.language, /approved before it is issued/);
+  assert.match(statement.language, /A draft is not issued and is not sent until Finance approves it/);
 });
 
 test("split gifts must balance and anonymous gifts cannot carry contact details", () => {

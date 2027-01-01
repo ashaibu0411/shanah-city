@@ -124,7 +124,12 @@ const setter = workspace.slice(workspace.indexOf("export async function setFinan
 assert.equal(setter.includes("prisma.user.update"), false);
 assert.equal(setter.includes("prisma.user.create"), false);
 assert.equal(setter.includes("user.role"), false);
-assert.equal(workspace.includes("startsWith: q"), true);
+const search = workspace.slice(workspace.indexOf("export async function searchMembers"), workspace.indexOf("export async function searchGuestDonors"));
+assert.equal(search.includes('assertAnyFinanceAction(actor, ["read", "manage_team"])'), true);
+assert.equal(search.includes("return searchChurchDirectory(query, offset)"), true);
+const directory = fs.readFileSync("src/lib/member-directory-server.ts", "utf8");
+for (const field of ["name", "displayName", "email"]) assert.equal(directory.includes(field + ": { startsWith: q"), true);
+assert.equal(directory.includes("userIdsByPhoneDigits(digits)"), true);
 const donors = workspace.slice(workspace.indexOf("export async function listDonors"), workspace.indexOf("export async function listAcknowledgments"));
 assert.equal(donors.includes('assertFinanceAction(actor, "read")'), true);
 const dashboard = workspace.slice(workspace.indexOf("export async function financeDashboard"), workspace.indexOf("export async function listPending"));

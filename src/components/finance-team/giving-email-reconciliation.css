@@ -1,0 +1,21 @@
+.finance-shell .fin-email-reconciliation { min-width: 0; }
+.finance-shell .fin-email-reconciliation p { overflow-wrap: anywhere; }
+.finance-shell .fin-email-address { font-weight: 700; overflow-wrap: anywhere; }
+.finance-shell .fin-email-status { font-weight: 650; margin-block: 0.7rem; }
+.finance-shell .fin-email-controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; margin-block: 0.8rem; }
+.finance-shell .fin-email-controls label { display: grid; gap: 0.35rem; flex: 1 1 12rem; min-width: 0; }
+.finance-shell .fin-email-controls input { min-height: 44px; max-width: 100%; min-width: 0; width: 100%; padding: 0.5rem 0.75rem; }
+.finance-shell .fin-email-controls button { min-height: 44px; }
+.finance-shell .fin-email-controls button:disabled { opacity: 0.62; cursor: not-allowed; }
+.finance-shell .fin-email-summary { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: baseline; margin-block: 0.6rem; }
+.finance-shell .fin-email-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.finance-shell .fin-email-row { border-top: 1px solid var(--fin-line); padding-block: 1rem; min-width: 0; }
+.finance-shell .fin-email-row-header { display: flex; align-items: start; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; }
+.finance-shell .fin-email-name { flex: 1 1 10rem; min-width: 0; }
+.finance-shell .fin-email-name h3 { overflow-wrap: anywhere; margin: 0; }
+.finance-shell .fin-email-amount { font-size: 1.3rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.finance-shell .fin-email-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; margin-block: 0.8rem; }
+.finance-shell .fin-email-fields dt { font-weight: 600; }
+.finance-shell .fin-email-fields dd { margin: 0; overflow-wrap: anywhere; }
+.finance-shell .fin-email-warning { font-weight: 650; }
+@media (max-width: 360px) { .finance-shell .fin-email-fields { grid-template-columns: minmax(0, 1fr); } .finance-shell .fin-email-controls button { width: 100%; } }
