@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { emailMonthRange, knownNoticeSender, parsePaymentNotice, consolidateNotices, type NoticeMessage } from "../src/lib/finance-team/giving-email";
-import { emailScanAvailability, givingEmailConfiguration, scanGivingEmail } from "../src/lib/finance-team/giving-email-graph";
+import { emailScanAvailability, givingEmailSameOrigin, givingEmailConfiguration, scanGivingEmail } from "../src/lib/finance-team/giving-email-graph";
 import { financeSectionAllowed, allowsFinanceAction, financeReconcileDenyPermission } from "../src/lib/finance-team/roles";
 import { financeHref, financeParent } from "../src/lib/finance-team/navigation";
 
@@ -59,6 +59,14 @@ assert.equal(givingEmailConfiguration({ ...env, FINANCE_OUTLOOK_SCOPE_VERIFIED: 
 assert.equal(givingEmailConfiguration({ ...env, FINANCE_OUTLOOK_SCAN_ENABLED: "0" }), null);
 assert.equal(givingEmailConfiguration({ ...env, FINANCE_OUTLOOK_TENANT_ID: "../../attacker" }), null);
 assert.equal(emailScanAvailability(env, new Date("2027-01-01T06:59:59Z")).scanStarted, false);
+const originRequest = (url: string, origin: string, host: string, marker = "1") => ({ url, headers: new Headers({ origin, host, "x-finance-email-scan": marker }) });
+assert.equal(givingEmailSameOrigin(originRequest("http://localhost:3107/api", "http://127.0.0.1:3107", "127.0.0.1:3107"), {}), true);
+assert.equal(givingEmailSameOrigin(originRequest("http://localhost:3107/api", "http://evil.invalid", "127.0.0.1:3107"), {}), false);
+assert.equal(givingEmailSameOrigin(originRequest("https://shanahcity.org/api", "https://shanahcity.org", "shanahcity.org"), env), true);
+assert.equal(givingEmailSameOrigin(originRequest("https://shanahcity.org/api", "https://www.shanahcity.org", "shanahcity.org"), env), false);
+assert.equal(givingEmailSameOrigin(originRequest("https://evil.invalid/api", "https://evil.invalid", "evil.invalid"), env), false);
+assert.equal(givingEmailSameOrigin(originRequest("https://shanahcity.org/api", "https://shanahcity.org/extra", "shanahcity.org"), env), false);
+assert.equal(givingEmailSameOrigin(originRequest("https://shanahcity.org/api", "https://shanahcity.org", "shanahcity.org", "0"), env), false);
 const calls: string[] = [];
 let badNext = false, failProvider = false;
 const mock: typeof fetch = async (input, init) => {

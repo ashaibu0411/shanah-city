@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE, getUserFromSession } from "@/lib/auth-server";
 import { actorAllows, getFinanceActor } from "@/lib/finance-team/access-server";
-import { emailScanAvailability, GivingEmailScanError, scanGivingEmail } from "@/lib/finance-team/giving-email-graph";
+import { emailScanAvailability, givingEmailSameOrigin, GivingEmailScanError, scanGivingEmail } from "@/lib/finance-team/giving-email-graph";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     const auth = await authorize();
     if (auth.error) return auth.error;
     if (!actorAllows(auth.actor, "reconcile_preview")) return json({ error: "Finance reconciliation preview permission required." }, 403);
-    if (request.headers.get("origin") !== new URL(request.url).origin || request.headers.get("x-finance-email-scan") !== "1") return json({ error: "A same-origin scan request is required." }, 403);
+    if (!givingEmailSameOrigin(request)) return json({ error: "A same-origin scan request is required." }, 403);
     const availability = emailScanAvailability();
     if (!availability.configured || !availability.scanStarted) return json({ error: "The live inbox scan is not enabled." }, 409);
     const body = await request.json().catch(() => null);

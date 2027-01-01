@@ -17,6 +17,23 @@ export function givingEmailConfiguration(env: Env = process.env) {
   return { tenant, client, secret };
 }
 
+/** Browser Origin must match the request host, including port. Next's dev server may
+ * normalize request.url to localhost; the actual Host header is retained. Production
+ * additionally restricts this sensitive endpoint to the three canonical HTTPS aliases. */
+export function givingEmailSameOrigin(request: Pick<Request, "url" | "headers">, env: Env = process.env): boolean {
+  const rawOrigin = request.headers.get("origin");
+  if (!rawOrigin || request.headers.get("x-finance-email-scan") !== "1") return false;
+  try {
+    const origin = new URL(rawOrigin);
+    const requestUrl = new URL(request.url);
+    if (rawOrigin !== origin.origin || origin.username || origin.password) return false;
+    if (env.VERCEL_ENV === "production" && !["https://shanahcity.org", "https://www.shanahcity.org", "https://shanah-city.vercel.app"].includes(origin.origin)) return false;
+    const host = request.headers.get("host");
+    if (host) return origin.host.toLowerCase() === host.toLowerCase() && (env.VERCEL_ENV === "production" ? origin.protocol === "https:" : origin.protocol === requestUrl.protocol);
+    return origin.origin === requestUrl.origin;
+  } catch { return false; }
+}
+
 export function emailScanAvailability(env: Env = process.env, now = new Date()) {
   return { configured: Boolean(givingEmailConfiguration(env)), startDate: FINANCE_EMAIL_START, scanStarted: denverDay(now) >= FINANCE_EMAIL_START, month: denverDay(now).slice(0, 7) < "2027-01" ? "2027-01" : denverDay(now).slice(0, 7) };
 }
