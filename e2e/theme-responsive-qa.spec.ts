@@ -2427,8 +2427,10 @@ test("Men of Legacy performance targets, monthly reporting, and Senior Pastor ov
     }
     await expect(report.locator('input[name="prayerMeetings"]')).toHaveValue("1");
     await expect(report.locator('input[name="breakfastMeetings"]')).toHaveValue("0");
+    const submitResponse=leaderPage.waitForResponse(r=>r.url().endsWith(api)&&r.request().method()==="POST"&&r.request().postDataJSON()?.action==="submit",{timeout:30000});
     leaderPage.once("dialog",dialog=>dialog.accept());
     await report.getByRole("button",{name:"Submit monthly report"}).click();
+    expect((await submitResponse).status(), "Monthly report submit API response").toBe(200);
     await expect(leaderPage.getByRole("status").filter({hasText:"Monthly report submitted"})).toBeVisible({timeout:30000});
     const sent=(await (await leader.request.get(api)).json()).reports.find((r:{month:string})=>r.month===month);
     expect(sent.status).toBe("submitted");
@@ -2459,8 +2461,10 @@ test("Men of Legacy performance targets, monthly reporting, and Senior Pastor ov
     await report.getByLabel("Reporting month").selectOption(month);
     await expect(report.locator('input[name="prayerMeetings"]')).toHaveValue("1");
     await report.getByLabel("Monthly summary").fill("Synthetic report revised after pastoral return.");
+    const resubmitResponse=leaderPage.waitForResponse(r=>r.url().endsWith(api)&&r.request().method()==="POST"&&r.request().postDataJSON()?.action==="submit",{timeout:30000});
     leaderPage.once("dialog",dialog=>dialog.accept());
     await report.getByRole("button",{name:"Submit monthly report"}).click();
+    expect((await resubmitResponse).status(), "Monthly report submit API response").toBe(200);
     await expect(leaderPage.getByRole("status").filter({hasText:"Monthly report submitted"})).toBeVisible({timeout:30000});
     await ownerPage.reload({waitUntil:"domcontentloaded"});
     await expect(ownerReport).toBeVisible({timeout:30000});

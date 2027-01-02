@@ -36,7 +36,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: >-
           npm run test:theme:qa:browser -- theme-responsive-qa.spec.ts public-visitor-qa.spec.ts vision-document-format.spec.ts
-          --grep-invert '(Kids teacher overview and curriculum library are easy to reach|My Workspaces is read-only and limited to current leader assignments and delegated Finance roles)$'
+          --grep-invert '(Kids teacher overview and curriculum library are easy to reach|My Workspaces is read-only and limited to current leader assignments and delegated Finance roles|Men of Legacy performance targets, monthly reporting, and Senior Pastor oversight)$'
         env:
           THEME_QA_SCOPE: critical
       - uses: actions/upload-artifact@v4
@@ -46,8 +46,16 @@ jobs:
           path: test-results/theme-qa
           if-no-files-found: ignore
 
-  # Keep these two long client-navigation checks on fresh workers and servers.
-  # The original combined suite restarted the Next dev server at its memory threshold.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: theme-qa-critical-diagnostics
+          path: test-results/playwright-theme-qa
+          if-no-files-found: warn
+
+  # Keep the long navigation and Men of Legacy reporting checks on fresh workers.
+  # The combined suite hit the Next dev server's memory threshold and restarted.
+  # All isolated tests remain required by the aggregate critical theme check.
   critical-navigation:
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'critical')
     name: critical navigation - ${{ matrix.name }}
@@ -61,6 +69,8 @@ jobs:
             test: 'Kids teacher overview and curriculum library are easy to reach$'
           - name: my-workspaces
             test: 'My Workspaces is read-only and limited to current leader assignments and delegated Finance roles$'
+          - name: men-of-legacy
+            test: 'Men of Legacy performance targets, monthly reporting, and Senior Pastor oversight$'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
