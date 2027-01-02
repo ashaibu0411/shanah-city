@@ -1,0 +1,391 @@
+[
+  {
+    "filename": "inter-ab9845246b4c52db.woff2",
+    "original_path": "/_next/static/media/ab9845246b4c52db-s.woff2",
+    "sha256": "5c1368cd7e58bef125af1148b03939442a276e2d030c1482bd4515bd85f09e00",
+    "bytes": 25856,
+    "family": "Inter",
+    "version": "Version 4.001;git-66647c0bb",
+    "axis": [
+      [
+        "wght",
+        100,
+        400,
+        900
+      ]
+    ],
+    "copyright": "Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)"
+  },
+  {
+    "filename": "inter-cf0b9ca3797ca3ed.woff2",
+    "original_path": "/_next/static/media/cf0b9ca3797ca3ed-s.woff2",
+    "sha256": "b79dfca183e19e3577c90b4add05baa6a75716d5e58bf61af6630a7412f57602",
+    "bytes": 18540,
+    "family": "Inter",
+    "version": "Version 4.001;git-66647c0bb",
+    "axis": [
+      [
+        "wght",
+        100,
+        400,
+        900
+      ]
+    ],
+    "copyright": "Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)"
+  },
+  {
+    "filename": "inter-247f518b374dfebf.woff2",
+    "original_path": "/_next/static/media/247f518b374dfebf-s.woff2",
+    "sha256": "5f0b6a188c6e7e0be0dae66440ebf35e9d2bb44975c087ca94031d43a97dbdbc",
+    "bytes": 11244,
+    "family": "Inter",
+    "version": "Version 4.001;git-66647c0bb",
+    "axis": [
+      [
+        "wght",
+        100,
+        400,
+        900
+      ]
+    ],
+    "copyright": "Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)"
+  },
+  {
+    "filename": "inter-df744196b66eb53f.woff2",
+    "original_path": "/_next/static/media/df744196b66eb53f-s.woff2",
+    "sha256": "1932849ebef7791733ea0d5c776682404405972ca981bb307652585224b8d3c0",
+    "bytes": 18972,
+    "family": "Inter",
+    "version": "Version 4.001;git-66647c0bb",
+    "axis": [
+      [
+        "wght",
+        100,
+        400,
+        900
+      ]
+    ],
+    "copyright": "Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)"
+  },
+  {
+    "filename": "inter-67d05234e2c78330.woff2",
+    "original_path": "/_next/static/media/67d05234e2c78330-s.woff2",
+    "sha256": "aa031584c23259a29684cd3a10827d44864fbcf3e1d60752e967ae296752a0dc",
+    "bytes": 10284,
+    "family": "Inter",
+    "version": "Version 4.001;git-66647c0bb",
+    "axis": [
+      [
+        "wght",
+        100,
+        400,
+        900
+      ]
+    ],
+    "copyright": "Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)"
+  },
+  {
+    "filename": "inter-5d8150c9c1980af3.woff2",
+    "original_path": "/_next/static/media/5d8150c9c1980af3-s.woff2",
+    "sha256": "67278d9f80ca49fbd23c1be15a0e541eb8fd4480ef4b48a4594ee48cf181039b",
+    "bytes": 84800,
+    "family": "Inter",
+    "version": "Version 4.001;git-66647c0bb",
+    "axis": [
+      [
+        "wght",
+        100,
+        400,
+        900
+      ]
+    ],
+    "copyright": "Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)"
+  },
+  {
+    "filename": "inter-latin.woff2",
+    "original_path": "/_next/static/media/586e57b3d60ee73a-s.p.woff2",
+    "sha256": "b7d69bafd0704aab5f420a560e89d7d1d9794670d298c0f9c643313cc15fbe38",
+    "bytes": 48260,
+    "family": "Inter",
+    "version": "Version 4.001;git-66647c0bb",
+    "axis": [
+      [
+        "wght",
+        100,
+        400,
+        900
+      ]
+    ],
+    "copyright": "Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)"
+  },
+  {
+    "filename": "figtree-d9fef5bf2f64cf9a.woff2",
+    "original_path": "/_next/static/media/d9fef5bf2f64cf9a-s.woff2",
+    "sha256": "f153aa07c1b16fbb12391c2512860c97819a0a9fd014f338b2b3f12496479d13",
+    "bytes": 10228,
+    "family": "Figtree Light",
+    "version": "Version 2.002",
+    "axis": [
+      [
+        "wght",
+        300,
+        300,
+        900
+      ]
+    ],
+    "copyright": "Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)"
+  },
+  {
+    "filename": "figtree-latin.woff2",
+    "original_path": "/_next/static/media/de42cfb9a3b980ae-s.p.woff2",
+    "sha256": "8330490a01c60c196eae00b823de8102275aaa5862e7b76a7af21b8745338928",
+    "bytes": 20184,
+    "family": "Figtree Light",
+    "version": "Version 2.002",
+    "axis": [
+      [
+        "wght",
+        300,
+        300,
+        900
+      ]
+    ],
+    "copyright": "Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)"
+  },
+  {
+    "filename": "cormorant-garamond-393d45a2251e223a.woff2",
+    "original_path": "/_next/static/media/393d45a2251e223a-s.woff2",
+    "sha256": "d04439363ec805132dc6c6e6a925f76efe17646f9811af8e10e218ea3dba5335",
+    "bytes": 23408,
+    "family": "Cormorant Garamond Light",
+    "version": "Version 4.001",
+    "axis": [
+      [
+        "wght",
+        300,
+        300,
+        700
+      ]
+    ],
+    "copyright": "Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)"
+  },
+  {
+    "filename": "cormorant-garamond-8715d2ed531152f4.woff2",
+    "original_path": "/_next/static/media/8715d2ed531152f4-s.woff2",
+    "sha256": "d81372bae1f872f1418c0b7eb412f8a92a156a950fda8d2383701c75d38969df",
+    "bytes": 21132,
+    "family": "Cormorant Garamond Light",
+    "version": "Version 4.001",
+    "axis": [
+      [
+        "wght",
+        300,
+        300,
+        700
+      ]
+    ],
+    "copyright": "Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)"
+  },
+  {
+    "filename": "cormorant-garamond-c48b38fe8bb532f3.woff2",
+    "original_path": "/_next/static/media/c48b38fe8bb532f3-s.woff2",
+    "sha256": "826f73ca737feec0eb1004808629973d6b611fddc2bd2a689b5fe331f6be6427",
+    "bytes": 11264,
+    "family": "Cormorant Garamond Light",
+    "version": "Version 4.001",
+    "axis": [
+      [
+        "wght",
+        300,
+        300,
+        700
+      ]
+    ],
+    "copyright": "Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)"
+  },
+  {
+    "filename": "cormorant-garamond-48410f3df60da620.woff2",
+    "original_path": "/_next/static/media/48410f3df60da620-s.woff2",
+    "sha256": "9dc38267bdee93a653200ef3c1e8060e3f1399073432c415c683b419d3b50464",
+    "bytes": 33740,
+    "family": "Cormorant Garamond Light",
+    "version": "Version 4.001",
+    "axis": [
+      [
+        "wght",
+        300,
+        300,
+        700
+      ]
+    ],
+    "copyright": "Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)"
+  },
+  {
+    "filename": "cormorant-garamond-latin.woff2",
+    "original_path": "/_next/static/media/7b89a4fd5e90ede0-s.p.woff2",
+    "sha256": "5d618c462b7a5b74f442e1548880086af71764d9cc7d35c16ab45353da934621",
+    "bytes": 37776,
+    "family": "Cormorant Garamond Light",
+    "version": "Version 4.001",
+    "axis": [
+      [
+        "wght",
+        300,
+        300,
+        700
+      ]
+    ],
+    "copyright": "Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)"
+  },
+  {
+    "filename": "league-spartan-d679ba9092d58b1c.woff2",
+    "original_path": "/_next/static/media/d679ba9092d58b1c-s.woff2",
+    "sha256": "caad9c0fabd863572f8d3bcc5ce3f22c6d357236da360c71a47e954c853718b6",
+    "bytes": 8444,
+    "family": "League Spartan Thin",
+    "version": "Version 2.002",
+    "axis": [
+      [
+        "wght",
+        100,
+        100,
+        900
+      ]
+    ],
+    "copyright": "Copyright 2020 The League Spartan Project Authors (https://github.com/theleagueof/league-spartan)"
+  },
+  {
+    "filename": "league-spartan-8f831e7b4b06b511.woff2",
+    "original_path": "/_next/static/media/8f831e7b4b06b511-s.woff2",
+    "sha256": "5e6cf5d25476fd3046c7741864a891cfc3fc193ac6a593907e604069e2727fb5",
+    "bytes": 19936,
+    "family": "League Spartan Thin",
+    "version": "Version 2.002",
+    "axis": [
+      [
+        "wght",
+        100,
+        100,
+        900
+      ]
+    ],
+    "copyright": "Copyright 2020 The League Spartan Project Authors (https://github.com/theleagueof/league-spartan)"
+  },
+  {
+    "filename": "league-spartan-latin.woff2",
+    "original_path": "/_next/static/media/c441a7a257a6e5bf-s.p.woff2",
+    "sha256": "bf980237df2699b573fb9360bf10ee5d3adc2a3c90bc20a8115b6b344a4769ae",
+    "bytes": 23884,
+    "family": "League Spartan Thin",
+    "version": "Version 2.002",
+    "axis": [
+      [
+        "wght",
+        100,
+        100,
+        900
+      ]
+    ],
+    "copyright": "Copyright 2020 The League Spartan Project Authors (https://github.com/theleagueof/league-spartan)"
+  },
+  {
+    "filename": "great-vibes-dad5af6a451969b9.woff2",
+    "original_path": "/_next/static/media/dad5af6a451969b9-s.woff2",
+    "sha256": "bad8bd8b77395c78e79cf5dd883b07c180632828b1e712088f19d771df994283",
+    "bytes": 1940,
+    "family": "Great Vibes",
+    "version": "Version 1.103; ttfautohint (v1.8.4.7-5d5b)",
+    "axis": [],
+    "copyright": "Copyright 2010 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)"
+  },
+  {
+    "filename": "great-vibes-f751862dd005bbab.woff2",
+    "original_path": "/_next/static/media/f751862dd005bbab-s.woff2",
+    "sha256": "7d8e55f33a5a625f5a6b8e39def8de8b7c1e3427931edd5cecf037aaea04aa9f",
+    "bytes": 28504,
+    "family": "Great Vibes",
+    "version": "Version 1.103; ttfautohint (v1.8.4.7-5d5b)",
+    "axis": [],
+    "copyright": "Copyright 2010 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)"
+  },
+  {
+    "filename": "great-vibes-162bae04ee86dd69.woff2",
+    "original_path": "/_next/static/media/162bae04ee86dd69-s.woff2",
+    "sha256": "258135d94cae32ef5544db62669f0ca21fd86cc696ba846a2cfa6c292e143c68",
+    "bytes": 1116,
+    "family": "Great Vibes",
+    "version": "Version 1.103; ttfautohint (v1.8.4.7-5d5b)",
+    "axis": [],
+    "copyright": "Copyright 2010 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)"
+  },
+  {
+    "filename": "great-vibes-67d172d8d0152ee1.woff2",
+    "original_path": "/_next/static/media/67d172d8d0152ee1-s.woff2",
+    "sha256": "93e47792ff812a0776ac0b3c4dd88b608d96524342706e40b074a9368179e8b3",
+    "bytes": 7652,
+    "family": "Great Vibes",
+    "version": "Version 1.103; ttfautohint (v1.8.4.7-5d5b)",
+    "axis": [],
+    "copyright": "Copyright 2010 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)"
+  },
+  {
+    "filename": "great-vibes-536d9d896eaf4f3f.woff2",
+    "original_path": "/_next/static/media/536d9d896eaf4f3f-s.woff2",
+    "sha256": "9db6e80f3c2cda14250c3ee41e5bf1b68280b95c00a54d994a42e845fb0da7ba",
+    "bytes": 46188,
+    "family": "Great Vibes",
+    "version": "Version 1.103; ttfautohint (v1.8.4.7-5d5b)",
+    "axis": [],
+    "copyright": "Copyright 2010 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)"
+  },
+  {
+    "filename": "great-vibes-latin.woff2",
+    "original_path": "/_next/static/media/87069f06a4f1ee13-s.p.woff2",
+    "sha256": "0237c8316409c1e4c267156adcc6b17a1d5573320efa45b707fe39989ac3874b",
+    "bytes": 29596,
+    "family": "Great Vibes",
+    "version": "Version 1.103; ttfautohint (v1.8.4.7-5d5b)",
+    "axis": [],
+    "copyright": "Copyright 2010 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)"
+  },
+  {
+    "filename": "bodoni-moda-5e3682c042514af9.woff2",
+    "original_path": "/_next/static/media/5e3682c042514af9-s.woff2",
+    "sha256": "bb3d517c6d0aa18d62fb6c76c5dc3ba2df8d148646fa54cdc54199e7a71396e4",
+    "bytes": 12260,
+    "family": "Bodoni Moda 11pt Black",
+    "version": "Version 2.005",
+    "axis": [],
+    "copyright": "Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)"
+  },
+  {
+    "filename": "bodoni-moda-1d785e63fa9f7dd7.woff2",
+    "original_path": "/_next/static/media/1d785e63fa9f7dd7-s.woff2",
+    "sha256": "97c20706f1bddd63a5df46ffbddf6b16d99fcb08cc5f20d92e17e1ffdc03d10c",
+    "bytes": 7968,
+    "family": "Bodoni Moda 11pt Black",
+    "version": "Version 2.005",
+    "axis": [],
+    "copyright": "Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)"
+  },
+  {
+    "filename": "bodoni-moda-07b1b2f8f3d10624.woff2",
+    "original_path": "/_next/static/media/07b1b2f8f3d10624-s.woff2",
+    "sha256": "0e66af200c02a9ac055d84ffa2e1356f46b3aebb40d3a97661d3e74c8333e149",
+    "bytes": 8340,
+    "family": "Bodoni Moda 11pt Black",
+    "version": "Version 2.005",
+    "axis": [],
+    "copyright": "Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)"
+  },
+  {
+    "filename": "bodoni-moda-latin.woff2",
+    "original_path": "/_next/static/media/72816dcde6df287c-s.p.woff2",
+    "sha256": "96abfe7fcb641da8fcea7b4cea747688ef6f6ecbcd33a01c3ecdf7bf62202d89",
+    "bytes": 14580,
+    "family": "Bodoni Moda 11pt Black",
+    "version": "Version 2.005",
+    "axis": [],
+    "copyright": "Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)"
+  }
+]

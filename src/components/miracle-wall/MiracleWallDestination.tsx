@@ -1,26 +1,15 @@
-import { Bodoni_Moda, Great_Vibes } from "next/font/google";
 import { MiracleWallPage } from "@/components/miracle-wall/MiracleWallPage";
 import "./miracle-wall-hero.css";
-
-const miracleScript = Great_Vibes({
-  weight: "400",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const miracleEditorial = Bodoni_Moda({
-  weight: "900",
-  subsets: ["latin"],
-  display: "swap",
-});
 
 export function MiracleWallHero() {
   return (
     <section className="miracle-hero" aria-labelledby="miracle-hero-title">
+      <link rel="preload" as="font" type="font/woff2" href="/fonts/shanah/great-vibes-latin.woff2" crossOrigin="anonymous" />
+      <link rel="preload" as="font" type="font/woff2" href="/fonts/shanah/bodoni-moda-latin.woff2" crossOrigin="anonymous" />
       <div className="miracle-hero-inner">
         <h1 id="miracle-hero-title" className="miracle-hero-title">
-          <span className={`miracle-hero-script ${miracleScript.className}`}>God Can Do</span>
-          <span className={`miracle-hero-word ${miracleEditorial.className}`}>ANYTHING.</span>
+          <span className="miracle-hero-script shanah-miracle-script-font">God Can Do</span>
+          <span className="miracle-hero-word shanah-miracle-editorial-font">ANYTHING.</span>
         </h1>
         <p className="miracle-hero-copy">
           No situation is beyond His power.
@@ -64,11 +53,12 @@ export function MiracleWallDestination({
       <MiracleWallPage
         signedIn={signedIn}
         canModerate={canModerate}
-        scriptClass={miracleScript.className}
-        editorialClass={miracleEditorial.className}
+        scriptClass="shanah-miracle-script-font"
+        editorialClass="shanah-miracle-editorial-font"
         defaultName={defaultName}
         defaultEmail={defaultEmail}
       />
     </div>
   );
 }
+

@@ -1,44 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { Cormorant_Garamond, Figtree, Inter } from "next/font/google";
 import { AppShell } from "@/components/app/AppShell";
 import { PublicComplianceChrome } from "@/components/compliance/PublicComplianceChrome";
 import { APP_THEME_STORAGE_KEY } from "@/lib/theme";
 import { brandLogos, site } from "@/lib/site";
+import "./fonts.css";
 import "./globals.css";
 import "./reading-layout.css";
 import "./marriage-counselor.css";
 
 const bootLogoSrc = `${brandLogos.light}?boot=2`;
-
-const sans = Inter({
-  subsets: ["latin"],
-  variable: "--font-sans",
-});
-
-const display = Inter({
-  subsets: ["latin"],
-  variable: "--font-display",
-});
-
-const homeHero = Inter({
-  subsets: ["latin"],
-  variable: "--font-home-hero",
-});
-
-/** Power Couples UI only (Figtree). Church pages keep Inter via --font-sans. */
-const couplesUi = Figtree({
-  subsets: ["latin"],
-  variable: "--font-couples-ui",
-  display: "swap",
-});
-
-const couplesDisplay = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["500", "600"],
-  variable: "--font-couples-display",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: {
@@ -77,6 +48,9 @@ export default async function RootLayout({
       <head>
         <meta name="theme-color" content="#f5f2e8" />
         <link rel="preload" as="image" href={bootLogoSrc} />
+        <link rel="preload" as="font" type="font/woff2" href="/fonts/shanah/inter-latin.woff2" crossOrigin="anonymous" />
+        <link rel="preload" as="font" type="font/woff2" href="/fonts/shanah/figtree-latin.woff2" crossOrigin="anonymous" />
+        <link rel="preload" as="font" type="font/woff2" href="/fonts/shanah/cormorant-garamond-latin.woff2" crossOrigin="anonymous" />
         <script
           dangerouslySetInnerHTML={{
             __html: standalonePublic
@@ -91,7 +65,7 @@ export default async function RootLayout({
         />
       </head>
       <body
-        className={`${sans.variable} ${display.variable} ${homeHero.variable} ${couplesUi.variable} ${couplesDisplay.variable} font-sans`}
+        className="shanah-root-fonts font-sans"
         style={{ background: "#f8f7f4", color: "#191c24" }}
       >
         <script

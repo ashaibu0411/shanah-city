@@ -132,6 +132,14 @@ async function signIn(page: Page) {
 }
 
 
+async function expectLocalFont(page: Page, family: string, weight: number) {
+  const loaded = await page.evaluate(async ({ family, weight }) => {
+    const faces = await document.fonts.load(weight + ' 16px "' + family + '"', "Shanah City");
+    return faces.some(face => face.family.replace(/["']/g, "") === family && face.status === "loaded");
+  }, { family, weight });
+  expect(loaded, family + " must load rather than fall back").toBe(true);
+}
+
 for (const view of [
   { name: "phone-light", width: 390, height: 844, theme: "light" },
   { name: "phone-dark", width: 390, height: 844, theme: "dark" },
@@ -179,6 +187,9 @@ for (const view of [
         await expect(home.locator('.ph4-section__link.ph4-events__all')).toHaveCSS("color", accent);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
+      await expectLocalFont(page, "Inter", 400);
+      await expectLocalFont(page, "Inter", 700);
+      await expect(home).toHaveCSS("font-family", /Inter/);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: path.join(artifacts, view.name + ".png"), fullPage: true });
       // Use the permanent calendar shortcut after auth hydration. Keyboard activation
@@ -627,6 +638,8 @@ test("public website typography, service information and navigation", async ({ b
       await expect(summary).toContainText("380 S Potomac Street");
       const directions = summary.getByRole("link", { name: "Times & Directions" });
       await expect(directions).toHaveAttribute("href", "#service-location");
+      await expectLocalFont(page, "Figtree", 400);
+      await expectLocalFont(page, "League Spartan", 700);
       await page.evaluate(() => document.fonts.ready);
       const typography = await website.evaluate((el) => {
         const title = el.querySelector<HTMLElement>(".church-home-hero h1")!;
@@ -701,6 +714,78 @@ test("public website typography, service information and navigation", async ({ b
   }
 });
 
+
+
+test("Miracle Wall keeps the exact local hero typefaces in both themes and widths", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const artifacts = path.join(ARTIFACTS, "local-fonts-miracle-wall");
+  mkdirSync(artifacts, { recursive: true });
+  for (const view of [
+    { name: "phone-light", width: 390, height: 844, theme: "light" },
+    { name: "phone-dark", width: 390, height: 844, theme: "dark" },
+    { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+    { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    try {
+      await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+      const page = await context.newPage();
+      // Only the typography is under test: no personal requests, testimony records, or writes.
+      await page.route("**/api/miracle-wall**", async route => {
+        expect(route.request().method()).toBe("GET");
+        await route.fulfill({ json: { requests: [], testimonies: [] } });
+      });
+      await page.setExtraHTTPHeaders({ "x-shanah-public-home": "1" });
+      await page.goto("/church-site/miracle-wall", { waitUntil: "domcontentloaded", timeout: 45_000 });
+      const hero = page.locator(".miracle-hero");
+      await expect(hero).toBeVisible({ timeout: 30_000 });
+      await expect(hero.locator(".miracle-hero-script")).toHaveCSS("font-family", /Great Vibes/);
+      await expect(hero.locator(".miracle-hero-script")).toHaveCSS("font-weight", "400");
+      await expect(hero.locator(".miracle-hero-word")).toHaveCSS("font-family", /Bodoni Moda/);
+      await expect(hero.locator(".miracle-hero-word")).toHaveCSS("font-weight", "900");
+      await expectLocalFont(page, "Great Vibes", 400);
+      await expectLocalFont(page, "Bodoni Moda", 900);
+      await page.evaluate(() => document.fonts.ready);
+      await expect(hero.getByRole("link", { name: "Share a prayer request" })).toHaveAttribute("href", "#share-request");
+      expect(await hero.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(2);
+      await hero.screenshot({ path: path.join(artifacts, view.name + ".png") });
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test("Power Couples retains local typography in both themes and widths", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const artifacts = path.join(ARTIFACTS, "local-fonts-couples");
+  mkdirSync(artifacts, { recursive: true });
+  for (const view of [
+    { name: "phone-light", width: 390, height: 844, theme: "light" },
+    { name: "phone-dark", width: 390, height: 844, theme: "dark" },
+    { name: "desktop-light", width: 1280, height: 900, theme: "light" },
+    { name: "desktop-dark", width: 1280, height: 900, theme: "dark" },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: view.width, height: view.height } });
+    try {
+      await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
+      const page = await context.newPage();
+      await signIn(page);
+      await page.goto("/groups/group-shanah-power-couples", { waitUntil: "domcontentloaded", timeout: 45_000 });
+      const hub = page.locator(".couples-hub-typography").first();
+      await expect(hub).toBeVisible({ timeout: 30_000 });
+      if (view.theme === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
+      else await expect(page.locator("html")).not.toHaveClass(/dark/);
+      await expect(hub).toHaveCSS("font-family", /Figtree/);
+      await expectLocalFont(page, "Figtree", 400);
+      await expectLocalFont(page, "Cormorant Garamond", 500);
+      await expectLocalFont(page, "Cormorant Garamond", 600);
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: path.join(artifacts, view.name + ".png"), fullPage: true });
+    } finally {
+      await context.close();
+    }
+  }
+});
 
 test("public media makes official channel, recent messages and service schedule accessible", async ({ browser }) => {
   test.setTimeout(90_000);
