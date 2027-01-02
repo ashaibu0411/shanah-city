@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { emailMonthRange, knownNoticeSender, parsePaymentNotice, consolidateNotices, type NoticeMessage } from "../src/lib/finance-team/giving-email";
-import { emailScanAvailability, givingEmailSameOrigin, givingEmailConfiguration, scanGivingEmail } from "../src/lib/finance-team/giving-email-graph";
+import { emailScanAvailability, givingEmailSameOrigin, givingEmailConfiguration, givingEmailScanDiagnostic, scanGivingEmail } from "../src/lib/finance-team/giving-email-graph";
 import { financeSectionAllowed, allowsFinanceAction, financeReconcileDenyPermission } from "../src/lib/finance-team/roles";
 import { financeHref, financeParent } from "../src/lib/finance-team/navigation";
 
@@ -99,9 +99,113 @@ async function graphTests() {
   assert.equal(calls.length, 5);
   assert.ok(!JSON.stringify(scan).includes("synthetic-token")); assert.ok(!JSON.stringify(scan).includes("XXXXX0000"));
   badNext = true;
-  await assert.rejects(scanGivingEmail(month, { env, now, fetcher: mock }), /provider/);
+  await assert.rejects(scanGivingEmail(month, { env, now, fetcher: mock }), error => {
+    assert.deepEqual(givingEmailScanDiagnostic(error), { stage: "pagination", reason: "unsafe-page", status: null, providerCode: null });
+    return true;
+  });
   assert.ok(!calls.some(call => call.includes("attacker.invalid")));
   failProvider = true;
-  await assert.rejects(scanGivingEmail(month, { env, now, fetcher: mock }), /^Error: provider$/);
+  await assert.rejects(scanGivingEmail(month, { env, now, fetcher: mock }), error => {
+    assert.match(String(error), /^Error: provider$/);
+    assert.deepEqual(givingEmailScanDiagnostic(error), { stage: "inbox", reason: "http", status: 503, providerCode: null });
+    return true;
+  });
 }
-graphTests().then(() => console.log("finance-email-reconciliation.test.ts OK")).catch(error => { console.error(error); process.exitCode = 1; });
+
+async function recoveryTests() {
+  const tokenResponse = () => Response.json({ token_type: "Bearer", access_token: "synthetic-token" });
+  const noticeList = Array.from({ length: 7 }, (_, i) => ({ ...c, id: "SYNTHETIC" + i }));
+  let tokenCalls = 0, listCalls = 0, active = 0, highWater = 0, detailCalls = 0, throttledAt = 0;
+  const recovered: typeof fetch = async (input, init) => {
+    const url = new URL(String(input));
+    assert.equal(init?.redirect, "error");
+    assert.equal(init?.cache, "no-store");
+    if (url.hostname === "login.microsoftonline.com") {
+      assert.equal(init?.method, "POST");
+      if (++tokenCalls === 1) return Response.json({ error: "temporarily_unavailable" }, { status: 503, headers: { "Retry-After": "0" } });
+      return tokenResponse();
+    }
+    assert.equal(url.origin, "https://graph.microsoft.com");
+    assert.ok(decodeURIComponent(url.pathname).includes("/users/finance@shanahcity.org/"));
+    assert.equal(init?.method, "GET");
+    if (url.pathname.endsWith("/mailFolders/inbox/messages")) {
+      if (++listCalls === 1) {
+        throttledAt = performance.now();
+        return Response.json({ error: { code: "TooManyRequests" } }, { status: 429, headers: { "Retry-After": "1" } });
+      }
+      assert.ok(performance.now() - throttledAt >= 950, "honor provider backoff");
+      return Response.json({ value: noticeList });
+    }
+    detailCalls++;
+    active++;
+    highWater = Math.max(highWater, active);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    active--;
+    return Response.json(c);
+  };
+  const scan = await scanGivingEmail(month, { env, now, fetcher: recovered });
+  assert.equal(tokenCalls, 2);
+  assert.equal(listCalls, 2);
+  assert.equal(detailCalls, 7);
+  assert.equal(highWater, 2);
+  assert.equal(scan.candidates.length, 1);
+  assert.equal(scan.duplicates, 6);
+  assert.equal(scan.incomplete, false);
+
+  // Diagnostics must expose only allowlisted status/category, never secrets,
+  // descriptions, arbitrary upstream codes, URLs or receipt contents.
+  for (const spec of [
+    { stage: "token", status: 400, error: "invalid_client", expectedCode: "invalid_client" },
+    { stage: "inbox", status: 403, error: { code: "ErrorAccessDenied", message: "SENSITIVE" }, expectedCode: "ErrorAccessDenied" },
+    { stage: "inbox", status: 401, error: { code: "SENSITIVE", message: "SENSITIVE" }, expectedCode: null },
+    { stage: "inbox", status: 429, error: { code: "TooManyRequests" }, expectedCode: "TooManyRequests" },
+  ]) {
+    let failures = 0;
+    const fetcher: typeof fetch = async input => {
+      const url = new URL(String(input));
+      if (url.hostname === "login.microsoftonline.com" && spec.stage !== "token") return tokenResponse();
+      failures++;
+      return Response.json({ error: spec.error, error_description: "SENSITIVE" }, { status: spec.status, headers: { "Retry-After": "60" } });
+    };
+    await assert.rejects(scanGivingEmail(month, { env, now, fetcher }), error => {
+      const diagnostic = givingEmailScanDiagnostic(error);
+      assert.deepEqual(diagnostic, { stage: spec.stage, reason: "http", status: spec.status, providerCode: spec.expectedCode });
+      assert.ok(!JSON.stringify(diagnostic).includes("SENSITIVE"));
+      assert.ok(!JSON.stringify(error).includes("SENSITIVE"));
+      return true;
+    });
+    assert.equal(failures, 1, "authorization failures and long backoff must not retry");
+  }
+
+  let persistentCalls = 0;
+  await assert.rejects(scanGivingEmail(month, { env, now, fetcher: async () => {
+    persistentCalls++;
+    return Response.json({ error: "temporarily_unavailable" }, { status: 503, headers: { "Retry-After": "0" } });
+  } }), /provider/);
+  assert.equal(persistentCalls, 2, "one retry per request");
+
+  const retryStages: string[] = [];
+  await assert.rejects(scanGivingEmail(month, { env, now, fetcher: async input => {
+    const url = new URL(String(input));
+    const stage = url.hostname === "login.microsoftonline.com" ? "token" : url.pathname.endsWith("/mailFolders/inbox/messages") ? "inbox" : "message";
+    const repeated = retryStages.includes(stage);
+    retryStages.push(stage);
+    if (!repeated) return Response.json({ error: { code: "ErrorServerBusy" } }, { status: 503, headers: { "Retry-After": "0" } });
+    return stage === "token" ? tokenResponse() : Response.json({ value: [{ ...c, id: "SYNTHETIC" }] });
+  } }), error => {
+    assert.deepEqual(givingEmailScanDiagnostic(error), { stage: "message", reason: "http", status: 503, providerCode: "ErrorServerBusy" });
+    return true;
+  });
+  assert.deepEqual(retryStages, ["token", "token", "inbox", "inbox", "message"], "retry budget is scan-wide");
+
+  await assert.rejects(scanGivingEmail(month, { env, now, fetcher: async () => Response.json({ error: "invalid_client", error_description: "x".repeat(17_000) }, { status: 400 }) }), error => {
+    assert.deepEqual(givingEmailScanDiagnostic(error), { stage: "token", reason: "http", status: 400, providerCode: null });
+    return true;
+  });
+  await assert.rejects(scanGivingEmail(month, { env, now, fetcher: async () => Response.json({ token_type: "Bearer", access_token: "bad\nsecret" }) }), error => {
+    assert.deepEqual(givingEmailScanDiagnostic(error), { stage: "token", reason: "invalid-token", status: null, providerCode: null });
+    return true;
+  });
+  assert.deepEqual(givingEmailScanDiagnostic(new Error("SENSITIVE")), { stage: "unknown", reason: "unexpected", status: null, providerCode: null });
+}
+graphTests().then(recoveryTests).then(() => console.log("finance-email-reconciliation.test.ts OK")).catch(error => { console.error(error); process.exitCode = 1; });
