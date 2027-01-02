@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { SESSION_COOKIE, getUserFromSession } from "@/lib/auth-server";
 import { actorAllows, getFinanceActor } from "@/lib/finance-team/access-server";
 import { canPreviewGiverMatches, matchScannedGivers, searchReconciliationGivers } from "@/lib/finance-team/giving-email-matching-server";
-import { emailScanAvailability, givingEmailSameOrigin, GivingEmailScanError, scanGivingEmail } from "@/lib/finance-team/giving-email-graph";
+import { emailScanAvailability, givingEmailSameOrigin, givingEmailScanDiagnostic, GivingEmailScanError, scanGivingEmail } from "@/lib/finance-team/giving-email-graph";
 
 import { canRecordEmailGift, confirmEmailGift } from "@/lib/finance-team/giving-email-confirmation-server";
 import { EmailConfirmationError } from "@/lib/finance-team/giving-email-confirmation";
@@ -66,6 +66,9 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof GivingEmailScanError && error.code === "invalid-month") return json({ error: "Select a reporting month from January 2027 onward." }, 400);
     if (error instanceof GivingEmailScanError && error.code === "unavailable") return json({ error: "The live inbox scan is not enabled." }, 409);
+    // Only fixed, sanitized provider metadata. The client still receives the
+    // generic failure; no provider response, URL, token, or receipt is logged.
+    console.warn("[finance-outlook-scan]", givingEmailScanDiagnostic(error));
     return json({ error: "Outlook scan unavailable. No records were created. Check the mailbox connection and try again." }, 502);
   }
 }
