@@ -201,6 +201,9 @@ jobs:
           for view in compact-light mobile-light mobile-dark desktop-light desktop-dark; do
             test -s "test-results/theme-qa/giving-email/$view-top.png" || exit 1
             test -s "test-results/theme-qa/giving-email/$view-results.png" || exit 1
+            test -s "test-results/theme-qa/giving-email/$view-search.png" || exit 1
+            test -s "test-results/theme-qa/giving-email/$view-selected.png" || exit 1
+            test -s "test-results/theme-qa/giving-email/$view-duplicate.png" || exit 1
           done
       - uses: actions/upload-artifact@v4
         if: always()

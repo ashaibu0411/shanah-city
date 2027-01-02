@@ -19,3 +19,20 @@
 .finance-shell .fin-email-fields dd { margin: 0; overflow-wrap: anywhere; }
 .finance-shell .fin-email-warning { font-weight: 650; }
 @media (max-width: 360px) { .finance-shell .fin-email-fields { grid-template-columns: minmax(0, 1fr); } .finance-shell .fin-email-controls button { width: 100%; } }
+.finance-shell .fin-email-match { border-top: 1px solid var(--fin-line); padding-top: 0.75rem; margin-top: 0.8rem; min-width: 0; }
+.finance-shell .fin-email-match-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.35rem 1rem; }
+.finance-shell .fin-email-match-heading h4 { margin: 0; font-size: 1rem; font-weight: 650; }
+.finance-shell .fin-email-options { list-style: none; display: grid; gap: 0; padding: 0; margin-block: 0.5rem; }
+.finance-shell .fin-email-options li, .finance-shell .fin-email-selected { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; border: 1px solid var(--fin-line); border-radius: 0.5rem; padding: 0.65rem 0.75rem; margin-bottom: 0.4rem; min-width: 0; }
+.finance-shell .fin-email-options li > div, .finance-shell .fin-email-selected > div { flex: 1 1 11rem; min-width: 0; overflow-wrap: anywhere; }
+.finance-shell .fin-email-options p, .finance-shell .fin-email-selected p { margin: 0.2rem 0 0; }
+.finance-shell .fin-email-match button { min-height: 44px; max-width: 100%; white-space: normal; }
+.finance-shell .fin-email-match button:disabled { opacity: 0.62; cursor: not-allowed; }
+.finance-shell .fin-email-search-toggle { margin-block: 0.35rem; }
+.finance-shell .fin-email-search { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; margin-block: 0.5rem; }
+.finance-shell .fin-email-search label { display: grid; gap: 0.35rem; min-width: 0; flex: 1 1 12rem; }
+.finance-shell .fin-email-search input { min-height: 44px; min-width: 0; width: 100%; max-width: 100%; }
+.finance-shell .fin-email-search-results { flex: 1 1 100%; min-width: 0; }
+@media (max-width: 360px) {
+  .finance-shell .fin-email-options li button, .finance-shell .fin-email-selected button, .finance-shell .fin-email-search > button { width: 100%; }
+}
