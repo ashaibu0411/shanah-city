@@ -96,3 +96,9 @@ export async function searchReconciliationGivers(actor: FinanceActor, query: unk
   if (!validGiverSearch(query)) return null;
   return searchGiverIdentities(await loadDirectory(), query);
 }
+
+/** Only the confirmation server uses the selected identity; never serialize contacts to the browser. */
+export async function resolveReconciliationGiver(actor: FinanceActor, id: string) {
+  assertMatchAccess(actor);
+  return (await loadDirectory()).find(row => row.id === id) ?? null;
+}
