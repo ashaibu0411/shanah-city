@@ -15,13 +15,13 @@ const SAMPLE_NOTICES: ScanResult = {
   month: "2027-01", duplicates: 1, conflicts: 0, review: 1, incomplete: false,
   candidates: [
     { method: "cashapp", donorName: "Sample Offering Giver", amountCents: 3000, feeCents: 93, reference: "D-TEST000013", noticeDate: "2027-01-03", suggestedFund: "offering", reportedStatus: "Complete" },
-    { method: "zelle", donorName: "Sample Building Fund Giver", amountCents: 20000, feeCents: null, reference: "0000000014", noticeDate: "2027-01-02", suggestedFund: null, reportedStatus: "Deposited" },
-    { method: "cashapp", donorName: "Sample Unmatched Giver", amountCents: 1000, feeCents: null, reference: "D-TEST000015", noticeDate: "2027-01-02", suggestedFund: "seed", reportedStatus: "Complete" },
+    { method: "zelle", donorName: "Sample Building Fund Donor", amountCents: 20000, feeCents: null, reference: "0000000014", noticeDate: "2027-01-02", suggestedFund: null, reportedStatus: "Deposited" },
+    { method: "cashapp", donorName: "Sample Unmatched Payer", amountCents: 1000, feeCents: null, reference: "D-TEST000015", noticeDate: "2027-01-02", suggestedFund: "seed", reportedStatus: "Complete" },
     { method: "zelle", donorName: "Sample Alternate Member", amountCents: 5500, feeCents: null, reference: "0000000016", noticeDate: "2027-01-01", suggestedFund: null, reportedStatus: "Deposited" },
   ],
 };
 const SAMPLE: MatchedScanResult = { ...SAMPLE_NOTICES, matching: previewGiverMatches(SAMPLE_NOTICES.candidates, SAMPLE_IDENTITIES, [
-  { method: "zelle", reference: null, amountCents: 20000, givenOn: "2027-01-02", donorName: "Sample Building Fund Giver", userId: null },
+  { method: "zelle", reference: null, amountCents: 20000, givenOn: "2027-01-02", donorName: "Sample Building Fund Donor", userId: null },
   { method: "zelle", reference: "0000000016", amountCents: 5500, givenOn: "2027-01-01", donorName: "Sample Alternate Member", userId: "sample-alternative" },
 ]) };
 function NoticeRow({ notice, match, sample }: { notice: PaymentNotice; match?: GiverMatch; sample: boolean }) {

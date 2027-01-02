@@ -104,7 +104,7 @@ for (const view of [
       const duplicate = rows.nth(3);
       await expect(likely.getByText("Likely match", { exact: true })).toBeVisible();
       await expect(ambiguous.getByText("Needs review", { exact: true })).toBeVisible();
-      await expect(ambiguous.getByRole("button", { name: /^Select Sample Building Fund Giver/ })).toHaveCount(2);
+      await expect(ambiguous.getByRole("button", { name: /^Select Sample Building Fund Donor/ })).toHaveCount(2);
       await expect(ambiguous.getByTestId("duplicate-preview")).toContainText("Possible existing contribution");
       await expect(unmatched.getByText("Unmatched", { exact: true })).toBeVisible();
       await expect(duplicate.getByTestId("duplicate-preview")).toContainText("Existing payment reference");
@@ -127,12 +127,12 @@ for (const view of [
       await expect(unmatched.getByRole("button", { name: "Search", exact: true })).toBeDisabled();
       await search.fill("Sample Guest");
       await unmatched.getByRole("button", { name: "Search", exact: true }).click();
-      await expect(unmatched.getByText("Sample Guest Giver", { exact: true })).toBeVisible();
+      await expect(unmatched.getByText("Sample Guest Contributor", { exact: true })).toBeVisible();
       expect(await area.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(2);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
       await unmatched.getByTestId("giver-match").screenshot({ path: path.join(artifacts, view.name + "-search.png") });
-      await unmatched.getByRole("button", { name: /^Select Sample Guest Giver/ }).click();
-      await expect(unmatched.getByText("Selected for this preview: Sample Guest Giver")).toBeVisible();
+      await unmatched.getByRole("button", { name: /^Select Sample Guest Contributor/ }).click();
+      await expect(unmatched.getByText("Selected for this preview: Sample Guest Contributor")).toBeVisible();
       await unmatched.getByTestId("giver-match").screenshot({ path: path.join(artifacts, view.name + "-selected.png") });
       await duplicate.getByTestId("giver-match").screenshot({ path: path.join(artifacts, view.name + "-duplicate.png") });
       await page.reload({ waitUntil: "domcontentloaded" });

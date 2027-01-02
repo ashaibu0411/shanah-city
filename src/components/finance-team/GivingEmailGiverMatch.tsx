@@ -5,11 +5,11 @@ import { buildGiverIdentities, searchGiverIdentities, validGiverSearch, type Giv
 
 export const SAMPLE_IDENTITIES = buildGiverIdentities([
   { id: "sample-offering", name: "Sample Offering Giver", email: "offering@example.test", phone: "3035550130" },
-  { id: "sample-building-one", name: "Sample Building Fund Giver", email: "building@example.test", phone: "3035550140" },
-  { id: "sample-building-two", name: "Sample Building Fund Giver", email: "second@example.test", phone: "3035550141" },
+  { id: "sample-building-one", name: "Sample Building Fund Donor", email: "building@example.test", phone: "3035550140" },
+  { id: "sample-building-two", name: "Sample Building Fund Donor", email: "second@example.test", phone: "3035550141" },
   { id: "sample-alternative", name: "Sample Alternate Member", email: "alternate@example.test" },
 ], [
-  { id: "sample-guest", donorName: "Sample Guest Giver", donorEmail: "guest@example.test" },
+  { id: "sample-guest", donorName: "Sample Guest Contributor", donorEmail: "guest@example.test" },
 ]);
 
 const STATUS = { likely: "Likely match", review: "Needs review", unmatched: "Unmatched" } as const;

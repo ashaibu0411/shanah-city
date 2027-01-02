@@ -55,6 +55,11 @@ assert.equal(preview.matches[12].suggestions[0].id, preview.matches[13].suggesti
 assert.equal(giverNameRank("Amelia Test", "Amalia Test"), null);
 assert.equal(normalizeGiverName("  O’Connor   Test "), "o'connor test");
 assert.equal(giverNameRank("First Last", "Last First"), 1);
+// Shared first/last names, despite different middle names, must remain ambiguous.
+const sameEnds = buildGiverIdentities([{ id: "same-a", name: "Sample Offering Giver" }, { id: "same-b", name: "Sample Building Giver" }], []);
+const ambiguousEnds = previewGiverMatches([receipt("Sample Offering Giver", "111111")], sameEnds, []);
+assert.equal(ambiguousEnds.matches[0].status, "review");
+assert.equal(ambiguousEnds.matches[0].suggestions.length, 2);
 assert.deepEqual(nearbyNoticeDays("2027-01-01"), ["2026-12-31", "2027-01-01", "2027-01-02"]);
 assert.equal(searchGiverIdentities(identities, "amelia@example.test").options[0].id, "member:a");
 assert.equal(searchGiverIdentities(identities, "(303) 555-1234").options[0].id, "member:a");
