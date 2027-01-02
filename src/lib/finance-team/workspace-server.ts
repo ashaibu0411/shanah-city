@@ -41,6 +41,9 @@ import { attachGiftsToLegacyBatches, donorIdentityKey, historicalManualGifts, le
 import { presentMember } from "@/lib/finance-team/member-search";
 import { searchChurchDirectory } from "@/lib/member-directory-server";
 import { denverIsoDate, denverWeek, formatWeekLabel } from "@/lib/finance-team/periods";
+import { canConfirmEmailGift, emailReceiptKey, EmailConfirmationError } from "@/lib/finance-team/giving-email-confirmation";
+import { commitConfirmedEmailGift } from "@/lib/finance-team/giving-email-record";
+import type { PaymentNotice } from "@/lib/finance-team/giving-email";
 import { financePreviewWritesBlocked } from "@/lib/finance-team/preview";
 import { classifiedTestGifts, processorReconciliationStatus } from "@/lib/finance-team/processor-reconciliation-server";
 import { buildContributionReport, type ProcessorEntry, type ReportBatch, type ReportGift } from "@/lib/finance-team/reports";
@@ -247,6 +250,43 @@ export async function recordContribution(
     else await covenant.holdCovenantContribution(actor, created.id, options.covenantApply.periodKey, options.covenantApply.reason);
   }
   return prisma.financeContribution.findUnique({ where: { id: created.id }, include: { allocations: true, acknowledgments: true } });
+}
+
+/** Outlook reconciliation is the only caller of this path. A confirmed receipt creates
+ * the Finance contribution, member-facing GivingRecord and audit atomically.
+ * A repeated reference can never trigger another posting or acknowledgment. */
+export async function recordConfirmedEmailContribution(actor: FinanceActor, receipt: PaymentNotice, draft: ContributionDraft) {
+  if (!canConfirmEmailGift(action => actorAllows(actor, action))) throw new FinanceAuthError();
+  assertWritesAllowed();
+  if (process.env.VERCEL_ENV !== "production") throw new EmailConfirmationError("Live payment recording is disabled in this environment.", 409);
+  const funds = await customFunds();
+  if (draft.idempotencyKey !== emailReceiptKey(receipt) || draft.amountCents !== receipt.amountCents || draft.method !== receipt.method || draft.reference !== receipt.reference ||
+      draft.allocations.length !== 1 || (draft.donorKind !== "member" && draft.donorKind !== "non_app") ||
+      draft.acknowledgmentPreference !== (draft.donorKind === "member" ? "in_app" : "none")) throw new FinanceInputError("Invalid confirmed payment.");
+  if (validateContributionDraft(draft, funds)) throw new FinanceInputError("Choose an active fund and a valid giver.");
+  const fundKey = canonicalFundKey(draft.allocations[0].fundKey, funds)!;
+  const result = await prisma.$transaction(tx => commitConfirmedEmailGift(tx, {
+    receipt, draft, fundKey, actorId: actor.user.id, actorName: actor.user.name,
+    contributionId: id("fcon"), recordId: id("give"), allocationId: id("falloc"), auditId: id("faudit"), now: new Date(),
+  }), { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  // Delivery only after the transaction commits; existing acknowledgment dedupe and inbox
+  // logic are reused. No new retry, no external channel fallback, no contact for guests.
+  let acknowledgment: "delivered" | "attention" | "not_requested" = result.userId ? "attention" : "not_requested";
+  if (result.userId) {
+    try {
+      const ack = await deliverAcknowledgment(result.id, 0);
+      if (ack?.channel === "in_app" && ack.status === "delivered") acknowledgment = "delivered";
+    } catch { /* The gift is recorded. Finance can inspect acknowledgment status; never repost. */ }
+  }
+  await import("@/lib/covenant-partners/server")
+    .then(covenant => covenant.syncVerifiedContribution(result.id))
+    .catch(() => { /* Existing verified contribution sync is best effort. */ });
+  return { contributionId: result.id, acknowledgment };
+}
+
+export async function listEmailConfirmationFunds(actor: FinanceActor) {
+  if (!canConfirmEmailGift(action => actorAllows(actor, action))) throw new FinanceAuthError();
+  return [...SYSTEM_FUNDS, ...await customFunds()].map(({ key, label }) => ({ key, label }));
 }
 
 async function publishVerifiedContribution(actor: FinanceActor, contributionId: string, options?: { skipCovenant?: boolean }) {

@@ -36,3 +36,12 @@
 @media (max-width: 360px) {
   .finance-shell .fin-email-options li button, .finance-shell .fin-email-selected button, .finance-shell .fin-email-search > button { width: 100%; }
 }
+.finance-shell .fin-email-confirmation { display: grid; gap: 0.65rem; padding: 0.75rem; margin-top: 0.75rem; border: 1px solid var(--fin-line); border-radius: 0.5rem; min-width: 0; }
+.finance-shell .fin-email-confirmation h4, .finance-shell .fin-email-confirmation p { margin: 0; }
+.finance-shell .fin-email-confirm-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 12rem),1fr)); gap: 0.65rem; }
+.finance-shell .fin-email-confirm-fields label { display: grid; gap: 0.3rem; min-width: 0; font-weight: 600; }
+.finance-shell .fin-email-confirm-fields input, .finance-shell .fin-email-confirm-fields select { min-width: 0; max-width: 100%; width: 100%; min-height: 44px; padding: 0.45rem; }
+.finance-shell .fin-email-check { display: flex; gap: 0.65rem; align-items: flex-start; min-height: 44px; font-weight: 500; }
+.finance-shell .fin-email-check input[type="checkbox"] { flex: 0 0 20px; width: 20px; height: 20px; margin: 0.2rem 0 0; }
+.finance-shell .fin-email-confirmation button { justify-self: start; }
+@media (max-width: 480px) { .finance-shell .fin-email-confirmation button { width: 100%; } }

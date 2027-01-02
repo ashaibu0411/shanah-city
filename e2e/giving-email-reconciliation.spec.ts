@@ -41,7 +41,8 @@ test("Finance authorization, disconnected guard and no ledger access", async ({ 
     }
     expect((await auth.request.post("/api/auth", { data: { action: "signin", email: E2E_USERS.counselor.email, password: E2E_USERS.counselor.password } })).ok()).toBeTruthy();
     const officerStatus = await auth.request.get(api);
-    expect((await officerStatus.json()).givingEmailAvailability).toMatchObject({ canScan: true, canMatch: true });
+    expect((await officerStatus.json()).givingEmailAvailability).toMatchObject({ canScan: true, canMatch: true, canRecord: false });
+    expect((await auth.request.post(api, { headers, data: { action: "record" } })).status()).toBe(403);
     const officerSearch = await auth.request.post(api, { headers, data: searchData });
     expect(officerSearch.status()).toBe(200);
     const officerResults = await officerSearch.json();
@@ -52,7 +53,7 @@ test("Finance authorization, disconnected guard and no ledger access", async ({ 
     expect((await auth.request.post("/api/auth", { data: { action: "signin", email: THEME_QA_LEADER.email, password: THEME_QA_LEADER.password } })).ok()).toBeTruthy();
     const status = await auth.request.get(api);
     expect(status.status()).toBe(200); expect(status.headers()["cache-control"]).toContain("no-store");
-    const body = await status.json(); expect(body.givingEmailAvailability).toMatchObject({ configured: false, canScan: true, canMatch: true, startDate: "2027-01-01" });
+    const body = await status.json(); expect(body.givingEmailAvailability).toMatchObject({ configured: false, canScan: true, canMatch: true, canRecord: true, startDate: "2027-01-01" });
     expect((await auth.request.post(api, { headers: { ...headers, origin: "https://other.invalid" }, data: { month: "2027-01" } })).status()).toBe(403);
     expect((await auth.request.post(api, { headers, data: { month: "2027-01" } })).status()).toBe(409);
     expect((await auth.request.post(api, { headers: { ...headers, origin: "https://other.invalid" }, data: searchData })).status()).toBe(403);
@@ -85,12 +86,17 @@ for (const view of [
       await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
       const page = await context.newPage();
       let scanRequests = 0;
+      const pageErrors: string[] = [];
+      page.on("pageerror", error => { pageErrors.push(error.message); console.log("[giving-email pageerror]", error.message); });
+      page.on("console", message => { if (message.type() === "error" || message.type() === "warning") console.log("[giving-email browser]", message.type(), message.text().slice(0, 1800)); });
       page.on("request", request => { if (request.url().includes(api)) scanRequests++; });
       await page.goto(route + "?sample=1", { waitUntil: "domcontentloaded" });
       const area = page.getByTestId("giving-email-reconciliation");
       await expect(page.getByRole("heading", { name: "Giving Reconciliation", exact: true })).toBeVisible();
       await expect(area.getByText("Synthetic preview — no mailbox access")).toBeVisible();
       await expect(area.getByText("4 candidates")).toBeVisible();
+      const dismissSample = page.getByRole("button", { name: "Dismiss", exact: true });
+      if (await dismissSample.isVisible()) await dismissSample.click();
       await expect(area.getByText("$30.00", { exact: true })).toBeVisible();
       await expect(area.getByText("$0.93", { exact: true })).toBeVisible();
       await expect(area.getByText("Needs confirmation", { exact: true })).toHaveCount(2);
@@ -116,10 +122,23 @@ for (const view of [
       await page.screenshot({ path: path.join(artifacts, view.name + "-top.png") });
       await ambiguous.scrollIntoViewIfNeeded();
       await ambiguous.screenshot({ path: path.join(artifacts, view.name + "-results.png") });
-      await likely.getByRole("button", { name: /^Select Sample Offering Giver/ }).click();
-      await expect(likely.getByText("Selected for this preview: Sample Offering Giver")).toBeVisible();
+      await expect(likely.getByText("Automatically matched: Sample Offering Giver")).toBeVisible();
+      const confirm = likely.getByTestId("email-confirmation");
+      await expect(confirm.getByRole("button", { name: "Preview confirmation" })).toBeDisabled();
+      await confirm.getByLabel("Actual payment date").fill("2027-01-03");
+      await confirm.getByLabel("Giving fund").selectOption("offering");
+      await confirm.getByLabel("I verified the completed payment", { exact: false }).check();
+      await expect(confirm.getByRole("button", { name: "Preview confirmation" })).toBeDisabled();
+      await confirm.getByLabel("I independently confirmed", { exact: false }).check();
+      await confirm.getByRole("button", { name: "Preview confirmation" }).click();
+      await expect(confirm.getByText("Sample confirmation ready. No gift or thank-you was created.")).toBeVisible();
+      await confirm.getByRole("heading", { name: "Confirm payment" }).evaluate(el => el.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: path.join(artifacts, view.name + "-confirmation-top.png") });
+      await confirm.getByRole("button", { name: "Preview confirmation" }).evaluate(el => el.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: path.join(artifacts, view.name + "-confirmation.png") });
+      await expect(ambiguous.getByTestId("email-confirmation")).toHaveCount(0);
       await expect(likely.getByText("Not saved or recorded.")).toBeVisible();
-      await likely.getByRole("button", { name: "Clear selection" }).click();
+      await likely.getByRole("button", { name: "Change giver" }).click();
       await expect(likely.getByRole("button", { name: /^Select Sample Offering Giver/ })).toBeVisible();
       await unmatched.getByRole("button", { name: "Find another giver" }).click();
       const search = unmatched.getByRole("searchbox");
@@ -132,13 +151,15 @@ for (const view of [
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
       await unmatched.getByTestId("giver-match").screenshot({ path: path.join(artifacts, view.name + "-search.png") });
       await unmatched.getByRole("button", { name: /^Select Sample Guest Contributor/ }).click();
-      await expect(unmatched.getByText("Selected for this preview: Sample Guest Contributor")).toBeVisible();
+      await expect(unmatched.getByText("Selected for confirmation: Sample Guest Contributor")).toBeVisible();
       await unmatched.getByTestId("giver-match").screenshot({ path: path.join(artifacts, view.name + "-selected.png") });
       await duplicate.getByTestId("giver-match").screenshot({ path: path.join(artifacts, view.name + "-duplicate.png") });
       await page.reload({ waitUntil: "domcontentloaded" });
       await expect(area.getByText("4 candidates")).toBeVisible();
-      await expect(area.getByText("Selected for this preview", { exact: false })).toHaveCount(0);
+      await expect(area.getByText("Selected for confirmation", { exact: false })).toHaveCount(0);
+      await expect(area.getByText("Automatically matched: Sample Offering Giver")).toBeVisible();
       expect(scanRequests).toBe(0);
+      expect(pageErrors).toEqual([]);
     } finally { await context.close(); }
   });
 }
