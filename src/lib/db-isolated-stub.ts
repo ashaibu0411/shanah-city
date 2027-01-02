@@ -143,6 +143,10 @@ function isolatedPerformanceModel(model: string) {
   };
 }
 
+function giverMatchingFixtureEnabled() {
+  try { return readFileSync(join(process.cwd(), ".e2e-isolated", "data", "giving-email-matching-fixture.txt"), "utf8") === "1"; }
+  catch { return false; }
+}
 function isolatedModel(model: string) {
   if (model === "visionPerformanceTarget" || model === "visionPerformanceReport") return isolatedPerformanceModel(model);
   return new Proxy(
@@ -153,6 +157,34 @@ function isolatedModel(model: string) {
         const name = String(property);
         if (name === "findMany") return async (args?: { where?: { year?: number; id?: { in?: string[] }; archived?: boolean }; select?: Record<string, unknown>; include?: { comments?: { orderBy?: unknown }; assignments?: { orderBy?: unknown } } }) => {
           const meetingWhere = args?.where as { id?: { not?: string; in?: string[] }; ministryKey?: string | { in?: string[] }; meetingOn?: { lte?: string }; meetingId?: { in?: string[] }; userId?: string; plan?: { year?: number } } | undefined;
+          // Feature-scoped, opt-in synthetic identity and permission fixtures. No real finance data.
+          if (["delegatedPermission", "user", "financeContribution", "givingRecord", "financeContributionAllocation"].includes(model) && giverMatchingFixtureEnabled()) {
+            if (model === "delegatedPermission") {
+              const requested = args?.where as { active?: boolean; permission?: { in?: string[] }; userId?: string } | undefined;
+              if (requested?.active === true && requested.permission?.in) {
+                const grants = requested.userId === "marriage-e2e-partner-a" ? ["finance.reconcile_view", "finance.reconcile_preview"]
+                  : requested.userId === "marriage-e2e-partner-b" ? ["finance.viewer", "finance.reconcile_view", "finance.reconcile_preview", "finance.deny.reconcile_preview"]
+                  : requested.userId === "marriage-e2e-counselor" ? ["finance.entry"] : [];
+                if (grants.length) return grants.filter(permission => requested.permission?.in?.includes(permission)).map(permission => ({ permission }));
+              }
+            }
+            if (model === "user" && (args as { take?: number } | undefined)?.take === 5001 && args?.select?.name && args.select?.displayName && args.select?.email && args.select?.phone && !args.select?.avatarUrl) {
+              return [{ id: "synthetic-giving-member", name: "Synthetic Giving Member", displayName: null, email: "synthetic-giving@example.test", phone: "3035550199" }];
+            }
+            if (model === "financeContribution" && (args as { take?: number } | undefined)?.take === 5001 && args?.select?.donorPhone) {
+              return [{ id: "synthetic-giving-guest", donorName: "Synthetic Giving Guest", donorEmail: "synthetic-guest@example.test", donorPhone: null }];
+            }
+            if (model === "financeContribution" && (args as { take?: number } | undefined)?.take === 5001 && args?.select?.reference) {
+              return [{ reference: "1234567890", method: "zelle", amountCents: 5000, givenOn: "2026-12-31", donorName: "Synthetic Giving Member", userId: "synthetic-giving-member" }];
+            }
+            if (model === "givingRecord" && (args as { take?: number } | undefined)?.take === 5001 && args?.select?.amountCents) {
+              return [{ id: "synthetic-legacy-linked", method: "cashapp", amount: 30, amountCents: 3000, givenOn: "2027-01-01", donorName: "Synthetic Giving Guest", userId: null },
+                { id: "synthetic-legacy-independent", method: "cashapp", amount: 30, amountCents: 3000, givenOn: "2027-01-01", donorName: "Synthetic Giving Guest", userId: null }];
+            }
+            if (model === "financeContributionAllocation" && (args as { take?: number } | undefined)?.take === 5001 && args?.select?.givingRecordId) {
+              return [{ givingRecordId: "synthetic-legacy-linked" }];
+            }
+          }
           // Test-only delegated role; the isolated adapter is never a production finance roster.
           if (model === "delegatedPermission" && meetingWhere?.userId === "theme-qa-finance-guide-counter") {
             const where = args?.where as { active?: boolean; permission?: { in?: string[] } } | undefined;

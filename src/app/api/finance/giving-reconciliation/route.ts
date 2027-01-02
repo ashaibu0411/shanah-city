@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE, getUserFromSession } from "@/lib/auth-server";
 import { actorAllows, getFinanceActor } from "@/lib/finance-team/access-server";
+import { canPreviewGiverMatches, matchScannedGivers, searchReconciliationGivers } from "@/lib/finance-team/giving-email-matching-server";
 import { emailScanAvailability, givingEmailSameOrigin, GivingEmailScanError, scanGivingEmail } from "@/lib/finance-team/giving-email-graph";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export async function GET() {
     const auth = await authorize();
     if (auth.error) return auth.error;
     const canScan = actorAllows(auth.actor, "reconcile_preview");
-    return json({ givingEmailAvailability: { ...emailScanAvailability(), canScan }, canReconcileView: true, canReconcilePreview: canScan, scope: actorAllows(auth.actor, "read") ? "full" : actorAllows(auth.actor, "count_read") ? "counts" : "reconcile", canManageAccess: auth.actor.canManageAccess });
+    return json({ givingEmailAvailability: { ...emailScanAvailability(), canScan, canMatch: canPreviewGiverMatches(auth.actor) }, canReconcileView: true, canReconcilePreview: canScan, scope: actorAllows(auth.actor, "read") ? "full" : actorAllows(auth.actor, "count_read") ? "counts" : "reconcile", canManageAccess: auth.actor.canManageAccess });
   } catch { return json({ error: "Unable to check mailbox configuration." }, 500); }
 }
 export async function POST(request: Request) {
@@ -30,11 +31,21 @@ export async function POST(request: Request) {
     if (auth.error) return auth.error;
     if (!actorAllows(auth.actor, "reconcile_preview")) return json({ error: "Finance reconciliation preview permission required." }, 403);
     if (!givingEmailSameOrigin(request)) return json({ error: "A same-origin scan request is required." }, 403);
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Invalid preview request." }, 400);
+    if (body.action === "search-giver") {
+      if (!canPreviewGiverMatches(auth.actor)) return json({ error: "Finance read permission is required to match givers." }, 403);
+      try {
+        const results = await searchReconciliationGivers(auth.actor, body.query);
+        return results ? json(results) : json({ error: "Enter 3–80 characters of a name, email, or phone number." }, 400);
+      } catch { return json({ error: "Giver search unavailable. No records were changed." }, 503); }
+    }
+    if (body.action !== undefined && body.action !== "scan") return json({ error: "Only a read-only scan or giver search is supported." }, 400);
     const availability = emailScanAvailability();
     if (!availability.configured || !availability.scanStarted) return json({ error: "The live inbox scan is not enabled." }, 409);
-    const body = await request.json().catch(() => null);
-    if (!body || typeof body.month !== "string") return json({ error: "Select a reporting month from January 2027 onward." }, 400);
-    return json(await scanGivingEmail(body.month));
+    if (typeof body.month !== "string") return json({ error: "Select a reporting month from January 2027 onward." }, 400);
+    const scan = await scanGivingEmail(body.month);
+    return json({ ...scan, matching: await matchScannedGivers(auth.actor, scan.candidates) });
   } catch (error) {
     if (error instanceof GivingEmailScanError && error.code === "invalid-month") return json({ error: "Select a reporting month from January 2027 onward." }, 400);
     if (error instanceof GivingEmailScanError && error.code === "unavailable") return json({ error: "The live inbox scan is not enabled." }, 409);
