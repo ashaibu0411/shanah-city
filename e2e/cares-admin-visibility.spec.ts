@@ -253,20 +253,42 @@ test("Shanah Cares oversight persists after joining and protects private member 
     const partnerRow = adminPage.getByText(E2E_USERS.partnerA.name, { exact: true }).locator("xpath=../..");
     await partnerRow.getByRole("button", { name: "Make leader", exact: true }).click();
     await expect(partnerRow.getByRole("button", { name: "Make leader", exact: true })).toHaveCount(0);
+    await expect(adminPage.getByText(`Made ${E2E_USERS.partnerA.name} a group leader.`, { exact: true })).toBeVisible();
     // An ordinary assistant keeps member-management authority but cannot assign leaders.
     await memberPage.reload({ waitUntil: "domcontentloaded" });
     await memberPage.getByRole("tab", { name: "Manage" }).click();
     await expect(memberPage.getByPlaceholder("Search by name or email")).toBeVisible();
     await expect(memberPage.getByRole("button", { name: "Make leader", exact: true })).toHaveCount(0);
     expect((await member.request.post("/api/groups", { data: { action: "promote-admin", groupId: caresId, memberId: E2E_USERS.partnerA.id } })).status()).toBeGreaterThanOrEqual(400);
+    // The final API checks exercise the same isolated JSON store as the pages.
+    // Finish the browser portion first: outstanding router/session refreshes must
+    // not race the direct mutation or the fixture restoration in finally.
+    await Promise.all([guestPage.close(), memberPage.close(), leaderPage.close(), adminPage.close(), pastorPage.close()]);
+    const beforePromotion = await pastor.request.get("/api/groups?id=" + caresId);
+    expect(beforePromotion.status()).toBe(200);
+    const beforeGroup = (await beforePromotion.json()).group;
+    expect(beforeGroup.adminIds).toContain(E2E_USERS.partnerA.id);
+    expect(beforeGroup.assistantAdminIds).toContain(E2E_USERS.stranger.id);
+    expect(beforeGroup.adminIds).not.toContain(E2E_USERS.stranger.id);
+
     const promoted = await pastor.request.post("/api/groups", { data: { action: "promote-admin", groupId: caresId, memberId: E2E_USERS.stranger.id } });
     expect(promoted.status(), await promoted.text()).toBe(200);
-    expect(((await promoted.json()).group as { members: Array<{ id: string; isAdmin: boolean }> }).members.some(entry => entry.id === E2E_USERS.stranger.id && entry.isAdmin)).toBe(true);
+    const promotedGroup = (await promoted.json()).group;
+    expect(promotedGroup.adminIds, "Promotion response must include the new leader").toContain(E2E_USERS.stranger.id);
+    expect(promotedGroup.assistantAdminIds).not.toContain(E2E_USERS.stranger.id);
+    expect(promotedGroup.members).toEqual(expect.arrayContaining([expect.objectContaining({ id: E2E_USERS.stranger.id, isAdmin: true, isAssistantLeader: false })]));
+    // Independently confirm the durable state and that the previous leader survives.
+    const persisted = await pastor.request.get("/api/groups?id=" + caresId);
+    expect(persisted.status()).toBe(200);
+    const persistedGroup = (await persisted.json()).group;
+    expect(persistedGroup.adminIds).toEqual(expect.arrayContaining([E2E_USERS.partnerA.id, E2E_USERS.stranger.id]));
+    expect(persistedGroup.assistantAdminIds).not.toContain(E2E_USERS.stranger.id);
+    expect(persistedGroup.members).toEqual(expect.arrayContaining([expect.objectContaining({ id: E2E_USERS.stranger.id, isAdmin: true, isAssistantLeader: false })]));
     const unauthorizedDenied = await leader.request.post("/api/groups", { data: { action: "add-member", groupId: caresId, userId: E2E_USERS.counselor.id } });
     expect(unauthorizedDenied.status()).toBeGreaterThanOrEqual(400);
   } finally {
+    await Promise.all([guest.close(), member.close(), leader.close(), admin.close(), pastor.close()]);
     writeFileSync(groupsPath, originalGroups);
     writeFileSync(rolesPath, originalRoles);
-    await Promise.all([guest.close(), member.close(), leader.close(), admin.close(), pastor.close()]);
   }
 });
