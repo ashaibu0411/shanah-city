@@ -86,12 +86,17 @@ for (const view of [
       await context.addInitScript(theme => localStorage.setItem("shanah-app-theme", theme), view.theme);
       const page = await context.newPage();
       let scanRequests = 0;
+      const pageErrors: string[] = [];
+      page.on("pageerror", error => { pageErrors.push(error.message); console.log("[giving-email pageerror]", error.message); });
+      page.on("console", message => { if (message.type() === "error" || message.type() === "warning") console.log("[giving-email browser]", message.type(), message.text().slice(0, 1800)); });
       page.on("request", request => { if (request.url().includes(api)) scanRequests++; });
       await page.goto(route + "?sample=1", { waitUntil: "domcontentloaded" });
       const area = page.getByTestId("giving-email-reconciliation");
       await expect(page.getByRole("heading", { name: "Giving Reconciliation", exact: true })).toBeVisible();
       await expect(area.getByText("Synthetic preview — no mailbox access")).toBeVisible();
       await expect(area.getByText("4 candidates")).toBeVisible();
+      const dismissSample = page.getByRole("button", { name: "Dismiss", exact: true });
+      if (await dismissSample.isVisible()) await dismissSample.click();
       await expect(area.getByText("$30.00", { exact: true })).toBeVisible();
       await expect(area.getByText("$0.93", { exact: true })).toBeVisible();
       await expect(area.getByText("Needs confirmation", { exact: true })).toHaveCount(2);
@@ -127,7 +132,10 @@ for (const view of [
       await confirm.getByLabel("I independently confirmed", { exact: false }).check();
       await confirm.getByRole("button", { name: "Preview confirmation" }).click();
       await expect(confirm.getByText("Sample confirmation ready. No gift or thank-you was created.")).toBeVisible();
-      await confirm.screenshot({ path: path.join(artifacts, view.name + "-confirmation.png") });
+      await confirm.getByRole("heading", { name: "Confirm payment" }).evaluate(el => el.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: path.join(artifacts, view.name + "-confirmation-top.png") });
+      await confirm.getByRole("button", { name: "Preview confirmation" }).evaluate(el => el.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: path.join(artifacts, view.name + "-confirmation.png") });
       await expect(ambiguous.getByTestId("email-confirmation")).toHaveCount(0);
       await expect(likely.getByText("Not saved or recorded.")).toBeVisible();
       await likely.getByRole("button", { name: "Change giver" }).click();
@@ -151,6 +159,7 @@ for (const view of [
       await expect(area.getByText("Selected for confirmation", { exact: false })).toHaveCount(0);
       await expect(area.getByText("Automatically matched: Sample Offering Giver")).toBeVisible();
       expect(scanRequests).toBe(0);
+      expect(pageErrors).toEqual([]);
     } finally { await context.close(); }
   });
 }
